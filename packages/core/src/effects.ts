@@ -1414,7 +1414,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
     // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
-    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+    // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
+    if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
       pendingPaid = result.effects.length;
       s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
     }
@@ -1458,10 +1459,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
       if (instead) {
         s = instead[1]!;
-        for (const e of result.effects.slice(previousStart, sentenceStart)) e.ifNotKicked = true;
+        // « …, then shuffle. » forme sa propre phrase : remonter à la phrase d'avant (Grow from the Ashes).
+        const from = result.effects.slice(previousStart, sentenceStart).every((e) => e.type === "shuffle") ? beforePreviousStart : previousStart;
+        for (const e of result.effects.slice(from, sentenceStart)) e.ifNotKicked = true;
       }
       s = s.charAt(0).toUpperCase() + s.slice(1);
     }
+    // Grow from the Ashes : « search your library for two basic land cards, put them onto the battlefield » : 701.23b, rien n'oblige à trouver
+    // une carte dans une zone cachée : « two » se lit comme « up to two ».
+    if ((m = /^search your library for (two|three) (basic land cards, put them onto the battlefield(?: tapped)?)$/i.exec(s))) s = `Search your library for up to ${m[1]!.toLowerCase()} ${m[2]!}`;
     // Monarque (724), initiative (725), donjon terminé (309.7) : « If you're the monarch, … », « Then if you have the initiative, … instead ».
     if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
       const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
@@ -1859,10 +1865,57 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "castExiledPerType" });
       continue;
     }
+    // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
+    if ((m = /^(.+?) if this is the first time this ability has resolved this turn$/i.exec(s))) {
+      const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+      if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
+        for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: true });
+        continue;
+      }
+    }
+    if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.at(-1)?.ifFirstResolution) {
+      const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+      if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
+        for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: false });
+        continue;
+      }
+    }
+    if ((m = /^(you may )?turn a permanent you control face up$/i.exec(s))) {
+      result.effects.push({ type: "turnFaceUpChoose", optional: !!m[1] });
+      continue;
+    }
+    // Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. »
+    if (/^reveal target face-down permanent$/i.test(s) && /^if it's a creature card, you may turn it face up\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      const filter: PermanentFilter = { types: [], notTypes: [], faceDown: true };
+      result.effects.push({ type: "revealFaceDown", target: target({ label: "permanent face cachée", permanent: filter }), mayTurnUpIfCreature: true });
+      followUps.push(/^if it's a creature card, you may turn it face up$/i);
+      continue;
+    }
+    // Brine Elemental : « each opponent skips their next untap step ».
+    if ((m = /^(each opponent|target player|target opponent|you) skips? (?:their|your) next untap step$/i.exec(s))) {
+      const w = m[1]!.toLowerCase();
+      result.effects.push({ type: "skipNextUntap", who: w === "each opponent" ? "opponents" : w === "you" ? "you" : { target: target({ label: w === "target opponent" ? "adversaire" : "joueur", player: true, ...(w === "target opponent" ? { opponent: true } : {}) }) } });
+      continue;
+    }
+    // Koma, Cosmos Serpent : « Tap target permanent. Its activated abilities can't be activated this turn. » (la cible du plus récent effet ciblé).
+    if (/^its activated abilities can't be activated this turn$/i.test(s) && result.targets.length > 0 && result.effects.length > 0) {
+      result.effects.push({ type: "noActivationsTurn", target: result.targets.length - 1 });
+      continue;
+    }
     // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).
     if ((m = /^it's an (enchantment|artifact|land)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard") {
       const prev = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
       prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+      continue;
+    }
+    // Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ».
+    if ((m = /^create an? (tapped )?colorless land token named ([A-Z][\w' -]*?) that is every basic land type$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+      result.effects.push({ type: "landToken", name: m[2]!, subtypes: ["Plains", "Island", "Swamp", "Mountain", "Forest"], tapped: !!m[1], count: 1 });
+      continue;
+    }
+    // Yedora, Grave Gardener : « … return it to the battlefield face down … It's a Forest land. » (708.2a : ses caractéristiques face cachée).
+    if ((m = /^it's an? (Plains|Island|Swamp|Mountain|Forest) land$/.exec(s.replace(/^It/, "it"))) && result.effects.at(-1)?.type === "returnEventCard" && (result.effects.at(-1) as { faceDown?: boolean }).faceDown) {
+      (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).faceDownAs = { types: ["Land"], subtypes: [m[1]!], power: 0, toughness: 0, notCreature: true };
       continue;
     }
     // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
@@ -1960,6 +2013,26 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Krosan Verge : « Search your library for a Forest card and a Plains card, put them onto the battlefield tapped » (une recherche par carte).
     if ((m = /^search your library for an? (plains|island|swamp|mountain|forest) card and an? (plains|island|swamp|mountain|forest) card, put them onto the battlefield( tapped)?$/i.exec(s))) {
       for (const t of [m[1]!, m[2]!]) result.effects.push({ type: "search", types: [t.toLowerCase()], to: "battlefield", reveal: false, ...(m[3] ? { tapped: true } : {}) });
+      continue;
+    }
+    // Archdruid's Charm : « Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card.
+    // Otherwise, put it into your hand. »
+    if (
+      (m = /^search your library for an? ([a-z]+(?: or [a-z]+)*) card and reveal it$/i.exec(s)) &&
+      /^put it onto the battlefield tapped if it's a land card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+      /^otherwise, put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+    ) {
+      const types = m[1]!.toLowerCase().split(" or ");
+      if (types.includes("land") && types.every((t) => ["artifact", "creature", "enchantment", "land", "planeswalker", "instant", "sorcery", "battle"].includes(t))) {
+        result.effects.push({ type: "search", types, to: "hand", reveal: true, landToBattlefieldTapped: true });
+        followUps.push(/^put it onto the battlefield tapped if it's a land card$/i, /^otherwise, put it into your hand$/i);
+        continue;
+      }
+    }
+    // Field of Ruin : « Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles. »
+    if ((m = /^each player searches their library for a basic land card, puts it onto the battlefield( tapped)?$/i.exec(s))) {
+      result.effects.push({ type: "searchEachBasic", ...(m[1] ? { tapped: true } : {}) });
+      if (/^(?:then )?shuffles\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^(?:then )?shuffles$/i);
       continue;
     }
     // Fertilid : « Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles. »
@@ -2506,6 +2579,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
       if (granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
         result.effects.push({ type: "grantTriggerSelf", text: `${m[1]!}.`, forever: true });
+        continue;
+      }
+    }
+    if ((m = /^until end of turn, (.+? you control) gain "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(.+? you control) gain "(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+      const filter = parsePermanentFilter(m[1]!);
+      const text = selfToTilde(`${m[2]!}.`, cardName);
+      const granted = parsePermanentAbilities(text, cardName);
+      if (filter && granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+        result.effects.push({ type: "grantTriggerAll", filter, text });
         continue;
       }
     }

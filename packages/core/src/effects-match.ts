@@ -142,6 +142,7 @@ export function matchesPermanent(g: GameState, card: CardInstance, filter: Perma
   if (filter.withoutCounter && (card.counters[filter.withoutCounter] ?? 0) > 0) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.modified && !isModified(g, card)) return false;
+  if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
   if (filter.commander && !card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;

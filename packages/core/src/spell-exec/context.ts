@@ -57,6 +57,8 @@ export interface EffectState {
   tappedThisWay?: number;
   /** Un coût facultatif (« you may pay … {E} », « you may tap X … ») a été payé : « If you do, … » (`ifPaid`). */
   optionalDone?: boolean;
+  /** Zimone : « the first time this ability has resolved this turn » (calculé une fois par résolution). */
+  firstResolution?: boolean;
   /** Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, … » (condition vérifiée une fois). */
   selfCountersHeld?: boolean;
   /** L'indice de l'effet en cours de résolution. */

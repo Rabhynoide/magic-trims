@@ -212,7 +212,7 @@ export function textBoxOf(g: GameState, card: CardInstance): string[] | undefine
 export function printedState(g: GameState, card: CardInstance): CardState {
   if (card.faceDown) {
     const as = card.faceDownAs;
-    return { supertypes: [], types: as ? [...as.types, "Creature"] : ["Creature"], subtypes: as ? [...as.subtypes] : [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: as?.power ?? 2, toughness: as?.toughness ?? 2 };
+    return { supertypes: [], types: as ? [...as.types, ...(as.notCreature ? [] : ["Creature"])] : ["Creature"], subtypes: as ? [...as.subtypes] : [], colors: [], keywords: [], abilities: [], noPrinted: true, changeling: false, power: as?.power ?? 2, toughness: as?.toughness ?? 2 };
   }
   const face = faceOfCard(g, card);
   const parsed = face.parsedType;
@@ -461,7 +461,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       } else if (s.kind === "conditionalSelf") {
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
-          if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: o.types.filter((t) => t !== "Creature"), subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+          if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
@@ -647,6 +647,11 @@ function hasLayerStatic(statics: StaticAbility[]): boolean {
 function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
   const sources: CardInstance[] = [];
   for (const other of Object.values(g.cards)) {
+    // Wonder : une carte du cimetière dont un statique fonctionne de là (contrôlé par son propriétaire, 109.4).
+    if (other.zone === "graveyard" && rawStaticsOf(g, other).length > 0) {
+      sources.push(other.controllerId === other.ownerId ? other : { ...other, controllerId: other.ownerId });
+      continue;
+    }
     if (other.zone !== "battlefield" || other.faceDown) continue;
     if (hasLayerStatic(rawStaticsOf(g, other))) sources.push(other);
   }

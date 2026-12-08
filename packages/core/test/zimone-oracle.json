@@ -1,0 +1,187 @@
+[
+ {
+  "name": "Zimone, Mystery Unraveler",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Landfall — Whenever a land you control enters, manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. (To manifest dread, look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)"
+ },
+ {
+  "name": "Paranormal Analyst",
+  "typeLine": "Creature — Human Detective",
+  "oracleText": "Whenever you manifest dread, put a card you put into your graveyard this way into your hand.",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Scroll of Fate",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Manifest a card from your hand. (Put that card onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost if it's a creature card.)"
+ },
+ {
+  "name": "Vannifar, Evolved Enigma",
+  "typeLine": "Legendary Creature — Elf Ooze Wizard",
+  "oracleText": "At the beginning of combat on your turn, choose one —\n• Cloak a card from your hand. (Put it onto the battlefield face down as a 2/2 creature with ward {2}. Turn it face up any time for its mana cost if it's a creature card.)\n• Put a +1/+1 counter on each colorless creature you control.",
+  "manaCost": "{2}{G}{U}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Whisperwood Elemental",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "At the beginning of your end step, manifest the top card of your library. (Put it onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost if it's a creature card.)\nSacrifice this creature: Until end of turn, face-up nontoken creatures you control gain \"When this creature dies, manifest the top card of your library.\""
+ },
+ {
+  "name": "Koma, Cosmos Serpent",
+  "typeLine": "Legendary Creature — Serpent",
+  "oracleText": "This spell can't be countered.\nAt the beginning of each upkeep, create a 3/3 blue Serpent creature token named Koma's Coil.\nSacrifice another Serpent: Choose one —\n• Tap target permanent. Its activated abilities can't be activated this turn.\n• Koma gains indestructible until end of turn."
+ },
+ {
+  "name": "Koma, World-Eater",
+  "typeLine": "Legendary Creature — Serpent",
+  "oracleText": "This spell can't be countered.\nTrample, ward {4}\nWhenever Koma deals combat damage to a player, create four 3/3 blue Serpent creature tokens named Koma's Coil.",
+  "manaCost": "{3}{G}{G}{U}{U}",
+  "power": "15",
+  "toughness": "12"
+ },
+ {
+  "name": "Overlord of the Hauntwoods",
+  "typeLine": "Enchantment Creature — Avatar Horror",
+  "oracleText": "Impending 4—{1}{G}{G} (If you cast this spell for its impending cost, it enters with four time counters and isn't a creature until the last is removed. At the beginning of your end step, remove a time counter from it.)\nWhenever this permanent enters or attacks, create a tapped colorless land token named Everywhere that is every basic land type.",
+  "manaCost": "{3}{G}{G}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Augur of Autumn",
+  "typeLine": "Creature — Human Druid",
+  "oracleText": "You may look at the top card of your library any time.\nYou may play lands from the top of your library.\nCoven — As long as you control three or more creatures with different powers, you may cast creature spells from the top of your library."
+ },
+ {
+  "name": "Quilled Greatwurm",
+  "typeLine": "Creature — Wurm",
+  "oracleText": "Trample\nWhenever a creature you control deals combat damage during your turn, put that many +1/+1 counters on it. (It must survive to get the counters.)\nYou may cast this card from your graveyard by removing six counters from among creatures you control in addition to paying its other costs.",
+  "manaCost": "{4}{G}{G}{G}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Traveling Chocobo",
+  "typeLine": "Creature — Bird",
+  "oracleText": "You may look at the top card of your library any time.\nYou may play lands and cast Bird spells from the top of your library.\nIf a land or Bird you control entering the battlefield causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Archdruid's Charm",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. Then shuffle.\n• Put a +1/+1 counter on target creature you control. It deals damage equal to its power to target creature you don't control.\n• Exile target artifact or enchantment.",
+  "manaCost": "{G}{G}{G}"
+ },
+ {
+  "name": "Field of Ruin",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles."
+ },
+ {
+  "name": "Threats Around Every Corner",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, manifest dread.\nWhenever a face-down permanent you control enters, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{3}{G}"
+ },
+ {
+  "name": "Curator Beastie",
+  "typeLine": "Creature — Beast",
+  "oracleText": "Reach\nColorless creatures you control enter with two additional +1/+1 counters on them.\nWhenever this creature enters or attacks, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)"
+ },
+ {
+  "name": "Hauntwoods Shrieker",
+  "typeLine": "Creature — Beast Mutant",
+  "oracleText": "Whenever this creature attacks, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)\n{1}{G}: Reveal target face-down permanent. If it's a creature card, you may turn it face up.",
+  "manaCost": "{1}{G}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Oracle of Mul Daya",
+  "typeLine": "Creature — Elf Shaman",
+  "oracleText": "You may play an additional land on each of your turns.\nPlay with the top card of your library revealed.\nYou may play lands from the top of your library."
+ },
+ {
+  "name": "Secret Plans",
+  "typeLine": "Enchantment",
+  "oracleText": "Face-down creatures you control get +0/+1.\nWhenever a permanent you control is turned face up, draw a card."
+ },
+ {
+  "name": "Thunderfoot Baloth",
+  "typeLine": "Creature — Beast",
+  "oracleText": "Trample\nLieutenant — As long as you control your commander, this creature gets +2/+2 and other creatures you control get +2/+2 and have trample."
+ },
+ {
+  "name": "Worldspine Wurm",
+  "typeLine": "Creature — Wurm",
+  "oracleText": "Trample\nWhen this creature dies, create three 5/5 green Wurm creature tokens with trample.\nWhen Worldspine Wurm is put into a graveyard from anywhere, shuffle it into its owner's library."
+ },
+ {
+  "name": "Yedora, Grave Gardener",
+  "typeLine": "Legendary Creature — Treefolk Druid",
+  "oracleText": "Whenever another nontoken creature you control dies, you may return it to the battlefield face down under its owner's control. It's a Forest land. (It has no other types or abilities.)"
+ },
+ {
+  "name": "Abhorrent Oculus",
+  "typeLine": "Creature — Eye Horror",
+  "oracleText": "As an additional cost to cast this spell, exile six cards from your graveyard.\nFlying\nAt the beginning of each opponent's upkeep, manifest dread. (Look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)",
+  "manaCost": "{2}{U}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Formidable Speaker",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "When this creature enters, you may discard a card. If you do, search your library for a creature card, reveal it, put it into your hand, then shuffle.\n{1}, {T}: Untap another target permanent.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Grow from the Ashes",
+  "typeLine": "Sorcery",
+  "oracleText": "Kicker {2} (You may pay an additional {2} as you cast this spell.)\nSearch your library for a basic land card, put it onto the battlefield, then shuffle. If this spell was kicked, instead search your library for two basic land cards, put them onto the battlefield, then shuffle.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Brine Elemental",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "Morph {5}{U}{U} (You may cast this card face down as a 2/2 creature for {3}. Turn it face up any time for its morph cost.)\nWhen this creature is turned face up, each opponent skips their next untap step."
+ },
+ {
+  "name": "Arixmethes, Slumbering Isle",
+  "typeLine": "Legendary Creature — Kraken",
+  "oracleText": "Arixmethes enters tapped with five slumber counters on it.\nAs long as Arixmethes has a slumber counter on it, it's a land. (It's not a creature.)\nWhenever you cast a spell, you may remove a slumber counter from Arixmethes.\n{T}: Add {G}{U}."
+ },
+ {
+  "name": "They Came from the Pipes",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, manifest dread twice. (To manifest dread, look at the top two cards of your library. Put one onto the battlefield face down as a 2/2 creature and the other into your graveyard. Turn it face up any time for its mana cost if it's a creature card.)\nWhenever a face-down creature you control enters, draw a card."
+ },
+ {
+  "name": "Mosswort Bridge",
+  "typeLine": "Land",
+  "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {G}.\n{G}, {T}: You may play the exiled card without paying its mana cost if creatures you control have total power 10 or greater."
+ },
+ {
+  "name": "Aether Gale",
+  "typeLine": "Sorcery",
+  "oracleText": "Return six target nonland permanents to their owners' hands."
+ },
+ {
+  "name": "Sandwurm Convergence",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures with flying can't attack you or planeswalkers you control.\nAt the beginning of your end step, create a 5/5 green Wurm creature token."
+ },
+ {
+  "name": "Wonder",
+  "typeLine": "Creature — Incarnation",
+  "oracleText": "Flying\nAs long as this card is in your graveyard and you control an Island, creatures you control have flying."
+ }
+]

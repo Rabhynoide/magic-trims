@@ -28,6 +28,7 @@ import {
   parsePermanentFilterText,
   printedAdditionalCost,
   flashbackCost,
+  graveyardCounterCost,
   disturbCost,
   escapeGranted,
   escapeCost,
@@ -667,7 +668,7 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (!id || !data) return [];
   const state = stateFromView(view);
   const name = cardName(view, card);
-  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath", face: number, n = 0) => async () => {
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters", face: number, n = 0) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
     let targets: Target[] | undefined;
@@ -712,6 +713,9 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   } else if (/^Retrace\b/m.test(gyText)) {
     items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
   }
+  // Quilled Greatwurm : depuis le cimetière en retirant des marqueurs parmi ses créatures (choisis au lancement).
+  const counterCost = graveyardCounterCost(data);
+  if (counterCost) items.push({ label: `Lancer ${name} depuis le cimetière (retirer ${counterCost} marqueurs parmi tes créatures)`, onClick: cast("counters", 0) });
   const printedEscape = escapeCost(data, 0);
   const escape = printedEscape ? null : escapeGranted(state, view.viewerId, data.faces?.[0]?.typeLine ?? data.typeLine);
   if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
@@ -789,7 +793,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
       const casualtyN = view.settings.enforceRules ? (casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null)) : null;
-      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
           const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
@@ -1146,8 +1150,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean):
       if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
       if (view.settings.enforceRules) {
-        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)" } as const;
-        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp"] as const) {
+        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
+        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
           const cost = keywordAltCost(data, f.face ?? 0, kind);
           if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
         }

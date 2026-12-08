@@ -169,7 +169,8 @@ function faceOf(g: GameState, card: CardInstance) {
 }
 
 export function isCreature(g: GameState, card: CardInstance): boolean {
-  if (card.faceDown) return true;
+  // 708.2a : face cachée = créature 2/2, sauf caractéristiques imposées sans le type créature (Yedora : « It's a Forest land »).
+  if (card.faceDown && !card.faceDownAs?.notCreature) return true;
   return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).types.includes("Creature");
 }
 
@@ -409,6 +410,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   for (const id of defender.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOf(g, source)) {
+      if (s.kind === "cantAttackYouWith" && hasKeyword(g, card, (s.keyword.charAt(0).toUpperCase() + s.keyword.slice(1)) as CombatKeyword)) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures avec ${s.keyword} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
       if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;

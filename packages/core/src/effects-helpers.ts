@@ -230,7 +230,7 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   const withMana = <T extends AdditionalCost>(c: T): T => (orMana ? { ...c, orMana } : c);
   const count = (w: string): number | null => (/^(a|an|one)$/i.test(w) ? 1 : typeof amount(w) === "number" ? (amount(w) as number) : null);
   const singular = (t: string) => t.replace(/s$/i, "");
-  if ((mm = /^exile (a|an|one|two|three|four|five|\d+) (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from your graveyard$/i.exec(body)) && count(mm[1]!)) {
+  if ((mm = /^exile (a|an|one|two|three|four|five|six|seven|eight|\d+) (?:(creature|artifact|land|enchantment|instant|sorcery|planeswalker) )?cards? from your graveyard$/i.exec(body)) && count(mm[1]!)) {
     return withMana({ kind: "exileGraveyard", count: count(mm[1]!)!, ...(mm[2] ? { types: [mm[2].toLowerCase()] } : {}) });
   }
   if ((mm = /^exile (two|three|four|five|\d+) cards from your graveyard$/i.exec(body)) && count(mm[1]!)) return withMana({ kind: "exileGraveyard", count: count(mm[1]!)! });

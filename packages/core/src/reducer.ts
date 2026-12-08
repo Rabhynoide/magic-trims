@@ -10,7 +10,7 @@ import { type CostSymbol, type ManaPool, MANA_LABELS, emptyPool, formatMana, man
 import { cardSupport, isLegalTarget, targetSetError, expandTargetSpecs, parseToken, specAt, matchesPermanent, matchesCardInHand, resolveAmount, type Amount, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesMax, modesTargeted, auraTarget, permanentLabel, type Effect, type ExchangeRelation, type SpellEffects, type Target, type TargetSpec, type Who, type VillainWho, type VillainFacing, type TokenSpec, graveyardLabel, type CopyExcept, type DigPick, typeLineMatches, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { abilitiesOf, abilitiesOfCard, colorsOfCost, manaValueOfCost, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, sagaChapters, stackAbilityEffects, stackTrigger, type TriggeredAbility, type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { type GraveyardReplace, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
+import { type GraveyardReplace, playsTopRevealed, impendingInfo, graveyardCounterCost, hasSuspend, isSuspended, unlockReduction, counterRemovalLocked, spellTypeLineFor, activeDamageRedirects, redirectApplies, chosenSourceMatches, goadersOf, staticConditionHolds, attackTaxPerCreature, attackTaxFor, cantGainLife, drawsLimitedToOne, countersForbiddenOn, playersCantGetCounters, noLoseAtZeroLife, extraTurnSkippedBy, lifeLossMultiplier, cantPlayLands, landsFromGraveyard, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, doesntUntap, untapDuringOthers, entersTapped, entersTappedByOthers, extraEnterCounters, entersTappedStatic, entersInstead, entersWithCounters, morphInfo, faceUpCost, suspendInfo, kickerInfo, kickConditionHolds, flashbackCost, disturbCost, escapeGranted, escapeCost, canAttackAsThoughHaste, abilitiesAsThoughHaste, looksAtTop, topPlayOption, landPlaysAllowed, entersUntappedChoice, hasNoMaxHandSize, maxHandSizeOf, maxOneCreature, maxOneAttacksPlayer, mayStayTapped, loyaltyActivationsAllowed, modifyDamage, skipsDrawStep, staticsOf, staticsOfData, cardTypeLine, lostPrintedAbilities, isCreatureSubtype, type DamageSource, evokeOptions, type EvokeCost, chooseTypeOf, choosePlayersOf, searchHijacker, chooseOptionsOf, foretellCost, foretellCostFor, plotCost, miracleCostFor, grantedAltCosts, grantedSpellKeywords, mayExert, spliceCost, prototypeInfo, aftermathFace, isChangeling, madnessCost, casualtyPower, keywordAltCost, mutateTarget, colorsAmongPermanents, costReductions, selfCostReduction, striveExtraCost, mostCommonCreatureType, hasCreatureType, typeLineHasCreatureType, sharesCreatureType, cantBeCountered, legendRuleApplies, grantedTo, enterAsCopyOf, crewCost, crewPower, abilityCostReduction, combatDuties, countValue, sourceLastKnown , rawStaticsOf } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { addContinuousEffect, withEffectSource, withLayerScope, parseTypeLine, characteristics, characteristicsBeforePT, effectiveControllers, endEffectsUntilTurnOf, endTurnEffects, grantedAbilityTexts, forgetEffectsOn, layeredAbilityLines, nextTimestamp, pruneContinuousEffects, textBoxOf } from "./layers.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -948,7 +948,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (castAlt) {
       // Prototype (702.160) : d'autres caractéristiques, pas un coût alternatif ; il se combine avec « sans payer son coût ».
       if ((permission && !(castAlt === "prototype" && permission.free)) || gyCast || evoke || alternative) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
-      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)" } as const;
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
       altCost = keywordAltCost(g.cardData[card.cardId], face ?? 0, castAlt) ?? undefined;
       if (!altCost) throw new ActionError(`${cardName(g, card)} n'a pas de coût de ${words[castAlt]}.`);
       // Grâce (702.103b) : lancée comme une Aura avec « Enchant creature », sans être une créature (même coût de mana).
@@ -1303,6 +1303,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     for (const c of convoked.cards) tapCard(g, c);
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
     // Dragon Man : on défausse une carte de sa main en plus du coût de mana (601.2b, 601.2h).
+    // Quilled Greatwurm : assez de marqueurs parmi ses créatures (vérifié avant de payer quoi que ce soit, 601.2h).
+    const counterHolders = gyCast?.removeCounters ? actor.zones.battlefield.map((cid) => g.cards[cid]!).filter((c) => isCreature(g, c) && Object.values(c.counters).some((n) => n > 0)) : [];
+    if (gyCast?.removeCounters && counterHolders.reduce((t, c) => t + Object.values(c.counters).reduce((a, n) => a + Math.max(0, n), 0), 0) < gyCast.removeCounters) {
+      throw new ActionError(`Il faut ${gyCast.removeCounters} marqueurs parmi tes créatures pour lancer ${name} depuis le cimetière.`);
+    }
     let discardedForCost: CardInstance | undefined;
     if (gyCast?.discard || printedCost?.discard) {
       const c = discardCost ? getCard(g, discardCost) : undefined;
@@ -1451,6 +1456,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (discardedForCost) {
       log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);
       discardCard(g, discardedForCost.instanceId);
+    }
+    // Quilled Greatwurm : le joueur choisit un à un les marqueurs retirés parmi ses créatures.
+    if (gyCast?.removeCounters) {
+      const removed: string[] = [];
+      for (let i = 0; i < gyCast.removeCounters; i++) {
+        const options = counterHolders.flatMap((c) => Object.entries(c.counters).filter(([, n]) => n > 0).map(([kind]) => ({ id: `${c.instanceId}|${kind}`, label: `${cardName(g, c)} : marqueur ${counterLabel(kind)} (${c.counters[kind]})` })));
+        if (options.length === 0) break;
+        const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(actor.id, `${name} : marqueur à retirer (${i + 1}/${gyCast.removeCounters})`, options, options[0]!.id);
+        const [cid, kind] = [pick.slice(0, pick.indexOf("|")), pick.slice(pick.indexOf("|") + 1)];
+        if (removeCounters(g, g.cards[cid]!, kind, 1) > 0) removed.push(`${cardName(g, g.cards[cid]!)} (${counterLabel(kind)})`);
+      }
+      log(g, actor.id, `${actor.name} retire ${removed.length} marqueurs pour lancer ${name} depuis son cimetière : ${removed.join(", ")}.`);
     }
     for (const c of escalateTapped) {
       tapCard(g, c);
@@ -2309,6 +2326,8 @@ export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): bo
   if (card.revealedTo.includes(viewerId)) return true;
   // Realmwalker, Bolas's Citadel : son propriétaire peut regarder à tout moment la carte du dessus de sa bibliothèque.
   if (card.zone === "library" && card.ownerId === viewerId && g.players[viewerId]?.zones.library[0] === card.instanceId && looksAtTop(g, viewerId)) return true;
+  // Oracle of Mul Daya : « Play with the top card of your library revealed » : visible de tous.
+  if (card.zone === "library" && g.players[card.ownerId]?.zones.library[0] === card.instanceId && playsTopRevealed(g, card.ownerId)) return true;
   if (HIDDEN_ORDERED_ZONES.has(card.zone)) return false;
   if (card.zone === "hand") {
     return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
@@ -3426,7 +3445,7 @@ function extraTriggers(g: GameState, permanents: CardInstance[], source: CardIns
       if (st.entering && event.type === "enters") {
         const entered = g.cards[event.cardId];
         const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
-        if (!st.enteringTypes || st.enteringTypes.some((t) => tl.includes(t))) extra++;
+        if ((!st.enteringTypes || st.enteringTypes.some((t) => new RegExp(`\\b${t}\\b`).test(tl))) && (!st.enteringYours || entered?.controllerId === doubler.controllerId)) extra++;
       }
       // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
@@ -3643,6 +3662,11 @@ function flushTriggers(g: GameState): boolean {
         const gy = g.cards[id]!;
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
         if (/from your graveyard to the battlefield|if this card is in your graveyard/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      }
+      // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
+      if (event.type === "toGraveyard") {
+        const gy = g.cards[event.cardId];
+        if (gy?.zone === "graveyard" && !sources.some((s) => s.card.instanceId === gy.instanceId && s.graveyard)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
       // « When you cast this spell » : le sort lui-même, sur la pile.
       if (event.type === "cast") {
@@ -3863,6 +3887,10 @@ function flushTriggers(g: GameState): boolean {
     } else if (ev.type === "activated") {
       // « copy that ability » : la capacité activée sur la pile.
       instance.ability.eventCardId = ev.cardId;
+    } else if (ev.type === "manifestedDread") {
+      // Paranormal Analyst : « a card you put into your graveyard this way » (restée au cimetière, 400.7).
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
     } else if (ev.type === "sacrificed") {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventDataId = ev.dataId;
@@ -4584,6 +4612,22 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 }
 
 /** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard) créés sous le contrôle du joueur. */
+/** Overlord of the Hauntwoods : un jeton de terrain incolore nommé, avec ces types de terrain de base (305.6 : leurs capacités de mana). */
+export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
+  n = tokenCount(g, owner.id, n);
+  if (n <= 0) return;
+  const id = `token:land:${name}`;
+  g.cardData[id] ??= { id, oracleId: id, name, manaCost: "", manaValue: 0, typeLine: `Token Land — ${subtypes.join(" ")}`, oracleText: "", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "tok", collectorNumber: "0" };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.tapped = tapped;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} de terrain ${name}${tapped ? " engagé" : ""}.`);
+}
+
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
@@ -4793,6 +4837,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
+    if (effect.ifFirstResolution !== undefined) {
+      c.state.firstResolution ??= noteAbilityResolution(g, c.ability);
+      if (c.state.firstResolution !== effect.ifFirstResolution) continue;
+    }
     if (effect.ifNotPaid && c.state.optionalDone) continue;
     // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
     if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
@@ -5285,6 +5333,8 @@ function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
 function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): boolean {
   const controller = g.players[card.controllerId]!;
   for (const [index, effect] of effects.entries()) {
+    // Kicker (702.33) : un effet réservé au sort avec ou sans kicker ne demande rien s'il n'aura pas lieu (Grow from the Ashes).
+    if (!card.ability && (!kickConditionHolds(card, effect) || (effect.ifNotKicked && card.kicked))) continue;
     // Choix scélérat : un effet d'une option que personne n'a prise ne demande rien (ses choix viennent après ceux du choix scélérat).
     if (effect.villain && card.choices?.[effect.villain.index] && villainChoosers(g, card, { villain: effect.villain.index, option: effect.villain.option }).length === 0) continue;
     // Numa : une fois les cibles choisies, le joueur attribue chaque marqueur au-delà du premier de chaque cible.
@@ -6430,6 +6480,22 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       continue;
     }
+    // Field of Ruin : chaque joueur cherche un terrain de base dans sa propre bibliothèque (choix dans l'ordre APNAP, 101.4).
+    if (effect.type === "searchEachBasic") {
+      for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
+        const key = eachSearchKey(index, seat);
+        if (card.choices?.[key]) continue;
+        const options = p.zones.library.filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [key]: [] };
+          continue;
+        }
+        for (const id of options) addRevealed(g.cards[id]!, [p.id]);
+        card.cardChoice = { index: key, options, min: 0, max: 1, label: "Cherche dans ta bibliothèque un terrain de base à mettre sur le champ de bataille", playerId: p.id };
+        return true;
+      }
+      continue;
+    }
     // Jace, Architect of Thought : le contrôleur cherche dans la bibliothèque de chaque joueur, dans l'ordre du tour.
     if (effect.type === "searchEachExile") {
       for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
@@ -6920,6 +6986,42 @@ export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
 }
 
 /** Donne des mots-clés à un permanent, jusqu'à la fin du tour ou (`untilTurnOf`) jusqu'au prochain tour de ce joueur. */
+/**
+ * Zimone, Mystery Unraveler : note qu'une capacité de ce permanent se résout ; `true` si c'est la première fois ce tour
+ * (le même objet : un permanent revenu sur le champ de bataille est un nouvel objet, 400.7).
+ */
+export function noteAbilityResolution(g: GameState, ability: CardInstance["ability"]): boolean {
+  const src = ability ? g.cards[ability.sourceId] : undefined;
+  if (!ability || !src) return true;
+  const moves = ability.sourceMoves ?? src.moves ?? 0;
+  const rec: { turn: number; moves: number; indices: number[] } = src.resolvedAbilities?.turn === g.turn.number && src.resolvedAbilities.moves === moves ? src.resolvedAbilities : { turn: g.turn.number, moves, indices: [] };
+  const first = !rec.indices.includes(ability.index);
+  if (first) rec.indices.push(ability.index);
+  src.resolvedAbilities = rec;
+  return first;
+}
+
+/**
+ * Retourne face visible un permanent face cachée par un effet (Zimone, Hauntwoods Shrieker) : 701.40g / 701.58g, un éphémère
+ * ou un rituel manifesté ou masqué est seulement révélé et reste face cachée (aucun déclenchement). `false` s'il reste face cachée.
+ */
+export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield" || !card.faceDown) return false;
+  const tl = faceTypeLine(g, card, 0);
+  if (/\b(?:Instant|Sorcery)\b/.test(tl)) {
+    addRevealed(card, g.turnOrder);
+    log(g, null, `${g.players[card.controllerId]!.name} révèle ${cardName(g, card)} : un éphémère ou un rituel reste face cachée.`);
+    return false;
+  }
+  card.faceDown = false;
+  delete card.faceDownAs;
+  delete card.manifested;
+  card.revealedTo = [...g.turnOrder];
+  log(g, null, `${cardName(g, card)} est retourné(e) face visible.`);
+  emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
+  return true;
+}
+
 export function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
   if (keywords.length === 0) return;
   addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
@@ -7475,6 +7577,9 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     }
     const evoked = card.evoked;
     const castAlt = card.castAlt;
+    // Imminence (702.176a) : il arrive avec N marqueurs de temps (remplacement, avant toute capacité d'arrivée).
+    const impending = castAlt === "impending" ? impendingInfo(g.cardData[card.cardId], card.faceIndex) : null;
+    if (impending) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "time", n: impending.count }];
     // Évoquée : elle se sacrifie en arrivant (une capacité déclenchée, en même temps que les siennes).
     // Blitz (702.152a) : « When this creature dies, draw a card » tant qu'elle reste sur le champ de bataille.
     const granted = [...(evoked ? [EVOKE_TRIGGER] : []), ...(castAlt === "blitz" ? [BLITZ_TRIGGER] : [])];
@@ -7483,6 +7588,11 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (asCopy?.untilEndOfTurn && copyDataId && entered.zone === "battlefield" && entered.copyBaseId) entered.tempCopyRevert ??= entered.copyBaseId;
     // Précipitation (702.109a) et blitz (702.152a) : célérité, puis renvoyée en main (ou sacrifiée) au début de la prochaine étape de fin.
     // Distorsion (702.185a) : exilé à la prochaine étape de fin ; son propriétaire peut le lancer plus tard, pour son coût normal.
+    // Imminence : pas une créature tant qu'il a un marqueur de temps (statique lu sur la ligne « Impending ») ; un marqueur retiré à chaque étape de fin.
+    if (impending && entered.zone === "battlefield") {
+      entered.impending = true;
+      grantAbilityText(g, entered, "At the beginning of your end step, remove a time counter from ~.", { type: "forever" });
+    } else if (entered.zone === "battlefield") delete entered.impending;
     if (castAlt === "warp" && entered.zone === "battlefield") {
       entered.warped = g.turn.number;
       addDelayedAction(g, { action: "exile", cardIds: [entered.instanceId], controllerId: entered.controllerId, player: "any" });
@@ -9951,9 +10061,9 @@ function graveyardCastOption(
   g: GameState,
   card: CardInstance,
   actor: PlayerState,
-  kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | undefined,
+  kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | undefined,
   permission: CardInstance["castPermission"],
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
@@ -9973,6 +10083,12 @@ function graveyardCastOption(
     const cost = disturbCost(data);
     if (!cost) throw new ActionError(`${name} n'a pas de perturbation (disturb).`);
     return { mana: cost, reason: "perturbation", face: 1, exile: true };
+  }
+  // Quilled Greatwurm : « You may cast this card from your graveyard by removing six counters from among creatures you control in addition to paying its other costs. »
+  if (kind === "counters") {
+    const n = graveyardCounterCost(data);
+    if (!n) throw new ActionError(`${name} ne se lance pas depuis le cimetière en retirant des marqueurs.`);
+    return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: `retrait de ${n} marqueurs`, exile: false, removeCounters: n };
   }
   // Dragon Man : « You may cast this card from your graveyard by discarding a card in addition to paying its other costs. »
   if (kind === "discard") {
@@ -10717,6 +10833,12 @@ function enterStep(g: GameState, step: TurnStep): void {
   const players = activePlayers(g);
   switch (step) {
     case "untap":
+      // Brine Elemental : « skips their next untap step » : rien ne se dégage pour ce joueur à cette étape (500.11).
+      for (const p of players.filter((x) => (x.skipUntapSteps ?? 0) > 0)) {
+        if (--p.skipUntapSteps! <= 0) delete p.skipUntapSteps;
+        log(g, null, `${p.name} passe son étape de dégagement.`);
+        players.splice(players.indexOf(p), 1);
+      }
       // « doesn't untap during its controller's next untap step » : l'étape de ces joueurs est consommée, même pour un permanent déjà dégagé.
       const skippedNow = new Set<string>();
       for (const other of Object.values(g.cards)) {

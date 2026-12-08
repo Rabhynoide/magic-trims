@@ -447,8 +447,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 712.14a : une carte à deux faces mise sur le champ de bataille « transformée » arrive face arrière visible.
       const transformed = effect.transformed && g.cardData[back.cardId]?.faces?.length === 2;
       if (transformed) back.faceIndex = 1;
-      const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped });
-      log(g, null, `${cardName(g, back)} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
+      const name = cardName(g, back);
+      const returned = moveCardTo(g, back.instanceId, "battlefield", "top", { controllerId, tapped: effect.tapped, ...(effect.faceDown ? { faceDown: true, ...(effect.faceDownAs ? { faceDownAs: effect.faceDownAs } : {}) } : {}) });
+      // 708.5 : le contrôleur d'un permanent face cachée peut le regarder.
+      if (effect.faceDown && returned.zone === "battlefield") returned.revealedTo = [controllerId];
+      log(g, null, effect.faceDown ? `${name} revient sur le champ de bataille face cachée${effect.faceDownAs?.notCreature ? ` (terrain ${effect.faceDownAs.subtypes.join(" ")})` : ""} sous le contrôle de ${g.players[controllerId]!.name}.` : `${name} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
       if (effect.setCreatureTypes && returned.zone === "battlefield") {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "addSubtypes", subtypes: effect.setCreatureTypes, replaceCreatureTypes: true } });
       }

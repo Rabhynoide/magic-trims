@@ -448,6 +448,20 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `Chaque joueur peut lancer la carte non-terrain qu'il a exilée sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "searchEachBasic": {
+      const index = effects.indexOf(effect);
+      for (const { player: p, seat } of sacrificeOrder(g, "all", caster, undefined)) {
+        const id = (source.choices?.[eachSearchKey(index, seat)] ?? [])[0];
+        const c = id ? g.cards[id] : undefined;
+        if (c && c.zone === "library" && c.ownerId === p.id) {
+          const put = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: p.id, ...(effect.tapped ? { tapped: true } : {}) });
+          log(g, null, `${p.name} met ${cardName(g, put)} sur le champ de bataille${effect.tapped ? " engagé" : ""} (${sourceName}).`);
+        }
+        shuffleLibrary(g, p);
+        log(g, null, `${p.name} mélange sa bibliothèque.`);
+      }
+      break;
+    }
     case "searchEachExile": {
       // Jace, Architect of Thought : chaque carte trouvée est exilée, chaque bibliothèque mélangée, puis les cartes peuvent être lancées gratuitement (608.2g).
       const index = effects.indexOf(effect);

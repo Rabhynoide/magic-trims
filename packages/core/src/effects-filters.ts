@@ -153,6 +153,12 @@ const NONCREATURE_SUBTYPES: Record<string, "artifact" | "enchantment" | "land"> 
 };
 
 function parsePermanentFilterCore(text: string): PermanentFilter | null {
+  // Hauntwoods Shrieker : « face-down permanent » ; Whisperwood Elemental : « face-up nontoken creatures you control » (708).
+  const face = /^(face-down|face-up) (.+)$/i.exec(text.trim());
+  if (face) {
+    const inner = parsePermanentFilter(face[2]!);
+    if (inner && inner.faceDown === undefined) return { ...inner, faceDown: face[1]!.toLowerCase() === "face-down" };
+  }
   // Sheoldred's Edict : « nontoken creature », « creature token » (jeton ou carte, en plus du type).
   const tokenWord = /^(?:(nontoken) (.+)|((?:artifact |creature |enchantment |land )?(?:creature|artifact|enchantment|land)) token)$/i.exec(text.trim());
   if (tokenWord && !/\b(?:that|with|named|you control)\b/i.test(text)) {

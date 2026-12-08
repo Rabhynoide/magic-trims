@@ -107,7 +107,7 @@ export type GameAction =
       /** Payer le coût alternatif du sort (« You may pay {1}{B} rather than pay this spell's mana cost »). */
       alternative?: boolean;
       /** Coût alternatif de mot-clé : précipitation (dash), blitz, spectacle, déferlement (surge). */
-      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp";
+      castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending";
       /** Lancer pour son coût d'évocation : `true` celui de la carte, `"granted"` celui donné par un permanent (Ashling). */
       evoke?: boolean | "granted";
       /** Évocation « Exile a green card from your hand », Force of Vigor (coût alternatif) : la carte de la main exilée. */
@@ -141,7 +141,7 @@ export type GameAction =
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
-      graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath";
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters";
       /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
       splice?: CardInstanceId[];
       /** Fusion (702.102) : lancer les deux moitiés d'une carte scindée avec « Fuse », depuis la main. */

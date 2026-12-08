@@ -3,7 +3,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
@@ -505,6 +505,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "ascend":
       if (caster.zones.battlefield.length >= 10) grantCitysBlessing(g, caster);
       break;
+    case "landToken":
+      createLandTokens(g, caster, effect.name, effect.subtypes, effect.count, effect.tapped);
+      break;
     case "manifestDread": {
       // 701.62a : regarder les deux cartes du dessus au moment où l'effet s'applique, en manifester une, l'autre au cimetière.
       const top2 = caster.zones.library.slice(0, 2);
@@ -517,8 +520,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const moved = moveCardTo(g, chosen, "battlefield", "top", { controllerId: caster.id, faceDown: true });
       moved.revealedTo = [caster.id];
       moved.manifested = "manifest";
-      for (const id of top2) if (id !== chosen && g.cards[id]?.zone === "library") moveCardTo(g, id, "graveyard", "top");
+      const other = top2.find((id) => id !== chosen && g.cards[id]?.zone === "library");
+      if (other) moveCardTo(g, other, "graveyard", "top");
       log(g, null, `${caster.name} manifeste la terreur (créature 2/2 face cachée)${top2.length > 1 ? " et met l'autre carte au cimetière" : ""}.`);
+      emit(g, { type: "manifestedDread", playerId: caster.id, ...(other && g.cards[other]?.zone === "graveyard" ? { cardId: other } : {}) });
       break;
     }
     case "explore": {

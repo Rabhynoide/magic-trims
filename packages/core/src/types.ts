@@ -231,6 +231,8 @@ export interface FaceDownAs {
   subtypes: string[];
   power: number;
   toughness: number;
+  /** Yedora, Grave Gardener : « It's a Forest land » : pas une créature (ni force ni endurance). */
+  notCreature?: boolean;
 }
 
 export interface CardInstance {
@@ -334,6 +336,8 @@ export interface CardInstance {
   baseControllerId?: PlayerId;
   /** Capacités activées « une fois par tour » déjà utilisées (loyauté comprise) : le tour et leurs index. */
   usedAbilities?: { turn: number; indices: number[] };
+  /** Zimone, Mystery Unraveler : capacités de ce permanent déjà résolues ce tour (« the first time this ability has resolved this turn »), pour cet objet (`moves`). */
+  resolvedAbilities?: { turn: number; moves: number; indices: number[] };
   /** Tour où ce permanent est arrivé sur le champ de bataille (Power-up : « if he entered this turn »). */
   enteredTurn?: number;
   /** Power-up : les capacités déjà activées (une seule fois chacune tant que le permanent reste). */
@@ -413,11 +417,13 @@ export interface CardInstance {
   /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
   enterHaste?: boolean;
   enterExtraCounters?: { kind: string; n: number; ifType?: string }[];
+  /** Imminence (702.176a) : ce permanent est arrivé après le paiement de son coût d'imminence. */
+  impending?: boolean;
   /** Jace, Mirror Mage : « its starting loyalty is 1 » (copie à l'arrivée, 707.9b) : loyauté de départ remplacée. */
   startingLoyalty?: number;
   /** Renommée (702.112b) : la créature est renommée (jusqu'à ce qu'elle quitte le champ de bataille). */
   renowned?: boolean;
-  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp";
+  castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending";
   /**
    * Mutation (702.140) : les cartes d'un permanent fusionné, de celle du dessus à celle du dessous. `self` : la carte (ou le jeton)
    * qui était déjà ce permanent ; les autres n'ont plus d'objet à elles tant qu'elles sont fusionnées.
@@ -827,6 +833,8 @@ export interface PlayerState {
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   hasConceded: boolean;
+  /** Brine Elemental : « each opponent skips their next untap step » : nombre d'étapes de dégagement à passer (500.11). */
+  skipUntapSteps?: number;
 }
 
 /**
