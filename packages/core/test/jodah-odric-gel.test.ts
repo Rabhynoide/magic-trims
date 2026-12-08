@@ -133,7 +133,7 @@ describe("Jodah, the Unifier + Odric, Lunarch Marshal : pas de gel des couches (
     console.log(`${made} Trésors créés, combat compris : ${ms.toFixed(0)} ms`);
     // Old Gnawbone : autant de Trésors que de blessures infligées ; Odric donne la double initiative au Frappeur (deux fois 150).
     expect(made).toBe(300);
-    // 1,7 s ici ; 7,8 s avant les raccourcis des couches (tests de dépendance, couche 7 inutile), et plus d'une minute pour 800 Trésors.
+    // 1,6 s ici ; 8,5 s avant les raccourcis des couches (tests de dépendance, couche 7 inutile), et plus d'une minute pour 800 Trésors.
     expect(ms).toBeLessThan(8_000);
   });
 });
