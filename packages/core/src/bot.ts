@@ -176,6 +176,10 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
       ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
+      // Cartes de cimetière et objets sur la pile (Emeria Shepherd : « return target nonland permanent card from your graveyard ») :
+      // sans elles, le bot ne trouvait aucune cible et la partie se bloquait.
+      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard).map((id) => ({ kind: "card", id }) as Target),
+      ...g.stack.filter((id) => id !== waiting.instanceId).map((id) => ({ kind: "card", id }) as Target),
     ];
     const targets = specs.map((spec) => candidates.find((t) => isLegalTarget(g, spec, t, botId, waiting.instanceId)));
     // Les cibles facultatives qui manquent ne bloquent pas (« up to », « any number of » : le bot n'en choisit aucune de plus).

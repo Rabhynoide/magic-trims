@@ -7,6 +7,7 @@
  */
 import type { GameAction } from "./actions.js";
 import { chooseBotAction } from "./bot.js";
+import { chooseEvaluatedAction } from "./ia/bot-evalue.js";
 import { evaluateOutcome } from "./modes.js";
 import { applyAction } from "./reducer.js";
 import { createGame } from "./setup.js";
@@ -29,9 +30,13 @@ export interface SimOptions {
   maxActions?: number;
   /** Arrêt de sécurité : numéro de tour (par défaut 60). */
   maxTurns?: number;
+  /** Le bot de chaque joueur (même ordre que `decks`) : `simple` (défaut) ou `evalue` (recherche à un coup, `ia/bot-evalue.ts`). */
+  bots?: BotKind[];
   /** Appelé toutes les 25 actions (pour repérer où une partie se fige). */
   onProgress?: (actions: number, turn: number) => void;
 }
+
+export type BotKind = "simple" | "evalue";
 
 export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel";
 
@@ -113,7 +118,7 @@ export function playBotGame(options: SimOptions): SimGame {
       if (refusedAt.get(id) === g.version) continue;
       let action: GameAction | null;
       try {
-        action = chooseBotAction(g, id);
+        action = options.bots?.[ids.indexOf(id)] === "evalue" ? chooseEvaluatedAction(g, id) : chooseBotAction(g, id);
       } catch (err) {
         result.end = "plantage";
         result.crash = `chooseBotAction(${id}) : ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`;

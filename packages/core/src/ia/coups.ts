@@ -1,0 +1,818 @@
+/**
+ * Étape 2 des bots (docs/etudes/bots.md) : la liste des coups légaux d'un joueur, maintenant.
+ *
+ * Un coup est une action du moteur (`GameAction`) que `tryAction` accepte : chaque candidat est essayé sur l'état
+ * gelé (un refus se voit sans copier la partie), donc la liste respecte les règles exactement comme le moteur.
+ * Elle couvre la décision en cours, quelle qu'elle soit : main de départ, choix pendant la résolution (cibles
+ * d'une capacité déclenchée, « may », modes, cartes à choisir, regard, ordre des déclencheurs, remplacements,
+ * mana « any combination », règle des légendes, commandant qui change de zone), sorts et capacités avec leurs
+ * variantes (face, X, modes, cibles, coût alternatif, kicker, coûts de sacrifice / défausse / exil / engagement),
+ * attaquants, bloqueurs, répartition des blessures de combat, défausse au nettoyage, avancée du tour.
+ *
+ * Les combinaisons sont bornées (`limit` par famille de choix) : au-delà, la liste est tronquée et `complete`
+ * vaut `false`. La recherche (étape 3) s'en sert telle quelle ; elle n'a pas besoin de toutes les attaques
+ * possibles de 15 créatures vers 4 adversaires.
+ *
+ * Non énumérés (le moteur les fait lui-même ou ils ne changent pas la partie) : le choix des sources de mana
+ * (paiement automatique du moteur), les capacités de mana activées à la main, les actions « à la main » de la
+ * table virtuelle (`MANUAL_ACTIONS`), l'abandon, les réglages (arrêts de priorité).
+ */
+import type { GameAction } from "../actions.js";
+import { activeTurnControl } from "../clock.js";
+import { canAttack, canBlock, cantBlock, creatureStats, isCreature } from "../combat.js";
+import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
+import { flattenModes, modesAtCast, modesMax } from "../effects-match.js";
+import { expandTargetSpecs, type TargetSpec } from "../effects-types.js";
+import { matchesPermanent } from "../effects-match.js";
+import { freezeState } from "../etat-copie.js";
+import type { ManaType } from "../mana.js";
+import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
+import { controlsCommander, handSizeDiscards, refusalWithoutCopy, tryAction } from "../reducer.js";
+import { auraTarget } from "../effects-support.js";
+import { crewCost, crewPower, mutateTarget } from "../statics.js";
+import { abilitiesOfCard, stackTrigger } from "../triggers.js";
+import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
+
+export interface LegalActionsOptions {
+  /** Nombre maximal de variantes par famille de choix (cibles d'un sort, attaques, ordres…). Défaut : 64. */
+  limit?: number;
+  /**
+   * `false` : ne pas essayer chaque candidat sur le moteur (la liste peut alors contenir des coups que le moteur
+   * refusera). Pour un appelant qui applique de toute façon chaque coup (la recherche), cela évite de copier la
+   * partie deux fois par coup. Défaut : `true`.
+   */
+  validate?: boolean;
+}
+
+export interface LegalActions {
+  actions: GameAction[];
+  /** `false` quand une famille de choix a été tronquée par `limit`. */
+  complete: boolean;
+}
+
+interface Ctx {
+  g: GameState;
+  playerId: PlayerId;
+  /** Celui qui soumet les actions (le contrôleur du tour, 722). */
+  actorId: PlayerId;
+  limit: number;
+  validate: boolean;
+  complete: boolean;
+  out: GameAction[];
+  seen: Set<string>;
+}
+
+/** Les coups légaux de `playerId` maintenant (aucun si la partie attend un autre joueur). */
+export function legalActions(g: GameState, playerId: PlayerId, options: LegalActionsOptions = {}): LegalActions {
+  freezeState(g);
+  const control = activeTurnControl(g);
+  const ctx: Ctx = {
+    g,
+    playerId,
+    actorId: control?.controlledId === playerId ? control.controllerId : playerId,
+    limit: options.limit ?? 64,
+    validate: options.validate ?? true,
+    complete: true,
+    out: [],
+    seen: new Set(),
+  };
+  collect(ctx);
+  return { actions: ctx.out, complete: ctx.complete };
+}
+
+/** Ajoute le coup s'il est accepté par le moteur (et pas déjà dans la liste). */
+function offer(ctx: Ctx, action: GameAction): boolean {
+  const key = JSON.stringify(action);
+  if (ctx.seen.has(key)) return false;
+  ctx.seen.add(key);
+  if (ctx.validate) {
+    if (!tryAction(ctx.g, { actorId: ctx.actorId, action }).ok) return false;
+  } else {
+    // Sans validation complète : on écarte quand même les refus visibles sans copier la partie (timing, priorité, mana).
+    const refusal = refusalWithoutCopy(ctx.g, { actorId: ctx.actorId, action });
+    if (refusal) return false;
+  }
+  ctx.out.push(action);
+  return true;
+}
+
+function offerAll(ctx: Ctx, actions: Iterable<GameAction>): void {
+  for (const a of actions) offer(ctx, a);
+}
+
+// --- Combinatoire bornée -------------------------------------------------------------------------
+
+/** Les sous-ensembles de `items` de taille `min` à `max`, dans l'ordre, au plus `limit` (drapeau de troncature). */
+function subsets<T>(items: T[], min: number, max: number, limit: number, ctx: Ctx): T[][] {
+  const out: T[][] = [];
+  const hi = Math.min(max, items.length);
+  for (let k = Math.max(0, min); k <= hi; k++) {
+    const pick: T[] = [];
+    const rec = (start: number): boolean => {
+      if (pick.length === k) {
+        out.push([...pick]);
+        return out.length < limit;
+      }
+      for (let i = start; i <= items.length - (k - pick.length); i++) {
+        pick.push(items[i]!);
+        const go = rec(i + 1);
+        pick.pop();
+        if (!go) return false;
+      }
+      return true;
+    };
+    if (!rec(0)) {
+      ctx.complete = false;
+      break;
+    }
+  }
+  return out;
+}
+
+/** Les permutations de `items`, au plus `limit`. */
+function permutations<T>(items: T[], limit: number, ctx: Ctx): T[][] {
+  const out: T[][] = [];
+  const rec = (rest: T[], acc: T[]): boolean => {
+    if (rest.length === 0) {
+      out.push(acc);
+      return out.length < limit;
+    }
+    for (let i = 0; i < rest.length; i++) {
+      if (!rec([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, rest[i]!])) return false;
+    }
+    return true;
+  };
+  if (!rec(items, [])) ctx.complete = false;
+  return out;
+}
+
+/** Produit cartésien de listes, au plus `limit`. */
+function product<T>(lists: T[][], limit: number, ctx: Ctx): T[][] {
+  let acc: T[][] = [[]];
+  for (const list of lists) {
+    const next: T[][] = [];
+    for (const a of acc) {
+      for (const x of list) {
+        next.push([...a, x]);
+        if (next.length >= limit) break;
+      }
+      if (next.length >= limit) break;
+    }
+    if (next.length >= limit && acc.length * list.length > limit) ctx.complete = false;
+    acc = next;
+  }
+  return acc;
+}
+
+// --- Cibles --------------------------------------------------------------------------------------
+
+/** Tous les objets qu'une spécification de cible accepte (joueurs, cartes de toutes zones), au regard du moteur. */
+function targetCandidates(g: GameState, spec: TargetSpec, casterId: PlayerId, sourceId: string | undefined, x?: number): Target[] {
+  const out: Target[] = [];
+  for (const id of g.turnOrder) {
+    const t: Target = { kind: "player", id };
+    if (isLegalTarget(g, spec, t, casterId, sourceId, x)) out.push(t);
+  }
+  for (const card of Object.values(g.cards)) {
+    // Une carte cachée (main, bibliothèque d'un autre) n'est jamais candidate ; la main du lanceur l'est pour « hand ».
+    if (card.zone === "library") continue;
+    if (card.zone === "hand" && card.ownerId !== casterId) continue;
+    const t: Target = { kind: "card", id: card.instanceId };
+    if (isLegalTarget(g, spec, t, casterId, sourceId, x)) out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Les suites de cibles possibles pour des spécifications (déjà développées par `expandTargetSpecs`) : un objet
+ * légal par emplacement ; les emplacements facultatifs (« up to », « any number ») peuvent rester vides, à partir
+ * du premier vide. Bornées par `limit`.
+ */
+function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sourceId: string | undefined, x?: number): Target[][] {
+  if (specs.length === 0) return [[]];
+  const { g, limit } = ctx;
+  const cache = new Map<TargetSpec, Target[]>();
+  const candidates = (spec: TargetSpec) => {
+    let list = cache.get(spec);
+    if (!list) cache.set(spec, (list = targetCandidates(g, spec, casterId, sourceId, x)));
+    return list;
+  };
+  const out: Target[][] = [];
+  const picked: Target[] = [];
+  const rec = (i: number): boolean => {
+    if (i === specs.length) {
+      out.push([...picked]);
+      return out.length < limit;
+    }
+    const spec = specs[i]!;
+    const optional = !!(spec.upTo || spec.anyNumber);
+    // Un emplacement facultatif vide termine la liste (les suivants le sont aussi).
+    if (optional) {
+      out.push([...picked]);
+      if (out.length >= limit) return false;
+    }
+    for (const t of candidates(spec)) {
+      // Même objet deux fois pour une même spécification développée : seulement si elle le permet (blessures réparties).
+      if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && specs[j] === spec)) continue;
+      picked.push(t);
+      const go = rec(i + 1);
+      picked.pop();
+      if (!go) return false;
+    }
+    return true;
+  };
+  if (!rec(0)) ctx.complete = false;
+  // Les suites trop courtes pour une spécification obligatoire seront refusées par le moteur.
+  return out;
+}
+
+function opponentsCount(g: GameState, playerId: PlayerId): number {
+  return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded).length;
+}
+
+/** Les emplacements d'une liste de spécifications « pour chaque adversaire / any number » (bornés pour l'énumération). */
+function expand(g: GameState, specs: TargetSpec[], playerId: PlayerId): TargetSpec[] {
+  const slots = Math.min(6, Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length);
+  return expandTargetSpecs(specs, specs.some((s) => s.perPlayer) ? opponentsCount(g, playerId) : opponentsCount(g, playerId), slots);
+}
+
+// --- Décisions en attente ------------------------------------------------------------------------
+
+function collect(ctx: Ctx): void {
+  const { g, playerId } = ctx;
+  const me = g.players[playerId];
+  if (!me || me.hasConceded || me.lostReason) return;
+
+  // Main de départ (103.5).
+  if (me.mulliganBottom > 0) {
+    for (const ids of subsets(me.zones.hand, me.mulliganBottom, me.mulliganBottom, ctx.limit, ctx)) offer(ctx, { type: "bottomMulligan", cardIds: ids });
+    return;
+  }
+  if (me.handKept === false) {
+    offerAll(ctx, [{ type: "keepHand" }, { type: "mulligan" }]);
+    return;
+  }
+  if (playersChoosingOpeningHand(g).length > 0) return;
+
+  const cmd = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
+  if (cmd) return offerAll(ctx, [true, false].map((accept) => ({ type: "commanderZone", cardId: cmd.cardId, accept }) as GameAction));
+  if (g.commanderChoices?.length) return;
+
+  if (g.nameTypeChoice?.playerId === playerId) {
+    // Le nom et le type se choisissent dans des listes longues : seul le choix par défaut est proposé.
+    const d = defaultNameType(g);
+    if (d) offer(ctx, d);
+    ctx.complete = false;
+    return;
+  }
+  if (g.nameTypeChoice) return;
+
+  if (g.pendingCast?.playerId === playerId) {
+    offer(ctx, { type: "declineCast", cardId: g.pendingCast.cardId });
+    castVariants(ctx, g.cards[g.pendingCast.cardId]!);
+    return;
+  }
+  if (g.pendingCast) return;
+
+  if (g.replacementChoice?.playerId === playerId) {
+    return offerAll(ctx, g.replacementChoice.options.map((o) => ({ type: "chooseReplacement", optionId: o.id }) as GameAction));
+  }
+  if (g.replacementChoice) return;
+
+  if (g.pendingMana?.playerId === playerId) return manaChoices(ctx);
+  if (g.pendingMana) return;
+
+  const legend = g.legendChoices?.find((c) => c.playerId === playerId);
+  if (legend) return offerAll(ctx, legend.ids.map((id) => ({ type: "keepLegend", cardId: id }) as GameAction));
+  if (g.legendChoices?.length) return;
+
+  const order = g.triggerOrder?.find((o) => o.playerId === playerId);
+  if (order) {
+    for (const ids of permutations(order.ids, ctx.limit, ctx)) offer(ctx, { type: "orderTriggers", ids });
+    return;
+  }
+  if (g.triggerOrder?.length) return;
+
+  if (stackChoices(ctx)) return;
+
+  if (g.priority) {
+    const holder = g.priority.playerId;
+    if (holder !== playerId && !(g.settings.sharedTurns && g.teams.some((t) => t.includes(holder) && t.includes(playerId)))) return;
+    offer(ctx, { type: "passPriority" });
+    spellsAndAbilities(ctx);
+    return;
+  }
+
+  if (mustDeclareBlockers(g, playerId)) return blockChoices(ctx);
+  if (!isActivePlayer(g, playerId)) return;
+  if (Object.values(g.players).some((p) => !p.hasConceded && p.mulliganBottom > 0)) return;
+
+  const pendingDamage = g.combat?.damagePending?.[0];
+  if (pendingDamage && g.turn.step === "combatDamage") return damageChoices(ctx, pendingDamage);
+  if (g.turn.step === "declareBlockers" && waitingForBlockers(g)) return;
+
+  if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) return attackChoices(ctx);
+  if (g.turn.step === "cleanup") {
+    const excess = handSizeDiscards(g, playerId);
+    if (excess > 0) {
+      for (const ids of subsets(me.zones.hand, excess, excess, ctx.limit, ctx)) offer(ctx, { type: "discardToHandSize", cardIds: ids });
+      return;
+    }
+  }
+  // Pile vide, son tour : sorts, capacités, actions spéciales, puis avancer.
+  spellsAndAbilities(ctx);
+  offer(ctx, { type: "nextStep" });
+  offer(ctx, { type: "passTurn" });
+}
+
+/** « Add N mana in any combination of colors » : les combinaisons (multiensembles) de couleurs permises. */
+function manaChoices(ctx: Ctx): void {
+  const pending = ctx.g.pendingMana!;
+  const colors = [...new Set(pending.allowed)];
+  if (pending.sameColor) {
+    for (const c of colors) offer(ctx, { type: "chooseMana", mana: Array(pending.count).fill(c) });
+    return;
+  }
+  const out: ManaType[][] = [];
+  const rec = (start: number, acc: ManaType[]): boolean => {
+    if (acc.length === pending.count) {
+      out.push(acc);
+      return out.length < ctx.limit;
+    }
+    for (let i = pending.distinct ? start : start; i < colors.length; i++) {
+      if (pending.distinct && acc.includes(colors[i]!)) continue;
+      if (!rec(pending.distinct ? i + 1 : i, [...acc, colors[i]!])) return false;
+    }
+    return true;
+  };
+  if (!rec(0, [])) ctx.complete = false;
+  for (const mana of out) offer(ctx, { type: "chooseMana", mana });
+}
+
+/** Les choix demandés pendant une résolution ou une mise sur la pile ; `true` si l'un d'eux est en cours pour ce joueur. */
+function stackChoices(ctx: Ctx): boolean {
+  const { g, playerId } = ctx;
+  const stack = g.stack.map((id) => g.cards[id]!);
+
+  // Cibles d'une capacité déclenchée qu'il contrôle (603.3d).
+  const waiting = stack.find((c) => c.ability?.needsTargets && c.controllerId === playerId);
+  if (waiting) {
+    const specs = stackTrigger(g.cardData[waiting.cardId], waiting.ability!)?.effects.targets ?? [];
+    for (const targets of targetSequences(ctx, expand(g, specs, playerId), playerId, waiting.instanceId)) {
+      offer(ctx, { type: "chooseTargets", cardId: waiting.instanceId, targets });
+    }
+    return true;
+  }
+
+  // Copie d'un sort dont il peut changer les cibles (707.10c) : les mêmes, ou d'autres.
+  const copy = stack.find((c) => c.newTargets && c.controllerId === playerId);
+  if (copy) {
+    offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
+    const effects = spellEffectsOf(g, copy);
+    if (effects) {
+      for (const targets of targetSequences(ctx, expand(g, effects.targets, playerId), playerId, copy.instanceId)) {
+        offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets });
+      }
+    }
+    return true;
+  }
+
+  // « You may … » : oui ou non, avec le permanent choisi ou la valeur payée quand il y en a.
+  const deciding = stack.find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === playerId);
+  if (deciding) {
+    const id = deciding.instanceId;
+    offer(ctx, { type: "decideOptional", cardId: id, accept: false });
+    const before = ctx.out.length;
+    offer(ctx, { type: "decideOptional", cardId: id, accept: true });
+    const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
+    // Un permanent à choisir (sacrifice…) : chacun des siens, puis tous les permanents.
+    if (ctx.out.length === before) {
+      const mine = g.players[playerId]!.zones.battlefield;
+      for (const choice of mine) offer(ctx, { type: "decideOptional", cardId: id, accept: true, choice });
+    }
+    if (trigger?.payMana && /\{X\}/i.test(trigger.payMana)) {
+      for (let x = 0; x <= Math.min(20, availableManaUpperBound(g, playerId)); x++) offer(ctx, { type: "decideOptional", cardId: id, accept: true, x });
+    }
+    offer(ctx, { type: "decideOptional", cardId: id, accept: true, faceDown: true });
+    return true;
+  }
+
+  // Fenêtre de choix de cartes (recherche, main révélée, tas, vote, prolifération…).
+  const picking = stack.find((c) => c.cardChoice && (c.cardChoice.playerId ?? c.controllerId) === playerId);
+  if (picking) {
+    const choice = picking.cardChoice!;
+    const max = choice.perPlayer ? choice.options.length : choice.max;
+    for (const ids of subsets(choice.options, choice.min, max, ctx.limit, ctx)) offer(ctx, { type: "chooseCards", cardId: picking.instanceId, cardIds: ids });
+    // Ordre (401.4) : les permutations de toutes les options.
+    if (choice.kind === "order") {
+      for (const ids of permutations(choice.options, ctx.limit, ctx)) offer(ctx, { type: "chooseCards", cardId: picking.instanceId, cardIds: ids });
+    }
+    return true;
+  }
+
+  // Modes d'un sort ou d'une capacité, choisis sur la pile.
+  const choosing = stack.find((c) => c.modes && !c.modes.chosen && c.controllerId === playerId);
+  if (choosing) {
+    const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
+    const spec = effects?.modes;
+    if (spec) {
+      const max = modesMax(spec, controlsCommander(g, playerId));
+      const indices = spec.list.map((_, i) => i);
+      const lists = spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
+      for (const modes of lists) offer(ctx, { type: "chooseModes", cardId: choosing.instanceId, modes });
+    }
+    return true;
+  }
+
+  // Regard / surveillance : chaque partage dessus / dessous, dans chaque ordre (les cartes regardées sont connues du joueur).
+  const scrying = stack.find((c) => c.scry && !c.scry.done && c.controllerId === playerId);
+  if (scrying) {
+    const seen = g.players[playerId]!.zones.library.slice(0, scrying.scry!.count);
+    const keepSets = scrying.scry!.topOnly ? [seen] : subsets(seen, 0, seen.length, ctx.limit, ctx);
+    for (const top of keepSets) {
+      const bottom = seen.filter((id) => !top.includes(id));
+      for (const topOrder of permutations(top, Math.max(1, Math.floor(ctx.limit / keepSets.length)), ctx)) {
+        offer(ctx, { type: "scry", cardId: scrying.instanceId, top: topOrder, bottom });
+        if (scrying.scry!.mayShuffle) offer(ctx, { type: "scry", cardId: scrying.instanceId, top: topOrder, bottom, shuffle: true });
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+/** « You may choose the same mode more than once » : exactement `n` modes, répétitions permises (multiensembles). */
+function repeatedModes(indices: number[], n: number, ctx: Ctx): number[][] {
+  const out: number[][] = [];
+  const rec = (start: number, acc: number[]): boolean => {
+    if (acc.length === n) {
+      out.push(acc);
+      return out.length < ctx.limit;
+    }
+    for (let i = start; i < indices.length; i++) if (!rec(i, [...acc, indices[i]!])) return false;
+    return true;
+  };
+  if (!rec(0, [])) ctx.complete = false;
+  return out;
+}
+
+/** Borne haute du mana qu'il peut produire (réserve + permanents dégagés), pour énumérer X. */
+function availableManaUpperBound(g: GameState, playerId: PlayerId): number {
+  const p = g.players[playerId]!;
+  const pool = Object.values(p.manaPool as unknown as Record<string, number>).reduce((n, v) => n + (typeof v === "number" ? v : 0), 0);
+  const untapped = p.zones.battlefield.filter((id) => !g.cards[id]!.tapped).length;
+  return pool + untapped;
+}
+
+// --- Sorts, capacités, actions spéciales --------------------------------------------------------
+
+const ALT_KEYWORDS: Record<NonNullable<Extract<GameAction, { type: "castSpell" }>["castAlt"]>, RegExp> = {
+  dash: /^Dash\b/m,
+  blitz: /^Blitz\b/m,
+  spectacle: /^Spectacle\b/m,
+  surge: /^Surge\b/m,
+  mutate: /^Mutate\b/m,
+  prototype: /^Prototype\b/m,
+  emerge: /^Emerge\b/m,
+  prowl: /^Prowl\b/m,
+  bestow: /^Bestow\b/m,
+  warp: /^Warp\b/m,
+};
+
+function oracleOf(g: GameState, card: CardInstance): string {
+  const data = g.cardData[card.cardId];
+  return [data?.oracleText ?? "", ...(data?.faces ?? []).map((f) => f.oracleText ?? "")].join("\n");
+}
+
+function spellsAndAbilities(ctx: Ctx): void {
+  const { g, playerId } = ctx;
+  const me = g.players[playerId]!;
+  // Sorts : main, zone de commandement, cimetière (rétrospective…), exil et dessus de bibliothèque (permissions).
+  const castable = [
+    ...me.zones.hand,
+    ...me.zones.command.filter((id) => g.cards[id]?.isCommander),
+    ...me.zones.graveyard,
+    ...Object.values(g.cards).filter((c) => c.zone === "exile" && c.castPermission && (c.castPermission.caster ?? c.ownerId) === playerId).map((c) => c.instanceId),
+    ...(me.zones.library[0] ? [me.zones.library[0]] : []),
+  ];
+  for (const id of castable) {
+    const card = g.cards[id]!;
+    const data = g.cardData[card.cardId];
+    const land = /\bLand\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
+    if (card.zone === "hand" || card.zone === "library" || card.zone === "exile") {
+      if (land || data?.faces?.some((f) => /\bLand\b/.test(f.typeLine))) landVariants(ctx, card);
+    }
+    if (!land || data?.faces?.some((f) => !/\bLand\b/.test(f.typeLine))) castVariants(ctx, card);
+    if (card.zone === "hand") specialActions(ctx, card);
+  }
+  // Capacités activées : permanents qu'il contrôle, cartes de son cimetière et de sa main, commandant (ninjutsu).
+  const sources = [
+    ...g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId),
+    ...me.zones.graveyard,
+    ...me.zones.hand,
+    ...me.zones.command,
+  ];
+  for (const id of sources) activationVariants(ctx, g.cards[id]!);
+  // Retourner face visible une créature face cachée (702.37e), déverrouiller une porte (709.5e).
+  for (const id of me.zones.battlefield) {
+    const c = g.cards[id]!;
+    if (c.faceDown && c.controllerId === playerId) {
+      offer(ctx, { type: "turnFaceUp", cardId: id });
+      for (const choice of me.zones.hand) offer(ctx, { type: "turnFaceUp", cardId: id, choice });
+    }
+    offer(ctx, { type: "unlockDoor", cardId: id, door: 0 });
+    offer(ctx, { type: "unlockDoor", cardId: id, door: 1 });
+  }
+}
+
+function landVariants(ctx: Ctx, card: CardInstance): void {
+  const data = ctx.g.cardData[card.cardId];
+  const faces = data?.faces && data.faces.length > 1 ? data.faces.map((_, i) => i) : [undefined];
+  for (const face of faces) {
+    const base: GameAction = { type: "playLand", cardId: card.instanceId, ...(face !== undefined ? { face } : {}) };
+    offer(ctx, base);
+    offer(ctx, { ...base, untap: true } as GameAction);
+  }
+}
+
+function specialActions(ctx: Ctx, card: CardInstance): void {
+  const text = oracleOf(ctx.g, card);
+  const id = card.instanceId;
+  if (/\bForetell\b/.test(text)) offer(ctx, { type: "foretell", cardId: id });
+  if (/\bPlot\b/.test(text)) offer(ctx, { type: "plot", cardId: id });
+  if (/\bSuspend\b/.test(text)) offer(ctx, { type: "suspend", cardId: id });
+  if (/\b(Morph|Megamorph|Disguise)\b/.test(text)) offer(ctx, { type: "castMorph", cardId: id });
+  if (/\bMiracle\b/.test(text)) offer(ctx, { type: "revealMiracle", cardId: id });
+}
+
+type Cast = Extract<GameAction, { type: "castSpell" }>;
+
+/** Les façons de lancer cette carte : face, coût (normal, alternatif, mot-clé, rétrospective…), X, kicker, modes, cibles. */
+function castVariants(ctx: Ctx, card: CardInstance): void {
+  const { g, playerId } = ctx;
+  const data = g.cardData[card.cardId];
+  if (!data) return;
+  const text = oracleOf(g, card);
+  const faces = data.faces && data.faces.length > 1 ? data.faces.map((_, i) => i) : [undefined];
+  // Façons de payer : un essai sans cible ni X (refus « Choisis… » attendus) ne dit pas si la façon existe ; on garde la liste courte par les mots-clés.
+  const ways: Partial<Cast>[] = [{}];
+  if (card.zone === "graveyard") {
+    ways.length = 0;
+    for (const kind of ["flashback", "disturb", "escape", "aftermath"] as const) ways.push({ graveyardCast: kind });
+    // Permissions données par un permanent (Underworld Breach, Lurrus…) : le lancer normal depuis le cimetière.
+    ways.push({});
+  }
+  if (/\bEvoke\b/.test(text)) ways.push({ evoke: true });
+  if (/\bKicker\b|\bMultikicker\b/.test(text)) ways.push({ kicked: true });
+  for (const [alt, re] of Object.entries(ALT_KEYWORDS)) if (re.test(text)) ways.push({ castAlt: alt as Cast["castAlt"] });
+  if (/rather than pay (this spell's|its) mana cost/i.test(text)) ways.push({ alternative: true });
+  if (/\bFuse\b/.test(text)) ways.push({ fuse: true });
+
+  const hasX = /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
+  const xs = hasX ? Array.from({ length: Math.min(16, availableManaUpperBound(g, playerId)) + 1 }, (_, i) => i) : [undefined];
+
+  let budget = ctx.limit;
+  for (const face of faces) {
+    for (const way of ways) {
+      const faceIndex = face ?? card.faceIndex;
+      const effects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, way.alternative ?? false) : null;
+      const spec = effects?.modes;
+      const modeLists: (number[] | undefined)[] = [undefined];
+      if (spec && modesAtCast(effects)) {
+        modeLists.length = 0;
+        const max = modesMax(spec, controlsCommander(g, playerId));
+        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx));
+      }
+      for (const modes of modeLists) {
+        const flat = effects && modes ? flattenModes(effects, modes) : effects;
+        let specs = flat?.targets ?? [];
+        // Aura (303.4a) et mutation (702.140a) : la cible se choisit en lançant le sort.
+        if (!flat && g.settings.enforceRules) {
+          const typeLine = data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
+          const aura = auraTarget(typeLine, data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
+          if (aura?.permanent || aura?.player) specs = [aura];
+        }
+        if (way.castAlt === "mutate") specs = [mutateTarget()];
+        for (const x of xs) {
+          const seqs = targetSequences(ctx, expand(g, specs, playerId), playerId, card.instanceId, x);
+          for (const targets of seqs) {
+            const action: Cast = {
+              type: "castSpell",
+              cardId: card.instanceId,
+              ...(face !== undefined ? { face } : {}),
+              ...way,
+              ...(x !== undefined ? { x } : {}),
+              ...(modes ? { modes } : {}),
+              ...(targets.length > 0 ? { targets } : {}),
+            };
+            costVariants(ctx, card, flat, action);
+            if (--budget <= 0) {
+              ctx.complete = false;
+              return;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Coûts supplémentaires d'un sort : sacrifier ou engager un permanent (choix parmi les siens), sinon le sort tel quel. */
+function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof spellEffectsOf>, action: Cast): void {
+  const { g, playerId } = ctx;
+  const mine = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId && id !== card.instanceId);
+  if (effects?.sacrifice) {
+    for (const sacrifice of mine.filter((id) => matchesPermanent(g, g.cards[id]!, effects.sacrifice!, playerId))) offer(ctx, { ...action, sacrifice });
+    return;
+  }
+  if (effects?.tapCost) {
+    for (const tapCost of mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, effects.tapCost!, playerId))) offer(ctx, { ...action, tapCost });
+    return;
+  }
+  if (effects?.additionalCosts?.length) {
+    // Coûts supplémentaires plus rares (défausse de plusieurs cartes, exil…) : seulement la variante « payer le mana à la place » quand elle existe.
+    ctx.complete = false;
+    offer(ctx, { ...action, extraCosts: effects.additionalCosts.map(() => ({ mana: true })) });
+  }
+  offer(ctx, action);
+}
+
+type Activate = Extract<GameAction, { type: "activateAbility" }>;
+
+/** Les activations possibles d'une carte : chaque capacité (hors mana), X, cibles et choix des coûts. */
+function activationVariants(ctx: Ctx, card: CardInstance): void {
+  const { g, playerId } = ctx;
+  if (card.faceDown) return;
+  let abilities;
+  try {
+    abilities = abilitiesOfCard(g, card).activated;
+  } catch {
+    return;
+  }
+  const mine = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId);
+  abilities.forEach((ability, index) => {
+    if (ability.mana) return;
+    if (ability.zone === "battlefield" ? card.zone !== "battlefield" : card.zone !== ability.zone && !(ability.commandZone && card.zone === "command")) return;
+    const base: Activate = { type: "activateAbility", cardId: card.instanceId, index };
+    // Un premier essai sans rien de plus : écarte vite une capacité hors timing ou déjà utilisée.
+    const quick = tryAction(g, { actorId: ctx.actorId, action: base });
+    if (!quick.ok && !/^(Choisis|Cible|Il faut|Valeur de X|X ne|Au plus)/.test(quick.error)) return;
+    const { cost } = ability;
+    // Choix des coûts.
+    const costChoices: Partial<Activate>[][] = [];
+    if (cost.sacrifice) {
+      const n = cost.sacrificeCount ?? 1;
+      const pool = mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.sacrifice!, playerId) && !(id === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)));
+      costChoices.push(subsets(pool, n, n, ctx.limit, ctx).map(([first, ...rest]) => ({ sacrifice: first, ...(rest.length ? { sacrifices: rest } : {}) })));
+    }
+    if (cost.discardCards && !cost.discardRandom && !cost.discardHand) {
+      const n = cost.discardCards;
+      const hand = g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId);
+      costChoices.push(subsets(hand, n, n, ctx.limit, ctx).map((discard) => ({ discard })));
+    }
+    if (cost.exileFromGraveyard && !cost.exileFromGraveyard.countX) {
+      const n = cost.exileFromGraveyard.count;
+      const spec = { label: "", graveyard: cost.exileFromGraveyard.filter };
+      const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
+      costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
+    }
+    if (cost.tapOthers) {
+      const { count, filter } = cost.tapOthers;
+      const pool = mine.filter((id) => id !== card.instanceId && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
+      costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
+    }
+    if (cost.crew !== undefined) costChoices.push(crewChoices(ctx, card, cost.crew).map((crew) => ({ crew })));
+    const costs = product(costChoices, ctx.limit, ctx).map((parts) => Object.assign({}, ...parts) as Partial<Activate>);
+    const hasX = /\{X\}/.test(cost.mana ?? "") || cost.loyaltyX || cost.energyX;
+    const xs = hasX ? Array.from({ length: Math.min(16, Math.max(availableManaUpperBound(g, playerId), card.counters.loyalty ?? 0, g.players[playerId]!.counters.energy ?? 0)) + 1 }, (_, i) => i) : [undefined];
+    const specs = expand(g, ability.effects.targets, playerId);
+    let budget = ctx.limit;
+    for (const x of xs) {
+      for (const targets of targetSequences(ctx, specs, playerId, card.instanceId, x)) {
+        for (const c of costs) {
+          offer(ctx, { ...base, ...c, ...(x !== undefined ? { x } : {}), ...(targets.length ? { targets } : {}) });
+          if (--budget <= 0) {
+            ctx.complete = false;
+            return;
+          }
+        }
+      }
+    }
+  });
+}
+
+/** Équipages possibles : les ensembles minimaux de créatures dégagées dont la force suffit. */
+function crewChoices(ctx: Ctx, vehicle: CardInstance, crew: number): CardInstanceId[][] {
+  const { g, playerId } = ctx;
+  const needed = crewCost(g, vehicle, crew);
+  const pool = g.players[playerId]!.zones.battlefield
+    .map((id) => g.cards[id]!)
+    .filter((c) => c.instanceId !== vehicle.instanceId && !c.tapped && isCreature(g, c))
+    .map((c) => ({ id: c.instanceId, power: crewPower(g, c, creatureStats(g, c).power) }))
+    .filter((c) => c.power > 0);
+  const out: CardInstanceId[][] = [];
+  for (const set of subsets(pool, 1, pool.length, ctx.limit * 4, ctx)) {
+    const total = set.reduce((n, c) => n + c.power, 0);
+    // Minimal : retirer n'importe laquelle ferait passer sous le seuil.
+    if (total >= needed && set.every((c) => total - c.power < needed)) out.push(set.map((c) => c.id));
+    if (out.length >= ctx.limit) break;
+  }
+  return out;
+}
+
+// --- Combat --------------------------------------------------------------------------------------
+
+/**
+ * Attaques : pour chaque créature qui peut attaquer, ne pas attaquer ou attaquer l'un des joueurs ou planeswalkers
+ * / batailles attaquables. Toutes les combinaisons quand elles tiennent dans `limit`, sinon une sélection
+ * structurée (aucune, toutes vers chaque cible, chaque créature seule vers chaque cible, toutes sauf une).
+ */
+function attackChoices(ctx: Ctx): void {
+  const { g, playerId } = ctx;
+  const attackers = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === playerId && canAttack(g, c));
+  const defenders: { defender: PlayerId; permanent?: CardInstanceId }[] = [];
+  for (const pid of g.turnOrder) {
+    if (pid === playerId || g.players[pid]!.hasConceded || g.teams.some((t) => t.includes(pid) && t.includes(playerId))) continue;
+    defenders.push({ defender: pid });
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const type = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+      if (/\b(Planeswalker|Battle)\b/.test(type)) defenders.push({ defender: pid, permanent: id });
+    }
+  }
+  // Les batailles protégées par un adversaire (310.5) : le moteur valide.
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (c.protectorId && c.protectorId !== playerId && !defenders.some((d) => d.permanent === id)) defenders.push({ defender: c.protectorId, permanent: id });
+    }
+  }
+  type Attack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+  const options = attackers.map((a) => [null, ...defenders.map((d) => ({ cardId: a.instanceId, ...d }))] as (Attack | null)[]);
+  const total = options.reduce((n, o) => n * o.length, 1);
+  const combos: (Attack | null)[][] = [];
+  if (total <= ctx.limit) combos.push(...product(options, ctx.limit, ctx));
+  else {
+    ctx.complete = false;
+    combos.push(attackers.map(() => null));
+    defenders.forEach((_, d) => {
+      combos.push(options.map((o) => o[d + 1]!));
+      attackers.forEach((_, i) => combos.push(options.map((o, j) => (j === i ? o[d + 1]! : null))));
+      attackers.forEach((_, i) => combos.push(options.map((o, j) => (j === i ? null : o[d + 1]!))));
+    });
+  }
+  for (const combo of combos) offer(ctx, { type: "declareAttackers", attackers: combo.filter((a): a is Attack => a !== null) });
+}
+
+/** Blocages : chaque créature dégagée bloque un attaquant qui la menace, ou rien. Même borne que les attaques. */
+function blockChoices(ctx: Ctx): void {
+  const { g, playerId } = ctx;
+  const combat = g.combat!;
+  const attackers = Object.keys(combat.attackers).filter((id) => g.cards[id]?.zone === "battlefield").map((id) => g.cards[id]!);
+  const blockers = g.players[playerId]!.zones.battlefield
+    .map((id) => g.cards[id]!)
+    .filter((c) => c.controllerId === playerId && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
+  type Block = { cardId: CardInstanceId; attackerId: CardInstanceId };
+  const options = blockers.map((b) => [null, ...attackers.filter((a) => canBlock(g, b, a)).map((a) => ({ cardId: b.instanceId, attackerId: a.instanceId }))] as (Block | null)[]);
+  const total = options.reduce((n, o) => n * o.length, 1);
+  const combos: (Block | null)[][] = [];
+  if (total <= ctx.limit) combos.push(...product(options, ctx.limit, ctx));
+  else {
+    ctx.complete = false;
+    combos.push(blockers.map(() => null));
+    // Chaque bloqueur seul sur chaque attaquant, puis chaque attaquant bloqué par tous ceux qui le peuvent.
+    options.forEach((o, i) => o.slice(1).forEach((b) => combos.push(options.map((_, j) => (j === i ? b : null)))));
+    for (const a of attackers) combos.push(options.map((o) => o.find((b) => b?.attackerId === a.instanceId) ?? null));
+  }
+  for (const combo of combos) offer(ctx, { type: "declareBlockers", blocks: combo.filter((b): b is Block => b !== null) });
+}
+
+/**
+ * Répartition des blessures d'un attaquant (510.1c-d) : la proposition du moteur, et pour chaque ordre des
+ * bloqueurs, les blessures mortelles dans cet ordre puis le reste au dernier (ou au joueur, avec piétinement).
+ */
+function damageChoices(ctx: Ctx, attackerId: CardInstanceId): void {
+  const { g } = ctx;
+  const split = g.combat!.damageSplit?.[attackerId];
+  if (split) offer(ctx, { type: "assignCombatDamage", attackerId, blockers: split.blockers, defender: split.defender });
+  const attacker = g.cards[attackerId]!;
+  const power = Math.max(0, creatureStats(g, attacker).power);
+  const blockerIds = Object.entries(g.combat!.blockers).filter(([, a]) => a === attackerId).map(([b]) => b);
+  const trample = split ? split.defender !== undefined : false;
+  for (const order of permutations(blockerIds, ctx.limit, ctx)) {
+    let left = power;
+    const blockers: Record<CardInstanceId, number> = {};
+    for (const id of order) {
+      const c = g.cards[id]!;
+      const lethal = Math.max(0, creatureStats(g, c).toughness - (c.damage ?? 0));
+      const dealt = Math.min(left, lethal);
+      blockers[id] = dealt;
+      left -= dealt;
+    }
+    if (trample) offer(ctx, { type: "assignCombatDamage", attackerId, blockers, defender: left });
+    if (order.length > 0) {
+      const last = order[order.length - 1]!;
+      offer(ctx, { type: "assignCombatDamage", attackerId, blockers: { ...blockers, [last]: blockers[last]! + left }, ...(trample ? { defender: 0 } : {}) });
+    }
+  }
+}
