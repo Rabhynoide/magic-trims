@@ -1,4 +1,4 @@
-// Parties de bots contre bots, sans interface ni délai (étape 1 de docs/etudes/bots.md).
+// Parties de bots contre bots, sans interface ni délai (étape 1 de docs/etudes/bots.md). Campagne de recherche de bugs sur tous les decks : campagne.mts.
 //   npm run bots -- --decks Sheoldred,Zedruu --parties 200
 //   npm run bots -- --rejouer <fichier.jsonl.gz> --partie 3        (rejoue un replay et affiche la fin du journal)
 // Decks : sous-chaîne du nom d'un préconstruit (packages/app/src/renderer/src/data/precons.json), ou `@liste.txt`
@@ -11,19 +11,13 @@
 //           --ia-alterner : les bots tournent d'une partie à l'autre (mêmes decks, bots échangés) ; le résumé compte alors les victoires par bot
 // Sortie : un résumé court sur la sortie standard ; replays dans <sortie>/parties-<date>.jsonl.gz (ligne 1 : en-tête avec decks et version,
 // puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée.
-import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { Worker } from "node:worker_threads";
+import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
-import {
-  foldName, parseDeckList, playBotGame, REPLAY_FORMAT, replayGame, toCardData,
-  type BotKind, type ResolvedDeck, type ScryfallCard, type SimAction, type SimDeck, type SimResult,
-} from "../../packages/core/src/index.ts";
-import { oracleCards } from "../photo-moteur/oracle-cache.mts";
+import { REPLAY_FORMAT, replayGame, type BotKind, type SimAction, type SimDeck, type SimResult } from "../../packages/core/src/index.ts";
+import { engineVersion, loadDecks, newSlot, runGame as runGameIn, specFromArg, type GameLine, type Header, type Slot } from "./commun.mts";
 
-const root = resolve(import.meta.dirname, "../..");
 const args = process.argv.slice(2);
 const opt = (name: string): string | undefined => {
   const i = args.indexOf(`--${name}`);
@@ -35,17 +29,6 @@ const num = (name: string, dflt: number): number => {
   if (!Number.isFinite(Number(v))) throw new Error(`--${name} attend un nombre.`);
   return Number(v);
 };
-
-const engineVersion = (): string => {
-  try {
-    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-  } catch {
-    return "inconnue";
-  }
-};
-
-interface Header { type: "entete"; format: number; moteur: string; date: string; decks: { name: string; deck: ResolvedDeck }[] }
-interface GameLine { type: "partie"; seed: number; ordre: number[]; resultat: SimResult; actions: [string, SimAction["action"]][] }
 
 // --- Mode replay -------------------------------------------------------------------------------
 const replayFile = opt("rejouer");
@@ -68,51 +51,8 @@ if (deckArgs.length < 2 || deckArgs.length > 5) {
   console.error("Usage : npm run bots -- --decks <deck1>,<deck2>[,…] [--parties N] [--graine S] [--sortie DOSSIER] (2 à 5 decks)");
   process.exit(2);
 }
-const preconFile = join(root, "packages/app/src/renderer/src/data/precons.json");
-const precons = (JSON.parse(readFileSync(preconFile, "utf8")) as { decks: { name: string; set: string; edition: string; commanders: string[]; cards: string[] }[] }).decks;
-
-const specs = deckArgs.map((a) => {
-  if (a.startsWith("@")) {
-    const p = parseDeckList(readFileSync(a.slice(1), "utf8"));
-    return { name: a.slice(1).replace(/^.*[\\/]/, "").replace(/\.\w+$/, ""), commanders: p.commanders, mainboard: p.mainboard };
-  }
-  const q = foldName(a);
-  const hits = precons.filter((p) => foldName(p.name).includes(q) || foldName(p.commanders.join(" ")).includes(q));
-  const best = hits.find((p) => p.edition === "classic") ?? hits[0];
-  if (!best) throw new Error(`Aucun préconstruit ne correspond à « ${a} ».`);
-  if (new Set(hits.map((h) => h.name)).size > 1) console.warn(`« ${a} » correspond à plusieurs decks (${[...new Set(hits.map((h) => h.name))].join(", ")}) : ${best.name} retenu.`);
-  return { name: best.name, commanders: parseDeckList(best.commanders.join("\n")).mainboard, mainboard: parseDeckList(best.cards.join("\n")).mainboard };
-});
-const parsed = specs;
-
-const wanted = new Set<string>();
-/** Noms à chercher pour une ligne : le nom écrit, puis l'alias entre parenthèses (« Carte (Autre nom) », variantes des listes de préconstruits). */
-const nameVariants = (name: string): string[] => {
-  const alias = /^(.*?)\s*\((.+)\)$/.exec(name);
-  return [foldName(name), ...(alias ? [foldName(alias[1]!), foldName(alias[2]!)] : [])];
-};
-for (const p of parsed) for (const e of [...p.commanders, ...p.mainboard]) for (const k of nameVariants(e.name)) wanted.add(k);
-const found = new Map<string, ScryfallCard>();
-for (const l of readFileSync(await oracleCards(), "utf8").split("\n")) {
-  if (!l) continue;
-  const r = JSON.parse(l) as ScryfallCard & { layout?: string };
-  if (r.layout === "art_series" || r.layout === "token" || r.layout === "double_faced_token" || r.layout === "emblem") continue;
-  const key = foldName(r.name);
-  const front = key.split(" // ")[0]!;
-  for (const k of new Set([key, front])) if (wanted.has(k) && !found.has(k)) found.set(k, r);
-}
-const decks: SimDeck[] = parsed.map((p, i) => {
-  const get = (name: string) => {
-    const raw = nameVariants(name).map((k) => found.get(k)).find((r) => r);
-    if (!raw) throw new Error(`Carte introuvable dans le bulk Oracle : ${name} (deck ${specs[i]!.name}).`);
-    return toCardData(raw);
-  };
-  const deck: ResolvedDeck = {
-    commanders: p.commanders.map((e) => get(e.name)),
-    cards: p.mainboard.map((e) => ({ card: get(e.name), quantity: e.quantity })),
-  };
-  return { name: specs[i]!.name, deck };
-});
+const specs = deckArgs.map(specFromArg);
+const { decks } = await loadDecks(specs);
 
 // --- Parties ---------------------------------------------------------------------------------------
 const parties = num("parties", 10);
@@ -147,32 +87,8 @@ const botWins = new Map<BotKind, number>();
  * à la fois, et un gel du moteur (boucle sans fin) est repéré au bout de `--delai` secondes sans bloquer le script
  * (le thread gelé est arrêté et remplacé). Les résultats sont repris dans l'ordre des parties : même sortie qu'en série.
  */
-interface Slot { worker: Worker }
-const newSlot = (): Slot => ({ worker: new Worker(new URL("./partie-worker.mts", import.meta.url), { execArgv: ["--import", "tsx"] }) });
-async function runGame(slot: Slot, gameDecks: SimDeck[], seed: number, bots: BotKind[]): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
-  let progress = { actions: 0, turn: 1 };
-  return await new Promise((res, rej) => {
-    const { worker } = slot;
-    const cleanup = () => { clearTimeout(timer); worker.off("message", onMessage); worker.off("error", onError); };
-    const timer = setTimeout(() => {
-      cleanup();
-      void worker.terminate();
-      res({
-        result: { seed, end: "gel", winners: [], turns: progress.turn, actions: progress.actions, refusals: [], eliminated: {}, detail: `aucune réponse depuis ${timeoutMs / 1000} s, après ~${progress.actions} actions (tour ${progress.turn}) ; rejouer avec la même graine` },
-        replay: [],
-        frozen: true,
-      });
-    }, timeoutMs);
-    const onMessage = (m: { progress?: typeof progress; done?: { result: SimResult; replay: SimAction[] } }) => {
-      if (m.progress) { progress = m.progress; timer.refresh(); }
-      if (m.done) { cleanup(); res({ ...m.done, frozen: false }); }
-    };
-    const onError = (e: Error) => { cleanup(); rej(e); };
-    worker.on("message", onMessage);
-    worker.on("error", onError);
-    worker.postMessage({ decks: gameDecks, seed, maxActions, maxTurns, bots, botTimeMs });
-  });
-}
+const runGame = (slot: Slot, gameDecks: SimDeck[], seed: number, bots: BotKind[]) =>
+  runGameIn(slot, { decks: gameDecks, seed, maxActions, maxTurns, bots, botTimeMs }, timeoutMs);
 const threads = Math.max(1, Math.min(num("fils", availableParallelism()), parties));
 const games = Array.from({ length: parties }, (_, i) => ({
   seed: (baseSeed + i) >>> 0,

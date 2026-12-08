@@ -1,0 +1,174 @@
+// Campagne de recherche de bugs : chaque deck est joué N fois contre des adversaires variés (bots contre bots, sans interface),
+// avec détection des plantages, gels, blocages, parties sans fin, incohérences de l'état et effets laissés à la main.
+//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --parties 12
+//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --rapport-seul     (régénère le rapport sans jouer)
+//   npx tsx scripts/bots/campagne.mts --sortie D:/campagne --refaire "Federation Fleet#3"   (rejoue un cas et affiche la fin du journal)
+// Procédure complète : docs/campagne-bugs.md.
+// Decks : par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
+//   commandant contient a ou b ; --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
+// Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
+//   --max-tours N (60) · --max-actions N (20000) · --ia simple|evalue|recherche (simple) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
+// Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
+// Sortie (un seul dossier à zipper) : rapport.md, problemes.csv, decks.csv, cartes.csv, campagne.jsonl (une ligne par partie), replays/ (parties fautives, rejouables avec parties.mts --rejouer).
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { foldName, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
+import { allPreconSpecs, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
+import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
+import { readdirSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const opt = (name: string): string | undefined => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const num = (name: string, dflt: number): number => {
+  const v = opt(name);
+  if (v === undefined) return dflt;
+  if (!Number.isFinite(Number(v))) throw new Error(`--${name} attend un nombre.`);
+  return Number(v);
+};
+
+const outDir = opt("sortie") ?? join(tmpdir(), "magic-trims-campagne");
+mkdirSync(join(outDir, "replays"), { recursive: true });
+const jsonl = join(outDir, "campagne.jsonl");
+const configFile = join(outDir, "campagne.json");
+
+const lireEnregistrements = (): Enregistrement[] =>
+  existsSync(jsonl)
+    ? readFileSync(jsonl, "utf8").split("\n").filter(Boolean).flatMap((l) => { try { return [JSON.parse(l) as Enregistrement]; } catch { return []; } })
+    : [];
+
+function ecrireRapport(): void {
+  const r = construireRapport(lireEnregistrements());
+  writeFileSync(join(outDir, "rapport.md"), r.markdown);
+  writeFileSync(join(outDir, "problemes.csv"), r.problemesCsv);
+  writeFileSync(join(outDir, "decks.csv"), r.decksCsv);
+  writeFileSync(join(outDir, "cartes.csv"), r.cartesCsv);
+  console.log(r.resume);
+  console.log(`Rapport : ${join(outDir, "rapport.md")}`);
+}
+if (args.includes("--rapport-seul")) {
+  ecrireRapport();
+  process.exit(0);
+}
+
+// --- Decks -------------------------------------------------------------------------------------------
+const filtres = (opt("decks") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
+let specs = allPreconSpecs();
+if (filtres.length) specs = specs.filter((p) => filtres.some((q) => foldName(p.name).includes(q) || foldName(p.commanders.map((c) => c.name).join(" ")).includes(q)));
+const dossierListes = opt("listes");
+if (dossierListes) for (const f of readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort()) specs.push(listSpec(join(dossierListes, f)));
+specs.sort((a, b) => a.name.localeCompare(b.name));
+const { decks, ignores } = await loadDecks(specs, true);
+decks.sort((a, b) => a.name.localeCompare(b.name));
+const joueurs = num("joueurs", 4);
+if (joueurs < 2 || joueurs > 5) throw new Error("--joueurs : de 2 à 5.");
+if (decks.length < joueurs) throw new Error(`Il faut au moins ${joueurs} decks (${decks.length} trouvés).`);
+
+const parties = num("parties", 12);
+const ia = (opt("ia") ?? "simple") as BotKind;
+if (!["simple", "evalue", "recherche"].includes(ia)) throw new Error("--ia attend simple, evalue ou recherche.");
+const config = { graine: num("graine", (Math.random() * 2 ** 31) >>> 0), joueurs, parties, ia, decks: decks.map((d) => d.name), moteur: engineVersion(), date: new Date().toISOString() };
+if (existsSync(configFile)) {
+  const old = JSON.parse(readFileSync(configFile, "utf8")) as typeof config;
+  if (opt("graine") !== undefined && Number(opt("graine")) !== old.graine) throw new Error(`Ce dossier contient déjà une campagne (graine ${old.graine}). Utilise un autre dossier, ou retire --graine pour la reprendre.`);
+  if (old.joueurs !== joueurs || old.ia !== ia || old.decks.join("|") !== config.decks.join("|")) throw new Error("Ce dossier contient une campagne avec d'autres réglages (decks, joueurs ou bots) : utilise un autre dossier pour une nouvelle campagne.");
+  config.graine = old.graine;
+  if (old.moteur !== config.moteur) console.warn(`Attention : campagne commencée avec le moteur ${old.moteur}, moteur actuel ${config.moteur} : les résultats se mélangent.`);
+  config.moteur = old.moteur;
+  config.parties = Math.max(old.parties, parties);
+} else writeFileSync(configFile, JSON.stringify(config, null, 1));
+if (ignores.length) console.warn(`${ignores.length} deck(s) ignoré(s) (carte introuvable) : ${ignores.map((i) => i.name).join(", ")}`);
+
+// --- Plan des parties (déterministe : la reprise retrouve les mêmes) ------------------------------------
+const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+interface Job { cle: string; graine: number; ordre: number[]; siege: number; deck: number }
+const plan: Job[] = [];
+for (let k = 0; k < config.parties; k++) {
+  for (let d = 0; d < decks.length; d++) {
+    const rnd = mulberry(config.graine * 31 + d * 1009 + k * 7919);
+    const autres = decks.map((_, i) => i).filter((i) => i !== d);
+    for (let i = autres.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [autres[i], autres[j]] = [autres[j]!, autres[i]!]; }
+    const siege = k % joueurs;
+    const ordre = autres.slice(0, joueurs - 1);
+    ordre.splice(siege, 0, d);
+    plan.push({ cle: `${decks[d]!.name}#${k}`, graine: (config.graine + d * 100003 + k) >>> 0, ordre, siege, deck: d });
+  }
+}
+const maxTours = num("max-tours", 60), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000;
+const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
+const demande = (j: Job) => ({ decks: j.ordre.map((i) => decks[i]!), seed: j.graine, maxActions, maxTurns: maxTours, bots: j.ordre.map(() => ia), botTimeMs, checkInvariants: true, collectStats: true });
+
+// --- Rejouer un cas -------------------------------------------------------------------------------------
+const refaire = opt("refaire");
+if (refaire) {
+  const j = plan.find((p) => p.cle === refaire);
+  if (!j) throw new Error(`Cas « ${refaire} » inconnu (forme : « Nom du deck#numéro »).`);
+  const { result, state } = playBotGame(demande(j));
+  console.log(`${j.cle} : fin ${result.end}${result.detail ? ` — ${result.detail}` : ""}${result.crash ? `\n${result.crash.slice(0, 1500)}` : ""}`);
+  console.log(`Fin du journal :\n${state.log.slice(-Number(opt("lignes") ?? 30)).map((e) => `  ${e.message}`).join("\n")}`);
+  process.exit(0);
+}
+
+// --- Jeu ----------------------------------------------------------------------------------------------------
+const faits = new Set(lireEnregistrements().map((e) => e.cle));
+const restants = plan.filter((j) => !faits.has(j.cle));
+console.log(`Campagne : ${decks.length} decks × ${config.parties} parties à ${joueurs} bots (${ia}), graine ${config.graine}, moteur ${config.moteur}. Déjà jouées : ${faits.size} ; à jouer : ${restants.length}. Dossier : ${outDir}`);
+const fils = Math.max(1, Math.min(num("fils", availableParallelism()), restants.length || 1));
+const finMs = opt("duree-max") === undefined ? Infinity : Date.now() + num("duree-max", 0) * 60_000;
+const slug = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 80);
+let suivant = 0, termines = 0, replaysLimite = 0;
+const t0 = Date.now();
+let arret = false;
+process.on("SIGINT", () => { arret = true; console.log("\nArrêt demandé : les parties en cours se terminent, puis rapport."); });
+const progression = setInterval(() => {
+  const s = (Date.now() - t0) / 1000;
+  const reste = termines ? Math.round((s / termines) * (restants.length - termines) / 60) : "?";
+  process.stderr.write(`\r${termines}/${restants.length} parties (${Math.round(termines / Math.max(s, 1) * 60)}/min, ~${reste} min restantes)   `);
+}, 5000);
+
+await Promise.all(Array.from({ length: fils }, async () => {
+  let slot = newSlot();
+  while (suivant < restants.length && !arret && Date.now() < finMs) {
+    const j = restants[suivant++]!;
+    const t1 = Date.now();
+    let sortie;
+    try {
+      sortie = await runGame(slot, demande(j), delai);
+    } catch (e) {
+      // Erreur dans le thread lui-même (hors partie) : noté comme plantage, thread remplacé.
+      sortie = { result: { seed: j.graine, end: "plantage" as const, winners: [], turns: 0, actions: 0, refusals: [], eliminated: {}, crash: `Thread : ${e instanceof Error ? (e.stack ?? e.message) : String(e)}` }, replay: [], frozen: true };
+    }
+    if (sortie.frozen) slot = newSlot();
+    const { result, replay } = sortie;
+    let fichier: string | undefined;
+    const fautive = ["plantage", "blocage", "incoherence"].includes(result.end) || (result.end === "limite" && replaysLimite < 100);
+    if (fautive && replay.length) {
+      if (result.end === "limite") replaysLimite++;
+      fichier = `replays/${slug(j.cle)}-${result.end}.jsonl.gz`;
+      const header: Header = { type: "entete", format: REPLAY_FORMAT, moteur: config.moteur, date: new Date().toISOString(), decks: j.ordre.map((i) => decks[i]!) as SimDeck[] };
+      const ligne = { type: "partie", seed: j.graine, ordre: j.ordre.map((_, i) => i), resultat: result, actions: replay.map((a) => [a.actorId, a.action]) };
+      writeFileSync(join(outDir, fichier), gzipSync(`${JSON.stringify(header)}\n${JSON.stringify(ligne)}\n`));
+    }
+    const refus: Record<string, number> = {};
+    for (const r of result.refusals) if (!r.waiting) { const k = `${r.action} : ${r.error}`.slice(0, 240); refus[k] = (refus[k] ?? 0) + 1; }
+    const e: Enregistrement = {
+      cle: j.cle, deck: decks[j.deck]!.name, siege: j.siege + 1, adversaires: j.ordre.filter((_, i) => i !== j.siege).map((i) => decks[i]!.name),
+      graine: j.graine, fin: result.end, vainqueurs: result.winners.map((w) => decks[j.ordre[w]!]!.name), tours: result.turns, actions: result.actions,
+      detail: result.detail, crash: result.crash?.slice(0, 2500), incoherences: result.violations, refus,
+      manuel: result.stats?.manual ?? {}, vues: result.stats?.seen ?? [], jouees: result.stats?.played ?? [], replay: fichier, secondes: Math.round((Date.now() - t1) / 100) / 10,
+    };
+    appendFileSync(jsonl, JSON.stringify(e) + "\n");
+    termines++;
+  }
+  await slot.worker.terminate();
+}));
+clearInterval(progression);
+process.stderr.write("\n");
+const incomplet = termines < restants.length;
+ecrireRapport();
+if (incomplet) console.log(`Campagne interrompue : ${restants.length - termines} parties restantes. Relance la même commande pour reprendre.`);
+process.exit(0);
