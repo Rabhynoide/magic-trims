@@ -14,16 +14,15 @@ export interface Community {
   settings: CentralSettings | null;
   status: "off" | "loading" | "ok" | "error";
   error?: string;
-  /** Le serveur répond mais refuse le jeton (401) : il faut rejoindre le groupe à nouveau. */
+  /** Le serveur répond mais refuse le jeton (401) : il faut se reconnecter avec Discord. */
   expired?: boolean;
   decks: SharedDeck[];
   busy: boolean;
   refresh(): void;
-  connect(url: string, code: string, name: string): Promise<boolean>;
   /** Connexion Discord en cours (navigateur ouvert, puis choix du groupe et du joueur). */
   discord: DiscordLogin | null;
-  /** Ouvre Discord dans le navigateur. `false` : le serveur n'a pas Discord (utiliser le code du groupe). */
-  startDiscord(url: string): Promise<boolean>;
+  /** Ouvre Discord dans le navigateur. */
+  startDiscord(url: string): Promise<void>;
   cancelDiscord(): void;
   finishDiscord(groupId: string, name: string): Promise<boolean>;
   disconnect(): void;
@@ -106,43 +105,19 @@ export function useCommunity(): Community {
 
   useEffect(refresh, [refresh]);
 
-  const connect = async (url: string, code: string, name: string) => {
-    if (!api) {
-      session.toast("Le serveur central n'est accessible que dans l'appli Windows.");
-      return false;
-    }
-    setBusy(true);
-    try {
-      const r = await api.join(url, code, name);
-      if (!r.ok) {
-        session.toast(`Impossible de rejoindre le groupe : ${r.error}`);
-        return false;
-      }
-      const next: CentralSettings = { url: r.value.url, token: r.value.token, member: r.value.member, group: r.value.group };
-      storage.setCentral(next);
-      setSettings(next);
-      session.toast(`Tu as rejoint le groupe « ${r.value.group.name} ».`, "info");
-      return true;
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const startDiscord = async (url: string) => {
     if (!api) {
       session.toast("Le serveur central n'est accessible que dans l'appli Windows.");
-      return true;
+      return;
     }
     setBusy(true);
     try {
       const r = await api.discordStart(url);
       if (!r.ok) {
         session.toast(`Connexion impossible : ${r.error}`);
-        return true;
+        return;
       }
-      if (!r.value.discord) return false;
-      setDiscord({ phase: "waiting", url, auth: r.value.auth });
-      return true;
+      setDiscord({ phase: "waiting", url, auth: r.value });
     } finally {
       setBusy(false);
     }
@@ -205,7 +180,6 @@ export function useCommunity(): Community {
     decks,
     busy,
     refresh,
-    connect,
     discord,
     startDiscord,
     cancelDiscord: () => setDiscord(null),

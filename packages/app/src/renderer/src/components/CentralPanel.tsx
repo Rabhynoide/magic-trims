@@ -43,13 +43,12 @@ function Devices({ community }: { community: Community }) {
   );
 }
 
-/** Après Discord : choix du groupe (serveur Discord), puis du joueur (nouveau ou ancien compte à reprendre). */
+/** Après Discord : choix du groupe (serveur Discord), puis du nom de joueur la première fois. */
 function DiscordChoice(props: { community: Community; discordName: string; groups: CentralDiscordGroup[] }) {
   const { community, groups } = props;
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
   const group = groups.find((g) => g.id === groupId);
   const [name, setName] = useState("");
-  const [claim, setClaim] = useState("");
   if (groups.length === 0 || !group) {
     return (
       <>
@@ -63,7 +62,7 @@ function DiscordChoice(props: { community: Community; discordName: string; group
       </>
     );
   }
-  const chosen = group.existing ?? (claim || name.trim() || group.nick || props.discordName);
+  const chosen = group.existing ?? (name.trim() || group.nick || props.discordName);
   return (
     <form
       onSubmit={(e) => {
@@ -91,27 +90,10 @@ function DiscordChoice(props: { community: Community; discordName: string; group
           Tu es <strong>{group.existing}</strong> dans « {group.name} ».
         </p>
       ) : (
-        <>
-          {group.claimable.length > 0 && (
-            <label className="field">
-              Reprendre un ancien joueur (tes decks et parties)
-              <select value={claim} onChange={(e) => setClaim(e.target.value)}>
-                <option value="">Non, nouveau joueur</option>
-                {group.claimable.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!claim && (
-            <label className="field">
-              Ton nom dans le groupe
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder={group.nick ?? props.discordName} />
-            </label>
-          )}
-        </>
+        <label className="field">
+          Ton nom dans le groupe
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={group.nick ?? props.discordName} />
+        </label>
       )}
       <div className="row">
         <button type="submit" disabled={community.busy}>
@@ -129,12 +111,9 @@ function DiscordChoice(props: { community: Community; discordName: string; group
  * Connexion facultative au serveur central d'un groupe d'amis (partage de
  * decks). Sans elle, tout le reste de l'appli fonctionne pareil.
  */
-export function CentralPanel(props: { community: Community; name: string }) {
-  const { community, name } = props;
+export function CentralPanel(props: { community: Community }) {
+  const { community } = props;
   const [url, setUrl] = useState(community.settings?.url ?? "");
-  const [code, setCode] = useState("");
-  /** Le serveur n'a pas Discord : ancien mode avec le code du groupe. */
-  const [codeMode, setCodeMode] = useState(false);
   const settings = community.settings;
 
   return (
@@ -192,34 +171,16 @@ export function CentralPanel(props: { community: Community; name: string }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (codeMode) void community.connect(url, code, name).then((ok) => ok && setCode(""));
-              else void community.startDiscord(url).then((discordOk) => !discordOk && setCodeMode(true));
+              void community.startDiscord(url);
             }}
           >
             <label className="field">
               Adresse du serveur
-              <input
-                value={url}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setCodeMode(false);
-                }}
-                placeholder="ex. magic-trims-central.toto.workers.dev"
-              />
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="ex. magic-trims-central.toto.workers.dev" />
             </label>
-            {codeMode && (
-              <>
-                <p className="hint">Ce serveur n'a pas la connexion Discord : utilise le code du groupe.</p>
-                <label className="field">
-                  Code du groupe
-                  <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="ex. K7Q2M-9XRTA" />
-                </label>
-              </>
-            )}
-            <button type="submit" disabled={(codeMode && !name) || !url.trim() || (codeMode && !code.trim()) || community.busy}>
-              {community.busy ? "Connexion…" : codeMode ? "Rejoindre le groupe" : "Se connecter avec Discord"}
+            <button type="submit" disabled={!url.trim() || community.busy}>
+              {community.busy ? "Connexion…" : "Se connecter avec Discord"}
             </button>
-            {codeMode && !name && <p className="hint">Choisis d'abord ton nom.</p>}
           </form>
         </>
       )}

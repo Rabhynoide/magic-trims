@@ -29,13 +29,18 @@ export class CentralObject extends DurableObject<Env> {
         sql.exec(query, ...params).toArray() as unknown as T[],
       run: (query, ...params) => void sql.exec(query, ...params),
     });
-    this.handler = createHandler(store, {
-      adminKey: env.ADMIN_KEY,
-      discord:
-        env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
-          ? { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET }
-          : undefined,
-    });
+    // Sans application Discord, le serveur refuse tout (Discord est la seule façon d'entrer).
+    this.handler =
+      env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET
+        ? createHandler(store, {
+            adminKey: env.ADMIN_KEY,
+            discord: { clientId: env.DISCORD_CLIENT_ID, clientSecret: env.DISCORD_CLIENT_SECRET },
+          })
+        : async () =>
+            Response.json(
+              { error: "Discord n'est pas configuré sur ce serveur (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET) : voir docs/serveur-central.md." },
+              { status: 503 },
+            );
   }
 
   override fetch(request: Request): Promise<Response> {

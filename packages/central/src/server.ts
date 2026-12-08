@@ -19,7 +19,8 @@ export interface CentralServerOptions {
   /** Fichier SQLite (`:memory:` pour les tests). */
   dbPath: string;
   adminKey?: string;
-  discord?: HandlerOptions["discord"];
+  /** Application Discord (obligatoire, comme sur Cloudflare). */
+  discord: HandlerOptions["discord"];
 }
 
 export interface CentralServer {

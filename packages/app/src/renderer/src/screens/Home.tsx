@@ -140,7 +140,7 @@ export function Home() {
             </form>
           </div>
 
-          <CentralPanel community={community} name={cleanName} />
+          <CentralPanel community={community} />
         </section>
 
         <section className="panel">

@@ -1,18 +1,69 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
+import { CentralStore } from "../src/store.js";
+import { RESET_CONFIRMATION } from "../src/handler.js";
 
 const servers: CentralServer[] = [];
 afterEach(async () => {
   for (const s of servers.splice(0)) await s.close();
 });
 
-async function start() {
-  const server = await startCentralServer({ port: 0, hostname: "127.0.0.1", dbPath: ":memory:", adminKey: "cle-admin" });
+/** Faux Discord : le code « code-<id> » donne l'utilisateur <id>. */
+const fakeDiscord = (async (url: string | URL | Request, init?: RequestInit) => {
+  const u = String(url);
+  if (u.endsWith("/oauth2/token")) {
+    const code = new URLSearchParams(String(init?.body)).get("code") ?? "";
+    return code.startsWith("code-")
+      ? new Response(JSON.stringify({ access_token: `at-${code.slice(5)}` }))
+      : new Response("{}", { status: 400 });
+  }
+  const id = /Bearer at-(.+)/.exec(String((init?.headers as Record<string, string>).Authorization))![1]!;
+  if (u.includes("/guilds/")) {
+    // Serveur « G1 » : les comptes 1 (rôle R1, surnom) et 2 (sans rôle) en sont membres ; « G2 » : seulement le compte 5 ;
+    // les comptes 3 et autres n'en sont pas membres.
+    const guild = /\/guilds\/([^/]+)\//.exec(u)![1];
+    if (guild === "G2") return id === "5" ? new Response(JSON.stringify({ nick: null, roles: [] })) : new Response("{}", { status: 404 });
+    if (guild !== "G1") return new Response("{}", { status: 403 });
+    if (["1", "4", "6", "7"].includes(id)) return new Response(JSON.stringify({ nick: id === "1" ? "Rémi du serveur" : null, roles: ["R1"] }));
+    if (id === "2" || id === "5") return new Response(JSON.stringify({ nick: null, roles: [] }));
+    return new Response("{}", { status: 404 });
+  }
+  return new Response(JSON.stringify({ id, username: `user${id}`, global_name: id === "1" ? "Rémi D." : null }));
+}) as typeof fetch;
+
+async function start(dbPath = ":memory:") {
+  const server = await startCentralServer({
+    port: 0,
+    hostname: "127.0.0.1",
+    dbPath,
+    adminKey: "cle-admin",
+    discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
+  });
   servers.push(server);
-  const group = server.store.createGroup("Les amis");
+  const group = server.store.createGroup("Les amis", { guildId: "G1" });
   const url = `http://127.0.0.1:${server.port}`;
   return { server, group, url };
+}
+
+/** Joue le navigateur : suit l'URL d'autorisation puis appelle le retour de Discord. */
+async function login(url: string, discordId: string, code = `code-${discordId}`) {
+  const client = new CentralClient({ url });
+  const started = await client.authStart();
+  const authorize = new URL(started.url);
+  expect(authorize.origin + authorize.pathname).toBe("https://discord.com/oauth2/authorize");
+  expect(authorize.searchParams.get("client_id")).toBe("cid");
+  expect(authorize.searchParams.get("redirect_uri")).toBe(`${url}/api/auth/callback`);
+  expect(await client.authPoll(started)).toEqual({ status: "pending" });
+  const back = await fetch(`${url}/api/auth/callback?state=${authorize.searchParams.get("state")}&code=${code}`);
+  return { client, auth: { state: started.state, secret: started.secret }, back };
+}
+
+/** Un joueur connecté : connexion Discord puis rejoint le groupe. */
+async function join(url: string, groupId: string, discordId: string, name: string, device?: string) {
+  const a = await login(url, discordId);
+  const joined = await a.client.join(groupId, name, { auth: a.auth, ...(device ? { device } : {}) });
+  return { joined, client: new CentralClient({ url, token: joined.token }) };
 }
 
 const deck = (name: string): ResolvedDeck =>
@@ -22,41 +73,47 @@ const deck = (name: string): ResolvedDeck =>
   }) as unknown as ResolvedDeck;
 
 describe("serveur central", () => {
-  it("rejoint un groupe avec son code, quelle que soit la façon de le taper", async () => {
+  it("refuse de démarrer sans application Discord", async () => {
+    await expect(startCentralServer({ port: 0, dbPath: ":memory:", discord: { clientId: "", clientSecret: "" } })).rejects.toThrow(/Discord/);
+  });
+
+  it("rejoint le groupe avec Discord, sans code ni pseudo à retenir", async () => {
     const { group, url } = await start();
-    const joined = await new CentralClient({ url }).join(group.code.toLowerCase().replace("-", " "), "Rémi");
+    const { joined, client } = await join(url, group.id, "1", "Rémi");
     expect(joined.group.name).toBe("Les amis");
     expect(joined.member.name).toBe("Rémi");
-    const me = await new CentralClient({ url, token: joined.token }).me();
-    expect(me.member.id).toBe(joined.member.id);
+    expect((await client.me()).member.id).toBe(joined.member.id);
   });
 
-  it("refuse un code inconnu et un jeton invalide", async () => {
-    const { url } = await start();
-    await expect(new CentralClient({ url }).join("AAAAA-BBBBB", "Rémi")).rejects.toMatchObject({ status: 404 });
-    await expect(new CentralClient({ url, token: "faux" }).listDecks()).rejects.toMatchObject({ status: 401 });
-  });
-
-  it("reprend le même compte sur un autre PC sans déconnecter le premier", async () => {
+  it("n'a plus d'ancien mode : pas de code, pas de pseudo seul, jeton invalide refusé", async () => {
     const { group, url } = await start();
-    const first = await new CentralClient({ url }).join(group.code, "Rémi", { device: "PC fixe" });
-    const second = await new CentralClient({ url }).join(group.code, "Rémi", { device: "Portable" });
-    expect(second.member.id).toBe(first.member.id);
-    const fixe = new CentralClient({ url, token: first.token });
-    expect((await fixe.me()).member.id).toBe(first.member.id);
-    const devices = await fixe.listDevices();
+    const raw = (path: string, body: unknown) =>
+      fetch(url + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    expect((await raw("/api/join", { code: "AAAAA-BBBBB", name: "Rémi" })).status).toBe(400);
+    expect((await raw("/api/join", { groupId: group.id, name: "Rémi" })).status).toBe(400);
+    await expect(new CentralClient({ url, token: "faux" }).listDecks()).rejects.toMatchObject({ status: 401 });
+    expect(await (await fetch(`${url}/api`)).json()).toMatchObject({ service: "magic-trims-central", version: 3 });
+  });
+
+  it("reprend le même joueur sur un autre PC sans déconnecter le premier", async () => {
+    const { group, url } = await start();
+    const first = await join(url, group.id, "1", "Rémi", "PC fixe");
+    const second = await join(url, group.id, "1", "Autre nom ignoré", "Portable");
+    expect(second.joined.member.id).toBe(first.joined.member.id);
+    expect(second.joined.member.name).toBe("Rémi");
+    const devices = await first.client.listDevices();
     expect(devices.map((d) => d.label).sort()).toEqual(["PC fixe", "Portable"]);
     expect(devices.find((d) => d.current)?.label).toBe("PC fixe");
     // Déconnecter le portable depuis le PC fixe.
-    await fixe.removeDevice(devices.find((d) => !d.current)!.id);
-    await expect(new CentralClient({ url, token: second.token }).me()).rejects.toMatchObject({ status: 401 });
-    expect((await fixe.listDevices()).length).toBe(1);
+    await first.client.removeDevice(devices.find((d) => !d.current)!.id);
+    await expect(second.client.me()).rejects.toMatchObject({ status: 401 });
+    expect((await first.client.listDevices()).length).toBe(1);
   });
 
   it("partage des decks dans le groupe, seul le propriétaire peut les modifier ou les retirer", async () => {
     const { group, url } = await start();
-    const remi = new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, "Rémi")).token });
-    const alex = new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, "Alex")).token });
+    const { client: remi } = await join(url, group.id, "1", "Rémi");
+    const { client: alex } = await join(url, group.id, "4", "Alex");
 
     await remi.shareDeck({ id: "d1", name: "Sheoldred", text: "1 Sheoldred", deck: deck("Sheoldred") });
     const seen = await alex.listDecks();
@@ -76,52 +133,180 @@ describe("serveur central", () => {
 
   it("ne mélange pas les decks de deux groupes", async () => {
     const { server, group, url } = await start();
-    const other = server.store.createGroup("Autres");
-    const a = new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, "A")).token });
-    const b = new CentralClient({ url, token: (await new CentralClient({ url }).join(other.code, "B")).token });
+    const other = server.store.createGroup("Autres", { guildId: "G2" });
+    const { client: a } = await join(url, group.id, "1", "A");
+    const { client: b } = await join(url, other.id, "5", "B");
     await a.shareDeck({ id: "d1", name: "Deck A", text: "", deck: deck("A") });
     expect(await b.listDecks()).toEqual([]);
   });
 
   it("refuse un deck illisible", async () => {
     const { group, url } = await start();
-    const remi = new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, "Rémi")).token });
+    const { client: remi } = await join(url, group.id, "1", "Rémi");
     await expect(
       remi.shareDeck({ id: "d1", name: "x", text: "", deck: { foo: 1 } as unknown as ResolvedDeck }),
     ).rejects.toMatchObject({ status: 400 });
   });
+});
 
-  it("limite les essais de code ratés", async () => {
+describe("connexion Discord", () => {
+  it("ne sert une connexion Discord qu'une fois et refuse un secret faux", async () => {
     const { group, url } = await start();
-    const c = new CentralClient({ url });
-    for (let i = 0; i < 10; i++) await c.join("ZZZZZ-ZZZZZ", "x").catch(() => {});
-    await expect(c.join(group.code, "Rémi")).rejects.toMatchObject({ status: 429 });
+    const a = await login(url, "1");
+    expect(a.back.status).toBe(200);
+    await expect(a.client.authPoll({ ...a.auth, secret: "faux" })).rejects.toMatchObject({ status: 404 });
+    await expect(a.client.join(group.id, "Rémi", { auth: { ...a.auth, secret: "faux" } })).rejects.toMatchObject({ status: 401 });
+    await a.client.join(group.id, "Rémi", { auth: a.auth });
+    await expect(a.client.join(group.id, "Rémi", { auth: a.auth })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("refuse une connexion Discord pas terminée ou un code refusé par Discord", async () => {
+    const { group, url } = await start();
+    const client = new CentralClient({ url });
+    const started = await client.authStart();
+    await expect(client.join(group.id, "Rémi", { auth: started })).rejects.toMatchObject({ status: 401 });
+    const bad = await login(url, "2", "mauvais");
+    expect(bad.back.status).toBe(502);
+    await expect(bad.client.authPoll(bad.auth)).resolves.toEqual({ status: "pending" });
+    const unknown = await fetch(`${url}/api/auth/callback?state=inconnu&code=code-3`);
+    expect(unknown.status).toBe(400);
+  });
+
+  it("ouvre le groupe aux membres du serveur Discord, propose leur surnom, refuse les autres", async () => {
+    const { group, url } = await start();
+    const ok = await login(url, "1");
+    expect(await ok.client.authPoll(ok.auth)).toMatchObject({
+      status: "ready",
+      name: "Rémi D.",
+      groups: [{ id: group.id, nick: "Rémi du serveur", existing: null }],
+    });
+    const joined = await ok.client.join(group.id, "Rémi du serveur", { auth: ok.auth });
+    expect(joined.group.id).toBe(group.id);
+    const again = await login(url, "1");
+    expect(await again.client.authPoll(again.auth)).toMatchObject({ groups: [{ existing: "Rémi du serveur" }] });
+    // Quelqu'un hors du serveur est refusé.
+    const out = await login(url, "3");
+    expect(await out.client.authPoll(out.auth)).toMatchObject({ status: "ready", groups: [] });
+    await expect(out.client.join(group.id, "Intrus", { auth: out.auth })).rejects.toMatchObject({ status: 403 });
+    await expect(out.client.join("inconnu", "Intrus", { auth: out.auth })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("exige le rôle quand le groupe en demande un", async () => {
+    const { server, url } = await start();
+    const group = server.store.createGroup("Avec rôle", { guildId: "G1", roleId: "R1" });
+    const withRole = await login(url, "1");
+    expect(await withRole.client.authPoll(withRole.auth)).toMatchObject({ groups: expect.arrayContaining([{ id: group.id, name: "Avec rôle", nick: "Rémi du serveur", existing: null }]) });
+    const noRole = await login(url, "2");
+    const choices = await noRole.client.authPoll(noRole.auth);
+    expect(choices).toMatchObject({ status: "ready" });
+    expect(JSON.stringify(choices)).not.toContain(group.id);
+    await expect(noRole.client.join(group.id, "Sans rôle", { auth: noRole.auth })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("refuse un nom déjà pris par un autre compte Discord", async () => {
+    const { group, url } = await start();
+    await join(url, group.id, "1", "Rémi");
+    const other = await login(url, "4");
+    await expect(other.client.join(group.id, "Rémi", { auth: other.auth })).rejects.toMatchObject({ status: 409 });
   });
 });
 
 describe("administration à distance", () => {
-  it("crée et liste les groupes avec la clé d'administration", async () => {
+  const call = (url: string, key: string, method: string, path = "groups", body?: unknown) =>
+    fetch(`${url}/api/admin/${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+
+  it("crée, relie et liste les groupes avec la clé d'administration", async () => {
     const { url } = await start();
-    const call = (key: string, method: string, body?: unknown) =>
-      fetch(`${url}/api/admin/groups`, {
-        method,
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
-    expect((await call("fausse", "GET")).status).toBe(403);
-    const created = (await (await call("cle-admin", "POST", { name: "Jeudi" })).json()) as { code: string; name: string };
-    expect(created.code).toMatch(/^[0-9A-Z]{5}-[0-9A-Z]{5}$/);
-    const list = (await (await call("cle-admin", "GET")).json()) as { groups: { name: string }[] };
+    expect((await call(url, "fausse", "GET")).status).toBe(403);
+    expect((await call(url, "cle-admin", "POST", "groups", { name: "Sans serveur" })).status).toBe(400);
+    const created = (await (await call(url, "cle-admin", "POST", "groups", { name: "Jeudi", guildId: "G1", roleId: "R1" })).json()) as {
+      id: string;
+      guildId: string;
+    };
+    expect(created.guildId).toBe("G1");
+    const moved = await call(url, "cle-admin", "PUT", "groups", { group: "Jeudi", guildId: "G9" });
+    expect(await moved.json()).toMatchObject({ name: "Jeudi", guildId: "G9" });
+    const list = (await (await call(url, "cle-admin", "GET")).json()) as { groups: { name: string }[] };
     expect(list.groups.map((g) => g.name)).toEqual(["Les amis", "Jeudi"]);
-    const joined = await new CentralClient({ url }).join(created.code, "Rémi");
-    expect(joined.group.name).toBe("Jeudi");
   });
 
   it("ferme l'administration quand aucune clé n'est configurée", async () => {
-    const server = await startCentralServer({ port: 0, hostname: "127.0.0.1", dbPath: ":memory:" });
+    const server = await startCentralServer({
+      port: 0,
+      hostname: "127.0.0.1",
+      dbPath: ":memory:",
+      discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
+    });
     servers.push(server);
     const res = await fetch(`http://127.0.0.1:${server.port}/api/admin/groups`, { headers: { Authorization: "Bearer " } });
     expect(res.status).toBe(403);
+  });
+
+  it("remet tout à zéro seulement avec la clé et la phrase de confirmation", async () => {
+    const { group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    await client.shareDeck({ id: "d1", name: "Deck", text: "", deck: deck("A") });
+    expect((await call(url, "fausse", "POST", "reset", { confirm: RESET_CONFIRMATION })).status).toBe(403);
+    expect((await call(url, "cle-admin", "POST", "reset", { confirm: "oui" })).status).toBe(400);
+    expect((await client.listDecks()).length).toBe(1);
+    expect((await call(url, "cle-admin", "POST", "reset", { confirm: RESET_CONFIRMATION })).status).toBe(200);
+    // Plus de groupe, plus de joueur : l'ancien jeton ne marche plus.
+    await expect(client.listDecks()).rejects.toMatchObject({ status: 401 });
+    expect(((await (await call(url, "cle-admin", "GET")).json()) as { groups: unknown[] }).groups).toEqual([]);
+  });
+});
+
+describe("base de l'ancien système", () => {
+  const legacy = `
+    CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+    CREATE TABLE members (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
+    INSERT INTO groups VALUES ('g', 'Ancien', 'ABCDEFGHIJ', 1);
+  `;
+
+  it("est refusée tant qu'elle n'est pas réinitialisée, puis repart d'un schéma neuf", async () => {
+    const { nodeSql } = await import("../src/server.js");
+    const { mkdtempSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join: pathJoin } = await import("node:path");
+    const dbPath = pathJoin(mkdtempSync(pathJoin(tmpdir(), "central-")), "central.sqlite");
+    const sql = nodeSql(dbPath);
+    sql.script(legacy);
+    sql.close();
+
+    const server = await startCentralServer({
+      port: 0,
+      hostname: "127.0.0.1",
+      dbPath,
+      adminKey: "cle-admin",
+      discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
+    });
+    servers.push(server);
+    const url = `http://127.0.0.1:${server.port}`;
+    expect(server.store.needsReset).toBe(true);
+    const blocked = await fetch(`${url}/api/auth/start`, { method: "POST", body: "{}" });
+    expect(blocked.status).toBe(503);
+    expect(((await blocked.json()) as { error: string }).error).toMatch(/reinitialiser/);
+
+    const reset = await fetch(`${url}/api/admin/reset`, {
+      method: "POST",
+      headers: { Authorization: "Bearer cle-admin", "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: RESET_CONFIRMATION }),
+    });
+    expect(reset.status).toBe(200);
+    expect(server.store.needsReset).toBe(false);
+    expect(server.store.listGroups()).toEqual([]);
+    const group = server.store.createGroup("Neuf", { guildId: "G1" });
+    const { joined } = await join(url, group.id, "1", "Rémi");
+    expect(joined.group.name).toBe("Neuf");
+  });
+
+  it("une base neuve n'a pas besoin de réinitialisation", () => {
+    const store = new CentralStore({ script: () => {}, all: () => [], run: () => {} });
+    expect(store.needsReset).toBe(false);
   });
 });
 
@@ -174,9 +359,12 @@ describe("historique des parties", () => {
 
   async function members() {
     const { group, url } = await start();
-    const join = async (name: string) =>
-      new CentralClient({ url, token: (await new CentralClient({ url }).join(group.code, name)).token });
-    return { url, group, remi: await join("Rémi"), lea: await join("Léa") };
+    return {
+      url,
+      group,
+      remi: (await join(url, group.id, "1", "Rémi")).client,
+      lea: (await join(url, group.id, "4", "Léa")).client,
+    };
   }
 
   it("enregistre une partie avec son journal et la montre à tout le groupe", async () => {
@@ -205,10 +393,8 @@ describe("historique des parties", () => {
   it("garde les historiques des groupes séparés et refuse les résumés ou journaux invalides", async () => {
     const { remi, url } = await members();
     const other = await start();
-    const stranger = new CentralClient({
-      url: other.url,
-      token: (await new CentralClient({ url: other.url }).join(other.group.code, "Zoé")).token,
-    });
+    other.server.store.setGroupDiscord("Les amis", "G2", null);
+    const stranger = (await join(other.url, other.group.id, "5", "Zoé")).client;
     await remi.reportGame({ summary: summary("g1", 10_000_000), log: "QQ==" });
     expect(await stranger.listGames()).toEqual([]);
     await expect(stranger.gameLog("g1")).rejects.toMatchObject({ status: 404 });
@@ -218,161 +404,5 @@ describe("historique des parties", () => {
     expect(await bad({ ...summary("g1", 10_000_000), mode: "inconnu" })).toBe(400);
     expect(await bad(summary("g1", 10_000_000), "pas du base64 !")).toBe(400);
     expect(await new CentralClient({ url, token: "faux" }).listGames().catch((e: CentralError) => e.status)).toBe(401);
-  });
-});
-
-
-describe("connexion Discord", () => {
-  /** Faux Discord : le code « code-<id> » donne l'utilisateur <id>. */
-  const fakeDiscord = (async (url: string | URL | Request, init?: RequestInit) => {
-    const u = String(url);
-    if (u.endsWith("/oauth2/token")) {
-      const code = new URLSearchParams(String(init?.body)).get("code") ?? "";
-      return code.startsWith("code-")
-        ? new Response(JSON.stringify({ access_token: `at-${code.slice(5)}` }))
-        : new Response("{}", { status: 400 });
-    }
-    const id = /Bearer at-(.+)/.exec(String((init?.headers as Record<string, string>).Authorization))![1]!;
-    if (u.includes("/guilds/")) {
-      // Serveur « G1 » : le compte 1 y est (rôle R1, surnom), le 2 y est sans rôle, les autres n'y sont pas.
-      if (!u.includes("/guilds/G1/")) return new Response("{}", { status: 403 });
-      if (id === "1") return new Response(JSON.stringify({ nick: "Rémi du serveur", roles: ["R1"] }));
-      if (id === "2") return new Response(JSON.stringify({ nick: null, roles: [] }));
-      return new Response("{}", { status: 404 });
-    }
-    return new Response(JSON.stringify({ id, username: `user${id}`, global_name: id === "1" ? "Rémi D." : null }));
-  }) as typeof fetch;
-
-  async function startDiscord() {
-    const server = await startCentralServer({
-      port: 0,
-      hostname: "127.0.0.1",
-      dbPath: ":memory:",
-      discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
-    });
-    servers.push(server);
-    const group = server.store.createGroup("Les amis");
-    return { server, group, url: `http://127.0.0.1:${server.port}` };
-  }
-
-  /** Joue le navigateur : suit l'URL d'autorisation puis appelle le retour de Discord. */
-  async function login(url: string, discordId: string, code = `code-${discordId}`) {
-    const client = new CentralClient({ url });
-    const started = await client.authStart();
-    const authorize = new URL(started.url);
-    expect(authorize.origin + authorize.pathname).toBe("https://discord.com/oauth2/authorize");
-    expect(authorize.searchParams.get("client_id")).toBe("cid");
-    expect(authorize.searchParams.get("redirect_uri")).toBe(`${url}/api/auth/callback`);
-    expect(await client.authPoll(started)).toEqual({ status: "pending" });
-    const back = await fetch(`${url}/api/auth/callback?state=${authorize.searchParams.get("state")}&code=${code}`);
-    return { client, auth: { state: started.state, secret: started.secret }, back };
-  }
-
-  it("annonce Discord et refuse l'ancien mode pseudo + code", async () => {
-    const { group, url } = await startDiscord();
-    expect((await new CentralClient({ url }).info()).discord).toBe(true);
-    await expect(new CentralClient({ url }).join(group.code, "Rémi")).rejects.toMatchObject({ status: 403 });
-  });
-
-  it("sans Discord configuré, la connexion Discord est fermée", async () => {
-    const { url } = await start();
-    expect((await new CentralClient({ url }).info()).discord).toBe(false);
-    await expect(new CentralClient({ url }).authStart()).rejects.toMatchObject({ status: 501 });
-  });
-
-  it("connecte avec Discord, depuis deux PC, sur le même joueur", async () => {
-    const { group, url } = await startDiscord();
-    const a = await login(url, "1");
-    expect(a.back.status).toBe(200);
-    expect(await a.client.authPoll(a.auth)).toMatchObject({ status: "ready", name: "Rémi D.", groups: [] });
-    const joined = await a.client.join(group.code, "Rémi", { device: "PC fixe", auth: a.auth });
-    const b = await login(url, "1");
-    const second = await b.client.join(group.code, "Rémi", { device: "Portable", auth: b.auth });
-    expect(second.member.id).toBe(joined.member.id);
-    expect(await new CentralClient({ url, token: joined.token }).me()).toMatchObject({ discord: true });
-    expect((await new CentralClient({ url, token: second.token }).listDevices()).length).toBe(2);
-  });
-
-  it("ne sert une connexion Discord qu'une fois et refuse un secret faux", async () => {
-    const { group, url } = await startDiscord();
-    const a = await login(url, "1");
-    await expect(a.client.authPoll({ ...a.auth, secret: "faux" })).rejects.toMatchObject({ status: 404 });
-    await expect(a.client.join(group.code, "Rémi", { auth: { ...a.auth, secret: "faux" } })).rejects.toMatchObject({ status: 401 });
-    await a.client.join(group.code, "Rémi", { auth: a.auth });
-    await expect(a.client.join(group.code, "Rémi", { auth: a.auth })).rejects.toMatchObject({ status: 401 });
-  });
-
-  it("refuse une connexion Discord pas terminée ou un code refusé par Discord", async () => {
-    const { group, url } = await startDiscord();
-    const client = new CentralClient({ url });
-    const started = await client.authStart();
-    await expect(client.join(group.code, "Rémi", { auth: started })).rejects.toMatchObject({ status: 401 });
-    const bad = await login(url, "2", "mauvais");
-    expect(bad.back.status).toBe(502);
-    await expect(bad.client.authPoll(bad.auth)).resolves.toEqual({ status: "pending" });
-    const unknown = await fetch(`${url}/api/auth/callback?state=inconnu&code=code-3`);
-    expect(unknown.status).toBe(400);
-  });
-
-  it("lie un ancien compte à Discord : l'ancien jeton meurt et le pseudo n'est plus pris par un autre compte", async () => {
-    const { server, group, url } = await startDiscord();
-    const legacy = await new CentralClient({ url }).join(group.code, "Rémi").catch(() => null);
-    expect(legacy).toBeNull();
-    // Ancien compte créé avant Discord : directement dans la base.
-    const old = await server.store.join({ code: group.code }, "Rémi", "ancien");
-    if (old.kind !== "ok") throw new Error("compte non créé");
-    const a = await login(url, "1");
-    const linked = await a.client.join(group.code, "Rémi", { device: "PC fixe", auth: a.auth });
-    expect(linked.member.id).toBe(old.member.id);
-    const other = await login(url, "2");
-    await expect(other.client.join(group.code, "Rémi", { auth: other.auth })).rejects.toMatchObject({ status: 409 });
-    expect((await new CentralClient({ url, token: linked.token }).me()).member.id).toBe(old.member.id);
-  });
-
-  it("un compte Discord neuf crée un nouveau joueur", async () => {
-    const { group, url } = await startDiscord();
-    const a = await login(url, "7");
-    const joined = await a.client.join(group.code, "Alice", { auth: a.auth });
-    expect(joined.member.name).toBe("Alice");
-  });
-
-  it("ouvre le groupe aux membres du serveur Discord, sans code", async () => {
-    const { server, url } = await startDiscord();
-    const group = server.store.createGroup("Serveur", { guildId: "G1" });
-    const ok = await login(url, "1");
-    const poll = await ok.client.authPoll(ok.auth);
-    expect(poll).toMatchObject({ status: "ready", groups: [{ id: group.id, nick: "Rémi du serveur", existing: null, claimable: [] }] });
-    const joined = await ok.client.join({ groupId: group.id }, "Rémi du serveur", { auth: ok.auth });
-    expect(joined.group.id).toBe(group.id);
-    // Quelqu'un hors du serveur est refusé, même avec le code du groupe.
-    const out = await login(url, "3");
-    expect(await out.client.authPoll(out.auth)).toMatchObject({ status: "ready", groups: [] });
-    await expect(out.client.join({ groupId: group.id }, "Intrus", { auth: out.auth })).rejects.toMatchObject({ status: 403 });
-    const out2 = await login(url, "3");
-    await expect(out2.client.join(group.code, "Intrus", { auth: out2.auth })).rejects.toMatchObject({ status: 403 });
-  });
-
-  it("exige le rôle quand le groupe en demande un", async () => {
-    const { server, url } = await startDiscord();
-    const group = server.store.createGroup("Serveur", { guildId: "G1", roleId: "R1" });
-    const withRole = await login(url, "1");
-    expect(await withRole.client.authPoll(withRole.auth)).toMatchObject({ groups: [{ id: group.id }] });
-    const noRole = await login(url, "2");
-    expect(await noRole.client.authPoll(noRole.auth)).toMatchObject({ groups: [] });
-  });
-
-  it("propose à un ancien joueur de reprendre son compte en rejoignant par le serveur Discord", async () => {
-    const { server, url } = await startDiscord();
-    const group = server.store.createGroup("Magic at the beach");
-    const old = await server.store.join({ code: group.code }, "Rémi", "ancien");
-    if (old.kind !== "ok") throw new Error("compte non créé");
-    // Le groupe existant est ensuite relié au serveur Discord.
-    server.store.setGroupDiscord("Magic at the beach", "G1", null);
-    const a = await login(url, "1");
-    expect(await a.client.authPoll(a.auth)).toMatchObject({ groups: [{ existing: null, claimable: ["Rémi"] }] });
-    const joined = await a.client.join({ groupId: group.id }, "Rémi", { auth: a.auth });
-    expect(joined.member.id).toBe(old.member.id);
-    const b = await login(url, "1");
-    expect(await b.client.authPoll(b.auth)).toMatchObject({ groups: [{ existing: "Rémi", claimable: [] }] });
   });
 });

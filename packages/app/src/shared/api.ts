@@ -40,10 +40,8 @@ export type CentralResult<T> = { ok: true; value: T } | { ok: false; error: stri
 
 /** Serveur central facultatif (partage de decks). Les appels passent par le processus principal. */
 export interface CentralApi {
-  /** Rejoint un groupe avec son code (ancien mode, tant que le serveur n'a pas Discord) ; renvoie aussi l'adresse complétée. */
-  join(url: string, code: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
-  /** Ouvre la page de connexion Discord dans le navigateur ; `discord: false` si le serveur n'a pas Discord. */
-  discordStart(url: string): Promise<CentralResult<{ discord: false } | { discord: true; auth: CentralDiscordAuth }>>;
+  /** Ouvre la page de connexion Discord dans le navigateur (seule façon de rejoindre un groupe). */
+  discordStart(url: string): Promise<CentralResult<CentralDiscordAuth>>;
   /** Où en est la connexion Discord (à interroger toutes les 2 s environ). */
   discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }>>;
   /** Termine la connexion : rejoint le groupe du serveur Discord avec ce compte. */

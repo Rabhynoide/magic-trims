@@ -16,7 +16,6 @@ const api: MagicApi = {
   localizeCards: (cards, lang) => ipcRenderer.invoke("cards:localize", cards, lang),
   resolveCards: (lines) => ipcRenderer.invoke("cards:resolve", lines),
   central: {
-    join: (url, code, name) => ipcRenderer.invoke("central:join", url, code, name),
     discordStart: (url) => ipcRenderer.invoke("central:discordStart", url),
     discordPoll: (url, auth) => ipcRenderer.invoke("central:discordPoll", url, auth),
     discordJoin: (url, auth, groupId, name) => ipcRenderer.invoke("central:discordJoin", url, auth, groupId, name),
