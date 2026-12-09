@@ -892,6 +892,34 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     let m: RegExpExecArray | null;
     let dig: RegExpExecArray | null;
     let picked: ReturnType<typeof parseDigPicks>;
+    {
+      const at = sentences.indexOf(sentence);
+      const next = (k: number) => (sentences[at + k] ?? "").replace(/\.$/, "");
+      // Demonic Consultation : « Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library
+      // until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. »
+      if (
+        /^choose a card name$/i.test(s) &&
+        (m = new RegExp(`^exile the top ${NUM} cards of your library$`, "i").exec(next(1))) &&
+        typeof amount(m[1]!) === "number" &&
+        /^reveal cards from the top of your library until you reveal a card with the chosen name$/i.test(next(2)) &&
+        /^put that card into your hand and exile all other cards revealed this way$/i.test(next(3))
+      ) {
+        result.effects.push({ type: "namedRevealUntil", exileFirst: amount(m[1]!) as number });
+        followUps.push(new RegExp(`^${escapeRe(next(1))}$`, "i"), /^reveal cards from the top of your library until you reveal a card with the chosen name$/i, /^put that card into your hand and exile all other cards revealed this way$/i);
+        continue;
+      }
+      // Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card
+      // exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »
+      if (
+        /^exile the top card of your library$/i.test(s) &&
+        /^you may put that card into your hand unless it has the same name as another card exiled this way$/i.test(next(1)) &&
+        /^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/i.test(next(2))
+      ) {
+        result.effects.push({ type: "exileUntilKeepOrPair" });
+        followUps.push(/^you may put that card into your hand unless it has the same name as another card exiled this way$/i, /^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/i);
+        continue;
+      }
+    }
     // Castle Garenbrig : « Spend this mana only to cast creature spells or activate abilities of creatures. »
     if ((m = /^spend this mana only to cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells or activate abilities of \1s$/i.exec(s)) && result.effects.at(-1)?.type === "mana") {
       (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };
@@ -1339,6 +1367,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.alternativeCost = "{0}";
       result.alternativeOpponentLife = parseInt(m[2]!, 10);
       result.alternativeIfControls = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+      continue;
+    }
+    // Force of Will : « You may pay 1 life and exile a blue card from your hand rather than pay ~'s mana cost. » (les deux à la fois, 118.9).
+    if ((m = /^you may pay (\d+) life and exile an? (white|blue|black|red|green) card from your hand rather than pay ~'s mana cost$/i.exec(s))) {
+      result.alternativeCost = "{0}";
+      result.alternativeLife = parseInt(m[1]!, 10);
+      result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
       continue;
     }
     // Force of Vigor : « If it's not your turn, you may exile a green card from your hand rather than pay ~'s mana cost. »
@@ -1827,10 +1862,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Worldly Tutor : « Search your library for a creature card, reveal it, then shuffle and put the card on top. »
     // Elvish Harbinger : « you may search your library for an Elf card, reveal it, then shuffle and put that card on top » (sous-type).
     if (
-      (m = /^search your library for an? ((?!(?:basic|nonland|nonbasic|legendary|nonlegendary)\b)[a-z]+ )?card(, reveal it)?$/i.exec(s)) &&
+      (m = /^search your library for an? ((?!(?:basic|nonland|nonbasic|legendary|nonlegendary)\b)[a-z]+ (?:or [a-z]+ )?)?card(, reveal it)?$/i.exec(s)) &&
       /^shuffle and put (?:that|the) card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
     ) {
-      result.effects.push({ type: "search", types: m[1] ? [m[1].trim().toLowerCase()] : [], to: "libraryTop", reveal: !!m[2] });
+      // Enlightened Tutor, Mystical Tutor : « an artifact or enchantment card » / « an instant or sorcery card » (l'un ou l'autre type).
+      result.effects.push({ type: "search", types: m[1] ? m[1].trim().toLowerCase().split(" or ") : [], to: "libraryTop", reveal: !!m[2] });
       followUps.push(/^shuffle and put (?:that|the) card on top$/i);
       continue;
     }
@@ -2554,6 +2590,39 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // Animate Dead : « it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with ~."
+    // Return enchanted creature card to the battlefield under your control and attach ~ to it. »
+    // Necromancy : « it becomes an Aura with "enchant creature put onto the battlefield with ~." Put target creature card from a graveyard
+    // onto the battlefield under your control and attach ~ to it. »
+    {
+      // (la phrase citée garde son point : les deux phrases arrivent ensemble, ou séparées selon le découpage)
+      const joined = /^it (loses "enchant creature card in a graveyard" and gains|becomes an Aura with) "enchant creature put onto the battlefield with ~\.?"\.?(?: (.+))?$/i.exec(s);
+      const restText = joined ? (joined[2] ?? sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/^"\s*/, "").replace(/\.$/, "") : "";
+      const becomeAura = !!joined && /^becomes/i.test(joined[1]!);
+      let mm: RegExpExecArray | null;
+      if (joined && !becomeAura && /^return enchanted creature card to the battlefield under your control and attach ~ to it$/i.test(restText)) {
+        result.effects.push({ type: "reanimateAttach" });
+        if (!joined[2]) followUps.push(/^"?\s*return enchanted creature card to the battlefield under your control and attach ~ to it$/i);
+        continue;
+      }
+      const gy = joined && becomeAura && (mm = /^put (target .+? card from a graveyard) onto the battlefield under your control and attach ~ to it$/i.exec(restText)) ? parseGraveyardTarget(mm[1]!) : null;
+      if (gy) {
+        const t = target({ label: graveyardLabel(gy), graveyard: gy });
+        result.effects.push({ type: "reanimateAttach", target: t, becomeAura: true });
+        if (!joined![2]) followUps.push(/^"?\s*put target .+? card from a graveyard onto the battlefield under your control and attach ~ to it$/i);
+        continue;
+      }
+    }
+    if (/^the controller of the creature put onto the battlefield with ~ sacrifices it$/i.test(s)) {
+      result.effects.push({ type: "sacrificeReanimated" });
+      continue;
+    }
+    // Mana Drain : « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value. » (capacité retardée, 603.7 ;
+    // la valeur de mana du sort ciblé est lue au début de la résolution, X compris, 202.3e).
+    if ((m = /^at the beginning of your next main phase, add an amount of \{([WUBRGC])\} equal to that spell's mana value$/i.exec(s)) && result.targets.at(-1)?.spell) {
+      result.effects.push({ type: "delayedManaNextMain", mana: m[1]!.toUpperCase(), amount: { q: { manaValueOf: result.targets.length - 1 } } });
+      continue;
+    }
     // Archangel Avacyn : « transform ~ at the beginning of the next upkeep » (capacité retardée, 603.7 : au prochain entretien, quel qu'en soit le joueur actif).
     if (/^transform ~ at the beginning of the next upkeep$/i.test(s)) {
       result.effects.push({ type: "delayedNextUpkeep", who: "you", body: "transform ~" });
@@ -2784,6 +2853,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if ((m = new RegExp(`^surveil ${NUM}$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
       const n = amount(m[1]!) as number;
       result.effects.push({ type: "scry", count: n, surveil: true, ...(result.effects.length > 0 ? { after: true } : {}) });
+      continue;
+    }
+    // Thassa's Oracle : « look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library
+    // and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. »
+    if (
+      (m = /^look at the top X cards of your library, where X is (.+)$/i.exec(s)) &&
+      result.effects.length === 0 &&
+      quantityOf(m[1]!, -1) &&
+      /^put up to one of them on top of your library and the rest on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+    ) {
+      const x = quantityOf(m[1]!, -1)!;
+      result.effects.push({ type: "scry", count: 0, countOf: x, keepOne: true });
+      followUps.push(/^put up to one of them on top of your library and the rest on the bottom of your library in a random order$/i);
+      if (/^if X is greater than or equal to the number of cards in your library, you win the game\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+        result.effects.push({ type: "winIfLibraryAtMost", amount: x });
+        followUps.push(/^if X is greater than or equal to the number of cards in your library, you win the game$/i);
+      }
       continue;
     }
     // Oath of Jace : « Scry X, where X is the number of planeswalkers you control. »

@@ -2,7 +2,7 @@
 import { COMBAT_KEYWORDS } from "./combat.js";
 import { parsePermanentFilter, permanentLabel } from "./effects-filters.js";
 import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-helpers.js";
-import type { AdditionalCost, TargetSpec } from "./effects-types.js";
+import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
@@ -35,6 +35,12 @@ export function auraTarget(typeLine: string, oracleText: string): TargetSpec | n
     if (!m) continue;
     if (/^player$/i.test(m[1]!)) return { label: "joueur", player: true };
     if (/^opponent$/i.test(m[1]!)) return { label: "adversaire", player: true, opponent: true };
+    // Animate Dead : « Enchant creature card in a graveyard » (l'Aura vise une carte d'un cimetière, 303.4a).
+    const inGraveyard = /^(.+? card) in a graveyard$/i.exec(m[1]!);
+    if (inGraveyard) {
+      const gy = parseGraveyardTarget(`target ${inGraveyard[1]!} from a graveyard`);
+      return gy ? { label: graveyardLabel(gy), graveyard: gy } : null;
+    }
     const filter = parsePermanentFilter(m[1]!);
     return filter ? { label: permanentLabel(filter), permanent: filter } : null;
   }

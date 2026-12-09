@@ -1,0 +1,71 @@
+[
+ {
+  "name": "Tainted Pact",
+  "typeLine": "Instant",
+  "oracleText": "Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Thassa's Oracle",
+  "typeLine": "Creature — Merfolk Wizard",
+  "oracleText": "When this creature enters, look at the top X cards of your library, where X is your devotion to blue. Put up to one of them on top of your library and the rest on the bottom of your library in a random order. If X is greater than or equal to the number of cards in your library, you win the game. (Each {U} in the mana costs of permanents you control counts toward your devotion to blue.)",
+  "manaCost": "{U}{U}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Necromancy",
+  "typeLine": "Enchantment",
+  "oracleText": "You may cast this spell as though it had flash. If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.\nWhen this enchantment enters, if it's on the battlefield, it becomes an Aura with \"enchant creature put onto the battlefield with Necromancy.\" Put target creature card from a graveyard onto the battlefield under your control and attach this enchantment to it. When this enchantment leaves the battlefield, that creature's controller sacrifices it.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Mana Drain",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell. At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value.",
+  "manaCost": "{U}{U}"
+ },
+ {
+  "name": "Force of Will",
+  "typeLine": "Instant",
+  "oracleText": "You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.\nCounter target spell.",
+  "manaCost": "{3}{U}{U}"
+ },
+ {
+  "name": "Demonic Consultation",
+  "typeLine": "Instant",
+  "oracleText": "Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way.",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Archon of Cruelty",
+  "typeLine": "Creature — Archon",
+  "oracleText": "Flying\nWhenever this creature enters or attacks, target opponent sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life. You draw a card and gain 3 life.",
+  "manaCost": "{6}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Animate Dead",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets -1/-0.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Enlightened Tutor",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for an artifact or enchantment card, reveal it, then shuffle and put that card on top.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Forbidden Orchard",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color.\nWhenever you tap this land for mana, target opponent creates a 1/1 colorless Spirit creature token."
+ },
+ {
+  "name": "Mystical Tutor",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for an instant or sorcery card, reveal it, then shuffle and put that card on top.",
+  "manaCost": "{U}"
+ }
+]
