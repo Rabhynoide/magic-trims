@@ -85,7 +85,9 @@ export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
   const tl = faceTypeLine(g, card, 0);
   if (/\b(?:Instant|Sorcery)\b/.test(tl)) {
     addRevealed(g, card, g.turnOrder);
-    log(g, null, `${g.players[card.controllerId]!.name} révèle ${cardName(g, card)} : un éphémère ou un rituel reste face cachée.`);
+    // addRevealed écrit dans une copie (editCard) : relire la carte à jour.
+    const revealed = g.cards[card.instanceId]!;
+    log(g, null, `${g.players[revealed.controllerId]!.name} révèle ${cardName(g, revealed)} : un éphémère ou un rituel reste face cachée.`);
     return false;
   }
   card = editCardOf(g, card);

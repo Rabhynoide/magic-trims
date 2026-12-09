@@ -53,12 +53,9 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     }
     let escapeExile: string[] | undefined;
     if (kind === "escape") {
-      escapeExile = [];
-      while (escapeExile.length < n) {
-        const chosen = await ui.chooseTargets(name, id, [{ label: `autre carte de ton cimetière à exiler (${escapeExile.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
-        if (!chosen) return;
-        if (chosen[0]!.id !== id && !escapeExile.includes(chosen[0]!.id)) escapeExile.push(chosen[0]!.id);
-      }
+      const chosen = await ui.chooseCards(name, id, { label: "autre carte de ton cimetière à exiler", graveyard: { types: [], whose: "you" }, choice: true }, n, n);
+      if (!chosen) return;
+      escapeExile = chosen;
     }
     // Dragon Man : la carte de la main défaussée en coût supplémentaire.
     let discardCost: string | undefined;
@@ -268,29 +265,25 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const replicateTap: string[] = [];
           const replicateFilter = kickInfo?.replicate && kickInfo.tap ? parsePermanentFilterText(kickInfo.tap) : null;
           if (replicateFilter) {
-            while (replicateTap.length < (kickCount ?? 1)) {
-              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(replicateFilter)} dégagé(e) à engager (${replicateTap.length + 1}/${kickCount ?? 1})`, permanent: { ...replicateFilter, controller: "you", state: "untapped" }, choice: true }]);
-              if (!chosen) return;
-              if (!replicateTap.includes(chosen[0]!.id)) replicateTap.push(chosen[0]!.id);
-            }
+            const chosen = await ui.chooseCards(cardName(view, card), id, { label: `${permanentLabel(replicateFilter)} dégagé(e) à engager`, permanent: { ...replicateFilter, controller: "you", state: "untapped" }, choice: true }, kickCount ?? 1, kickCount ?? 1);
+            if (!chosen) return;
+            replicateTap.push(...chosen);
           }
           // Escouade à coût en cartes (702.157a) : les cartes de la main à défausser ou du cimetière à exiler, pour chaque paiement.
           const squadCards: string[] = [];
           const squadPer = kickInfo?.squad ? (kickInfo.discard ?? kickInfo.exileGraveyard ?? 0) : 0;
-          while (squadCards.length < squadPer * (kickCount ?? 1)) {
+          if (squadPer > 0) {
             const total = squadPer * (kickCount ?? 1);
-            const chosen = await ui.chooseTargets(cardName(view, card), id, [kickInfo?.discard ? { label: `carte de ta main à défausser (escouade, ${squadCards.length + 1}/${total})`, hand: true, choice: true } : { label: `carte de ton cimetière à exiler (escouade, ${squadCards.length + 1}/${total})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+            const chosen = await ui.chooseCards(cardName(view, card), id, kickInfo?.discard ? { label: "carte de ta main à défausser (escouade)", hand: true, choice: true } : { label: "carte de ton cimetière à exiler (escouade)", graveyard: { types: [], whose: "you" }, choice: true }, total, total);
             if (!chosen) return;
-            if (chosen[0]!.id !== id && !squadCards.includes(chosen[0]!.id)) squadCards.push(chosen[0]!.id);
+            squadCards.push(...chosen);
           }
           // Conspiration (702.78a) : deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
           const conspire: string[] = [];
           if (kicked === "conspire") {
-            while (conspire.length < 2) {
-              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature de sa couleur à engager pour la conspiration (${conspire.length + 1}/2)`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
-              if (!chosen) return;
-              if (!conspire.includes(chosen[0]!.id)) conspire.push(chosen[0]!.id);
-            }
+            const chosen = await ui.chooseCards(cardName(view, card), id, { label: "créature de sa couleur à engager pour la conspiration", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, 2, 2);
+            if (!chosen) return;
+            conspire.push(...chosen);
           }
           if (tapFilter) {
             const chosen = await chooseSacrifice(cardName(view, card), id, { ...tapFilter, controller: "you" }, "engager");
@@ -311,23 +304,17 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             }
             const spec = extraCostSpec(cost);
             const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" ? 1 : 0;
-            const cards: string[] = [];
-            while (spec && cards.length < times) {
-              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ ...spec, label: `${spec.label} (${cards.length + 1}/${times})` }]);
-              if (!chosen) return;
-              if (chosen[0]!.id !== id && !cards.includes(chosen[0]!.id)) cards.push(chosen[0]!.id);
-            }
+            const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
+            if (!cards) return;
             extraCosts.push({ cards });
           }
           // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
           const escalateTap: string[] = [];
           if (parsed?.escalate?.tap && modes && modes.length > 1) {
             const need = modes.length - 1;
-            while (escalateTap.length < need) {
-              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(parsed.escalate.tap)} dégagé(e) à engager (${escalateTap.length + 1}/${need})`, permanent: { ...parsed.escalate.tap, state: "untapped" }, choice: true }]);
-              if (!chosen) return;
-              if (!escalateTap.includes(chosen[0]!.id)) escalateTap.push(chosen[0]!.id);
-            }
+            const chosen = await ui.chooseCards(cardName(view, card), id, { label: `${permanentLabel(parsed.escalate.tap)} dégagé(e) à engager`, permanent: { ...parsed.escalate.tap, state: "untapped" }, choice: true }, need, need);
+            if (!chosen) return;
+            escalateTap.push(...chosen);
           }
           let targets: Target[] | undefined;
           if (effects && effects.targets.length > 0) {
@@ -381,26 +368,20 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
               if (value === null) return;
               const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
-              while (improvise.length < n) {
-                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `artefact à engager (${improvise.length + 1}/${n})`, permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
-                if (!chosen) return;
-                if (!improvise.includes(chosen[0]!.id)) improvise.push(chosen[0]!.id);
-              }
+              const chosen = await ui.chooseCards(cardName(view, card), id, { label: "artefact à engager", permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
+              if (!chosen) return;
+              improvise.push(...chosen);
             }
           }
           // Fouille (delve) : les cartes de son cimetière exilées pour payer {1} chacune.
           const delve: string[] = [];
           if (/^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id).length;
+            // Une seule fenêtre : de 0 à toutes les cartes de son cimetière, cochées puis validées d'un coup.
             if (mine > 0) {
-              const value = await ui.ask(`Fouille : combien de cartes de ton cimetière exiler (0 à ${mine}) ?`, "0", "number");
-              if (value === null) return;
-              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
-              while (delve.length < n) {
-                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `carte de ton cimetière à exiler (${delve.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
-                if (!chosen) return;
-                if (chosen[0]!.id !== id && !delve.includes(chosen[0]!.id)) delve.push(chosen[0]!.id);
-              }
+              const chosen = await ui.chooseCards(cardName(view, card), id, { label: "carte de ton cimetière à exiler (fouille)", graveyard: { types: [], whose: "you" }, choice: true }, 0, mine);
+              if (!chosen) return;
+              delve.push(...chosen);
             }
           }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
@@ -411,11 +392,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
               if (value === null) return;
               const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
-              while (convoke.length < n) {
-                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature à engager (${convoke.length + 1}/${n})`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
-                if (!chosen) return;
-                if (!convoke.includes(chosen[0]!.id)) convoke.push(chosen[0]!.id);
-              }
+              const chosen = await ui.chooseCards(cardName(view, card), id, { label: "créature à engager", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, n, n);
+              if (!chosen) return;
+              convoke.push(...chosen);
             }
           }
           // Une aura : ce qu'elle va enchanter.

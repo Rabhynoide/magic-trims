@@ -167,7 +167,8 @@ export function targetProps(view: GameView, targeting: Targeting, card: CardView
   const id = card.instanceId;
   const spec = targeting.specs[targeting.chosen.length];
   const selected = targeting.chosen.some((t) => t.kind === "card" && t.id === id);
-  if (!id || !spec || !canTargetCard(view, spec, card, targeting.sourceId)) return { selected };
+  // 115.3 : un même objet ne se choisit pas deux fois pour un même mot « target » (ni pour un même coût).
+  if (!id || !spec || (selected && spec.distinct) || !canTargetCard(view, spec, card, targeting.sourceId)) return { selected };
   return { selected, onSelect: () => ui.pickTarget({ kind: "card", id }) };
 }
 

@@ -33,7 +33,7 @@ export { forcedAttackFor } from "./reducer-tour.js";
 export { removeAttacker } from "./reducer-combat.js";
 export { gameLosers, leaveGame } from "./reducer-joueurs.js";
 export { addCounters, removeCounters, tokenCount, setCounter, copyDataWith, setClassLevel, copiable, grantCitysBlessing } from "./reducer-marqueurs.js";
-export { handSizeDiscards, ventureOptions, ventureInto, takeInitiative, dayNightBound, transformPermanent, setDayNight, setMonarch, askOrderByChoice, drawCards, names, cardName, log, plural, defendingPlayerOf, attackDefender, tokenReplacement, playersWithMoreLands, prepareSpellFace, prepare, unprepare } from "./reducer-divers.js";
+export { handSizeDiscards, ventureOptions, ventureInto, takeInitiative, dayNightBound, transformPermanent, setDayNight, setMonarch, askOrderByChoice, drawCards, names, cardName, trueCardName, log, plural, defendingPlayerOf, attackDefender, tokenReplacement, playersWithMoreLands, prepareSpellFace, prepare, unprepare } from "./reducer-divers.js";
 
 /** Actions qui restent celles de leur auteur pendant un tour contrôlé : abandonner (le contrôleur ne peut pas faire abandonner le joueur contrôlé) et ses propres arrêts. */
 const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops", "stayTapped"]);

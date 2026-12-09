@@ -54,6 +54,7 @@ export const CARTES = {
       { name: "Fertile Footsteps", typeLine: "Sorcery — Adventure", manaCost: "{2}{G}", oracleText: "Search your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)" },
     ],
   }),
+  oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -224,6 +225,15 @@ export function payerPvMana(): Scenario {
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
+/** Un artefact « Exile three cards from your graveyard: Draw a card » et quatre cartes au cimetière : sélection multiple, un seul Valider. */
+export function exilCimetiere(): Scenario {
+  let g = base(2);
+  let oculus: string;
+  ({ g, id: oculus } = enJeu(g, "p1", CARTES.oculus));
+  for (let i = 0; i < 4; i++) g = act(g, "p1", { type: "moveCard", cardId: g.players.p1!.zones.hand[0]!, to: "graveyard", force: true });
+  return { game: g, ids: { oculus } };
+}
+
 export function snapshotOf(s: Scenario): HostSnapshot {
   const joueurs = s.game.turnOrder.map((id, i) => ({
     id,
