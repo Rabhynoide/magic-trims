@@ -1,0 +1,526 @@
+import { parsePermanentFilterText } from "./effects.js";
+import { NUMBER_WORDS } from "./text.js";
+import { parseStaticCondition } from "./statics.js";
+import { parseConditionPieces, splitDuring } from "./trigger-pieces.js";
+import type { Zone } from "./types.js";
+import { type TriggerCondition, type Whose } from "./triggers-types.js";
+import { parseCastFilter } from "./triggers-lancer.js";
+
+export function whose(text: string): Whose | null {
+  const t = text.toLowerCase();
+  if (t === "you" || t === "your") return "you";
+  if (t === "an opponent" || t === "each opponent's") return "opponent";
+  if (t === "a player" || t === "each" || t === "each player's") return "any";
+  return null;
+}
+
+
+/** Lit la condition d'une capacité déclenchée (sans « When »/« Whenever »/« At »). */
+export function parseTriggerCondition(text: string): TriggerCondition | null {
+  let t = text.trim();
+  // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
+  const named = /^an opponent who controls an? (?:artifact|permanent|creature|enchantment) named ~ (draws a card|gains life) during their turn$/i.exec(t);
+  if (named) {
+    const base = parseTriggerCondition(`an opponent ${named[1]}`);
+    if (base && (base.on === "draw" || base.on === "lifeGain")) return { ...base, controlsSameName: true, theirTurn: true };
+    return null;
+  }
+  let m: RegExpExecArray | null;
+  // Aetherworks Marvel : « a permanent you control is put into a graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
+  if ((m = /^((?:an?|another) .+? you control) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
+  // Kindred Discovery : « a creature you control of the chosen type enters / attacks ».
+  if ((m = /^(.+?) of the chosen type (enters(?: the battlefield)?|attacks)$/i.exec(t)) && !/^an? spell\b/i.test(m[1]!)) {
+    const base = parseTriggerCondition(`${m[1]} ${m[2]}`);
+    if (base?.on === "enters") return { ...base, chosenType: true };
+    if (base?.on === "combat" && base.yours) return { ...base, yours: { ...base.yours, chosenType: true } };
+    return null;
+  }
+  // Vengeful Ancestor : « a goaded creature attacks » (701.15).
+  if (/^a goaded creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, filter: { types: ["creature"], notTypes: [], status: "goaded" } };
+  // Tome of Legends : « your commander attacks » (un de vos commandants, 903.3).
+  if (/^your commander attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, yours: { commander: true } };
+  // « a Hero you control attacks » (She-Hulk, Kindred Discovery) : une créature à vous, d'un sous-type éventuel.
+  if ((m = /^an? (creature|[A-Z][a-z]+) you control attacks$/.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, anyCreature: true, yours: m[1] === "creature" ? {} : { subtype: m[1]! } };
+  }
+  if (/^~ enters(?: the battlefield)?$/i.test(t)) {
+    return { on: "enters", self: true, another: false, creature: false, whose: "you" };
+  }
+  if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment|face-down) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
+    const controls = (m[5] ?? "").trim().toLowerCase();
+    const kind = m[3]!;
+    const landType = /^(Plains|Island|Swamp|Mountain|Forest)$/.test(kind) ? kind : undefined;
+    const subtype = /^[A-Z]/.test(kind) && !landType ? kind : undefined;
+    const adj = (m[2] ?? "").trim().split(/\s+/).filter(Boolean);
+    const types = [...adj.filter((a) => a === "artifact" || a === "enchantment"), ...(["artifact", "enchantment", "planeswalker"].includes(kind) ? [kind] : [])];
+    const token = adj.includes("token") || !!m[4];
+    if (token && adj.includes("nontoken")) return null;
+    if (kind === "Equipment") {
+      return { on: "enters", self: false, another: !/^an?$/.test(m[1]!), creature: false, equipment: true, ...(m[1] === "~ or another" ? { orSelf: true } : {}), whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
+    }
+    return {
+      on: "enters",
+      self: false,
+      another: !/^an?$/.test(m[1]!),
+      creature: kind === "creature" || !!subtype,
+      ...(kind === "land" || landType ? { land: true } : {}),
+      ...(landType ? { landType } : {}),
+      ...(subtype ? { subtype } : {}),
+      ...(m[6] ? { minPower: parseInt(m[6], 10) } : {}),
+      ...(m[1] === "~ or another" ? { orSelf: true } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+      ...(adj.includes("face-down") ? { faceDown: true } : {}),
+      ...(token ? { token: true } : {}),
+      ...(types.length > 0 ? { types } : {}),
+      whose: controls === "you control" || /under your control/i.test(t) ? "you" : controls ? "opponent" : "any",
+    };
+  }
+  // Era of Innovation : « an artifact or Artificer you control enters ».
+  if ((m = /^an? (artifact|enchantment) or ([A-Z][a-z]+)( you control| an opponent controls)? enters(?: the battlefield)?$/.exec(t))) {
+    const controls = (m[3] ?? "").trim();
+    return { on: "enters", self: false, another: false, creature: false, types: [m[1]!], orSubtype: m[2]!, whose: controls === "you control" ? "you" : controls ? "opponent" : "any" };
+  }
+  // « one or more artifacts you control enter » (Ingenious Smith) : la forme au singulier, une fois par action.
+  if ((m = /^one or more ((?:other |nontoken |token |legendary |artifact |enchantment )*)(creatures|artifacts|enchantments|lands|permanents|planeswalkers|[A-Z][a-z]+s)( you control| your opponents control)? enter(?: the battlefield)?$/.exec(t))) {
+    const adj = m[1]!.trim();
+    const words = adj.split(/\s+/).filter(Boolean);
+    const other = words[0] === "other";
+    const rest = (other ? words.slice(1) : words).join(" ");
+    const plural = m[2]!;
+    const irregular: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf" };
+    const noun = irregular[plural] ?? (/(x|ch|sh)es$/.test(plural) ? plural.slice(0, -2) : plural.slice(0, -1));
+    const phrase = `${rest ? `${rest} ` : ""}${noun}`;
+    const article = other ? "another" : /^[aeiou]/i.test(phrase) ? "an" : "a";
+    const controls = m[3] ? (m[3].trim() === "you control" ? " you control" : " an opponent controls") : "";
+    const single = parseTriggerCondition(`${article} ${phrase}${controls} enters`);
+    if (single?.on === "enters") return { ...single, batched: true };
+    return null;
+  }
+  if (/^~ dies$/i.test(t)) return { on: "dies", self: true, others: false, whose: "you" };
+  if ((m = /^one or more other creatures( you control| an opponent controls)? die$/i.exec(t))) {
+    const controls = (m[1] ?? "").trim().toLowerCase();
+    return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };
+  }
+  // Prowess of the Fair : « another nontoken Elf is put into your graveyard from the battlefield » (mourir, côté propriétaire).
+  if ((m = /^(another|an?) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+) is put into your graveyard from the battlefield$/.exec(t))) {
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    return {
+      on: "dies",
+      self: false,
+      others: m[1] === "another",
+      whose: "you",
+      ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+    };
+  }
+  // Skemfar Avenger : « another nontoken Elf or Berserker you control dies ».
+  if ((m = /^(another|an?) ((?:(?:nontoken|legendary) )*)([A-Z][a-z]+) or ([A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
+    const controls = (m[5] ?? "").trim().toLowerCase();
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    return {
+      on: "dies",
+      self: false,
+      others: true,
+      whose: controls === "you control" ? "you" : controls ? "opponent" : "any",
+      subtypes: [m[3]!, m[4]!],
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+    };
+  }
+  if ((m = /^(~ or another|another|an?) ((?:(?:nontoken|legendary) )*)(creature|[A-Z][a-z]+)( you control| an opponent controls)? dies$/.exec(t))) {
+    const controls = (m[4] ?? "").trim().toLowerCase();
+    const who: Whose = controls === "you control" ? "you" : controls ? "opponent" : "any";
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    return {
+      on: "dies",
+      self: m[1]!.startsWith("~"),
+      others: true,
+      whose: who,
+      ...(m[3] !== "creature" ? { subtype: m[3]! } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+    };
+  }
+  if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };
+  if ((m = /^(an opponent|a player) draws? a card except the first one they draw in each of their draw steps$/i.exec(t))) {
+    return { on: "draw", whose: whose(m[1]!)!, exceptFirstInDrawStep: true };
+  }
+  if ((m = /^(you|an opponent|a player) draws? (?:your|their|his or her) (second|third) card each turn$/i.exec(t))) {
+    return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
+  }
+  if ((m = /^(you|an opponent|a player) gains? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
+  if ((m = /^(you|an opponent|a player) loses? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
+  // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
+  if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };
+  // « you discard a land card » (Green Goblin) : la carte défaussée a ce type.
+  if ((m = /^(you|an opponent|a player) discards? an? ((?:non)?(?:land|creature|artifact|enchantment|instant|sorcery)(?:, (?:non)?(?:land|creature|artifact|enchantment|instant|sorcery))*) card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)!, cardType: m[2]!.toLowerCase() };
+  // Recyclage (702.29) : recycler, c'est défausser ; « cycle or discard a card » ne se déclenche qu'une fois par recyclage, sur la défausse.
+  if ((m = /^you cycle or discard (a|another) card$/i.exec(t))) return { on: "discarded", whose: "you", ...(m[1]!.toLowerCase() === "another" ? { notSelf: true } : {}) };
+  if (/^you cycle another card$/i.test(t)) return { on: "cycled", whose: "you", self: false, notSelf: true };
+  if (/^~ becomes monstrous$/i.test(t)) return { on: "monstrous" };
+  // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
+  if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
+  if ((m = /^(you|a player|an opponent) manifests? dread$/i.exec(t))) return { on: "manifestedDread", whose: whose(m[1]!)! };
+  if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
+  if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
+  if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
+  if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
+  if (/^an opponent loses life during your turn$/i.test(t)) return { on: "speedTrigger" };
+  if (/^one or more creatures a player controls deal combat damage to you$/i.test(t)) return { on: "initiativeHit" };
+  if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
+  if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
+  // Wyll, Barbarian Class : « Whenever you roll one or more dice » ; « Whenever you roll a die » (un seul dé est lancé à la fois par le moteur).
+  if (/^you roll (?:one or more dice|a die)$/i.test(t)) return { on: "diceRolled", whose: "you" };
+  if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
+  if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
+  if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
+  if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
+  // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
+  if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
+  if ((m = /^(you|a player|an opponent) activates? an ability of an? ([A-Z][a-z'-]+) planeswalker$/.exec(t.charAt(0).toLowerCase() + t.slice(1)))) return { on: "activated", whose: whose(m[1]!)!, planeswalkerType: m[2]! };
+  if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
+  if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
+  if (/^damage that would be dealt to you is prevented$/i.test(t)) return { on: "youPrevented" };
+  if (/^enchanted player is attacked$/i.test(t)) return { on: "enchantedPlayerAttacked" };
+  if (/^you're dealt damage$/i.test(t)) return { on: "youDealt" };
+  // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
+  // Skola Grovedancer : « a land card is put into your graveyard from anywhere » ; Measure of Wickedness : « another card ».
+  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
+    const head = m[1]!.toLowerCase();
+    const type = /^an? (\w+)$/.exec(head)?.[1];
+    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
+  }
+  // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
+  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into graveyards from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: "any", cardType: m[1]!.toLowerCase(), batched: true };
+  if (/^~ is put into a graveyard from anywhere$/i.test(t)) return { on: "toGraveyard", whose: "any", selfOnly: true };
+  if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
+    return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
+  }
+  if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
+  if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };
+  if (/^you cast ~ from anywhere other than exile$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, notFromExile: true };
+  // Ancestral Communion : « When you cast this spell while you control your commander ».
+  if (/^you cast ~ while you control your commander$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true, whileCommander: true };
+  // Magecraft (Archmage Emeritus…) : « you cast or copy an instant or sorcery spell ».
+  if ((m = /^(you|an opponent|a player) (?:cast or copy|casts or copies) (.+)$/i.exec(t))) {
+    const filter = parseCastFilter(m[2]!);
+    if (filter) return { on: "cast", whose: whose(m[1]!)!, orCopy: true, ...filter };
+  }
+  if ((m = /^(you|an opponent|a player) casts? (.+)$/i.exec(t))) {
+    const filter = parseCastFilter(m[2]!);
+    if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
+  }
+  if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
+  // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
+  if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
+  if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
+  if ((m = /^an? (creature|[A-Z][a-z]+) you control becomes blocked$/.exec(t))) return { on: "becomesBlocked", whose: "you", ...(m[1] !== "creature" ? { subtype: m[1]! } : {}) };
+  if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
+  // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
+  if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
+  if (/^~ blocks or becomes blocked$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlocked: true };
+  if (/^~ blocks or becomes blocked by an? creature$/i.test(t)) return { on: "combat", attacks: false, blocks: true, orBecomesBlockedBy: true };
+  // Exalted (702.83) : « a creature you control attacks alone ».
+  if (/^a creature you control attacks alone$/i.test(t)) return { on: "attack", whose: "you", alone: true };
+  // Flanking (702.25) : « ~ becomes blocked by a creature without flanking ».
+  if ((m = /^~ becomes blocked by a creature without (flanking)$/i.exec(t))) return { on: "becomesBlockedBy", withoutKeyword: m[1]!.toLowerCase() };
+  if (/^~ attacks alone$/i.test(t)) return { on: "combat", attacks: true, blocks: false, alone: true };
+  // Battalion (Boros Elite…) : « ~ and at least two other creatures attack ».
+  if ((m = /^~ and at least (one|two|three|four|five) other creatures attack$/i.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, withOthers: NUMBER_WORDS[m[1]!.toLowerCase()]! };
+  }
+  // « ~ blocks a creature with flying » (Welkin Tern…).
+  if ((m = /^~ blocks an? (?:creature|(flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship) creature)(?: with (flying|first strike|trample|haste|menace|vigilance|deathtouch|lifelink|reach|shadow|fear|intimidate|horsemanship))?$/i.exec(t))) {
+    const kw = (m[1] ?? m[2])?.toLowerCase();
+    return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : {}) };
+  }
+  if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
+    const what = m[1]!.toLowerCase();
+    return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
+  }
+  if (/^~ exploits a creature$/i.test(t)) return { on: "exploits" };
+  if (/^a creature you control exploits a creature$/i.test(t)) return { on: "exploits", yours: true };
+  // Épuiser (701.43) : « You may exert ~ as it attacks. When you do, … » (réécrit), « Whenever you exert a creature ».
+  if (/^~ is exerted$/i.test(t)) return { on: "exerted", self: true };
+  if (/^you exert a creature$/i.test(t)) return { on: "exerted", whose: "you" };
+  // Monarque : « Whenever ~ attacks the monarch » (capacité donnée par Okoye), « equipped creature attacks the monarch » (The Spear of Bashenga).
+  if ((m = /^(~|equipped creature) attacks the monarch$/i.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, defender: "monarch", ...(m[1] === "~" ? {} : { anyCreature: true, attached: true }) };
+  }
+  // Namor : « ~ attacks a player who has more life than you ».
+  if (/^~ attacks a player who has more life than you$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "moreLife" };
+  // Détrôner (702.105a).
+  if (/^~ attacks the player with the most life or tied for most life$/i.test(t)) return { on: "combat", attacks: true, blocks: false, defender: "mostLife" };
+  if (/^~ attacks while saddled$/i.test(t)) return { on: "combat", attacks: true, blocks: false, saddled: true };
+  if (/^~ attacks with another creature with greater power$/i.test(t)) return { on: "combat", attacks: true, blocks: false, withGreaterPower: true };
+  if (/^a creature attacks one of your opponents$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "opponent" };
+  if (/^your commander enters(?: the battlefield)?$/i.test(t)) return { on: "enters", self: false, another: false, creature: false, whose: "you", commander: true };
+  if (/^~ becomes untapped$/i.test(t)) return { on: "untapped" };
+  if (/^~ becomes untapped during your untap step$/i.test(t)) return { on: "untapped", untapStep: true };
+  if (/^the last time counter is removed from ~$/i.test(t)) return { on: "timeCounter" };
+  if (/^you discard ~ this way$/i.test(t)) return { on: "madness" };
+  if (/^you reveal ~ this way$/i.test(t)) return { on: "miracle" };
+  if (/^~ transforms(?: into ~)?$/i.test(t)) return { on: "transformed" };
+  if (/^day becomes night or night becomes day$/i.test(t)) return { on: "dayNight" };
+  if (/^~ mutates$/i.test(t)) return { on: "mutated" };
+  if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
+  if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
+  if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
+  // Garruk Relentless : « When Garruk has two or fewer loyalty counters on him » (déclencheur d'état, 603.8).
+  if ((m = /^~ has (\w+ or (?:fewer|more)) ([^ ]+) counters on (?:him|her|it)$/i.exec(t))) {
+    const cond = parseStaticCondition(`it has ${m[1]!} ${m[2]!} counters on it`);
+    if (cond && cond.kind === "selfCounters") return { on: "stateHolds", condition: cond };
+  }
+  // Merchant Ship, Drop of Honey : « you control no Islands », « there are no creatures on the battlefield » (déclencheur d'état, 603.8).
+  if (/^(?:you control no |there are no )/i.test(t)) {
+    const cond = parseStaticCondition(t);
+    if (cond && cond.kind === "count") return { on: "stateHolds", condition: cond };
+  }
+  if (/^~ becomes tapped$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true };
+  if (/^you tap ~ for mana$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true, forMana: true };
+  if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
+    return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
+  }
+  if ((m = /^~ becomes level (\d+)$/i.exec(t))) return { on: "classLevel", level: parseInt(m[1]!, 10) };
+  if ((m = /^~ becomes crewed( for the first time each turn)?$/i.exec(t))) return { on: "crewed", ...(m[1] ? { first: true } : {}) };
+  if (/^a creature attacks you(?: or a planeswalker you control)?$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you" };
+  if ((m = /^a creature with (flying|trample|menace|haste|first strike|deathtouch) attacks you(?: or a planeswalker you control)?$/i.exec(t))) {
+    return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you", keyword: m[1]!.toLowerCase() };
+  }
+  // MacCready, Lamplight Mayor : « a creature with power 4 or greater attacks you » (une créature filtrée qui attaque ce joueur).
+  if ((m = /^an? (.+?) attacks you(?: or a planeswalker you control)?$/i.exec(t)) && !/\b(?:opponent|player)\b/i.test(m[1]!)) {
+    const f = parsePermanentFilterText(m[1]!);
+    if (f && f.types.length === 1 && f.types[0] === "creature" && !f.controller) return { on: "combat", attacks: true, blocks: false, anyCreature: true, defender: "you", filter: f };
+  }
+  if (/^equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true };
+  // Razorfield Ripper : « this creature or equipped creature attacks » (« it » : la créature qui attaque).
+  if (/^~ or equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, orSelf: true };
+  if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
+  if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
+  if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
+  if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
+  // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
+  if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
+  if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
+  if ((m = /^you attack with one or more (.+)$/i.exec(t)) && !/commander/i.test(m[1]!)) {
+    const f = parsePermanentFilterText(m[1]!);
+    if (f) return { on: "attack", whose: "you", attackersWith: f };
+  }
+  if (/^an opponent attacks one or more planeswalkers you control$/i.test(t)) return { on: "attack", whose: "opponent", yourPlaneswalkers: true };
+  if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
+    return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
+  }
+  if ((m = /^one or more creatures (an opponent controls|you control) attack you and aren't blocked$/i.exec(t)) && /opponent/i.test(m[1]!)) {
+    return { on: "unblocked", whose: "opponent" };
+  }
+  if (/^a player other than ~'s owner controls it$/i.test(t)) return { on: "controlledByNonOwner" };
+  if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
+  if (/^~ exiles a card this way$/i.test(t)) return { on: "replacedExile" };
+  if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
+  if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
+    const what = m[2]!.toLowerCase();
+    return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
+  }
+  if ((m = /^one or more ([a-z]+) counters are removed from ~$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase() };
+  if ((m = /^an? ([a-z]+) counter is removed from ~( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase(), perCounter: true, ...(m[2] ? { exiled: true } : {}) };
+  if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
+  if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
+  if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
+  if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
+  // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
+  if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
+    return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
+  }
+  if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
+  // Midnight Clock : « the twelfth hour counter ».
+  if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
+    return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"].indexOf(m[1]!.toLowerCase()) };
+  }
+  if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
+  if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
+  if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature( you control)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true, ...(m[2] ? { yours: true } : {}) };
+  if ((m = /^you put one or more ([a-z]+) counters on a permanent you control$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), byYouOnPermanent: true, yours: true };
+  if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
+  // Nelly Borca : « one or more creatures an opponent controls deal combat damage to one or more of your opponents » : une fois par contrôleur (603.2c).
+  if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
+    return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
+  }
+  if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
+  }
+  // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
+  if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
+  // The Rani : « a goaded creature deals combat damage to one of your opponents ».
+  if ((m = /^a goaded creature deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "any", player: m[1] === "a player" ? "any" : "opponent", goaded: true };
+  }
+  // Jocasta : « your commander deals combat damage to a player ».
+  if ((m = /^your commander deals combat damage to (a player|an opponent|one of your opponents)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", commander: true };
+  }
+  // Cosima (Omenkeel) : « a Vehicle you control deals combat damage to a player ».
+  if ((m = /^a Vehicle you control deals combat damage to (a player|an opponent|one of your opponents)$/.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", types: ["vehicle"] };
+  }
+  // « ~ », « equipped creature », « a nontoken creature you control », « an artifact creature you control », « a creature token you control »…
+  if ((m = /^(~|equipped creature|enchanted creature|an? ((?:(?:nontoken|token|legendary|artifact|modified) )*)creature( token)?( you control| an opponent controls)?(?: with (deathtouch|flying|trample|lifelink|infect|menace|first strike|double strike|haste|vigilance|reach))?) deals? (combat )?damage to (a player|an opponent|one of your opponents|you)$/.exec(t))) {
+    const who = m[1]!.replace(/ with [a-z ]+$/, "");
+    const to = m[7]!.toLowerCase();
+    const adj = (m[2] ?? "").trim().split(/\s+/);
+    const token = adj.includes("token") || !!m[3];
+    if (token && adj.includes("nontoken")) return null;
+    return {
+      on: "combatDamage",
+      self: who === "~",
+      creature: who.endsWith("you control") ? "you" : who.endsWith("opponent controls") ? "opponent" : "any",
+      player: to === "a player" ? "any" : to === "you" ? "you" : "opponent",
+      ...(/^(?:equipped|enchanted) /.test(who) ? { attached: true } : {}),
+      ...(!m[6] ? { anyDamage: true } : {}),
+      ...(m[5] ? { keyword: m[5].toLowerCase() } : {}),
+      ...(token ? { token: true } : {}),
+      ...(adj.includes("nontoken") ? { nontoken: true } : {}),
+      ...(adj.includes("legendary") ? { legendary: true } : {}),
+      ...(adj.includes("artifact") ? { types: ["artifact"] } : {}),
+      ...(adj.includes("modified") ? { modified: true } : {}),
+    };
+  }
+  // Blessures infligées par une source, quel que soit le destinataire (ou vers une créature, un joueur ou un planeswalker…) : une fois par source (603.2c).
+  if ((m = /^(~|equipped creature|enchanted creature|a source you control|a noncreature source you control) deals (combat |noncombat )?damage(?: to (a creature|a player or planeswalker|a player or battle|an opponent))?$/i.exec(t))) {
+    const who = m[1]!.toLowerCase();
+    const kind = (m[2] ?? "").trim().toLowerCase();
+    const to = (m[3] ?? "").toLowerCase();
+    // « a source you control deals damage to an opponent » sans « noncombat » : déjà lu par les blessures à un joueur pour une créature ; ici toutes les sources.
+    return {
+      on: "dealsDamage",
+      by: who === "~" ? "self" : who.endsWith("creature") ? "attached" : "yours",
+      ...(who.startsWith("a noncreature") ? { noncreature: true } : {}),
+      ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}),
+      ...(to === "a creature" ? { to: "creature" as const } : to === "an opponent" ? { to: "opponent" as const } : to === "a player or planeswalker" ? { to: "playerOrPlaneswalker" as const } : to === "a player or battle" ? { to: "playerOrBattle" as const } : {}),
+    };
+  }
+  // Quilled Greatwurm : « a creature you control deals combat damage during your turn » (à n'importe quel destinataire, une fois par créature, 603.2c).
+  if ((m = /^a creature you control deals (combat )?damage( during your turn)?$/i.exec(t))) {
+    return { on: "dealsDamage", by: "yours", creature: true, ...(m[1] ? { combat: true } : {}), ...(m[2] ? { yourTurn: true } : {}) };
+  }
+  // Chandra's Spitfire : « an opponent is dealt noncombat damage » (une fois par adversaire blessé).
+  if ((m = /^an opponent is dealt (combat |noncombat )?damage$/i.exec(t))) {
+    const kind = (m[1] ?? "").trim().toLowerCase();
+    return { on: "dealsDamage", by: "any", to: "opponent", ...(kind === "combat" ? { combat: true } : kind === "noncombat" ? { noncombat: true } : {}) };
+  }
+  // Desecrated Tomb : « one or more creature cards leave your graveyard » ; Murktide Regent : « an instant or sorcery card leaves your graveyard ».
+  if ((m = /^(one or more|an?) (?:((?:artifact|creature|enchantment|instant|sorcery|land|planeswalker|battle|kindred)(?:(?:,| and\/or| or|, and\/or|, or) (?:artifact|creature|enchantment|instant|sorcery|land|planeswalker|battle|kindred))*) )?cards? leaves? your graveyard$/i.exec(t))) {
+    const types = m[2] ? m[2].toLowerCase().split(/,? (?:and\/or|or) |, /) : [];
+    return { on: "leftGraveyard", batched: m[1]!.toLowerCase() === "one or more", ...(types.length > 0 ? { types } : {}) };
+  }
+  if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
+  if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
+  if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
+  if ((m = /^a creature with an? ([a-z+\/0-9-]+) counter on it (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
+    const what = m[2]!.toLowerCase();
+    const to: Zone[] = [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
+    return { on: "leaves", to, others: true, counter: m[1]!.toLowerCase() };
+  }
+  if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
+  // Rancor : « When this Aura is put into a graveyard from the battlefield ».
+  if (/^~ is put into a graveyard from the battlefield$/i.test(t)) return { on: "leaves", to: ["graveyard"] };
+  if ((m = /^(?:enchanted (?:permanent|creature)|equipped creature) (dies|is put into exile|dies or is put into exile|leaves the battlefield)$/i.exec(t))) {
+    const what = m[1]!.toLowerCase();
+    const to: Zone[] = what.startsWith("leaves") ? [] : [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
+    return { on: "leaves", enchanted: true, ...(to.length > 0 ? { to } : {}) };
+  }
+  // Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases » (chaque phase principale après un combat).
+  if ((m = /^the beginning of (?:each of )?(your|each player's|each opponent's) postcombat main phases?$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
+  if ((m = /^the beginning of (your|each|each player's|each opponent's) (?:first|precombat) main phase$/i.exec(t))) {
+    return { on: "step", step: "main1", whose: whose(m[1]!)! };
+  }
+  if (/^the beginning of combat on your turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "you" };
+  if (/^the beginning of each combat$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
+  // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
+  if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };
+  // Rose, Cutthroat Raider : « At end of combat on your turn, … ».
+  if (/^end of combat on your turn$/i.test(t)) return { on: "step", step: "endCombat", whose: "you" };
+  if (/^the beginning of enchanted player's first upkeep each turn$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true, first: true };
+  if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
+  // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
+  if (/^the beginning of the upkeep of enchanted (?:creature|land|enchantment|artifact|permanent)'s controller$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", attachedController: true };
+  // Putrefax : « At the beginning of the end step » (celui de chaque tour).
+  if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
+  if ((m = /^the beginning of (your|each|each player's|each opponent's) (upkeep|draw step|end step)$/i.exec(t))) {
+    const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";
+    return { on: "step", step, whose: whose(m[1]!)! };
+  }
+  // Conditions en pièces (dernier recours, sans changer une lecture existante) : le moment en fin de phrase, puis sujet × verbe.
+  const during = splitDuring(t);
+  if (during) {
+    const base = parseTriggerCondition(during.base);
+    return base && !base.during ? { ...base, during: during.during } : null;
+  }
+  return parseConditionPieces(t);
+}
+
+
+/**
+ * Une ou plusieurs conditions : « you play a legendary land or cast a legendary
+ * spell » (Shanid) donne deux déclencheurs au même effet.
+ */
+export function parseTriggerConditions(text: string): TriggerCondition[] | null {
+  const single = parseTriggerCondition(text);
+  if (single) return [single];
+  // Orcish Bowmasters : « ~ enters and whenever an opponent draws a card except … ».
+  const entersAnd = /^~ enters and whenever (.+)$/i.exec(text.trim());
+  if (entersAnd) {
+    const a = parseTriggerCondition("~ enters");
+    const b = parseTriggerCondition(entersAnd[1]!);
+    if (a && b) return [a, b];
+  }
+  // Kindred Discovery : « a creature you control of the chosen type enters or attacks ».
+  const entersOrAttacks = /^(.+) enters or attacks$/i.exec(text.trim());
+  if (entersOrAttacks) {
+    const a = parseTriggerCondition(`${entersOrAttacks[1]} enters`);
+    const b = parseTriggerCondition(`${entersOrAttacks[1]} attacks`);
+    if (a && b) return [a, b];
+  }
+  // Warped Tusker : « you cast or cycle ~ ».
+  if (/^you cast or cycle ~$/i.test(text.trim())) {
+    const a = parseTriggerCondition("you cast ~");
+    const b = parseTriggerCondition("you cycle ~");
+    if (a && b) return [a, b];
+  }
+  // Staff of the Mind Magus : « you cast a blue spell or an Island you control enters ».
+  const castOrEnters = /^(you cast .+? spell) or (an? .+ enters)$/i.exec(text.trim());
+  if (castOrEnters) {
+    const a = parseTriggerCondition(castOrEnters[1]!);
+    const b = parseTriggerCondition(castOrEnters[2]!);
+    if (a && b) return [a, b];
+  }
+  // Shrine of Boundless Growth : « the beginning of your upkeep and whenever you cast a green spell » ;
+  // Necklace of Girion : « you cast a green spell and whenever a Forest you control enters » : deux déclencheurs au même effet.
+  const twice = /^(.+?) and (?:whenever|when|at) (.+)$/i.exec(text.trim());
+  if (twice) {
+    const a = parseTriggerCondition(twice[1]!);
+    const b = parseTriggerCondition(twice[2]!);
+    if (a && b) return [a, b];
+  }
+  // Trouble in Pairs : « an opponent attacks you with two or more creatures, draws their second card each turn, or casts their second spell each turn » :
+  // un même sujet, plusieurs verbes ; un déclencheur par verbe (événements distincts).
+  const verbs = /^(you|an opponent|a player) ((?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), ((?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?),? or ((?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) .+)$/i.exec(text.trim());
+  if (verbs) {
+    const parts = [verbs[2]!, verbs[3]!, verbs[4]!].map((v) => parseTriggerCondition(`${verbs[1]} ${v}`));
+    if (parts.every((c): c is TriggerCondition => !!c)) return parts;
+  }
+  const both = /^(you|an opponent|a player) (plays? an? (?:legendary )?land) or (casts? .+)$/i.exec(text.trim());
+  if (both) {
+    const a = parseTriggerCondition(`${both[1]} ${both[2]}`);
+    const b = parseTriggerCondition(`${both[1]} ${both[3]}`);
+    if (a && b) return [a, b];
+  }
+  return null;
+}

@@ -1,0 +1,308 @@
+import { areTeammates } from "./modes.js";
+import { NUMBER_WORDS } from "./text.js";
+import { creatureStats, isCreature } from "./combat.js";
+import type { CardInstance, GameState, PlayerId } from "./types.js";
+import { type CountSpec, type StaticCondition, matchesPermanent, parsePermanentFilter } from "./statics-types.js";
+import { COLOR_WORDS, parseCount, parsePermanentSubject } from "./statics-filtres.js";
+import { countValue } from "./statics-comptage.js";
+import { isPrime } from "./statics-divers.js";
+import { battlefield } from "./statics-acces.js";
+
+/** Les types de carte (205.2a) comptés par le délire. */
+export const CARD_TYPES = ["Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land", "Planeswalker", "Sorcery"];
+
+
+export const COUNT_WORDS: Record<string, number> = { ...NUMBER_WORDS, a: 1, an: 1, twenty: 20, thirty: 30 };
+
+export const numberOf = (w: string): number | undefined => (/^\d+$/.test(w) ? parseInt(w, 10) : COUNT_WORDS[w.toLowerCase()]);
+
+export const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ or (?:greater|less))$/i.test(np) ? np.replace(/^(.+?)( with .+)$/i, (_, n, rest) => `${pluralize(n)}${rest}`) : np.replace(/(\S+)$/, (w) => (/y$/.test(w) && !/[aeiou]y$/.test(w) ? w.replace(/y$/, "ies") : /s$/.test(w) ? w : `${w}s`));
+
+
+/**
+ * « there are seven or more cards in your graveyard », « you control a Swamp », « you control three or more artifacts »,
+ * « you have no cards in hand », « it's attacking » : la condition d'un « as long as », ou `null` si on ne la lit pas.
+ */
+export function parseStaticCondition(text: string): StaticCondition | null {
+  const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
+  let m: RegExpExecArray | null;
+  // White Glove Gourmand : « another Human died under your control this turn » (la source, sur le champ de bataille, n'est pas morte ce tour : tout Human mort compte).
+  if ((m = /^(?:another|an?) ([A-Z][a-z]+|creature) died under (your|an opponent's) control this turn$/.exec(t))) {
+    const sub = m[1] === "creature" ? undefined : m[1]!;
+    return { kind: "count", count: { kind: "diedThisTurn", whose: m[2] === "your" ? "you" : "opponents", ...(sub ? { subtype: sub } : {}) }, min: 1 };
+  }
+  // ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ».
+  if ((m = /^the number of (.+?) is greater than the number of (.+)$/i.exec(t))) {
+    const a = parseCount(m[1]!);
+    const b = parseCount(m[2]!);
+    if (a && b) return { kind: "compare", a, b };
+  }
+  // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
+  if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
+  if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Lieutenant (Thunderfoot Baloth) : « you control your commander » (un commandant dont vous êtes le propriétaire, 903.3).
+  if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
+  // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
+  { const ce = /^(?:two|three) or more creatures entered the battlefield under your control this turn$/i.exec(t); if (ce) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: /^two/i.test(t) ? 2 : 3 }; }
+  if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
+  if ((m = /^you control a prime number of (.+)$/i.exec(t))) {
+    const count = parseCount(`${m[1]!} you control`);
+    if (count) return { kind: "count", count, prime: true };
+  }
+  if ((m = /^(.+?) and (you control .+|an? land entered .+)$/i.exec(t))) {
+    const a = parseStaticCondition(m[1]!);
+    const b = parseStaticCondition(m[2]!);
+    if (a && b) return { kind: "all", conds: [a, b] };
+  }
+  if (/^an? creature died this turn$/i.test(t)) return { kind: "creatureDied" };
+  if (/^you control three or more creatures with different powers$/i.test(t)) return { kind: "coven" };
+  // Mosswort Bridge, Ferocity : « creatures you control have total power 10 or greater ».
+  if ((m = /^creatures you control have total power (\d+) or greater$/i.exec(t))) return { kind: "count", count: { kind: "power", filter: { types: ["creature"], whose: "you" }, total: true }, min: parseInt(m[1]!, 10) };
+  if (/^you(?:'ve| have) cast another spell this turn$/i.test(t)) return { kind: "castOther" };
+  if ((m = /^you(?:'ve| have) cast another (white|blue|black|red|green) spell this turn$/i.exec(t))) return { kind: "castOther", color: COLOR_WORDS[m[1]!.toLowerCase()] };
+  // Hour of Revelation : « there are ten or more nonland permanents on the battlefield ».
+  if ((m = /^there are (\w+) or more (.+? on the battlefield)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const count = parseCount(m[2]!);
+    if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
+  }
+  // Infusion (Tenured Concocter) : « you gained life this turn ».
+  if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
+  // Raid (Nightsquad Commando) : « you attacked this turn ».
+  if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
+  // Windbrisk Heights : « you attacked with three or more creatures this turn » (créatures déclarées attaquantes ce tour, tous combats confondus).
+  if ((m = /^you(?:'ve| have)? attacked with (two|three|four|five|\d+) or more creatures this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "attackersThisTurn", min: NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) };
+  // Sanguine Indulgence : « you've gained 3 or more life this turn ».
+  if ((m = /^you(?:'ve| have)? gained (\w+) or more life this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: numberOf(m[1]!)! };
+  // Izzet Generatorium : « you've paid or lost four or more {E} this turn ».
+  if ((m = /^you(?:'ve| have)? paid or lost (\w+) or more \{E\} this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "energySpentThisTurn", min: numberOf(m[1]!)! };
+  // Fate of the Sun-Cryst : « it targets a tapped creature » (les cibles choisies en lançant le sort).
+  if ((m = /^it targets an? (.+)$/i.exec(t))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) return { kind: "targets", filter };
+  }
+  if (/^you(?:'re| are) the monarch$/i.test(t)) return { kind: "designation", which: "monarch" };
+  // Queen Marchesa : « if an opponent is the monarch ».
+  if (/^an opponent is the monarch$/i.test(t)) return { kind: "designation", which: "opponentMonarch" };
+  if (/^you(?:'ve| have) completed a dungeon$/i.test(t)) return { kind: "designation", which: "completedDungeon" };
+  if (/^you have the initiative$/i.test(t)) return { kind: "designation", which: "initiative" };
+  // Vitesse maximale (702.179f) : « Max speed — … » se lit « as long as your speed is 4 ».
+  if (/^your speed is 4$/i.test(t)) return { kind: "player", whose: "you", stat: "speed", min: 4 };
+  if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
+  if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
+  if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
+  if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
+  if ((m = /^it(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
+  // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
+  if ((m = /^it has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on it$/i.exec(t))) {
+    const q = m[1]!.toLowerCase();
+    const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
+    if (n === undefined) return null;
+    return /fewer$/.test(q) ? { kind: "selfCounters", counter: m[2]!.toLowerCase(), max: n } : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
+  }
+  // Temple of Cyclical Time : « it has no time counters on it ».
+  if ((m = /^it has no ([^ ]+) counters on it$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 };
+  // « you've cast two or more spells this turn », « you've drawn two or more cards this turn ».
+  if ((m = /^you(?:'ve| have) (cast|drawn) (\w+) or more (?:spells|cards) this turn$/i.exec(t)) && numberOf(m[2]!) !== undefined) {
+    return { kind: "player", whose: "you", stat: m[1]!.toLowerCase() === "cast" ? "castThisTurn" : "drawnThisTurn", min: numberOf(m[2]!)! };
+  }
+  if (/^you haven't cast a spell this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "castThisTurn", max: 0 };
+  // The Chain Veil : « you didn't activate a loyalty ability of a planeswalker this turn ».
+  if (/^you didn't activate a loyalty ability of a planeswalker this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "loyaltyActivatedThisTurn", max: 0 };
+  // Délire : « there are four or more card types among cards in your graveyard ».
+  if ((m = /^there are (\w+) or more card types among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
+  }
+  // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».
+  if ((m = /^there (?:are|is) (no|an?|\w+ or more) (.+? in your graveyards?)$/i.exec(t))) {
+    const what = m[2]!.replace(/ in your graveyards?$/, "");
+    const count = parseCount(`${pluralize(what)} in your graveyard`);
+    const q = m[1]!.toLowerCase();
+    if (!count) return null;
+    if (q === "no") return { kind: "count", count, max: 0 };
+    if (/^an?$/.test(q)) return { kind: "count", count, min: 1 };
+    const n = numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // Windwright Mage, Aang : « an artifact card is in your graveyard », « there's a Lesson card in your graveyard ».
+  if ((m = /^(?:there(?:'s| is) (?:an?) (.+?) card|an? (.+?) card is) in your graveyard$/i.exec(t))) {
+    const count = parseCount(`${pluralize(`${m[1] ?? m[2]!} card`)} in your graveyard`);
+    return count ? { kind: "count", count, min: 1 } : null;
+  }
+  // Ephara : « you control at least three other enchantments ».
+  if ((m = /^you control at least (\w+) other (.+)$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const filter = parsePermanentSubject(`other ${pluralize(m[2]!)} you control`);
+    return filter ? { kind: "count", count: { kind: "permanents", filter }, min: numberOf(m[1]!)! } : null;
+  }
+  // « you control three or more artifacts », « you control a Swamp », « you control another artifact », « you control no untapped lands ».
+  if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
+    const q = m[1]!.toLowerCase();
+    const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
+    const filter = parsePermanentSubject(`${pluralize(phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 "))} you control`);
+    if (!filter) return null;
+    const count: CountSpec = { kind: "permanents", filter };
+    if (q === "no") return { kind: "count", count, max: 0 };
+    if (q === "a" || q === "an" || q === "another") return { kind: "count", count, min: 1 };
+    const n = numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // « an opponent controls an Island », « no opponent controls a creature », « any player controls a black permanent ».
+  if ((m = /^(an opponent|no opponent|any player) controls (an?|\w+ or more) (.+)$/i.exec(t))) {
+    const phrase = pluralize(m[3]!.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 "));
+    const filter = /^any player/i.test(m[1]!) ? parsePermanentSubject(`${phrase} on the battlefield`) : parsePermanentSubject(`${phrase} an opponent controls`);
+    if (!filter) return null;
+    const count: CountSpec = { kind: "permanents", filter };
+    if (/^no/i.test(m[1]!)) return { kind: "count", count, max: 0 };
+    const q = m[2]!.toLowerCase();
+    const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
+    return n === undefined ? null : { kind: "count", count, min: n };
+  }
+  // Hagra Mauling : « an opponent controls no basic lands ».
+  if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${pluralize(m[1]!)} you control`);
+    if (filter) return { kind: "opponentControlsNo", filter };
+  }
+  // Verge Rangers : « an opponent controls more lands than you ».
+  if ((m = /^an opponent controls more (.+) than you$/i.exec(t))) {
+    const filter = parsePermanentSubject(`${m[1]!} you control`);
+    if (filter) return { kind: "opponentControlsMore", filter };
+  }
+  // Athreos, Shroud-Veiled : « your devotion to white and black is less than seven » (un décompte comparé à un nombre).
+  if ((m = /^(your devotion to .+|your life total) is (less than|greater than) (\w+)$/i.exec(t)) && numberOf(m[3]!) !== undefined) {
+    const count = parseCount(m[1]!);
+    const n = numberOf(m[3]!)!;
+    if (count) return /^less/i.test(m[2]!) ? { kind: "count", count, max: n - 1 } : { kind: "count", count, min: n + 1 };
+  }
+  if ((m = /^(\w+) or more players have lost the game$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "count", count: { kind: "playersLost" }, min: numberOf(m[1]!)! };
+  // Anya, Merciless Angel : « an opponent's life total is less than half their starting life total ».
+  if ((m = /^(your|an opponent's) life total is less than half (?:your|their) starting life total$/i.exec(t))) {
+    return { kind: "player", whose: /^your$/i.test(m[1]!) ? "you" : "opponent", stat: "belowHalfStartingLife", min: 1 };
+  }
+  // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
+  if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
+    const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
+    if (n === undefined) return null;
+    const stat = /life/i.test(m[4]!) ? "life" : /hand/i.test(m[4]!) ? "hand" : "graveyard";
+    const whose = /^you$/i.test(m[1]!) ? "you" : "opponent";
+    if (m[2]!.toLowerCase() === "no") return { kind: "player", whose, stat, max: 0 };
+    return m[3] && /^(less|fewer)$/i.test(m[3]) ? { kind: "player", whose, stat, max: n } : { kind: "player", whose, stat, min: n };
+  }
+  return null;
+}
+
+
+/** Le porteur de l'Anneau de son contrôleur (701.54c : il cesse de l'être s'il change de contrôleur). */
+export function isRingBearer(g: GameState, card: CardInstance): boolean {
+  return card.zone === "battlefield" && g.players[card.controllerId]?.ring?.bearer === card.instanceId;
+}
+
+
+/** Points de vie de départ d'un joueur (103.4 ; l'archenemy a les siens). */
+export function startingLifeOf(g: GameState, id: PlayerId): number {
+  return id === g.archenemyId ? g.settings.archenemyLife : g.settings.startingLife;
+}
+
+export function thisTurn(g: GameState, rec: { turn: number; count: number } | undefined): number {
+  return rec?.turn === g.turn.number ? rec.count : 0;
+}
+
+/** « life total is less than half their starting life total » (Anya). */
+export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
+  return g.players[id]!.life * 2 < startingLifeOf(g, id);
+}
+
+
+/** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
+export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  switch (cond.kind) {
+    case "all":
+      return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
+    case "compare":
+      return countValue(g, cond.a, source) > countValue(g, cond.b, source);
+    case "count": {
+      const n = countValue(g, cond.count, source);
+      if (cond.prime && !isPrime(n)) return false;
+      return within(n);
+    }
+    case "player": {
+      const value = (id: PlayerId) => {
+        const p = g.players[id]!;
+        if (cond.stat === "castThisTurn") return p.spellsCast?.turn === g.turn.number ? p.spellsCast.count : 0;
+        if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
+        if (cond.stat === "speed") return p.speed ?? 0;
+        if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
+        if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
+        if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
+        if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
+        if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
+        if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
+        if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
+        if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;
+        return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
+      };
+      if (cond.whose === "you") return within(value(source.controllerId));
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && within(value(id)));
+    }
+    case "creatureDied":
+      return g.creatureDiedTurn === g.turn.number;
+    case "coven": {
+      // Coven : trois créatures ou plus aux forces toutes différentes (trois valeurs distinctes suffisent).
+      const powers = new Set(g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c).power));
+      return powers.size >= 3;
+    }
+    case "castOther": {
+      const history = g.players[source.controllerId]?.castHistory;
+      return history?.turn === g.turn.number && history.spells.some((r) => !cond.color || r.colors.includes(cond.color));
+    }
+    case "targets":
+      return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
+    case "selfCounters":
+      return within(source.counters[cond.counter] ?? 0);
+    case "opponentControlsMore": {
+      const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
+      const mine = count(source.controllerId);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
+    }
+    case "opponentControlsNo": {
+      const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) === 0);
+    }
+    case "designation":
+      if (cond.which === "completedDungeon") return (g.players[source.controllerId]?.completedDungeons?.length ?? 0) > 0;
+      if (cond.which === "initiative") return g.initiative === source.controllerId;
+      if (cond.which === "opponentMonarch") return !!g.monarch && g.monarch !== source.controllerId;
+      return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
+    case "self": {
+      const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
+      switch (cond.state) {
+        case "ringBearer":
+          return isRingBearer(g, source);
+        case "impendingPaid":
+          return !!source.impending;
+        case "attacking":
+          return !!g.combat?.attackers[source.instanceId];
+        case "attackingAlone":
+          return !!g.combat?.attackers[source.instanceId] && Object.keys(g.combat.attackers).length === 1;
+        case "tapped":
+          return !!source.tapped;
+        case "untapped":
+          return !source.tapped;
+        case "enteredThisTurn":
+          return source.enteredTurn === g.turn.number;
+        case "yourTurn":
+          return g.turn.activePlayerId === source.controllerId;
+        case "opponentTurn":
+          return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
+        case "notInCombat":
+          return !g.combat?.attackers[source.instanceId] && !Object.keys(g.combat?.blockers ?? {}).includes(source.instanceId);
+        case "enchanted":
+          return attached(/\bAura\b/);
+        case "equipped":
+          return attached(/\bEquipment\b/);
+      }
+    }
+  }
+}

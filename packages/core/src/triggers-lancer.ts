@@ -1,0 +1,273 @@
+import { type ActivatedAbility } from "./activated.js";
+import { parsePermanentFilterText, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { isCreatureSubtype, type StaticAbility, type StaticCondition } from "./statics.js";
+import { matchesPermanent } from "./effects-match.js";
+import type { CardInstanceId, CastRecord, GameState, PlayerId } from "./types.js";
+import { type CastFilter, type TriggerCondition, type Whose } from "./triggers-types.js";
+import { whoseMatches } from "./triggers-conditions.js";
+import { type Unless } from "./triggers-corps.js";
+
+export const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "tribal"];
+
+export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+
+export const ORDINALS: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+
+
+/** Lit « [your first] legendary spell from your hand » (après « you cast »). */
+export function parseCastFilter(text: string): CastFilter | null {
+  let t = text.trim();
+  const f: CastFilter = { types: [], notTypes: [] };
+  const ord = /^(?:your|their|his or her) (first|second|third|fourth|fifth) (.+)$/i.exec(t);
+  if (ord) {
+    f.nth = ORDINALS[ord[1]!.toLowerCase()]!;
+    t = ord[2]!;
+  } else {
+    const art = /^(?:an?|another) (.+)$/i.exec(t);
+    if (!art) return null;
+    t = art[1]!;
+  }
+  let perTurn = false;
+  for (;;) {
+    let m: RegExpExecArray | null;
+    if ((m = / each turn$/i.exec(t))) perTurn = true;
+    else if ((m = / during each opponent's turn$/i.exec(t))) f.opponentsTurn = true;
+    else if ((m = / that targets (?:~|it)$/i.exec(t))) f.targetsSelf = true;
+    else if ((m = / that targets only (?:~|it)$/i.exec(t))) f.targetsOnlySelf = true;
+    else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
+    else if ((m = / that shares a creature type with (?:~|it)$/i.exec(t))) f.sharesType = true;
+    else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
+    else if ((m = / from anywhere other than (?:your|their) hand$/i.exec(t))) f.from = "notHand";
+    else if ((m = / from (?:your|a) graveyard$/i.exec(t))) f.zone = "graveyard";
+    else if ((m = / from exile$/i.exec(t))) f.zone = "exile";
+    else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
+    else if ((m = / that has an Adventure$/i.exec(t))) f.adventure = true;
+    else if ((m = / with one or more targets$/i.exec(t))) f.targets = { any: true };
+    else if ((m = / that targets (.+)$/i.exec(t)) && !/^(?:~|it)$/i.test(m[1]!)) {
+      const targets = parseCastTargets(m[1]!);
+      if (!targets) return null;
+      f.targets = targets;
+    }
+    else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
+    else if ((m = / with mana value (\d+) or less$/i.exec(t))) f.maxManaValue = parseInt(m[1]!, 10);
+    else if ((m = / with \{X\} in its mana cost$/i.exec(t))) f.hasX = true;
+    else break;
+    t = t.slice(0, m.index);
+  }
+  if (f.nth !== undefined && !perTurn && !f.opponentsTurn) return null;
+  if (f.nth === undefined && (perTurn || f.opponentsTurn)) return null;
+  const desc = /^(?:(.*) )?spell$/i.exec(t);
+  if (!desc) return null;
+  const words = (desc[1] ?? "").trim();
+  if (!words) return f;
+  // « instant or sorcery », « Aura or Equipment », « Spirit or Arcane » : une seule sorte de mot de chaque côté.
+  const alts = words.replace(/, or /g, " or ").replace(/, /g, " or ").split(/ or /);
+  if (alts.length > 1) {
+    if (alts.some((a) => /\s/.test(a))) return null;
+    const low = alts.map((a) => a.toLowerCase());
+    if (low.every((a) => CARD_TYPE_WORDS.includes(a))) f.types = low;
+    else if (low.every((a) => a in COLOR_WORDS)) f.colors = low.map((a) => COLOR_WORDS[a]!);
+    else if (alts.every((a) => /^[A-Z][a-z]+$/.test(a))) f.subtypes = alts;
+    else {
+      // Descriptions de sortes différentes (« instant, sorcery, or Wizard », « noncreature or Dragon ») : l'une ou l'autre.
+      const each = alts.map((a) => parseCastFilter(`a ${a} spell`));
+      if (each.some((x) => !x)) return null;
+      f.anyOf = each as CastFilter[];
+    }
+    return f;
+  }
+  for (const word of words.split(/\s+/)) {
+    const w = word.toLowerCase();
+    if (w === "legendary") f.legendary = true;
+    else if (w === "nonlegendary") f.notLegendary = true;
+    else if (w === "monocolored") f.monocolored = true;
+    else if (w === "historic") f.historic = true;
+    else if (w === "multicolored") f.multicolored = true;
+    else if (w === "colorless") f.colorless = true;
+    else if (w in COLOR_WORDS) f.colors = [...(f.colors ?? []), COLOR_WORDS[w]!];
+    else if (w.startsWith("non") && w.slice(3) in COLOR_WORDS) f.notColors = [...(f.notColors ?? []), COLOR_WORDS[w.slice(3)]!];
+    else if (w === "kicked") f.kicked = true;
+    // Sort de permanent (110.4b) : tout sort qui n'est ni un éphémère ni un rituel.
+    else if (w === "permanent" && f.notTypes.length === 0) f.notTypes.push("instant", "sorcery");
+    // Hors-la-loi (700.12) : Assassin, Mercenary, Pirate, Rogue, Warlock.
+    else if (w === "outlaw" && !f.subtypes) f.subtypes = [...OUTLAWS];
+    else if (w.startsWith("non") && CARD_TYPE_WORDS.includes(w.slice(3))) f.notTypes.push(w.slice(3));
+    else if (CARD_TYPE_WORDS.includes(w) && f.types.length === 0) f.types.push(w);
+    else if (/^[A-Z][a-z]+$/.test(word) && !f.subtypes) f.subtypes = [word];
+    else return null;
+  }
+  // « white blue spell » n'existe pas : deux couleurs voudraient dire « les deux ».
+  if ((f.colors?.length ?? 0) > 1) return null;
+  return f;
+}
+
+
+export const OUTLAWS = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
+
+
+/** Les cibles d'un sort lancé : « a creature you control », « an opponent or a creature an opponent controls », « a player ». */
+export function parseCastTargets(text: string): CastFilter["targets"] | null {
+  const t = text.trim();
+  const playerWord = (p: string): Whose | null => (/^(?:a player|player)$/i.test(p) ? "any" : /^(?:an )?opponent$/i.test(p) ? "opponent" : /^you$/i.test(p) ? "you" : null);
+  const both = /^(an opponent|a player|you) or (.+)$/i.exec(t);
+  if (both) {
+    const player = playerWord(both[1]!);
+    const rest = /^an? (.+)$/i.exec(both[2]!);
+    const filter = rest ? parsePermanentFilterText(rest[1]!) : null;
+    return player && filter ? { player, filter } : null;
+  }
+  const one = /^an? (.+)$/i.exec(t);
+  if (!one) return null;
+  if (/^(?:player|opponent)$/i.test(one[1]!)) return { player: playerWord(one[1]!)! };
+  const filter = parsePermanentFilterText(one[1]!);
+  return filter ? { filter } : null;
+}
+
+
+/** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
+export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
+  if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
+  if (!f.kicked && !f.keyword && !f.adventure && !f.targets) return true;
+  const spell = g.cards[spellId];
+  const data = spell && g.cardData[spell.cardId];
+  if (!spell || !data) return false;
+  if (f.kicked && !spell.kicked) return false;
+  // Mot-clé imprimé, ou donné au sort (TARDIS : cascade, Rassilon : conspiration).
+  if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword) && !(spell.spellGrants ?? []).some((k) => k.split(" ")[0]!.toLowerCase() === f.keyword)) return false;
+  if (f.adventure && !data.faces?.some((face) => /\bAdventure\b/.test(face.typeLine))) return false;
+  if (f.targets) {
+    const targets = spell.targets ?? [];
+    if (targets.length === 0) return false;
+    if (!f.targets.any) {
+      const want = f.targets;
+      const ok = targets.some((t) => {
+        if (t.kind === "player") return !!want.player && whoseMatches(g, want.player, controllerId, t.id);
+        if (t.kind !== "card" || !want.filter) return false;
+        const target = g.cards[t.id];
+        return !!target && target.zone === "battlefield" && matchesPermanent(g, target, want.filter, controllerId);
+      });
+      if (!ok) return false;
+    }
+  }
+  return true;
+}
+
+
+/** Le sort lancé correspond-il au filtre (sans compter le rang) ? */
+export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
+  if (f.anyOf && !f.anyOf.some((x) => castFilterMatches(x, spell))) return false;
+  if (f.notColors && f.notColors.some((c) => spell.colors.includes(c))) return false;
+  if (f.zone && spell.zone !== f.zone) return false;
+  const type = spell.typeLine.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
+  if (f.types.length > 0 && !f.types.some(has)) return false;
+  if (f.notTypes.some(has)) return false;
+  if (f.legendary && !has("legendary")) return false;
+  if (f.notLegendary && has("legendary")) return false;
+  if (f.monocolored && spell.colors.length !== 1) return false;
+  if (f.maxManaValue !== undefined && spell.manaValue > f.maxManaValue) return false;
+  if (f.historic && !has("artifact") && !has("legendary") && !has("saga")) return false;
+  if (f.colors && !f.colors.some((c) => spell.colors.includes(c))) return false;
+  if (f.multicolored && spell.colors.length < 2) return false;
+  if (f.colorless && spell.colors.length > 0) return false;
+  if (f.subtypes) {
+    const sub = (spell.typeLine.split("—")[1] ?? "").split("//")[0]!;
+    const changeling = !!spell.changeling && /\b(Creature|Kindred|Tribal)\b/.test(spell.typeLine);
+    if (!f.subtypes.some((s) => new RegExp(`\\b${s}\\b`, "i").test(sub) || (changeling && isCreatureSubtype(s)))) return false;
+  }
+  if (f.minManaValue !== undefined && spell.manaValue < f.minManaValue) return false;
+  if (f.from === "hand" && !spell.fromHand) return false;
+  if (f.from === "notHand" && spell.fromHand) return false;
+  if (f.hasX && !spell.hasX) return false;
+  return true;
+}
+
+
+/** Couleurs d'un coût de mana (« {1}{W/U} » : blanc et bleu). */
+export function colorsOfCost(cost: string): string[] {
+  return ["W", "U", "B", "R", "G"].filter((c) => new RegExp(`\\{[^}]*${c}[^}]*\\}`).test(cost));
+}
+
+
+/** Valeur de mana d'un coût imprimé (X compte pour 0). */
+export function manaValueOfCost(cost: string): number {
+  let total = 0;
+  for (const [, sym] of cost.matchAll(/\{([^}]+)\}/g)) {
+    if (/^\d+$/.test(sym!)) total += parseInt(sym!, 10);
+    else if (/^[XYZ]$/i.test(sym!)) continue;
+    else if (/^2\//.test(sym!)) total += 2;
+    else total += 1;
+  }
+  return total;
+}
+
+
+export interface TriggeredAbility {
+  /** Texte de la capacité, tel qu'imprimé. */
+  text: string;
+  condition: TriggerCondition;
+  effects: SpellEffects;
+  /** « if ~ is untapped » : la capacité ne se déclenche que si la source est dégagée. */
+  ifUntapped: boolean;
+  /** Mana Vault : « if this artifact is tapped ». */
+  ifTapped?: boolean;
+  /** « You may … » : le contrôleur choisit à la résolution. */
+  optional: boolean;
+  /** « You may pay {1}. If you do, … » : le mana à payer pour accepter. */
+  payMana?: string;
+  /** « may pay 1 life. If they do, … » : les points de vie à payer pour accepter. */
+  payLife?: number;
+  /**
+   * « … unless that player pays {1} », « sacrifice ~ unless you discard a card », entretien cumulatif :
+   * le payeur peut payer pour empêcher l'effet. `perAge` : le coût est multiplié par les marqueurs d'âge.
+   */
+  unless?: Unless;
+  /** « This ability triggers only once each turn. » */
+  oncePerTurn?: boolean;
+  /** Terrasymbiosis : « Do this only once each turn » : l'effet n'a lieu qu'une fois par tour ; décliner le « you may » ne compte pas. */
+  onceIfDone?: boolean;
+  /** Deathmist Raptor : la capacité fonctionne depuis le cimetière (113.6) et non depuis le champ de bataille. */
+  fromGraveyard?: boolean;
+  /** Cosima : cette capacité ne se déclenche que si la source est exilée (et les autres, que si elle est sur le champ de bataille). */
+  exiledOnly?: boolean;
+  /** Mirrodin Besieged : seulement si ce choix nommé a été fait en arrivant (`chosenType` de la source). */
+  onlyChosen?: string;
+  /** Condition vérifiée au déclenchement et à la résolution (« if an opponent controls more lands than you », Land Tax). */
+  /** `noMonarch` : « if there is no monarch » ; `defenderMonarch` : « if that player is the monarch » (le joueur attaqué). */
+  /** `controlsCommander` : « if you control your commander » (Lieutenant). */
+  /** Condition « intervening if » : « if you control a creature with power 4 or greater » (Ornery Dilophosaur), vérifiée au déclenchement ; l'effet la revérifie à la résolution (603.4). */
+  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean };
+  /**
+   * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
+   * Vérifiée au déclenchement et à la résolution (603.4).
+   */
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Animate Dead : « if it's on the battlefield » (la source n'a pas quitté le champ de bataille). */ selfOnBattlefield?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string }; /** Kytheon : « if ~ and at least two other creatures attacked this combat » (créatures déclarées attaquantes, 508.1). */ selfAttackedWith?: number };
+  /**
+   * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
+   * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
+   */
+  ifNoCounters?: string;
+  /** Otherworldly Escort : « When this creature dies, if it's not a Spirit » (sous-types en partant, 603.10a). */
+  ifDiedNotSubtype?: string;
+  /** « if it had counters on it » (Host of the Hereafter, Buzzard-Wasp Colony) : la créature morte avait au moins un marqueur (dernière information connue). */
+  ifHadCounters?: boolean;
+  /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
+  ifKicked?: boolean;
+  /** Plusieurs kickers (702.33b) : « if it was kicked with its {W} kicker ». */
+  ifKickedWith?: string;
+  /** « if it was kicked twice » : au moins autant de paiements du kicker. */
+  ifKickedTimes?: number;
+  /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
+}
+
+
+export interface PermanentAbilities {
+  triggers: TriggeredAbility[];
+  /** Capacités activées dont le coût est compris (leurs effets peuvent l'être en partie). */
+  activated: ActivatedAbility[];
+  statics: StaticAbility[];
+  /** Lignes que le moteur ne sait pas gérer. */
+  unknown: string[];
+}

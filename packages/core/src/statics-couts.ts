@@ -1,0 +1,129 @@
+import { areTeammates } from "./modes.js";
+import type { CardInstance, GameState, PlayerId } from "./types.js";
+import { battlefield, staticsOf, staticsOfData } from "./statics-acces.js";
+import { staticConditionHolds } from "./statics-conditions.js";
+import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+
+/** Réduction du coût générique d'un sort lancé par ce joueur. */
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): number {
+  return costReductions(g, playerId, spell).generic;
+}
+
+
+/** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): { generic: number; colored: string[] } {
+  let generic = 0;
+  const colored: string[] = [];
+  const type = spell.typeLine.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const source = g.cards[id]!;
+      for (const s of staticsOf(g, source)) {
+        if (s.kind !== "costReduction") continue;
+        if (pid !== playerId && !s.everyone) continue;
+        if (s.nthEachTurn) {
+          const history = g.players[playerId]?.castHistory;
+          const before = (history?.turn === g.turn.number ? history.spells : []).filter((r) => {
+            const t = r.typeLine.toLowerCase();
+            return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
+          }).length;
+          if (before !== s.nthEachTurn - 1) continue;
+        }
+        if (s.withX && !spell.hasX) continue;
+        if (s.firstEachTurn) {
+          const history = g.players[playerId]?.castHistory;
+          const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {
+            if (s.withX && !r.hasX) return false;
+            const t = r.typeLine.toLowerCase();
+            return (s.types.length === 0 || s.types.some((x) => new RegExp(`\\b${x}\\b`).test(t))) && !s.notTypes.some((x) => new RegExp(`\\b${x}\\b`).test(t));
+          });
+          if (already) continue;
+        }
+        if (s.opponents && (pid === playerId || areTeammates(g, pid, playerId))) continue;
+        if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
+        if (s.colorless && spell.colors.length > 0) continue;
+        if (s.types.length > 0 && !s.types.some(has)) continue;
+        if (s.notTypes.some(has)) continue;
+        if (s.legendary && !has("legendary")) continue;
+        if (s.subtypes && !s.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) continue;
+        if (s.chosenType) {
+          const chosen = source.chosenType;
+          if (!chosen) continue;
+          const isCardType = ["artifact", "creature", "enchantment", "instant", "sorcery"].includes(chosen.toLowerCase());
+          if (isCardType ? !has(chosen.toLowerCase()) : !typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", chosen)) continue;
+        }
+        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.amount;
+        if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => x[1]!));
+      }
+    }
+  }
+  return { generic, colored };
+}
+
+
+/** Types de terrain de base : un changelin n'en a aucun (seulement des types de créature). */
+export const LAND_SUBTYPES = /^(plains|island|swamp|mountain|forest|desert|gate|locus|cave|sphere|town|lair|mine|power-plant|tower|urza's)$/i;
+
+
+/** Ce sous-type peut-il être un type de créature (et donc venir d'un changelin) ? */
+export function isCreatureSubtype(subtype: string): boolean {
+  return !LAND_SUBTYPES.test(subtype) && !/^(creature|artifact|enchantment|land|planeswalker|battle|instant|sorcery|legendary|basic|snow|kindred|tribal)$/i.test(subtype);
+}
+
+
+/** Le permanent est-il un changelin (« Changeling » : tous les types de créature) ? */
+export function isChangeling(g: GameState, card: CardInstance): boolean {
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[card.faceIndex];
+  return /^Changeling\b/m.test(face?.oracleText ?? data?.oracleText ?? "");
+}
+
+
+/**
+ * Ce que le sort lui-même change à son coût (The Great Henge, Blasphemous Act) : positif, il coûte moins.
+ * `card` : la carte lancée, vue comme si elle était contrôlée par `playerId`.
+ */
+/** Strive : le mana ajouté au coût pour chaque cible au-delà de la première (« {2}{R}{2}{R} » pour trois cibles). */
+export function striveExtraCost(g: GameState, card: CardInstance, faceIndex: number, targetCount: number): string {
+  const s = staticsOfData(g.cardData[card.cardId], faceIndex).find((x) => x.kind === "striveCost");
+  return s?.kind === "striveCost" ? s.cost.repeat(Math.max(0, targetCount - 1)) : "";
+}
+
+
+export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, castTargets?: { kind: "card" | "player"; id: string }[]): number {
+  const source = { ...card, controllerId: playerId };
+  let total = 0;
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "selfCost") continue;
+    if (s.when && !staticConditionHolds(g, s.when, source, castTargets)) continue;
+    total += s.amount * (s.per ? countValue(g, s.per, source) : s.x ? countValue(g, s.x, source) : 1);
+  }
+  return total;
+}
+
+
+/** La ligne de type a-t-elle ce type de créature ? Changelin : tous les types de créature. */
+export function typeLineHasCreatureType(typeLine: string, oracleText: string, subtype: string): boolean {
+  // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
+  if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
+  return isCreatureSubtype(subtype) && /\b(Creature|Kindred|Tribal)\b/.test(typeLine) && /^Changeling\b/m.test(oracleText);
+}
+
+
+/** Deux cartes partagent-elles un type de créature (Changelin compris) ? */
+export function sharesCreatureType(a: { typeLine: string; oracleText: string }, b: { typeLine: string; oracleText: string }): boolean {
+  const types = (t: string) => (/\b(Creature|Kindred|Tribal)\b/.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
+  const changeling = (c: { typeLine: string; oracleText: string }) => /\b(Creature|Kindred|Tribal)\b/.test(c.typeLine) && /^Changeling\b/m.test(c.oracleText);
+  const ta = types(a.typeLine);
+  const tb = types(b.typeLine);
+  if (changeling(a) && (changeling(b) || tb.length > 0)) return true;
+  if (changeling(b) && ta.length > 0) return true;
+  return ta.some((t) => tb.includes(t));
+}
+
+
+/** Le permanent a-t-il ce type de créature (Changelin compris) ? */
+export function hasCreatureType(g: GameState, card: CardInstance, subtype: string): boolean {
+  return stateHasCreatureType(stateOf(g, card), subtype);
+}

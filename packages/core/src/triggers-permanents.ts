@@ -1,0 +1,705 @@
+import { rewriteLine, rewriteLineForced } from "./effects-synonyms.js";
+import { parseActivatedLine } from "./activated.js";
+import { manaOptionsDetailed } from "./mana.js";
+import { parsePermanentFilterText, selfToTilde } from "./effects.js";
+import { joinModes, keywordReminderLines, stripAbilityWord } from "./text.js";
+import { squadCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
+import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
+import { V } from "./triggers-variables.js";
+import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
+import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js";
+import { type TriggerCondition } from "./triggers-types.js";
+import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
+import { grantedTextsRead } from "./triggers-acces.js";
+
+/** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
+/**
+ * « {T}: Add X. ~ deals N damage to you. » (Ancient Tomb, terrains de douleur), « {T}, Pay N life: Add X. », « You lose N life. » :
+ * une capacité de mana dont l'effet en plus est appliqué par « engager pour du mana » (`manaOptionsDetailed`, 605.3).
+ */
+export function manaRiderLine(tilde: string): boolean {
+  const m = /^\{T\}(?:, Pay \d+ life)?: Add ([^.]+)\.(.*)$/.exec(tilde.trim());
+  if (!m) return false;
+  const rest = m[2]!
+    .replace(/\s*(?:~|This (?:land|artifact|creature)) deals \d+ damage to you\./gi, "")
+    .replace(/\s*You lose \d+ life\./gi, "")
+    .trim();
+  // Sans effet en plus, la lecture ordinaire suit (elle sait déjà écarter les capacités de mana simples).
+  if (rest !== "" || m[2]!.trim() === "") return false;
+  return manaOptionsDetailed("", m[0]).length > 0;
+}
+
+
+export function parsePermanentAbilities(oracleText: string, cardName: string, typeLine = ""): PermanentAbilities {
+  // La lecture sans réécriture de ligne (vérification d'un synonyme) a sa propre entrée : sinon une lecture réécrite, déjà en cache, ferait croire la ligne lue telle quelle.
+  const key = `${V.noLineRewrite ? "brut\u0000" : ""}${cardName}\u0000${typeLine}\u0000${oracleText}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const result: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
+  const planeswalker = /\bPlaneswalker\b/.test(typeLine);
+  // Vibranium Strike Gauntlets : « Equipped creature gets +3/+0 and has trample and "Whenever this creature deals combat damage…, … " » :
+  // la capacité donnée est lue comme une capacité de l'équipement sur « equipped creature ».
+  const rawLines = joinModes(oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "")).split("\n").flatMap((rawOrig) => {
+    // Synonymes (effects-synonyms.ts) : « When ~ enters or dies, X » devient deux déclencheurs.
+    // Dernier recours : seulement si la ligne n'est pas déjà lue telle quelle (une lecture existante ne change jamais).
+    const forced = V.noLineRewrite ? null : rewriteLineForced(rawOrig.trim());
+    if (forced) return forced;
+    const rewritten = V.noLineRewrite ? [rawOrig] : rewriteLine(rawOrig.trim());
+    if (rewritten.length > 1) {
+      V.noLineRewrite = true;
+      try {
+        if (parsePermanentAbilities(rawOrig, cardName, typeLine).unknown.length === 0) return [rawOrig];
+        // Gardée seulement si toutes les lignes réécrites sont lues : sinon la ligne reste « non reconnue » telle quelle.
+        if (parsePermanentAbilities(rewritten.join("\n"), cardName, typeLine).unknown.length > 0) return [rawOrig];
+      } finally {
+        V.noLineRewrite = false;
+      }
+      return rewritten;
+    }
+    const raw = rawOrig;
+    // Animate Dead, Necromancy : « When ~ enters, … . When ~ leaves the battlefield, … » : deux capacités sur une même ligne.
+    const twoTriggers = /^((?:When|Whenever) .+\.) (When (?:this [A-Za-z]+|~|[A-Z][\w',-]*(?: [\w',-]+)*) leaves the battlefield, [^"]+)$/.exec(raw.trim());
+    if (twoTriggers) return [twoTriggers[1]!, twoTriggers[2]!];
+    const reminder = keywordReminderLines(raw);
+    if (reminder) return reminder;
+    // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
+    const choice = /^(As .+? enters, choose [A-Z][A-Za-z]+ or [A-Z][A-Za-z]+\.)\s*(•.+)$/.exec(raw.trim());
+    if (choice) {
+      const bullets = choice[2]!.split("•").map((b) => b.trim()).filter(Boolean).map((b) => /^([A-Z][A-Za-z]+) — (.+)$/.exec(b));
+      if (bullets.every((b) => b)) return [choice[1]!, ...bullets.map((b) => `\u0001${b![1]!}\u0001${b![2]!}`)];
+    }
+    // Umbral Mantle : « Equipped creature has "{3}, {Q}: This creature gets +2/+2 until end of turn." » : une capacité de l'équipement, dont le coût dégage la créature équipée.
+    const grantedQ = /^Equipped creature has "((?:\{[^}]+\}, )*\{Q\}(?:, \{[^}]+\})*: .+?)\.?"\.?(?: \(.*\))?$/.exec(raw.trim());
+    if (grantedQ) return [`${grantedQ[1]!.replace(/\b[Tt]his creature\b/, "equipped creature")}.`];
+    const given = /^(Equipped creature .+?)(?: and(?: has)?|,) "((?:When|Whenever|At) (?:this creature|~) .+?)\.?"\.?$/.exec(raw.trim());
+    return given ? [`${given[1]!}.`, `${given[2]!.replace(/ (?:this creature|~)/, " equipped creature")}.`] : [raw];
+  });
+  const chosenLines = new Map<string, string>();
+  for (const rawIn of rawLines) {
+    const tag = /^\u0001([^\u0001]+)\u0001(.*)$/.exec(rawIn);
+    const raw = tag ? tag[2]! : rawIn;
+    let line = raw.replace(/ \([^)]*\)(?=[ .,])/g, "").replace(/\([^)]*\)/g, "").trim();
+    if (!line) continue;
+    if (tag) chosenLines.set(line, tag[1]!);
+    // Mots-clés simples (Prowess, Exalted, Bushido, Flanking, Soulshift, Storm, Écho), seuls ou dans une liste (« Flying, prowess »).
+    {
+      const parts = line.split(/,\s*/);
+      const rest: string[] = [];
+      let found = false;
+      for (const part of parts) {
+        const kw = simpleKeywordTriggers(part);
+        if (kw) {
+          found = true;
+          result.triggers.push(...kw);
+        } else rest.push(part);
+      }
+      if (found) {
+        if (rest.length === 0) continue;
+        line = rest.join(", ");
+      }
+    }
+    let tilde = selfToTilde(line, cardName).trim();
+    // Mot de capacité (« Inspired — … », « Landfall — … ») : sans effet de jeu.
+    // Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage would be dealt … ».
+    // « Revolt — » reste : la lecture de Narnam Renegade (statics.ts) s'appuie dessus.
+    tilde = stripAbilityWord(tilde);
+    // Épuiser (701.43) : « You may exert this creature as it attacks » (choisi en déclarant les attaquants, `declareAttackers`) ;
+    // « When you do, … » devient une capacité déclenchée « Whenever ~ is exerted » (701.43c : une créature épuisée ne se dégage pas
+    // lors de la prochaine étape de dégagement de son contrôleur).
+    {
+      const exert = /^you may exert ~ as (?:it|he|she) attacks\.?(?: when you do, (.+))?$/i.exec(tilde);
+      if (exert && !exert[1]) continue;
+      if (exert) tilde = `Whenever ~ is exerted, ${exert[1]!.replace(/^(?:it|he|she) /i, "~ ").replace(/ (?:it|he|she) (gets|gains|can't|deals)/gi, " ~ $1")}`;
+    }
+    // Enrôlement (702.154a) : « When you do, this creature gets +X/+0 until end of turn, where X is the tapped creature's power. »
+    if (/^enlist$/i.test(line)) {
+      result.triggers.push({ text: "Enlist", condition: { on: "enlisted" }, effects: { targets: [], effects: [{ type: "pumpSelf", power: 0, toughness: 0, x: { amount: "event", power: true, toughness: false } }], unknown: [] }, ifUntapped: false, optional: false });
+      continue;
+    }
+    if (/^exploit$/i.test(line)) {
+      result.triggers.push(EXPLOIT);
+      continue;
+    }
+    // Escouade (702.157a) : « When this creature enters, if its squad cost was paid, create a token that's a copy of it for each time its squad cost was paid. »
+    // Les paiements sont comptés comme ceux d'un multikicker (`kickCount`) ; un jeton copie n'a rien payé et ne déclenche pas (603.4).
+    if (squadCost(line)) {
+      result.triggers.push({ text: line, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "copySelf", count: { q: { kicks: true } } }], unknown: [] }, ifUntapped: false, optional: false, ifKicked: true });
+      continue;
+    }
+    // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et
+    // « Whenever another creature you control enters, if this creature is unpaired, you may pair it with that creature ».
+    if (/^soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
+      result.triggers.push(
+        { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false },
+        { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false },
+      );
+      continue;
+    }
+    // Partenaire avec (702.124j) : « When this creature enters, target player may put [le partenaire] into their hand from their library, then shuffle. »
+    const partnerWith = /^Partner with ([^.(]+?)\.?(?: \(.*\))?$/.exec(line.trim());
+    if (partnerWith) {
+      const partner = partnerWith[1]!.trim();
+      result.triggers.push({
+        text: line,
+        condition: { on: "enters", self: true, another: false, creature: false, whose: "you" },
+        effects: {
+          targets: [{ label: "joueur", player: true }],
+          effects: [
+            { type: "search", types: [], to: "hand", reveal: true, who: { target: 0 }, names: [partner] },
+            { type: "shuffle", who: { target: 0 } },
+          ],
+          unknown: [],
+        },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
+    // Victime et réplique (702.153a, 702.56a) : « When you cast this spell, if a casualty / replicate cost was paid for it, copy it
+    // [for each time its replicate cost was paid]. If the spell has any targets, you may choose new targets for the copies. »
+    // Conspiration (702.78a) : « When you cast this spell, if its conspire cost was paid, copy it. »
+    // Ian Chesterton : « Replicate » seul, donné au sort (`spellGrants`, coût égal au coût de mana).
+    if (/^(?:casualty (?:\d+|x)|replicate(?: (?:\{[^}]+\})+|\s*[—–-]\s*tap an untapped [^.]+\.?)?|conspire)$/i.test(line)) {
+      const paid = /^casualty/i.test(line) ? ("casualty" as const) : /^conspire/i.test(line) ? ("conspire" as const) : ("replicate" as const);
+      result.triggers.push({
+        text: paid === "casualty" ? "Casualty" : paid === "conspire" ? "Conspire" : "Replicate",
+        condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true, paid },
+        effects: { targets: [], effects: [{ type: "copySpell", newTargets: true, ...(paid === "replicate" ? { perReplicate: true } : {}) }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
+    // Cascade (une fois par mot) : se déclenche quand on lance le sort.
+    if (/^cascade(?:, cascade)*$/i.test(line)) {
+      for (const _ of line.split(",")) {
+        result.triggers.push({
+          text: "Cascade",
+          condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true },
+          effects: { targets: [], effects: [{ type: "cascade" }], unknown: [] },
+          ifUntapped: false,
+          optional: false,
+        });
+      }
+      continue;
+    }
+    // Garde (ward) : « Vigilance, ward {2} », « Ward—Pay 3 life. » : contrer le sort ou la capacité
+    // d'un adversaire qui cible ce permanent, sauf si son contrôleur paie le coût.
+    const wards = line.split(/,\s*/).map(parseWard);
+    if (wards.some(Boolean)) {
+      for (const unless of wards) {
+        if (!unless) continue;
+        result.triggers.push({
+          text: `Ward ${unless.mana ?? (unless.life ? `— Pay ${unless.life} life` : "— Discard a card")}`,
+          condition: { on: "targeted" },
+          effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] },
+          ifUntapped: false,
+          optional: false,
+          unless,
+        });
+      }
+      continue;
+    }
+    // Extort (702.101) : « Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life. »
+    // Chaque exemplaire du mot-clé est une capacité distincte.
+    if (/^extort$/i.test(line)) {
+      result.triggers.push({
+        text: "Extort",
+        condition: { on: "cast", whose: "you", types: [], notTypes: [] },
+        effects: { targets: [], effects: [{ type: "life", who: "opponents", amount: -1 }, { type: "life", who: "you", amount: "lost" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+        payMana: "{W/B}",
+      });
+      continue;
+    }
+    // Résurrection (undying, 702.93a) et persistance (persist, 702.79a) : capacités déclenchées définies par leur texte de rappel.
+    // Chaque exemplaire du mot-clé est une capacité distincte (702.93b, 702.79b).
+    const undying = /^(undying|persist)$/i.exec(line);
+    if (undying) {
+      const kind = undying[1]!.toLowerCase() === "undying" ? "+1/+1" : "-1/-1";
+      const reminder = `When ${cardName} dies, if it had no ${kind} counters on it, return it to the battlefield under its owner's control with a ${kind} counter on it.`;
+      const trigger = parsePermanentAbilities(reminder, cardName, typeLine).triggers[0];
+      if (trigger) {
+        result.triggers.push({ ...trigger, text: undying[1]!.charAt(0).toUpperCase() + undying[1]!.slice(1).toLowerCase() });
+        continue;
+      }
+    }
+    // Fabricate N : accepter = N marqueurs +1/+1, refuser = N jetons Servo.
+    const fabricate = /^Fabricate (\d+)$/i.exec(line);
+    if (fabricate) {
+      result.triggers.push({
+        text: `Fabricate ${fabricate[1]} (accepter : ${fabricate[1]} marqueurs +1/+1 ; refuser : ${fabricate[1]} jetons Servo)`,
+        condition: { on: "enters", self: true, another: false, creature: false, whose: "you" },
+        effects: { targets: [], effects: [{ type: "fabricate", count: parseInt(fabricate[1]!, 10) }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+      });
+      continue;
+    }
+    // Myriade : une copie qui attaque chacun des autres adversaires.
+    if (/^Myriad$/i.test(line)) {
+      result.triggers.push({
+        text: "Myriad",
+        condition: { on: "combat", attacks: true, blocks: false },
+        effects: { targets: [], effects: [{ type: "myriad" }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
+    // Annihilateur N : le joueur défenseur sacrifie N permanents.
+    const annihilator = /^Annihilator (\d+)$/i.exec(line);
+    if (annihilator) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "combat", attacks: true, blocks: false },
+        effects: { targets: [], effects: [{ type: "defenderSacrifices", count: parseInt(annihilator[1]!, 10) }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
+    // Entretien cumulatif : un marqueur d'âge, puis payer autant de fois le coût ou sacrifier.
+    const cumulative = /^Cumulative upkeep(?: |—)(?:((?:\{[^}]+\})+)|Pay (\d+) life)\.?$/i.exec(line);
+    if (cumulative) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "step", step: "upkeep", whose: "you" },
+        effects: { targets: [], effects: [{ type: "sacrificeSelf" }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+        unless: { payer: "you", perAge: true, ...(cumulative[1] ? { mana: cumulative[1] } : { life: parseInt(cumulative[2]!, 10) }) },
+      });
+      continue;
+    }
+    // Chapitres d'une saga : « I — … », « II, III — … ».
+    const chapter = /^((?:I{1,3}|IV|V|VI)(?:, (?:I{1,3}|IV|V|VI))*) — (.+)$/.exec(tilde);
+    if (chapter && /\bSaga\b/.test(typeLine)) {
+      const ROMAN: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
+      const chapters = chapter[1]!.split(/,\s*/).map((r) => ROMAN[r]!);
+      // Nom de chapitre sans effet de jeu (« IV — Mega Flare — … », Summon: Bahamut), comme un mot de capacité (207.2c).
+      const body = chapter[2]!.replace(/^(?!Choose\b)[A-Z][\w'-]*(?: [A-Za-z][\w'-]*){0,3} — /, "");
+      const parsed = parseTriggerBody(body);
+      if (!parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
+        result.unknown.push(line);
+        continue;
+      }
+      result.triggers.push({
+        text: line,
+        condition: { on: "chapter", chapters },
+        effects: parsed.effects,
+        ifUntapped: false,
+        optional: parsed.optional,
+        ...(parsed.payMana ? { payMana: parsed.payMana } : {}),
+        ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
+        ...(parsed.unless ? { unless: parsed.unless } : {}),
+      });
+      continue;
+    }
+    // « When there are nine or more … counters on ~, exile it » : une règle d'état, lue comme un effet statique.
+    const stateRule = /^When there are |^At the beginning of your upkeep, look at the top card of your library\. If it's a creature card of the chosen type|^Whenever enchanted \w+ is tapped for mana, its controller adds an additional/i.test(tilde) ? parseStaticLine(tilde) : null;
+    if (stateRule) {
+      result.statics.push(stateRule);
+      continue;
+    }
+    // Cosima : s'exiler à l'entretien, puis compter des marqueurs « voyage » à chaque terrain jusqu'au retour (l'état « exilée » vit sur la carte).
+    if (/^At the beginning of your upkeep, you may exile ~\. If you do, it gains "Whenever a land you control enters, if ~ is exiled, you may put a voyage counter on it\. If you don't, return ~ to the battlefield with X \+1\/\+1 counters on it and draw X cards, where X is the number of voyage counters on it\."$/.test(tilde)) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "step", step: "upkeep", whose: "you" },
+        effects: { targets: [], effects: [{ type: "voyageStart" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+      });
+      result.triggers.push({
+        text: `${line} (terrain)`,
+        condition: { on: "enters", self: false, another: false, creature: false, land: true, whose: "you" },
+        effects: { targets: [], effects: [{ type: "voyage" }], unknown: [] },
+        ifUntapped: false,
+        optional: true,
+        exiledOnly: true,
+      });
+      continue;
+    }
+    // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
+    // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
+    const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
+    const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
+    if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
+      const second: TriggerCondition = /transforms/i.test(m![2]!) ? { on: "transformed" } : { on: "combat", attacks: true, blocks: false };
+      for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, second] as TriggerCondition[]) {
+        result.triggers.push({ text: line, condition, effects: both.effects, ifUntapped: false, optional: both.optional });
+      }
+      continue;
+    }
+    if (m) {
+      // Witch's Cottage : « When this land enters untapped » = arrive, et la source n'est pas engagée.
+      const entersUntappedCond = /^~ enters untapped$/i.test(m[2]!);
+      let conditions = parseTriggerConditions(entersUntappedCond ? "~ enters" : m[2]!);
+      let condition = conditions?.[0] ?? null;
+      let body = m[3]!;
+      let oncePerTurn = false;
+      if (/\s*This ability triggers only once each turn\.?$/i.test(body)) {
+        oncePerTurn = true;
+        body = body.replace(/\s*This ability triggers only once each turn\.?$/i, "");
+      }
+      let onceIfDone = false;
+      // Sauf si l'effet le lit déjà lui-même (Cosmic Crucible : « copy it … Do this only once each turn »).
+      if (/\s*Do this only once each turn\.?$/i.test(body) && (parseTriggerBody(body)?.effects.unknown.length ?? 1) > 0) {
+        onceIfDone = true;
+        body = body.replace(/\s*Do this only once each turn\.?$/i, "");
+      }
+      let ifUntapped = entersUntappedCond;
+      let ifTapped = false;
+      let onlyIf: TriggeredAbility["onlyIf"];
+      // Loups-garous d'Innistrad : « if no spells were cast last turn », « if a player cast two or more spells last turn ».
+      const lastTurn = /^if (no spells were cast|a player cast two or more spells) last turn, (.+)$/i.exec(body);
+      if (lastTurn) {
+        onlyIf = /^no/i.test(lastTurn[1]!) ? "noSpellsLastTurn" : "twoSpellsLastTurn";
+        body = lastTurn[2]!;
+      }
+      // Keeper of the Accord : « if that player controls more creatures / lands than you » (le joueur de l'étape).
+      const thatMore = /^if that player controls more (creatures|lands) than you, (.+)$/i.exec(body);
+      // Cartographer's Hawk : « deals combat damage to a player who controls more lands than you » (le joueur blessé).
+      if (thatMore && (condition?.on === "step" || (condition?.on === "combatDamage" && condition.player))) {
+        onlyIf = /creatures/i.test(thatMore[1]!) ? "eventPlayerMoreCreatures" : "eventPlayerMoreLands";
+        body = thatMore[2]!;
+      }
+      const moreLands = /^if an opponent controls more lands than you, (.+)$/i.exec(body);
+      if (moreLands) {
+        onlyIf = "opponentMoreLands";
+        body = moreLands[1]!;
+      }
+      // Monarque : « if there is no monarch » (M'Baku, The Spear of Bashenga), « if that player is the monarch » (M'Baku).
+      const noMonarch = /^if there is no monarch, (.+)$/i.exec(body);
+      if (noMonarch) {
+        onlyIf = "noMonarch";
+        body = noMonarch[1]!;
+      }
+      // Lieutenant : « if you control your commander ».
+      const lieutenant = /^if you control your commander, (.+)$/i.exec(body);
+      if (lieutenant) {
+        onlyIf = "controlsCommander";
+        body = lieutenant[1]!;
+      }
+      // Twinblade Assassins : « if a creature died this turn ».
+      const creatureDied = /^if a creature died this turn, (.+)$/i.exec(body);
+      if (creatureDied) {
+        onlyIf = "creatureDied";
+        body = creatureDied[1]!;
+      }
+      // Padeem : « if you control the artifact with the greatest mana value or tied for the greatest mana value ».
+      const greatest = /^if you control the artifact with the greatest mana value or tied for the greatest mana value, (.+)$/i.exec(body);
+      if (greatest) {
+        onlyIf = "greatestArtifact";
+        body = greatest[1]!;
+      }
+      // Rings of Brighthearth : « if it isn't a mana ability » : les capacités de mana ne passent pas par la pile et n'émettent pas l'événement (605.3).
+      const notMana = /^if it isn't a mana ability, (.+)$/i.exec(body);
+      if (notMana && condition?.on === "activated") body = notMana[1]!;
+      // Jocasta : « if this card is in your graveyard, you may return it … » : la capacité fonctionne depuis le cimetière (fromGraveyard).
+      const inGraveyard = /^if ~ is in your graveyard, (.+)$/i.exec(body);
+      if (inGraveyard) body = inGraveyard[1]!;
+      // Aerial Surveyor : « if defending player controls more lands than you ».
+      const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
+      if (defenderLands && condition?.on === "combat") {
+        onlyIf = "defenderMoreLands";
+        body = defenderLands[1]!;
+      }
+      // Kazuul : « if you're the defending player » (le joueur attaqué par la créature de l'événement, 506.2).
+      const defenderYou = /^if you're the defending player, (.+)$/i.exec(body);
+      if (defenderYou && condition?.on === "combat" && condition.attacks) {
+        onlyIf = "defenderYou";
+        body = defenderYou[1]!;
+      }
+      const defenderMonarch = /^if that player is the monarch, (.+)$/i.exec(body);
+      if (defenderMonarch && condition?.on === "combat" && condition.defender) {
+        onlyIf = "defenderMonarch";
+        body = defenderMonarch[1]!;
+      }
+      // Guardian Project : « if it doesn't have the same name as another creature you control or a creature card in your graveyard ».
+      const unique = /^if it doesn't have the same name as another creature you control or a creature card in your graveyard, (.+)$/i.exec(body);
+      if (unique && condition?.on === "enters") {
+        onlyIf = "uniqueName";
+        body = unique[1]!;
+      }
+      // Bloodchief Ascension : conditions « intervening if » sur la vie perdue ou les marqueurs de la source.
+      let ifState: TriggeredAbility["ifState"];
+      const lostLife = /^if an opponent lost (\w+) or more life this turn, (.+)$/i.exec(body);
+      if (lostLife && NUMBER_WORDS_AND_DIGITS(lostLife[1]!) !== undefined) {
+        ifState = { opponentLostLife: NUMBER_WORDS_AND_DIGITS(lostLife[1]!)! };
+        body = lostLife[2]!;
+      }
+      // Mister Fantastic & co : « if you've cast a noncreature spell this turn, … » (vérifié au déclenchement et à la résolution, 603.4).
+      const castNon = /^if you've cast a noncreature spell this turn, (.+)$/i.exec(body);
+      if (castNon) {
+        ifState = { ...ifState, castNoncreature: true };
+        body = castNon[1]!;
+      }
+      // Ancient Cellarspawn : « Whenever you cast a spell, if the amount of mana spent to cast it was less than its mana value, … equal to the difference. »
+      const underpaid = /^if the amount of mana spent to cast it was less than its mana value, (.+)$/i.exec(body);
+      if (underpaid && condition?.on === "cast") {
+        ifState = { ...ifState, castUnderpaid: true };
+        body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
+      }
+      const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
+      if (castBoth) {
+        ifState = { ...ifState, castNoncreature: true, castBoth: true };
+        body = castBoth[1]!;
+      }
+      // Animate Dead, Necromancy : « When ~ enters, if it's on the battlefield, … » (la source est encore sur le champ de bataille, 603.4).
+      const stillHere = /^if it's on the battlefield, (.+)$/i.exec(body);
+      if (stillHere && condition?.on === "enters" && condition.self) {
+        ifState = { ...ifState, selfOnBattlefield: true };
+        body = stillHere[1]!;
+      }
+      // Animate Dead : « When ~ leaves the battlefield, that creature's controller sacrifices it » : la créature mise sur le champ de bataille par ~ (607.2a).
+      if (condition?.on === "leaves" && /^~ leaves the battlefield$/i.test(m[2]!) && /^that creature's controller sacrifices it$/i.test(body.replace(/\.$/, ""))) body = "the controller of the creature put onto the battlefield with ~ sacrifices it.";
+      const attackedWith = /^if ~ and at least (\w+) other creatures attacked this combat, (.+)$/i.exec(body);
+      if (attackedWith && NUMBER_WORDS_AND_DIGITS(attackedWith[1]!) !== undefined) {
+        ifState = { ...ifState, selfAttackedWith: NUMBER_WORDS_AND_DIGITS(attackedWith[1]!)! };
+        body = attackedWith[2]!;
+      }
+      // Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn, … ».
+      const heroTurn = /^if you attacked with an? ([A-Z][a-z]+) this turn or an? ([A-Z][a-z]+) entered the battlefield under your control this turn, (.+)$/.exec(body);
+      if (heroTurn) {
+        ifState = { ...ifState, heroTurn: { attacked: heroTurn[1]!, entered: heroTurn[2]! } };
+        body = heroTurn[3]!;
+      }
+      // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
+      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
+      if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
+        ifState = { ...ifState, condition: stateCond };
+        body = stateIf[2]!;
+        // Zimone, All-Questioning : « … you control a prime number of lands, …, then put that many +1/+1 counters on it » : « that many » = ce nombre.
+        const prime = /\byou control a prime number of (.+)$/i.exec(stateIf[1]!);
+        if (prime) body = body.replace(/\bput that many (\+1\/\+1) counters on it\b/i, `put a number of $1 counters on it equal to the number of ${prime[1]!} you control`);
+      }
+      // Young Hero Role : « if its toughness is 3 or less, … » (la source du déclencheur).
+      const selfStat = /^if its (power|toughness) is (\w+) or (less|greater), (.+)$/i.exec(body);
+      if (selfStat && NUMBER_WORDS_AND_DIGITS(selfStat[2]!) !== undefined && !!condition) {
+        const n = NUMBER_WORDS_AND_DIGITS(selfStat[2]!)!;
+        ifState = { ...ifState, selfStat: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", ...(selfStat[3]!.toLowerCase() === "less" ? { max: n } : { min: n }) } };
+        body = selfStat[4]!;
+      }
+      // Captain Marvel, Apex Avenger : « if it's not a Kree, … ».
+      const notKind = /^if it's not an? ([A-Z][a-z]+), (.+)$/.exec(body);
+      if (notKind && condition?.on === "countersPut") {
+        ifState = { ...ifState, eventNotSubtype: notKind[1]! };
+        body = notKind[2]!;
+      }
+      let ifDiedNotSubtype: string | undefined;
+      if (notKind && condition?.on === "dies" && condition.self) {
+        ifDiedNotSubtype = notKind[1]!;
+        body = notKind[2]!;
+      }
+      // Renommée (702.112a) : « if it isn't renowned ».
+      const notRenowned = /^if (?:it|~) isn't renowned, (.+)$/i.exec(body);
+      if (notRenowned) {
+        ifState = { ...ifState, notRenowned: true };
+        body = notRenowned[1]!;
+      }
+      // Vitesse maximale (702.179f) : la capacité n'existe qu'à la vitesse 4.
+      const speed4 = /^if your speed is 4, (.+)$/i.exec(body);
+      if (speed4) {
+        ifState = { ...ifState, maxSpeed: true };
+        body = speed4[1]!;
+      }
+      // Évolution : « if that creature has greater power or toughness than ~ ».
+      const evolve = /^if that creature has greater power or toughness than ~, (.+)$/i.exec(body);
+      if (evolve) {
+        ifState = { ...ifState, evolve: true };
+        body = evolve[1]!;
+      }
+      const selfCounters = /^if ~ has (\w+) or more (\+1\/\+1|-1\/-1|\w+) counters on it, (.+)$/i.exec(body);
+      if (selfCounters && NUMBER_WORDS_AND_DIGITS(selfCounters[1]!) !== undefined) {
+        ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
+        // Ingenious Prodigy : « if ~ has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it » : « it » est ~.
+        body = selfCounters[3]!.replace(/\b(counters? from) it\b/i, "$1 ~");
+      }
+      // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
+      const anyCounters = /^if ~ has (\+1\/\+1|-1\/-1|[a-z]+) counters on it, (.+)$/i.exec(body);
+      if (anyCounters) {
+        ifState = { ...ifState, selfCounters: { kind: anyCounters[1]!.toLowerCase(), atLeast: 1 } };
+        body = anyCounters[2]!;
+      }
+      // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
+      const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
+      if (wasCreature && condition?.on === "dies" && condition.self) body = wasCreature[1]!;
+      // Résurrection, persistance : « When ~ dies, if it had no +1/+1 counters on it, … » (dernière information connue de la créature).
+      let ifNoCounters: string | undefined;
+      const hadNo = /^if it had no (\+1\/\+1|-1\/-1) counters on it, (.+)$/i.exec(body);
+      if (hadNo && condition?.on === "dies" && condition.self) {
+        ifNoCounters = hadNo[1]!;
+        body = hadNo[2]!;
+      }
+      let ifHadCounters = false;
+      const hadSome = /^if it had counters on it, (.+)$/i.exec(body);
+      if (hadSome && condition?.on === "dies") {
+        ifHadCounters = true;
+        body = hadSome[1]!;
+      }
+      // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
+      let ifKicked = false;
+      let ifKickedWith: string | undefined;
+      let ifKickedTimes: number | undefined;
+      const wasKicked = /^if (?:it|~|he|she|this spell) was kicked(?: with its ((?:\{[^}]+\})+) kicker| (twice))?, (.+)$/i.exec(body);
+      if (wasKicked && (condition?.on === "enters" || condition?.on === "cast") && condition.self) {
+        ifKicked = true;
+        if (wasKicked[1]) ifKickedWith = wasKicked[1].toUpperCase();
+        if (wasKicked[2]) ifKickedTimes = 2;
+        body = wasKicked[3]!;
+      }
+      let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
+      const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
+      if (altPaid && condition?.on === "enters" && condition.self) {
+        ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
+        body = altPaid[2]!;
+      }
+      const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
+      if (wasCast && condition?.on === "enters") {
+        condition.ifCast = true;
+        body = wasCast[1]!;
+      }
+      // Ornery Dilophosaur : « if you control a creature with power 4 or greater, … » (le corps garde la condition : elle est revérifiée à la résolution).
+      let ifControls: TriggeredAbility["ifControls"];
+      const controls = /^if you control (an?|another) (?!commander\b)(.+?), /i.exec(body);
+      if (controls && !/ or more /i.test(controls[2]!)) {
+        const base = parsePermanentFilterText(controls[2]!);
+        if (base) ifControls = { filter: { ...base, controller: "you" }, atLeast: 1, ...(/^another$/i.test(controls[1]!) ? { another: true } : {}) };
+      }
+      const untapped = /^if ~ is untapped, (.+)$/i.exec(body);
+      if (untapped) {
+        ifUntapped = true;
+        body = untapped[1]!;
+      }
+      const tappedSelf = /^if ~ is tapped, (.+)$/i.exec(body);
+      if (tappedSelf) {
+        ifTapped = true;
+        body = tappedSelf[1]!.replace(/^it deals\b/i, "~ deals");
+      }
+      // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
+      // Heroic : « Whenever you cast a spell that targets ~, put a +1/+1 counter on it » : « it » est encore la source.
+      if (/^~ /.test(m[2]!) || /\bthat targets ~$/.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
+      // Aradesh, the Founder : « if it enlisted a creature this combat, the creature that attacked gains … ».
+      const enlistedIf = /^if it enlisted a creature this combat, (.+)$/i.exec(body);
+      if (enlistedIf && condition?.on === "combat" && condition.attacks) {
+        condition = { ...condition, enlisted: true };
+        body = enlistedIf[1]!.replace(/^the creature that attacked\b/i, "that creature");
+      }
+      // ED-E, Lonesome Eyebot : « Whenever you attack, if … quest counters on ~, put a quest counter on it » : « it » est la source (aucun objet d'événement).
+      if (/^you attack$/i.test(m[2]!)) body = body.replace(/\bput (an? [^ ]+ counter) on it\b/i, "put $1 on ~");
+      // MacCready, Lamplight Mayor : « Whenever a creature … attacks you, its controller loses 2 life » : « its » est la créature de l'événement.
+      if (/^an? (?!opponent\b|player\b)[^,]*\battacks you\b/i.test(m[2]!)) body = body.replace(/^its controller\b/i, "attacking player");
+      // Bonecrusher Giant : « Whenever ~ becomes the target of a spell, ~ deals 2 damage to that spell's controller » : le joueur de l'événement.
+      if (/becomes the target of a spell\b/i.test(m[2]!)) body = body.replace(/\bthat spell's controller\b/gi, "that player");
+      // Tar Pit Warrior, Mardu Blazebringer : « When ~ becomes the target of a spell, sacrifice it » : « it » est la source (si le corps ne parle d'aucun autre objet).
+      if (/^~ /.test(m[2]!) && !/\b(?:create|target|return|exile|put|gain control|copy)\b/i.test(body.replace(/ unless .*$/i, ""))) body = body.replace(/\bsacrifice it\b(?! at the beginning)/gi, "sacrifice ~");
+      // Overclocked Electromancer : « if that creature was dealt excess damage this turn, you get X {E}, where X is that excess damage » (120.4a).
+      const excessIf = /^if that creature was dealt excess damage this turn, (.+)$/i.exec(body);
+      if (excessIf && condition?.on === "dealsDamage" && condition.to === "creature") {
+        condition = { ...condition, excess: true };
+        conditions = conditions?.map((c) => (c.on === "dealsDamage" ? { ...c, excess: true } : c)) ?? null;
+        body = excessIf[1]!.replace(/\bX (\{E\}|damage|life|cards?)(.*?), where X is that excess damage/i, "that many $1$2");
+      }
+      const parsed = parseTriggerBody(body);
+      if (!condition || !parsed || parsed.effects.unknown.length > 0 || (parsed.effects.effects.length === 0 && !parsed.effects.modes)) {
+        result.unknown.push(line);
+        continue;
+      }
+      // « Whenever equipped creature attacks, … it gets +X/+X » : « it » est la créature qui attaque, pas la source.
+      if (condition.on === "combat" && condition.attached && /\bit gets\b/i.test(body)) {
+        parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
+      }
+      for (const each of conditions!) result.triggers.push({
+        text: line,
+        condition: each,
+        effects: parsed.effects,
+        ifUntapped,
+        ...(ifTapped ? { ifTapped } : {}),
+        optional: parsed.optional,
+        ...(parsed.payMana ? { payMana: parsed.payMana } : {}),
+        ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
+        ...(parsed.unless ? { unless: parsed.unless } : {}),
+        ...(oncePerTurn ? { oncePerTurn } : {}),
+        ...(onceIfDone ? { onceIfDone } : {}),
+        ...(onlyIf ? { onlyIf } : {}),
+        // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) ? { fromGraveyard: true } : {}),
+        ...(ifControls ? { ifControls } : {}),
+        ...(ifState ? { ifState } : {}),
+        ...(ifNoCounters ? { ifNoCounters } : {}),
+        ...(ifDiedNotSubtype ? { ifDiedNotSubtype } : {}),
+        ...(ifHadCounters ? { ifHadCounters } : {}),
+        ...(ifKicked ? { ifKicked } : {}),
+        ...(ifKickedWith ? { ifKickedWith } : {}),
+        ...(ifKickedTimes ? { ifKickedTimes } : {}),
+        ...(ifCastAlt ? { ifCastAlt } : {}),
+      });
+      continue;
+    }
+    // Valentin, Dean of the Vein : « If a nontoken creature an opponent controls would die, exile it instead. When you do, you may pay {2}. If you do, … » :
+    // le remplacement (614.1a) et la capacité réflexe (603.12) qui se déclenche chaque fois qu'il exile ainsi une carte.
+    const replaceReflexive = /^(if .+? would die, exile it instead)\. When you do, (.+)$/i.exec(tilde);
+    if (replaceReflexive) {
+      const st = parseStaticLine(replaceReflexive[1]!);
+      const sub = parsePermanentAbilities(`Whenever ~ exiles a card this way, ${replaceReflexive[2]!}`, cardName, typeLine);
+      if (st?.kind === "graveyardReplace" && sub.triggers.length === 1 && sub.unknown.length === 0 && sub.statics.length === 0 && sub.triggers[0]!.effects.unknown.length === 0) {
+        result.statics.push(st);
+        result.triggers.push({ ...sub.triggers[0]!, text: line });
+        continue;
+      }
+    }
+    // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
+    const quote = tilde.indexOf('"');
+    const activated = quote >= 0 && tilde.indexOf(":") > quote ? null : parseActivatedLine(tilde, planeswalker);
+    if (activated) {
+      // Les capacités de mana « {T}: Add … » sans autre coût passent par « engager pour du mana ».
+      // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
+      // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
+      if (manaRiderLine(tilde)) continue;
+      if (activated.mana && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+        continue;
+      }
+      result.activated.push({ ...activated, text: line });
+      continue;
+    }
+    const pair = parseStaticPair(tilde);
+    if (pair) {
+      result.statics.push(...pair);
+      continue;
+    }
+    let stat = parseStaticLine(tilde);
+    // Une capacité donnée entre guillemets doit être lue, et ne pas nommer la source (« ~ » y désigne le permanent qui la reçoit) ;
+    // sinon, la lecture d'avant (sans les guillemets) reste.
+    if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) {
+      stat = parseStaticLine(tilde, { noQuoted: true });
+      // La lecture de repli (« Creatures you control have "Whenever …" ») garde elle aussi le texte donné : s'il n'est pas lu,
+      // la ligne n'est pas gérée (sinon la carte est comptée « full » à tort : Kira, Nadu, Mesmeric Sliver…).
+      if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) stat = null;
+    }
+    if (stat) result.statics.push(stat);
+  }
+  for (const t of result.triggers) {
+    const option = chosenLines.get(t.text);
+    if (option) t.onlyChosen = option;
+  }
+  // Siège (310.12b) : capacité inhérente « When the last defense counter is removed from this permanent, exile it.
+  // If you do, you may cast it transformed without paying its mana cost. »
+  if (/\bBattle\b/.test(typeLine) && /\bSiege\b/.test(typeLine)) {
+    result.triggers.push({
+      text: "When the last defense counter is removed from this permanent, exile it. If you do, you may cast it transformed without paying its mana cost.",
+      condition: { on: "defeated" },
+      effects: { targets: [], effects: [{ type: "siegeDefeated" }], unknown: [] },
+      ifUntapped: false,
+      optional: false,
+    });
+  }
+  // Dinosaurs on a Spaceship : la capacité ne fonctionne qu'en exil.
+  for (const t of result.triggers) if (t.condition.on === "countersRemoved" && t.condition.exiled) t.exiledOnly = true;
+  cache.set(key, result);
+  return result;
+}

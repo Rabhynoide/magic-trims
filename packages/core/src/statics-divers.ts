@@ -1,0 +1,209 @@
+import { areTeammates } from "./modes.js";
+import { GOADED_BY } from "./text.js";
+import { isCreature } from "./combat.js";
+import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
+import { battlefield, staticsOf } from "./statics-acces.js";
+import { COLOR_WORDS } from "./statics-filtres.js";
+import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
+import { type PermFilter } from "./statics-types.js";
+import { matchesFilter } from "./statics-comptage.js";
+
+/** Le joueur a-t-il le linceul (Solitary Confinement) ? */
+export function playerHasShroud(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "playerShroud") || playerKeywords(g, playerId).includes("shroud");
+}
+
+
+/** Dennick, Pious Apparition : les cartes des cimetières ne peuvent pas être ciblées (115.4). */
+export function graveyardsUntargetable(g: GameState): boolean {
+  return g.turnOrder.some((id) => controls(g, id, "graveyardUntargetable"));
+}
+
+
+/** Le joueur a-t-il la défense talismanique (Shalai, Leyline of Sanctity…) ? */
+export function playerHasHexproof(g: GameState, playerId: PlayerId): boolean {
+  return g.players[playerId]?.hexproofTurn === g.turn.number || playerKeywords(g, playerId).includes("hexproof");
+}
+
+
+/** Le joueur passe-t-il son étape de pioche ? */
+export function skipsDrawStep(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "skipDraw");
+}
+
+
+/** Les créatures de ce joueur ne peuvent pas attaquer (Glacial Chasm). */
+export function creaturesCantAttack(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "creaturesCantAttack");
+}
+
+
+/** Au plus une créature attaque (bloque) à chaque combat (Silent Arbiter). */
+export function maxOneCreature(g: GameState, attack: boolean): boolean {
+  return battlefield(g).some((c) => staticsOf(g, c).some((s) => s.kind === "maxOne" && s.attack === attack));
+}
+
+
+/** 502.3 : le contrôleur peut choisir de ne pas dégager ce permanent (The Pandorica). */
+/** Nombre de capacités de loyauté que ce planeswalker peut activer ce tour (606.3 ; Oath of Teferi, The Chain Veil). */
+export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): number {
+  const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOf(g, o).some((s) => s.kind === "loyaltyTwice"));
+  const extra = card.extraLoyalty?.turn === g.turn.number ? card.extraLoyalty.count : 0;
+  return (twice ? 2 : 1) + extra;
+}
+
+
+export function mayStayTapped(g: GameState, card: CardInstance): boolean {
+  return staticsOf(g, card).some((s) => s.kind === "mayStayTapped");
+}
+
+
+/** Au plus une créature attaque ce joueur à chaque combat (Judoon Enforcers). */
+export function maxOneAttacksPlayer(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "maxOneAttacksYou");
+}
+
+
+/** Coût d'évocation : du mana, ou exiler une carte d'une couleur de sa main (Endurance, Fury). */
+export interface EvokeCost {
+  mana: string;
+  exileColor?: string;
+}
+
+
+/** « Evoke {1}{B} », « Evoke—Exile a green card from your hand. » */
+export function printedEvoke(oracleText: string): EvokeCost | null {
+  for (const raw of oracleText.split("\n")) {
+    const line = raw.replace(/\([^)]*\)/g, "").trim();
+    let m = /^Evoke(?: |—)((?:\{[^}]+\})+)\.?$/i.exec(line);
+    if (m) return { mana: m[1]! };
+    m = /^Evoke—Exile an? (white|blue|black|red|green) card from your hand\.?$/i.exec(line);
+    if (m) return { mana: "", exileColor: COLOR_WORDS[m[1]!.toLowerCase()]! };
+  }
+  return null;
+}
+
+
+/**
+ * Les évocations possibles pour lancer cette carte : la sienne, et celle que donne un permanent
+ * (Ashling : les sorts de permanent Élémentaux lancés depuis la main).
+ */
+export function evokeOptions(
+  g: GameState,
+  playerId: PlayerId,
+  data: CardData | undefined,
+  faceIndex: number,
+  fromHand: boolean,
+): { printed?: EvokeCost; granted?: EvokeCost } {
+  if (!data) return {};
+  const face = data.faces?.[faceIndex];
+  const typeLine = face?.typeLine ?? data.typeLine;
+  if (/\b(Instant|Sorcery|Land)\b/.test(typeLine)) return {};
+  const printed = printedEvoke(face?.oracleText ?? data.oracleText);
+  let granted: EvokeCost | undefined;
+  if (fromHand) {
+    for (const c of g.players[playerId]?.zones.battlefield.map((id) => g.cards[id]!) ?? []) {
+      const s = staticsOf(g, c).find((x) => x.kind === "grantEvoke");
+      if (s && s.kind === "grantEvoke" && typeLineHasCreatureType(typeLine, face?.oracleText ?? data.oracleText, s.subtype)) granted = { mana: s.mana };
+    }
+  }
+  return { ...(printed ? { printed } : {}), ...(granted ? { granted } : {}) };
+}
+
+
+/** Les couleurs parmi les permanents que contrôle le joueur (seulement ceux du filtre : Sisay, « other legendary permanents »). */
+export function colorsAmongPermanents(g: GameState, playerId: PlayerId, filter?: PermFilter, source?: CardInstance): string[] {
+  const found = new Set<string>();
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const c = g.cards[id]!;
+    if (c.faceDown) continue;
+    if (filter && source && !matchesFilter(g, c, filter, source)) continue;
+    for (const color of g.cardData[c.cardId]?.colors ?? []) found.add(color);
+  }
+  return (["W", "U", "B", "R", "G"] as string[]).filter((c) => found.has(c));
+}
+
+
+/** Groupe (700.8) : un Clerc, un Voleur, un Guerrier, un Magicien au plus, chaque créature ne remplissant qu'un rôle (couplage maximal). */
+export function partySize(g: GameState, playerId: PlayerId): number {
+  const roles = ["Cleric", "Rogue", "Warrior", "Wizard"];
+  const mine = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c));
+  const owner: Record<string, string> = {};
+  const place = (c: CardInstance, seen: Set<string>): boolean => {
+    for (const r of roles) {
+      if (seen.has(r) || !hasCreatureType(g, c, r)) continue;
+      seen.add(r);
+      const held = owner[r];
+      if (!held || place(g.cards[held]!, seen)) {
+        owner[r] = c.instanceId;
+        return true;
+      }
+    }
+    return false;
+  };
+  return mine.filter((c) => place(c, new Set())).length;
+}
+
+
+/** Les joueurs qui provoquent cette créature (701.15) : un effet (`goadedBy`) ou une capacité statique (Predatory Impetus, « is goaded »). */
+export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
+  const out = [...(card.goadedBy ?? [])];
+  if (card.goadedWhile && card.zone === "battlefield" && card.controllerId === card.goadedWhile.controller) out.push(card.goadedWhile.by);
+  if (card.zone === "battlefield") for (const r of card.goadedWhileSource ?? []) if (g.cards[r.source]?.zone === "battlefield") out.push(r.by);
+  for (const b of card.bondedTo ?? []) if (b.goaded && card.zone === "battlefield" && (card.counters[b.counter] ?? 0) > 0) out.push(b.by ?? b.player);
+  if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
+      // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
+      const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));
+      if (who) out.push(who);
+    }
+  return [...new Set(out)];
+}
+
+
+/** Inquisitive Glimmer : ce que les coûts de déverrouillage de ce joueur coûtent en moins (générique). */
+export function unlockReduction(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "unlockReduction") n += s.amount;
+  }
+  return n;
+}
+
+
+/** Fear of Sleep Paralysis : ce marqueur ne peut pas être retiré de ce permanent. */
+export function counterRemovalLocked(g: GameState, card: CardInstance, counter: string): boolean {
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]?.zones.battlefield ?? []) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "countersLocked" || s.counter !== counter) continue;
+        if (s.whose === "all" || (s.whose === "you" ? card.controllerId === pid : card.controllerId !== pid && !areTeammates(g, pid, card.controllerId))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+
+/** Secret Arcade : la ligne de type d'un sort de permanent de ce joueur, avec les types que lui donnent ses permanents (sur la pile). */
+export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: string): string {
+  if (/\b(?:Instant|Sorcery)\b/.test(typeLine)) return typeLine;
+  const added: string[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.spellsToo) for (const t of s.addTypes ?? []) if (!added.includes(t)) added.push(t);
+  }
+  const [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
+  const missing = added.filter((t) => !new RegExp(`\\b${t}\\b`).test(types));
+  if (missing.length === 0) return typeLine;
+  // Les supertypes restent devant (« Legendary Enchantment Creature »).
+  const sup = /^((?:Legendary|Basic|Snow|World)\s+)*/.exec(types)![0];
+  return `${sup}${missing.join(" ")} ${types.slice(sup.length)}${subs ? ` — ${subs}` : ""}`;
+}
+
+
+/** Nombre premier (Zimone, All-Questioning). */
+export function isPrime(n: number): boolean {
+  if (n < 2 || !Number.isInteger(n)) return false;
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
+  return true;
+}

@@ -1,0 +1,310 @@
+import { NUMBER_WORDS } from "./text.js";
+import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
+import { battlefield, staticsOf, staticsOfData } from "./statics-acces.js";
+import { controls } from "./statics-mots-cles.js";
+import { staticConditionHolds } from "./statics-conditions.js";
+import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
+import { cardTypeLine } from "./statics-comptage.js";
+
+/** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
+export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
+  for (const other of Object.values(g.cards)) {
+    if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
+    if (staticsOf(g, other).some((s) => s.kind === "attackAsHaste")) return true;
+  }
+  return false;
+}
+
+
+/** Oracle of Mul Daya : la carte du dessus de la bibliothèque de ce joueur est révélée à tous. */
+export function playsTopRevealed(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "topRevealed");
+}
+
+
+/** Le joueur peut-il regarder la carte du dessus de sa bibliothèque à tout moment (Realmwalker, Bolas's Citadel) ? */
+export function looksAtTop(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "lookTop");
+}
+
+
+/**
+ * La carte du dessus de la bibliothèque peut-elle être jouée par ce joueur (Bolas's Citadel, Realmwalker) ? `lifeForMv` : le sort
+ * se paie en PV égaux à sa valeur de mana. Quand deux effets conviennent, celui qui se paie en mana est préféré (approximation : le
+ * joueur ne peut pas choisir de payer en PV avec Realmwalker en jeu).
+ */
+export function topPlayOption(g: GameState, card: CardInstance, playerId: PlayerId): { lifeForMv: boolean; mana: boolean; /** The Fourth Doctor : seule une permission « une fois par tour » s'applique : ce permanent la consomme. */ onceSource?: CardInstanceId; whenYouDo?: string } | null {
+  // `lifeForMv` : un effet permet de la lancer en payant des PV (Bolas's Citadel) ; `mana` : un effet permet de la lancer
+  // en payant son coût (Realmwalker). Quand les deux s'appliquent, le joueur choisit lequel suivre (601.3).
+  if (card.zone !== "library" || card.ownerId !== playerId || g.players[playerId]?.zones.library[0] !== card.instanceId) return null;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const land = /\bLand\b/.test(typeLine);
+  let lifeForMv = false;
+  let mana = false;
+  let unlimited = false;
+  let once: { id: CardInstanceId; text?: string } | undefined;
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "playFromTop") continue;
+      if (land && !s.lands) continue;
+      if (!land && s.noSpells) continue;
+      if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+      if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
+      if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.once) {
+        if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+        if (!once) once = { id: source.instanceId, ...(s.whenYouDo ? { text: s.whenYouDo } : {}) };
+        continue;
+      }
+      unlimited = true;
+      // Un terrain se joue sans coût : seul compte le fait qu'un effet le permette.
+      if (s.lifeForMv && !land) lifeForMv = true;
+      else mana = true;
+    }
+  }
+  // Une permission « une fois par tour » ne sert que si aucune autre ne s'applique (le joueur garde ainsi son usage du tour).
+  if (!unlimited && once) return { lifeForMv: false, mana: true, onceSource: once.id, ...(once.text ? { whenYouDo: once.text } : {}) };
+  return lifeForMv || mana ? { lifeForMv, mana } : null;
+}
+
+
+export const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
+
+
+/**
+ * The Eighth Doctor : la carte du cimetière peut-elle être jouée (terrain historique) ou lancée (sort de permanent historique) grâce à un
+ * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
+ * « exile it instead » en arrivant.
+ */
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean } | null {
+  if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const source = g.cards[id]!;
+    for (const s of staticsOf(g, source)) {
+      if (s.kind !== "playFromGraveyard") continue;
+      if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
+      if (s.historic && !HISTORIC.test(typeLine)) continue;
+      if (s.permanentOnly && /\b(Instant|Sorcery)\b/.test(typeLine)) continue;
+      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
+    }
+  }
+  return null;
+}
+
+
+/** Thousand-Year Elixir, Tyvar : les capacités activées de ses créatures ignorent le mal d'invocation (pas pour attaquer). */
+export function abilitiesAsThoughHaste(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "abilitiesAsHaste");
+}
+
+
+/** Skemfar Shadowsage : le plus grand nombre de créatures du joueur qui ont un type de créature en commun. */
+export function greatestCommonTypeCount(g: GameState, playerId: PlayerId): number {
+  const creatures = (g.players[playerId]?.zones.battlefield ?? []).map((id) => g.cards[id]!).filter((c) => !c.faceDown && /\bCreature\b/.test(cardTypeLine(g, c)));
+  const types = new Set(creatures.flatMap((c) => (cardTypeLine(g, c).split("—")[1] ?? "").split(/\s+/).filter(Boolean)));
+  let best = 0;
+  for (const t of types) best = Math.max(best, creatures.filter((c) => hasCreatureType(g, c, t)).length);
+  return best;
+}
+
+
+/** Le type le plus fréquent parmi les créatures d'un joueur (le choix par défaut). */
+export function mostCommonCreatureType(g: GameState, playerId: PlayerId): string {
+  const counts = new Map<string, number>();
+  for (const c of Object.values(g.cards)) {
+    if (c.ownerId !== playerId || c.ability) continue;
+    const typeLine = g.cardData[c.cardId]?.typeLine ?? "";
+    if (!/\bCreature\b/.test(typeLine)) continue;
+    for (const t of (typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Elemental";
+}
+
+
+/**
+ * Coûts alternatifs de mot-clé (« Dash {2}{B} », « Blitz {2}{R}{R} », « Spectacle {R} », « Surge {1}{R} ») :
+ * le coût de mana à payer à la place du coût de mana du sort (702.109, 702.152, 702.137, 702.117).
+ */
+export function keywordAltCost(data: CardData | undefined, faceIndex: number, kind: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending"): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  if (kind === "prototype") return prototypeInfo(data)?.cost ?? null;
+  // Imminence (702.176a) : « Impending 4—{1}{G}{G} ».
+  if (kind === "impending") return impendingInfo(data, faceIndex)?.cost ?? null;
+  const word = { dash: "Dash", blitz: "Blitz", spectacle: "Spectacle", surge: "Surge", mutate: "Mutate", emerge: "Emerge", prowl: "Prowl", bestow: "Bestow", warp: "Warp" }[kind];
+  return new RegExp(`^${word}\\s*((?:\\{[^}]+\\})+)(?:\\s*\\(.*\\))?$`, "m").exec(text)?.[1] ?? null;
+}
+
+
+/** Imminence (702.176a) : « Impending N—[coût] » : le nombre de marqueurs de temps et le coût, ou `null`. */
+export function impendingInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Impending (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
+  return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
+}
+
+
+/** Quilled Greatwurm : le nombre de marqueurs à retirer parmi ses créatures pour lancer la carte depuis le cimetière, ou `null`. */
+export function graveyardCounterCost(data: CardData | undefined): number | null {
+  const m = /^You may cast this card from your graveyard by removing (\w+) counters from among creatures you control in addition to paying its other costs\.?$/im.exec(data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "");
+  return m ? (NUMBER_WORDS[m[1]!.toLowerCase()] ?? (parseInt(m[1]!, 10) || null)) : null;
+}
+
+
+/** La cible d'un sort qui mute (702.140a) : vue du propriétaire du sort. */
+export function mutateTarget(): import("./effects-types.js").TargetSpec {
+  return { label: "créature non-Humain que tu possèdes", permanent: { types: ["creature"], notTypes: [], owner: "you", notSubtype: "Human" } };
+}
+
+
+/** Le coût de folie (« Madness {1}{R} », 702.35), ou `null`. */
+export function madnessCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Madness ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+
+/** Le coût de présage (« Foretell {5}{B}{B} »), ou `null`. */
+/** Prototype (702.160a) : « Prototype {2}{R} — 3/2 » : autre coût de mana, couleur et taille. */
+export function prototypeInfo(data: CardData | undefined): { cost: string; power: string; toughness: string } | null {
+  const m = /^Prototype ((?:\{[^}]+\})+)\s*[—–-]\s*(\d+)\/(\d+)/m.exec(data?.oracleText ?? "");
+  return m ? { cost: m[1]!, power: m[2]!, toughness: m[3]! } : null;
+}
+
+
+/** Après-coup (702.127) : l'index de la moitié qui a « Aftermath », ou `null`. */
+export function aftermathFace(data: CardData | undefined): number | null {
+  const i = data?.faces?.findIndex((f) => /^Aftermath\b/m.test(f.oracleText ?? "")) ?? -1;
+  return i >= 0 ? i : null;
+}
+
+
+/** Raccord (702.47a) : « Splice onto Arcane {1}{R} ». */
+export function spliceCost(data: CardData | undefined): string | null {
+  const m = /^Splice onto Arcane ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+
+/** Miracle (702.94a) : « Miracle {1}{W} ». */
+export function miracleCost(data: CardData | undefined): string | null {
+  const m = /^Miracle ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+
+/**
+ * Le coût de miracle d'une carte en main : le sien (702.94a), sinon celui que lui donne un permanent de son propriétaire
+ * (Aminatou, Veil Piercer : son coût de mana réduit de {4}, seul le générique baisse).
+ */
+export function miracleCostFor(g: GameState, card: CardInstance): string | null {
+  const data = g.cardData[card.cardId];
+  const own = miracleCost(data);
+  if (own) return own;
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  const cost = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "grantMiracle") continue;
+      const ok = st.type === "nonland" ? !/\bLand\b/.test(typeLine) : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (!ok) continue;
+      let left = st.reduce;
+      const reduced = cost.replace(/\{(\d+)\}/g, (_, n: string) => {
+        const keep = Math.max(0, parseInt(n, 10) - left);
+        left -= parseInt(n, 10) - keep;
+        return keep > 0 ? `{${keep}}` : "";
+      });
+      return reduced || "{0}";
+    }
+  }
+  return null;
+}
+
+
+/**
+ * Les coûts alternatifs que les permanents d'un joueur donnent à un sort qu'il lance (118.9) : sans payer son coût de mana
+ * (Omniscience), ou en payant des PV égaux à sa valeur de mana (Demon of Fate's Design). « Once during each of your turns » :
+ * seulement pendant son tour, une fois par tour et par permanent (`altGrantTurn`).
+ */
+export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInstance, typeLine: string): { source: CardInstance; cost: "free" | "lifeForMv" }[] {
+  const zone = card.zone === "hand" ? "hand" : card.zone === "library" && g.players[playerId]?.zones.library[0] === card.instanceId ? "top" : card.zone;
+  const out: { source: CardInstance; cost: "free" | "lifeForMv" }[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const source = g.cards[id]!;
+    for (const st of staticsOf(g, source)) {
+      if (st.kind !== "castAltGrant") continue;
+      if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
+      if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (st.oncePerTurn && ((!st.anyTurn && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number)) continue;
+      if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
+      out.push({ source, cost: st.cost });
+    }
+  }
+  return out;
+}
+
+
+/** Complot (702.170a) : « Plot {1}{R} ». */
+export function plotCost(data: CardData | undefined): string | null {
+  const m = /^Plot ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+
+export function foretellCost(data: CardData | undefined): string | null {
+  const m = /^Foretell ((?:\{[^}]+\})+)/m.exec(data?.oracleText ?? "");
+  return m ? m[1]! : null;
+}
+
+
+/**
+ * Le coût de présage d'une carte de la main de `playerId` : le sien, sinon celui que donne un permanent qu'il contrôle
+ * (Bohn : une carte non-terrain sans présage, son coût de mana moins le générique indiqué, 601.2f).
+ */
+export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData | undefined): string | null {
+  const printed = foretellCost(data);
+  if (printed || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) return printed;
+  for (const c of g.players[playerId]?.zones.battlefield.map((id) => g.cards[id]!) ?? []) {
+    const s = staticsOf(g, c).find((x) => x.kind === "grantForetell");
+    if (!s || s.kind !== "grantForetell") continue;
+    let left = s.reduction;
+    const cost = (data.faces?.[0]?.manaCost ?? data.manaCost).replace(/\{(\d+)\}/g, (_, n: string) => {
+      const keep = Math.max(0, parseInt(n, 10) - left);
+      left -= parseInt(n, 10) - keep;
+      return keep > 0 ? `{${keep}}` : "";
+    });
+    return cost || "{0}";
+  }
+  return null;
+}
+
+
+/** Ce que la carte fait choisir en arrivant (« As ~ enters, choose a creature type »). */
+export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
+  // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
+  const face = data?.faces?.[faceIndex];
+  if (data && /\b(Instant|Sorcery)\b/.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
+  return s && s.kind === "chooseType" ? s.what : null;
+}
+
+
+/** Nombre de joueurs à choisir en arrivant (« As ~ enters, choose two players »), ou 0. */
+export function choosePlayersOf(data: CardData | undefined, faceIndex = 0): number {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "choosePlayers");
+  return s && s.kind === "choosePlayers" ? s.count : 0;
+}
+
+
+/** Les choix nommés proposés en arrivant (« choose Mirran or Phyrexian »), ou `null`. */
+/** Thriving Bluff : « choose a color other than red » : les couleurs permises (lettres WUBRG). */
+export function chooseOptionsOf(data: CardData | undefined, faceIndex = 0): string[] | null {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType" && (x.what === "option" || (x.what === "color" && x.options)));
+  return s && s.kind === "chooseType" ? (s.options ?? null) : null;
+}

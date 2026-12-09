@@ -1,0 +1,258 @@
+import { areTeammates } from "./modes.js";
+import type { CardInstance, GameState, PlayerId } from "./types.js";
+import { battlefield, emblems, staticsOf, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { controls } from "./statics-mots-cles.js";
+import { staticConditionHolds } from "./statics-conditions.js";
+import { spellClassMatches } from "./statics-filtres.js";
+import { cardTypeLine } from "./statics-comptage.js";
+
+export function handTypeLine(g: GameState, id: string): string {
+  const data = g.cardData[g.cards[id]!.cardId];
+  return [data?.typeLine ?? "", ...(data?.faces ?? []).map((f) => f.typeLine)].join(" // ");
+}
+
+
+/** Taxe à payer pour chaque créature qui attaque ce joueur (Ghostly Prison, Propaganda…) : générique et symboles en plus (`mana`). */
+export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = false): { generic: number; mana: string } {
+  let generic = 0;
+  let mana = "";
+  const mine = g.players[defenderId]!.zones.battlefield.map((id) => g.cards[id]!);
+  for (const card of mine) {
+    for (const s of staticsOf(g, card)) {
+      if (s.kind !== "attackTax") continue;
+      const scope = s.scope ?? "both";
+      if (planeswalker ? scope === "player" : scope === "planeswalkers") continue;
+      generic += s.amount === "enchantments" ? mine.filter((c) => !c.faceDown && /\bEnchantment\b/.test(typeLineOf(g, c))).length : s.amount;
+      mana += s.mana ?? "";
+    }
+  }
+  return { generic, mana };
+}
+
+
+/** Le montant total de la taxe par créature qui attaque ce joueur (0 : aucune taxe). */
+export function attackTaxPerCreature(g: GameState, defenderId: PlayerId, planeswalker = false): number {
+  const t = attackTaxFor(g, defenderId, planeswalker);
+  return t.generic + (t.mana.match(/\{/g) ?? []).length;
+}
+
+
+export function typeLineOf(g: GameState, card: CardInstance): string {
+  const data = g.cardData[card.cardId];
+  return data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+}
+
+
+/** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
+export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number): string | null {
+  const type = typeLine.toLowerCase();
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const card = g.cards[id]!;
+    for (const s of staticsOf(g, card)) {
+      const name = g.cardData[card.cardId]?.name ?? "?";
+      if (s.kind === "cantCast" && s.types.some((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) {
+        return `${name} t'empêche de lancer ce sort.`;
+      }
+      if (s.kind === "oneSpellPerTurn" && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
+    }
+  }
+  return null;
+}
+
+
+/** Nombre de terrains que ce joueur peut jouer ce tour (1 + Aesi, Azusa… + Explore). */
+export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
+  const player = g.players[playerId]!;
+  let n = 1;
+  for (const id of player.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
+  }
+  // Rites of Flourishing : chaque joueur, quel que soit le contrôleur.
+  for (const c of Object.values(g.cards)) {
+    if (c.zone !== "battlefield") continue;
+    for (const s of staticsOf(g, c)) if (s.kind === "extraLandPlays" && s.everyone) n += s.count;
+  }
+  if (player.extraLands?.turn === g.turn.number) n += player.extraLands.count;
+  return n;
+}
+
+
+/** Un permanent empêche-t-il ce joueur de jouer des terrains (Aggressive Mining) ? */
+export function cantPlayLands(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "cantPlayLands");
+}
+
+
+/** Le joueur peut-il jouer des terrains depuis son cimetière (Conduit of Worlds) ? */
+/** Ce sort peut-il se lancer comme s'il avait le flash grâce à un permanent (Shimmer Myr, Raff Capashen, Quick Sliver, Yeva) ? */
+export function flashAllowed(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
+  const typeLine = spell.typeLine;
+  const type = typeLine.toLowerCase();
+  const historic = /\b(artifact|legendary)\b|\bsaga\b/.test(type);
+  for (const owner of g.turnOrder) {
+    for (const id of [...g.players[owner]!.zones.battlefield, ...emblems(g).filter((e) => e.controllerId === owner).map((e) => e.instanceId)]) {
+      for (const s of staticsOfOrEmblem(g, g.cards[id]!)) {
+        if (s.kind !== "flashFor") continue;
+        if (owner !== playerId && !s.everyone) continue;
+        if (s.whileTapped && !g.cards[id]!.tapped) continue;
+        if (s.when && !staticConditionHolds(g, s.when, g.cards[id]!)) continue;
+        if (s.afterOpponentCast && !g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && g.players[id]!.castHistory?.turn === g.turn.number && (g.players[id]!.castHistory?.spells.length ?? 0) > 0)) continue;
+        if (s.classes && !s.classes.some((c) => spellClassMatches(c, spell))) continue;
+        if (s.historic ? historic : s.types.every((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) return true;
+      }
+    }
+  }
+  // « You may cast creature spells this turn as though they had flash » (Winding Canyons, Complete the Circuit) : effets de ce tour.
+  const grants = g.players[playerId]!.flashGrants;
+  return !!grants?.some((x) => x.turn === g.turn.number && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, spell))));
+}
+
+
+/** « The next creature spell you cast this turn can be cast as though it had flash » : consomme ce don une fois le sort lancé. */
+export function consumeFlashGrant(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string }): void {
+  const p = g.players[playerId]!;
+  if (!p.flashGrants) return;
+  const i = p.flashGrants.findIndex((x) => x.turn === g.turn.number && x.next && (x.classes.length === 0 || x.classes.some((c) => spellClassMatches(c, spell))));
+  if (i >= 0) p.flashGrants.splice(i, 1);
+  p.flashGrants = p.flashGrants.filter((x) => x.turn === g.turn.number);
+}
+
+
+/** Le sort lui-même se lance-t-il avec le flash depuis la main ? Rend le mana ajouté au coût (« if you pay {2} more »), ou `null` s'il ne le peut pas. */
+export function selfFlashCost(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number, x: number): { cost: string; sacrifice: boolean } | null {
+  const source = { ...card, controllerId: playerId };
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "selfFlash") continue;
+    if (s.maxX !== undefined && x > s.maxX) continue;
+    if (s.when && !staticConditionHolds(g, s.when, source)) continue;
+    return { cost: s.extraCost ?? "", sacrifice: !!s.sacrificeOffTiming };
+  }
+  return null;
+}
+
+
+/** « Cast ~ only during combat… » : message d'erreur (en français) si le sort ne peut pas être lancé maintenant, sinon `null`. */
+export function castWhenError(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): string | null {
+  const source = { ...card, controllerId: playerId };
+  for (const s of staticsOfData(g.cardData[card.cardId], faceIndex)) {
+    if (s.kind !== "castWhen") continue;
+    const mine = g.turn.activePlayerId === playerId || areTeammates(g, g.turn.activePlayerId, playerId);
+    const ok =
+      (!s.steps || s.steps.includes(g.turn.step)) &&
+      (s.turn === undefined || (s.turn === "you" ? mine : !mine)) &&
+      (!s.attacked || Object.values(g.combat?.attackers ?? {}).includes(playerId)) &&
+      (!s.when || staticConditionHolds(g, s.when, source));
+    if (!ok) return `Ce sort ne se lance que ${s.label}.`;
+  }
+  return null;
+}
+
+
+/** Teferi, Mage of Zhalfir / Dosan : ce joueur est-il limité à lancer des sorts à vitesse de rituel, ou seulement pendant son tour ? */
+export function castTimingRestriction(g: GameState, playerId: PlayerId): "sorcery" | "ownTurn" | null {
+  let found: "sorcery" | "ownTurn" | null = null;
+  for (const owner of g.turnOrder) {
+    const opponent = owner !== playerId && !areTeammates(g, owner, playerId);
+    for (const id of g.players[owner]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind !== "castTiming") continue;
+        if (s.who === "opponents" && !opponent) continue;
+        if (s.mode === "sorcery") return "sorcery";
+        found = "ownTurn";
+      }
+    }
+  }
+  return found;
+}
+
+
+export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "landsFromGraveyard");
+}
+
+
+/** Trouble in Pairs : un adversaire de ce joueur l'empêche-t-il de commencer un tour supplémentaire ? (le nom du contrôleur, ou null) */
+export function extraTurnSkippedBy(g: GameState, playerId: PlayerId): PlayerId | null {
+  return g.turnOrder.find((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId) && controls(g, id, "opponentsSkipExtraTurns")) ?? null;
+}
+
+
+/** Transcendence : ce joueur ne perd pas la partie pour avoir 0 point de vie ou moins. */
+export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
+  return controls(g, playerId, "noLoseAtZeroLife");
+}
+
+
+/** Solemnity : un permanent sur le champ de bataille empêche-t-il les joueurs de recevoir des marqueurs ? */
+export function playersCantGetCounters(g: GameState): boolean {
+  return g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersNoCounters"));
+}
+
+
+/** Solemnity : des marqueurs peuvent-ils être mis sur ce permanent (artefact, créature, enchantement, terrain) ? */
+export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield") return false;
+  const types = cardTypeLine(g, card).split("—")[0]!;
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]!.zones.battlefield) {
+      for (const s of staticsOf(g, g.cards[id]!)) {
+        if (s.kind === "noCountersOn" && s.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+
+/** Narset, Parter of Veils : un adversaire du joueur l'empêche-t-il de piocher plus d'une carte par tour ? */
+export function drawsLimitedToOne(g: GameState, playerId: PlayerId): boolean {
+  return g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsDrawOne"));
+}
+
+
+/** Un adversaire du joueur l'empêche-t-il de gagner des points de vie ? */
+export function cantGainLife(g: GameState, playerId: PlayerId): boolean {
+  return (
+    g.turnOrder.some((id) => id !== playerId && !areTeammates(g, id, playerId) && !g.players[id]!.hasConceded && controls(g, id, "opponentsCantGainLife")) ||
+    g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersCantGainLife"))
+  );
+}
+
+
+/**
+ * Combien de fois la perte de vie de ce joueur est multipliée (remplacement 614.1 : Bloodletter of Aclazotz). Chaque effet
+ * s'applique une fois (614.5) : deux Bloodletter donnent « deux fois deux fois ». Seule une *perte* de vie est concernée, pas le paiement de PV (119.4).
+ */
+export function lifeLossMultiplier(g: GameState, playerId: PlayerId): number {
+  const active = g.turn.activePlayerId;
+  if (active === playerId || areTeammates(g, active, playerId)) return 1;
+  let n = 1;
+  for (const id of g.players[active]!.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "opponentsLoseDoubleLife") n *= 2;
+  }
+  return n;
+}
+
+
+/**
+ * Wyll, Blade of Frontiers, Barbarian Class (614.1a) : nombre de dés en plus quand ce joueur lance des dés ; chaque effet ignore ensuite
+ * le plus faible (706.6). Appliqués l'un après l'autre (616.1), deux effets donnent deux dés de plus et les deux plus faibles ignorés.
+ */
+export function extraDiceFor(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraDie") n++;
+  return n;
+}
+
+
+/** Opposition Agent : le joueur qui contrôle `searcherId` pendant sa recherche (un adversaire qui contrôle l'Agent), s'il y en a un. */
+export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | undefined {
+  for (const pid of g.turnOrder) {
+    if (pid === searcherId || g.players[pid]!.hasConceded || areTeammates(g, pid, searcherId)) continue;
+    for (const id of g.players[pid]!.zones.battlefield) {
+      const c = g.cards[id]!;
+      if (!c.faceDown && staticsOf(g, c).some((s) => s.kind === "searchHijack")) return pid;
+    }
+  }
+  return undefined;
+}

@@ -1,0 +1,358 @@
+import { characteristicsBeforePT } from "./layers.js";
+import { MAX_HAND_SIZE } from "./turn.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, selfToTilde } from "./text.js";
+import { isCreature } from "./combat.js";
+import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { battlefield, staticsOf, staticsOfData, staticsOfKind } from "./statics-acces.js";
+import { matchesFilter } from "./statics-comptage.js";
+import { type CountSpec, type StaticAbility } from "./statics-types.js";
+
+/** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
+export function grantedTo(g: GameState, card: CardInstance): { keywords: string[] } {
+  return { keywords: card.zone === "battlefield" ? characteristicsBeforePT(g, card).keywords : [] };
+}
+
+
+/** Les obligations de blocage (509.1c) qui pèsent sur cette créature : imprimées (statique) ou données (aura, équipement, effet). */
+export function combatDuties(g: GameState, card: CardInstance): Set<string> {
+  const out = new Set<string>();
+  for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
+  // Grand Melee, Angler Turtle : « All creatures attack each combat if able. » : donné par un autre permanent.
+  if (card.zone === "battlefield") {
+    for (const p of battlefield(g)) {
+      for (const s of staticsOf(g, p)) if (s.kind === "groupDuty" && matchesFilter(g, card, s.filter, p)) out.add(s.duty);
+    }
+  }
+  // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
+  for (const s of staticsOf(g, card)) {
+    if (s.kind !== "attacksOrBlocks") continue;
+    out.add(ATTACKS_EACH_COMBAT);
+    out.add(BLOCKS_EACH_COMBAT);
+  }
+  for (const k of grantedTo(g, card).keywords) if (k === ALL_MUST_BLOCK || k === MUST_BE_BLOCKED || k === BLOCKS_EACH_COMBAT || k === ATTACKS_EACH_COMBAT || mustBeBlockedBySubtype(k)) out.add(k);
+  return out;
+}
+
+
+/**
+ * Le coût d'équipage d'un Véhicule : le plus bas entre son « Crew N » imprimé et ceux que lui donnent
+ * les autres permanents (Kotori : « Vehicles you control have crew 2 »).
+ */
+export function crewCost(g: GameState, card: CardInstance, printed: number): number {
+  let best = printed;
+  for (const other of battlefield(g)) {
+    for (const s of staticsOf(g, other)) {
+      if (s.kind === "grantCrew" && matchesFilter(g, card, s.filter, other)) best = Math.min(best, s.crew);
+    }
+  }
+  return best;
+}
+
+
+/** Tezzeret : de combien baisse le mana de la capacité de ce permanent (la première de son type que son contrôleur active ce tour). */
+export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine: string): number {
+  const player = g.players[playerId];
+  if (!player) return 0;
+  const done = player.activatedTypes?.turn === g.turn.number ? player.activatedTypes.types : [];
+  let total = 0;
+  for (const id of player.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "abilityCostReduction") continue;
+      if (!new RegExp(`\\b${s.type}\\b`, "i").test(typeLine) || done.includes(s.type)) continue;
+      total += s.amount;
+    }
+  }
+  return total;
+}
+
+
+/** Ce qu'une créature ajoute à sa force quand elle pilote (jeton Pilote : « as though its power were 2 greater »). */
+export function crewPower(g: GameState, card: CardInstance, power: number): number {
+  const bonus = staticsOf(g, card).reduce((n, s) => (s.kind === "crewBonus" ? n + s.amount : n), 0);
+  return Math.max(0, power) + bonus;
+}
+
+
+/** Mots-clés que les permanents du joueur lui donnent (Shalai : défense talismanique). */
+export function playerKeywords(g: GameState, playerId: PlayerId): string[] {
+  const out: string[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "anthem" && s.player) out.push(...s.player);
+  }
+  return out;
+}
+
+
+/** Un permanent de ce joueur a-t-il cet effet ? */
+export function controls(g: GameState, playerId: PlayerId, kind: StaticAbility["kind"]): boolean {
+  return g.players[playerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, kind).length > 0);
+}
+
+
+/** Un sort sur la pile ne peut pas être contré : son propre texte, un permanent de son contrôleur (Benevolent Geist) ou un effet du tour (Veil of Summer). */
+export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
+  const data = g.cardData[spell.cardId];
+  // Seulement « This spell can't be countered » (Toski, Carnage Tyrant), pas un permanent qui protège d'autres sorts (Rhythm of the Wild).
+  const name = data?.faces?.[spell.faceIndex]?.name ?? data?.name ?? "";
+  if (/(?:^|\. )(?:this spell|~) can't be countered/im.test(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name))) return true;
+  const owner = g.players[spell.controllerId];
+  if (owner?.uncounterableTurn === g.turn.number) return true;
+  const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
+  for (const id of owner?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature)) continue;
+      if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+
+/**
+ * La règle des légendes s'applique-t-elle à ce permanent ? Non si son
+ * contrôleur a Sakashima (tous ses permanents) ou Cadric (ses jetons).
+ */
+export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
+  for (const id of g.players[card.controllerId]!.zones.battlefield) {
+    for (const s of staticsOf(g, g.cards[id]!)) {
+      if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
+    }
+  }
+  return true;
+}
+
+
+/** « You may have ~ enter as a copy of… » de la carte (Clone, Sakashima), ou rien. */
+export function enterAsCopyOf(data: CardData | undefined, faceIndex = 0): Extract<StaticAbility, { kind: "enterAsCopy" }> | undefined {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "enterAsCopy");
+  return s && s.kind === "enterAsCopy" ? s : undefined;
+}
+
+
+/** Le joueur n'a pas de taille maximale de main. */
+export function hasNoMaxHandSize(g: GameState, playerId: PlayerId): boolean {
+  const p = g.players[playerId]!;
+  return !!p.noMaxHandSizeGame || !!p.untilNextTurn?.noMaxHandSize || controls(g, playerId, "noMaxHandSize") || g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "noMaxHandSizeAll"));
+}
+
+
+/**
+ * Taille maximale de main du joueur (402.2) : sept, ou la valeur fixée par un effet (« Your maximum hand size is two », le plus petit si plusieurs :
+ * approximation, la règle prend le plus récent), puis les augmentations et réductions. Jamais négative.
+ */
+export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
+  // 613.11 : effets qui modifient une règle du jeu, appliqués dans l'ordre des horodatages (613.7) : une taille fixée
+  // remplace ce qui précède, une augmentation ou une diminution s'ajoute à la valeur du moment.
+  const effects: { timestamp: number; set?: number; delta?: number }[] = [];
+  for (const controllerId of g.turnOrder) {
+    if (g.players[controllerId]!.hasConceded) continue;
+    for (const id of g.players[controllerId]!.zones.battlefield) {
+      const card = g.cards[id]!;
+      for (const s of staticsOf(g, card)) {
+        if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : controllerId === playerId)) continue;
+        effects.push({ timestamp: card.timestamp ?? 0, ...(s.set !== undefined ? { set: s.set } : {}), ...(s.delta !== undefined ? { delta: s.delta } : {}) });
+      }
+    }
+  }
+  let size = MAX_HAND_SIZE;
+  for (const e of effects.sort((a, b) => a.timestamp - b.timestamp)) {
+    if (e.set !== undefined) size = e.set;
+    if (e.delta !== undefined) size += e.delta;
+  }
+  return Math.max(0, size);
+}
+
+
+/** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
+/** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}), ...(s.kickedWith ? { kickedWith: s.kickedWith } : {}), ...(s.keywords ? { keywords: s.keywords } : {}), ...(s.abilities ? { abilities: s.abilities } : {}), ...(s.each ? { each: s.each } : {}) }] : []));
+}
+
+
+/** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
+export interface MorphCost {
+  /** Texte du coût, tel qu'imprimé (« {4}{G} », « Pay 5 life »). */
+  cost: string;
+  /** Mégamorphe : un marqueur +1/+1 en plus (702.37b). */
+  mega: boolean;
+  /** Déguisement (702.168) : comme le morph, et la créature face cachée a la garde {2}. */
+  disguise?: boolean;
+  mana: string;
+  life: number;
+  /** « Discard a card » : une carte de la main à défausser. */
+  discard: boolean;
+  /** « Reveal a green card in your hand » : la couleur de la carte à révéler (W, U, B, R, G). */
+  reveal?: string;
+}
+
+
+/** « Morph {3}{U} », « Megamorph {4}{G} », « Morph—Pay 5 life », « Disguise {1}{U} » : le coût, ou `null` si non lu. */
+export function morphInfo(data: CardData | undefined, faceIndex = 0): MorphCost | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^(Mega)?(morph|disguise)\s*(?:[—–-]\s*)?(.+?)\s*(?:\(|$)/im.exec(text);
+  if (!m) return null;
+  const out: MorphCost = { cost: m[3]!, mega: !!m[1], mana: "", life: 0, discard: false, ...(/^disguise$/i.test(m[2]!) ? { disguise: true } : {}) };
+  if (out.mega && out.disguise) return null;
+  const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  for (const part of m[3]!.split(/,\s*/)) {
+    const p = part.trim();
+    let x: RegExpExecArray | null;
+    if (/^(?:\{[^}]+\})+$/.test(p)) out.mana += p;
+    else if ((x = /^pay (\d+) life$/i.exec(p))) out.life += parseInt(x[1]!, 10);
+    else if (/^discard (?:a|one) card$/i.test(p) && !out.discard) out.discard = true;
+    else if ((x = /^reveal an? (white|blue|black|red|green) card in your hand$/i.exec(p)) && !out.reveal) out.reveal = colors[x[1]!.toLowerCase()];
+    else return null;
+  }
+  // Un seul choix de carte de la main par coût.
+  if (out.discard && out.reveal) return null;
+  return out;
+}
+
+
+/**
+ * Le coût pour retourner face visible une créature face cachée : son coût de morph ou de déguisement, sinon, manifestée ou masquée
+ * (701.40a, 701.58a), le coût de mana d'une carte de créature.
+ */
+export function faceUpCost(data: CardData | undefined, card: { faceIndex?: number; manifested?: "manifest" | "cloak" }): MorphCost | null {
+  const morph = morphInfo(data, card.faceIndex ?? 0);
+  if (morph) return morph;
+  if (!card.manifested || !/\bCreature\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return null;
+  const mana = data?.faces?.[0]?.manaCost ?? data?.manaCost ?? "";
+  return { cost: mana || "{0}", mega: false, mana, life: 0, discard: false };
+}
+
+
+/** « Suspend 2—{G} » : le nombre de marqueurs de temps et le coût de suspension, ou `null`. */
+export function suspendInfo(data: CardData | undefined, faceIndex = 0): { count: number; cost: string } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Suspend (\d+)\s*[—–-]\s*((?:\{[^}]+\})+)/m.exec(text);
+  return m ? { count: parseInt(m[1]!, 10), cost: m[2]! } : null;
+}
+
+
+/** La carte a la suspension : imprimée, ou gagnée par un effet (« If it doesn't have suspend, it gains suspend », The Tenth Doctor). */
+export function hasSuspend(g: GameState, card: CardInstance): boolean {
+  return !!card.gainsSuspend || !!suspendInfo(g.cardData[card.cardId], card.faceIndex);
+}
+
+
+/** 702.62b : une carte « suspendue » est en exil, a la suspension et au moins un marqueur de temps. */
+export function isSuspended(g: GameState, card: CardInstance): boolean {
+  return card.zone === "exile" && hasSuspend(g, card) && (card.counters["time"] ?? 0) > 0;
+}
+
+
+/** Le coût de kicker en mana (« Kicker {3} »), ou `null`. Voir `kickerInfo` pour le multikicker et les coûts autres que du mana. */
+export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
+}
+
+
+/**
+ * Le kicker d'une carte (702.33) : un coût en mana (« Kicker {2} »), répétable (« Multikicker {B} », 702.33c), ou un coût
+ * autre que du mana (« Kicker—Sacrifice a creature », « Kicker—Tap an untapped Vampire you control »).
+ */
+export interface KickerInfo {
+  /** Coût en mana à payer chaque fois. */
+  mana?: string;
+  /** Multikicker : le coût peut être payé autant de fois que le joueur le veut. */
+  multi?: boolean;
+  /** « Kicker—Sacrifice a creature » : le filtre (texte) du permanent à sacrifier. */
+  sacrifice?: string;
+  /** « Kicker—Tap an untapped Vampire you control » : le filtre (texte) du permanent à engager. */
+  tap?: string;
+  /** Rachat (702.27a) : coût supplémentaire facultatif ; payé, le sort revient dans la main de son propriétaire en se résolvant. */
+  buyback?: boolean;
+  /** Réplique (702.56a) : payée autant de fois que voulu ; une copie du sort par paiement. */
+  replicate?: boolean;
+  /** Plusieurs kickers distincts (702.33b, « Kicker {1}{U} and/or {B} ») : chaque coût se paie au plus une fois, l'un, l'autre ou les deux. */
+  options?: string[];
+  /** Escouade (702.157a) : coût supplémentaire payé autant de fois que voulu ; en arrivant, un jeton copie par paiement. */
+  squad?: boolean;
+  /** Thrill-Kill Disciple (« Squad—{1}, Discard a card. ») : cartes de la main défaussées par paiement. */
+  discard?: number;
+  /** Ruthless Radrat (« Squad—Exile four cards from your graveyard. ») : cartes de son cimetière exilées par paiement. */
+  exileGraveyard?: number;
+}
+
+
+/**
+ * Mots-clés qu'un permanent de `playerId` donne au sort qu'il lance (Ashad : « The first nonlegendary artifact spell you cast each turn
+ * has casualty 2 » ; Rassilon : « Each noncreature spell you cast from exile has conspire ») : « Casualty 2 », « Conspire ».
+ * `earlier` : les sorts déjà lancés ce tour par ce joueur (avant celui-ci).
+ */
+export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[]): string[] {
+  const out: string[] = [];
+  const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
+    const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
+    return (st.types.length === 0 || st.types.some(has)) && !st.notTypes.some(has) && !(st.nonlegendary && /\bLegendary\b/.test(t)) && (!st.historic || /\b(?:Artifact|Legendary|Saga)\b/.test(t)) && (!st.subtype || new RegExp(`—.*\\b${st.subtype}\\b`).test(t));
+  };
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "grantSpellKeyword" || !fits(st, typeLine)) continue;
+      if (st.fromExile && fromZone !== "exile") continue;
+      if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
+      if (!out.includes(st.keyword)) out.push(st.keyword);
+    }
+  }
+  return out;
+}
+
+
+/** Lecture anticipée (702.155) : imprimée sur la Saga, ou donnée par Barbara Wright (« Sagas you control have read ahead »). */
+export function hasReadAhead(g: GameState, playerId: PlayerId, oracleText: string): boolean {
+  if (/\bRead ahead\b/i.test(oracleText)) return true;
+  return (g.players[playerId]?.zones.battlefield ?? []).some((id) => staticsOf(g, g.cards[id]!).some((st) => st.kind === "sagasReadAhead"));
+}
+
+
+/** Jo Grant : capacités données à une carte de la main de son propriétaire par ses permanents (« Each historic card in your hand has cycling {2}{W} »). */
+export function handGrantedAbilities(g: GameState, card: CardInstance): string[] {
+  if (card.zone !== "hand") return [];
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  const out: string[] = [];
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "handGrant") continue;
+      if (st.historic && !/\b(?:Artifact|Legendary|Saga)\b/.test(typeLine)) continue;
+      if (st.types && !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (!out.includes(st.text)) out.push(st.text);
+    }
+  }
+  return out;
+}
+
+
+/** « You may exert this creature as it attacks » (701.43d) : la créature peut être épuisée en attaquant (choix à la déclaration). */
+export function mayExert(data: CardData | undefined, faceIndex = 0): boolean {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^You may exert [^.]+? as (?:it|he|she) attacks\b/m.test(text);
+}
+
+
+/** Enrôlement (702.154a) : « Enlist » imprimé sur la créature. */
+export function hasEnlist(data: CardData | undefined, faceIndex = 0): boolean {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Enlist\b/m.test(text);
+}
+
+
+/** Victime (casualty N, 702.153a) : la force minimale de la créature à sacrifier, ou `null`. */
+export function casualtyPower(data: CardData | undefined, faceIndex = 0): number | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Casualty (\d+|X)\b/m.exec(text);
+  return m ? (m[1] === "X" ? 0 : parseInt(m[1]!, 10)) : null;
+}
+
+
+/** « flying », « first strike », « trample », « "Pay 3 life: Regenerate this creature." » : ce qu'un permanent a en arrivant (Volvers), ou `null`. */
+export function enteringWith(text: string): { keywords?: string[]; abilities?: string[] } | null {
+  const quoted = /^"(.+)"$/.exec(text.trim());
+  if (quoted) return { abilities: [quoted[1]!.replace(/~/g, "this creature")] };
+  const kw = text.trim().toLowerCase();
+  return /^(?:flying|first strike|trample|haste|vigilance|lifelink|deathtouch|reach|menace)$/.test(kw) ? { keywords: [kw] } : null;
+}

@@ -1,0 +1,271 @@
+import { characteristics, characteristicsBeforePT, parseTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
+import { areTeammates } from "./modes.js";
+import { creatureStats } from "./combat.js";
+import type { CardInstance, GameState, PlayerId } from "./types.js";
+import { type CountSpec, type PermFilter } from "./statics-types.js";
+import { hasCreatureType, isCreatureSubtype } from "./statics-couts.js";
+import { battlefield, devotionBonus } from "./statics-acces.js";
+import { isSuspended } from "./statics-mots-cles.js";
+import { colorsAmongPermanents, partySize } from "./statics-divers.js";
+import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
+
+/** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
+export function cardTypeLine(g: GameState, card: CardInstance): string {
+  const data = g.cardData[card.cardId];
+  const printed = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  if (card.zone !== "battlefield" || card.faceDown) return printed;
+  // Les types : couches 1 à 4 ; la couche 7 ne les change pas (613.4).
+  const st = characteristicsBeforePT(g, card);
+  const now = stateTypeLine(st);
+  const base = parseTypeLine(printed);
+  return sameStrings(base.types, st.types) && sameStrings(base.subtypes, st.subtypes) && sameStrings(base.supertypes, st.supertypes) ? printed : now;
+}
+
+
+export function sameStrings(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+
+/** Les caractéristiques d'un permanent ou d'une carte : celles des couches sur le champ de bataille, imprimées ailleurs. */
+export function stateOf(g: GameState, card: CardInstance): CardState {
+  return card.zone === "battlefield" ? characteristics(g, card) : printedState(g, card);
+}
+
+
+/** Permanent modifié (700.9) : un marqueur, un Équipement attaché, ou une Aura attachée que son contrôleur contrôle. */
+export function isModified(g: GameState, card: CardInstance): boolean {
+  if (Object.values(card.counters).some((n) => n > 0)) return true;
+  return Object.values(g.cards).some((c) => {
+    if (c.zone !== "battlefield" || c.attachedTo !== card.instanceId) return false;
+    const tl = g.cardData[c.cardId]?.typeLine ?? "";
+    return /\bEquipment\b/.test(tl) || (/\bAura\b/.test(tl) && c.controllerId === card.controllerId);
+  });
+}
+
+
+/** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
+export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
+  // Les tests qui ne regardent pas les caractéristiques d'abord : calculer les couches d'un permanent écarté d'avance
+  // (« you control » face à un permanent adverse) coûte cher quand un effet compte des permanents (Jodah).
+  if (filter.others && card.instanceId === source.instanceId) return false;
+  if (filter.self && card.instanceId !== source.instanceId) return false;
+  if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
+  if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
+  // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
+  const st = filter.stat || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
+  return matchesFilterState(g, card, st, filter, source);
+}
+
+
+export const wordRes = new Map<string, RegExp>();
+
+/** `\\bmot\\b`, insensible à la casse, compilé une seule fois (appelé pour chaque permanent compté). */
+export function wordRe(t: string): RegExp {
+  let re = wordRes.get(t);
+  if (!re) wordRes.set(t, (re = new RegExp(`\\b${t}\\b`, "i")));
+  return re;
+}
+
+
+/**
+ * La même règle sur des caractéristiques déjà calculées (`st`) : le moteur de couches l'appelle en cours de route,
+ * avec l'état du permanent à ce stade des couches (613.5).
+ */
+export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
+  if (filter.others && card.instanceId === source.instanceId) return false;
+  if (filter.self) return card.instanceId === source.instanceId;
+  if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
+  if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
+  const typeLine = stateTypeLine(st);
+  const has = (t: string) => wordRe(t).test(typeLine);
+  if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
+  if (filter.notTypes?.some(has)) return false;
+  if (filter.nonbasic && st.supertypes.includes("Basic")) return false;
+  if (filter.basic && !st.supertypes.includes("Basic")) return false;
+  if (filter.notSubtype && stateHasCreatureType(st, filter.notSubtype)) return false;
+  if (filter.legendary && !has("legendary")) return false;
+  if (filter.nonlegendary && has("legendary")) return false;
+  if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
+  if (filter.token && !card.isToken) return false;
+  if (filter.nontoken && card.isToken) return false;
+  if (filter.commander && !card.isCommander) return false;
+  if (filter.owned && card.ownerId !== source.controllerId) return false;
+  if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
+  if (filter.tapped && !card.tapped) return false;
+  if (filter.untapped && card.tapped) return false;
+  // Butch DeLoria : « Rogue and/or Snake » : l'un ou l'autre sous-type.
+  if (filter.subtype && !stateHasCreatureType(st, filter.subtype) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
+  if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
+  if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
+  if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
+  if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
+  if (filter.modified && !isModified(g, card)) return false;
+  if (filter.multicolored && st.colors.length < 2) return false;
+  if (filter.colorless && st.colors.length > 0) return false;
+  if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
+  if (filter.stat) {
+    const v = st[filter.stat.stat];
+    if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
+  }
+  if (filter.withKeyword) {
+    const has = filter.withKeyword.keywords.some((k) => stateHasKeyword(g, card, st, k));
+    if (has === !!filter.withKeyword.without) return false;
+  }
+  return true;
+}
+
+
+/**
+ * Ces caractéristiques ont-elles ce mot-clé (en minuscules) ? Les mots-clés gagnés (couche 6) et les imprimés : sans passer par
+ * `grantedTo`, que la lecture d'un filtre ne doit pas rappeler (boucle) ; l'ordre des couches n'est donc pas celui de 613.8 pour
+ * un mot-clé donné par un autre seigneur (approximation connue).
+ */
+export function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
+  if (st.keywords.includes(keyword)) return true;
+  if (st.noPrinted || st.lost?.includes(keyword) || card.faceDown) return false;
+  const data = g.cardData[card.cardId];
+  const text = (data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "").split("\n");
+  return text.some((line) => {
+    const clean = line.replace(/\([^)]*\)/g, "").trim();
+    return !clean.includes(".") && clean.split(/[,;]\s*/).some((part) => part.toLowerCase() === keyword);
+  });
+}
+
+
+/** Ces caractéristiques comptent-elles ce type de créature (Changelin compris) ? */
+export function stateHasCreatureType(st: CardState, subtype: string): boolean {
+  if (st.subtypes.some((t) => t.toLowerCase() === subtype.toLowerCase())) return true;
+  const changeling = (st.changeling && !st.noPrinted) || st.keywords.includes("changeling");
+  return changeling && isCreatureSubtype(subtype) && st.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal");
+}
+
+
+/** Les permanents qui correspondent au filtre, vus depuis la source. */
+export function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstance): CardInstance[] {
+  return battlefield(g).filter((c) => matchesFilter(g, c, filter, source));
+}
+
+
+/** Le décompte atteint-il `min` ? Les permanents sont parcourus dans le même ordre que `countValue`, jusqu'à `min`. */
+export function countAtLeast(g: GameState, spec: CountSpec, source: CardInstance, min: number): boolean {
+  if (spec.kind !== "permanents" || !g.players[source.controllerId]) return countValue(g, spec, source) >= min;
+  if (min <= 0) return true;
+  let n = 0;
+  for (const c of battlefield(g)) if (matchesFilter(g, c, spec.filter, source) && ++n >= min) return true;
+  return false;
+}
+
+
+/** La valeur d'un nombre lu dans le texte (« for each … ») pour ce permanent. */
+export function countValue(g: GameState, spec: CountSpec, source: CardInstance): number {
+  const me = g.players[source.controllerId];
+  if (!me) return 0;
+  switch (spec.kind) {
+    case "hand":
+      return me.zones.hand.length;
+    case "graveyard": {
+      const players = spec.whose === "you" ? [me] : g.turnOrder.map((id) => g.players[id]!);
+      return players
+        .flatMap((p) => p.zones.graveyard)
+        .filter((id) => {
+          const tl = g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+          const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(tl);
+          return (spec.anyOf ? spec.types.some(has) : spec.types.every(has)) && !(spec.notTypes ?? []).some(has);
+        })
+        .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype)).length;
+    }
+    case "exiledWith":
+      return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
+    case "selfCounters":
+      return source.counters[spec.counter] ?? 0;
+    case "suspended":
+      return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
+    case "countersAmong":
+      return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (c.counters[spec.counter] ?? 0), 0);
+    case "sum":
+      return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
+    case "permanents":
+      return permanentsMatching(g, spec.filter, source).length;
+    case "colors":
+      return colorsAmongPermanents(g, source.controllerId, spec.filter, source).length;
+    case "power": {
+      const powers = permanentsMatching(g, spec.filter, source).map((c) => (spec.toughness ? creatureStats(g, c).toughness : creatureStats(g, c).power));
+      return spec.total ? powers.reduce((a, b) => a + Math.max(0, b), 0) : Math.max(0, ...powers);
+    }
+    case "greatestManaValue": {
+      // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
+      const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
+      const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
+      const fromGraveyard = me.zones.graveyard
+        .map((id) => g.cards[id]!)
+        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .map(mv);
+      return Math.max(0, ...fromBattlefield, ...fromGraveyard);
+    }
+    case "graveyardManaValues":
+      return new Set(me.zones.graveyard.map((id) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0)).size;
+    case "domain": {
+      const basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+      return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
+    }
+    case "opponents":
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
+    case "party":
+      return partySize(g, source.controllerId);
+    case "playersLost":
+      return g.turnOrder.filter((id) => g.players[id]!.hasConceded).length;
+    case "playerCounters": {
+      const players = spec.whose === "you" ? [me] : g.turnOrder.filter((id) => id !== me.id && !areTeammates(g, id, me.id)).map((id) => g.players[id]!);
+      return players.reduce((n, p) => n + (spec.counter === "poison" ? p.poison : (p.counters?.[spec.counter] ?? 0)), 0);
+    }
+    case "lifeGainedThisTurn":
+      return me.lifeGainedThisTurn?.turn === g.turn.number ? me.lifeGainedThisTurn.amount : 0;
+    case "energySpentThisTurn":
+      return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
+    case "lifeTotal":
+      return me.life;
+    case "devotion":
+      // 700.5 : chaque symbole de mana qui contient l'une des couleurs compte une fois (hybrides compris).
+      return battlefield(g)
+        .filter((c) => c.controllerId === me.id && !c.faceDown)
+        .reduce((n, c) => {
+          const data = g.cardData[c.cardId];
+          const cost = data?.faces?.[c.faceIndex]?.manaCost || data?.manaCost || "";
+          return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").some((s) => spec.colors.includes(s))).length;
+        }, devotionBonus(g, me.id));
+    case "namedLands":
+      return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name)).size;
+    case "drawnThisTurn":
+      return me.drawsThisTurn?.turn === g.turn.number ? me.drawsThisTurn.count : 0;
+    case "attached": {
+      const host = source.attachedTo && g.cards[source.attachedTo]?.zone === "battlefield" ? source.attachedTo : source.instanceId;
+      return battlefield(g).filter((c) => c.attachedTo === host && spec.subtypes.some((s) => stateOf(g, c).subtypes.includes(s))).length;
+    }
+    case "opponentsHurt":
+      return g.turnOrder
+        .filter((id) => id !== me.id && !areTeammates(g, id, me.id))
+        .map((id) => g.players[id]!)
+        .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.damagedTurn === g.turn.number)).length;
+    case "diedThisTurn":
+    {
+      const died = (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
+        (d) =>
+          (!spec.whose || (spec.whose === "you" ? d.controllerId === me.id : d.controllerId !== me.id && !areTeammates(g, d.controllerId, me.id))) &&
+          (!spec.subtype || d.subtypes.includes(spec.subtype)),
+      );
+      return spec.totalPower ? died.reduce((n, d) => n + Math.max(0, d.power ?? 0), 0) : died.length;
+    }
+    case "graveyardTypes": {
+      const types = new Set<string>();
+      for (const id of spec.all ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard) : me.zones.graveyard) {
+        const tl = g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
+        for (const t of CARD_TYPES) if (new RegExp(`\\b${t}\\b`).test(tl)) types.add(t);
+      }
+      return types.size;
+    }
+    case "manaValue":
+      // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
+      return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);
+  }
+}
