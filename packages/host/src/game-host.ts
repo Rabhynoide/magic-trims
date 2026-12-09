@@ -28,6 +28,7 @@ import {
   type AppVersion,
   randomSeed,
   type CardData,
+  type CardVerifier,
   type ClientMessage,
   type GameActionRecord,
   type GameLogFile,
@@ -133,6 +134,11 @@ export interface GameHostOptions {
    * réfléchit sur ce thread (tests, serveur en ligne de commande), une seule décision à la fois.
    */
   botThinker?: BotThinker;
+  /**
+   * Vérifie que les cartes envoyées par un autre joueur ont bien le texte de Scryfall. Absent : pas de
+   * vérification (tests, serveur en ligne de commande). Jamais appliqué au deck de l'hôte ni à ses bots.
+   */
+  cardVerifier?: CardVerifier;
 }
 
 /** Réflexion d'un bot ailleurs que sur le fil principal (voir `GameHostOptions.botThinker`). */
@@ -157,6 +163,8 @@ export class GameHost {
   private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null }>();
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
+  /** Numéro de la dernière vérification de deck lancée, par joueur. */
+  private readonly deckTickets = new Map<PlayerId, number>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   /** Un bot réfléchit dans un thread (`botThinker`) : pas d'autre réflexion lancée en même temps. */
   private botThinking = false;
@@ -327,6 +335,28 @@ export class GameHost {
       throw new HostError("Pioche de machinations invalide.");
     }
     assertPlayable(deck);
+    const verifier = this.options.cardVerifier;
+    if (!verifier || player.isHost) return this.storeDeck(player, deck, schemes);
+    // Les cartes d'un autre joueur sont comparées à Scryfall avant d'être acceptées ; une seule
+    // vérification compte par joueur (un deck plus récent annule celui en cours de vérification).
+    const ticket = (this.deckTickets.get(player.id) ?? 0) + 1;
+    this.deckTickets.set(player.id, ticket);
+    const cards = [...deck.commanders, ...deck.cards.map((e) => e.card), ...(schemes ?? [])];
+    void verifier(cards)
+      .then((problem) => problem, () => "Impossible de vérifier les cartes du deck.")
+      .then((problem) => {
+        if (this.deckTickets.get(player.id) !== ticket || !this.players.includes(player)) return;
+        try {
+          if (problem) throw new HostError(problem);
+          this.assertLobby();
+          this.storeDeck(player, deck, schemes);
+        } catch (err) {
+          this.sendTo(player, { type: "error", message: err instanceof HostError ? err.message : "Deck refusé." });
+        }
+      });
+  }
+
+  private storeDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
     player.deck = deck;
     player.schemes = schemes ?? [];
     this.broadcastLobby();

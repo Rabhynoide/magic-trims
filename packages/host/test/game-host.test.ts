@@ -552,3 +552,41 @@ describe("historique des parties", () => {
     expect(reports[0]!.log.seed).toBe(5);
   });
 });
+
+describe("vérification des cartes des autres joueurs", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  function verified(verifier: (cards: unknown[]) => Promise<string | null>) {
+    const host = new GameHost({ hostKey: "secret", seed: 3, cardVerifier: verifier as never });
+    const alice = new Conn(host, "a");
+    const bruno = new Conn(host, "b");
+    alice.hello("Alice", { hostKey: "secret" });
+    bruno.hello("Bruno");
+    return { alice, bruno };
+  }
+
+  it("refuse le deck d'un joueur dont une carte est refusée, avec le message", async () => {
+    const { bruno } = verified(async () => "Le texte de X ne correspond pas à Scryfall.");
+    bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    await settle();
+    expect(bruno.last("error").message).toMatch(/Scryfall/);
+    expect(bruno.last("lobby").lobby.players.find((p) => p.name === "Bruno")?.deck).toBeNull();
+  });
+
+  it("accepte le deck vérifié", async () => {
+    const { bruno } = verified(async () => null);
+    bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    await settle();
+    expect(bruno.last("lobby").lobby.players.find((p) => p.name === "Bruno")?.deck).not.toBeNull();
+  });
+
+  it("ne vérifie ni le deck de l'hôte ni ses bots (jeu hors ligne et solo)", async () => {
+    let calls = 0;
+    const { alice } = verified(async () => (calls++, "refusé"));
+    alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    await settle();
+    expect(calls).toBe(0);
+    expect(alice.last("lobby").lobby.players.filter((p) => p.name !== "Bruno").every((p) => p.deck !== null)).toBe(true);
+  });
+});
