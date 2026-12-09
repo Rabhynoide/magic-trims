@@ -3,6 +3,7 @@ import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
+import { chooseBotAction } from "../src/bot.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -119,5 +120,38 @@ describe("Actions d'état simultanées (704.3)", () => {
     g = act(g, "p2", { type: "keepLegend", cardId: b2 });
     expect(g.legendChoices).toBeUndefined();
     expect([a1, a2, b1, b2].map((id) => g.cards[id]!.zone)).toEqual(["battlefield", "graveyard", "graveyard", "battlefield"]);
+  });
+
+  it("choix de nom/type et règle des légendes en même temps pour le même joueur : le bot répond et le moteur accepte les deux ordres (#502)", () => {
+    const hero = fakeCard("Hero", { typeLine: "Legendary Creature — Human", power: "1", toughness: "1" });
+    const setup = (): [GameState, string, string] => {
+      let g = newTestGame(2);
+      let first: string, second: string;
+      [g, first] = put(g, "p1", hero, 0);
+      [g, second] = put(g, "p1", hero, 0);
+      g = structuredClone(g);
+      g.nameTypeChoice = { cardId: first, playerId: "p1" };
+      return [g, first, second];
+    };
+    expect(setup()[0].legendChoices).toHaveLength(1);
+    // Ordre 1 : le type d'abord, puis la légende.
+    let [g, first, second] = setup();
+    g = act(g, "p1", { type: "chooseNameType", cardId: first, name: "Grizzly Bears", creatureType: "Elf" });
+    g = act(g, "p1", { type: "keepLegend", cardId: second });
+    expect(g.legendChoices).toBeUndefined();
+    // Ordre 2 : la légende d'abord, puis le type.
+    [g, first, second] = setup();
+    g = act(g, "p1", { type: "keepLegend", cardId: second });
+    g = act(g, "p1", { type: "chooseNameType", cardId: first, name: "Grizzly Bears", creatureType: "Elf" });
+    expect(g.nameTypeChoice).toBeUndefined();
+    // Le bot répond à l'un puis à l'autre sans blocage.
+    [g] = setup();
+    for (let i = 0; i < 2; i++) {
+      const action = chooseBotAction(g, "p1");
+      expect(action).not.toBeNull();
+      g = act(g, "p1", action!);
+    }
+    expect(g.nameTypeChoice).toBeUndefined();
+    expect(g.legendChoices).toBeUndefined();
   });
 });
