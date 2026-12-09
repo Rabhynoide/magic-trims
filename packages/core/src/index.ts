@@ -38,6 +38,7 @@ export * from "./deck/archidekt.js";
 export * from "./deck/scryfall.js";
 export * from "./deck/resolve.js";
 export * from "./deck/validate.js";
+export * from "./deck/verify.js";
 export * from "./deck/support.js";
 export * from "./deck/prompt.js";
 export * from "./deck/issue.js";

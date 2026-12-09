@@ -1,10 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { DEFAULT_PORT, encodeJoinCode, type AppVersion } from "@magic-trims/core";
+import { DEFAULT_PORT, encodeJoinCode, type AppVersion, type CardVerifier } from "@magic-trims/core";
 import { WebSocketServer, type WebSocket } from "ws";
 import { GameHost, type BotThinker, type GameReport, type HostSnapshot } from "./game-host.js";
 import { describeAddress, lanAddresses } from "./network.js";
 import { debouncedSaver } from "./persistence.js";
+import { RateLimiter } from "./rate-limit.js";
 import { openPort, type PortMapping } from "./upnp.js";
 
 export interface HostServerOptions {
@@ -24,6 +25,8 @@ export interface HostServerOptions {
   onGameOver?: (report: GameReport) => void;
   /** Appelé à la fin (ou à l'interruption) d'une partie contre des bots : journal complet, à garder en local. */
   onBotGame?: (report: GameReport) => void;
+  /** Vérifie le texte des cartes des decks des autres joueurs (l'appli : cache Scryfall de l'hôte). */
+  cardVerifier?: CardVerifier;
   /** Réflexion des bots hors du fil principal (l'appli : threads). */
   botThinker?: BotThinker;
 }
@@ -64,6 +67,7 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     ...(options.onGameOver ? { onGameOver: options.onGameOver } : {}),
     ...(options.onBotGame ? { onBotGame: options.onBotGame } : {}),
     ...(options.botThinker ? { botThinker: options.botThinker } : {}),
+    ...(options.cardVerifier ? { cardVerifier: options.cardVerifier } : {}),
     ...(saver ? { onChange: (s: HostSnapshot) => saver.save(s) } : {}),
   };
   const host = options.restore ? GameHost.restore(options.restore, hostOptions) : new GameHost(hostOptions);
@@ -84,8 +88,12 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
       if (msg.type === "error" && msg.fatal) socket.close(4000, "fatal");
     });
     socket.on("pong", () => alive.set(socket, true));
+    const limiter = new RateLimiter();
     socket.on("message", (data, isBinary) => {
       if (isBinary) return;
+      const verdict = limiter.take();
+      if (verdict === "kick") return socket.close(4008, "Trop de messages");
+      if (verdict === "drop") return;
       let parsed: unknown;
       try {
         parsed = JSON.parse(data.toString());
