@@ -138,7 +138,8 @@ export function Lobby() {
   const allDecks = lobby.players.every((p) => p.deck);
   const illegal = lobby.players.filter((p) => p.deck && !p.deck.legal);
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
-  const canStart = s.isHost && playerCountOk && allDecks && !blockedByLegality;
+  const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
+  const canStart = s.isHost && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = config.mode === "archenemy" && (config.archenemyId ?? lobby.players[0]?.id) === s.playerId;
 
@@ -207,6 +208,14 @@ export function Lobby() {
                     </span>
                   )}
                   {p.id === s.playerId && <span className="badge badge-me">toi</span>}
+                  {!p.isHost && !p.isBot && (
+                    <span
+                      className={`badge ${p.ready ? "badge-ok" : "badge-warn"}`}
+                      data-testid={`ready-${p.id}`}
+                    >
+                      {p.ready ? "✓ prêt" : "pas prêt"}
+                    </span>
+                  )}
                   {!p.connected && <span className="badge badge-warn">déconnecté</span>}
                   {versionDiffers(p) && (
                     <span
@@ -459,7 +468,21 @@ export function Lobby() {
               Lancer la partie
             </button>
           ) : (
-            <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
+            <>
+              <button
+                className={me?.ready ? "" : "primary big"}
+                data-testid="ready-button"
+                disabled={!me?.deck}
+                title={me?.deck ? undefined : "Choisis d'abord ton deck."}
+                onClick={() => session.client?.setReady(!me?.ready)}
+              >
+                {me?.ready ? "Je ne suis plus prêt" : "Je suis prêt"}
+              </button>
+              <p className="hint">L'hôte lancera la partie quand tout le monde sera prêt.</p>
+            </>
+          )}
+          {s.isHost && allDecks && notReady.length > 0 && (
+            <p className="hint">En attente que {notReady.map((p) => p.name).join(", ")} se déclare(nt) prêt(s).</p>
           )}
           {s.isHost && !allDecks && <p className="hint">En attente des decks de tous les joueurs.</p>}
           {blockedByLegality && (
