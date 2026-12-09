@@ -63,4 +63,52 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
     const pile = act(g, "p1", testBotExtras(g, "p1").spells[0]!);
     expect(chooseTestAction(pile, "p1")).toEqual(chooseBotAction(pile, "p1"));
   });
+
+  // Prépare une main avec la carte donnée et assez de mana (terrains qui donnent {G}).
+  function avecCarte(card: CardData, terrains = 4): [GameState, string] {
+    let g = act(newTestGame(3), "p1", { type: "nextStep", to: "main1" });
+    let id: string;
+    [g, id] = inZone(g, "p1", card, "hand");
+    const forest = fakeCard("Forest", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" });
+    const mains = g.players.p1!.zones.hand.filter((c) => c !== id).slice(0, terrains);
+    for (const land of mains) {
+      g.cardData[g.cards[land]!.cardId] = { ...forest, id: g.cards[land]!.cardId };
+      g = act(g, "p1", { type: "moveCard", cardId: land, to: "battlefield", force: true });
+    }
+    return [g, id];
+  }
+
+  it("lance une Aura avec une cible légale (303.4a)", () => {
+    const aura = fakeCard("Pacifism", { typeLine: "Enchantment — Aura", manaCost: "{1}{G}", oracleText: "Enchant creature\nEnchanted creature can't attack or block." });
+    const [g, id] = avecCarte(aura);
+    // Une créature à enchanter.
+    const cible = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[cible]!.cardId] = { ...fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}{G}", oracleText: "" }), id: g.cards[cible]!.cardId };
+    const h = act(g, "p2", { type: "moveCard", cardId: cible, to: "battlefield", force: true });
+    const { spells } = testBotExtras(h, "p1");
+    expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && a.targets?.length === 1)).toBe(true);
+  });
+
+  it("lance un permanent à X avec un X petit et non nul", () => {
+    const hydre = fakeCard("Hydre", { typeLine: "Creature — Hydra", manaCost: "{X}{G}", oracleText: "Hydre enters with X +1/+1 counters on it." });
+    const [g, id] = avecCarte(hydre);
+    const { spells } = testBotExtras(g, "p1");
+    const xs = spells.filter((a) => a.type === "castSpell" && a.cardId === id).map((a) => (a as { x?: number }).x);
+    expect(xs.length).toBeGreaterThan(0);
+    expect(xs.every((x) => x !== undefined && x >= 1 && x <= 3)).toBe(true);
+  });
+
+  it("propose la face arrière d'une carte à deux faces", () => {
+    const base = fakeCard("Avant // Arrière", { typeLine: "Creature — Elf", manaCost: "{1}{G}", oracleText: "" });
+    const dfc: CardData = {
+      ...base,
+      faces: [
+        { name: "Avant", typeLine: "Creature — Elf", manaCost: "{1}{G}", oracleText: "" },
+        { name: "Arrière", typeLine: "Instant", manaCost: "{G}", oracleText: "You gain 2 life." },
+      ],
+    } as CardData;
+    const [g, id] = avecCarte(dfc);
+    const { spells } = testBotExtras(g, "p1");
+    expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && a.face === 1)).toBe(true);
+  });
 });
