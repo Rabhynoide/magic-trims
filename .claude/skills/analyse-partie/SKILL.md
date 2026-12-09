@@ -31,11 +31,15 @@ Avec `seed`, les decks et `actions`, la partie peut se rejouer : utile pour retr
 
 Ne pas « corriger » un choix du joueur en automatisme ; ne jamais passer la priorité ni révéler une main.
 
-## 3. Reproduire avant de corriger
+## 3. Vérifier l'état par un test minimal avant de conclure
 
-Pour chaque écart, un test dans `packages/core/test/` qui rejoue la situation minimale avec les cartes **exactes** (`real()` de `journal-partie.test.ts` lit `precon-oracle.json` ; sinon le champ `oracle` du journal). Le test échoue d'abord, puis passe.
+Le journal ne montre pas tout : `timeline[].players[].battlefield` ne donne que des **nombres** de cartes, `finalState` seulement l'état final, et une ligne du journal peut mentir (« perd 1 marqueur » écrit sans marqueur à retirer, partie du 2026-12-09). Dès qu'un constat dépend d'un état invisible (marqueurs, types, face cachée, mal d'invocation, contrôleur), le vérifier **avant** d'en parler au user : un test jetable dans `packages/core/test/` qui monte la situation (`put`, `inHand`, `resolveAll` d’`argentum-helpers.ts`, action `chooseReplacement` pour les choix ; `library()` de `zimone.test.ts` pour fixer le dessus de la bibliothèque) et affiche l'état (`console.log`, lancer avec `--silent=false`). Exemple : Arixmethes manifesté par Zimone portait `slumber: 5` face cachée, ce qui a donné la cause (`card.faceDown` posé trop tard dans `moveCardTo`). Supprimer le test jetable ensuite ; il devient le test de la correction (étape 4). Installer les dépendances d'abord si besoin (`npm ci --ignore-scripts`).
 
-## 4. Livrer
+## 4. Reproduire avant de corriger
+
+Pour chaque écart, un test dans `packages/core/test/` qui rejoue la situation minimale avec les cartes **exactes** (`real()` de `journal-partie.test.ts` lit `precon-oracle.json` ; sinon le champ `oracle` du journal). Le test échoue d'abord, puis passe (le vérifier en remisant les sources : `git stash push -- packages/core/src`).
+
+## 5. Livrer
 
 - Une seule PR pour la partie analysée (compétence **preparer-pr**) ; **moteur-mesure** si une lecture Oracle change.
 - Description : tableau « constat dans la partie → règle → correction → test », et ce qui est conforme (dire aussi ce qui a été vérifié sans écart).
