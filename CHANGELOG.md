@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
 
 ## Non publié
+- **Correctif : Anticausal Vestige (Vestige anticausal) ne met plus un éphémère ou un rituel sur le champ de bataille** : « permanent card » n’acceptait que le filtre de types vide, donc un éphémère de la main était proposé et arrivait comme permanent. Il n’est plus proposé, et une garde générale (règle 400.4a) laisse tout éphémère ou rituel dans sa zone s’il devait entrer sur le champ de bataille depuis une autre zone que la pile. Moteur 19.
 - **Correctif : Mindclaw Shaman (Shamane cérégriffe) lance bien un éphémère ou un rituel de la main adverse** : la main ciblée est révélée avant le choix (règle 608.2c), donc le joueur et le bot « moyen » voient les cartes parmi lesquelles choisir, et le bot « facile » lance enfin les sorts proposés pendant une résolution (cascade, suspension, Mindclaw…) au lieu d'y renoncer. Le sort est contrôlé par celui qui le lance et finit au cimetière de son propriétaire (PR 517).
 - **Correctif : la Druidesse de l'héritage (et les coûts « engager N permanents » sans {T}) peut s'engager elle-même** : le choix des permanents à engager dans l'interface ne la proposait pas, et le bot l'excluait à tort (règle 302.6). Test ajouté.
 - Bot : les cibles distinctes (« another target », Saheeli copiée par Repeated Reverberation) se choisissent parmi les objets pas encore pris ; plus de blocage de la partie (#513).
