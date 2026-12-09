@@ -357,6 +357,28 @@ export function moveCardTo(
       return card;
     }
   }
+  // Un permanent hors phase reste sur le champ de bataille (702.26d) ; s'il en part quand même (son propriétaire quitte la
+  // partie, 800.4a), il devient un objet neuf (400.7) : plus d'attachement, et ce qui lui était attaché s'en détache (#504).
+  // Ce qui était hors phase avec lui sans être à son propriétaire reviendra seul à la prochaine mise en phase (502.1).
+  if (from === "phasedOut" && to !== "battlefield" && to !== "phasedOut") {
+    delete card.attachedTo;
+    delete card.attachedPlayer;
+    delete card.phasedOutIndirectly;
+    delete card.phasedUntil;
+    card.tapped = false;
+    card.counters = {};
+    for (let other of Object.values(g.cards)) {
+      if (other.attachedTo !== card.instanceId) continue;
+      other = editCardOf(g, other);
+      delete other.attachedTo;
+      delete other.phasedOutIndirectly;
+    }
+    // Un jeton qui quitte le champ de bataille cesse d'exister (111.7).
+    if (card.isToken) {
+      delete g.cards[card.instanceId];
+      return card;
+    }
+  }
   // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
   const dies =
     from === "battlefield" && to === "graveyard" && !card.faceDown && isCreature(g, card)
