@@ -110,7 +110,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   for (let card of Object.values(g.cards)) {
     card = liveCard(g, card);
     if (g.cards[card.instanceId] !== card) continue;
-    if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
+    if ((card.zone !== "stack" && card.zone !== "battlefield" && card.zone !== "phasedOut") || !ids.has(card.controllerId)) continue;
     (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
     moveCardTo(g, card.instanceId, "exile", "top");
   }
