@@ -1,5 +1,5 @@
-import type { GameAction } from "../src/actions.js";
-import { applyAction } from "../src/reducer.js";
+import type { GameAction } from "./preparation.js";
+import { applyAction } from "./preparation.js";
 import { abilitiesOf } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, keepTriggerOrder } from "./helpers.js";

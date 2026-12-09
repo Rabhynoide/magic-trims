@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { splitPropositions, splitSentence } from "../src/effects-clauses.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 

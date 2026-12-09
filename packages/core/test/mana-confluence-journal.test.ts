@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { parseSpellEffects } from "../src/effects.js";
 import { fakeCard, newTestGame } from "./helpers.js";

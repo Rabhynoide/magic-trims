@@ -412,7 +412,7 @@ export class GameHost {
       if (this.config.archenemyId) options.archenemyId = this.config.archenemyId;
       // Seuls les decks gérés à 100 % sont jouables (vérifié à l'arrivée de chaque deck) :
       // plus aucune action manuelle en partie, pour tous les clients.
-      options.settings = { ...this.config.settings, autoOnly: true, autoTurnActions: true };
+      options.settings = { ...this.config.settings, autoTurnActions: true };
       if (this.planarDeck.length > 0 && this.config.settings?.planechase !== false) {
         options.planarDeck = this.planarDeck;
       }

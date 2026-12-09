@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { creatureStats } from "../src/combat.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { modifyDamage, parseStaticLine } from "../src/statics.js";
 import { parseActivatedLine } from "../src/activated.js";
 import { parsePermanentAbilities } from "../src/triggers.js";

@@ -1,8 +1,8 @@
 // Restrictions de combat, lot 2 (508.1c, 509.1b, 509.1c) : « can't block alone », « can't block creatures with power N or greater »,
 // « can't be blocked as long as … », devoirs et interdictions de groupe (Grand Melee, Moat), conditions « unless / if ».
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
-import type { GameAction } from "../src/actions.js";
+import { applyAction } from "./preparation.js";
+import type { GameAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { fakeCard, newTestGame } from "./helpers.js";

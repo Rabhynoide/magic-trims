@@ -5,8 +5,8 @@
  * Les textes Oracle sont exacts : l'interface lit les cartes comme en vrai.
  */
 import type { HostSnapshot } from "@magic-trims/host";
-import type { CardData, GameAction, GameState } from "@magic-trims/core";
-import { applyAction } from "@magic-trims/core";
+import type { CardData, GameState } from "@magic-trims/core";
+import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
 import { applySpellEffects } from "../../core/src/reducer.js";
 import { fakeCard, fakeDeck, newTestGame } from "../../core/test/helpers.js";

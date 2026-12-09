@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "../src/mana.js";
-import { applyAction, cardManaOptions } from "../src/reducer.js";
+import { cardManaOptions } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deck from "./jodah-oracle.json" with { type: "json" };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import precons from "../../app/src/renderer/src/data/precon-oracle.json" with { type: "json" };

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { allDecksFullySupported, applyAction, cardSupport } from "../src/index.js";
+import { allDecksFullySupported, cardSupport } from "../src/index.js";
+import { applyAction as applyActionCore } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
 describe("jeu manuel désactivé quand tous les decks sont à 100 % (autoOnly)", () => {
@@ -15,9 +17,8 @@ describe("jeu manuel désactivé quand tous les decks sont à 100 % (autoOnly)",
     expect(allDecksFullySupported([])).toBe(false);
   });
 
-  it("le moteur refuse les actions manuelles, mais garde les actions de jeu", () => {
+  it("le moteur ne connaît plus les actions « à la main » : elles sont refusées, les actions de jeu restent permises", () => {
     const g = newTestGame(2, 1);
-    g.settings.autoOnly = true;
     const me = g.turn.activePlayerId;
     for (const action of [
       { type: "draw", count: 1 },
@@ -26,14 +27,14 @@ describe("jeu manuel désactivé quand tous les decks sont à 100 % (autoOnly)",
       { type: "adjustPoison", playerId: me, delta: 1 },
       { type: "setMonarch", playerId: me },
     ] as const) {
-      const r = applyAction(g, { actorId: me, action });
+      const r = applyActionCore(g, { actorId: me, action: action as never });
       expect(r.ok, action.type).toBe(false);
     }
-    expect(applyAction(g, { actorId: me, action: { type: "rollDie", sides: 6 } }).ok).toBe(true);
-    expect(applyAction(g, { actorId: me, action: { type: "nextStep" } }).ok).toBe(true);
+    expect(applyActionCore(g, { actorId: me, action: { type: "rollDie", sides: 6 } }).ok).toBe(true);
+    expect(applyActionCore(g, { actorId: me, action: { type: "nextStep" } }).ok).toBe(true);
   });
 
-  it("sans autoOnly, le jeu manuel reste permis", () => {
+  it("les aides de montage d'état des tests restent utilisables", () => {
     const g = newTestGame(2, 1);
     const me = g.turn.activePlayerId;
     expect(applyAction(g, { actorId: me, action: { type: "adjustLife", playerId: me, delta: 1 } }).ok).toBe(true);

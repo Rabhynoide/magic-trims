@@ -188,9 +188,8 @@ describe("partie", () => {
     expect(conns[0]!.received.filter((m) => m.type === "error")).toHaveLength(2);
   });
 
-  it("désactive le jeu manuel quand tous les decks sont gérés à 100 %", () => {
+  it("refuse les actions « à la main » (ajuster les PV…) : le moteur ne les connaît plus", () => {
     const { host, conns } = kept();
-    expect(host.state!.settings.autoOnly).toBe(true);
     const active = host.state!.turn.activePlayerId;
     conns[0]!.send({ type: "action", requestId: "m1", action: { type: "adjustLife", playerId: active, delta: 1 } });
     expect(conns[0]!.last("actionResult").ok).toBe(false);

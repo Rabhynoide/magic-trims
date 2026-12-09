@@ -14,8 +14,7 @@
  * possibles de 15 créatures vers 4 adversaires.
  *
  * Non énumérés (le moteur les fait lui-même ou ils ne changent pas la partie) : le choix des sources de mana
- * (paiement automatique du moteur), les capacités de mana activées à la main, les actions « à la main » de la
- * table virtuelle (`MANUAL_ACTIONS`), l'abandon, les réglages (arrêts de priorité).
+ * (paiement automatique du moteur), les capacités de mana activées à la main, l'abandon, les réglages (arrêts de priorité).
  */
 import type { GameAction } from "../actions.js";
 import { activeTurnControl } from "../clock.js";

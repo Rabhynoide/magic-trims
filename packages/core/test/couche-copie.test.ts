@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardTypeLine } from "../src/statics.js";
 import { creatureStats } from "../src/combat.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
 import { abilityIndex, act as act2, place, real, resolveAll as resolve2 } from "./kotori-oracle-helpers.js";

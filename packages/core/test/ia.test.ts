@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, tryAction } from "../src/reducer.js";
+import { tryAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { chooseBotAction } from "../src/bot.js";
 import { canSee } from "../src/reducer.js";
 import { assessPlayers, evaluatePosition, winShares } from "../src/ia/evaluation.js";
@@ -8,7 +9,7 @@ import { determinize } from "../src/ia/determinisation.js";
 import { chooseEvaluatedAction } from "../src/ia/bot-evalue.js";
 import { chooseSearchAction, pickFromStats, searchRoot, type RootStats } from "../src/ia/recherche.js";
 import { BOT_LEVELS, chooseLevelAction } from "../src/ia/niveaux.js";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, openingTestGame } from "./helpers.js";
 

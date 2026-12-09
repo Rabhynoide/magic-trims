@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
-import type { GameAction } from "../src/actions.js";
+import { applyAction } from "./preparation.js";
+import type { GameAction } from "./preparation.js";
 import { parseManaCost, payFromPool, emptyPool } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";

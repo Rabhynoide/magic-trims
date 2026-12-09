@@ -1,9 +1,10 @@
 // Cinq familles d'effets (issues #56, #50, #60, #52, #65) : textes Oracle exacts, lecture et comportement.
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
-import { copySpellOnStack, applyAction } from "../src/reducer.js";
+import { copySpellOnStack } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { parseTriggerCondition, parsePermanentAbilities } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";

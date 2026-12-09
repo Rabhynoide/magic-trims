@@ -1,9 +1,9 @@
 import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
-import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction } from "./actions.js";
+import { type ActionEnvelope, type GameAction } from "./actions.js";
 import { playersChoosingOpeningHand, turnDriverId } from "./modes.js";
 import { ReplacementChoiceNeeded, runWithReplacementAnswers } from "./replacement.js";
-import { type CardInstanceId, type GameState } from "./types.js";
+import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { ActionError, type ActionResult } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
 import { getPlayer } from "./reducer-zones.js";
@@ -92,11 +92,22 @@ export function tryAction(state: GameState, envelope: ActionEnvelope): ActionRes
  * nouvel état, ou une erreur si l'action est refusée.
  */
 export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
-  if (!cardSharing.enabled || V.dryState !== null) return applyActionOnce(state, original);
+  return applyActionWith(state, original);
+}
+
+/** Table de gestionnaires en plus de celle du jeu : point d'extension des tests (aides de montage d'état, `test/preparation.ts`). */
+type ExtraHandlers = Record<string, (g: GameState, actor: PlayerState, action: never) => void>;
+
+function handlerFor(type: string, extra?: ExtraHandlers) {
+  return (extra?.[type] ?? (Object.hasOwn(handlers, type) ? (handlers as ExtraHandlers)[type] : undefined));
+}
+
+export function applyActionWith(state: GameState, original: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
+  if (!cardSharing.enabled || V.dryState !== null) return applyActionOnce(state, original, extra);
   if (cardSharing.strict) {
     // Les tests modifient les états qu'ils tiennent (celui d'avant un refus compris) : on leur rend des cartes modifiables.
     try {
-      const result = applyActionOnce(state, original);
+      const result = applyActionOnce(state, original, extra);
       if (result.ok) thawCards(result.state);
       return result;
     } finally {
@@ -104,14 +115,14 @@ export function applyAction(state: GameState, original: ActionEnvelope): ActionR
     }
   }
   try {
-    return applyActionOnce(state, original);
+    return applyActionOnce(state, original, extra);
   } catch (err) {
     // Écriture oubliée sur une carte partagée (gelée) : l'état reçu n'a pas changé, on rejoue avec une copie complète.
     if (!isFrozenWrite(err)) throw err;
     cardSharing.fallbacks++;
     cardSharing.enabled = false;
     try {
-      return applyActionOnce(state, original);
+      return applyActionOnce(state, original, extra);
     } finally {
       cardSharing.enabled = true;
     }
@@ -119,7 +130,7 @@ export function applyAction(state: GameState, original: ActionEnvelope): ActionR
 }
 
 
-function applyActionOnce(state: GameState, original: ActionEnvelope): ActionResult {
+function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
   const tried = state === V.dryState ? undefined : lastTry.get(state);
   if (tried) {
     lastTry.delete(state);
@@ -141,16 +152,16 @@ function applyActionOnce(state: GameState, original: ActionEnvelope): ActionResu
     if (!pending.options.some((o) => o.id === optionId)) return { ok: false, error: "Cet effet ne fait pas partie des choix possibles." };
     const base = cloneState(state);
     delete base.replacementChoice;
-    return applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId]);
+    return applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId], extra);
   }
-  return applyActionWithAnswers(state, envelope, []);
+  return applyActionWithAnswers(state, envelope, [], extra);
 }
 
 
 /** Applique l'action ; si un effet de remplacement demande un choix (616.1), l'état garde la question et l'action attend. */
-function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answers: string[]): ActionResult {
+function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answers: string[], extra?: ExtraHandlers): ActionResult {
   try {
-    return runWithReplacementAnswers(answers, () => applyActionBody(state, envelope));
+    return runWithReplacementAnswers(answers, () => applyActionBody(state, envelope, extra));
   } catch (err) {
     if (!(err instanceof ReplacementChoiceNeeded)) throw err;
     const waiting = cloneState(state);
@@ -161,7 +172,7 @@ function applyActionWithAnswers(state: GameState, envelope: ActionEnvelope, answ
 }
 
 
-function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResult {
+function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
   // Essai sans copie (`refusalWithoutCopy`) : le réducteur lit l'état gelé lui-même, et s'arrête à sa première écriture.
   const draft = state === V.dryState ? state : cloneState(state);
   try {
@@ -169,9 +180,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     if (actor.hasConceded && envelope.action.type !== "concede") {
       throw new ActionError(actor.lostReason ? "Tu as perdu cette partie." : "Tu as abandonné cette partie.");
     }
-    if (draft.settings.autoOnly && MANUAL_ACTIONS.has(envelope.action.type)) {
-      throw new ActionError("Tous les decks sont gérés automatiquement : le jeu manuel est désactivé pour cette partie.");
-    }
+    if (!handlerFor(envelope.action.type, extra)) throw new ActionError("Action inconnue.");
     const choosingHands = playersChoosingOpeningHand(draft).length > 0;
     if (choosingHands && !OPENING_HAND_ACTIONS.has(envelope.action.type)) {
       throw new ActionError("La partie commence quand tout le monde a gardé sa main de départ.");
@@ -215,7 +224,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope): ActionResu
     // Miracle (702.94a) : la révélation se fait tout de suite ; toute autre action du joueur y renonce.
     if (actor.miracleOffer && envelope.action.type !== "revealMiracle") delete actor.miracleOffer;
     const offered = draft.pendingCast;
-    handlers[envelope.action.type](draft, actor, envelope.action as never);
+    handlerFor(envelope.action.type, extra)!(draft, actor, envelope.action as never);
     // 608.2g : le sort lancé pendant la résolution est devenu l'objet du dessus avant que les capacités déclenchées pendant cette
     // résolution ne soient mises sur la pile (603.3) : il passe sous celles qui y sont arrivées depuis l'offre.
     if (offered?.stackBefore && envelope.action.type === "castSpell" && envelope.action.cardId === offered.cardId) placeUnderNewTriggers(draft, offered.cardId, offered.stackBefore);

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { creatureStats } from "../src/combat.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { grantedAbilityTexts } from "../src/layers.js";
-import { applyAction, dealDamage } from "../src/reducer.js";
+import { dealDamage } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { parsePermanentAbilities } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
