@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Table de jeu découpée (outillage, aucun changement visible, #471 lot I)** : `screens/Table.tsx` (2 928 lignes) est réparti en 8 fichiers par zone dans `screens/table/` (combat, choix de cartes, bannières, panneaux, joueur, barre, centre, utilitaires) et `menus.ts` (1 068 lignes) en 4 fichiers dans `menus/`. Déplacement pur, typecheck et build de l'appli identiques.
+
 - **Réducteur découpé (outillage, aucun changement en jeu, #466)** : `reducer.ts` (11 750 lignes) est réparti en 26 modules `reducer-*.ts` (zones, déclencheurs, cibles, dégâts, effets, choix de cartes, pile, activation, mana, tour, combat, étapes… et les actions de joueur en cinq fichiers `reducer-actions-*`). Comportement identique : 2 710 tests verts, parties de bots rejouées à l'identique (même graine, même replay). `reducer.ts` ne garde que `applyAction`, la répartition des actions et les réexportations.
 
 - **CI plus rapide et plus sûre (outillage, aucun changement en jeu)** : les PR de pure documentation sautent les tests lourds, le typecheck et le binaire d'Electron sont mis en cache, un déploiement à blanc du serveur central tourne sur les PR qui le touchent, `ENGINE_VERSION` est contrôlée (illisible = la release échoue ; PR du moteur sans augmentation = avertissement), droits minimaux, `.nvmrc` et Dependabot pour les actions (PR à venir).

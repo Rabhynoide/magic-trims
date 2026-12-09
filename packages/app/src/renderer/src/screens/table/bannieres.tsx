@@ -1,0 +1,305 @@
+import { useEffect, useRef, useState } from "react";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, exilePermissionHolds, flattenModes, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { ManaText } from "../../components/ManaText";
+import { cardName, abilityText, abilitySourceName } from "../../cards";
+import { playItems, targetSlots } from "../../menus";
+import { ui, useUi } from "../../ui-store";
+import { act, opponents, hasPriority } from "./utils";
+
+/**
+ * Une de mes capacités déclenchées attend ses cibles : on ouvre le choix des
+ * cibles tout seul (Annuler le rouvre au prochain changement de la partie).
+ */
+export function useTriggerTargets(view: GameView): { waitingName: string | null; reopen: () => void } {
+  const waiting = view.stack.find(
+    (c): c is VisibleCardView => !c.hidden && Boolean(c.ability?.needsTargets) && c.controllerId === view.viewerId,
+  );
+  const asking = useRef<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!waiting?.instanceId || asking.current === waiting.instanceId) return;
+    const ability = waiting.ability!;
+    // Une copie de capacité activée (Lithoform Engine, Rings of Brighthearth) attend aussi ses cibles.
+    const triggerEffects = stackAbilityEffects(view.cardData[waiting.cardId], ability);
+    // Modes ciblés (Titan of Industry) : les cibles des modes choisis s'ajoutent.
+    const opponents = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length;
+    const specs = triggerEffects ? expandTargetSpecs(flattenModes(triggerEffects, waiting.modes?.chosen).targets, opponents, targetSlots(view)) : [];
+    if (specs.length === 0) return;
+    asking.current = waiting.instanceId;
+    const id = waiting.instanceId;
+    void ui.chooseTargets(`Capacité de ${abilitySourceName(view, waiting)}`, id, specs).then((targets) => {
+      if (targets) void act({ type: "chooseTargets", cardId: id, targets });
+    });
+  }, [waiting?.instanceId, retry]);
+  return {
+    waitingName: waiting ? abilitySourceName(view, waiting) : null,
+    reopen: () => {
+      asking.current = null;
+      setRetry((n) => n + 1);
+    },
+  };
+}
+
+/**
+ * Une de mes copies de sort (« You may choose new targets for the copy ») attend :
+ * garder les mêmes cibles, ou en choisir de nouvelles.
+ */
+export function CopyTargetsBanner(props: { view: GameView }) {
+  const { view } = props;
+  const copy = view.stack.find((c): c is VisibleCardView => !c.hidden && Boolean(c.newTargets) && (c.retargetBy ?? c.controllerId) === view.viewerId);
+  if (!copy) return null;
+  const data = view.cardData[copy.cardId];
+  const face = data?.faces?.[copy.faceIndex];
+  const name = face?.name ?? data?.name ?? "?";
+  const id = copy.instanceId;
+  // Redirect, Misdirection : un sort (pas une copie) dont je change les cibles.
+  const label = copy.ability ? `Capacité de ${abilitySourceName(view, copy)}` : copy.retargetBy ? name : `Copie de ${name}`;
+  const keep = () => void act({ type: "chooseTargets", cardId: id, targets: copy.targets ?? [] });
+  const change = async () => {
+    // Deflecting Swat : une capacité (activée ou déclenchée) relit ses propres cibles.
+    const effects = copy.ability ? stackAbilityEffects(data, copy.ability) : data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name) : undefined;
+    // Mysterious Stranger : une copie lancée sans cibles les choisit toutes (601.2c).
+    const specs = copy.freshTargets ? (effects?.targets ?? []) : (effects?.targets ?? []).slice(0, copy.targets?.length ?? 0);
+    const chosen = await ui.chooseTargets(label, id, specs);
+    if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
+  };
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        {copy.ability ? "Capacité de " : copy.retargetBy ? "Sort " : "Copie de "}
+        <strong>{copy.ability ? abilitySourceName(view, copy) : name}</strong> : {copy.mustChange ? "choisis une autre cible si possible." : "tu peux lui choisir de nouvelles cibles."}
+      </span>
+      {!copy.freshTargets && <button onClick={keep}>Garder les cibles</button>}
+      <button onClick={() => void change()}>{copy.freshTargets ? "Choisir les cibles" : "Changer les cibles"}</button>
+    </div>
+  );
+}
+
+/** Miracle : ma première carte piochée ce tour peut être révélée (seul moi le vois). */
+export function MiracleBanner(props: { view: GameView }) {
+  const { view } = props;
+  const offer = view.players[view.viewerId]?.miracleOffer;
+  const card = offer && offer.turn === view.turn.number ? view.players[view.viewerId]?.zones.hand.find((c) => c.instanceId === offer.cardId) : undefined;
+  if (!offer || !card) return null;
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        Miracle : tu peux révéler <strong>{cardName(view, card)}</strong> pour la lancer à son coût de miracle (sinon, ta prochaine action y renonce).
+      </span>
+      <button onClick={() => void act({ type: "revealMiracle", cardId: offer.cardId })}>Révéler</button>
+    </div>
+  );
+}
+
+/**
+ * Une de mes capacités facultatives (« you may ») attend ma réponse : Oui ou
+ * Non (avec le choix de la créature à sacrifier pour l'exploitation).
+ */
+export function DecisionBanner(props: { view: GameView }) {
+  const { view } = props;
+  const deciderOf = (c: VisibleCardView) => c.ability?.decider ?? c.controllerId;
+  const waiting = view.stack.find(
+    (c): c is VisibleCardView => !c.hidden && Boolean(c.ability?.awaitingDecision) && deciderOf(c as VisibleCardView) === view.viewerId,
+  );
+  const others = view.stack.find(
+    (c): c is VisibleCardView => !c.hidden && Boolean(c.ability?.awaitingDecision) && deciderOf(c as VisibleCardView) !== view.viewerId,
+  );
+  if (!waiting) {
+    if (!others) return null;
+    return (
+      <div className="targeting-banner" role="status">
+        <span>
+          {view.players[deciderOf(others)]?.name} décide pour la capacité de <strong>{abilitySourceName(view, others)}</strong>.
+        </span>
+      </div>
+    );
+  }
+  const ability = waiting.ability!;
+  const sourceName = abilitySourceName(view, waiting);
+  const shownText = abilityText(view, waiting);
+  const trigger = stackTrigger(view.cardData[waiting.cardId], ability);
+  const sacrifice = trigger?.effects.effects.find((e) => e.type === "sacrifice");
+  const id = waiting.instanceId!;
+  // « … unless that player pays » : on demande d'abord au payeur.
+  const unless = trigger?.unless && ability.unlessPaid === undefined ? trigger.unless : undefined;
+  const accept = async () => {
+    if (unless?.discard && unless.discardRandom) return void act({ type: "decideOptional", cardId: id, accept: true });
+    if (unless?.discard) {
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: unless.discardType ? `carte de type ${unless.discardType} de ta main à défausser` : "carte de ta main à défausser", hand: true, choice: true }]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
+    // « … unless you return / sacrifice un permanent » : le payeur choisit sur la table.
+    if (unless?.permanent) {
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: `${permanentLabel(unless.permanent.filter)} à ${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"}`, permanent: unless.permanent.filter, choice: true }]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
+    // « … unless you exile a card from your graveyard » : le payeur choisit la carte (« the top creature card » est automatique).
+    if (unless?.exileGraveyard && !unless.exileGraveyard.top) {
+      const chosen = await ui.chooseTargets(sourceName, id, [{ label: "carte de ton cimetière à exiler", graveyard: { types: [], whose: "you" }, choice: true }]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
+    if (unless) return void act({ type: "decideOptional", cardId: id, accept: true });
+    if (sacrifice && sacrifice.type === "sacrifice") {
+      const chosen = await ui.chooseTargets(sourceName, id, [
+        { label: `${permanentLabel(sacrifice.filter)} à sacrifier`, permanent: sacrifice.filter, choice: true },
+      ]);
+      if (!chosen) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
+    }
+    // « You may pay {X} » (Well of Lost Dreams) : X au plus égal à la quantité de l'événement.
+    if (trigger?.payMana && /\{X\}/i.test(trigger.payMana)) {
+      const max = ability.eventAmount ?? 0;
+      const value = await ui.ask(`Valeur de X (0 à ${max})`, String(max), "number");
+      if (value === null) return;
+      return void act({ type: "decideOptional", cardId: id, accept: true, x: Math.max(0, Math.min(max, Math.floor(Number(value) || 0))) });
+    }
+    void act({ type: "decideOptional", cardId: id, accept: true });
+  };
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        <strong>{sourceName}</strong> :{" "}
+        <ManaText text={unless
+          ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
+          : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
+      </span>
+      <span className="decision-buttons">
+        {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (
+          <>
+            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Oui, face visible</button>
+            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true, faceDown: true })}>Oui, face cachée</button>
+          </>
+        ) : (
+          <button onClick={() => void accept()}>Oui</button>
+        )}
+        <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: false })}>Non</button>
+      </span>
+    </div>
+  );
+}
+
+/** Bandeau du choix des cibles, avec Annuler (ou Échap). */
+export function TargetingBanner() {
+  const { targeting } = useUi();
+  useEffect(() => {
+    if (!targeting) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") ui.cancelTargeting();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [targeting]);
+  if (!targeting) return null;
+  const index = targeting.chosen.length;
+  const spec = targeting.specs[index]!;
+  const where = spec.player ? (spec.permanent ? "une carte ou sur « Cibler » à côté d'un joueur" : "« Cibler » à côté d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        <strong>{targeting.sourceName}</strong> : choisis{" "}
+        {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
+        {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
+      </span>
+      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{spec.anyNumber && index > 0 ? "Terminé" : "Sans cible"}</button>}
+      <button onClick={() => ui.cancelTargeting()}>Annuler</button>
+    </div>
+  );
+}
+
+/**
+ * Conduit des mondes : « vous pouvez lancer cette carte ». Après la résolution, la carte reste au
+ * cimetière avec une permission ; ce bandeau propose de la lancer d'un clic (mêmes choix que le menu).
+ */
+export function CastPermissionBanner(props: { view: GameView }) {
+  const { view } = props;
+  const state = stateFromView(view);
+  const me = view.viewerId;
+  const offers = (view.players[me]?.zones.graveyard ?? []).filter((c): c is VisibleCardView => {
+    if (c.hidden || !c.instanceId) return false;
+    const inst = state.cards[c.instanceId];
+    return !!inst?.castPermission?.alone && (inst.castPermission.caster ?? inst.ownerId) === me && exilePermissionHolds(state, inst);
+  });
+  if (offers.length === 0 || !hasPriority(view, me)) return null;
+  return (
+    <>
+      {offers.map((c) => {
+        const item = playItems(view, c).find((i) => !i.separator);
+        return (
+          <div key={c.instanceId} className="targeting-banner" role="status">
+            <span>
+              Tu peux lancer <strong>{cardName(view, c)}</strong> depuis ton cimetière ({state.cards[c.instanceId!]!.castPermission!.reason}) : ce sera ton seul sort du tour.
+            </span>
+            {item?.onClick && <button onClick={() => void item.onClick!()}>Lancer {cardName(view, c)}</button>}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** Règle 608.2g : cascade, suspension : la carte exilée se lance maintenant, sans payer son coût, ou pas du tout. */
+export function PendingCastBanner(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.pendingCast;
+  if (!pending) return null;
+  const card = Object.values(view.players).flatMap((p) => [...p.zones.exile, ...p.zones.library, ...p.zones.hand, ...p.zones.graveyard]).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
+  if (!card) return null;
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} décide s'il lance {cardName(view, card)} sans payer son coût.</span>
+      </div>
+    );
+  }
+  const item = playItems(view, card).find((i) => !i.separator);
+  // 608.2g : les autres cartes à lancer pendant la même résolution (Jace, Architect of Thought −8) peuvent passer d'abord.
+  const visible = Object.values(view.players).flatMap((p) => p.zones.exile).filter((c): c is VisibleCardView => !c.hidden);
+  const others = (pending.castFirst ?? []).map((id) => visible.find((c) => c.instanceId === id)).filter((c): c is VisibleCardView => !!c);
+  return (
+    <div className="targeting-banner" role="status">
+      <span>
+        Tu peux lancer <strong>{cardName(view, card)}</strong> sans payer son coût, maintenant ou jamais.
+      </span>
+      {item?.onClick && <button className="primary" onClick={() => void item.onClick!()}>Lancer {cardName(view, card)}</button>}
+      {others.map((other) => {
+        const first = playItems(view, other).find((i) => !i.separator);
+        return first?.onClick ? <button key={other.instanceId} onClick={() => void first.onClick!()}>Lancer d'abord {cardName(view, other)}</button> : null;
+      })}
+      <button onClick={() => void act({ type: "declineCast", cardId: pending.cardId })}>Ne pas la lancer</button>
+    </div>
+  );
+}
+
+/** Psychic Paper : en s'attachant, l'Équipement fait choisir un nom de carte de créature et un type de créature à son contrôleur. */
+export function NameTypeBanner(props: { view: GameView }) {
+  const { view } = props;
+  const pending = view.nameTypeChoice;
+  if (!pending) return null;
+  const card = Object.values(view.players).flatMap((p) => p.zones.battlefield).find((c): c is VisibleCardView => !c.hidden && c.instanceId === pending.cardId);
+  const name = card ? cardName(view, card) : "l'Équipement";
+  if (pending.playerId !== view.viewerId) {
+    return (
+      <div className="targeting-banner" role="status">
+        <span>{view.players[pending.playerId]?.name} choisit un nom et un type de créature ({name}).</span>
+      </div>
+    );
+  }
+  const choose = async () => {
+    const chosen = await ui.ask("Nom d'une carte de créature (en anglais, tel qu'imprimé)", "");
+    if (!chosen?.trim()) return;
+    const type = await ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), "Human");
+    if (!type) return;
+    void act({ type: "chooseNameType", cardId: pending.cardId, name: chosen.trim(), creatureType: type });
+  };
+  return (
+    <div className="targeting-banner" role="status" data-testid="name-type-banner">
+      <span>
+        <strong>{name}</strong> s'attache : choisis un nom de carte de créature et un type de créature.
+      </span>
+      <button className="primary" onClick={() => void choose()}>Choisir le nom et le type</button>
+    </div>
+  );
+}
