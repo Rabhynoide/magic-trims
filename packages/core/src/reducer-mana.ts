@@ -1,7 +1,7 @@
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType } from "./mana.js";
-import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType } from "./statics.js";
+import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
 import { withLayerScope, characteristicsBeforePT } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
@@ -243,7 +243,12 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
   // Les couches (613) : un terrain qui devient un type de terrain de base en prend la capacité de mana (305.6) et perd les siennes (305.7).
   const oracleText = textOverride ?? (lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data.oracleText));
   const typeLine = cardTypeLine(g, card);
-  let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).map((o) => ({
+  let options: ManaOption[] = manaOptionsDetailed(typeLine, oracleText, commanderColors(g, card.controllerId)).filter((o) => {
+    // 602.5b : « Activate only if <condition> » (Tainted Isle) se juge à l'activation ; condition fausse (ou non lue) : ce mana n'est pas proposé.
+    if (!o.activateIf) return true;
+    const cond = parseStaticCondition(o.activateIf);
+    return !!cond && staticConditionHolds(g, cond, card);
+  }).map((o) => ({
     // 605.3b / 608.2e : « If you control a creature with power N or greater, add … instead » se juge à l'activation (Raucous Audience).
     mana: o.insteadIfPower && g.players[card.controllerId]!.zones.battlefield.some((id) => {
       const c = g.cards[id]!;
