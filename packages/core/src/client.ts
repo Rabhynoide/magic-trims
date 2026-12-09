@@ -133,6 +133,11 @@ export class GameClient {
     this.send(planarDeck ? { type: "configure", config, planarDeck } : { type: "configure", config });
   }
 
+  /** Se déclarer prêt (ou plus) dans le salon. */
+  setReady(ready: boolean): void {
+    this.send({ type: "setReady", ready });
+  }
+
   start(): void {
     this.send({ type: "start" });
   }

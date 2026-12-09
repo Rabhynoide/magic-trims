@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Statut « Prêt » au salon** : chaque joueur qui a rejoint (hors hôte) a un bouton « Je suis prêt », actif une fois son deck choisi ; une coche « ✓ prêt » apparaît à côté de son nom. Changer de deck retire le statut. L'hôte ne peut lancer la partie que quand tous les joueurs humains sont prêts (les bots comptent comme prêts) ; l'hôte lui-même le vérifie, pas seulement l'interface. Non vérifié à l'écran Windows.
+
 - **Moteur plus rapide (+23 %, aucun changement en jeu, #469)** : une action ne copie plus que les cartes qu'elle modifie, au lieu des ~400 cartes de la partie (copie à l'écriture). Parties de bots rejouées à l'identique, état par état ; les tests du moteur vérifient qu'aucune écriture n'échappe à la copie.
 - **Préparation d'un moteur plus rapide (aucun changement en jeu, #469)** : le moteur ne modifie plus une carte sans demander d'abord sa version modifiable (`editCard`), première étape de la copie à l'écriture (copier une carte seulement quand une action la change, au lieu des ~400 cartes à chaque action). Désactivée pour l'instant ; parties de bots identiques état par état.
 - **Tests plus rapides (outillage, aucun changement en jeu, #463)** : les deux parties rejouées par `essai-sans-copie.test.ts` sont plus courtes (le test passe de 24 s à 7 s, la suite de `core` d'environ 40 s à 25 s), avec les mêmes contrôles et seuils. Le reste de #463 (typecheck, `isolate: false`) était déjà fait.

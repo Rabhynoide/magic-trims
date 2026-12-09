@@ -81,6 +81,8 @@ interface HostedPlayer {
   token: string;
   isHost: boolean;
   deck: ResolvedDeck | null;
+  /** Prêt à jouer (deck choisi) ; retiré quand le deck change. */
+  ready?: boolean;
   schemes: CardData[];
   connId: string | null;
   /** Joueur tenu par l'ordinateur (pas de connexion). */
@@ -252,6 +254,8 @@ export class GameHost {
       switch (msg.type) {
         case "setDeck":
           return this.setDeck(player, msg.deck, msg.schemes);
+        case "setReady":
+          return this.setReady(player, msg.ready);
         case "configure":
           return this.configure(player, msg.config, msg.planarDeck);
         case "start":
@@ -359,6 +363,16 @@ export class GameHost {
   private storeDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
     player.deck = deck;
     player.schemes = schemes ?? [];
+    player.ready = false;
+    this.broadcastLobby();
+    this.changed();
+  }
+
+  private setReady(player: HostedPlayer, ready: boolean): void {
+    this.assertLobby();
+    if (typeof ready !== "boolean") throw new HostError("Message invalide.");
+    if (ready && !player.deck) throw new HostError("Choisis un deck avant de te déclarer prêt.");
+    player.ready = ready;
     this.broadcastLobby();
     this.changed();
   }
@@ -385,6 +399,10 @@ export class GameHost {
     const missing = this.players.filter((p) => !p.deck);
     if (missing.length > 0) {
       throw new HostError(`En attente du deck de ${missing.map((p) => p.name).join(", ")}.`);
+    }
+    const notReady = this.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
+    if (notReady.length > 0) {
+      throw new HostError(`En attente que ${notReady.map((p) => p.name).join(", ")} soi${notReady.length > 1 ? "ent" : "t"} prêt${notReady.length > 1 ? "s" : ""}.`);
     }
     if (this.config.allowIllegalDecks === false) {
       const format = formatForMode(this.config.mode);
@@ -686,6 +704,7 @@ export class GameHost {
                 legal: isDeckLegal(issues),
               }
             : null,
+          ready: p.isHost || p.isBot === true || p.ready === true,
           schemeCount: p.schemes.length,
           ...(p.app ? { app: { ...p.app } } : {}),
         };
@@ -985,7 +1004,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "configure", "start", "kick", "addBot", "action", "chat", "ping"];
+  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

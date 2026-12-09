@@ -60,6 +60,8 @@ export interface LobbyPlayer {
     issues: DeckIssue[];
     legal: boolean;
   } | null;
+  /** Le joueur a indiqué qu'il est prêt (deck choisi). Toujours vrai pour l'hôte et les bots. */
+  ready?: boolean;
   /** Nombre de machinations (mode Archenemy). */
   schemeCount: number;
   /** Version de son appli (absente pour un bot ou une appli trop ancienne). */
@@ -103,6 +105,8 @@ export type ClientMessage =
       app?: AppVersion;
     }
   | { type: "setDeck"; deck: ResolvedDeck; schemes?: CardData[] }
+  /** Indique qu'on est prêt (impossible sans deck ; changer de deck retire le statut). */
+  | { type: "setReady"; ready: boolean }
   /** Hôte seulement. */
   | { type: "configure"; config: LobbyConfig; planarDeck?: CardData[] }
   /** Hôte seulement. */
