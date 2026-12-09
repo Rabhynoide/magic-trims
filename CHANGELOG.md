@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Cartes en anglais chez les adversaires (correctif)** : quand Scryfall était limité ou injoignable, la traduction de certaines cartes était abandonnée après trois échecs pour toute la session, ou une carte restait en anglais faute de réponse. L'appli redemande maintenant les cartes non traduites sans limite (attente croissante de 15 s à 5 min), les lots déjà traduits ne sont plus perdus, et seule l'absence réelle de traduction laisse l'anglais. Non vérifié à l'écran Windows en partie à plusieurs.
 - **Table de jeu découpée (outillage, aucun changement visible, #471 lot I)** : `screens/Table.tsx` (2 928 lignes) est réparti en 8 fichiers par zone dans `screens/table/` (combat, choix de cartes, bannières, panneaux, joueur, barre, centre, utilitaires) et `menus.ts` (1 068 lignes) en 4 fichiers dans `menus/`. Déplacement pur, typecheck et build de l'appli identiques.
 
 - **Statiques et déclencheurs découpés (outillage, aucun changement en jeu, #470)** : `statics.ts` (4 650 lignes) est réparti en 13 modules `statics-*.ts` et `triggers.ts` (3 146 lignes) en 7 modules `triggers-*.ts`, les deux fichiers d'origine ne gardant que les réexportations. Lecture identique carte par carte sur les 35 889 cartes Oracle, 2 710 tests verts, parties de bots rejouées à l'identique (même graine).
