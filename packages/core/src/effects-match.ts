@@ -1,4 +1,5 @@
 /** Filtres de sorts et de permanents, cibles légales, modes et valeur des quantités. */
+import { withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseCopyExcept } from "./effects-helpers.js";
@@ -124,7 +125,10 @@ export function spellMatches(typeLine: string, filter: SpellFilter): boolean {
 }
 
 /** Le permanent correspond-il au filtre, du point de vue du lanceur ? */
-export function matchesPermanent(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
+export function matchesPermanent(...args: Parameters<typeof matchesPermanentIn>): ReturnType<typeof matchesPermanentIn> {
+  return withReadOnlyLayers(args[0], () => matchesPermanentIn(...args));
+}
+function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   if (card.zone !== "battlefield") return false;
   if (filter.anyOf) {
     const { anyOf, types: _t, ...rest } = filter;
@@ -255,7 +259,10 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
   return null;
 }
 
-export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string, /** Le X choisi en activant une capacité (la source est encore le permanent, pas l'objet sur la pile). */ xValue?: number): boolean {
+export function isLegalTarget(...args: Parameters<typeof isLegalTargetIn>): ReturnType<typeof isLegalTargetIn> {
+  return withReadOnlyLayers(args[0], () => isLegalTargetIn(...args));
+}
+function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterId: PlayerId, sourceId?: string, /** Le X choisi en activant une capacité (la source est encore le permanent, pas l'objet sur la pile). */ xValue?: number): boolean {
   if (target.kind === "player") {
     const p = g.players[target.id];
     if (!spec.player || !p || p.hasConceded) return false;

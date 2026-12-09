@@ -634,10 +634,25 @@ let scope: LayerWorld | null = null;
  * un filtre qui lit les types d'un autre permanent) le réutilise, car la partie ne change pas pendant une évaluation.
  */
 let active: LayerWorld | null = null;
+/**
+ * Lecture seule sans portée (`withReadOnlyLayers`) : ce qui ne dépend que de la partie (sources, états imprimés) et les
+ * résultats des évaluations les plus externes, gardés tant que la partie ne change pas. Contrairement à une portée,
+ * chaque évaluation externe garde ses propres résultats imbriqués : les résultats sont exactement ceux d'un appel isolé.
+ */
+interface ReadOnlyCache {
+  g: GameState;
+  base?: LayerWorld;
+  results: Map<CardInstance, Map<string, CardState>>;
+}
+let readOnly: ReadOnlyCache | null = null;
+const readOnlyFor = (g: GameState): ReadOnlyCache | null => (readOnly !== null && readOnly.g === g ? readOnly : null);
+
 const worldFor = (g: GameState): LayerWorld => {
   if (scope !== null && scope.g === g) return scope;
   if (evaluating.size > 0 && active !== null && active.g === g) return active;
-  const w = buildWorld(g, false);
+  const cache = readOnlyFor(g);
+  const base = cache ? (cache.base ??= buildWorld(g, false)) : null;
+  const w: LayerWorld = base ? { g, sources: base.sources, sourceIds: base.sourceIds, anySource: base.anySource, printed: base.printed, nested: new Map(), counts: new Map() } : buildWorld(g, false);
   if (evaluating.size === 0) active = w;
   return w;
 };
@@ -668,6 +683,22 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
  * Exécute `fn` en calculant une seule fois les sources de couches et en gardant les résultats : tant que la partie
  * `g` ne change pas pendant `fn` (vues des joueurs, lecture seule), chaque permanent n'est évalué qu'une fois.
  */
+/**
+ * Exécute `fn`, qui ne modifie pas la partie `g` (un test : mot-clé, cible légale, blocage possible), en gardant les
+ * caractéristiques déjà calculées. Les résultats sont ceux d'appels isolés (à la différence de `withLayerScope`, dont
+ * les évaluations imbriquées partagent leurs résultats) : le comportement ne change pas, seul le temps de calcul.
+ */
+export function withReadOnlyLayers<T>(g: GameState, fn: () => T): T {
+  if ((scope !== null && scope.g === g) || readOnlyFor(g) !== null) return fn();
+  const outer = readOnly;
+  readOnly = { g, results: new Map() };
+  try {
+    return fn();
+  } finally {
+    readOnly = outer;
+  }
+}
+
 export function withLayerScope<T>(g: GameState, fn: () => T): T {
   if (scope && scope.g === g) return fn();
   const outer = scope;
@@ -723,10 +754,20 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
  */
 export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upToAbilities = false): CardState {
   const inScope = scope !== null && scope.g === g;
-  const base = printed ?? (inScope ? printedIn(scope!, card) : printedState(g, card));
+  const cache = inScope ? null : readOnlyFor(g);
+  const base = printed ?? (inScope ? printedIn(scope!, card) : cache && evaluating.size === 0 ? printedIn((cache.base ??= buildWorld(g, false)), card) : printedState(g, card));
   if (card.zone !== "battlefield" || evaluating.has(card.instanceId)) return base;
   const w = worldFor(g);
   if (!layerActive(w, card)) return base;
+  // Lecture seule : le résultat d'une évaluation externe déjà faite, pour les mêmes valeurs imprimées imposées.
+  const readKey = cache && evaluating.size === 0 ? `${printed ? `${printed.power},${printed.toughness}` : ""}${upToAbilities ? "|6" : ""}` : undefined;
+  let readResults: Map<string, CardState> | undefined;
+  if (readKey !== undefined) {
+    readResults = cache!.results.get(card);
+    if (!readResults) cache!.results.set(card, (readResults = new Map()));
+    const hit = readResults.get(readKey);
+    if (hit) return hit;
+  }
   // Évaluation imbriquée avec les caractéristiques imprimées par défaut : on réutilise un résultat déjà calculé.
   const outermost = evaluating.size === 0;
   const cacheable = printed === undefined && !outermost;
@@ -760,6 +801,7 @@ export function evaluateCard(g: GameState, card: CardInstance, printed?: CardSta
     const result = (upToAbilities ? evaluateLayers(world, effects.filter((e) => typeof e.layer === "number")) : evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value })).get(card.instanceId) ?? base;
     if (cacheable) w.nested.set(nestedKey, result);
     if (resultKey !== undefined) results!.set(resultKey, result);
+    if (readKey !== undefined) readResults!.set(readKey, result);
     return result;
   } finally {
     evaluating.delete(card.instanceId);

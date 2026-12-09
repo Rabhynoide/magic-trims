@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Moteur plus rapide (+15 %, aucun changement en jeu, #469)** : pendant les tests qui ne modifient pas la partie (mot-clé, créature, blocage et attaque possibles, protection, blessure mortelle, cible légale), les caractéristiques calculées par les couches sont gardées au lieu d'être recalculées à chaque question. Parties de bots rejouées à l'identique, état par état (nouveau script `scripts/bots/empreinte.mts`). (PR 489)
 - **Cartes en anglais chez les adversaires (correctif)** : quand Scryfall était limité ou injoignable, la traduction de certaines cartes était abandonnée après trois échecs pour toute la session, ou une carte restait en anglais faute de réponse. L'appli redemande maintenant les cartes non traduites sans limite (attente croissante de 15 s à 5 min), les lots déjà traduits ne sont plus perdus, et seule l'absence réelle de traduction laisse l'anglais. Non vérifié à l'écran Windows en partie à plusieurs.
 - **Table de jeu découpée (outillage, aucun changement visible, #471 lot I)** : `screens/Table.tsx` (2 928 lignes) est réparti en 8 fichiers par zone dans `screens/table/` (combat, choix de cartes, bannières, panneaux, joueur, barre, centre, utilitaires) et `menus.ts` (1 068 lignes) en 4 fichiers dans `menus/`. Déplacement pur, typecheck et build de l'appli identiques.
 

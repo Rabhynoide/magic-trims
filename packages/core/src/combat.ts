@@ -2,7 +2,7 @@
  * Combat : caractéristiques des créatures et mots-clés reconnus par le moteur.
  * Fonctions pures, sans modification de la partie.
  */
-import { characteristics, characteristicsBeforePT, computePT, textBoxOf } from "./layers.js";
+import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
@@ -105,7 +105,10 @@ export function colorsOf(g: GameState, card: CardInstance): string[] {
  * « monocolored » / « multicolored », « all colors », « artifacts », « Auras », type de créature
  * (« Vampires »). Sert au blocage (702.16f), au ciblage, aux blessures et à l'attachement (702.16d).
  */
-export function protectedFromObject(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
+export function protectedFromObject(...args: Parameters<typeof protectedFromObjectIn>): ReturnType<typeof protectedFromObjectIn> {
+  return withReadOnlyLayers(args[0], () => protectedFromObjectIn(...args));
+}
+function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
   if (card.faceDown) return false;
   const colors = colorsOf(g, source);
   if (protectedFrom(g, card, colors)) return true;
@@ -152,7 +155,10 @@ export function playerProtectedFrom(g: GameState, playerId: PlayerId, controller
 }
 
 /** Le permanent est-il protégé de cette source ? */
-export function protectedFrom(g: GameState, card: CardInstance, sourceColors: string[]): boolean {
+export function protectedFrom(...args: Parameters<typeof protectedFromIn>): ReturnType<typeof protectedFromIn> {
+  return withReadOnlyLayers(args[0], () => protectedFromIn(...args));
+}
+function protectedFromIn(g: GameState, card: CardInstance, sourceColors: string[]): boolean {
   const prot = protectionColors(g, card);
   return prot.length > 0 && sourceColors.some((c) => prot.includes(c));
 }
@@ -170,7 +176,10 @@ function faceOf(g: GameState, card: CardInstance) {
   };
 }
 
-export function isCreature(g: GameState, card: CardInstance): boolean {
+export function isCreature(...args: Parameters<typeof isCreatureIn>): ReturnType<typeof isCreatureIn> {
+  return withReadOnlyLayers(args[0], () => isCreatureIn(...args));
+}
+function isCreatureIn(g: GameState, card: CardInstance): boolean {
   // 708.2a : face cachée = créature 2/2, sauf caractéristiques imposées sans le type créature (Yedora : « It's a Forest land »).
   if (card.faceDown && !card.faceDownAs?.notCreature) return true;
   return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).types.includes("Creature");
@@ -180,7 +189,10 @@ export function isCreature(g: GameState, card: CardInstance): boolean {
  * La carte a-t-elle ce mot-clé ? On regarde la liste de Scryfall et le texte
  * de la face visible (« Flying », « Flying, vigilance »…).
  */
-export function hasKeyword(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
+export function hasKeyword(...args: Parameters<typeof hasKeywordIn>): ReturnType<typeof hasKeywordIn> {
+  return withReadOnlyLayers(args[0], () => hasKeywordIn(...args));
+}
+function hasKeywordIn(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
   // Suspecté (701.60c) : la menace vient de la désignation, même face cachée.
   if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
   if (card.faceDown) return false;
@@ -242,7 +254,10 @@ export function lethalDamage(g: GameState, card: CardInstance, sourceHasDeathtou
 }
 
 /** La créature a-t-elle reçu des blessures mortelles (ou une endurance nulle) ? */
-export function hasLethalDamage(g: GameState, card: CardInstance): boolean {
+export function hasLethalDamage(...args: Parameters<typeof hasLethalDamageIn>): ReturnType<typeof hasLethalDamageIn> {
+  return withReadOnlyLayers(args[0], () => hasLethalDamageIn(...args));
+}
+function hasLethalDamageIn(g: GameState, card: CardInstance): boolean {
   // Endurance inconnue (« * », données manquantes) : on laisse les joueurs gérer à la main.
   if (!hasKnownToughness(g, card)) return false;
   const { toughness } = creatureStats(g, card);
@@ -434,7 +449,10 @@ export function defenderBlocksAttack(g: GameState, card: CardInstance): boolean 
 }
 
 /** La créature peut-elle attaquer maintenant (dégagée, sans mal d'invocation, sans défenseur) ? */
-export function canAttack(g: GameState, card: CardInstance): boolean {
+export function canAttack(...args: Parameters<typeof canAttackIn>): ReturnType<typeof canAttackIn> {
+  return withReadOnlyLayers(args[0], () => canAttackIn(...args));
+}
+function canAttackIn(g: GameState, card: CardInstance): boolean {
   return (
     card.zone === "battlefield" &&
     isCreature(g, card) &&
@@ -450,7 +468,10 @@ export function canAttack(g: GameState, card: CardInstance): boolean {
  * peur, intimidation, rôder, cavalerie, ombre, marcheurs de terrain, protection. Le défenseur est le joueur
  * attaqué (le contrôleur du planeswalker attaqué, le protecteur de la bataille), à défaut le contrôleur du bloqueur.
  */
-export function blockRestriction(g: GameState, blocker: CardInstance, attacker: CardInstance): string | null {
+export function blockRestriction(...args: Parameters<typeof blockRestrictionIn>): ReturnType<typeof blockRestrictionIn> {
+  return withReadOnlyLayers(args[0], () => blockRestrictionIn(...args));
+}
+function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardInstance): string | null {
   const name = g.cardData[blocker.cardId]?.name ?? "Cette créature";
   const aName = g.cardData[attacker.cardId]?.name ?? "l'attaquant";
   const no = (why: string) => `${name} ne peut pas bloquer ${aName}${why ? `, ${why}` : ""}.`;
@@ -517,7 +538,10 @@ export function blockRestriction(g: GameState, blocker: CardInstance, attacker: 
 }
 
 /** La créature peut-elle bloquer cet attaquant ? Sans attaquant : peut-elle bloquer tout court ? */
-export function canBlock(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
+export function canBlock(...args: Parameters<typeof canBlockIn>): ReturnType<typeof canBlockIn> {
+  return withReadOnlyLayers(args[0], () => canBlockIn(...args));
+}
+function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): boolean {
   if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;
   return !attacker || blockRestriction(g, card, attacker) === null;
 }
