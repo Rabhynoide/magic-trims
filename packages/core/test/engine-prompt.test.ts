@@ -70,7 +70,7 @@ describe("prompt moteur : modèle, vérification, règles", () => {
     expect(text).toContain("## Modèle conseillé");
     expect(text).toContain("Opus");
     expect(text).toContain("deux fils séparés");
-    expect(text).toContain('--decks "Mon Deck"');
+    expect(text).toContain('--decks "Mon Deck,<3 autres decks 100 % auto>"');
     expect(text).toContain("ENGINE_VERSION");
     expect(text).toContain("je prends");
     expect(text).toContain("règles officielles");

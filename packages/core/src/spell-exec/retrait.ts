@@ -14,6 +14,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, destroy, allMatching, created, noteObject, makeTokens } = c;
   switch (effect.type) {
     case "destroy": {
+      if (effect.fromIndex) {
+        for (let i = effect.target; i < targets.length; i++) {
+          const c = card(i);
+          if (c) destroy(c);
+        }
+        break;
+      }
       const c = card(effect.target);
       if (c) destroy(c);
       break;
@@ -24,7 +31,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
       if (effect.manaValueX) filter = { ...filter, minManaValue: x, maxManaValue: x };
       const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
-      for (const c of allMatching(filter)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && destroy(c)) destroyed++;
+      for (const c of allMatching(filter)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }

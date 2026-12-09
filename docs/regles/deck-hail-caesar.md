@@ -1,4 +1,4 @@
-# Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461, 473, 478 et suivantes)
+# Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461, 473, 478 et 4XX)
 
 Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Escouade (702.157) et enrôlement (702.154) : `docs/regles/priorite-et-pile.md`.
 
@@ -11,3 +11,13 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | « Sacrifices a creature … You create X tokens, where X is that creature's toughness » (Entrapment Maneuver, 608.2h) | R | `state.sacrificedStats` (`retrait.ts`), quantité `sacrificed` | | |
 | « another Human died under your control this turn » (White Glove Gourmand) | R | compte `diedThisTurn` (`statics.ts`), condition d'intervention 603.4 | | |
 | « its owner » (Yes Man) | R | `Who` « owner » (`effects-subject.ts`, `context.ts`) | | |
+| 611.2b « for as long as you control ~ » (Kellogg) : sans effet si la source a changé de contrôleur ou quitté le champ de bataille avant la résolution ; prend fin quand c'est le cas ensuite | R | durée `sourceControlled` (`layers.ts`), `takeControl.whileControlSource`, `syncControl` (plusieurs passes) | | |
+| 603.12 « Target opponent gains control of ~. When they do, … » (Yes Man) | R | réflexe `afterCost` après `gainControl` (`state.paid` si le contrôle a changé) | | |
+| 702.61a seconde scindée (V.A.T.S.) : ni sort, ni capacité activée autre que de mana tant que le sort est sur la pile | R | `splitSecondSpell` (`castSpell`, `activateAbility`) | les capacités déclenchées et actions spéciales restent permises (702.61b) | |
+| « any number of target creatures with equal toughness » (V.A.T.S.) | P | `TargetSpec.sameToughness` (`targetSetError`), `destroy.fromIndex` | l'égalité n'est vérifiée qu'au choix des cibles, pas de nouveau à la résolution | #231 |
+| 701.50c plusieurs permanents connivent (Lethal Scheme : « each creature that convoked ~ connives ») | P | `connive.on = "convokers"`, `convokedBy[].id` | l'une après l'autre dans l'ordre de convocation ; le joueur ne choisit pas l'ordre | #231 |
+| 702.138 échappée donnée (Desdemona : « gains escape until end of turn. The escape cost is equal to its mana cost plus exile two other cards ») | R | `grantEscape`, `CardInstance.escapeGrant`, `graveyardCastOption` | | |
+| 701.38 vote secret pour une créature, « up to one » (Vault 11) | R | vote `forCreature`, `voteCreatureOutcome` | | |
+| 706.2 plusieurs dés, « whenever you roll a 4 or higher », « for each even result », « rolled 6 exactly seven times » (Luck Bobblehead, Mr. House) | P | `rollDie.count` / `plusTreasureMana`, événement `diceRolled.amount`, `ifDiceFace`, `ifEventAmount`, quantité `evenDice` | Mr. House : seul le mana des Trésors engagés pendant le paiement compte (un mana de Trésor déjà en réserve ne compte pas) | #231 |
+| 707.12 lancer une copie (Mysterious Stranger : copie tirée au hasard parmi les cartes exilées) | R | `exileGraveyardTargetsCopyRandom`, `freshTargets` (cibles choisies comme pour un sort lancé, 601.2c) ; une copie sans cible légale obligatoire n'est pas lancée | | |
+| 700.3 « Choose a creature at random » (The Nipton Lottery) | R | `chooseRandomPermanent`, `takeControl.chosen`, `destroyAll.exceptChosen` | | |

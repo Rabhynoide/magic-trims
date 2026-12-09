@@ -6,6 +6,7 @@ import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, faceTypeL
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
+import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
@@ -425,8 +426,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // « … you control » : le permanent doit toujours être à toi.
       if (effect.permanent === "self" ? c.controllerId !== caster.id : false) break;
       // Wrong Turn sur une créature que l'adversaire visé contrôle déjà : l'effet de contrôle existe (couche 2) mais rien ne change ; le journal le dit.
-      if (c.controllerId === p.id) log(g, null, `${p.name} contrôle déjà ${cardName(g, c)} : rien ne change.`);
+      const already = c.controllerId === p.id;
+      if (already) log(g, null, `${p.name} contrôle déjà ${cardName(g, c)} : rien ne change.`);
       giveControl(g, c, p.id);
+      // Yes Man : « When they do, … » (603.12) : la capacité réflexe suppose que le contrôle a bien changé.
+      state.paid = !already && g.cards[c.instanceId]?.controllerId === p.id;
       break;
     }
     case "takeControlChosen": {
@@ -446,11 +450,29 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "chooseRandomPermanent": {
+      const pool = allMatching(effect.filter);
+      delete state.randomChosen;
+      if (pool.length === 0) {
+        log(g, null, `${sourceName} : aucun permanent à tirer au hasard.`);
+        break;
+      }
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      const pick = pool[Math.floor(r.value * pool.length)]!;
+      state.randomChosen = pick.instanceId;
+      log(g, null, `${sourceName} : ${cardName(g, pick)} est tiré au hasard.`);
+      break;
+    }
     case "takeControl": {
-      const targets = effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
+      const chosen = effect.chosen ? (state.randomChosen ? g.cards[state.randomChosen] : undefined) : undefined;
+      const targets = effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
       for (const c of targets) {
         // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
-        giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : { type: "forever" });
+        // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
+        const src = ability ? g.cards[ability.sourceId] : self;
+        if (effect.whileControlSource && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id)) break;
+        giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : effect.whileControlSource ? { type: "sourceControlled", playerId: caster.id } : { type: "forever" }, effect.whileControlSource ? src!.instanceId : undefined);
         if (effect.untap) untap(g, c);
         if (effect.haste) grantKeywords(g, c, ["haste"]);
       }

@@ -863,6 +863,10 @@ export function pruneContinuousEffects(g: GameState): void {
       // (612.5 : avec les textes gardés, celui qui reste garde le texte reçu tant que l'effet dure.)
       if (e.mod.kind === "exchangeText" && !e.mod.texts && e.affected.length < 2) return false;
       if (e.duration.type === "sourceOnBattlefield") return !!e.sourceId && g.cards[e.sourceId]?.zone === "battlefield";
+      if (e.duration.type === "sourceControlled") {
+        const src = e.sourceId ? g.cards[e.sourceId] : undefined;
+        return !!src && src.zone === "battlefield" && src.controllerId === e.duration.playerId;
+      }
       if (e.duration.type === "source") {
         const src = e.sourceId ? g.cards[e.sourceId] : undefined;
         return !!src && src.zone === "battlefield" && !!src.attachedTo && e.affected.includes(src.attachedTo);
@@ -890,7 +894,7 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
 export function forgetEffectsOn(g: GameState, cardId: string): void {
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects
-    .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield"))
+    .filter((e) => e.sourceId !== cardId || (e.duration.type !== "source" && e.duration.type !== "sourceOnBattlefield" && e.duration.type !== "sourceControlled"))
     .map((e) => (e.affected.includes(cardId) ? { ...e, affected: e.affected.filter((id) => id !== cardId) } : e))
     .filter((e) => e.affected.length > 0);
   if (g.continuousEffects.length === 0) delete g.continuousEffects;

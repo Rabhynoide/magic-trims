@@ -181,7 +181,9 @@ export type EffectDuration =
   /** « For as long as this enchantment remains on the battlefield » : tant que la source est sur le champ de bataille (Exchange of Words). */
   | { type: "sourceOnBattlefield" }
   /** Jusqu'au début du prochain tour de ce joueur (« until your next turn »). */
-  | { type: "untilTurnOf"; playerId: PlayerId };
+  | { type: "untilTurnOf"; playerId: PlayerId }
+  /** « For as long as you control ~ » (Kellogg, 611.2b) : tant que la source est sur le champ de bataille sous le contrôle de ce joueur. */
+  | { type: "sourceControlled"; playerId: PlayerId };
 
 /** Ce que fait un effet continu stocké. */
 export type EffectMod =
@@ -372,7 +374,7 @@ export interface CardInstance {
   /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
   chosenNameType?: { name: string; type: string };
   /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
-  convokedBy?: { typeLine: string; oracleText: string }[];
+  convokedBy?: { typeLine: string; oracleText: string; /** Lethal Scheme : la créature elle-même (« each creature that convoked ~ connives »). */ id?: CardInstanceId }[];
   /** 502.3 (The Pandorica) : le contrôleur a choisi de ne pas dégager ce permanent à son étape de dégagement. */
   stayTapped?: boolean;
   /** Âme liée (702.95) : la créature avec laquelle celle-ci est appariée (tant que le même joueur contrôle les deux). */
@@ -550,6 +552,8 @@ export interface CardInstance {
   gainsRebound?: boolean;
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (le tour où elle l'a gagné). */
   jumpStartTurn?: number;
+  /** Desdemona : « gains escape until end of turn » (tour du don, nombre d'autres cartes à exiler en plus de son coût de mana). */
+  escapeGrant?: { turn: number; exile: number };
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
   evoked?: boolean;
@@ -607,6 +611,8 @@ export interface CardInstance {
   spellCopy?: boolean;
   /** Copie dont le contrôleur peut encore changer les cibles (« You may choose new targets for the copy »). */
   newTargets?: boolean;
+  /** Mysterious Stranger : copie lancée sans cibles (707.12) : ses cibles sont choisies comme pour un sort lancé (601.2c), pas « changées ». */
+  freshTargets?: boolean;
   /** Redirect, Misdirection : le joueur qui choisit les nouvelles cibles de ce sort (sinon son contrôleur). */
   retargetBy?: PlayerId;
   /** Misdirection : « change the target » : la nouvelle cible doit être différente si c'est possible (115.7a). */
@@ -676,6 +682,8 @@ export interface StackAbility {
   /** Capacité donnée à la source (« that creature gains "When this creature dies, …" ») : son texte. */
   grantedText?: string;
   eventAmount?: number;
+  /** Mr. House : mana produit par des Trésors pour payer cette activation (« for each mana from Treasures spent »). */
+  treasureMana?: number;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
   eventCounters?: Record<string, number>;
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */

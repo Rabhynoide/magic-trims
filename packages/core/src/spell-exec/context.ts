@@ -23,6 +23,8 @@ export interface EffectState {
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
+  /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */
+  diceResults?: number[];
   /** Affrontement : le dernier a-t-il été gagné ? */
   clashWon?: boolean;
   /** Vote : le nombre de votes de chaque option. */
@@ -31,6 +33,8 @@ export interface EffectState {
   voteBy?: Record<string, string[]>;
   /** Ensnared by the Mara : les cartes trouvées par « exile cards … until » pendant cette résolution (une par joueur concerné). */
   revealHits?: CardInstanceId[];
+  /** The Nipton Lottery : le permanent tiré au hasard (« Choose a creature at random »). */
+  randomChosen?: CardInstanceId;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
   exiledThisWay: CardInstanceId[];
   // Finale of Devastation : la carte trouvée vient du cimetière (pas de mélange « if you search your library this way »).
@@ -148,6 +152,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).
         if ("greatest" in q) return q.greatest === "manaValue" ? Math.max(0, ...allMatching(q.filter).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]));
+        if ("evenDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 === 0).length;
         if ("sacrificed" in q) return Math.max(0, (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);

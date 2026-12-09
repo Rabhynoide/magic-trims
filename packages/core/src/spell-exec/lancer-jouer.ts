@@ -1,7 +1,8 @@
 import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
+import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
-import { attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
-import { shuffleInPlace } from "../rng.js";
+import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
+import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -258,6 +259,53 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "becomePrepared": {
       if (self) prepare(g, self);
+      break;
+    }
+    case "exileGraveyardTargetsCopyRandom": {
+      const exiled: CardInstance[] = [];
+      for (let i = effect.first; i < targets.length; i++) {
+        const c = legal[i] ? card(i) : undefined;
+        if (!c || c.zone !== "graveyard") continue;
+        const name = cardName(g, c);
+        const moved = moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${name} est exilé(e) (${sourceName}).`);
+        if (moved.zone === "exile") exiled.push(moved);
+      }
+      state.exiledThisWay = exiled.map((c) => c.instanceId);
+      if (exiled.length < effect.min) break;
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      const picked = exiled[Math.floor(r.value * exiled.length)]!;
+      log(g, null, `${cardName(g, picked)} est choisi(e) au hasard (${sourceName}).`);
+      // 707.12 : la copie est lancée (608.2g, pendant la résolution) ; le joueur peut refuser.
+      const yes = askReplacementChoice(caster.id, `${sourceName} : lancer une copie de ${cardName(g, picked)} sans payer son coût de mana ?`, [{ id: "yes", label: "Lancer la copie" }, { id: "no", label: "Ne pas la lancer" }], "yes");
+      if (yes !== "yes") break;
+      const data = g.cardData[picked.cardId]!;
+      const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+      const copy = newInstance(g, picked.cardId, caster.id, "stack");
+      copy.faceIndex = picked.faceIndex;
+      copy.isToken = true;
+      copy.spellCopy = true;
+      copy.targets = [];
+      // 601.2c : sans cible légale pour une cible obligatoire, la copie ne peut pas être lancée (elle cesse d'exister, 707.12).
+      const specs = spellEffectsOf(g, copy)?.targets ?? [];
+      const required = specs.filter((s) => !s.upTo && !s.anyNumber);
+      if (required.some((s) => legalTargets(g, s, caster.id, copy.instanceId).length === 0)) {
+        delete g.cards[copy.instanceId];
+        log(g, null, `La copie de ${cardName(g, picked)} n'a aucune cible légale : elle ne peut pas être lancée.`);
+        break;
+      }
+      g.stack.push(copy.instanceId);
+      // Le lanceur choisit les cibles de la copie (601.2c).
+      if (specs.length > 0) {
+        copy.newTargets = true;
+        copy.freshTargets = true;
+      }
+      const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+      const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+      caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+      emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+      log(g, null, `${caster.name} lance une copie de ${cardName(g, picked)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castCopyEventCard": {

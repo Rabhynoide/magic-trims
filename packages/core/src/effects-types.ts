@@ -60,6 +60,8 @@ export interface TargetSpec {
   eachRequired?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;
+  /** V.A.T.S. : « any number of target creatures with equal toughness » (contrainte sur l'ensemble des cibles, 601.2c). */
+  sameToughness?: boolean;
   /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
   max?: number;
   /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
@@ -134,6 +136,8 @@ export interface GraveyardFilter {
   notTypes?: string[];
   /** « Aura or Equipment card » (Brotherhood Outcast) : au moins un de ces sous-types. */
   subtypes?: string[];
+  /** Desdemona : « that's an artifact or that has mana value 3 or less » (l'un ou l'autre). */
+  typeOrMaxMv?: { type: string; maxManaValue: number };
 }
 
 /** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
@@ -378,6 +382,8 @@ export type Quantity =
   | { greatest: "power" | "toughness" | "manaValue"; filter: PermanentFilter }
   /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût) ; Eldritch Evolution : sa valeur de mana. */
   | { sacrificed: "power" | "toughness" | "manaValue" }
+  /** Luck Bobblehead : « for each even result » (dés lancés par l'effet précédent). */
+  | { evenDice: true }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
   | { counters: string }
   /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
@@ -467,6 +473,10 @@ export type Effect = EffectBase & {
   ifFlip?: "win" | "lose";
   /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */
   ifRoll?: { min: number; max: number };
+  /** Luck Bobblehead : « If you rolled 6 exactly seven times » (résultats des dés lancés par cet effet). */
+  ifDiceFace?: { face: number; times: number };
+  /** Mr. House : « If you rolled 6 or higher » (le résultat du dé de l'événement déclencheur). */
+  ifEventAmount?: { min: number };
   /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
   ifClash?: "win" | "lose";
   /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */
@@ -534,9 +544,9 @@ type EffectBase =
   | { type: "exileUntilKeepOrPair" }
   /** Mana Drain : « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value » (603.7, première ou seconde phase principale). */
   | { type: "delayedManaNextMain"; mana: string; amount: Amount }
-  | { type: "destroy"; target: number }
+  | { type: "destroy"; target: number; /** V.A.T.S. : « Destroy the chosen creatures » (toutes les cibles à partir de cet indice). */ fromIndex?: boolean }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
-  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
+  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Nipton Lottery : « destroy all other creatures » (sauf le permanent tiré au hasard). */ exceptChosen?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
@@ -598,6 +608,8 @@ type EffectBase =
   | { type: "damageAttacked"; amount: Amount }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
+  /** Desdemona : « … gains escape until end of turn. The escape cost is equal to its mana cost plus exile N other cards from your graveyard » (702.138). */
+  | { type: "grantEscape"; target: number; exile: number }
   | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
@@ -867,7 +879,7 @@ type EffectBase =
   /** Brine Elemental : « each opponent skips their next untap step ». */
   | { type: "skipNextUntap"; who: Who }
   /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
-  | { type: "connive"; on: "self" | "event" | { target: number } }
+  | { type: "connive"; on: "self" | "event" | { target: number } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
   /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
   | { type: "discover"; count: Amount; who?: Who }
   /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
@@ -889,7 +901,11 @@ type EffectBase =
       forPlayer?: boolean;
       /** Prisoner's Dilemma : « each opponent secretly chooses » (un choix, pas un vote : pas de vote supplémentaire, 701.38d). */
       voters?: "opponents";
+      /** Vault 11 : « votes for up to one creature » (les options sont les créatures sur le champ de bataille, ou aucune). */
+      forCreature?: boolean;
     }
+  /** Vault 11 : « If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes. » */
+  | { type: "voteCreatureOutcome" }
   /**
    * Blessures selon les votes (Mob Verdict : « For each vote an opponent received, ~ deals 2 damage to that player and each creature that player controls ») ;
    * Prisoner's Dilemma : `unanimous` (« If each opponent chose silence, ~ deals 4 damage to each of them »), `otherwise` (« … to each opponent who chose silence »).
@@ -923,7 +939,7 @@ type EffectBase =
    */
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
-  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount }
+  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
   /** Delina : « You may roll again » (706.3c) : relancer le même dé, avec les mêmes modificateurs, et relire la table. */
   | { type: "rollAgain"; optional?: boolean }
   /**
@@ -1306,7 +1322,9 @@ type EffectBase =
    * `attacking` : « If you gain control of a creature this way, tap it, and it's attacking that player » (508.4 : elle n'a pas été déclarée attaquante).
    */
   | { type: "takeControlChosen"; who: Who; attacking?: boolean }
-  | { type: "takeControl"; target?: number; filter?: PermanentFilter; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean }
+  /** The Nipton Lottery : « Choose a creature at random » (le permanent tiré devient « that creature » pour la suite). */
+  | { type: "chooseRandomPermanent"; filter: PermanentFilter }
+  | { type: "takeControl"; target?: number; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean; /** Kellogg : « for as long as you control ~ » (611.2b). */ whileControlSource?: boolean }
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
@@ -1393,6 +1411,11 @@ type EffectBase =
   | { type: "castAmongExiled" }
   /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
   | { type: "castCopyEventCard" }
+  /**
+   * Mysterious Stranger : « for each graveyard …, exile target instant or sorcery card from that graveyard. If two or more cards are exiled
+   * this way, choose one of them at random and copy it. You may cast the copy without paying its mana cost. » (cibles à partir de `first`).
+   */
+  | { type: "exileGraveyardTargetsCopyRandom"; first: number; min: number }
   /** Hurkyl : « reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. » */
   | { type: "revealPerType"; count: number }
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */

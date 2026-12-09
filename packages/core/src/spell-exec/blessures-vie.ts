@@ -11,7 +11,7 @@ import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, eventAmount, eventPlayer, damageFrom, state, amountOf, self, whoOf, card, player, allMatching, destroy } = c;
   switch (effect.type) {
     case "damageModifyTurn": {
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
@@ -368,6 +368,22 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "vote": {
+      if (effect.forCreature) {
+        // Vault 11 : décompte par créature (identifiant) ; une option en mots = pas de vote.
+        const votes: Record<string, number> = {};
+        log(g, null, "Les votes secrets sont révélés.");
+        for (const [seat, p] of voteParticipants(g, caster.id, effect).entries()) {
+          const said = source.choices?.[voteKey(state.current, seat)]?.[0];
+          if (!said || said.startsWith(WORD_OPTION) || !g.cards[said]) {
+            if (said) log(g, null, `${p.name} ne vote pour aucune créature.`);
+            continue;
+          }
+          votes[said] = (votes[said] ?? 0) + 1;
+          log(g, null, `${p.name} vote pour ${cardName(g, g.cards[said]!)}.`);
+        }
+        state.votes = votes;
+        break;
+      }
       // Vote pour un joueur : le décompte est tenu par identifiant de joueur (le nom n'est que l'option affichée).
       const idOf = (name: string) => (effect.forPlayer ? g.turnOrder.find((id) => g.players[id]!.name === name) : name);
       const votes: Record<string, number> = effect.forPlayer ? Object.fromEntries(g.turnOrder.map((id) => [id, 0])) : Object.fromEntries(effect.options.map((o) => [o, 0]));
@@ -384,6 +400,20 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       state.votes = votes;
       state.voteBy = voteBy;
       if (!effect.voters) log(g, null, `Résultat du vote : ${Object.entries(votes).map(([o, n]) => `${effect.forPlayer ? g.players[o]!.name : o} ${n}`).join(", ")}.`);
+      break;
+    }
+    case "voteCreatureOutcome": {
+      const votes = state.votes ?? {};
+      const best = Math.max(0, ...Object.values(votes));
+      if (best === 0) {
+        log(g, null, "Aucune créature n'a reçu de vote : chaque joueur pioche une carte.");
+        for (const id of g.turnOrder) if (!g.players[id]!.hasConceded) drawCards(g, g.players[id]!, 1);
+        break;
+      }
+      for (const [id, n] of Object.entries(votes)) {
+        const c = g.cards[id];
+        if (n === best && c?.zone === "battlefield") destroy(c);
+      }
       break;
     }
     case "chooseSecretOpponent": {
@@ -492,6 +522,25 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "rollDie": {
       // 614.1a (Wyll, Barbarian Class) : un dé de plus par effet, le plus faible ignoré à chaque fois (706.6 : un dé ignoré n'a jamais été lancé).
       const extra = extraDiceFor(g, caster.id);
+      if (effect.count !== undefined || effect.plusTreasureMana) {
+        // Luck Bobblehead, Mr. House : plusieurs dés ; chacun est un lancer (706.2) et déclenche « whenever you roll ».
+        const n = (effect.count !== undefined ? amountOf(effect.count) : 1) + (effect.plusTreasureMana ? (ability?.treasureMana ?? 0) : 0);
+        const results: number[] = [];
+        for (let d = 0; d < n; d++) {
+          let best = 0;
+          for (let i = 0; i <= extra; i++) {
+            const r = nextRandom(g.rngState);
+            g.rngState = r.state;
+            best = Math.max(best, 1 + Math.floor(r.value * effect.sides));
+          }
+          results.push(best);
+        }
+        state.diceResults = results;
+        if (results.length > 0) state.dieRoll = results[results.length - 1];
+        log(g, null, n === 0 ? `${caster.name} ne lance aucun dé.` : `${caster.name} lance ${plural(n, `d${effect.sides}`, `d${effect.sides}`)} : ${results.join(", ")}.`);
+        for (const r of results) emit(g, { type: "diceRolled", playerId: caster.id, amount: r });
+        break;
+      }
       const rolls: number[] = [];
       for (let i = 0; i <= extra; i++) {
         const r = nextRandom(g.rngState);
@@ -504,7 +553,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       state.dieRoll = natural + bonus;
       const kept = extra > 0 ? ` (${rolls.join(", ")} : ${plural(extra, "plus faible ignoré", "plus faibles ignorés")})` : "";
       log(g, null, `${caster.name} lance un d${effect.sides} : ${natural}${kept}${bonus ? ` + ${bonus} = ${state.dieRoll}` : ""}.`);
-      emit(g, { type: "diceRolled", playerId: caster.id });
+      state.diceResults = [state.dieRoll];
+      emit(g, { type: "diceRolled", playerId: caster.id, amount: state.dieRoll });
       break;
     }
     case "coinFlipDamage": {

@@ -1039,6 +1039,18 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       result.effects.push({ type: "vote", options: [], secret: true, forPlayer: true });
       continue;
     }
+    // Vault 11 : « Each player secretly votes for up to one creature, then those votes are revealed. »
+    if (/^each player secretly votes for up to one creature$/i.test(s)) {
+      result.effects.push({ type: "vote", options: [], secret: true, forCreature: true });
+      continue;
+    }
+    if (/^if no creature got votes, each player draws a card$/i.test(s) && result.effects.at(-1)?.type === "vote") {
+      if (/^otherwise, destroy each creature with the most votes or tied for most votes\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+        result.effects.push({ type: "voteCreatureOutcome" });
+        followUps.push(/^otherwise, destroy each creature with the most votes or tied for most votes$/i);
+        continue;
+      }
+    }
     // Prisoner's Dilemma : « Each opponent secretly chooses silence or snitch, then the choices are revealed. »
     if ((m = /^each opponent secretly chooses ([a-z]+) or ([a-z]+)$/i.exec(s))) {
       result.effects.push({ type: "vote", options: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], secret: true, voters: "opponents" });
@@ -1175,6 +1187,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       if (m[2]) result.effects.push({ type: "draw", who: "you", count: "event" });
       continue;
     }
+    // Yes Man : « Target opponent gains control of ~. When they do, you draw two cards … » (603.12 : réflexe, si le contrôle a changé).
+    if ((m = /^when they do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "gainControl") {
+      const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+      result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, afterCost: true });
+      result.unknown.push(...body.unknown);
+      continue;
+    }
     // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
     if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
       const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
@@ -1185,6 +1204,19 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       continue;
     }
     // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
+    // Mysterious Stranger : « for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard.
+    // If two or more cards are exiled this way, choose one of them at random and copy it. You may cast the copy without paying its mana cost. »
+    if ((m = /^for each graveyard with an? (.+?) card in it, exile target (.+?) card from that graveyard$/i.exec(s)) && m[1]!.toLowerCase() === m[2]!.toLowerCase()) {
+      const filter = parseGraveyardTarget(`target ${m[2]!} card from a graveyard`);
+      const next = sentences.slice(sentences.indexOf(sentence) + 1).map((x) => x.trim().replace(/\.$/, ""));
+      const many = /^if (two|three) or more cards are exiled this way, choose one of them at random and copy it$/i.exec(next[0] ?? "");
+      if (filter && many && /^you may cast the copy without paying its mana cost$/i.test(next[1] ?? "")) {
+        const first = target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perPlayer: true, eachRequired: true });
+        result.effects.push({ type: "exileGraveyardTargetsCopyRandom", first, min: NUMBER_WORDS[many[1]!.toLowerCase()]! });
+        followUps.push(/^if (?:two|three) or more cards are exiled this way, choose one of them at random and copy it$/i, /^you may cast the copy without paying its mana cost$/i);
+        continue;
+      }
+    }
     // Guff Rewrites History : « For each player, choose target nonenchantment, nonland permanent that player controls. » (une cible par joueur).
     if ((m = /^for each player, choose (up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
       const filter = parsePermanentFilter(m[2]!)!;
@@ -1502,6 +1534,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const filter = parseGraveyardTarget(`target ${m[2]!} from your graveyard`);
       if (filter) {
         target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) });
+        continue;
+      }
+    }
+    // Desdemona : « target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end
+    // of turn. The escape cost is equal to its mana cost plus exile two other cards from your graveyard. »
+    if ((m = /^target (.+? card) in your graveyard(?: that's an? ([a-z]+) or that has mana value (\d+) or less)? gains escape until end of turn$/i.exec(s))) {
+      const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+      const cost = new RegExp(`^the escape cost is equal to its mana cost plus exile (\\w+) other cards from your graveyard\\.?$`, "i").exec(next);
+      const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);
+      const n = cost ? (NUMBER_WORDS[cost[1]!.toLowerCase()] ?? null) : null;
+      if (filter && n !== null) {
+        if (m[2]) filter.typeOrMaxMv = { type: m[2]!.toLowerCase(), maxManaValue: parseInt(m[3]!, 10) };
+        result.effects.push({ type: "grantEscape", target: target({ label: graveyardLabel(filter), graveyard: filter }), exile: n });
+        followUps.push(/^the escape cost is equal to its mana cost plus exile \w+ other cards from your graveyard$/i);
         continue;
       }
     }
@@ -4094,6 +4140,30 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
     }
+    // V.A.T.S. : « Choose any number of target creatures with equal toughness. Destroy the chosen creatures. »
+    if ((m = /^choose any number of target (.+?)s with equal toughness$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+      const filter = parsePermanentFilter(m[1]!)!;
+      const i = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, sameToughness: true });
+      if (/^destroy the chosen (?:creatures|permanents)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+        result.effects.push({ type: "destroy", target: i, fromIndex: true });
+        followUps.push(/^destroy the chosen (?:creatures|permanents)$/i);
+      } else result.unknown.push(sentence);
+      continue;
+    }
+    // The Nipton Lottery : « Choose a creature at random. You gain control of that creature until end of turn. … Then destroy all
+    // other creatures. » (700.2-like : tirage parmi les permanents ; « that creature » et « all other » renvoient au permanent tiré).
+    if ((m = /^choose an? (.+?) at random$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "chooseRandomPermanent", filter: parsePermanentFilter(m[1]!)! });
+      continue;
+    }
+    if ((m = /^(?:you )?gain control of that (creature|permanent)( until end of turn)?$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent")) {
+      result.effects.push({ type: "takeControl", chosen: true, ...(m[2] ? { untilEndOfTurn: true } : {}) });
+      continue;
+    }
+    if ((m = /^(?:then )?destroy all other (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent") && parsePermanentFilter(m[1]!)) {
+      result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[1]!)!, exceptChosen: true });
+      continue;
+    }
     // Martial Coup : « If X is 5 or more, destroy all other creatures. » (les jetons créés par le sort survivent)
     if ((m = /^if X is (\d+) or more, destroy all other (creatures)$/i.exec(s))) {
       result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[2]!)!, exceptCreated: true, ifXAtLeast: parseInt(m[1]!, 10) });
@@ -4634,12 +4704,12 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         continue;
       }
       result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
-    } else if ((m = /^gain control of (target|all) (.+?)( until end of turn)?$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    } else if ((m = /^gain control of (target|all) (.+?)( until end of turn| for as long as you control ~)?$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
       const filter = parsePermanentFilter(m[2]!)!;
       result.effects.push({
         type: "takeControl",
         ...(m[1]!.toLowerCase() === "target" ? { target: target({ label: permanentLabel(filter), permanent: filter }) } : { filter }),
-        ...(m[3] ? { untilEndOfTurn: true } : {}),
+        ...(m[3] && /end of turn/i.test(m[3]) ? { untilEndOfTurn: true } : m[3] ? { whileControlSource: true } : {}),
       });
     } else if ((m = /^untap target (.+?) and gain control of it until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
       // Word of Seizing, Threaten.
