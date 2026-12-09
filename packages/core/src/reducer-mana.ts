@@ -1,4 +1,4 @@
-import { editCardOf } from "./etat-copie.js";
+import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType } from "./statics.js";
@@ -231,6 +231,12 @@ export function cardManaRestrictions(g: GameState, card: CardInstance): (ManaRes
  * mana en plus des auras (Utopia Sprawl, Fertile Ground : un choix par couleur).
  */
 function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
+  // Sur un état gelé (essais de coups des bots), le résultat ne change plus : un calcul par carte et par état.
+  if (textOverride !== undefined) return cardManaDetailedCalc(g, card, textOverride);
+  return memoEtatGele(g, card, () => cardManaDetailedCalc(g, card));
+}
+
+function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
@@ -320,27 +326,37 @@ function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: strin
 
 
 
+/** Les « donne une capacité de mana » écrites sur les permanents, dans l'ordre des joueurs (un seul parcours par état gelé). */
+function manaGrantsOnBattlefield(g: GameState): { other: CardInstance; grant: NonNullable<ReturnType<typeof grantedManaAbility>> }[] {
+  return memoEtatGele(g, "dons-de-mana", () => {
+    const out: { other: CardInstance; grant: NonNullable<ReturnType<typeof grantedManaAbility>> }[] = [];
+    for (const pid of g.turnOrder) {
+      for (const id of g.players[pid]?.zones.battlefield ?? []) {
+        const other = g.cards[id]!;
+        if (other.faceDown) continue;
+        const data = g.cardData[other.cardId];
+        const text = data?.faces?.[other.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+        if (!text.includes(" ha")) continue;
+        for (const line of text.split("\n")) {
+          const grant = grantedManaAbility(line);
+          if (grant) out.push({ other, grant });
+        }
+      }
+    }
+    return out;
+  });
+}
+
 /** Les capacités de mana que d'autres permanents donnent à celui-ci (« Lands you control have "…" », « Enchanted land has "…" »). */
 function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string): string[] {
   // Capacités de mana gagnées par les couches (Imprisoned in the Moon : « {T}: Add {C} »).
   const abilities: string[] = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card).abilities.filter((t) => /^\{T\}: Add /.test(t)).map((t) => t.replace(/\.?$/, ".")) : [];
-  for (const pid of g.turnOrder) {
-    for (const id of g.players[pid]?.zones.battlefield ?? []) {
-      const other = g.cards[id]!;
-      if (other.faceDown) continue;
-      const data = g.cardData[other.cardId];
-      const text = data?.faces?.[other.faceIndex]?.oracleText ?? data?.oracleText ?? "";
-      if (!text.includes(" ha")) continue;
-      for (const line of text.split("\n")) {
-        const grant = grantedManaAbility(line);
-        if (!grant) continue;
-        const fits =
-          grant.to === "enchanted"
-            ? other.attachedTo === card.instanceId
-            : other.controllerId === card.controllerId && (grant.to === "permanent" || new RegExp(`\\b${grant.to}\\b`).test(typeLine));
-        if (fits) abilities.push(grant.ability);
-      }
-    }
+  for (const { other, grant } of manaGrantsOnBattlefield(g)) {
+    const fits =
+      grant.to === "enchanted"
+        ? other.attachedTo === card.instanceId
+        : other.controllerId === card.controllerId && (grant.to === "permanent" || new RegExp(`\\b${grant.to}\\b`).test(typeLine));
+    if (fits) abilities.push(grant.ability);
   }
   return abilities;
 }

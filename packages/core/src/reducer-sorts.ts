@@ -1,4 +1,4 @@
-import { editCardOf } from "./etat-copie.js";
+import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { type ManaType } from "./mana.js";
@@ -42,12 +42,14 @@ export function commanderColorCount(g: GameState, playerId: PlayerId): number {
 
 /** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
 export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
-  const colors = new Set<string>();
-  for (const c of Object.values(g.cards)) {
-    if (!c.isCommander || c.ownerId !== playerId) continue;
-    for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
-  }
-  return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
+  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => {
+    const colors = new Set<string>();
+    for (const c of Object.values(g.cards)) {
+      if (!c.isCommander || c.ownerId !== playerId) continue;
+      for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
+    }
+    return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
+  });
 }
 
 

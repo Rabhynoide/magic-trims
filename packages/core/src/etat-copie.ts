@@ -236,3 +236,22 @@ export function freezeState(state: GameState): boolean {
   freezeTree(state);
   return true;
 }
+
+
+const memosGeles = new WeakMap<GameState, Map<unknown, unknown>>();
+
+/**
+ * Calcule `calc` une seule fois par état gelé et par clé (`cle` : un objet ou une chaîne). Un état gelé ne change plus
+ * (`freezeState`) : une lecture qui n'en dépend que donne toujours le même résultat, que le bot ou le moteur la
+ * redemande pour chaque coup candidat. Sur un état non gelé (en cours d'écriture), `calc` est rejoué à chaque fois.
+ * Le résultat est partagé : à ne pas modifier.
+ */
+export function memoEtatGele<T>(state: GameState, cle: unknown, calc: () => T): T {
+  if (!Object.isFrozen(state)) return calc();
+  let memo = memosGeles.get(state);
+  if (!memo) memosGeles.set(state, (memo = new Map()));
+  if (memo.has(cle)) return memo.get(cle) as T;
+  const v = calc();
+  memo.set(cle, v);
+  return v;
+}
