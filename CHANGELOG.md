@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Tests plus rapides (outillage, aucun changement en jeu, #463)** : les deux parties rejouées par `essai-sans-copie.test.ts` sont plus courtes (le test passe de 24 s à 7 s, la suite de `core` d'environ 40 s à 25 s), avec les mêmes contrôles et seuils. Le reste de #463 (typecheck, `isolate: false`) était déjà fait.
 - **Jeton du serveur central chiffré sur ce PC (sécurité, #467)** : le jeton de ton appareil n'est plus écrit en clair dans le stockage de l'appli, mais chiffré par Windows (`safeStorage`, lié à ta session). Un ancien jeton en clair est chiffré au premier lancement. Si Windows ne peut pas le déchiffrer (autre session), il faut se reconnecter au groupe. Le fichier `miroir-campagne.json` (campagnes de bots en ligne de commande) garde le jeton en clair, car le script doit le lire : ne le partage pas. Non vérifié sur Windows réel.
 - **Dépendances mises à jour (outillage, aucun changement en jeu, #471)** : Electron 45.5.0 → 45.6.2, ws 8.23.0 → 8.23.1, vite 8.4.0 → 8.4.2 et correctif de `cross-spawn` (faille Windows). Typecheck, tests et build de l'appli verts ; l'installateur Windows est produit par la CI à la fusion.
 - **Moteur encore un peu plus rapide (+5 %, aucun changement en jeu, #469)** : la copie de l'état avant chaque action copie les joueurs, la pile et le combat sans passer par `structuredClone` (les cartes, elles, y restent : copiées à la main, elles ralentissaient le reste). Parties de bots rejouées à l'identique, état par état. (PR 490)
