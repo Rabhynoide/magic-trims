@@ -1071,6 +1071,13 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         const w = effect.revealedOf;
         const victimId = typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
         const victim = victimId ? g.players[victimId] : undefined;
+        // 608.2c : la main est révélée avant le choix (« reveals their hand. You may cast … from among them ») : le lanceur
+        // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.
+        if (victim && !card.revealedHandFirst) {
+          for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+          log(g, null, `${victim.name} révèle sa main : ${victim.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
+          card.revealedHandFirst = true;
+        }
         const among = (victim?.zones.hand ?? []).filter((id) => {
           const d = g.cardData[g.cards[id]!.cardId];
           const t = (d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "").toLowerCase();
@@ -1080,7 +1087,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           card.choices = { ...(card.choices ?? {}), [index]: [] };
           continue;
         }
-        card.cardChoice = { index, options: among, min: 0, max: 1, label: `Tu peux choisir ${(effect.types ?? []).join(" ou ")} parmi la main révélée de ${victim!.name} à lancer sans payer son coût de mana` };
+        card.cardChoice = { index, options: among, min: 0, max: 1, label: `Tu peux choisir ${(effect.types ?? []).map((t) => `un ${TYPE_FR[t] ?? t}`).join(" ou ")} parmi la main révélée de ${victim!.name} à lancer sans payer son coût de mana` };
         return true;
       }
       const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {

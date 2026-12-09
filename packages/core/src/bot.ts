@@ -20,6 +20,7 @@ import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPow
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
+import { legalActions } from "./ia/coups.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
 export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | null {
@@ -61,8 +62,8 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Psychic Paper : le nom et le type de la créature équipée, sans changement.
   if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
-  // Lancer gratuit (cascade, suspension) : le bot ne sait pas lancer une carte de l'exil, il y renonce.
-  if (g.pendingCast?.playerId === botId) return { type: "declineCast", cardId: g.pendingCast.cardId };
+  // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
+  if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
 
   // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
@@ -290,6 +291,25 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     if (accepted(g, botId, action)) return action;
   }
   return null;
+}
+
+/** Un sort qui nuit à ses cibles (blessures, destruction, exil, renvoi, -X/-X, défausse…) : il vise un adversaire. */
+const HOSTILE_SPELL = /\b(?:destroy|exile|damage|counter target|return target [^.]*? to (?:its|their) owner's hand|tap target|gets -\d|loses|discards?|sacrifices?|mills?)\b/i;
+
+/**
+ * Le lancer proposé pendant une résolution (`pendingCast`) : le premier que le moteur accepte, ses cibles chez un
+ * adversaire pour un sort hostile, chez lui sinon (Expedite sur sa créature, Lightning Bolt sur un adversaire).
+ */
+function pendingCastAction(g: GameState, botId: PlayerId): GameAction | null {
+  const card = g.cards[g.pendingCast!.cardId];
+  if (!card) return null;
+  const casts = legalActions(g, botId, { limit: 12 }).actions.filter((a): a is Extract<GameAction, { type: "castSpell" }> => a.type === "castSpell" && a.cardId === card.instanceId);
+  if (casts.length === 0) return null;
+  const data = g.cardData[card.cardId];
+  const hostile = HOSTILE_SPELL.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  const mine = (t: Target) => (t.kind === "player" ? t.id === botId : g.cards[t.id]?.controllerId === botId);
+  const score = (a: Extract<GameAction, { type: "castSpell" }>) => (a.targets ?? []).reduce((n, t) => n + (mine(t) === hostile ? -1 : 1), 0);
+  return casts.reduce((best, a) => (score(a) > score(best) ? a : best));
 }
 
 /** Le premier coup accepté par le moteur parmi les candidats. */

@@ -47,9 +47,10 @@ describe("Lancer gratuit pendant la résolution (608.2g)", () => {
     expect(after.players.p1!.zones.exile).toHaveLength(0);
   });
 
-  it("le bot et le chrono renoncent", () => {
+  it("le bot lance le sort ; le chrono renonce", () => {
     const { g, id } = pending();
-    expect(chooseBotAction(g, "p1")).toEqual({ type: "declineCast", cardId: id });
+    // Le bot simple lance le sort proposé (il y renonçait toujours, même quand il pouvait le lancer).
+    expect(chooseBotAction(g, "p1")).toMatchObject({ type: "castSpell", cardId: id });
     expect(timeoutAction(g, "p1")).toEqual({ type: "declineCast", cardId: id });
     expect(timeoutAction(g, "p2")).toBeNull();
   });
