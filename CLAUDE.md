@@ -11,7 +11,7 @@ Jeu Windows de Magic: The Gathering Commander entre amis (2 à 5 joueurs, usage 
 | `app` | Appli Electron + React (`renderer/src`), mises à jour auto (`main/updater.ts`). |
 | `central` | Serveur central facultatif (Cloudflare Workers + Durable Objects, partage de decks). Voir `docs/serveur-central.md`. |
 
-Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests, puis publie une release `0.1.<run>` à chaque fusion sur `main`.
+Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests (sautés sur une PR de pure doc : seulement `*.md`, `docs/`, `.claude/`), puis publie une release `0.1.<run>` à chaque fusion sur `main`.
 
 ## Règles officielles : exigence du user
 
@@ -23,7 +23,7 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 ## Le moteur : le texte Oracle est lu par motifs
 
-**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières (`packages/core/src/effects*.ts`, `lecteurs/` = lecture des sorts phrase par phrase, un fichier par famille, `triggers.ts`, `activated.ts`, `statics.ts`) et produit des structures typées, exécutées par `spell-exec/` via `reducer.ts`. Une carte est « gérée » (`cardSupport` : `full | partial | manual`) si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur. Carte détaillée des fichiers et des aides de test : `.claude/skills/moteur-motif/reference.md`. Tests : vitest dans `packages/core/test/` ; les tests de deck vérifient `cardSupport(...).level` : ne jamais faire régresser une carte « full ».
+**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières (`packages/core/src/effects*.ts`, `lecteurs/` = lecture des sorts phrase par phrase, un fichier par famille, `triggers-*.ts`, `activated.ts`, `statics-*.ts`) et produit des structures typées, exécutées par `spell-exec/` via `reducer-*.ts`. **Où ajouter un effet** : type dans `effects-types.ts`, lecture dans le lecteur de sa famille (`lecteurs/`, ordre dans `lecteurs/index.ts`), exécution dans `spell-exec/` ; un déclencheur dans `triggers-*.ts`, un statique dans `statics-*.ts`, une action de joueur dans `reducer-actions-*.ts`. `reducer.ts`, `triggers.ts`, `statics.ts` ne sont plus que des façades (réexportations) : `grep -ln "function monNom" packages/core/src/<préfixe>*.ts`. Une carte est « gérée » (`cardSupport` : `full | partial | manual`) si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur. Carte détaillée des fichiers et des aides de test : `.claude/skills/moteur-motif/reference.md`. Tests : vitest dans `packages/core/test/` ; les tests de deck vérifient `cardSupport(...).level` : ne jamais faire régresser une carte « full ».
 
 ## Compétences Claude Code (`.claude/skills/`) : procédures chargées à la demande
 
