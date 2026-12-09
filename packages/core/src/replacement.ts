@@ -84,6 +84,8 @@ export interface Replacement<E> {
   apply(event: E): E;
   /** Effet de bord, appelé une seule fois si l'effet est vraiment appliqué (marqueur posé, bouclier retiré…). Reçoit l'événement avant lui. */
   commit?(before: E): void;
+  /** L'effet de bord ne fait que compter (total prévenu) : deux chemins qui ne diffèrent que par lui sont équivalents (#505 : deux The Wanderer). */
+  neutralCommit?: boolean;
 }
 
 interface ReplacementOutcome<E> {
@@ -111,7 +113,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function reachable<E>(event: E, all: Replacement<E>[], used: Set<string>): { event: E; used: string[] }[] {
   const options = choosable(all.filter((r) => !used.has(r.id) && r.applies(event)));
   // Seuls les effets qui ont un effet de bord distinguent deux chemins qui donnent le même événement.
-  if (options.length === 0) return [{ event, used: all.filter((r) => used.has(r.id) && r.commit).map((r) => r.id).sort() }];
+  if (options.length === 0) return [{ event, used: all.filter((r) => used.has(r.id) && r.commit && !r.neutralCommit).map((r) => r.id).sort() }];
   return options.flatMap((r) => reachable(r.apply(event), all, new Set([...used, r.id])));
 }
 
