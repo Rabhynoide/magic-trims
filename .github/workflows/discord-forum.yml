@@ -1,0 +1,65 @@
+name: Forum Discord vers issues
+
+# Toutes les heures : lit le forum Discord « bug / suggestion » et crée une
+# issue pour chaque post où l'approbateur a répondu « accepté ».
+# Réglages (docs/discord-forum.md) : secret DISCORD_TOKEN ; variables
+# DISCORD_GUILD_ID, DISCORD_FORUM_ID, DISCORD_APPROBATEUR_ID (et
+# DISCORD_REPONDRE=1 en option). Sans réglage, le job s'arrête sans erreur.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      simulation:
+        description: "Simulation (n'écrit rien, affiche ce qui serait créé)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-forum
+  cancel-in-progress: false
+
+jobs:
+  relais:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Réglages présents ?
+        id: reglages
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+        run: |
+          if [ -z "$DISCORD_TOKEN" ] || [ -z "${{ vars.DISCORD_FORUM_ID }}" ]; then
+            echo "Relais Discord non configuré (voir docs/discord-forum.md) : rien à faire."
+            echo "pret=non" >> "$GITHUB_OUTPUT"
+          else
+            echo "pret=oui" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.reglages.outputs.pret == 'oui'
+      - uses: actions/setup-node@v4
+        if: steps.reglages.outputs.pret == 'oui'
+        with:
+          node-version: 22
+      - name: Tests du relais
+        if: steps.reglages.outputs.pret == 'oui'
+        run: node --test scripts/discord-forum/logique.test.mts
+      - name: Relais
+        if: steps.reglages.outputs.pret == 'oui'
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_GUILD_ID: ${{ vars.DISCORD_GUILD_ID }}
+          DISCORD_FORUM_ID: ${{ vars.DISCORD_FORUM_ID }}
+          DISCORD_APPROBATEUR_ID: ${{ vars.DISCORD_APPROBATEUR_ID }}
+          DISCORD_REPONDRE: ${{ vars.DISCORD_REPONDRE }}
+          SIMULATION: ${{ inputs.simulation && '1' || '0' }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/discord-forum/relais.mts
