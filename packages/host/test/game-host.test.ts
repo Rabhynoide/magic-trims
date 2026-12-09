@@ -223,7 +223,7 @@ describe("partie", () => {
   it("refuse les actions « à la main » (ajuster les PV…) : le moteur ne les connaît plus", () => {
     const { host, conns } = kept();
     const active = host.state!.turn.activePlayerId;
-    conns[0]!.send({ type: "action", requestId: "m1", action: { type: "adjustLife", playerId: active, delta: 1 } });
+    conns[0]!.send({ type: "action", requestId: "m1", action: { type: "adjustLife", playerId: active, delta: 1 } as never });
     expect(conns[0]!.last("actionResult").ok).toBe(false);
   });
 
@@ -456,9 +456,9 @@ describe("chrono de réflexion", () => {
     const other = s.conns[(i + 1) % 3]!;
     vi.advanceTimersByTime(15_000);
     const before = clocks(s.conns[0]!).length;
-    other.send({ type: "action", action: { type: "draw", count: 1 } });
+    other.send({ type: "action", action: { type: "rollDie", sides: 6 } });
     expect(clocks(s.conns[0]!).length).toBe(before);
-    s.conns[i]!.send({ type: "action", action: { type: "draw", count: 1 } });
+    s.conns[i]!.send({ type: "action", action: { type: "rollDie", sides: 6 } });
     expect(s.conns[0]!.last("clock").clock!.remainingMs).toBe(20_000);
   });
 
