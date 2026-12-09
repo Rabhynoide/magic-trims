@@ -7,6 +7,7 @@ import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
 import { currentTypeLine } from "../src/reducer.js";
+import { stackDecision } from "../src/bot.js";
 import deck from "./planeswalker-party-oracle.json" with { type: "json" };
 
 // Deck Planeswalker Party (Commodore Guff) : cartes que le moteur ne gérait pas entièrement, avec leur texte Oracle exact.
@@ -893,6 +894,27 @@ describe("Copies de capacités de loyauté", () => {
     const before = life(g);
     g = settle(act(g, "p1", { type: "activateAbility", cardId: walker, index: 0 }));
     expect(life(g)).toBe(before + 2);
+  });
+  it("Bot : les copies de Saheeli (Repeated Reverberation) reçoivent deux cibles différentes au lieu de bloquer la partie (#513)", () => {
+    let g = toMain(newTestGame(2));
+    let saheeli: string, art: string, b: string;
+    [g, saheeli] = put(g, "p1", real("Saheeli, Sublime Artificer"));
+    [g, art] = put(g, "p1", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 1);
+    [g, b] = put(g, "p1", bear("Grizzly"), 2);
+    [g] = castFree(g, "p1", real("Repeated Reverberation"));
+    g = settle(g);
+    g = act(g, "p1", { type: "activateAbility", cardId: saheeli, index: 0, targets: [card(g, art), card(g, b)] });
+    // État de la campagne : les copies attendent leurs cibles.
+    g = { ...g, cards: { ...g.cards } };
+    for (const id of g.stack) if (g.cards[id]!.ability && g.cardData[g.cards[id]!.cardId]!.name.startsWith("Saheeli")) g.cards[id] = { ...g.cards[id]!, targets: [], ability: { ...g.cards[id]!.ability!, needsTargets: true } };
+    for (let i = 0; i < 3 && g.stack.some((id) => g.cards[id]!.ability?.needsTargets); i++) {
+      const d = stackDecision(g, "p1");
+      expect(d?.type).toBe("chooseTargets");
+      if (d?.type !== "chooseTargets") return;
+      expect(new Set(d.targets.map((t) => t.id)).size).toBe(2);
+      g = act(g, "p1", d);
+    }
+    expect(g.stack.some((id) => g.cards[id]!.ability?.needsTargets)).toBe(false);
   });
   it("Repeated Reverberation : la prochaine capacité de loyauté est copiée deux fois, puis plus rien (l'éphémère suivant n'est pas copié)", () => {
     let g = toMain(newTestGame(2));
