@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, type DamageModify } from "./damage-modify.js";
@@ -332,7 +333,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     staticsOf(g, sourcePermanent).forEach((s, i) => {
       if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat) && (!s.toCreatures || (!!target.card && isCreature(g, target.card)))) {
         const hit = target.card;
-        prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0, s.shuffleTarget && hit ? () => { hit.shuffleIntoLibrary = true; } : undefined);
+        prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0, s.shuffleTarget && hit ? () => { editCardOf(g, hit).shuffleIntoLibrary = true; } : undefined);
       }
     });
   }
@@ -366,9 +367,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
     if (playerProtectedFrom(g, target.player, source.controllerId)) prevent("protection", "Protection du joueur", () => 0);
-    for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
+    for (let c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "preventToYou") {
+          c = editCardOf(g, c);
           prevent(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
         } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${nm(g, c)} : blessures doublées`, (n) => n * 2);
         // Heart-Shaped Herb : prévient une partie des blessures des sources adverses.
@@ -377,7 +379,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
   }
   if (target.card) {
-    const tc = target.card;
+    let tc = target.card;
     // Panther Habit : la créature équipée reçoit des marqueurs à la place des blessures.
     // Marqueur bouclier : prévient les blessures et se retire.
     const shields = tc.counters.shield ?? 0;
@@ -405,6 +407,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
             foes.length === 1
               ? foes[0]!
               : askReplacementChoice(tc.controllerId, `Quel adversaire prend le contrôle de ${nm(g, tc)} ?`, foes.map((id) => ({ id, label: g.players[id]!.name })), foes[0]!);
+          tc = editCardOf(g, tc);
           tc.betrayedTo = chosen;
         });
       }

@@ -1,3 +1,4 @@
+import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { emptyPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
@@ -73,7 +74,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   g.combat = null;
   // Les permanents des joueurs actifs ne sont plus « malades » (règle 302.6).
   for (const p of activePlayers(g)) {
-    for (const id of p.zones.battlefield) delete g.cards[id]!.summoningSick;
+    for (const id of p.zones.battlefield) delete editCard(g, id).summoningSick;
   }
   log(g, null, `Tour ${g.turn.number}${extra ? " (supplémentaire)" : ""} : c'est à ${activeNames(g)}.`);
   enterStep(g, "untap");
@@ -124,7 +125,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
     for (const pid of g.turnOrder) {
       for (const id of g.players[pid]!.zones.battlefield) {
-        const c = g.cards[id]!;
+        const c = editCard(g, id);
         if (!c.goadedBy) continue;
         c.goadedBy = c.goadedBy.filter((by) => !active.includes(by));
         if (c.goadedBy.length === 0) delete c.goadedBy;
@@ -178,9 +179,9 @@ export function enterStep(g: GameState, step: TurnStep): void {
         const data = g.cardData[top.cardId];
         const typeLine = data?.typeLine ?? "";
         if (/\bCreature\b/.test(typeLine) && typeLineHasCreatureType(typeLine, data?.oracleText ?? "", horn.chosenType)) {
-          addRevealed(top, g.turnOrder);
+          addRevealed(g, top, g.turnOrder);
           moveCardTo(g, top.instanceId, "hand", "top");
-          log(g, null, `${p.name} révèle ${cardName(g, top)} avec ${cardName(g, horn)} et le met dans sa main.`);
+          log(g, null, `${p.name} révèle ${cardName(g, liveCard(g, top))} avec ${cardName(g, horn)} et le met dans sa main.`);
         } else {
           log(g, null, `${p.name} regarde la carte du dessus de sa bibliothèque (${cardName(g, horn)}).`);
         }
@@ -195,7 +196,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         if (card.faceDown || sagaChapters(g.cardData[card.cardId], card.faceIndex) === 0) continue;
         const from = card.counters["lore"] ?? 0;
         if (addCounters(g, card, "lore", 1) === 0) continue;
-        log(g, null, `${cardName(g, card)} reçoit un marqueur de savoir (${from + 1}).`);
+        log(g, null, `${cardName(g, liveCard(g, card))} reçoit un marqueur de savoir (${from + 1}).`);
         emit(g, { type: "lore", cardId: id, from, to: from + 1 });
       }
     }
@@ -276,8 +277,9 @@ export function enterStep(g: GameState, step: TurnStep): void {
       break;
     case "cleanup":
       // Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage.
-      for (const card of Object.values(g.cards)) {
+      for (let card of Object.values(g.cards)) {
         if (!card.sacrificeAtCleanup) continue;
+        card = editCardOf(g, card);
         delete card.sacrificeAtCleanup;
         if (card.zone === "battlefield") {
           log(g, null, `${cardName(g, card)} est sacrifié (lancé avec le flash hors vitesse de rituel).`);
@@ -285,7 +287,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
         }
       }
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
-      for (const card of Object.values(g.cards)) {
+      for (let card of Object.values(g.cards)) {
+        // Copie à l'écriture : seulement les cartes qui ont quelque chose à effacer.
+        if (card.damage === undefined && card.deathtouched === undefined && card.damagedBy === undefined && card.blockRequirements === undefined && card.regenerationShield === undefined && card.ptBoost === undefined && card.ptBoostFrom === undefined && card.ptSwitches === undefined && card.crewed === undefined && card.crewedBy === undefined && card.saddled === undefined && card.saddledBy === undefined && !card.tempCopyRevert && !(card.animated && !card.animated.forever)) continue;
+        card = editCardOf(g, card);
         delete card.damage;
         delete card.deathtouched;
         delete card.damagedBy;

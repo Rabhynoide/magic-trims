@@ -1,3 +1,4 @@
+import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
@@ -36,7 +37,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         for (const x of chosen) {
           if (addCounters(g, x, effect.kind, effect.count) > 0) {
             (state.counteredThisWay ??= []).push({ id: x.instanceId, kind: effect.kind, by: p.id });
-            log(g, null, `${p.name} met ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} sur ${cardName(g, x)}.`);
+            log(g, null, `${p.name} met ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} sur ${cardName(g, liveCard(g, x))}.`);
           }
         }
         if (chosen.length === 0 && effect.optional) log(g, null, `${p.name} ne met pas de marqueur.`);
@@ -44,7 +45,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           const keep = new Set(chosen.map((x) => x.instanceId));
           const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((x) => isCreature(g, x) && !keep.has(x.instanceId));
           for (const x of doomed) sacrificePermanent(g, x);
-          if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((x) => cardName(g, x)).join(", ")}.`);
+          if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((x) => cardName(g, liveCard(g, x))).join(", ")}.`);
         }
       }
       return true;
@@ -123,8 +124,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "shieldCounter": {
       const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
-      const c = id ? g.cards[id] : undefined;
+      let c = id ? g.cards[id] : undefined;
       if (!c || c.zone !== "battlefield") break;
+      c = editCardOf(g, c);
       c.counters.shield = (c.counters.shield ?? 0) + 1;
       log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
       break;
@@ -144,7 +146,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const [id, k] of given) {
         const c = g.cards[id]!;
         if (addCounters(g, c, effect.kind, k) === 0) continue;
-        parts.push(`${cardName(g, c)} (${k})`);
+        parts.push(`${cardName(g, liveCard(g, c))} (${k})`);
       }
       log(g, null, `${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} répartis : ${parts.join(", ")}.`);
       break;
@@ -189,7 +191,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield");
       if (!picked) break;
       const put = addCounters(g, picked, effect.kind, effect.count);
-      if (put > 0) log(g, null, `${cardName(g, picked)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      if (put > 0) log(g, null, `${cardName(g, liveCard(g, picked))} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     case "countersDivided": {
@@ -211,7 +213,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const c = g.cards[id];
         if (!c || c.zone !== "battlefield") continue;
         const put = addCounters(g, c, effect.kind, n);
-        if (put > 0) parts.push(`${cardName(g, c)} (${put})`);
+        if (put > 0) parts.push(`${cardName(g, liveCard(g, c))} (${put})`);
       }
       if (parts.length > 0) log(g, null, `Marqueurs ${counterLabel(effect.kind)} répartis : ${parts.join(", ")}.`);
       break;
@@ -237,7 +239,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           const put = addCounters(g, c, k, c.counters[k] ?? 0);
           if (put > 0) parts.push(`+${put} ${counterLabel(k)}`);
         }
-        if (parts.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, c)} (${parts.join(", ")}).`);
+        if (parts.length > 0) log(g, null, `${caster.name} double les marqueurs de ${cardName(g, liveCard(g, c))} (${parts.join(", ")}).`);
       }
       break;
     }
@@ -299,9 +301,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "soulbondPair": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? [])[0];
       const src = ability ? g.cards[ability.sourceId] : undefined;
-      const other = chosen ? g.cards[chosen] : undefined;
+      let other = chosen ? g.cards[chosen] : undefined;
       if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield" || pairedPartner(g, src) || pairedPartner(g, other) || src.controllerId !== caster.id || other.controllerId !== caster.id) break;
       src.pairedWith = other.instanceId;
+      other = editCardOf(g, other);
       other.pairedWith = src.instanceId;
       log(g, null, `${cardName(g, src)} et ${cardName(g, other)} sont appariées (âme liée).`);
       break;
@@ -315,12 +318,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const id of source.choices?.[index] ?? []) {
         const c = g.cards[id];
         if (!c || !eligible.has(id)) continue;
-        if (addCounters(g, c, "time", 1) > 0) added.push(cardName(g, c));
+        if (addCounters(g, c, "time", 1) > 0) added.push(cardName(g, liveCard(g, c)));
       }
       for (const id of source.choices?.[timeTravelRemoveKey(index)] ?? []) {
         const c = g.cards[id];
         if (!c || !eligible.has(id) || (source.choices?.[index] ?? []).includes(id)) continue;
-        if (removeCounters(g, c, "time", 1) > 0) removed.push(cardName(g, c));
+        if (removeCounters(g, c, "time", 1) > 0) removed.push(cardName(g, liveCard(g, c)));
       }
       log(g, null, `${caster.name} voyage dans le temps${added.length ? ` : un marqueur de temps de plus sur ${added.join(", ")}` : ""}${removed.length ? `${added.length ? ", " : " : "}un de moins sur ${removed.join(", ")}` : ""}${added.length + removed.length === 0 ? " (rien ne change)" : ""}.`);
       break;
@@ -358,7 +361,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (kinds.length === 0 || countersForbiddenOn(g, c)) continue;
         // 701.27a : un marqueur de plus de chaque sorte, mis comme tout marqueur (remplacements 614 et déclencheurs « counters are put »).
         for (const k of kinds) addCounters(g, c, k, 1);
-        grown.push(cardName(g, c));
+        grown.push(cardName(g, liveCard(g, c)));
       }
       log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
       }
@@ -407,8 +410,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "grantReboundEvent": {
-      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      let spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!spell || spell.zone !== "stack") break;
+      spell = editCardOf(g, spell);
       spell.gainsRebound = true;
       log(g, null, `${cardName(g, spell)} gagne le rebond.`);
       break;
@@ -418,7 +422,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const host = actingPermanent(g, source, "enchanted", targets, legal);
       if (!host || host.zone !== "battlefield") break;
       const count = addCounters(g, host, effect.kind, effect.double ? (host.counters[effect.kind] ?? 0) : effect.count);
-      if (count > 0) log(g, null, `${cardName(g, host)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      if (count > 0) log(g, null, `${cardName(g, liveCard(g, host))} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     case "removeCounterEach": {
@@ -428,7 +432,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const c of chosen) {
         if (removeCounters(g, c, effect.kind, 1) > 0) {
           n++;
-          log(g, null, `${cardName(g, c)} perd un marqueur ${counterLabel(effect.kind)}.`);
+          log(g, null, `${cardName(g, liveCard(g, c))} perd un marqueur ${counterLabel(effect.kind)}.`);
         }
       }
       state.countersRemoved = n;
@@ -531,8 +535,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "suspect": {
-      const who = actingPermanent(g, source, effect.on, targets, legal);
+      let who = actingPermanent(g, source, effect.on, targets, legal);
       if (!who || who.zone !== "battlefield" || !isCreature(g, who)) break;
+      who = editCardOf(g, who);
       who.suspected = true;
       log(g, null, `${cardName(g, who)} est suspecté(e) : menace, et ne peut pas bloquer.`);
       const holder = source.ability ? g.cards[source.ability.sourceId] : undefined;
@@ -581,7 +586,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       const revealed = g.cards[top]!;
-      addRevealed(revealed, g.turnOrder);
+      addRevealed(g, revealed, g.turnOrder);
       const name = cardName(g, revealed);
       if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
         moveCardTo(g, top, "hand", "top");
@@ -620,7 +625,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const least = Math.min(...caster.zones.battlefield.map((x) => g.cards[x]!).filter((x) => isCreature(g, x)).map((x) => creatureStats(g, x).toughness));
       if (creatureStats(g, target).toughness !== least) break;
       const put = addCounters(g, target, "+1/+1", n);
-      if (put > 0) log(g, null, `${caster.name} renforce ${n} : ${cardName(g, target)} reçoit ${plural(put, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      if (put > 0) log(g, null, `${caster.name} renforce ${n} : ${cardName(g, liveCard(g, target))} reçoit ${plural(put, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       break;
     }
     case "adapt": {
@@ -724,7 +729,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "changeTargets": {
-      const c = card(effect.target);
+      const target = card(effect.target);
+      let c = target;
       if (!c || c.zone !== "stack" || !(c.targets?.length)) break;
       if (effect.toSelf) {
         // Spellskite (115.7) : la cible devient la source si c'est une cible légale ; sinon rien ne change.
@@ -732,12 +738,14 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const slots = self ? retargetSlotsToSelf(g, c, self) : [];
         // 115.7c : le contrôleur de Spellskite a choisi laquelle de ses cibles change (la première par défaut).
         const chosenId = source.choices?.[effects.indexOf(effect)]?.[0];
-        const i = (chosenId ? slots.find((k) => c.targets![k]!.kind === "card" && c.targets![k]!.id === chosenId) : undefined) ?? slots[0] ?? -1;
+        const i = (chosenId && target ? slots.find((k) => target.targets![k]!.kind === "card" && target.targets![k]!.id === chosenId) : undefined) ?? slots[0] ?? -1;
         if (!self || i < 0) { log(g, null, `La cible de ${cardName(g, c)} ne peut pas devenir ${cardName(g, self ?? source)}.`); break; }
-        c.targets[i] = { kind: "card", id: self.instanceId };
+        c = editCardOf(g, c);
+        c.targets![i] = { kind: "card", id: self.instanceId };
         log(g, null, `La cible de ${cardName(g, c)} devient ${cardName(g, self)}.`);
         break;
       }
+      c = editCardOf(g, c);
       c.newTargets = true;
       c.retargetBy = caster.id;
       if (effect.mustChange) c.mustChange = true;
@@ -807,7 +815,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (n <= 0) break;
       const put = addCounters(g, c, effect.kind, n);
       if (put === 0) break;
-      log(g, null, `${cardName(g, c)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      log(g, null, `${cardName(g, liveCard(g, c))} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       break;
     }
     default:

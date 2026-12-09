@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
@@ -151,7 +152,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
-  if (onceSource) onceSource.usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
+  if (onceSource) editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
   const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
   if (targets.length > 0 && legal.every((ok) => !ok)) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
@@ -202,6 +203,7 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
       throw new ActionError("Il faut changer la cible : une autre cible légale existe (115.7a).");
     }
   }
+  card = editCardOf(g, card);
   delete card.mustChange;
   card.targets = targets.map((t) => ({ ...t }));
   delete card.newTargets;

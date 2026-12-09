@@ -122,7 +122,7 @@ export const actions_partie: { [T in "draw" | "mulligan" | "bottomMulligan" | "k
   lookAtLibraryTop(g, actor, { count }) {
     assertCount(count);
     for (const id of actor.zones.library.slice(0, count)) {
-      addRevealed(g.cards[id]!, [actor.id]);
+      addRevealed(g, g.cards[id]!, [actor.id]);
     }
     log(g, actor.id, `${actor.name} regarde les ${count} cartes du dessus de sa bibliothèque.`);
   },
@@ -130,7 +130,7 @@ export const actions_partie: { [T in "draw" | "mulligan" | "bottomMulligan" | "k
   revealLibraryTop(g, actor, { count }) {
     assertCount(count);
     const ids = actor.zones.library.slice(0, count);
-    for (const id of ids) addRevealed(g.cards[id]!, g.turnOrder);
+    for (const id of ids) addRevealed(g, g.cards[id]!, g.turnOrder);
     log(
       g,
       actor.id,

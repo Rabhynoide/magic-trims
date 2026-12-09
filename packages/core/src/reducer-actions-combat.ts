@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
@@ -144,7 +145,8 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       combat.attackers[cardId] = defender;
       (combat.declared ??= []).push(cardId);
       if (permanent) combat.attackTargets[cardId] = permanent;
-      const card = g.cards[cardId]!;
+      let card = g.cards[cardId]!;
+      card = editCardOf(g, card);
       card.attackedTurn = g.turn.number;
       card.attackedPlayers = { turn: g.turn.number, ids: [...(card.attackedPlayers?.turn === g.turn.number ? card.attackedPlayers.ids : []), defender] };
       if (!hasKeyword(g, card, "Vigilance")) tapCard(g, card);

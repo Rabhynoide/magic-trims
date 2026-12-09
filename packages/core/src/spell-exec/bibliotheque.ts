@@ -1,3 +1,4 @@
+import { editCardOf, editCard, liveCard } from "../etat-copie.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
@@ -124,7 +125,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const id = caster.zones.library[0];
       const c = id ? g.cards[id] : undefined;
       if (!c) break;
-      addRevealed(c, g.turnOrder);
+      addRevealed(g, c, g.turnOrder);
       const name = cardName(g, c);
       const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types);
       const to = fits ? effect.match : effect.otherwise;
@@ -139,7 +140,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "revealLandRestGraveyard": {
       const top = caster.zones.library.slice(0, effect.count);
-      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       for (const id of top) {
         const c = g.cards[id];
@@ -202,8 +203,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "grantJumpStart": {
-      const c = legal[effect.target] ? card(effect.target) : undefined;
+      let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
+      c = editCardOf(g, c);
       c.jumpStartTurn = g.turn.number;
       log(g, null, `${cardName(g, c)} gagne le saut (jump-start) jusqu'à la fin du tour.`);
       break;
@@ -321,7 +323,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (want > 0)
           for (const libId of [...caster.zones.library]) {
             revealed.push(libId);
-            addRevealed(g.cards[libId]!, g.turnOrder);
+            addRevealed(g, g.cards[libId]!, g.turnOrder);
             const f = g.cardData[g.cards[libId]!.cardId]?.faces?.[0] ?? g.cardData[g.cards[libId]!.cardId];
             const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
             if (effect.not ? !has : has) hits.push(libId);
@@ -352,7 +354,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // « Exile cards from the top … until » : les autres cartes restent en exil (`restExile`), sauf « Put the rest … on the bottom ».
       for (const libId of [...owner.zones.library]) {
         revealed.push(libId);
-        addRevealed(g.cards[libId]!, g.turnOrder);
+        addRevealed(g, g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
         const subOk = (st: string) => !!f && typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", st);
@@ -521,7 +523,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           // Opposition Agent : le joueur contrôlé exile chaque carte qu'il trouve ; son contrôleur peut la jouer (mana de toute couleur).
           const boss = searchHijacker(g, source.searchedBy) ?? caster.id;
           const exiled = moveCardTo(g, id, "exile", "top");
-          addRevealed(exiled, g.turnOrder);
+          addRevealed(g, exiled, g.turnOrder);
           exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, ignoreTiming: false, lands: true, anyColor: true, caster: boss, reason: "Opposition Agent" };
           log(g, null, `${g.players[boss]!.name} contrôle ${g.players[source.searchedBy]!.name} pendant sa recherche : ${name} est exilée, ${g.players[boss]!.name} peut la jouer en dépensant du mana comme s'il était de n'importe quelle couleur.`);
           continue;
@@ -582,7 +584,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "revealHand":
       for (const p of whoOf(effect.who)) {
-        for (const id of p.zones.hand) addRevealed(g.cards[id]!, g.turnOrder);
+        for (const id of p.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
         log(g, null, `${p.name} révèle sa main : ${p.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
       }
       break;
@@ -691,7 +693,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const defender = attackDefender(g, undefined, entered.controllerId, cardName(g, entered));
           if (defender) g.combat.attackers[entered.instanceId] = defender;
         }
-        if (effect.finality) setCounter(entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
+        if (effect.finality) setCounter(g, entered, FINALITY, (entered.counters[FINALITY] ?? 0) + 1);
         if (effect.extraCounter && entered.zone === "battlefield" && hasCreatureType(g, entered, effect.extraCounter.subtype)) addCounters(g, entered, effect.extraCounter.kind, 1);
         if (entered.zone === "battlefield") {
           c_noteObject(entered.instanceId);
@@ -704,9 +706,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "reanimateAttach": {
       // Animate Dead / Necromancy : l'Aura doit être encore sur le champ de bataille (même objet) ; la carte enchantée ou ciblée revient sous notre contrôle.
-      const aura = self && self.zone === "battlefield" && (ability?.sourceMoves === undefined || (self.moves ?? 0) === ability.sourceMoves) ? self : undefined;
+      let aura = self && self.zone === "battlefield" && (ability?.sourceMoves === undefined || (self.moves ?? 0) === ability.sourceMoves) ? self : undefined;
       const c = effect.target !== undefined ? card(effect.target) : aura?.attachedTo ? g.cards[aura.attachedTo] : undefined;
       if (!aura) break;
+      aura = editCardOf(g, aura);
       delete aura.reanimated;
       if (effect.becomeAura) {
         // Necromancy : « it becomes an Aura » (couche 4, tant qu'elle reste sur le champ de bataille).
@@ -828,7 +831,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           .map((id) => g.cards[id]!)
           .filter((c) => (effect.allNonland ? !/\bLand\b/.test(currentTypeLine(g, c)) : isCreature(g, c)) && !kept.has(c.instanceId));
         for (const c of doomed) sacrificePermanent(g, c);
-        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
+        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
       }
       break;
     }
@@ -886,7 +889,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const topId = owner.zones.library[0];
       if (!topId) break;
       const top = g.cards[topId]!;
-      addRevealed(top, g.turnOrder);
+      addRevealed(g, top, g.turnOrder);
       const topName = cardName(g, top);
       const typeLine = g.cardData[top.cardId]?.faces?.[0]?.typeLine ?? g.cardData[top.cardId]?.typeLine ?? "";
       if (/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)) {
@@ -953,7 +956,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         else if (toBottom.includes(id)) moveCardTo(g, id, "library", "bottom");
         else {
           const c = moveCardTo(g, id, "exile", "top");
-          addRevealed(c, g.turnOrder);
+          addRevealed(g, c, g.turnOrder);
           state.exiledThisWay.push(c.instanceId);
         }
       }
@@ -969,7 +972,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const name = cardName(g, g.cards[id]!);
           if (pick.to === "cast") {
             // 608.2g : lancée pendant la résolution, depuis la bibliothèque ; sinon elle va dessous avec le reste.
-            const c = g.cards[id]!;
+            const c = editCard(g, id);
             c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, fromLibrary: true, reason: sourceName, caster: caster.id };
             g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: id, playerId: caster.id, declined: "bottom" };
             log(g, null, `${caster.name} peut lancer ${name} sans payer son coût.`);
@@ -1045,7 +1048,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (effect.linked) c.exiledWith = ability?.sourceId ?? source.instanceId;
           else if (ability && c.zone === "exile") c.exiledWith = ability.sourceId;
           if (effect.faceDown) c.revealedTo = [p.id];
-          else addRevealed(c, g.turnOrder);
+          else addRevealed(g, c, g.turnOrder);
           state.exiledThisWay.push(c.instanceId);
         }
         log(g, null, `${sourceName} : ${plural(state.exiledThisWay.length, "carte")} du dessus de la bibliothèque de ${p.name} exilée(s)${effect.faceDown ? " face cachée" : ""}.`);
@@ -1084,7 +1087,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const ids = caster.drawnThisTurn?.turn === g.turn.number ? caster.drawnThisTurn.ids : [];
       const drawn = ids.length > before ? g.cards[ids.at(-1)!] : undefined;
       if (drawn && drawn.zone === "hand") {
-        addRevealed(drawn, g.turnOrder);
+        addRevealed(g, drawn, g.turnOrder);
         state.drawnRevealed = drawn.instanceId;
         log(g, null, `${caster.name} révèle ${cardName(g, drawn)} (valeur de mana ${g.cardData[drawn.cardId]?.manaValue ?? 0}).`);
       }

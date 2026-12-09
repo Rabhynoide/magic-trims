@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
@@ -26,7 +27,8 @@ export function shuffleZone(g: GameState, library: CardInstanceId[]): void {
   // Après un mélange, plus personne ne sait où sont les cartes : on leur
   // donne de nouveaux identifiants pour qu'on ne puisse pas les suivre.
   for (let i = 0; i < library.length; i++) {
-    const card = g.cards[library[i]!]!;
+    let card = g.cards[library[i]!]!;
+    card = editCardOf(g, card);
     card.revealedTo = [];
     library[i] = renameInstance(g, card.instanceId, false);
   }
@@ -118,7 +120,9 @@ export function renameKey(record: Record<string, number>, oldKey: string, newKey
 }
 
 
-export function addRevealed(card: CardInstance, players: PlayerId[]): void {
+export function addRevealed(g: GameState, card: CardInstance, players: PlayerId[]): void {
+  if (players.every((id) => card.revealedTo.includes(id))) return;
+  card = editCardOf(g, card);
   for (const id of players) if (!card.revealedTo.includes(id)) card.revealedTo.push(id);
 }
 

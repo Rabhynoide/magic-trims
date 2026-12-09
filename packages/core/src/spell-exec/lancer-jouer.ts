@@ -1,3 +1,4 @@
+import { editCard, editCardOf } from "../etat-copie.js";
 import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -14,10 +15,11 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "castExiledWith": {
       const src = ability?.sourceId;
       const granted: string[] = [];
-      for (const c of Object.values(g.cards)) {
+      for (let c of Object.values(g.cards)) {
         if (c.zone !== "exile" || !src || c.exiledWith !== src) continue;
         const line = g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
         if (!typeLineMatches(line, effect.types)) continue;
+        c = editCardOf(g, c);
         c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id };
         granted.push(cardName(g, c));
       }
@@ -31,7 +33,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "castExiledWithFree": {
-      const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
+      const chosenId = (source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? "";
+      const c = g.cards[chosenId] && editCard(g, chosenId);
       if (!c || c.zone !== "exile") {
         log(g, null, `${caster.name} ne lance aucun sort exilé avec ${sourceName}.`);
         break;
@@ -44,7 +47,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     case "playHideaway": {
       // 702.75b : on joue la carte cachée pendant la résolution, sans payer son coût (un terrain compte comme jeu de terrain).
       const holder = ability?.sourceId ?? source.instanceId;
-      const c = Object.values(g.cards).find((x) => x.zone === "exile" && x.exiledWith === holder && x.revealedTo?.includes(caster.id));
+      let c = Object.values(g.cards).find((x) => x.zone === "exile" && x.exiledWith === holder && x.revealedTo?.includes(caster.id));
       if (!c) {
         log(g, null, `${caster.name} n'a aucune carte cachée par ${sourceName}.`);
         break;
@@ -60,13 +63,15 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         emit(g, { type: "landPlayed", playerId: caster.id, cardId: played.instanceId });
         break;
       }
+      c = editCardOf(g, c);
       c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "castFromHandFree": {
-      const c = g.cards[(source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? ""];
+      const chosenId = (source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? "";
+      const c = g.cards[chosenId] && editCard(g, chosenId);
       if (!c || c.zone !== "hand" || (c.ownerId !== caster.id && !effect.revealedOf)) {
         log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
         break;
@@ -86,8 +91,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "castFromGraveyardTurn": {
-      const c = legal[effect.target] ? card(effect.target) : undefined;
+      let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
+      c = editCardOf(g, c);
       c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id, ...(effect.exileInstead ? { exileInstead: true } : {}) };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
       break;
@@ -100,13 +106,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "castFromGraveyardAlone": {
-      const c = card(effect.target);
+      let c = card(effect.target);
       if (!c || c.zone !== "graveyard") break;
       const cast = caster.spellsCast?.turn === g.turn.number ? caster.spellsCast.count : 0;
       if (cast > 0) {
         log(g, null, `${caster.name} a déjà lancé un sort ce tour : ${cardName(g, c)} reste au cimetière.`);
         break;
       }
+      c = editCardOf(g, c);
       c.castPermission = { free: false, turn: g.turn.number, step: g.turn.step, reason: sourceName, alone: true };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière maintenant ; ce sera son seul sort du tour.`);
       break;
@@ -116,7 +123,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const names: string[] = [];
       for (const id of caster.zones.graveyard) {
-        const c = g.cards[id]!;
+        const c = editCard(g, id);
         if (!isLegalTarget(g, spec, { kind: "card", id }, caster.id)) continue;
         if (!effect.lands && /\bLand\b/.test(faceTypeLine(g, c, 0))) continue;
         c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, ...(effect.lands ? { lands: true } : {}) };
@@ -213,7 +220,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const by = effect.untilNextExile ? (ability?.sourceId ?? source.instanceId) : undefined;
       if (by) {
         for (const c of Object.values(g.cards)) {
-          if (c.zone === "exile" && c.castPermission?.untilNextExileBy === by && !state.exiledThisWay.includes(c.instanceId)) delete c.castPermission;
+          if (c.zone === "exile" && c.castPermission?.untilNextExileBy === by && !state.exiledThisWay.includes(c.instanceId)) delete editCardOf(g, c).castPermission;
         }
       }
       for (const id of state.exiledThisWay) {
@@ -234,7 +241,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const p = g.players[pid]!;
         if (p.hasConceded || p.zones.library.length === 0) continue;
         const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-        addRevealed(c, g.turnOrder);
+        addRevealed(g, c, g.turnOrder);
         exiled.push(cardName(g, c));
         const d = g.cardData[c.cardId];
         if (d && !/\bLand\b/.test(d.faces?.[0]?.typeLine ?? d.typeLine)) {
@@ -412,8 +419,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       // 608.2g : lancé pendant la résolution, sans tenir compte du moment ; refuser le laisse au cimetière.
-      const c = legal[effect.target] ? card(effect.target) : undefined;
+      let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
+      c = editCardOf(g, c);
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
@@ -436,7 +444,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       const bet = askReplacementChoice(defender.id, `${sourceName} : la valeur de mana de la carte choisie par ${caster.name} est-elle supérieure à ${n} (ses artefacts) ?`, [{ id: "plus", label: `Supérieure à ${n}` }, { id: "moins", label: `Pas supérieure à ${n}` }], "plus");
-      const c = g.cards[chosenId]!;
+      const c = editCard(g, chosenId);
       const data = g.cardData[c.cardId];
       // X vaut 0 dans la valeur de mana d'une carte hors de la pile (202.3e).
       const greater = (data?.manaValue ?? 0) > n;
@@ -454,8 +462,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "castEventCardFree": {
       // Capacité retardée : la carte exilée est lancée pendant la résolution (608.2g) ; refuser la laisse en exil.
-      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      let c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone !== "exile" || c.ability || /\bLand\b/.test(c.faceDown ? "" : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) break;
+      c = editCardOf(g, c);
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
@@ -499,7 +508,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "extraLoyaltyEach": {
       const walkers = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => /\bPlaneswalker\b/.test(currentTypeLine(g, c)));
-      for (const w of walkers) w.extraLoyalty = { turn: g.turn.number, count: (w.extraLoyalty?.turn === g.turn.number ? w.extraLoyalty.count : 0) + 1 };
+      for (const w of walkers) editCardOf(g, w).extraLoyalty = { turn: g.turn.number, count: (w.extraLoyalty?.turn === g.turn.number ? w.extraLoyalty.count : 0) + 1 };
       log(g, null, `Chaque planeswalker de ${caster.name} peut activer une capacité de loyauté de plus ce tour (${sourceName}).`);
       break;
     }
@@ -525,7 +534,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         let hitCard: CardInstance | undefined;
         while (p.zones.library.length > 0) {
           const ex = moveCardTo(g, p.zones.library[0]!, "exile", "top");
-          addRevealed(ex, g.turnOrder);
+          addRevealed(g, ex, g.turnOrder);
           exiled.push(ex);
           if (!/\bLand\b/.test(faceTypeLine(g, ex, 0))) {
             hitCard = ex;
@@ -570,7 +579,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const c = id ? g.cards[id] : undefined;
         if (c && c.zone === "library" && c.ownerId === p.id) {
           const ex = moveCardTo(g, c.instanceId, "exile", "top");
-          addRevealed(ex, g.turnOrder);
+          addRevealed(g, ex, g.turnOrder);
           found.push(ex);
           log(g, null, `${caster.name} exile ${cardName(g, ex)} de la bibliothèque de ${p.name} (${sourceName}).`);
         }

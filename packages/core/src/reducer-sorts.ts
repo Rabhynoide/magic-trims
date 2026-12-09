@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { type ManaType } from "./mana.js";
@@ -61,12 +62,13 @@ export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
  * (le même objet : un permanent revenu sur le champ de bataille est un nouvel objet, 400.7).
  */
 export function noteAbilityResolution(g: GameState, ability: CardInstance["ability"]): boolean {
-  const src = ability ? g.cards[ability.sourceId] : undefined;
+  let src = ability ? g.cards[ability.sourceId] : undefined;
   if (!ability || !src) return true;
   const moves = ability.sourceMoves ?? src.moves ?? 0;
   const rec: { turn: number; moves: number; indices: number[] } = src.resolvedAbilities?.turn === g.turn.number && src.resolvedAbilities.moves === moves ? src.resolvedAbilities : { turn: g.turn.number, moves, indices: [] };
   const first = !rec.indices.includes(ability.index);
   if (first) rec.indices.push(ability.index);
+  src = editCardOf(g, src);
   src.resolvedAbilities = rec;
   return first;
 }
@@ -80,10 +82,11 @@ export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
   if (card.zone !== "battlefield" || !card.faceDown) return false;
   const tl = faceTypeLine(g, card, 0);
   if (/\b(?:Instant|Sorcery)\b/.test(tl)) {
-    addRevealed(card, g.turnOrder);
+    addRevealed(g, card, g.turnOrder);
     log(g, null, `${g.players[card.controllerId]!.name} révèle ${cardName(g, card)} : un éphémère ou un rituel reste face cachée.`);
     return false;
   }
+  card = editCardOf(g, card);
   card.faceDown = false;
   delete card.faceDownAs;
   delete card.manifested;
@@ -174,6 +177,7 @@ export function startModes(g: GameState, card: CardInstance, effects: SpellEffec
     log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
     return false;
   }
+  card = editCardOf(g, card);
   card.modes = {};
   log(g, null, `${g.players[card.controllerId]!.name} choisit les modes de ${cardName(g, card)}.`);
   return true;
@@ -405,8 +409,10 @@ export function bestowData(g: GameState, dataId: string): string {
 
 /** Grâce (702.103e, f) : l'Aura cesse d'être « bestowed » et redevient une créature enchantement. */
 export function unbestow(g: GameState, card: CardInstance): void {
-  if (!card.originalCardId) return;
-  card.cardId = card.originalCardId;
+  const original = card.originalCardId;
+  if (!original) return;
+  card = editCardOf(g, card);
+  card.cardId = original;
   delete card.originalCardId;
   delete card.bestowed;
   log(g, null, `${cardName(g, card)} n'enchante plus rien : elle redevient une créature (grâce).`);
@@ -458,6 +464,7 @@ export function roomData(g: GameState, baseId: string, unlocked: [boolean, boole
 /** Donne à une Salle ses portes déverrouillées et les données de carte qui vont avec. */
 export function setRoomDoors(g: GameState, card: CardInstance, unlocked: [boolean, boolean]): void {
   const baseId = card.originalCardId ?? card.cardId;
+  card = editCardOf(g, card);
   card.originalCardId = baseId;
   card.unlocked = unlocked;
   card.cardId = roomData(g, baseId, unlocked);
@@ -532,6 +539,7 @@ export function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance,
   const hostName = cardName(g, host);
   removeFromZone(g, spell);
   delete g.cards[spell.instanceId];
+  host = editCardOf(g, host);
   host.merged = merged;
   host.cardId = mergedData(g, merged);
   host.faceIndex = 0;

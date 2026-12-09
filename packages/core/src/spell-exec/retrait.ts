@@ -1,3 +1,4 @@
+import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
@@ -66,9 +67,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "exileEventCard": {
       const id = ability?.eventCardId;
-      const c = id ? g.cards[id] : undefined;
+      let c = id ? g.cards[id] : undefined;
       if (c && c.zone === (ability?.eventZone ?? "graveyard")) {
         moveCardTo(g, c.instanceId, "exile", "top");
+        c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;
         log(g, null, `${cardName(g, c)} est exilé(e).`);
       }
@@ -76,7 +78,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "delayedBatch": {
       for (const id of ability?.batch ?? []) {
-        const c = g.cards[id];
+        const c = (g.cards[id] && editCard(g, id));
         if (!c) continue;
         const name = cardName(g, c);
         if (effect.action === "exile" && c.zone === "battlefield") {
@@ -179,7 +181,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let hit: CardInstanceId | undefined;
       for (const libId of [...caster.zones.library]) {
         revealed.push(libId);
-        addRevealed(g.cards[libId]!, g.turnOrder);
+        addRevealed(g, g.cards[libId]!, g.turnOrder);
         const d = g.cardData[g.cards[libId]!.cardId];
         const f = d?.faces?.[0] ?? d;
         if (f && vFace && /\bCreature\b/.test(f.typeLine) && sharesCreatureType({ typeLine: f.typeLine, oracleText: f.oracleText ?? "" }, { typeLine: vFace.typeLine, oracleText: vFace.oracleText ?? "" })) {
@@ -529,12 +531,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "turnFaceDown": {
       // Cyber Conversion : retournée face cachée sur place (708.2) ; une carte double face ne peut pas l'être (711.? : elle reste face visible).
-      const c = card(effect.target);
+      let c = card(effect.target);
       if (!c || c.zone !== "battlefield" || c.faceDown) break;
       // 712.16 : un permanent double face (transformable ou modal : une image par face) ne peut pas être retourné face cachée.
       const faces = g.cardData[c.cardId]?.faces;
       if (faces && faces.length === 2 && (faces.some((f) => f.image) || faces[1]!.manaCost === "")) break;
       const name = cardName(g, c);
+      c = editCardOf(g, c);
       c.faceDown = true;
       if (effect.as) c.faceDownAs = effect.as;
       c.revealedTo = [c.controllerId];
@@ -576,8 +579,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "regenerate": {
-      const src = effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
+      let src = effect.target !== undefined ? card(effect.target) : self && self.zone === "battlefield" ? self : undefined;
       if (!src || src.zone !== "battlefield") break;
+      src = editCardOf(g, src);
       src.regenerationShield = true;
       log(g, null, `${cardName(g, src)} recevra un bouclier de régénération jusqu'à la fin du tour.`);
       break;
@@ -600,7 +604,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
         const doomed = p.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, effect.pool, p.id) && !kept.has(c.instanceId));
         for (const c of doomed) sacrificePermanent(g, c);
-        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, c)).join(", ")}.`);
+        if (doomed.length > 0) log(g, null, `${p.name} sacrifie ${doomed.map((c) => cardName(g, liveCard(g, c))).join(", ")}.`);
       }
       break;
     }
@@ -863,7 +867,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (const c of chosen) sacrificePermanent(g, c);
       state.sacrificedCount = chosen.length;
       if (chosen.length > 0) state.paid = true;
-      log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, c)).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
+      log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
       break;
     }
     case "sacrifice": {

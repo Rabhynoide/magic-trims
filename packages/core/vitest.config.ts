@@ -5,5 +5,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     isolate: false,
+    setupFiles: ["./test/partage-cartes.setup.ts"],
   },
 });

@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
 import { staticConditionHolds, drawsLimitedToOne, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfData, miracleCostFor, countValue } from "./statics.js";
@@ -146,6 +147,7 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
   if (card.zone !== "battlefield" || card.faceDown || !faces || faces.length !== 2 || faces[1]!.manaCost !== "") return false;
   if (!dayNight && dayNightBound(g, card)) return false;
   const before = cardName(g, card);
+  card = editCardOf(g, card);
   card.faceIndex = card.faceIndex === 0 ? 1 : 0;
   log(g, null, `${before} se transforme en ${cardName(g, card)}.`);
   // Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c).
@@ -327,7 +329,7 @@ export function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawE
     let found: string | undefined;
     for (const id of [...player.zones.library]) {
       const c = g.cards[id]!;
-      addRevealed(c, g.turnOrder);
+      addRevealed(g, c, g.turnOrder);
       const typeLine = g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
       if (/\bLand\b/.test(typeLine) === (then.reveal === "land")) {
         found = id;
@@ -627,8 +629,9 @@ export function unprepare(g: GameState, card: CardInstance): void {
  */
 export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
   const sourceId = top?.onceSource ?? gy?.sourceId;
-  const source = sourceId ? g.cards[sourceId] : undefined;
+  let source = sourceId ? g.cards[sourceId] : undefined;
   if (!source) return;
+  source = editCardOf(g, source);
   source.altGrantTurn = g.turn.number;
   const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);

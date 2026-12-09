@@ -19,6 +19,9 @@ if (!file) {
 }
 const { applyAction } = (await import(`${root}/packages/core/src/reducer.ts`)) as typeof import("../../packages/core/src/reducer.ts");
 const { createGame } = (await import(`${root}/packages/core/src/setup.ts`)) as typeof import("../../packages/core/src/setup.ts");
+// MAGIC_PARTAGE=1 / verif / 0 : copie à l'écriture des cartes activée, en mode vérification, ou désactivée (#469).
+const sharing = ((await import(`${root}/packages/core/src/etat-copie.ts`)) as { cardSharing?: { enabled: boolean; strict: boolean } }).cardSharing;
+if (sharing && process.env.MAGIC_PARTAGE) Object.assign(sharing, { enabled: process.env.MAGIC_PARTAGE !== "0", strict: process.env.MAGIC_PARTAGE === "verif" });
 
 const lines = gunzipSync(readFileSync(file)).toString("utf8").split("\n").filter(Boolean);
 const header = JSON.parse(lines[0]!) as { decks: { name: string; deck: Parameters<typeof createGame>[0]["players"][number]["deck"] }[] };

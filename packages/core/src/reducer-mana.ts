@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType } from "./statics.js";
@@ -33,6 +34,7 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   }
   tapCard(g, card, true);
   // Mogg Hollows, Thalakos Lowlands : le terrain ne se dégage pas à la prochaine étape de dégagement de son contrôleur (502.3).
+  card = editCardOf(g, card);
   if (detail?.noUntapNext) card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };
   if (detail?.life) payLife(g, owner, detail.life);
   // Le coût en points de vie (Mana Confluence, City of Brass…) est dit dans le journal : sinon la perte est invisible.

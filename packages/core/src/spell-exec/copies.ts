@@ -1,3 +1,4 @@
+import { editCardOf, editCard } from "../etat-copie.js";
 import { isCreature } from "../combat.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
@@ -128,8 +129,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "doubleEventX": {
       // Unbound Flourishing : le X du sort lancé est doublé (107.3 : la valeur choisie en le lançant, 601.2b).
-      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      let spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!spell || spell.zone !== "stack" || spell.ability) break;
+      spell = editCardOf(g, spell);
       spell.xValue = (spell.xValue ?? 0) * 2;
       log(g, null, `${sourceName} : X de ${cardName(g, spell)} est doublé (X = ${spell.xValue}).`);
       break;
@@ -321,10 +323,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "exchangeWithEventSpell": {
       // 701.12b : l'échange n'a lieu que si les deux objets sont encore là, l'un à toi, l'autre à un autre joueur.
-      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      let spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!self || self.zone !== "battlefield" || self.controllerId !== caster.id) break;
       if (!spell || spell.zone !== "stack" || spell.ability || spell.controllerId === caster.id) break;
       const other = spell.controllerId;
+      spell = editCardOf(g, spell);
       spell.controllerId = caster.id;
       log(g, null, `${caster.name} prend le contrôle de ${cardName(g, spell)} et donne ${cardName(g, self)} à ${g.players[other]!.name}.`);
       giveControl(g, self, other);
@@ -396,7 +399,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, effect.except ?? {});
       let n = 0;
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
-        const other = g.cards[id]!;
+        const other = editCard(g, id);
         if (id === src.instanceId || (effect.others ? !matchesPermanent(g, other, effect.others, caster.id) : !isCreature(g, other))) continue;
         if (!effect.forever) other.tempCopyRevert ??= other.cardId;
         other.copyBaseId ??= other.cardId;
@@ -454,7 +457,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Mirage Mirror, Mindlink Mech : la source devient une copie de la cible jusqu'à la fin du tour.
       const src = card(effect.target);
       // Saheeli, Sublime Artificer : une autre cible devient la copie (sinon, la source elle-même).
-      const self = effect.who !== undefined ? (legal[effect.who] ? card(effect.who) : undefined) : c.self;
+      let self = effect.who !== undefined ? (legal[effect.who] ? card(effect.who) : undefined) : c.self;
       if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
       const values = copiable(g, src);
       let except = effect.except ?? {};

@@ -1,4 +1,4 @@
-import { cloneState } from "./etat-copie.js";
+import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MANUAL_ACTIONS, type ActionEnvelope, type GameAction } from "./actions.js";
 import { playersChoosingOpeningHand, turnDriverId } from "./modes.js";
@@ -92,6 +92,34 @@ export function tryAction(state: GameState, envelope: ActionEnvelope): ActionRes
  * nouvel état, ou une erreur si l'action est refusée.
  */
 export function applyAction(state: GameState, original: ActionEnvelope): ActionResult {
+  if (!cardSharing.enabled || V.dryState !== null) return applyActionOnce(state, original);
+  if (cardSharing.strict) {
+    // Les tests modifient les états qu'ils tiennent (celui d'avant un refus compris) : on leur rend des cartes modifiables.
+    try {
+      const result = applyActionOnce(state, original);
+      if (result.ok) thawCards(result.state);
+      return result;
+    } finally {
+      thawCards(state);
+    }
+  }
+  try {
+    return applyActionOnce(state, original);
+  } catch (err) {
+    // Écriture oubliée sur une carte partagée (gelée) : l'état reçu n'a pas changé, on rejoue avec une copie complète.
+    if (!isFrozenWrite(err)) throw err;
+    cardSharing.fallbacks++;
+    cardSharing.enabled = false;
+    try {
+      return applyActionOnce(state, original);
+    } finally {
+      cardSharing.enabled = true;
+    }
+  }
+}
+
+
+function applyActionOnce(state: GameState, original: ActionEnvelope): ActionResult {
   const tried = state === V.dryState ? undefined : lastTry.get(state);
   if (tried) {
     lastTry.delete(state);

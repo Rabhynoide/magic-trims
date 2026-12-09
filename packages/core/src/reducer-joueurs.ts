@@ -1,3 +1,4 @@
+import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { staticsOfData } from "./statics.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -28,7 +29,7 @@ export function offerRebound(g: GameState): void {
   if (g.pendingCast || g.turn.step !== "upkeep") return;
   for (const p of activePlayers(g)) {
     for (const id of p.zones.exile) {
-      const c = g.cards[id]!;
+      const c = editCard(g, id);
       if (c.rebound !== p.id) continue;
       delete c.rebound;
       c.castPermission = { free: true, turn: g.turn.number, step: "upkeep", ignoreTiming: true, reason: "rebond" };
@@ -84,8 +85,9 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     if (next) setMonarch(g, next.id);
   }
   const ids = new Set(leaving.map((p) => p.id));
-  for (const card of Object.values(g.cards)) {
+  for (let card of Object.values(g.cards)) {
     // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
+    card = liveCard(g, card);
     if (g.cards[card.instanceId] !== card) continue;
     if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
     if (ids.has(card.ownerId)) {
@@ -105,7 +107,8 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   // les autres objets qu'il contrôle encore (sorts d'un autre propriétaire, permanents mis sous son contrôle sans effet de contrôle) sont exilés.
   const gone: string[] = [];
   const exiled: string[] = [];
-  for (const card of Object.values(g.cards)) {
+  for (let card of Object.values(g.cards)) {
+    card = liveCard(g, card);
     if (g.cards[card.instanceId] !== card) continue;
     if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
     (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
@@ -147,7 +150,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
 export function settleLeftChoices(g: GameState): void {
   const retried = new Set<string>();
   for (let guard = 0; guard < 20; guard++) {
-    const card = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && g.players[c.cardChoice.playerId ?? c.controllerId]?.hasConceded);
+    let card = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && g.players[c.cardChoice.playerId ?? c.controllerId]?.hasConceded);
     if (!card) return;
     const pending = card.cardChoice!;
     const gone = g.players[pending.playerId ?? card.controllerId]!;
@@ -156,6 +159,7 @@ export function settleLeftChoices(g: GameState): void {
     // 800.4f : un coût que le joueur parti devait payer (ou choisir de payer) n'est pas payé.
     if (pending.payMana) {
       log(g, null, `${gone.name} a quitté la partie : le coût de ${cardName(g, card)} n'est pas payé (800.4f).`);
+      card = editCardOf(g, card);
       card.choices = { ...(card.choices ?? {}), [pending.index]: [] };
       delete card.cardChoice;
       if (card.ability) resolveAbility(g, card);
@@ -174,6 +178,7 @@ export function settleLeftChoices(g: GameState): void {
       if (!retried.has(key)) log(g, null, `${gone.name} a quitté la partie : son choix pour ${cardName(g, card)} n'a plus d'objet (800.4a).`);
       if (retried.has(key)) card.choices = { ...(card.choices ?? {}), [pending.index]: [] };
       retried.add(key);
+      card = editCardOf(g, card);
       delete card.cardChoice;
       if (card.ability) resolveAbility(g, card);
       else resolveTop(g, card.instanceId);
@@ -185,10 +190,12 @@ export function settleLeftChoices(g: GameState): void {
     const candidates = wasOpponent && foes.length > 0 ? foes : inGame;
     const original = { ...pending, options: live };
     if (candidates.length === 1) {
+      card = editCardOf(g, card);
       card.cardChoice = { ...original, playerId: candidates[0]!.id };
       log(g, null, `${gone.name} a quitté la partie : ${candidates[0]!.name} fait son choix pour ${cardName(g, card)} (800.4g).`);
       return;
     }
+    card = editCardOf(g, card);
     card.cardChoice = {
       index: pending.index,
       options: candidates.map((p) => `${PROLIFERATE_PLAYER}${p.id}`),

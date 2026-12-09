@@ -1,3 +1,4 @@
+import { editCardOf, liveCard } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
@@ -10,7 +11,7 @@ import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
-import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
+import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
 import { convokeCards, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters } from "./reducer-marqueurs.js";
@@ -26,7 +27,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
   castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
     if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucun sort ne peut être lancé.`);
@@ -267,7 +268,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (permission?.free || permission?.altCost || permission?.foretell || gyCast || evoke || alternative || castAlt || topPayLife) throw new ActionError("Un seul coût alternatif à la fois (118.9a).");
       grant = grantedAltCosts(g, actor.id, card, faceData?.typeLine ?? data.typeLine).find((o) => o.cost === (grantedAlt === "free" ? "free" : "lifeForMv"));
       if (!grant) throw new ActionError(grantedAlt === "free" ? "Aucun effet ne permet de lancer ce sort sans payer son coût de mana." : "Aucun effet ne permet de lancer ce sort en payant des points de vie.");
-      grant.source.altGrantTurn = g.turn.number;
+      editCardOf(g, grant.source).altGrantTurn = g.turn.number;
       if (grant.cost === "free") log(g, actor.id, `${actor.name} lance ${cardName(g, card)} sans payer son coût de mana (${cardName(g, grant.source)}).`);
     }
     // Bolas's Citadel : PV égaux à la valeur de mana ; si Realmwalker permet aussi de la lancer, le joueur choisit (`topPayLife`).
@@ -538,7 +539,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
-    if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, c)).join(", ")} de son cimetière (fouille).`);
+    if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière (fouille).`);
     if (permEnergy > 0) {
       spendEnergy(g, actor, permEnergy);
       log(g, actor.id, `${actor.name} paie ${permEnergy} {E} (valeur de mana de ${name}) à la place du coût de mana.`);
@@ -648,7 +649,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (escaped.length > 0) {
       for (const c of escaped) moveCardTo(g, c.instanceId, "exile", "top");
-      log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, c)).join(", ")} de son cimetière (échappée).`);
+      log(g, actor.id, `${actor.name} exile ${escaped.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière (échappée).`);
     }
     // Conduit of Worlds : plus aucun autre sort ce tour.
     if (permission?.alone) actor.noMoreSpellsTurn = g.turn.number;
@@ -690,7 +691,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // 722.3c, 601.2i : le permanent préparé perd sa désignation quand la copie de son sort est lancée.
     if (cast.prepareCopyOf) {
       const from = g.cards[cast.prepareCopyOf];
-      if (from?.prepared === cast.instanceId) delete from.prepared;
+      if (from?.prepared === cast.instanceId) delete editCardOf(g, from).prepared;
       delete cast.prepareCopyOf;
     }
     if (alternative) cast.alternative = true;

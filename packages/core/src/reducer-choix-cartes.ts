@@ -114,7 +114,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       const revealed = g.cards[top]!;
-      addRevealed(revealed, g.turnOrder);
+      addRevealed(g, revealed, g.turnOrder);
       const mv = g.cardData[revealed.cardId]?.manaValue ?? 0;
       const name = cardName(g, revealed);
       moveCardTo(g, top, "hand", "top");
@@ -211,7 +211,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         finish();
         continue;
       }
-      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
       const oppKey = pileOpponentKey(index);
       if (!card.choices?.[oppKey]) {
         if (opps.length > 1) {
@@ -547,7 +547,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         };
         for (const p of clashers) {
           const top = p.zones.library[0];
-          if (top) addRevealed(g.cards[top]!, g.turnOrder);
+          if (top) addRevealed(g, g.cards[top]!, g.turnOrder);
           log(g, null, top ? `${p.name} révèle ${cardName(g, g.cards[top]!)} (valeur de mana ${mv(p)}).` : `${p.name} n'a pas de carte à révéler.`);
         }
         const won = mv(controller) > mv(opp);
@@ -990,7 +990,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+      for (const id of options) addRevealed(g, g.cards[id]!, [controller.id]);
       card.cardChoice = { index, options, min: 0, max: 1, label: `Choisis une créature de valeur de mana ${sacrificed!.manaValue + effect.mvPlus} à mettre sur le champ de bataille` };
       return true;
     }
@@ -1134,7 +1134,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Cavalier of Thorns : un terrain parmi les cartes révélées.
     if (effect.type === "revealLandRestGraveyard") {
       const top = controller.zones.library.slice(0, effect.count);
-      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
       const lands = top.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
       if (lands.length <= 1) {
         card.choices = { ...(card.choices ?? {}), [index]: lands };
@@ -1196,7 +1196,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           card.choices = { ...(card.choices ?? {}), [key]: [] };
           continue;
         }
-        for (const id of options) addRevealed(g.cards[id]!, [p.id]);
+        for (const id of options) addRevealed(g, g.cards[id]!, [p.id]);
         card.cardChoice = { index: key, options, min: 0, max: 1, label: "Cherche dans ta bibliothèque un terrain de base à mettre sur le champ de bataille", playerId: p.id };
         return true;
       }
@@ -1215,7 +1215,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           card.choices = { ...(card.choices ?? {}), [key]: [] };
           continue;
         }
-        for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+        for (const id of options) addRevealed(g, g.cards[id]!, [controller.id]);
         card.cardChoice = { index: key, options, min: 0, max: 1, label: `Cherche dans la bibliothèque de ${p.id === controller.id ? "ta bibliothèque" : p.name} une carte à exiler`.replace("bibliothèque de ta bibliothèque", "ta bibliothèque") };
         return true;
       }
@@ -1280,7 +1280,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      addRevealed(g.cards[top]!, [controller.id]);
+      addRevealed(g, g.cards[top]!, [controller.id]);
       if (!typeLineMatches(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", [effect.permanent ? "permanent" : "land"])) {
         if (card.choices?.[index]) continue;
         card.cardChoice = { index, options: [], min: 0, max: 0, shown: [top], label: `${data?.name ?? "La carte du dessus"} ne peut pas être mise sur le champ de bataille : ${effect.stays ? "elle reste sur ta bibliothèque" : "elle va dans ta main"}` };
@@ -1300,7 +1300,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Stock Up, Dihada −3 : les cartes à prendre parmi celles du dessus.
     if (effect.type === "digTop") {
       const looked = controller.zones.library.slice(0, effect.count);
-      for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
+      for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       const options = effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
       const take = digTake(g, controller, effect);
       const max = take === "any" ? options.length : Math.min(take, options.length);
@@ -1322,7 +1322,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Hurkyl : cinq cartes révélées ; pour chaque type de sort non-créature lancé ce tour, une carte de ce type peut aller en main.
     if (effect.type === "revealPerType") {
       const looked = controller.zones.library.slice(0, effect.count);
-      for (const id of looked) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of looked) addRevealed(g, g.cards[id]!, g.turnOrder);
       const types = noncreatureSpellTypes(controller, g.turn.number);
       const taken = new Set<CardInstanceId>();
       for (const [ti, type] of types.entries()) {
@@ -1345,7 +1345,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Expressive Iteration : une carte en main, puis une dessous ; la dernière est exilée.
     if (effect.type === "lookSplit") {
       const looked = controller.zones.library.slice(0, effect.count);
-      for (const id of looked) addRevealed(g.cards[id]!, [controller.id]);
+      for (const id of looked) addRevealed(g, g.cards[id]!, [controller.id]);
       const handKey = digPickKey(index, 0);
       const bottomKey = digPickKey(index, 1);
       const handPick = card.choices?.[handKey];
@@ -1390,7 +1390,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.appliedBefore = index;
       }
       const looked = controller.zones.library.slice(0, digPicksCount(g, card, effect));
-      for (const id of looked) addRevealed(g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
+      for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       let asked = false;
       const seenKey = digSeenKey(index);
       for (const [k, pick] of effect.picks.entries()) {
@@ -1431,7 +1431,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      for (const id of options) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of options) addRevealed(g, g.cards[id]!, g.turnOrder);
       card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} la carte (${effect.kinds.map((k) => (k.type ? typeFr(k.type) : k.subtype)).join(" ou ")}${effect.maxMv !== undefined ? `, valeur de mana ${effect.maxMv} ou moins` : ""}) à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "reprendre en main"}` };
       return true;
     }
@@ -1441,7 +1441,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const exile = effects[index - 1];
       const n = exile?.type === "exileTop" && exile.who === "you" && typeof exile.count === "number" ? exile.count : 0;
       const top = controller.zones.library.slice(0, n);
-      for (const id of top) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
       const options = top.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -1454,7 +1454,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const mill = effects[index - 1];
       const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;
       const milled = controller.zones.library.slice(0, n);
-      for (const id of milled) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
       const options = milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -1512,7 +1512,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+      for (const id of options) addRevealed(g, g.cards[id]!, [controller.id]);
       card.cardChoice = { index, options, min: 1, max: 1, label: `Hideaway ${effect.count} : choisis la carte à exiler face cachée (les autres vont dessous dans un ordre aléatoire)` };
       return true;
     }
@@ -1525,7 +1525,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      for (const id of options) addRevealed(g.cards[id]!, [controller.id]);
+      for (const id of options) addRevealed(g, g.cards[id]!, [controller.id]);
       card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis la carte à garder sur le dessus de ta bibliothèque (les autres vont dessous)" };
       return true;
     }
@@ -1627,14 +1627,14 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         .join(", ");
       const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
       label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
-      for (const id of options) addRevealed(g.cards[id]!, [chooser.id]);
+      for (const id of options) addRevealed(g, g.cards[id]!, [chooser.id]);
       if (hijacker) card.searchedBy = searcher.id;
     } else {
       const who = effect.who;
       const playerId = typeof who === "object" && "target" in who && legal[who.target] && targets[who.target]?.kind === "player" ? targets[who.target]!.id : undefined;
       const victim = playerId ? g.players[playerId] : undefined;
       // La main est révélée à tous avant le choix.
-      for (const id of victim?.zones.hand ?? []) addRevealed(g.cards[id]!, g.turnOrder);
+      for (const id of victim?.zones.hand ?? []) addRevealed(g, g.cards[id]!, g.turnOrder);
       options = victim ? victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types))) : [];
       label = `Choisis la carte que ${victim?.name ?? "le joueur"} défausse`;
       min = options.length > 0 ? 1 : 0;

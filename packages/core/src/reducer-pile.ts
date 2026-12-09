@@ -1,4 +1,4 @@
-import { cloneState } from "./etat-copie.js";
+import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { MANA_TYPES, parseManaCost, payFromPool, type ManaType } from "./mana.js";
@@ -24,7 +24,8 @@ import { removeAttacker } from "./reducer-combat.js";
 
 export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   const id = stackId ?? g.stack.at(-1)!;
-  const card = g.cards[id]!;
+  // L'objet qui se résout est presque toujours modifié (choix en attente, annonce, cibles) : modifiable d'emblée.
+  const card = editCard(g, id);
   if (card.ability) return resolveAbility(g, card);
   const name = cardName(g, card);
   const typeLine = currentTypeLine(g, card);
@@ -319,7 +320,7 @@ export function suggestPayment(state: GameState, playerId: PlayerId, action: Gam
  * moteur de couches, sinon celui de son arrivée. À appeler après chaque ajout ou fin d'effet.
  */
 export function syncControl(g: GameState): void {
-  for (const card of Object.values(g.cards)) if (card.zone === "battlefield") card.baseControllerId ??= card.controllerId;
+  for (const card of Object.values(g.cards)) if (card.zone === "battlefield" && card.baseControllerId == null) editCard(g, card.instanceId).baseControllerId = card.controllerId;
   // Kellogg : un effet « for as long as you control ~ » prend fin quand la source change de contrôleur : on recommence
   // tant qu'un changement de contrôle met fin à un tel effet (quelques passes au plus).
   for (let pass = 0; pass < 4; pass++) {
@@ -372,6 +373,7 @@ export function setController(g: GameState, card: CardInstance, playerId: Player
   if (card.controllerId === playerId) return;
   removeFromZone(g, card);
   const previous = card.controllerId;
+  card = editCardOf(g, card);
   card.controllerId = playerId;
   card.summoningSick = true;
   card.echoDue = true;
