@@ -1,0 +1,705 @@
+import { type DamageModify } from "./damage-modify.js";
+import { type DamageRedirectSpec } from "./damage-redirect.js";
+import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
+import type { CopyExcept, PermanentFilter } from "./effects-types.js";
+import type { CardInstance, GameState, PlayerId } from "./types.js";
+import { entersTapped } from "./statics-couts-alternatifs.js";
+import { type SpellClass } from "./statics-filtres.js";
+
+/**
+ * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
+ * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
+ */
+export const filterHooks: { parseSpell?: (text: string) => { effects: unknown[]; targets: unknown[]; unknown: unknown[] }; parseExcept?: (text: string) => CopyExcept | null; parse?: (text: string) => PermanentFilter | null; match?: (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId) => boolean } = {};
+
+export function installFilterHooks(hooks: typeof filterHooks): void {
+  Object.assign(filterHooks, hooks);
+}
+
+export const parseCopyExceptHook = (text: string): CopyExcept | null => filterHooks.parseExcept?.(text) ?? null;
+
+export const parsePermanentFilter = (text: string): PermanentFilter | null => filterHooks.parse?.(text) ?? null;
+
+export const matchesPermanent = (g: GameState, card: CardInstance, filter: PermanentFilter, controllerId: PlayerId): boolean => filterHooks.match?.(g, card, filter, controllerId) ?? false;
+
+
+/**
+ * Un remplacement de mise au cimetière (614.1a, 614.6) : quel objet (soi, un permanent qui correspond au filtre, une carte de n'importe où),
+ * d'où (`zone`), et où il va à la place. Appliqué par `moveCardTo` dans la file 616.1.
+ */
+export interface GraveyardReplace {
+  /** Le permanent (ou la carte) qui porte l'effet. */
+  self?: boolean;
+  /** Un permanent qui correspond au filtre, du point de vue du contrôleur de l'effet (« a creature an opponent controls »). */
+  filter?: PermanentFilter;
+  /** « a card or token / an instant or sorcery card … from anywhere » (Rest in Peace, Dryad Militant). */
+  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" };
+  /** Kumano : « dealt damage by ~ / enchanted creature this turn ». */
+  damagedBy?: "self" | "attached";
+  /** « would die » : seulement une créature qui va du champ de bataille au cimetière (700.4). */
+  dies?: boolean;
+  /** « from anywhere » ; sinon seulement depuis le champ de bataille. */
+  anywhere?: boolean;
+  to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle";
+}
+
+
+export const GY_DEST: Record<string, GraveyardReplace["to"]> = {
+  "exile it": "exile",
+  "exile that card": "exile",
+  "put it on top of its owner's library": "libraryTop",
+  "put it on the bottom of its owner's library": "libraryBottom",
+  "reveal ~ and shuffle it into its owner's library": "libraryShuffle",
+  "shuffle it into its owner's library": "libraryShuffle",
+};
+
+
+/** « If X would die [this turn], exile it instead », « If X would be put into a graveyard [from anywhere], … instead » ; `turn` : « this turn ». */
+export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace; turn: boolean } | null {
+  const s = sentence.trim().replace(/\.$/, "");
+  const dest = Object.keys(GY_DEST).join("|").replace(/\+/g, "\\+");
+  let m = new RegExp(`^if (.+?) would die( this turn)?, (${dest}) instead$`, "i").exec(s);
+  let dies = false;
+  let anywhere = false;
+  let owner: "you" | "opponents" | undefined;
+  let subject: string;
+  let turn: boolean;
+  let to: GraveyardReplace["to"];
+  if (m) {
+    dies = true;
+    subject = m[1]!;
+    turn = !!m[2];
+    to = GY_DEST[m[3]!.toLowerCase()]!;
+  } else {
+    m = new RegExp(`^if (.+?) would be put into (a|your|an opponent's) graveyard( from anywhere| from the battlefield)?( this turn)?, (${dest}) instead$`, "i").exec(s);
+    if (!m) return null;
+    subject = m[1]!;
+    owner = m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a" ? undefined : "opponents";
+    anywhere = /anywhere/i.test(m[3] ?? "");
+    turn = !!m[4];
+    to = GY_DEST[m[5]!.toLowerCase()]!;
+  }
+  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to };
+  if (/^(?:~|this creature|this permanent|this artifact|this enchantment)$/i.test(subject)) return owner ? null : { rep: { self: true, ...base }, turn };
+  let k: RegExpExecArray | null;
+  if ((k = /^an? (.+?) dealt damage by (~|this creature|enchanted creature|equipped creature) this turn$/i.exec(subject))) {
+    const filter = parsePermanentFilter(k[1]!);
+    if (!filter || owner || anywhere) return null;
+    return { rep: { filter, damagedBy: /^(?:enchanted|equipped)/i.test(k[2]!) ? "attached" : "self", ...base }, turn };
+  }
+  // « a card or token », « a card », « an instant or sorcery card » : des cartes de n'importe où (`from anywhere` exigé, sauf « a card »).
+  if ((k = /^an? (card or token|card|((?:instant|sorcery|creature|artifact|enchantment|land|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|land|planeswalker))*) card)$/i.exec(subject))) {
+    if (dies || !anywhere) return null;
+    const types = k[2] ? k[2].toLowerCase().split(" or ") : undefined;
+    return { rep: { cards: { ...(types ? { types } : {}), ...(/token/i.test(k[1]!) ? { tokens: true } : {}), ...(owner ? { owner } : {}) }, ...base }, turn };
+  }
+  if ((k = /^an? (.+)$/i.exec(subject)) && !anywhere && !owner) {
+    const filter = parsePermanentFilter(k[1]!);
+    if (filter) return { rep: { filter, ...base }, turn };
+  }
+  return null;
+}
+
+
+export type StaticAbility =
+  /** Ascension (702.131b) : dix permanents ou plus → bénédiction de la cité (vérifiée avec les actions d'état). */
+  | { kind: "ascend" }
+  /** « You have no maximum hand size. » */
+  | { kind: "noMaxHandSize" }
+  /** The Valeyard : « If an opponent would face a villainous choice, they face that choice an additional time » (701.55c). */
+  | { kind: "villainExtra" }
+  /** The Valeyard, Brago's Representative : « While voting, you may vote an additional time » (701.38d). */
+  | { kind: "extraVote" }
+  /** Thought Nibbler : « Your maximum hand size is reduced by two », Locust Miser : « Each opponent's … », Null Profusion : « Your maximum hand size is two ». */
+  | { kind: "maxHandSize"; who: "you" | "opponents"; delta?: number; set?: number }
+  /** « Your opponents can't gain life. » */
+  | { kind: "opponentsCantGainLife" }
+  /** Sunspine Lynx : « Players can't gain life. » (tous les joueurs, dont son contrôleur). */
+  | { kind: "playersCantGainLife" }
+  /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
+  | { kind: "allDamageUnpreventable" }
+  /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
+  | { kind: "opponentsDrawOne" }
+  /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
+  | { kind: "noLoseAtZeroLife" }
+  /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
+  | { kind: "opponentsSkipExtraTurns" }
+  /** Solemnity : « Players can't get counters. » */
+  | { kind: "playersNoCounters" }
+  /** Solemnity : « Counters can't be put on artifacts, creatures, enchantments, or lands. » */
+  | { kind: "noCountersOn"; types: string[] }
+  /** Bloodletter of Aclazotz : « If an opponent would lose life during your turn, they lose twice that much life instead. » (614.1) */
+  | { kind: "opponentsLoseDoubleLife" }
+  /** Wyll, Blade of Frontiers, Barbarian Class : « If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll » (614.1a). */
+  | { kind: "extraDie" }
+  /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
+  | { kind: "searchHijack" }
+  /**
+   * « This creature can't block. », « ~ can't attack or block » (appliqué par le combat). `unless` : Bast, « ~ can't
+   * attack or block unless you control three or more creatures ». Sans `attack` ni `block` : une phrase sans effet
+   * (« This effect reduces only the amount of colored mana you pay »).
+   */
+  | { kind: "combatDuty"; duty: typeof ALL_MUST_BLOCK | typeof MUST_BE_BLOCKED | typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT }
+  /** Khârn the Betrayer : « If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it. » */
+  | { kind: "preventSelfGiveControl" }
+  /** Khârn the Betrayer : « ~ attacks or blocks each combat if able » (508.1d et 509.1c). */
+  | { kind: "attacksOrBlocks" }
+  | {
+      kind: "restriction";
+      attack?: boolean;
+      block?: boolean;
+      unless?: { count: CountSpec; min: number };
+      /** Déchaîner (702.98) : « as long as it has a +1/+1 counter on it ». */
+      whileCounter?: string;
+      /** Steelclad Serpent : « ~ can't attack unless you control another artifact » (permis seulement si la condition est remplie). */
+      unlessCond?: StaticCondition;
+      /** Veteran Brawlers : « ~ can't block if you control an untapped land » (interdit seulement si la condition est remplie). */
+      ifCond?: StaticCondition;
+      /** Mogg Toady : « can't attack unless you control more creatures than defending player » (blocage : « attacking player »). */
+      unlessMoreCreatures?: boolean;
+    }
+  /** Toxique N (702.164) : marqueurs poison en plus pour un joueur blessé au combat. */
+  | { kind: "toxic"; n: number }
+  /**
+   * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
+   * or less »).
+   */
+  /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
+  | { kind: "othersEnterTapped"; filters: PermFilter[] }
+  /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
+  | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number }
+  /** Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. » (901.8 / 614). */
+  | { kind: "planeswalkLook"; count: number }
+  /** Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » (614.12, effet sans fin). */
+  | { kind: "othersEnterAs"; filter: PermFilter; power: number; toughness: number; subtypes: string[] }
+  | {
+      kind: "cantBeBlocked";
+      by?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number } | { stat: "power"; cmp: "gtSelf" | "ltSelf" } | { match: BlockerMatch; except?: boolean };
+      /** Dream Prowler, June : « as long as … » (la capacité ne joue que si la condition est remplie). */
+      when?: StaticCondition;
+      /** Bouncing Beebles : « as long as defending player controls an artifact » (le joueur défenseur contrôle un tel permanent). */
+      defenderControls?: PermFilter;
+    }
+  /**
+   * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
+   * le bloqueur ne peut pas bloquer l'attaquant décrit. `subject` : d'autres créatures que la source (« Cowards »).
+   */
+  | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter }
+  /** Grand Melee, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. » */
+  | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter }
+  /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
+  | { kind: "groupCantAttack"; filter: PermFilter }
+  /** Loyal Pegasus : « ~ can't block alone » (509.1b : une autre créature doit aussi bloquer). */
+  | { kind: "blockAlone" }
+  /** Fear-like : « ~ can't be blocked except by three or more creatures » (509.1b : il faut au moins N bloqueurs). */
+  | { kind: "minBlockers"; n: number }
+  /** « ~ can't be blocked by more than one creature » (509.1b) : au plus N bloqueurs. */
+  | { kind: "maxBlockers"; n: number; /** Yuan Shao : « Each creature you control can't be blocked by more than one creature » : les créatures concernées (par défaut, la source). */ subject?: PermFilter }
+  /** Moat-like : « ~ can block only creatures with flying » (509.1b). */
+  | { kind: "blocksOnly"; match: BlockerMatch }
+  /** « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer. */
+  | { kind: "attackAlone"; /** « can't attack or block alone » : vaut aussi pour le blocage. */ block?: boolean }
+  /**
+   * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :
+   * `unless` : permis seulement si le joueur défenseur contrôle un tel permanent ; sinon : interdit si c'est le cas.
+   */
+  | { kind: "attackDefender"; filter: PermFilter; unless: boolean }
+  /**
+   * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
+   * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
+   */
+  | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
+  | { kind: "cantAttackAgain" }
+  /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
+  | { kind: "cantAttackYouNamed"; name: string }
+  /** Sandwurm Convergence : « Creatures with flying can't attack you or planeswalkers you control ». */
+  | { kind: "cantAttackYouWith"; keyword: string }
+  /** Champion of Lambholt : « Creatures with power less than this creature's power can't block creatures you control. » */
+  | { kind: "cantBlockYoursWeaker" }
+  /** « Black creature spells you cast cost {1} less to cast. » */
+  /**
+   * `chosenType` : seulement le type choisi en arrivant (Herald's Horn, Cloud Key) ; `everyone` : les sorts de tous
+   * les joueurs (Urza's Incubator) ; `colored` : réduit le mana coloré (Morophon : {W}{U}{B}{R}{G}).
+   */
+  /**
+   * `legendary` : sorts légendaires (Kethis) ; `subtypes` : l'un de ces sous-types (« Dragon spells », « Aura and Equipment
+   * spells ») ; `colorless` : sorts incolores ; `opponents` : les sorts des adversaires. Un `amount` négatif augmente le
+   * coût (« Noncreature spells cost {1} more to cast »).
+   */
+  | {
+      kind: "costReduction";
+      amount: number;
+      colors: string[];
+      types: string[];
+      notTypes: string[];
+      chosenType?: boolean;
+      everyone?: boolean;
+      opponents?: boolean;
+      colored?: string;
+      anyColor?: boolean;
+      perCounter?: string;
+      legendary?: boolean;
+      subtypes?: string[];
+      colorless?: boolean;
+      /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
+      firstEachTurn?: boolean;
+      /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
+      nthEachTurn?: number;
+      /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
+      withX?: boolean;
+    }
+  /**
+   * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
+   * battlefield » (`per`), « costs {X} less to cast, where X is the greatest power among creatures you control » (`x`).
+   * `amount` négatif : le sort coûte plus.
+   */
+  | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
+  /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
+  | { kind: "striveCost"; cost: string }
+  /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
+  /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
+  | { kind: "choosePlayers"; count: number }
+  | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
+  /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
+  | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
+  /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
+  | { kind: "attackAsHaste" }
+  /** Herald's Horn : à l'entretien, la carte du dessus en main si c'est une créature du type choisi. */
+  | { kind: "heraldsHorn" }
+  /**
+   * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
+   * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
+   */
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  /**
+   * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
+   * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
+   * permanents qui correspondent à l'un des `filters` ; `player` : mots-clés donnés au contrôleur
+   * (Shalai : « You, planeswalkers you control, and other creatures you control have hexproof. »).
+   */
+  | { kind: "anthem"; /** Wonder : « As long as this card is in your graveyard and … » (ne fonctionne que depuis le cimetière de son propriétaire). */ fromGraveyard?: boolean; filters: PermFilter[]; keywords: string[]; power: number; toughness: number; perCount?: CountSpec; player?: string[]; /** Matt Murdock (ward), Danny Pink (capacité déclenchée donnée) : capacités données, en texte (couche 6). */ grantText?: string[]; condition?: { count: CountSpec; min: number }; /** « as long as … » autre qu'un nombre de permanents. */ when?: StaticCondition }
+  /** Krosan Beast, Mire Kavu : « ~ gets +7/+7 as long as there are seven or more cards in your graveyard », « ~ has first strike as long as it's attacking ». */
+  /** Inquisitive Glimmer : « Unlock costs you pay cost {1} less. » (709.5e, réduction du générique). */
+  | { kind: "unlockReduction"; amount: number }
+  /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
+  | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean }
+  /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
+  /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
+  | { kind: "abilityCostReduction"; type: string; amount: number }
+  /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
+  | { kind: "improvise" }
+  | { kind: "grantCrew"; filter: PermFilter; crew: number }
+  /** Jeton Pilote : « This token crews Vehicles as though its power were 2 greater ». */
+  | { kind: "crewBonus"; amount: number }
+  /** « ~'s power and toughness are each equal to the number of cards in your hand. » */
+  /** `only` : seulement la force (Dragon Man : « ~'s power is equal to … »), sinon force et endurance. */
+  | { kind: "ptEquals"; count: CountSpec; /** « ~'s power is equal to … » (Sharpshooter Elf), « ~'s toughness is equal to … » (Treefolk Seedlings) : l'autre est imprimée. */ only?: "power" | "toughness"; /** Pyrogoyf : « … and its toughness is equal to that number plus 1 » (la force vaut le décompte, l'endurance le décompte + N). */ toughnessPlus?: number }
+  /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
+  | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
+  /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
+  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean }
+  /** « Players have no maximum hand size. » */
+  | { kind: "noMaxHandSizeAll" }
+  /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
+  | { kind: "entersWithCounters"; /** « enters tapped with three stun counters » (Sleep-Cursed Faerie) : le permanent arrive aussi engagé. */ tapped?: boolean; /** Plusieurs kickers (702.33b, Anavolver) : « If ~ was kicked with its {1}{U} kicker, … » (avec `condition: "kicked"`). */ kickedWith?: string; /** « … and with flying » : mots-clés qu'il a en arrivant, tant qu'il reste sur le champ de bataille. */ keywords?: string[]; /** « … and with "Pay 3 life: Regenerate this creature." » : capacités citées qu'il a en arrivant. */ abilities?: string[]; /** Vodalian Mindsinger : « two +1/+1 counters on it for each time it was kicked » : marqueurs par paiement (`count: "kicks"`). */ each?: number; counter: string; count: number | "X" | "kicks"; /** « for each creature card in your graveyard » (Golgari Grave-Troll) : `count` × ce décompte, lu au moment où le permanent arrive (614.1c). */ per?: CountSpec; /** `kicked` : « If ~ was kicked, it enters with… » ; `revolt` : « Revolt — … if a permanent left the battlefield under your control this turn ». */ condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }
+  /** Underworld Breach : « Each nonland card in your graveyard has escape » (`count` : cartes à exiler en plus du coût). */
+  /** Underworld Breach (« nonland »), The Master of Keys (« enchantment ») : `type` = le type des cartes du cimetière concernées. */
+  | { kind: "grantEscape"; count: number; type: string }
+  /**
+   * Coût alternatif donné par un permanent (118.9) : Omniscience (« cast spells from your hand without paying their mana costs »),
+   * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
+   * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
+   */
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
+  /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
+  | { kind: "sagasReadAhead" }
+  /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
+  | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
+  /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
+  | { kind: "grantMiracle"; type: string; reduce: number }
+  /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
+  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
+  /** « This land enters tapped. » */
+  | {
+      kind: "entersTapped";
+      /** Sodden Verdure : dégagé si l'on contrôle au moins ce nombre de terrains de base. */
+      unlessBasics?: number;
+      /** Flamekin Village, Primal Beyond : dégagé si l'on révèle une carte de ce type depuis sa main. */
+      unlessReveal?: string;
+      /** Overgrown Tomb : dégagé si l'on paie ce nombre de points de vie. */
+      unlessLife?: number;
+      /** Port Town : dégagé si l'on révèle un terrain d'un de ces types (Plains, Island). */
+      unlessRevealLand?: string[];
+      /** Bountiful Promenade : dégagé si l'on a au moins ce nombre d'adversaires. */
+      unlessOpponents?: number;
+      /** Arena of Glory, Luxury Suite… : dégagé si les adversaires contrôlent au moins ce nombre de terrains. */
+      unlessOpponentLands?: number;
+      /** Dragonskull Summit : dégagé si l'on contrôle un terrain d'un de ces types (Swamp, Mountain). */
+      unlessControl?: string[];
+      /** Blackcleave Cliffs : dégagé si l'on contrôle au plus ce nombre d'autres terrains. */
+      unlessLandsAtMost?: number;
+      /** Deserted Beach : dégagé si l'on contrôle au moins ce nombre d'autres terrains. */
+      unlessLandsAtLeast?: number;
+      /** Witch's Cottage : dégagé si l'on contrôle au moins `atLeast` autres permanents de ce type de terrain (« three or more other Swamps »). */
+      unlessOthersOfType?: { type: string; atLeast: number };
+    }
+  /**
+   * Mox Diamond : « If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield.
+   * If you don't, put it into its owner's graveyard. » Lake of the Dead : « … sacrifice a Swamp instead … » (614.12 : remplacement à l'arrivée).
+   */
+  | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string } }
+  /** Aesi, Azusa : « You may play an additional land on each of your turns. » */
+  /** `everyone` : Rites of Flourishing, « Each player may play an additional land on each of their turns. » */
+  | { kind: "extraLandPlays"; count: number; everyone?: boolean }
+  /**
+   * « ~ doesn't untap during your untap step » (Traxos : `entersTapped`, « enters tapped and doesn't untap… ») ;
+   * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
+   */
+  | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
+  /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
+  | { kind: "noUntapGroup"; filter: PermFilter }
+  /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
+  | { kind: "untapEachOtherTurn"; filter: PermFilter }
+  /** « Creatures can't attack you unless their controller pays {2} for each creature… » (X : nombre d'enchantements). */
+  /**
+   * Ghostly Prison, Propaganda : taxe par créature attaquante. `scope` : ce qui est protégé (`player` : « attack you », `both` : « you or planeswalkers
+   * you control », `planeswalkers` : Onakke Oathkeeper) ; `mana` : symboles payés par créature en plus du générique (Norn's Annex : « {W/P} »).
+   */
+  | { kind: "attackTax"; amount: number | "enchantments"; scope?: "player" | "both" | "planeswalkers"; mana?: string }
+  /** « You can't cast creature spells. » */
+  | { kind: "cantCast"; types: string[] }
+  | { kind: "cantPlayLands" }
+  /** Conduit of Worlds : « You may play lands from your graveyard. » */
+  | { kind: "landsFromGraveyard" }
+  /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */
+  /** « You may cast Spirit spells as though they had flash », « Any player may cast creature spells … » : `classes` = plusieurs catégories de sorts (l'une suffit), `everyone` = tout joueur, `when` = « As long as … ». */
+  | { kind: "flashFor"; classes?: SpellClass[]; everyone?: boolean; when?: StaticCondition; types: string[]; historic?: boolean; /** Quicksilver : « as long as ~ is tapped ». */ whileTapped?: boolean; /** Captain Mar-Vell : « as long as an opponent has cast a spell this turn ». */ afterOpponentCast?: boolean }
+  /** « You may cast this spell as though it had flash [if you pay {2} more to cast it | if <condition> | if X is 3 or less] » : agit depuis la main (Asinine Antics, Hungering Yeti, Silver Scrutiny). */
+  | { kind: "selfFlash"; extraCost?: string; when?: StaticCondition; maxX?: number; /** Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage. */ sacrificeOffTiming?: boolean }
+  /** « Cast this spell only during combat / the declare blockers step on an opponent's turn / if you've cast another spell this turn » (Angelic Favor, Defiant Stand, Illusory Angel) : agit depuis la main. */
+  | { kind: "castWhen"; steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; label: string }
+  /** « Each opponent can cast spells only any time they could cast a sorcery » (Teferi, Mage of Zhalfir), « Players can cast spells only during their own turns » (Dosan). */
+  | { kind: "castTiming"; who: "opponents" | "players"; mode: "sorcery" | "ownTurn" }
+  /** « You can't cast more than one spell each turn. » */
+  | { kind: "oneSpellPerTurn" }
+  /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
+  | { kind: "doubleDamage"; self: boolean }
+  /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */
+  | { kind: "preventToYou"; counter?: string }
+  /** Gisela, Blade of Goldnight : « If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up » (615). */
+  | { kind: "preventHalfToYours" }
+  /** Fleecemane Lion : « As long as ~ is monstrous, it has hexproof and indestructible. » */
+  | { kind: "monstrousKeywords"; keywords: string[] }
+  /** Heart-Shaped Herb : « If a source an opponent controls would deal damage to you, prevent 1 of that damage. » */
+  | { kind: "preventSome"; amount: number }
+  /** Panther Habit : « If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it. » */
+  | { kind: "damageToCounters" }
+  /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
+  | { kind: "tokenReplace"; token: string }
+  /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
+  | { kind: "tokenDouble" }
+  /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */
+  | { kind: "drawEmptyWins" }
+  /** Notion Thief : les pioches d'un adversaire (sauf la première de son étape de pioche) deviennent les vôtres. */
+  | { kind: "stealDraws" }
+  /** 614.1a gain de vie remplacé (Rhox Faithmender, Angel of Vitality, Tainted Remedy, Sulfuric Vortex, Lich), appliqué par `changeLife`. */
+  | { kind: "lifeGainReplace"; rep: LifeGainReplace; when?: StaticCondition }
+  /** 614.11 pioche remplacée (Thought Reflection, Alhammarret's Archive, Obstinate Familiar, Blood Scrivener), appliquée par `drawReplacement`. */
+  | { kind: "drawReplace"; rep: DrawReplace; when?: StaticCondition }
+  /**
+   * Hardened Scales (« that many plus one »), Corpsejack Menace, Doubling Season (« twice that many ») : les marqueurs mis
+   * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
+   */
+  | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
+  /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
+  | { kind: "energyModify"; plusOne: boolean }
+  /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
+  | { kind: "preventCombatCreatures" }
+  /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
+  | { kind: "preventDamage"; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
+  /**
+   * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
+   * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
+   */
+  | { kind: "preventDamageGroup"; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean }
+  /** Defang, Sandskin : « Prevent all combat damage that would be dealt to and dealt by enchanted creature » (`to` : reçues, `by` : infligées). */
+  | { kind: "preventDamageAttached"; to?: boolean; by?: boolean; combat?: boolean }
+  /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
+  | { kind: "combatDamageUnpreventable" }
+  /** 615.12 Excruciator : « Damage that would be dealt by this creature can't be prevented. » */
+  | { kind: "selfDamageUnpreventable" }
+  /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
+  | { kind: "spellDamageBonus"; amount: number }
+  /** Artist's Talent : blessures non liées au combat infligées par une source que tu contrôles à un adversaire ou à son permanent, plus N. */
+  | { kind: "noncombatDamageBonus"; amount: number }
+  /** Thor : « If another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 1 instead » (combat compris). */
+  | { kind: "otherSourceDamageBonus"; amount: number }
+  /**
+   * 614.1a modification de blessures (Furnace of Rath, Torbran, Fiery Emancipation, Lashknife Barrier, Divine Presence…) : source, destinataire,
+   * opération (`damage-modify.ts`). `when` : Anthem of Rakdos (« As long as you have no cards in hand »), Far Fortune (« as long as your speed is 4 »).
+   */
+  | { kind: "damageModify"; mod: DamageModify; when?: StaticCondition }
+  /**
+   * 614.9 redirection (Pariah, Empyrial Archangel, Palisade Giant, Treacherous Link, Weathered Bodyguards…) : `damage-redirect.ts`,
+   * appliquée par `routeDamage` (`reducer.ts`) via `activeDamageRedirects`. `when` : « As long as this creature is untapped ».
+   */
+  | { kind: "damageRedirect"; spec: DamageRedirectSpec; when?: StaticCondition }
+  /** « When there are nine or more incarnation counters on ~, exile it. » */
+  | { kind: "exileAtCounters"; counter: string; count: number }
+  /**
+   * Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c,
+   * appliqué par `transformPermanent`) ; `counters` : « Put a number of +1/+1 counters on ~ equal to the number of creature cards exiled with it ».
+   */
+  | { kind: "transformCopyExiled"; except: CopyExcept; counters?: string }
+  /** Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c : sans pile ; l'emblème est lié à cet objet, `exileLink`). */
+  | { kind: "enterEmblem"; text: string }
+  /** Altar of the Pantheon : « Your devotion to each color and each combination of colors is increased by one. » (700.5). */
+  | { kind: "devotionBonus"; amount: number }
+  /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
+  | { kind: "playExiledLinked"; anyColor: boolean }
+  | { kind: "playerShroud" }
+  /** Dennick, Pious Apparition : « Cards in graveyards can't be the targets of spells or abilities. » */
+  | { kind: "graveyardUntargetable" }
+  | { kind: "skipDraw" }
+  /** « Creatures you control can't attack. » */
+  | { kind: "creaturesCantAttack" }
+  /** « No more than one creature can attack (block) each combat. » */
+  | { kind: "maxOne"; attack: boolean }
+  /** Judoon Enforcers : « No more than one creature can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
+  | { kind: "maxOneAttacksYou" }
+  /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
+  | { kind: "imprintAbilities"; ptMv?: boolean }
+  /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
+  | { kind: "chooseNameTypeOnAttach" }
+  /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */
+  | { kind: "mayStayTapped" }
+  /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
+  | { kind: "loyaltyTwice" }
+  /**
+   * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des
+   * joueurs dans ce moteur, la limite est donc toujours respectée.
+   */
+  | { kind: "attackLimitSelf" }
+  /** Ashling : « Elemental permanent spells you cast from your hand gain evoke {4} as you cast them. » */
+  | { kind: "grantEvoke"; subtype: string; mana: string }
+  /**
+   * Darksteel Mutation, Witness Protection : la créature enchantée perd ses capacités et devient
+   * autre chose (types, force et endurance de base, mots-clés, couleurs, nom).
+   */
+  /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
+  /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
+  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
+/** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
+  | { kind: "abilitiesAsHaste" }
+  /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
+  | { kind: "lookTop" }
+  /** Oracle of Mul Daya : « Play with the top card of your library revealed. » (visible de tous les joueurs). */
+  | { kind: "topRevealed" }
+  /** Bohn, Beguiling Balladeer : « Each nonland card in your hand without foretell has foretell. Its foretell cost is equal to its mana cost reduced by {2}. » */
+  | { kind: "grantForetell"; reduction: number }
+  /**
+   * Bolas's Citadel : « You may play lands and cast spells from the top of your library. If you cast a spell this way, pay life
+   * equal to its mana value rather than pay its mana cost. » ; Realmwalker : « You may cast creature spells of the chosen type
+   * from the top of your library. » (`chosenType`, sans terrains).
+   */
+  /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
+  /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
+  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean }
+  /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
+  | { kind: "exileInsteadOfGraveyard" }
+  /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
+  | { kind: "graveyardReplace"; rep: GraveyardReplace }
+  | { kind: "noLegendRule"; tokensOnly: boolean; creaturesOnly?: boolean }
+  /** The Master, Multiplied : « Triggered abilities you control can't cause you to sacrifice or exile creature tokens you control. » */
+  | { kind: "triggersSpareTokens" }
+  /**
+   * Clone, Sakashima : « You may have ~ enter as a copy of any creature on the battlefield » ;
+   * `yours` : « another creature you control » ; `keepOthers` : « except it has ~'s other abilities ».
+   */
+  /** `opponents` : une créature d'un adversaire (Imposter Mech) ; `vehicleCrew` : « except it's a Vehicle artifact with crew 3 and it loses all other card types ». */
+  /**
+   * `filter` : ce qui peut être copié (Phyrexian Metamorph : « any artifact or creature on the battlefield », Copy Artifact, Vesuva), évalué pour le contrôleur de la source ;
+   * `except` : « except it's a Pirate in addition to its other types and it has "…" » ; `tapped` : « enter tapped as a copy » (Vesuva).
+   */
+  | { kind: "enterAsCopy"; yours: boolean; keepOthers: boolean; /** Cursed Mirror : « As ~ enters, you may have it become a copy of … until end of turn » : redevient elle-même au nettoyage (514.2). */ untilEndOfTurn?: boolean; opponents?: boolean; vehicleCrew?: number; filter?: PermanentFilter; except?: CopyExcept; tapped?: boolean; /** The Master, Formed Anew : « a creature card in exile with a takeover counter on it » (une carte exilée, pas un permanent). */ exileCounter?: string }
+  /**
+   * Essence of the Wild : « Creatures you control enter as a copy of this creature » ; Infinite Reflection : « Nontoken creatures you
+   * control enter as a copy of enchanted creature » (614.1c, appliqué en premier parmi les remplacements d'arrivée hors contrôle : 616.1c).
+   */
+  | { kind: "othersEnterAsCopy"; of: "self" | "enchanted"; nontoken: boolean }
+  /**
+   * Effet continu des couches 4 à 7b sur un groupe de permanents (613.1d, 613.4b) :
+   * « Lands you control are every basic land type in addition to their other types » (Dryad of the Ilysian Grove),
+   * « Nonbasic lands are Mountains » (Blood Moon), « Non-Archon creatures have base power and toughness 3/3 »,
+   * « All creatures lose all abilities and have base power and toughness 1/1 ».
+   * `addSubtypes` : sous-types ajoutés (« chosen » : le type choisi par la source ; « basicLandTypes » : les cinq) ;
+   * `setSubtypes` : sous-types fixés (un terrain qui devient un type de terrain de base perd ses capacités, 305.7).
+   */
+  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number } | "manaValue"; loseAbilities?: boolean; /** Starfield of Nyx : « As long as you control five or more enchantments, … ». */ when?: StaticCondition; /** Archetypes : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch » (couche 6 ; `forbid` : aucun effet ne le redonne). */ loseKeywords?: string[]; forbid?: boolean; /** Secret Arcade : « … and permanent spells you control are enchantments … » (les sorts de permanent sur la pile aussi). */ spellsToo?: boolean }
+  /** Control Magic : « You control enchanted creature. » (couche 2, 613.1b). */
+  | { kind: "controlAttached" }
+  | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number; /** Imprisoned in the Moon : capacités données (couche 6, après la perte des autres). */ grantText?: string[] };
+
+
+/** Quelles créatures un bloqueur doit être : le filtre (couleur, type…) ET, s'il y en a, l'un des mots-clés (« creatures with flying or reach »). */
+export interface BlockerMatch {
+  filter?: PermFilter;
+  /** Mots-clés de combat, capitalisés comme `hasKeyword` (« Flying », « Reach »). */
+  keywords?: string[];
+}
+
+
+/** Quels permanents un effet statique touche ou compte (« other legendary creatures you control »). */
+export interface PermFilter {
+  /** Types de carte exigés, tous à la fois (« artifact creatures ») ; vide : tout permanent. */
+  types: string[];
+  /** Types de carte exclus (« nonland permanents »). */
+  notTypes?: string[];
+  /** Pas la source elle-même. */
+  others?: boolean;
+  /** La source seulement (Sylvan Advocate : « this creature and land creatures you control get +2/+2 »). */
+  self?: boolean;
+  legendary?: boolean;
+  nonlegendary?: boolean;
+  token?: boolean;
+  nontoken?: boolean;
+  commander?: boolean;
+  /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
+  attacking?: boolean;
+  /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
+  tapped?: boolean;
+  untapped?: boolean;
+  /** Ce type de créature (ou de permanent : « Equipment »). */
+  subtype?: string;
+  /** Le type choisi en arrivant par la source. */
+  chosenType?: boolean;
+  /** L'une de ces couleurs. */
+  colors?: string[];
+  /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */
+  orSubtype?: string;
+  /** « Nonbasic lands » : sans le supertype de base. */
+  nonbasic?: boolean;
+  /** Hagra Mauling : « basic lands ». */
+  basic?: boolean;
+  /** « Non-Archon creatures » : sans ce type de créature. */
+  notSubtype?: string;
+  /** « creature you control with a +1/+1 counter on it » (Hamza) : au moins un marqueur de ce genre. */
+  withCounter?: string;
+  /** Thunderclap Wyvern : « creatures you control with flying » : porte l'un de ces mots-clés (`without` : n'en porte aucun). */
+  withKeyword?: { keywords: string[]; without?: boolean };
+  /** Maze Glider : « multicolored creatures you control » (105.2) : au moins deux couleurs. */
+  multicolored?: boolean;
+  /** Vannifar, Evolved Enigma : « colorless creature you control » (105.2c) : aucune couleur. */
+  colorless?: boolean;
+  /** Secret Plans : « Face-down creatures you control » (`true`) ; Whisperwood Elemental : « face-up » (`false`). */
+  faceDown?: boolean;
+  /** Goblin Mutant : « creature with power 3 or greater » : force (ou endurance) actuelle au moins / au plus N. */
+  stat?: { stat: "power" | "toughness"; cmp: "ge" | "le"; n: number };
+  /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
+  counters?: "none" | "any";
+  /** Matt Murdock, Iron Man : permanent modifié (700.9). */
+  modified?: boolean;
+  /** Folk Hero : « Commander creatures you own » : appartient au contrôleur de la source (propriétaire, pas contrôleur). */
+  owned?: boolean;
+  /** Banish to Another Universe : « historic permanents » (700.6 : artefact, légendaire ou Saga). */
+  historic?: boolean;
+  /** À qui sont les permanents (par rapport au contrôleur de la source). */
+  whose: "you" | "opponents" | "all";
+}
+
+
+/** Un nombre lu dans le texte : « for each … », « where X is the number of … ». */
+export type CountSpec =
+  | { kind: "permanents"; filter: PermFilter }
+  /** « color among permanents you control » */
+  | { kind: "colors"; filter: PermFilter }
+  /** « cards in your hand » */
+  | { kind: "hand" }
+  /** « (creature) cards in your graveyard » */
+  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[] }
+  /** Oskar : « different mana value among cards in your graveyard ». */
+  | { kind: "graveyardManaValues" }
+  /** Domaine : « basic land type among lands you control ». */
+  | { kind: "domain" }
+  /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
+  | { kind: "opponents"; /** Rose, Cutthroat Raider : « opponent you attacked » (ce tour, attaqué lui-même et non un de ses planeswalkers). */ attacked?: boolean; /** Anya : « opponent whose life total is less than half their starting life total ». */ belowHalfStarting?: boolean; /** Smuggler's Share : « opponent who drew two or more cards this turn ». */ drewAtLeast?: number; /** « … who had two or more lands enter the battlefield under their control this turn ». */ landsAtLeast?: number }
+  /** « the number of Elves you control plus the number of Elf cards in your graveyard » (Abomination of Llanowar) */
+  | { kind: "sum"; parts: CountSpec[] }
+  /** « the greatest power among creatures you control », « the total power of creatures you control » */
+  | { kind: "power"; filter: PermFilter; total: boolean; /** Ghalta the Immovable : « the greatest toughness among creatures you control ». */ toughness?: boolean }
+  /** « cards exiled with it » (Unlicensed Hearse) */
+  | { kind: "exiledWith" }
+  /** « the total mana value of noncreature artifacts you control » (Metalwork Colossus) */
+  | { kind: "manaValue"; filter: PermFilter }
+  /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
+  | { kind: "greatestManaValue"; permanents: PermFilter; graveyardNotTypes: string[] }
+  /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
+  | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean }
+  /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
+  | { kind: "selfCounters"; counter: string }
+  /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
+  | { kind: "party" }
+  /** Hot Pursuit : « two or more players have lost the game ». */
+  | { kind: "playersLost" }
+  /** Marqueurs d'un joueur : « experience counter you have » (Kelsien), « poison counter your opponents have » (Vishgraz). */
+  | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
+  /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
+  | { kind: "lifeGainedThisTurn" }
+  /** Blaster Hulk : « {E} you've paid or lost this turn ». */
+  | { kind: "energySpentThisTurn" }
+  /** « your life total ». */
+  | { kind: "lifeTotal" }
+  /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */
+  | { kind: "devotion"; colors: string[] }
+  /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
+  | { kind: "namedLands" }
+  /** « card you've drawn this turn » (Inspired Fire). */
+  | { kind: "drawnThisTurn" }
+  /**
+   * « Aura attached to it », « Equipment attached to it », « Aura and Equipment attached to it » : les permanents attachés
+   * à la créature que la source enchante ou équipe (Strong Back, Golem-Skin Gauntlets), sinon à la source elle-même (Kor Spiritdancer).
+   */
+  | { kind: "attached"; subtypes: string[] }
+  /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
+  | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
+  /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string; /** « the total power of Daleks that died this turn » : la somme des forces au lieu du nombre. */ totalPower?: boolean }
+  /** Rose Tyler : « suspended card you own » (702.62b). */
+  | { kind: "suspended" }
+  /** Kate Stewart : « time counters among permanents you control ». */
+  | { kind: "countersAmong"; counter: string; filter: PermFilter };
+
+
+/**
+ * Condition d'un effet statique : « as long as … » (Krosan Beast, Mire Kavu, Vedalken Infiltrator).
+ * `min` / `max` : bornes (incluses) du nombre compté ; `player` : « you have 30 or more life », « an opponent has no cards in hand »
+ * (un adversaire suffit) ; `self` : « it's attacking », « it's untapped ».
+ */
+export type StaticCondition =
+  | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "damageTakenThisTurn"; min?: number; max?: number }
+  /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
+  | { kind: "all"; conds: StaticCondition[] }
+  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" }
+  /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
+  | { kind: "selfCounters"; counter: string; min?: number; max?: number }
+  /** « you have the city's blessing » (702.131), « you're the monarch » (724). */
+  | { kind: "designation"; which: "citysBlessing" | "monarch" | "completedDungeon" | "initiative" | "opponentMonarch" }
+  /** « a creature died this turn » (Purple Worm, Diregraf Rebirth) : une créature est morte pendant le tour en cours. */
+  | { kind: "creatureDied" }
+  /** Coven (Augur of Autumn) : « you control three or more creatures with different powers ». */
+  | { kind: "coven" }
+  /** « you've cast another spell this turn », « another green spell » (Illusory Angel, Talara's Battalion) : un autre sort lancé ce tour par ce joueur (de cette couleur). */
+  | { kind: "castOther"; color?: string }
+  /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
+  | { kind: "targets"; filter: PermanentFilter }
+  /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
+  | { kind: "opponentControlsMore"; filter: PermFilter }
+  /** Hagra Mauling : « an opponent controls no basic lands » (un adversaire suffit ; le filtre est lu « you control » et compté chez chaque adversaire). */
+  | { kind: "opponentControlsNo"; filter: PermFilter }
+  /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
+  | { kind: "compare"; a: CountSpec; b: CountSpec };

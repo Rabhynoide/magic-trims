@@ -1,0 +1,467 @@
+import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
+import { keywordList, NUMBER_WORDS } from "./text.js";
+import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
+import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
+import { type TriggerCondition } from "./triggers-types.js";
+
+export const cache = new Map<string, PermanentAbilities>();
+
+
+/** Filtre d'un coût « unless you return / sacrifice … » : « non-Lair land », « untapped Island », « Forest »… */
+export function unlessFilter(text: string): PermanentFilter | null {
+  let t = text.trim();
+  let state: "untapped" | undefined;
+  if (/^untapped /i.test(t)) {
+    state = "untapped";
+    t = t.slice(9);
+  }
+  const non = /^non-?([A-Z]\w+) (.+)$/.exec(t);
+  const base = parsePermanentFilterText(non ? non[2]! : t);
+  if (!base) return null;
+  return { ...base, ...(state ? { state } : {}), ...(non ? { notSubtype: non[1]! } : {}) };
+}
+
+
+export interface Unless {
+  payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController";
+  mana?: string;
+  life?: number;
+  discard?: number;
+  /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
+  discardRandom?: boolean;
+  /** « unless you discard a land card » : seule une carte de ce type convient. */
+  discardType?: string;
+  perAge?: boolean;
+  /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
+  echo?: boolean;
+  /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
+  xPower?: boolean;
+  /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
+  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean };
+  /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
+  exileGraveyard?: { type?: string; top?: boolean };
+  /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
+  removeCounter?: string;
+}
+
+
+/** Coût de la garde (« ward {2} », « Ward—Pay 3 life. », « Ward—Discard a card. »), payé par le contrôleur du sort ; null sinon. */
+export function parseWard(part: string): Unless | null {
+  const p = part.trim().replace(/\.$/, "");
+  let m: RegExpExecArray | null;
+  if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
+  if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
+  if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
+  return null;
+}
+
+
+/** Lit le corps d'une capacité déclenchée : ses effets, et si elle est facultative. */
+export function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payLife?: number; unless?: Unless } | null {
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const bare = text.replace(/\.$/, "");
+  // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
+  // Aspiring Champion : « sacrifice it. If you do, … » vaut « sacrifice it. When you do, … » (le sacrifice de soi-même est un coût, 603.12 ; seulement pour la source).
+  const bareSac = bare.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
+  const sacReflexive = /^(you may )?sacrifice (~|it|this (?:land|creature|artifact|permanent|enchantment)|another (.+?)|an? (.+?))\. When you do, (.+)$/i.exec(bareSac);
+  if (sacReflexive) {
+    const self = /^(~|it|this )/i.test(sacReflexive[2]!);
+    const filterText = (sacReflexive[3] ?? sacReflexive[4])?.trim();
+    const filter = self ? null : filterText ? parsePermanentFilterText(filterText) : null;
+    if (self || filter) {
+      const body = parseSpellEffects(cap(sacReflexive[5]!.replace(/\bthat creature's (power|toughness)\b/gi, "the sacrificed creature's $1")), "~");
+      return {
+        effects: {
+          targets: [],
+          effects: [
+            self ? { type: "sacrificeSelf" } : { type: "sacrifice", filter: filter!, another: !!sacReflexive[3] },
+            { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } },
+          ],
+          unknown: body.unknown,
+        },
+        optional: !!sacReflexive[1],
+      };
+    }
+  }
+  // Overseer of Vault 76 : « you may remove three quest counters from among permanents you control. When you do, … » (603.12 : réflexe seulement s'ils ont été retirés).
+  const removeAmong = /^you may remove (two|three|four|five|\d+) ([a-z]+) counters from among permanents you control\. When you do, (.+)$/i.exec(bare);
+  if (removeAmong) {
+    const body = parseSpellEffects(cap(removeAmong[3]!), "~");
+    const count = NUMBER_WORDS[removeAmong[1]!.toLowerCase()] ?? parseInt(removeAmong[1]!, 10);
+    return { effects: { targets: [], effects: [{ type: "removeCountersAmong", kind: removeAmong[2]!.toLowerCase(), count, optional: true }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown }, optional: false };
+  }
+  // Craig Boone : « put two quest counters on ~. When you do, … » : les marqueurs sont toujours posés, puis la capacité réflexe (603.12) choisit ses cibles.
+  const counterReflexive = /^(put (?:a|an|one|two|three|four|\d+) [^.]+? counters? on ~)\. When you do, (.+)$/i.exec(bare);
+  if (counterReflexive) {
+    const first = parseSpellEffects(cap(counterReflexive[1]!), "~");
+    const body = parseSpellEffects(cap(counterReflexive[2]!.replace(/\bon it\b/gi, "on ~")), "~");
+    if (first.unknown.length === 0 && first.targets.length === 0) {
+      return { effects: { targets: [], effects: [...first.effects, { type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown }, optional: false };
+    }
+  }
+  // « you may discard a card. When you do, … » (Armix) : défausse, puis capacité réflexe.
+  const discardReflexive = /^you may discard (?:a|one) card\. When you do, (.+)$/i.exec(bare);
+  if (discardReflexive) {
+    const body = parseSpellEffects(cap(discardReflexive[1]!), "~");
+    return {
+      effects: {
+        targets: [],
+        effects: [{ type: "discardChoose", count: 1 }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }],
+        unknown: body.unknown,
+      },
+      optional: true,
+    };
+  }
+  // Rhystic Study : « you may draw a card unless that player pays {1} ».
+  const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
+  if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };
+  const unlessMay = /^you may (.+) unless that player pays ((?:\{[^}]+\})+)$/i.exec(bare);
+  if (unlessMay) return { effects: parseSpellEffects(cap(unlessMay[1]!), "~"), optional: true, unless: { payer: "event", mana: unlessMay[2]! } };
+  // Bloodchief Ascension : « you may have that player lose 2 life. If you do, you gain 2 life. » (accepter = lui faire perdre la vie).
+  const haveLose = /^you may have (that player|target player|target opponent) lose (\d+) life\. If you do, you gain (\d+) life$/i.exec(bare);
+  if (haveLose) return { effects: parseSpellEffects(`That player loses ${haveLose[2]!} life. You gain ${haveLose[3]!} life.`, "~"), optional: true };
+  // Smothering Tithe : « that player may pay {2}. If the player doesn't, you create a Treasure token. »
+  const tithe = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:doesn't|don't), (.+)$/i.exec(bare);
+  if (tithe) return { effects: parseSpellEffects(cap(tithe[2]!), "~"), optional: false, unless: { payer: "event", mana: tithe[1]! } };
+  // Solitary Confinement : « sacrifice ~ unless you discard a card ».
+  const discard = /^(.+) unless you discard a card$/i.exec(bare);
+  if (discard) return { effects: parseSpellEffects(cap(discard[1]!), "~"), optional: false, unless: { payer: "you", discard: 1 } };
+  // « sacrifice it unless you discard a card at random », « … unless you discard a land card / a creature card ».
+  const discardMore = /^(.+) unless you discard (?:a card (at random)|an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker) card)$/i.exec(bare);
+  if (discardMore && !/\bmay\b/i.test(discardMore[1]!)) {
+    return {
+      effects: parseSpellEffects(cap(discardMore[1]!.replace(/^(sacrifice|exile) it$/i, "$1 ~")), "~"),
+      optional: false,
+      unless: { payer: "you", discard: 1, ...(discardMore[2] ? { discardRandom: true } : { discardType: discardMore[3]!.toLowerCase() }) },
+    };
+  }
+  // Darigaaz's Caldera, Rogue Elephant : « sacrifice it unless you return a non-Lair land you control to its owner's hand / sacrifice a Forest ».
+  const unlessPerm = /^(.+?) unless you (return|sacrifice) (another |an? )(.+?)(?: you control)?(?: to its owner's hand)?$/i.exec(bare);
+  if (unlessPerm && !/\bmay\b/i.test(unlessPerm[1]!)) {
+    const filter = unlessFilter(unlessPerm[4]!);
+    const eff = filter && parseSpellEffects(cap(unlessPerm[1]!), "~");
+    if (filter && eff && eff.unknown.length === 0) {
+      return {
+        effects: eff,
+        optional: false,
+        unless: { payer: "you", permanent: { action: unlessPerm[2]!.toLowerCase() as "return" | "sacrifice", filter, ...(/^another/i.test(unlessPerm[3]!) ? { another: true } : {}) } },
+      };
+    }
+  }
+  // Barrow Ghoul, Rotting Giant : « sacrifice it unless you exile the top creature card of your graveyard / a card from your graveyard ».
+  const unlessGy = /^(.+?) unless you exile (?:the top (creature|land|artifact|enchantment|instant|sorcery) card of your graveyard|a card from your graveyard)$/i.exec(bare);
+  if (unlessGy && !/\bmay\b/i.test(unlessGy[1]!)) {
+    const eff = parseSpellEffects(cap(unlessGy[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", exileGraveyard: unlessGy[2] ? { type: unlessGy[2].toLowerCase(), top: true } : {} } };
+  }
+  // Junk Golem : « sacrifice it unless you remove a +1/+1 counter from it ».
+  const unlessCounter = /^(.+?) unless you remove an? (\+1\/\+1|-1\/-1|\w+) counter from (?:it|~)$/i.exec(bare);
+  if (unlessCounter && !/\bmay\b/i.test(unlessCounter[1]!)) {
+    const eff = parseSpellEffects(cap(unlessCounter[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", removeCounter: unlessCounter[2]!.toLowerCase() } };
+  }
+  // Sangrophage, Carnophage : « tap this creature unless you pay 2 life » (la vie se paie comme le mana, à la réponse).
+  const unlessLife = /\.\s/.test(bare) ? null : /^(.+) unless (you|that player) pays? (\d+) life$/i.exec(bare);
+  if (unlessLife) {
+    const eff = parseSpellEffects(cap(unlessLife[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: /^you$/i.test(unlessLife[2]!) ? "you" : "event", life: parseInt(unlessLife[3]!, 10) } };
+  }
+  // Une seule phrase : « … unless you pay {1} » (pas la dernière phrase d'un texte plus long, comme Ashling).
+  const unlessPay = /\.\s/.test(bare) ? null : /^(.+) unless (?:you pay|that player pays|they pay) ((?:\{[^}]+\})+)(, where X is ~'s power)?$/i.exec(bare);
+  // « each opponent … unless they pay » (Rishadan Cutpurse) : plusieurs payeurs, non géré ; « that player … unless they pay » : le joueur de l'événement.
+  if (unlessPay && /unless they pay/i.test(bare) && !/\bthat player\b/i.test(unlessPay[1]!)) return null;
+  if (unlessPay && (!unlessPay[3] || unlessPay[2] === "{X}")) {
+    return {
+      effects: parseSpellEffects(cap(unlessPay[1]!), "~"),
+      optional: false,
+      unless: { payer: /that player|they pay/i.test(text) ? "event" : "you", mana: unlessPay[2]!, ...(unlessPay[3] ? { xPower: true } : {}) },
+    };
+  }
+  // « You may pay 2 life. If you do, … », « its controller may pay 1 life. If they do, they draw a card. »
+  const life = /^(?:you|its controller) may pay (\d+) life\. If (?:you|they) do, (?:they )?(.+)$/i.exec(text);
+  if (life) return { effects: parseSpellEffects(cap(life[2]!), "~"), optional: true, payLife: parseInt(life[1]!, 10) };
+  // Miara : « you may pay {1} and 1 life. If you do, draw a card. »
+  const payBoth = /^you may pay ((?:\{[^}]+\})+) and (\d+) life\. If you do, (.+)$/i.exec(text);
+  if (payBoth) return { effects: parseSpellEffects(cap(payBoth[3]!), "~"), optional: true, payMana: payBoth[1]!, payLife: parseInt(payBoth[2]!, 10) };
+  // Feather, Radiant Arbiter : « you may choose any number of other creatures that spell could target and pay {2} for each of those creatures. If you do,
+  // for each of those creatures, copy that spell. The copy targets that creature. » : on paie {X}{X} (X créatures), puis on choisit les X créatures.
+  if (/^you may choose any number of other creatures that spell could target and pay \{2\} for each of those creatures\. If you do, for each of those creatures, copy that spell\. The copy targets that creature\.?$/i.test(text)) {
+    return { effects: { targets: [], effects: [{ type: "copyEventSpellPerCreature" }], unknown: [] }, optional: true, payMana: "{X}{X}" };
+  }
+  // Numa : « you may pay {X}{X}. When you do, distribute X +1/+1 counters among any number of target Elves. »
+  const distribute = /^you may pay ((?:\{X\})+)\. When you do, distribute X (\+1\/\+1|-1\/-1|\w+) counters among any number of target (.+)$/i.exec(text);
+  if (distribute) {
+    const filter = parsePermanentFilterText(distribute[3]!.replace(/\.$/, ""));
+    if (filter) {
+      return { effects: { targets: [], effects: [{ type: "distributeCounters", filter, kind: distribute[2]!.toLowerCase() }], unknown: [] }, optional: true, payMana: distribute[1]! };
+    }
+  }
+  // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
+  const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
+  if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
+  // L'énergie se paie à la résolution (effet `payEnergy` de `parseSpellEffects`), pas comme du mana.
+  const pay = /^you may pay (?:\{E\})+\./i.test(text) ? null : /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  // Invisible Woman, The Thing : « you may pay {R}{G}{W}{U}. When you do, … » : capacité réflexe (603.12), cibles choisies après le paiement.
+  const payReflexive = /^you may pay (?:\{E\})+\./i.test(text) ? null : /^you may pay ((?:\{[^}]+\})+)\. When you do, (.+)$/i.exec(text);
+  if (payReflexive) {
+    const body = parseSpellEffects(cap(payReflexive[2]!), "~");
+    return {
+      effects: { targets: [], effects: [{ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown },
+      optional: true,
+      payMana: payReflexive[1]!,
+    };
+  }
+  if (pay) return { effects: parseSpellEffects(cap(pay[2]!), "~"), optional: true, payMana: pay[1]! };
+  // Risen Reef, Cream of the Crop, Selvala : des « may » au milieu du texte.
+  const fixed = (effect: Effect, optional = false) => ({ effects: { targets: [], effects: [effect], unknown: [] }, optional });
+  if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\. If you don't put the card onto the battlefield, put it into your hand\.?$/i.test(text)) {
+    return fixed({ type: "topLandOrHand" });
+  }
+  // Raiders' Karve : sinon le terrain reste sur la bibliothèque.
+  if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\.?$/i.test(text)) {
+    return fixed({ type: "topLandOrHand", stays: true });
+  }
+  // N'Yami-Class Mother Ship : une carte de permanent du dessus peut aller sur le champ de bataille (sinon en main).
+  if (/^look at the top card of your library\. If it's a permanent card, you may put it onto the battlefield\. If you don't put it onto the battlefield, put it into your hand\.?$/i.test(text)) {
+    return fixed({ type: "topLandOrHand", permanent: true });
+  }
+  if (/^you may look at the top X cards of your library, where X is that creature's power\. If you do, put one of those cards on top of your library and the rest on the bottom of your library in any order\.?$/i.test(text)) {
+    return fixed({ type: "lookTopKeepOne" }, true);
+  }
+  // Jodah : une cascade légendaire, par rapport au sort lancé (et non à la source).
+  const cascade = /^exile cards from the top of your library until you exile a (legendary )?nonland card with lesser mana value\. You may cast that card without paying its mana cost\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
+  if (cascade) return fixed({ type: "cascade", ofEvent: true, ...(cascade[1] ? { legendary: true } : {}) });
+  // Etali : la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement.
+  if (/^exile the top card of each player's library, then you may cast any number of spells from among those cards without paying their mana costs\.?$/i.test(text)) {
+    return fixed({ type: "exileTopEachCastFree" });
+  }
+  // Sylvan Library : piocher en plus, puis pour chacune des cartes choisies parmi celles piochées ce tour, payer des PV ou la remettre dessus.
+  const library = /^you may draw (\w+) additional cards?\. If you do, choose (\w+) cards? in your hand drawn this turn\. For each of those cards, pay (\d+) life or put the card on top of your library\.?$/i.exec(text);
+  const drawn = library ? NUMBER_WORDS[library[1]!.toLowerCase()] : undefined;
+  const count = library ? NUMBER_WORDS[library[2]!.toLowerCase()] : undefined;
+  if (library && drawn && count) {
+    return {
+      effects: { targets: [], effects: [{ type: "chooseDrawn", count, drawFirst: drawn }, { type: "payLifeOrTop", life: parseInt(library[3]!, 10) }], unknown: [] },
+      optional: true,
+    };
+  }
+  // Descendants' Fury : sacrifier une des créatures qui ont infligé les blessures, puis révéler jusqu'à une créature de même type.
+  if (/^you may sacrifice one of them\. If you do, reveal cards from the top of your library until you reveal a creature card that shares a creature type with the sacrificed creature\. Put that card onto the battlefield and the rest on the bottom of your library in a random order\.?$/i.test(text)) {
+    return fixed({ type: "sacrificeOneReveal" }, true);
+  }
+  // Greenwarden of Murasa, Cavalier of Thorns : « you may exile it. If you do, … ».
+  const exileIt = /^you may exile it\. If you do, (.+)$/i.exec(text);
+  if (exileIt) {
+    const rest = parseSpellEffects(cap(exileIt[1]!), "~");
+    return { effects: { ...rest, effects: [{ type: "exileEventCard" }, ...rest.effects] }, optional: true };
+  }
+  // Fury : 4 blessures réparties ; chaque choix de cible vaut 1 blessure (la même cible peut revenir).
+  const divided = /^it deals (\d+) damage divided as you choose among any number of target creatures and\/or planeswalkers\.?$/i.exec(text);
+  if (divided) {
+    const n = parseInt(divided[1]!, 10);
+    const spec = { label: "créature ou planeswalker (1 blessure par choix)", permanent: { types: ["creature", "planeswalker"], notTypes: [] }, upTo: true };
+    return {
+      effects: { targets: Array.from({ length: n }, () => spec), effects: Array.from({ length: n }, (_, i) => ({ type: "damage" as const, target: i, amount: 1 })), unknown: [] },
+      optional: false,
+    };
+  }
+  // Havoc Eater : une cible facultative par adversaire (quatre au plus).
+  if (/^for each opponent, goad up to one target creature that opponent controls\. Put X \+1\/\+1 counters on ~, where X is the total power of creatures goaded this way\.?$/i.test(text)) {
+    const spec = { label: "créature d'un adversaire (une par adversaire)", permanent: { types: ["creature"], notTypes: [], controller: "notYou" as const }, upTo: true };
+    return { effects: { targets: [spec, spec, spec, spec], effects: [{ type: "goad", targets: [0, 1, 2, 3], countersFromPower: true }], unknown: [] }, optional: false };
+  }
+  if (/^its controller may draw a card if its power is greater than each other creature's power\.?$/i.test(text)) return fixed({ type: "drawIfGreatestPower" });
+  // Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes.
+  const share = /^creatures you control gain ([a-z ]+) until end of turn if a creature you control has \1\. The same is true for (.+?)\.?$/i.exec(text);
+  if (share) {
+    const keywords = [share[1]!.toLowerCase(), ...keywordList(share[2]!)];
+    if (keywords.every((k) => KEYWORD_HELP[k])) return fixed({ type: "shareKeywords", keywords });
+  }
+  // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (le choix de défausser porte sur l'effet).
+  if (/^you may discard up to \w+ cards?\. If you do, draw that many cards\.?$/i.test(text)) return { effects: parseSpellEffects(text, "~"), optional: false };
+  // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
+  if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
+  // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
+  const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
+  if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
+  // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.
+  const energyReflex = /^you may pay ((?:\{E\})+)\. When you do, (choose (?:one|two|one or more|one or both)\b.+)$/is.exec(bare);
+  if (energyReflex) {
+    const body = parseSpellEffects(cap(energyReflex[2]!), "~");
+    if (body.unknown.length === 0 && body.modes) {
+      return { effects: { targets: [], effects: [{ type: "payEnergy", amount: energyReflex[1]!.length / 3 }, { type: "reflexive", afterCost: true, effects: body }], unknown: [] }, optional: false };
+    }
+  }
+  // Démonstration (702.144a) : « you may copy it. If you do, choose an opponent to also copy it. »
+  if (/^you may copy it\. If you do, choose an opponent to also copy it\.?$/i.test(text)) {
+    return {
+      effects: { targets: [], effects: [{ type: "copySpell" }, { type: "copySpell", chooseOpponent: true }], unknown: [] },
+      optional: true,
+    };
+  }
+  // Énergie : « you may pay {E}{E}. If you do, … », « you get {E}{E}, then you may pay eight {E}. When you do, … » : le paiement est un effet (`payEnergy`), choisi à la résolution.
+  if (/\bmay pay (?:(?:\{E\})+|\w+ \{E\}|an amount of \{E\}[^.]*|one or more \{E\})\.|^you may tap X untapped /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX")) return { effects: parsed, optional: false };
+  }
+  // Amped Raptor : « … exile cards … until you exile a nonland card. You may cast that card by paying … {E} … » : l'offre de lancer est faite à la résolution.
+  if (/\. You may cast that card (?:by paying|without paying)[^.]*\.?$/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.at(-1)?.type === "castThatExiledFree") return { effects: parsed, optional: false };
+  }
+  // Combustible Gearhulk : « target opponent may have you draw three cards. If the player doesn't, … » : le choix est celui de l'adversaire.
+  if (/\btarget opponent may have you [^.]+\. If (?:the|that) player doesn't, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "villainousChoice" && e.notVillainous)) return { effects: parsed, optional: false };
+  }
+  // Zimone, Mystery Unraveler : « … if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
+  // (le « may » est porté par l'effet, choisi à la résolution).
+  if (/ if this is the first time this ability has resolved this turn\. Otherwise, you may turn a permanent you control face up\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // Brudiclad : « Then you may choose a token you control. If you do, … » : le choix facultatif est fait à la résolution par l'effet.
+  if (/\byou may choose an? [^.]+\. If you do, each other /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "othersBecomeCopy" && !!e.chosen)) return { effects: parsed, optional: false };
+  }
+  // Gallifrey Stands : « you may put a Doctor creature card from your hand onto the battlefield. Then if you control thirteen or more Doctors, you win the game. » :
+  // le choix porte sur la carte (`putFromHand`, facultatif) ; la suite a lieu dans tous les cas.
+  if (/^you may put an? [^.]+? card from your hand onto the battlefield\. Then\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
+  }
+  const may = /^you may (.+)$/i.exec(text);
+  // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
+  if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
+  // Ingenious Smith, T'Chaka : le « may » est porté par l'effet lui-même (prise facultative parmi les cartes du dessus).
+  // Wilfred Mott : « Put a time counter on ~. Then look at the top X cards … You may put … from among them … » (un seul « may », celui de la prise).
+  if (/^(?:look at|reveal|mill) /i.test(text) || (/\. Then (?:look at|reveal) the top /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1 && /\bmay put an? [^.]+ from among them\b/i.test(text))) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "castExiledWithFree")) return { effects: parsed, optional: false };
+  }
+  // Hurkyl : révéler, puis une carte de chaque type de sort non-créature lancé ce tour.
+  const hurkyl = /^reveal the top (\w+) cards of your library\. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
+  if (hurkyl && NUMBER_WORDS[hurkyl[1]!.toLowerCase()]) return { effects: { targets: [], effects: [{ type: "revealPerType", count: NUMBER_WORDS[hurkyl[1]!.toLowerCase()]! }], unknown: [] }, optional: false };
+  // Paradigme : « you may cast a copy of that card without paying its mana cost » (capacité retardée).
+  if (/^you may cast a copy of that card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
+  // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
+  if (/^you may cast that card without paying its mana cost(?:\. If that spell would be put into your graveyard, exile it instead)?\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
+  // Ragavan : « … exile the top card of that player's library. Until end of turn, you may cast that card. » : le « may » est porté par l'effet (`playExiledThisTurn`, lancer à ses propres timings).
+  // Rassilon : « … exile the top card of your library. You may play that card for as long as it remains exiled. » (`playExiledFree`).
+  if (/\bexile the top (?:card|\w+ cards) of (?:that player's|target (?:opponent|player)'s) library\. Until end of turn, you may (?:cast|play) (?:that card|them)\.?$/i.test(text) || /\bexile the top card of your library\. You may play that card for as long as it remains exiled\.?$/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn" || e.type === "playExiledFree")) return { effects: parsed, optional: false };
+  }
+  // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
+  if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
+    // Cult of Skaro : « choose one at random — • Thay — … » (modes nommés, tirés au hasard).
+    const parsed = parseSpellEffects(cap(text), "~");
+    // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
+    // Grenzo, Havoc Raiser : « you may cast that card » est une permission (`playExiledThisTurn`), pas un effet facultatif.
+    const optionalPick = (e: { type: string }) => e.type === "digPicks" || e.type === "takeMilled" || e.type === "putFromHand" || e.type === "playExiledThisTurn" || e.type === "playExiledFree";
+    if (parsed.unknown.length === 0 && parsed.modes?.list.every((m) => !/\bmay\b/i.test(m.label) || m.effects.some(optionalPick))) return { effects: parsed, optional: false };
+  }
+  // Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » : chaque joueur choisit (`eachPutCounter.optional`).
+  if (/^each (?:player|opponent) may put /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "eachPutCounter") return { effects: parsed, optional: false };
+  }
+  // The Second Doctor : « each player may draw a card » : chaque joueur choisit à la résolution (`drawUpTo`).
+  if (/^each player may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
+  }
+  // Spirit-Sister's Call : le « may » porte sur le sacrifice (choix facultatif de `sacrificeSharedReturn`).
+  if (/^choose target .+? card in your graveyard\. You may sacrifice a permanent that shares a card type with the chosen card\. If you do, /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "sacrificeSharedReturn")) return { effects: parsed, optional: false };
+  }
+  // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may (?:look at and )?play (?:that card|them|those cards|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bIts controller may sacrifice it\./i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value [^.,]+? from your hand onto the battlefield( tapped)?\.?$/i, "")
+    // Paladin Elizabeth Taggerdy : « then you may put a creature card with mana value X or less … tapped and attacking, where X is ~'s power » (choix à la résolution).
+    .replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is ~'s power\.?$/i, "")
+    // The Caves of Androzani : « You may put an additional counter of that kind on that permanent » (choix par permanent, `extraCounterKindEach`).
+    .replace(/\. You may put an additional counter of that kind on that permanent\.?$/i, "")
+    // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
+    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
+    // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
+    .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
+    .replace(/\buntil end of turn, you may cast them\.?$/i, "")
+    // Mysterious Stranger : « You may cast the copy without paying its mana cost » (choix à la résolution, `exileGraveyardTargetsCopyRandom`).
+    .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
+    // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
+    .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
+    // Spinerock Knoll : « You may play the exiled card without paying its mana cost (if …) » (choix à la résolution).
+    .replace(/\byou may play the exiled card without paying its mana cost(?: if [^.]+)?\.?$/i, "")
+    // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).
+    .replace(/\bIf you do, you may search your library for [^.]+\.?$/i, "")
+    // Search for Azcanta : « Then if you have seven or more cards in your graveyard, you may transform ~ » (choix à la résolution, `transformSelf.optional`).
+    .replace(/\byou may transform (?:~|it)\.?$/i, "")
+    // Delina : « … You may roll again » (706.3c) : choix fait à la résolution par l'effet `rollAgain`.
+    .replace(/\byou may roll again\.?$/i, "")
+    // The Seventh Doctor : « If they guessed wrong, you may cast it without paying its mana cost » (choix à la résolution, `guessHandCard`).
+    .replace(/\. If they guessed wrong, you may cast it without paying its mana cost\./i, ".")
+    // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
+    .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
+  return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+}
+
+
+/** Exploit : « When this creature enters, you may sacrifice a creature. » */
+export const EXPLOIT: TriggeredAbility = {
+  text: "Exploit",
+  condition: { on: "enters", self: true, another: false, creature: false, whose: "you" },
+  effects: { targets: [], effects: [{ type: "sacrifice", filter: { types: ["creature"], notTypes: [], controller: "you" } }], unknown: [] },
+  ifUntapped: false,
+  optional: true,
+};
+
+
+/**
+ * Mots-clés simples (702) lus comme la règle qui les définit : une capacité déclenchée ordinaire.
+ * Prowess 702.108, Exalted 702.83, Bushido 702.45, Flanking 702.25, Soulshift 702.46, Echo 702.30, Storm 702.40.
+ * Renvoie `null` si ce n'est pas un de ces mots-clés.
+ */
+export function simpleKeywordTriggers(part: string): TriggeredAbility[] | null {
+  const p = part.trim().replace(/\.$/, "");
+  let m: RegExpExecArray | null;
+  const make = (text: string, condition: TriggerCondition | null, body: string): TriggeredAbility[] | null => {
+    const parsed = condition ? parseTriggerBody(body) : null;
+    if (!condition || !parsed || parsed.effects.unknown.length > 0) return null;
+    return [{ text, condition, effects: parsed.effects, ifUntapped: false, optional: parsed.optional, ...(parsed.unless ? { unless: parsed.unless } : {}) }];
+  };
+  if (/^prowess$/i.test(p)) return make("Prowess", { on: "cast", whose: "you", types: [], notTypes: ["creature"] }, "~ gets +1/+1 until end of turn");
+  if (/^exalted$/i.test(p)) return make("Exalted", parseTriggerCondition("a creature you control attacks alone"), "that creature gets +1/+1 until end of turn");
+  if ((m = /^bushido (\d+)$/i.exec(p))) {
+    const body = `~ gets +${m[1]}/+${m[1]} until end of turn`;
+    return make(`Bushido ${m[1]}`, parseTriggerCondition("~ blocks or becomes blocked"), body);
+  }
+  if (/^flanking$/i.test(p)) return make("Flanking", parseTriggerCondition("~ becomes blocked by a creature without flanking"), "the blocking creature gets -1/-1 until end of turn");
+  if ((m = /^soulshift (\d+)$/i.exec(p))) {
+    return make(`Soulshift ${m[1]}`, parseTriggerCondition("~ dies"), `you may return target Spirit card with mana value ${m[1]} or less from your graveyard to your hand`);
+  }
+  // Hideaway N (702.75a) : « When this permanent enters, look at the top N cards of your library. Exile one face down and put the rest on the bottom in a random order. »
+  if ((m = /^hideaway (\d+)$/i.exec(p))) {
+    return [{ text: `Hideaway ${m[1]}`, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "hideaway", count: parseInt(m[1]!, 10) }], unknown: [] }, ifUntapped: false, optional: false }];
+  }
+  if (/^storm$/i.test(p)) {
+    return [{ text: "Storm", condition: { on: "cast", whose: "you", types: [], notTypes: [], self: true }, effects: { targets: [], effects: [{ type: "copySpell", perSpellCast: true }], unknown: [] }, ifUntapped: false, optional: false }];
+  }
+  // Écho : « Echo {1}{G} », « Echo—Discard a card », « Echo—Pay 3 life ».
+  if ((m = /^echo(?: |\s*[—-]\s*)(.+)$/i.exec(p))) {
+    const cost = m[1]!.trim();
+    let unless: Unless | null = null;
+    if (/^(?:\{[^}]+\})+$/.test(cost)) unless = { payer: "you", mana: cost, echo: true };
+    else if (/^discard a card$/i.test(cost)) unless = { payer: "you", discard: 1, echo: true };
+    else if ((m = /^pay (\d+) life$/i.exec(cost))) unless = { payer: "you", life: parseInt(m[1]!, 10), echo: true };
+    if (!unless) return null;
+    return [{
+      text: `Echo ${cost}`,
+      condition: { on: "step", step: "upkeep", whose: "you" },
+      effects: { targets: [], effects: [{ type: "sacrificeSelf" }], unknown: [] },
+      ifUntapped: false,
+      optional: false,
+      unless,
+      ifState: { echoDue: true },
+    }];
+  }
+  return null;
+}

@@ -1,0 +1,200 @@
+import { NUMBER_WORDS } from "./text.js";
+import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { type KickerInfo } from "./statics-mots-cles.js";
+import { battlefield, emblems, staticsOf, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { type StaticAbility } from "./statics-types.js";
+import { matchesFilter } from "./statics-comptage.js";
+import { staticConditionHolds } from "./statics-conditions.js";
+import { typeLineHasCreatureType } from "./statics-couts.js";
+import { handTypeLine } from "./statics-restrictions.js";
+
+/**
+ * La condition de kicker d'une capacité ou d'un effet est-elle remplie (702.33d) ? « if it was kicked », « … with its {W} kicker »
+ * (702.33b : ce coût-là a été payé), « … twice » (au moins deux paiements).
+ */
+export function kickConditionHolds(card: Pick<CardInstance, "kicked" | "kickCount" | "kickedWith"> | undefined, c: { ifKicked?: boolean; ifKickedWith?: string; ifKickedTimes?: number }): boolean {
+  if (!c.ifKicked && !c.ifKickedWith) return true;
+  if (!card?.kicked) return false;
+  if (c.ifKickedWith && !(card.kickedWith ?? []).some((k) => k.toUpperCase() === c.ifKickedWith!.toUpperCase())) return false;
+  if (c.ifKickedTimes && (card.kickCount ?? 1) < c.ifKickedTimes) return false;
+  return true;
+}
+
+
+export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  let m: RegExpExecArray | null;
+  if ((m = /^Multikicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true };
+  if ((m = /^Kicker ((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { options: [m[1]!, m[2]!] };
+  if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
+  if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
+  if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
+  if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
+  if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
+  const squad = squadCost(text);
+  if (squad) return squad;
+  // Exterminate! : « Replicate—Tap an untapped Dalek you control » (un permanent différent par paiement).
+  if ((m = /^Replicate\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]!, multi: true, replicate: true };
+  return null;
+}
+
+
+/**
+ * Escouade (702.157a) : « Squad {2} », « Squad—{1}, Discard a card. », « Squad—Exile four cards from your graveyard. » :
+ * le coût d'un paiement (mana, cartes à défausser, cartes du cimetière à exiler), ou `null` si la ligne n'est pas lue.
+ */
+export function squadCost(text: string): KickerInfo | null {
+  const m = /^Squad(?: ((?:\{[^}]+\})+)|\s*[—–-]\s*([^\n(]+?))\.?(?:\s*\(|$)/m.exec(text);
+  if (!m) return null;
+  if (m[1]) return { mana: m[1], multi: true, squad: true };
+  const info: KickerInfo = { multi: true, squad: true };
+  for (const part of m[2]!.split(/,\s*/)) {
+    let p: RegExpExecArray | null;
+    if (/^(?:\{[^}]+\})+$/.test(part)) info.mana = (info.mana ?? "") + part;
+    else if ((p = /^discard (a|an|one|two|three|\d+) cards?$/i.exec(part))) info.discard = wordCount(p[1]!);
+    else if ((p = /^exile (a|an|one|two|three|four|five|six|\d+) cards? from your graveyard$/i.exec(part))) info.exileGraveyard = wordCount(p[1]!);
+    else return null;
+  }
+  return info;
+}
+
+
+export function wordCount(w: string): number {
+  const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  return words[w.toLowerCase()] ?? parseInt(w, 10);
+}
+
+
+/** « Flashback {2}{R} » (702.34) : le coût pour lancer la carte depuis le cimetière, ou `null`. */
+export function flashbackCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Flashback ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+
+/** « Disturb {2}{U} » (702.146) : le coût pour lancer la face arrière depuis le cimetière, ou `null`. */
+export function disturbCost(data: CardData | undefined): string | null {
+  const text = data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "";
+  return data?.faces && data.faces.length > 1 ? (/^Disturb ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null) : null;
+}
+
+
+/** Underworld Breach : « Each nonland card in your graveyard has escape. The escape cost is … plus exile three other cards » : le nombre de cartes à exiler, ou `null`. */
+/** Échappée imprimée (702.138) : « Escape—{R}{R}, Exile eight other cards from your graveyard. » */
+export function escapeCost(data: CardData | undefined, faceIndex = 0): { mana: string; n: number } | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  const m = /^Escape\s*[—–-]\s*((?:\{[^}]+\})+), [Ee]xile (\w+) other cards from your graveyard\.?(?: *\(.*\))?$/m.exec(text);
+  const n = m ? (NUMBER_WORDS[m[2]!.toLowerCase()] ?? parseInt(m[2]!, 10)) : NaN;
+  return m && n > 0 ? { mana: m[1]!, n } : null;
+}
+
+
+export function escapeGranted(g: GameState, playerId: PlayerId, typeLine: string): number | null {
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    const c = g.cards[id]!;
+    for (const st of staticsOf(g, c)) {
+      if (st.kind !== "grantEscape") continue;
+      const ok =
+        st.type === "nonland" ? !/\bLand\b/.test(typeLine)
+        : st.type === "permanent" ? /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)
+        : st.type === "instant and sorcery" ? /\b(?:Instant|Sorcery)\b/.test(typeLine)
+        : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
+      if (ok) return st.count;
+    }
+  }
+  return null;
+}
+
+
+export function entersInstead(data: CardData | undefined, faceIndex: number): Extract<StaticAbility, { kind: "entersInstead" }> | undefined {
+  return staticsOfData(data, faceIndex).find((s): s is Extract<StaticAbility, { kind: "entersInstead" }> => s.kind === "entersInstead");
+}
+
+
+export function entersTapped(data: CardData | undefined, faceIndex: number): boolean {
+  return staticsOfData(data, faceIndex).some((s) => s.kind === "entersTapped" || (s.kind === "entersWithCounters" && s.tapped) || (s.kind === "doesntUntap" && s.entersTapped));
+}
+
+
+/** « doesn't untap during your untap step » : le permanent lui-même, ou une aura / un équipement attaché à lui. */
+/** Les permanents que ce joueur dégage pendant l'étape de dégagement des autres (Drumbellower). */
+export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstance[] {
+  const out = new Set<CardInstance>();
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    const src = g.cards[id]!;
+    for (const st of staticsOf(g, src)) {
+      if (st.kind !== "untapEachOtherTurn") continue;
+      for (const cid of g.players[playerId]!.zones.battlefield) {
+        const c = g.cards[cid]!;
+        if (c.tapped && matchesFilter(g, c, st.filter, src)) out.add(c);
+      }
+    }
+  }
+  return [...out];
+}
+
+
+export function doesntUntap(g: GameState, card: CardInstance): boolean {
+  if (staticsOf(g, card).some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
+  return battlefield(g).some(
+    (other) =>
+      (other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached)) ||
+      staticsOf(g, other).some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
+  );
+}
+
+
+/** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
+/** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
+export function extraEnterCounters(g: GameState, card: CardInstance): { counter: string; count: number }[] {
+  const out: { counter: string; count: number }[] = [];
+  for (const other of [...battlefield(g), ...emblems(g)]) {
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
+  }
+  return out;
+}
+
+
+/** Displaced Dinosaurs : ce que devient un permanent qui arrive (« As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature »). */
+export function enterAsByOthers(g: GameState, card: CardInstance): { power: number; toughness: number; subtypes: string[] }[] {
+  const out: { power: number; toughness: number; subtypes: string[] }[] = [];
+  for (const other of battlefield(g)) {
+    if (other.instanceId === card.instanceId) continue;
+    for (const s of staticsOf(g, other)) if (s.kind === "othersEnterAs" && matchesFilter(g, card, s.filter, other)) out.push({ power: s.power, toughness: s.toughness, subtypes: s.subtypes });
+  }
+  return out;
+}
+
+
+export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
+  return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOf(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+}
+
+
+export type EntersTappedStatic = Extract<StaticAbility, { kind: "entersTapped" }>;
+
+
+/** La condition « arrive engagé sauf si… » de la carte, ou undefined. */
+export function entersTappedStatic(data: CardData | undefined, faceIndex: number): EntersTappedStatic | undefined {
+  return staticsOfData(data, faceIndex).find((s): s is EntersTappedStatic => s.kind === "entersTapped");
+}
+
+
+/** Le choix proposé au joueur pour que le terrain arrive dégagé (révéler une carte, payer des PV), ou null. */
+export function entersUntappedChoice(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): { reveal?: string; life?: number; possible: boolean } | null {
+  const s = entersTappedStatic(g.cardData[card.cardId], faceIndex);
+  if (!s) return null;
+  if (s.unlessReveal) {
+    const subtype = s.unlessReveal;
+    const possible = g.players[playerId]!.zones.hand.some((id) => id !== card.instanceId && typeLineHasCreatureType(handTypeLine(g, id), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", subtype));
+    return { reveal: subtype, possible };
+  }
+  if (s.unlessRevealLand) {
+    const types = s.unlessRevealLand;
+    const possible = g.players[playerId]!.zones.hand.some((id) => id !== card.instanceId && types.some((t) => new RegExp(`\\b${t}\\b`).test(handTypeLine(g, id))));
+    return { reveal: types.join(" ou "), possible };
+  }
+  if (s.unlessLife) return { life: s.unlessLife, possible: g.players[playerId]!.life >= s.unlessLife };
+  return null;
+}

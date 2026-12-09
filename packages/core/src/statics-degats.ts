@@ -1,0 +1,419 @@
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
+import { areTeammates } from "./modes.js";
+import { applyDamageOp, damageOpLabel, type DamageModify } from "./damage-modify.js";
+import { colorsOf, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
+import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
+import { typeLineOf } from "./statics-restrictions.js";
+import { matchesPermanent } from "./statics-types.js";
+import { hasCreatureType } from "./statics-couts.js";
+import { battlefield, staticsOf } from "./statics-acces.js";
+import { staticConditionHolds } from "./statics-conditions.js";
+import { controls } from "./statics-mots-cles.js";
+
+/** D'où viennent des blessures : pour les effets qui les modifient. */
+export interface DamageSource {
+  controllerId: PlayerId;
+  /** Un éphémère ou un rituel (Pyromancer's Swath). */
+  spell: boolean;
+  /** La créature qui inflige des blessures de combat. */
+  creature?: CardInstance;
+  combat: boolean;
+  /** Couleurs de la source (pour la protection). */
+  colors?: string[];
+  /** Le permanent source (ou le sort), pour les déclencheurs « deals damage ». */
+  sourceId?: string;
+  /** 615.12 : « The damage can't be prevented » (Combust, Pinpoint Avalanche). */
+  unpreventable?: boolean;
+  /** 608.2h / 113.7a : la source (capacité d'un permanent) a quitté le champ de bataille : ses caractéristiques telles qu'elle y était. */
+  lastKnown?: LastKnown;
+}
+
+
+/** 608.2h / 113.7a : la dernière information connue de la source d'une capacité (sur la pile) qui a quitté le champ de bataille depuis la naissance de la capacité ; sinon `undefined` (la source est lue telle qu'elle est). */
+export function sourceLastKnown(g: GameState, obj: CardInstance | undefined): LastKnown | undefined {
+  const ab = obj?.ability;
+  if (!ab || ab.sourceMoves === undefined) return undefined;
+  const src = g.cards[ab.sourceId];
+  if (!src || (src.zone === "battlefield" && (src.moves ?? 0) === ab.sourceMoves)) return undefined;
+  return src.lastKnown?.moves === ab.sourceMoves ? src.lastKnown : undefined;
+}
+
+
+/** Les blessures viennent-elles d'une créature (permanent ou capacité d'une créature) ? */
+export function isCreatureSource(g: GameState, source: DamageSource): boolean {
+  const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+  const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+  return !!perm && !source.spell && /\bCreature\b/.test(typeLineOf(g, perm));
+}
+
+
+/** 609.7b / 615.9 : l'objet a-t-il les propriétés demandées pour une source choisie (une des couleurs, un des types) ? */
+export function chosenSourceMatches(g: GameState, card: CardInstance, spec: { colors?: string[]; types?: string[] }): boolean {
+  if (spec.colors?.length && !colorsOf(g, card).some((c) => spec.colors!.includes(c))) return false;
+  if (spec.types?.length && !spec.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, card)))) return false;
+  return true;
+}
+
+
+/** Une prévention jusqu'à la fin du tour s'applique-t-elle à ces blessures (615) ? Toutes ses conditions doivent tenir. */
+export function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }): boolean {
+  if (p.remaining !== undefined && p.remaining <= 0) return false;
+  // 615.8 : consommée par un événement, elle vaut encore pour ses autres destinataires (piétinement, blessures réparties en même temps).
+  if (p.once && p.used && !(p.usedIn !== undefined && p.usedIn === g.damageEvent)) return false;
+  if (p.combat && !source.combat) return false;
+  if (p.noncombat && source.combat) return false;
+  // Les destinataires : une seule clause suffit ; sans clause, toutes les blessures.
+  if (p.toPlayers || p.planeswalkersOf || p.toAllPlayers || p.toCreatures || p.toCardIds) {
+    let ok = false;
+    if (target.player !== undefined) ok = !!p.toAllPlayers || !!p.toPlayers?.includes(target.player);
+    const tc = target.card;
+    if (tc) {
+      ok =
+        !!p.toCardIds?.includes(tc.instanceId) ||
+        (!!p.planeswalkersOf && tc.controllerId === p.planeswalkersOf && /\bPlaneswalker\b/.test(typeLineOf(g, tc))) ||
+        (!!p.toCreatures && matchesPermanent(g, tc, p.toCreatures, p.controllerId));
+    }
+    if (!ok) return false;
+  }
+  if (p.notControlledBy && source.controllerId === p.notControlledBy) return false;
+  if (p.byChosen) {
+    // 609.7a : la source choisie (permanent, ou sort) ; les capacités d'un permanent comptent comme ses blessures.
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (!obj || !p.byChosen.ids.includes(obj.instanceId) || !chosenSourceMatches(g, obj, p.byChosen)) return false;
+  }
+  if (p.byCreatures || p.byCardIds) {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (p.byCardIds && (!perm || source.spell || !p.byCardIds.includes(perm.instanceId))) return false;
+    if (p.byCreatures) {
+      if (!perm || source.spell || !/\bCreature\b/.test(typeLineOf(g, perm))) return false;
+      if (p.byCreatures.notType && hasCreatureType(g, perm, p.byCreatures.notType)) return false;
+      if (p.byCreatures.opponentsOf && (perm.controllerId === p.byCreatures.opponentsOf || areTeammates(g, perm.controllerId, p.byCreatures.opponentsOf))) return false;
+      if (p.byCreatures.filter && !matchesPermanent(g, perm, p.byCreatures.filter, p.controllerId)) return false;
+    }
+  }
+  return true;
+}
+
+
+/**
+ * 614.9 : les redirections des capacités statiques du champ de bataille, recalculées à chaque blessure (`key` : identité stable pour 614.5).
+ * Une redirection vers ou depuis le permanent attaché disparaît si la source n'est attachée à rien.
+ */
+export function activeDamageRedirects(g: GameState): DamageRedirect[] {
+  const out: DamageRedirect[] = [];
+  for (const pid of g.turnOrder) {
+    for (const id of g.players[pid]?.zones.battlefield ?? []) {
+      const c = g.cards[id];
+      if (!c || c.faceDown) continue;
+      staticsOf(g, c).forEach((st, i) => {
+        if (st.kind !== "damageRedirect" || (st.when && !staticConditionHolds(g, st.when, c))) return;
+        const { to, by, dest, combat } = st.spec;
+        const attached = c.attachedTo && g.cards[c.attachedTo]?.zone === "battlefield" ? c.attachedTo : undefined;
+        if ((to?.attached || dest.attached) && !attached) return;
+        const toCardIds = [...(to?.self ? [c.instanceId] : []), ...(to?.attached ? [attached!] : [])];
+        out.push({
+          key: `static:${c.instanceId}:${i}`,
+          sourceName: g.cardData[c.cardId]?.name ?? c.cardId,
+          controllerId: c.controllerId,
+          ...(combat ? { combat: true } : {}),
+          ...(to?.you ? { toPlayers: [c.controllerId] } : {}),
+          ...(to?.opponents ? { toOpponentsOf: c.controllerId } : {}),
+          ...(toCardIds.length ? { toCardIds } : {}),
+          ...(to?.permanents ? { permanentsOf: c.controllerId } : {}),
+          ...(to?.creatures ? { creaturesOf: c.controllerId } : {}),
+          ...(by?.self ? { byCardIds: [c.instanceId] } : {}),
+          ...(by?.filter ? { byFilter: by.filter } : {}),
+          ...(by?.spellTypes ? { bySpellTypes: by.spellTypes } : {}),
+          dest: dest.self ? { card: c.instanceId } : dest.attached ? { card: attached! } : dest.you ? { player: c.controllerId } : dest.sourceController ? { sourceController: true } : dest.victimController ? { victimController: true } : { source: true },
+        });
+      });
+    }
+  }
+  return out;
+}
+
+
+/** 614.9 : la redirection s'applique-t-elle à ces blessures (destinataire, source, combat, bouclier pas épuisé) ? */
+export function redirectApplies(g: GameState, r: DamageRedirect, source: DamageSource, victim: { player?: PlayerId; card?: CardInstance }): boolean {
+  if (r.remaining !== undefined && r.remaining <= 0) return false;
+  if (r.once && r.used) return false;
+  if (r.combat && !source.combat) return false;
+  if (r.toPlayers || r.toOpponentsOf !== undefined || r.toCardIds || r.permanentsOf !== undefined || r.creaturesOf !== undefined) {
+    let ok = false;
+    const p = victim.player;
+    if (p !== undefined) ok = !!r.toPlayers?.includes(p) || (r.toOpponentsOf !== undefined && p !== r.toOpponentsOf && !areTeammates(g, p, r.toOpponentsOf));
+    const vc = victim.card;
+    if (vc) {
+      ok =
+        vc.zone === "battlefield" &&
+        (!!r.toCardIds?.includes(vc.instanceId) || (r.permanentsOf !== undefined && vc.controllerId === r.permanentsOf) || (r.creaturesOf !== undefined && vc.controllerId === r.creaturesOf && isCreature(g, vc)));
+    }
+    if (!ok) return false;
+  }
+  const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+  const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+  if (r.byChosen && (!perm || !r.byChosen.ids.includes(perm.instanceId) || !chosenSourceMatches(g, perm, r.byChosen))) return false;
+  if (r.byCardIds && (!perm || !r.byCardIds.includes(perm.instanceId))) return false;
+  if (r.byFilter && (!perm || source.spell || perm.zone !== "battlefield" || !matchesPermanent(g, perm, r.byFilter, r.controllerId))) return false;
+  if (r.bySpellTypes && (!source.spell || !c || c.ability || !r.bySpellTypes.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c))))) return false;
+  return true;
+}
+
+
+/**
+ * Les blessures réellement infligées après les effets de remplacement et de
+ * prévention (Goldnight Castigator, Glacial Chasm, Statecraft, Nine Lives…).
+ * Peut poser des marqueurs (Nine Lives) : appelé seulement sur l'état modifiable.
+ */
+export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number): number {
+  if (amount <= 0) return 0;
+  // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
+  // prévention s'appliquent quand même, sans rien prévenir, et leurs effets en plus ont lieu).
+  // 615.12 : aussi « Damage can't be prevented this turn » (Flaring Pain), « The damage can't be prevented » (Combust), Excruciator.
+  const unpreventableBy = (() => {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+    return !!perm && perm.zone === "battlefield" && !source.spell && staticsOf(g, perm).some((s) => s.kind === "selfDamageUnpreventable");
+  })();
+  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || g.turnOrder.some((id) => controls(g, id, "allDamageUnpreventable"));
+  // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
+  if (target.card && !unpreventable) {
+    const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
+  }
+  // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
+  const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
+  const effects: Replacement<{ amount: number }>[] = [];
+  const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
+    effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
+  // Un effet de prévention : sans effet sur le nombre de blessures si elles ne peuvent pas être prévenues.
+  // Selfless Squire : le total prévenu pour un joueur (événement « damagePrevented » une fois les blessures fixées).
+  let preventedTotal = 0;
+  const prevent = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
+    add(id, label, unpreventable ? (n) => n : apply, (before) => {
+      if (!unpreventable) preventedTotal += Math.max(0, before - apply(before));
+      commit?.(before);
+    });
+  // + 2 pour un éphémère ou un rituel (Pyromancer's Swath).
+  if (source.spell) {
+    for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "spellDamageBonus") add(`spellDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
+      });
+    }
+  }
+  // Thor : +1 pour toute autre source que contrôle son contrôleur (combat compris), vers un adversaire ou un permanent adverse.
+  {
+    const victim = target.player ?? target.card?.controllerId;
+    if (victim !== undefined && victim !== source.controllerId && !areTeammates(g, victim, source.controllerId)) {
+      const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+      const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+      for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+        staticsOf(g, c).forEach((s, i) => {
+          if (s.kind === "otherSourceDamageBonus" && srcPerm?.instanceId !== c.instanceId) add(`otherSourceDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessure`, (n) => n + s.amount);
+        });
+      }
+    }
+  }
+  // Artist's Talent : +N aux blessures non liées au combat qu'une source du contrôleur inflige à un adversaire ou à un permanent adverse.
+  if (!source.combat) {
+    const victim = target.player ?? target.card?.controllerId;
+    if (victim !== undefined && victim !== source.controllerId) {
+      for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
+        staticsOf(g, c).forEach((s, i) => {
+          if (s.kind === "noncombatDamageBonus") add(`noncombatDamageBonus:${c.instanceId}:${i}`, `${nm(g, c)} : +${s.amount} blessures`, (n) => n + s.amount);
+        });
+      }
+    }
+  }
+  // Statecraft : rien de ce qu'inflige une créature (ou qu'on lui inflige) en combat.
+  if (source.combat) {
+    const protects = (playerId: PlayerId) => controls(g, playerId, "preventCombatCreatures");
+    if ((source.creature && protects(source.creature.controllerId)) || (target.card && protects(target.card.controllerId) && /\bCreature\b/.test(typeLineOf(g, target.card)))) {
+      prevent("preventCombatCreatures", "Prévention des blessures de combat entre créatures", () => 0);
+    }
+  }
+  // 614.1a modifications générales : statiques `damageModify` (Furnace of Rath, Torbran…) et effets « this turn » résolus (Insult, Goblin Goliath).
+  {
+    const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
+    const isOpp = (a: PlayerId, b: PlayerId) => a !== b && !areTeammates(g, a, b);
+    const typed = (c: CardInstance, types: string[]) => types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLineOf(g, c)));
+    // 608.2h : une source partie du champ de bataille est jugée sur sa dernière information connue (type, couleurs, marqueurs).
+    const lki = source.creature ? undefined : source.lastKnown;
+    const srcTyped = (types: string[]) => !!srcPerm && (lki ? types.some((t) => new RegExp(`\\b${t}\\b`).test(lki.typeLine)) : typed(srcPerm, types));
+    const srcColors = lki ? lki.colors : srcPerm ? colorsOf(g, srcPerm) : (source.colors ?? []);
+    const srcCounters = lki ? lki.counters : srcPerm?.counters ?? {};
+    const applies = (mod: DamageModify, ctrl: PlayerId, holder?: CardInstance): boolean => {
+      if ((mod.combat && !source.combat) || (mod.noncombat && source.combat)) return false;
+      const s = mod.source;
+      if (s.controller === "you" && source.controllerId !== ctrl) return false;
+      if (s.self && (!holder || source.spell || srcPerm?.instanceId !== holder.instanceId)) return false;
+      if (s.attached && (!holder?.attachedTo || source.spell || srcPerm?.instanceId !== holder.attachedTo)) return false;
+      if (s.other && holder && srcPerm?.instanceId === holder.instanceId) return false;
+      if (s.withCounter && (!srcPerm || source.spell || (srcCounters[s.withCounter] ?? 0) <= 0)) return false;
+      if (s.alts && !s.alts.some((a) => {
+        if (a.kind === "spell" && !source.spell) return false;
+        if ((a.kind === "creature" || a.kind === "planeswalker") && (!srcPerm || source.spell || !srcTyped([a.kind === "creature" ? "Creature" : "Planeswalker"]))) return false;
+        if (a.colors && !srcColors.some((c) => a.colors!.includes(c))) return false;
+        if (a.types && (!srcPerm || !srcTyped(a.types))) return false;
+        if (a.notTypes && srcPerm && srcTyped(a.notTypes)) return false;
+        return true;
+      })) return false;
+      const to = mod.to;
+      if (!to) return true;
+      if (target.player !== undefined) {
+        const p = target.player;
+        return to.player === "any" || (to.player === "you" && p === ctrl) || (to.player === "opponents" && isOpp(ctrl, p)) || (to.player === "enchanted" && holder?.attachedPlayer === p);
+      }
+      const tc = target.card;
+      if (!tc || !to.card) return false;
+      const k = to.card;
+      if (k.types && !typed(tc, k.types)) return false;
+      if (k.controller === "you" && tc.controllerId !== ctrl) return false;
+      if (k.controller === "opponents" && !isOpp(ctrl, tc.controllerId)) return false;
+      if (k.self && tc.instanceId !== holder?.instanceId) return false;
+      if (k.attached && (!holder || holder.attachedTo !== tc.instanceId)) return false;
+      return true;
+    };
+    const op = (mod: DamageModify) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n));
+    for (const c of battlefield(g)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod));
+      });
+    }
+    (g.damageModifiers ?? []).forEach((d, i) => {
+      const holder = d.sourceCardId ? g.cards[d.sourceCardId] : undefined;
+      if (applies(d.mod, d.controllerId, holder?.zone === "battlefield" ? holder : undefined)) add(`damageModifyTurn:${i}`, `${d.sourceName} : ${damageOpLabel(d.mod.op)}`, op(d.mod));
+    });
+  }
+  // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
+  // 615.5 : la suite d'une prévention, mise en file avec les blessures prévenues (exécutée juste après l'événement).
+  const followUp = (p: DamagePrevention, prevented: number) => {
+    if (!p.followUp || prevented <= 0 || unpreventable) return;
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    if (p.followUp.from && (!obj || !chosenSourceMatches(g, obj, p.followUp.from))) return;
+    (g.preventionFollowUps ??= []).push({ followUp: p.followUp, amount: prevented, sourcePlayerId: source.controllerId, ...(obj ? { sourceCardId: obj.instanceId } : {}) });
+  };
+  (g.damagePreventions ?? []).forEach((p, i) => {
+    if (!preventionApplies(g, p, source, target)) return;
+    // « Prevent the next N damage » : prévient au plus ce qu'il en reste ; l'effet s'épuise (615.12 : rien n'est consommé si les blessures ne peuvent pas être prévenues).
+    if (p.remaining !== undefined) {
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient jusqu'à ${p.remaining} blessures`, (n) => Math.max(0, n - p.remaining!), (before) => {
+        followUp(p, Math.min(before, p.remaining!));
+        if (!unpreventable) p.remaining = Math.max(0, p.remaining! - before);
+      });
+    } else if (p.once) {
+      // 615.8 : la prochaine fois seulement ; consommée seulement si des blessures sont prévenues (609.7b, 615.12).
+      prevent(`prevention:${i}`, `${p.sourceName} : prévient ces blessures (une fois)`, () => 0, (before) => {
+        followUp(p, before);
+        if (!unpreventable) {
+          p.used = true;
+          if (g.damageEvent !== undefined) p.usedIn = g.damageEvent;
+        }
+      });
+    } else prevent(`prevention:${i}`, `${p.sourceName} : prévient les blessures`, () => 0, p.followUp ? (before) => followUp(p, before) : undefined);
+  });
+  // Préventions imprimées sur la source ou sur le destinataire (Guard Gomazoa, Fog Bank, Sevinne).
+  const sourcePermanent = (() => {
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    return c?.ability ? g.cards[c.ability.sourceId] : c;
+  })();
+  if (target.card) {
+    staticsOf(g, target.card).forEach((s, i) => {
+      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : undefined);
+    });
+  }
+  if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
+    staticsOf(g, sourcePermanent).forEach((s, i) => {
+      if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat) && (!s.toCreatures || (!!target.card && isCreature(g, target.card)))) {
+        const hit = target.card;
+        prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0, s.shuffleTarget && hit ? () => { hit.shuffleIntoLibrary = true; } : undefined);
+      }
+    });
+  }
+  // Statiques de groupe (Crystal Barricade, Iroas…) : toute source qui en a une sur le champ de bataille.
+  for (const c of battlefield(g)) {
+    // Gisela : la moitié arrondie au supérieur est prévenue (il en reste la moitié arrondie à l'inférieur).
+    if ((target.player !== undefined ? target.player === c.controllerId : target.card?.controllerId === c.controllerId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "preventHalfToYours") prevent(`preventHalfToYours:${c.instanceId}:${i}`, `${nm(g, c)} : prévient la moitié des blessures (arrondie au supérieur)`, (n) => Math.floor(n / 2));
+      });
+    }
+    staticsOf(g, c).forEach((s, i) => {
+      if (s.kind !== "preventDamageGroup" || (s.combat && !source.combat) || (s.noncombat && source.combat)) return;
+      const hit =
+        target.player !== undefined
+          ? !!s.you && target.player === c.controllerId
+          : !!target.card && !(s.others && target.card.instanceId === c.instanceId) && matchesPermanent(g, target.card, s.filter, c.controllerId);
+      if (hit) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
+    });
+    // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.
+    if (c.attachedTo && (c.attachedTo === target.card?.instanceId || c.attachedTo === sourcePermanent?.instanceId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind !== "preventDamageAttached" || (s.combat && !source.combat)) return;
+        if ((s.to && c.attachedTo === target.card?.instanceId) || (s.by && !source.spell && c.attachedTo === sourcePermanent?.instanceId)) {
+          prevent(`preventDamageAttached:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
+        }
+      });
+    }
+  }
+  if (target.player) {
+    const owner = g.players[target.player]!;
+    // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
+    if (playerProtectedFrom(g, target.player, source.controllerId)) prevent("protection", "Protection du joueur", () => 0);
+    for (const c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "preventToYou") {
+          prevent(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
+        } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${nm(g, c)} : blessures doublées`, (n) => n * 2);
+        // Heart-Shaped Herb : prévient une partie des blessures des sources adverses.
+        else if (s.kind === "preventSome" && source.controllerId !== target.player) prevent(`preventSome:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${s.amount} blessures`, (n) => Math.max(0, n - s.amount));
+      });
+    }
+  }
+  if (target.card) {
+    const tc = target.card;
+    // Panther Habit : la créature équipée reçoit des marqueurs à la place des blessures.
+    // Marqueur bouclier : prévient les blessures et se retire.
+    const shields = tc.counters.shield ?? 0;
+    if (shields > 0) {
+      prevent("shield", "Marqueur bouclier", () => 0, () => {
+        if (shields > 1) tc.counters.shield = shields - 1;
+        else delete tc.counters.shield;
+      });
+    }
+    for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind === "damageToCounters" && /\bCreature\b/.test(typeLineOf(g, tc))) {
+          prevent(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
+        }
+      });
+    }
+    staticsOf(g, tc).forEach((s, i) => {
+      if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
+      // Khârn : les blessures sont prévenues et un adversaire choisi par son contrôleur en prend le contrôle (appliqué par le moteur juste après).
+      if (s.kind === "preventSelfGiveControl") {
+        prevent(`preventSelfGiveControl:${tc.instanceId}:${i}`, `${nm(g, tc)} : prévient les blessures et change de contrôleur`, () => 0, () => {
+          const foes = g.turnOrder.filter((id) => id !== tc.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, tc.controllerId));
+          if (foes.length === 0) return;
+          const chosen =
+            foes.length === 1
+              ? foes[0]!
+              : askReplacementChoice(tc.controllerId, `Quel adversaire prend le contrôle de ${nm(g, tc)} ?`, foes.map((id) => ({ id, label: g.players[id]!.name })), foes[0]!);
+          tc.betrayedTo = chosen;
+        });
+      }
+    });
+  }
+  // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
+  const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
+  const chooserId = target.player ?? target.card!.controllerId;
+  const result = resolveReplacements({ amount }, effects, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } }).event.amount;
+  if (preventedTotal > 0 && target.player !== undefined) (g.events ??= []).push({ type: "damagePrevented", playerId: target.player, amount: preventedTotal });
+  return result;
+}
