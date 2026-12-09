@@ -1,8 +1,9 @@
 // Exotic Orchard, Command Tower : couleurs de l'identité du commandant (903.4) et ce qu'un terrain adverse pourrait produire (106.7). Issue #214.
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
-import { applyAction, cardManaOptions } from "../src/reducer.js";
+import { cardManaOptions } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 

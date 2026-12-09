@@ -1,8 +1,8 @@
 // Affichage : déguisement vu par les adversaires, rebond dans l'encart des capacités.
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { abilityReport } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { GameState } from "../src/types.js";
 import { viewFor } from "../src/view.js";
 import { fakeCard, newTestGame } from "./helpers.js";

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { creatureStats, hasKeyword, isCreature } from "../src/combat.js";
 import { characteristicsBeforePT } from "../src/layers.js";
-import { applyAction, currentTypeLine } from "../src/reducer.js";
+import { currentTypeLine } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { selfToTilde } from "../src/text.js";
 import { cardSupport } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";

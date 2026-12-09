@@ -1,7 +1,7 @@
 // Restrictions de combat lues dans le texte Oracle (508.1c, 509.1b) : évasion générale, « can block only », « can't attack alone », auras, effets du tour.
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
-import type { GameAction } from "../src/actions.js";
+import { applyAction } from "./preparation.js";
+import type { GameAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { fakeCard, newTestGame } from "./helpers.js";

@@ -1,10 +1,10 @@
 // Mots-clés de combat gagnés jusqu'à la fin du tour : ombre, intimidation, cavalerie, traversées (702.14),
 // protection contre une couleur (702.16). Le combat les gérait déjà ; ils sont maintenant lus quand un effet les donne.
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { blockRestriction, hasKeyword, protectedFrom } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 

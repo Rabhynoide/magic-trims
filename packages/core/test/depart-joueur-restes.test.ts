@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { turnDriverId } from "../src/modes.js";
-import { applyAction, giveControl, moveCardTo } from "../src/reducer.js";
+import { giveControl, moveCardTo } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { real } from "./argentum-helpers.js";
 import { fakeCard, newTestGame } from "./helpers.js";

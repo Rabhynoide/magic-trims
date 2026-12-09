@@ -154,11 +154,6 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
         const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a)).slice(0, excess);
         return { type: "discardToHandSize", cardIds: worst };
       }
-      // Actions du tour manuelles : le bot se défausse quand même.
-      if (me.zones.hand.length > maxHandSizeOf(g, botId) && !hasNoMaxHandSize(g, botId)) {
-        const worst = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a))[0]!;
-        return { type: "moveCard", cardId: worst, to: "graveyard" };
-      }
       return { type: "passTurn" };
     }
     default:

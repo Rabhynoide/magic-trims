@@ -19,7 +19,6 @@ export interface ManaSource {
 
 export type GameAction =
   // Bibliothèque et main
-  | { type: "draw"; count: number }
   | { type: "mulligan" }
   /** Après un mulligan : met les cartes choisies de la main au-dessous de la bibliothèque (dans cet ordre). */
   | { type: "bottomMulligan"; cardIds: CardInstanceId[] }
@@ -32,35 +31,11 @@ export type GameAction =
   | { type: "forceKeep"; playerId: PlayerId }
   /** Étape de nettoyage : défausse les cartes choisies pour revenir à la taille maximale de main (règle 514.1). */
   | { type: "discardToHandSize"; cardIds: CardInstanceId[] }
-  /** Déplace les N cartes du dessus de la bibliothèque (meule, exil…). */
-  | { type: "moveTopOfLibrary"; count: number; to: Zone; faceDown?: boolean }
   /** Regarde les N cartes du dessus (regard, surveillance…). */
   | { type: "lookAtLibraryTop"; count: number }
   /** Révèle les N cartes du dessus à toute la table. */
   | { type: "revealLibraryTop"; count: number }
   // Cartes
-  | {
-      type: "moveCard";
-      cardId: CardInstanceId;
-      to: Zone;
-      /**
-       * Pour le champ de bataille : le joueur qui en prend le contrôle
-       * (par défaut le propriétaire). Ignoré pour les autres zones, où une
-       * carte va toujours chez son propriétaire.
-       */
-      controllerId?: PlayerId;
-      /** "top" (par défaut), "bottom" ou un index (0 = dessus). */
-      position?: "top" | "bottom" | number;
-      tapped?: boolean;
-      faceDown?: boolean;
-      /**
-       * Contourne les règles (effet qui met une carte en jeu, coût alternatif…) :
-       * sans lui, une carte de sa main ou de sa zone de commandement ne va
-       * pas directement sur le champ de bataille ou la pile.
-       */
-      force?: boolean;
-    }
-  | { type: "setTapped"; cardIds: CardInstanceId[]; tapped: boolean }
   /**
    * Engage un permanent pour son mana. `choice` : index du choix dans
    * `manaOptions` quand la carte peut produire plusieurs sortes de mana.
@@ -240,16 +215,8 @@ export type GameAction =
   /** Déclare ses bloqueurs (étape des bloqueurs), chacun contre un attaquant. Une liste vide : pas de blocage. */
   | { type: "assignCombatDamage"; attackerId: CardInstanceId; blockers: Record<CardInstanceId, number>; defender?: number }
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
-  /** Ajoute (ou retire, si négatif) du mana dans la réserve de l'acteur, à la main. */
-  | { type: "adjustMana"; mana: ManaType; delta: number }
-  | { type: "adjustCardCounter"; cardId: CardInstanceId; kind: string; delta: number }
-  | { type: "attach"; cardId: CardInstanceId; targetId: CardInstanceId | null }
   | { type: "revealCards"; cardIds: CardInstanceId[]; to: PlayerId[] | "all" }
   // Joueurs
-  | { type: "adjustLife"; playerId: PlayerId; delta: number }
-  | { type: "adjustPoison"; playerId: PlayerId; delta: number }
-  /** Désigner le monarque à la main (null : plus de monarque). */
-  | { type: "setMonarch"; playerId: PlayerId | null }
   | {
       type: "adjustCommanderDamage";
       playerId: PlayerId;
@@ -291,21 +258,3 @@ export interface ActionEnvelope {
 }
 
 export type ActionType = GameAction["type"];
-
-/**
- * Actions de jeu « à la main » : elles remplacent ce que le moteur fait seul.
- * Refusées quand `settings.autoOnly` (tous les decks sont gérés à 100 %).
- * Les actions d'information (regarder, révéler) et les lancers de dé restent permis.
- */
-export const MANUAL_ACTIONS: ReadonlySet<GameAction["type"]> = new Set<GameAction["type"]>([
-  "draw",
-  "moveTopOfLibrary",
-  "moveCard",
-  "setTapped",
-  "adjustMana",
-  "adjustCardCounter",
-  "attach",
-  "adjustLife",
-  "adjustPoison",
-  "setMonarch",
-]);

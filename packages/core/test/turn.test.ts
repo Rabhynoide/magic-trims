@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, handSizeDiscards } from "../src/reducer.js";
+import { handSizeDiscards } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { viewFor } from "../src/view.js";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { createGame, upgradeGame } from "../src/setup.js";
 import type { GameModeType, GameState } from "../src/types.js";
 import { fakeDeck, newTestGame, keepAllHands } from "./helpers.js";

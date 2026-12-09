@@ -24,53 +24,8 @@ import { applySpellEffects, copyPerCreatureOptions, noteSurveil } from "./reduce
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attach" | "revealCards" | "adjustLife" | "setMonarch" | "adjustPoison" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
-
-  adjustMana(g, actor, { mana, delta }) {
-    if (!isManaType(mana)) throw new ActionError("Type de mana inconnu.");
-    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100) throw new ActionError("Quantité invalide.");
-    let value = actor.manaPool[mana] + delta;
-    if (value < 0) throw new ActionError(`Tu n'as pas assez de mana ${MANA_LABELS[mana]}.`);
-    actor.manaPool[mana] = value;
-    log(g, actor.id, `${actor.name} ${delta > 0 ? "ajoute" : "dépense"} ${formatMana(Array(Math.abs(delta)).fill(mana))}.`);
-  },
-
-  adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
-    let card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
-    // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
-    const kind = counterKey(typed);
-    const value = Math.max(0, (card.counters[kind] ?? 0) + delta);
-    card = editCardOf(g, card);
-    if (value === 0) delete card.counters[kind];
-    else card.counters[kind] = value;
-    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${counterLabel(kind)}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
-  },
-
-  attach(g, actor, { cardId, targetId }) {
-    let card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    const previousHost = card.attachedTo;
-    if (targetId === null) {
-      delete card.attachedTo;
-      log(g, actor.id, `${actor.name} détache ${cardName(g, card)}.`);
-      emitUnattached(g, card, previousHost);
-      return;
-    }
-    if (targetId === cardId) throw new ActionError("Une carte ne peut pas s'attacher à elle-même.");
-    const target = getCard(g, targetId);
-    if (card.zone !== "battlefield" || target.zone !== "battlefield") {
-      throw new ActionError("Les deux cartes doivent être sur le champ de bataille.");
-    }
-    card = editCardOf(g, card);
-    card.attachedTo = targetId;
-    card.timestamp = nextTimestamp(g);
-    log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
-    emitUnattached(g, card, previousHost);
-    noteAttached(g, card);
-  },
 
   revealCards(g, actor, { cardIds, to }) {
     const targets = to === "all" ? g.turnOrder : to;
@@ -86,34 +41,6 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
     // Le journal est public : on ne nomme les cartes que si elles sont révélées à tous.
     const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
     log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
-  },
-
-  adjustLife(g, actor, { playerId, delta }) {
-    getPlayer(g, playerId);
-    const sharers = lifeSharers(g, playerId);
-    for (const p of sharers) p.life += delta;
-    if (delta < 0) noteLifeLost(g, playerId, -delta);
-    const who = names(sharers);
-    const verb = sharers.length > 1 ? (delta >= 0 ? "gagnent" : "perdent") : delta >= 0 ? "gagne" : "perd";
-    log(g, actor.id, `${who} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
-  },
-
-  setMonarch(g, actor, { playerId }) {
-    if (playerId === null) {
-      delete g.monarch;
-      log(g, actor.id, "Il n'y a plus de monarque.");
-      return;
-    }
-    getPlayer(g, playerId);
-    setMonarch(g, playerId);
-  },
-
-  adjustPoison(g, actor, { playerId, delta }) {
-    getPlayer(g, playerId);
-    const sharers = lifeSharers(g, playerId);
-    for (const p of sharers) p.poison = Math.max(0, p.poison + delta);
-    const total = sharers[0]!.poison;
-    log(g, actor.id, `${names(sharers)} ${sharers.length > 1 ? "ont" : "a"} ${plural(total, "marqueur poison", "marqueurs poison")}.`);
   },
 
   adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {

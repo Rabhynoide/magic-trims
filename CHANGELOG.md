@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Moteur allégé (outillage, aucun changement en jeu, #479)** : les dix actions « à la main » (ajuster les PV, déplacer une carte, ajouter du mana…) quittent le moteur : elles ne servent plus qu'aux tests (`test/preparation.ts`), et le réglage `autoOnly` disparaît. Parties de bots rejouées identiques état par état.
 - **Statut « Prêt » au salon** : chaque joueur qui a rejoint (hors hôte) a un bouton « Je suis prêt », actif une fois son deck choisi ; une coche « ✓ prêt » apparaît à côté de son nom. Changer de deck retire le statut. L'hôte ne peut lancer la partie que quand tous les joueurs humains sont prêts (les bots comptent comme prêts) ; l'hôte lui-même le vérifie, pas seulement l'interface. Non vérifié à l'écran Windows.
 
 - **Moteur plus rapide (+23 %, aucun changement en jeu, #469)** : une action ne copie plus que les cartes qu'elle modifie, au lieu des ~400 cartes de la partie (copie à l'écriture). Parties de bots rejouées à l'identique, état par état ; les tests du moteur vérifient qu'aucune écriture n'échappe à la copie.

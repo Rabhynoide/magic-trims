@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardTypeLine } from "../src/statics.js";
 import { textBoxOf } from "../src/layers.js";
 import { abilitiesOfCard } from "../src/triggers.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn } from "./helpers.js";
 

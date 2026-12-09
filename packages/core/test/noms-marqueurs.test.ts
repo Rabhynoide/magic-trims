@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { counterKey, counterLabel } from "../src/counters.js";
 import { parseSpellEffects } from "../src/effects.js";
 import { parseStaticLine } from "../src/statics.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { GameState } from "../src/types.js";
 import { newTestGame } from "./helpers.js";
 

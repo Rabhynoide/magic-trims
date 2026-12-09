@@ -14,12 +14,7 @@ import { setRoomDoors, unlockCost } from "./reducer-sorts.js";
 import { assertSorceryTiming, cardManaOptions, tapForMana } from "./reducer-mana.js";
 import { payMana } from "./reducer-pile.js";
 
-export const actions_partie: { [T in "draw" | "mulligan" | "bottomMulligan" | "keepHand" | "forceKeep" | "discardToHandSize" | "moveTopOfLibrary" | "lookAtLibraryTop" | "revealLibraryTop" | "moveCard" | "setTapped" | "unlockDoor" | "payLifeForMana" | "tapForMana"]: Handler<T> } = {
-
-  draw(g, actor, { count }) {
-    assertCount(count);
-    drawCards(g, actor, count);
-  },
+export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" | "forceKeep" | "discardToHandSize" | "lookAtLibraryTop" | "revealLibraryTop" | "unlockDoor" | "payLifeForMana" | "tapForMana"]: Handler<T> } = {
 
   mulligan(g, actor) {
     const choosing = playersChoosingOpeningHand(g).length > 0;
@@ -104,21 +99,6 @@ export const actions_partie: { [T in "draw" | "mulligan" | "bottomMulligan" | "k
     if (activePlayers(g).every((p) => handSizeDiscards(g, p.id) === 0)) passTurn(g, actor);
   },
 
-  moveTopOfLibrary(g, actor, { count, to, faceDown }) {
-    assertCount(count);
-    const moved: CardInstance[] = [];
-    for (let i = 0; i < count && actor.zones.library.length > 0; i++) {
-      moved.push(moveCardTo(g, actor.zones.library[0]!, to, "top", { faceDown }));
-    }
-    const visible = PUBLIC_ZONES.has(to) && !faceDown;
-    const names = visible ? ` : ${moved.map((c) => cardName(g, c)).join(", ")}` : "";
-    log(
-      g,
-      actor.id,
-      `${actor.name} met ${plural(moved.length, "carte")} du dessus de sa bibliothèque ${zoneTo(to)}${names}.`,
-    );
-  },
-
   lookAtLibraryTop(g, actor, { count }) {
     assertCount(count);
     for (const id of actor.zones.library.slice(0, count)) {
@@ -136,42 +116,6 @@ export const actions_partie: { [T in "draw" | "mulligan" | "bottomMulligan" | "k
       actor.id,
       `${actor.name} révèle le dessus de sa bibliothèque : ${ids.map((id) => cardName(g, g.cards[id]!)).join(", ")}.`,
     );
-  },
-
-  moveCard(g, actor, { cardId, to, controllerId, position, tapped, faceDown, force }) {
-    const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    if (controllerId !== undefined) getPlayer(g, controllerId);
-    const from = card.zone;
-    if (
-      !force &&
-      (from === "hand" || from === "command") &&
-      (to === "battlefield" || to === "stack")
-    ) {
-      throw new ActionError(
-        "Joue cette carte avec un double-clic : le moteur vérifie le moment et paie le coût. Pour un effet qui la met directement en jeu, passe par son menu (clic droit).",
-      );
-    }
-    const wasVisible = isVisibleToAll(card);
-    const moved = moveCardTo(g, cardId, to, position ?? "top", { controllerId, tapped, faceDown });
-    const nowVisible = g.cards[moved.instanceId] ? isVisibleToAll(moved) : PUBLIC_ZONES.has(to);
-    const label = wasVisible || nowVisible ? cardName(g, moved) : "une carte";
-    const owner = g.players[moved.ownerId]!;
-    const whose = owner.id === actor.id ? "" : ` ${deName(owner.name)}`;
-    log(g, actor.id, `${actor.name} déplace ${label}${whose} ${zoneFrom(from)} ${zoneTo(to)}.`);
-  },
-
-  setTapped(g, actor, { cardIds, tapped }) {
-    const names: string[] = [];
-    for (const id of cardIds) {
-      const card = getCard(g, id);
-      assertCanHandle(g, actor, card);
-      if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents s'engagent.");
-      if (tapped) tapCard(g, card);
-      else untap(g, card, { ignoreStun: true });
-      names.push(cardName(g, card));
-    }
-    log(g, actor.id, `${actor.name} ${tapped ? "engage" : "dégage"} ${names.join(", ")}.`);
   },
 
   unlockDoor(g, actor, { cardId, door }) {

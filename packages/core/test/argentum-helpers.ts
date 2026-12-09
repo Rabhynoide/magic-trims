@@ -1,6 +1,6 @@
 /** Outils communs aux tests des effets repris d'argentum-engine (cartes à l'Oracle exact dans `argentum-oracle.json`). */
-import type { GameAction } from "../src/actions.js";
-import { applyAction } from "../src/reducer.js";
+import type { GameAction } from "./preparation.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard } from "./helpers.js";
 import deck from "./argentum-oracle.json" with { type: "json" };

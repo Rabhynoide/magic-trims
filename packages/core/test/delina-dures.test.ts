@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { creatureStats, hasKeyword, isCreature } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { applyAction, cardName } from "../src/reducer.js";
+import { cardName } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";

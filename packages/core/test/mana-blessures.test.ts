@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { manaOptionsDetailed } from "../src/mana.js";
 import { parsePermanentAbilities } from "../src/triggers.js";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 

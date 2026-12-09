@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import { viewFor } from "../src/view.js";
 import { newTestGame } from "./helpers.js";
 

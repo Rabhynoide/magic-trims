@@ -1,9 +1,10 @@
 // Obligations de combat (508.1d, 509.1c) : Khârn et motifs génériques (Oracle exact dans zedruu-v2-oracle.json).
 import { describe, expect, it } from "vitest";
-import type { GameAction } from "../src/actions.js";
+import type { GameAction } from "./preparation.js";
 import { hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
-import { applyAction, cardManaOptions } from "../src/reducer.js";
+import { cardManaOptions } from "../src/reducer.js";
+import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
 import deck from "./zedruu-v2-oracle.json" with { type: "json" };
