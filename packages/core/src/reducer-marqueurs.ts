@@ -113,7 +113,7 @@ export function checkStateBasedActionsInner(g: GameState): void {
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
   card = liveCard(g, card);
-  if (n <= 0 || countersForbiddenOn(g, card)) return 0;
+  if (!(n > 0) || !Number.isFinite(n) || countersForbiddenOn(g, card)) return 0;
   if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
   card = editCardOf(g, card);
   const before = card.counters[kind] ?? 0;

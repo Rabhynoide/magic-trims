@@ -87,7 +87,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
           const forced = forcedAttackFor(g, actor.id, id);
           if (!forced) continue;
           if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
-          if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
+          if (attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) continue;
+          // 508.1d : avec « une seule créature peut attaquer », une créature obligée qui attaque son planeswalker remplit déjà l'obligation maximale.
+          if (maxOneCreature(g, true) && attackers.some((a) => { const f = forcedAttackFor(g, actor.id, a.cardId); return !!f && a.permanent === f.instanceId; })) continue;
+          throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
         }
       }
       // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.

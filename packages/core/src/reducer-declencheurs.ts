@@ -375,6 +375,8 @@ export function flushTriggers(g: GameState): boolean {
       if (ev.type === "enters" && ev.x !== undefined && ev.cardId === p.source.instanceId && instance.xValue === undefined) instance.xValue = ev.x;
       // Hydroid Krasis : « When you cast this spell, … half X … » : le X du sort lancé.
       if (ev.type === "cast" && ev.cardId === p.source.instanceId && instance.xValue === undefined && g.cards[ev.cardId]?.xValue !== undefined) instance.xValue = g.cards[ev.cardId]!.xValue;
+      // Nev, the Practical Dean : « Whenever you cast your first spell with {X} in its mana cost, put X +1/+1 counters on Nev » : le X du sort lancé (107.3 ; 0 s'il n'a pas de X).
+      else if (ev.type === "cast" && ev.cardId !== p.source.instanceId && instance.xValue === undefined) instance.xValue = g.cards[ev.cardId]?.xValue ?? 0;
     } else if (ev.type === "attackDeclared") {
       // Exalted : « that creature » est l'unique attaquant.
       const only = Object.keys(ev.attackers);
