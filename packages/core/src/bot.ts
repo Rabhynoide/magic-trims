@@ -305,7 +305,7 @@ function mainPhaseCandidates(g: GameState, botId: PlayerId): GameAction[] {
   const hand = me.zones.hand.map((id) => g.cards[id]!);
   // Un terrain d'abord, de préférence un qui donne du mana. Pas d'essai quand le moteur le refuserait de toute façon
   // (même test que `playLand` : terrains déjà joués ce tour) : chaque essai copie toute la partie.
-  const landsLeft = me.landsPlayed < (g.settings.enforceRules ? landPlaysAllowed(g, botId) : 1);
+  const landsLeft = me.landsPlayed < landPlaysAllowed(g, botId);
   if (landsLeft) for (const card of hand) {
     if (/\bLand\b/.test(typeLine(g, card))) candidates.push({ type: "playLand", cardId: card.instanceId });
   }

@@ -1,6 +1,5 @@
-import type { CardView, GameView, PlayerId, Target, VisibleCardView, Zone } from "@magic-trims/core";
+import type { CardView, GameView, PlayerId, Target, VisibleCardView } from "@magic-trims/core";
 import {
-  CARD_COUNTER_KINDS,
   CHOOSABLE_CARD_TYPES,
   CREATURE_TYPES,
   counterLabel,
@@ -57,7 +56,6 @@ import {
   graveyardPlayOption,
   permanentLabel,
   type ActivationCost,
-  type CardData,
   type GameAction,
   type ManaSource,
   type ManaType,
@@ -75,45 +73,7 @@ const DISCARD_TYPES_FR: Record<string, string> = { creature: "créature", land: 
 
 const act = session.act.bind(session);
 
-function moveItems(view: GameView, card: CardView, from: Zone): MenuItem[] {
-  const id = card.instanceId!;
-  // Avec les règles, poser une carte de sa main ou de sa zone de commandement
-  // sans la jouer est un effet : on le dit, et on force le déplacement.
-  const effect =
-    view.settings.enforceRules !== false && (from === "hand" || from === "command");
-  const to = (
-    label: string,
-    zone: Zone,
-    extra: { position?: "top" | "bottom"; faceDown?: boolean } = {},
-  ): MenuItem => {
-    const forced = effect && (zone === "battlefield" || zone === "stack");
-    return {
-      label: forced ? `${label} (effet, sans payer)` : label,
-      disabled: from === zone && zone !== "library",
-      onClick: () => void act({ type: "moveCard", cardId: id, to: zone, ...extra, ...(forced ? { force: true } : {}) }),
-    };
-  };
-  return [
-    to("Sur le champ de bataille", "battlefield"),
-    to("Sur la pile", "stack"),
-    to("En main", "hand"),
-    to("Au cimetière", "graveyard"),
-    to("En exil", "exile"),
-    to("En exil face cachée", "exile", { faceDown: true }),
-    to("Dessus de la bibliothèque", "library", { position: "top" }),
-    to("Dessous de la bibliothèque", "library", { position: "bottom" }),
-    ...(!card.hidden && (card as VisibleCardView).isCommander ? [to("Zone de commandement", "command")] : []),
-  ];
-}
-
 const CARD_TYPE_FR: Record<string, string> = { artifact: "Artefact", creature: "Créature", enchantment: "Enchantement", instant: "Éphémère", sorcery: "Rituel" };
-
-async function askCounter(cardId: string) {
-  const kind = await ui.askChoice("Type de marqueur", CARD_COUNTER_KINDS.map((k) => ({ value: k, label: counterLabel(k) })), "charge");
-  if (!kind) return;
-  const n = await ui.askNumber(`Nombre de marqueurs ${counterLabel(kind)}`, 1);
-  if (n) void act({ type: "adjustCardCounter", cardId, kind, delta: n });
-}
 
 /** Menu d'une carte, selon sa zone et qui la regarde. */
 /** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
@@ -127,8 +87,6 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   const me = view.viewerId;
   const items: MenuItem[] = [];
   const zone = card.zone;
-  // Jeu manuel désactivé (tous les decks sont gérés à 100 %) : plus d'action « à la main ».
-  const auto = Boolean(view.settings.autoOnly);
 
   const activated = abilityItems(view, card);
   if (activated.length > 0) items.push(...activated, { separator: true, label: "" });
@@ -136,7 +94,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   if (zone === "battlefield") {
     const data = cardData(view, card);
     // Morph, mégamorphe : retourner sa créature face cachée en payant le coût (action spéciale).
-    const morph = card.faceDown && card.controllerId === me && view.settings.enforceRules && data ? faceUpCost(data, card as VisibleCardView) : null;
+    const morph = card.faceDown && card.controllerId === me && data ? faceUpCost(data, card as VisibleCardView) : null;
     if (morph) {
       items.push(
         {
@@ -164,76 +122,9 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
         if (price) items.push({ label: `Déverrouiller la porte ${door === 0 ? "gauche" : "droite"} (${price.cost}${price.reduction > 0 ? `, {${price.reduction}} de moins` : ""})`, onClick: () => void act({ type: "unlockDoor", cardId: id, door }) });
       }
       // 502.3 (The Pandorica) : « You may choose not to untap ~ during your untap step » : choix gardé jusqu'à ce qu'on le change.
-      if (inst && view.settings.enforceRules && mayStayTapped(state, inst)) {
+      if (inst && mayStayTapped(state, inst)) {
         const keep = !!(card as VisibleCardView).stayTapped;
         items.push({ label: keep ? "Dégager normalement à l'étape de dégagement" : "Ne pas dégager à l'étape de dégagement", onClick: () => void act({ type: "stayTapped", cardId: id, keep: !keep }) });
-      }
-    }
-    if (!auto && creaturePT(view, card)) {
-      items.push({
-        label: "Bonus jusqu'à la fin du tour…",
-        onClick: async () => {
-          const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
-          const pairs: { value: string }[] = [];
-          for (let p = -5; p <= 5; p++) for (let t = -5; t <= 5; t++) pairs.push({ value: `${signed(p)}/${signed(t)}` });
-          const value = await ui.askChoice("Bonus jusqu'à la fin du tour", pairs, "+1/+1");
-          const m = value?.match(/^([+-]?\d+)\/([+-]?\d+)$/);
-          if (!m) return;
-          void act({ type: "boostCreature", cardId: id, power: Number(m[1]), toughness: Number(m[2]) });
-        },
-      });
-    }
-    if (!auto) items.push(
-      {
-        label: card.tapped ? "Dégager" : "Engager",
-        onClick: () => void act({ type: "setTapped", cardIds: [id], tapped: !card.tapped }),
-      },
-      {
-        label: card.faceDown ? "Retourner face visible" : "Retourner face cachée",
-        onClick: () => void act({ type: "setFaceDown", cardId: id, faceDown: !card.faceDown }),
-      },
-    );
-    if (!auto && (data?.faces?.length ?? 0) > 1) {
-      items.push({ label: "Transformer", onClick: () => void act({ type: "transform", cardId: id }) });
-    }
-    if (!auto) items.push(
-      { separator: true, label: "" },
-      {
-        label: "Ajouter un marqueur +1/+1",
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "+1/+1", delta: 1 }),
-      },
-      {
-        label: "Retirer un marqueur +1/+1",
-        disabled: !card.counters["+1/+1"],
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "+1/+1", delta: -1 }),
-      },
-      {
-        label: "Ajouter un marqueur loyauté",
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyalty", delta: 1 }),
-      },
-      {
-        label: "Retirer un marqueur loyauté",
-        disabled: !card.counters["loyalty"],
-        onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: "loyalty", delta: -1 }),
-      },
-      { label: "Autre marqueur…", onClick: () => void askCounter(id) },
-      ...Object.keys(card.counters)
-        .filter((k) => k !== "+1/+1" && k !== "loyalty")
-        .map((k) => ({
-          label: `Retirer un marqueur ${counterLabel(k)}`,
-          onClick: () => void act({ type: "adjustCardCounter", cardId: id, kind: k, delta: -1 }),
-        })),
-      { separator: true, label: "" },
-    );
-    if (!auto && card.attachedTo) {
-      items.push({ label: "Détacher", onClick: () => void act({ type: "attach", cardId: id, targetId: null }) });
-    }
-    for (const pid of auto ? [] : view.turnOrder) {
-      if (pid !== card.controllerId) {
-        items.push({
-          label: `Donner le contrôle à ${view.players[pid]!.name}`,
-          onClick: () => void act({ type: "changeControl", cardId: id, controllerId: pid }),
-        });
       }
     }
     items.push({ separator: true, label: "" });
@@ -245,7 +136,7 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   }
 
   // Bolas's Citadel, Realmwalker : jouer ou lancer la carte du dessus de sa bibliothèque.
-  if (zone === "library" && card.ownerId === me && !card.hidden && view.settings.enforceRules && id) {
+  if (zone === "library" && card.ownerId === me && !card.hidden && id) {
     const state = stateFromView(view);
     const instance = state.cards[id];
     const option = instance ? topPlayOption(state, instance, me) : null;
@@ -274,11 +165,11 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
       // Les variantes (kicker, victime, conspiration donnée par Rassilon…) restent proposées, sauf pour un sort présagé (un seul coût).
       const kept = permission.foretell ? play.slice(0, 1) : play.filter((item) => !item.separator);
       if (kept.length > 0) items.push(...kept, { separator: true, label: "" });
-    } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
+    } else if (zone === "graveyard" && instance && instance.ownerId === me && /\bLand\b/.test(cardData(view, card)?.typeLine ?? "") && landsFromGraveyard(state, me)) {
       // Conduit of Worlds : jouer un terrain depuis son cimetière.
       const play = playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière)` }));
       if (play.length > 0) items.push(...play, { separator: true, label: "" });
-    } else if (zone === "graveyard" && instance && instance.ownerId === me && view.settings.enforceRules) {
+    } else if (zone === "graveyard" && instance && instance.ownerId === me) {
       // The Eighth Doctor : un terrain ou un sort de permanent historique, une fois pendant chacun de ses tours.
       const option = graveyardPlayOption(state, instance, me);
       const play = option ? playItems(view, card).filter((item) => !item.separator).map((item) => ({ ...item, label: `${item.label} (depuis le cimetière, une fois par tour)` })) : [];
@@ -287,13 +178,13 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   }
 
   // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière.
-  if (zone === "graveyard" && card.ownerId === me && !card.hidden && view.settings.enforceRules) {
+  if (zone === "graveyard" && card.ownerId === me && !card.hidden) {
     const gy = graveyardCastItems(view, card);
     if (gy.length > 0) items.push(...gy, { separator: true, label: "" });
   }
 
   // Présage : {2} pendant son tour, la carte part en exil face cachée.
-  const foretell = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? foretellCostFor(stateFromView(view), me, cardData(view, card)) : null;
+  const foretell = zone === "hand" && card.ownerId === me ? foretellCostFor(stateFromView(view), me, cardData(view, card)) : null;
   if (foretell) {
     items.push({ label: `Présager pour {2} (à lancer plus tard pour ${foretell})`, onClick: () => void act({ type: "foretell", cardId: id }) }, { separator: true, label: "" });
   }
@@ -307,33 +198,24 @@ export function cardMenu(view: GameView, card: CardView): MenuItem[] {
   }
 
   // Complot : action spéciale en rythme de rituel, la carte part en exil face visible.
-  const plot = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? plotCost(cardData(view, card)) : null;
+  const plot = zone === "hand" && card.ownerId === me ? plotCost(cardData(view, card)) : null;
   if (plot) {
     items.push({ label: `Comploter pour ${plot} (à lancer gratuitement lors d'un prochain tour)`, onClick: () => void act({ type: "plot", cardId: id }) }, { separator: true, label: "" });
   }
 
   // Suspension : action spéciale, la carte part en exil avec des marqueurs de temps.
-  const suspend = zone === "hand" && card.ownerId === me && view.settings.enforceRules ? suspendInfo(cardData(view, card)) : null;
+  const suspend = zone === "hand" && card.ownerId === me ? suspendInfo(cardData(view, card)) : null;
   if (suspend) {
     items.push({ label: `Suspendre pour ${suspend.cost} (${suspend.count} marqueur${suspend.count > 1 ? "s" : ""} de temps)`, onClick: () => void act({ type: "suspend", cardId: id }) }, { separator: true, label: "" });
   }
 
   if (zone === "hand" && card.ownerId === me) {
     items.push(
-      ...(auto
-        ? []
-        : [
-            {
-              label: "Jouer face cachée",
-              onClick: () => void act({ type: "moveCard", cardId: id, to: "battlefield", faceDown: true, force: true }),
-            },
-          ]),
       { label: "Révéler à tous", onClick: () => void act({ type: "revealCards", cardIds: [id], to: "all" }) },
       { separator: true, label: "" },
     );
   }
 
-  if (!auto) items.push(...moveItems(view, card, zone));
   return items;
 }
 
@@ -353,19 +235,6 @@ export function libraryTopItems(view: GameView, ownerId: PlayerId): MenuItem[] {
 
 export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
   if (ownerId !== view.viewerId) return [];
-  const manual = !view.settings.autoOnly;
-  const manualItems: MenuItem[] = [
-    { label: "Piocher une carte", onClick: () => void act({ type: "draw", count: 1 }) },
-    {
-      label: "Piocher X cartes…",
-      onClick: async () => {
-        const n = await ui.askNumber("Combien de cartes piocher ?", 2);
-        if (n) void act({ type: "draw", count: n });
-      },
-    },
-    { label: "Mélanger", onClick: () => void act({ type: "shuffleLibrary" }) },
-    { separator: true, label: "" },
-  ];
   const infoItems: MenuItem[] = [
     {
       label: "Regarder les X cartes du dessus…",
@@ -376,26 +245,7 @@ export function libraryMenu(view: GameView, ownerId: PlayerId): MenuItem[] {
     },
     { label: "Révéler la carte du dessus", onClick: () => void act({ type: "revealLibraryTop", count: 1 }) },
   ];
-  if (!manual) return infoItems;
-  return [
-    ...manualItems,
-    ...infoItems,
-    {
-      label: "Meuler X cartes…",
-      onClick: async () => {
-        const n = await ui.askNumber("Combien de cartes meuler ?", 1);
-        if (n) void act({ type: "moveTopOfLibrary", count: n, to: "graveyard" });
-      },
-    },
-    {
-      label: "Exiler la carte du dessus",
-      onClick: () => void act({ type: "moveTopOfLibrary", count: 1, to: "exile" }),
-    },
-    {
-      label: "Exiler la carte du dessus face cachée",
-      onClick: () => void act({ type: "moveTopOfLibrary", count: 1, to: "exile", faceDown: true }),
-    },
-  ];
+  return infoItems;
 }
 
 /**
@@ -498,7 +348,7 @@ function costLabel(cost: ActivationCost): string {
  */
 export function abilityItems(view: GameView, card: CardView): MenuItem[] {
   const id = card.instanceId;
-  if (!id || card.hidden || card.faceDown || !view.settings.enforceRules) return [];
+  if (!id || card.hidden || card.faceDown) return [];
   const data = cardData(view, card);
   if (!data) return [];
   const faceIndex = (card as VisibleCardView).faceIndex ?? 0;
@@ -658,7 +508,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
  * modifiable). `undefined` : paiement laissé au moteur ; `null` : annulé.
  */
 async function chooseManaSources(view: GameView, title: string, action: GameAction, excludeId?: string): Promise<ManaSource[] | undefined | null> {
-  if (!view.settings.enforceRules || !storage.getManualMana()) return undefined;
+  if (!storage.getManualMana()) return undefined;
   const plan = suggestPayment(stateFromView(view), view.viewerId, action);
   // Rien à engager (la réserve suffit) ou action refusée (le moteur dira pourquoi) : pas de choix à faire.
   if (!plan || plan.sources.length === 0) return undefined;
@@ -775,7 +625,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const face = f.fuse ? { fuse: true as const } : f.face !== undefined ? { face: f.face } : {};
       // « As ~ enters, choose a creature type » : demandé en jouant la carte.
       const askType = async (): Promise<string | null | undefined> => {
-        const what = view.settings.enforceRules ? chooseTypeOf(data, f.face ?? 0) : null;
+        const what = chooseTypeOf(data, f.face ?? 0);
         if (!what) return undefined;
         if (what === "option") {
           const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
@@ -797,7 +647,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           void act({ type: "playLand", cardId: id, ...face, ...(chosenType ? { chosenType } : {}), ...(untap ? { untap } : {}) });
         };
         // « You may reveal an Elemental card / pay 2 life. If you don't, it enters tapped. »
-        const state = view.settings.enforceRules ? stateFromView(view) : null;
+        const state = stateFromView(view);
         const instance = state?.cards[id];
         const offer = state && instance ? entersUntappedChoice(state, view.viewerId, instance, f.face ?? 0) : null;
         if (offer) {
@@ -810,12 +660,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
       }
       // Victime et conspiration : imprimées ou données par un permanent (Ashad, the Lone Cyberman ; Rassilon, the War President).
-      const grantState = view.settings.enforceRules ? stateFromView(view) : null;
+      const grantState = stateFromView(view);
       const grantCard = grantState?.cards[id];
       const history = grantState?.players[view.viewerId]?.castHistory;
       const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
       const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
-      const casualtyN = view.settings.enforceRules ? (casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null)) : null;
+      const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
       const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
           let x: number | undefined;
           // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
@@ -832,7 +682,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           let spellText = f.fuse
             ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
             : (faceData?.oracleText ?? data.oracleText);
-          if (view.settings.enforceRules && /\bArcane\b/.test(f.typeLine)) {
+          if (/\bArcane\b/.test(f.typeLine)) {
             const hand = view.players[view.viewerId]?.zones.hand ?? [];
             for (const c of hand) {
               const d = c.instanceId && c.instanceId !== id ? cardData(view, c) : undefined;
@@ -844,7 +694,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             }
           }
           const parsed =
-            view.settings.enforceRules && /\b(Instant|Sorcery)\b/.test(f.typeLine)
+            /\b(Instant|Sorcery)\b/.test(f.typeLine)
               ? parseSpellEffects(spellText, f.name, { alternative })
               : null;
           // Toxic Deluge : X PV payés en coût supplémentaire.
@@ -998,7 +848,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           if (chosenType === null) return;
           // Bataille : son contrôleur choisit l'adversaire qui la protège.
           let protector: string | undefined;
-          if (view.settings.enforceRules && /\bBattle\b/.test(f.typeLine)) {
+          if (/\bBattle\b/.test(f.typeLine)) {
             const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
             if (foes.length === 1) protector = foes[0]!.id;
             else if (foes.length > 1) {
@@ -1009,7 +859,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Saga avec lecture anticipée : le chapitre de départ.
           let chapter: number | undefined;
-          const chapters = view.settings.enforceRules ? sagaChapters(data, f.face ?? 0) : 0;
+          const chapters = sagaChapters(data, f.face ?? 0);
           if (chapters > 0 && (grantState ? hasReadAhead(grantState, view.viewerId, faceData?.oracleText ?? data.oracleText) : /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText))) {
             const value = await ui.ask(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, "1", "number");
             if (value === null) return;
@@ -1017,7 +867,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Improvise : les artefacts engagés pour payer le coût générique.
           const improvise: string[] = [];
-          if (view.settings.enforceRules && /^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+          if (/^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
             if (mine > 0) {
               const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
@@ -1032,7 +882,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Fouille (delve) : les cartes de son cimetière exilées pour payer {1} chacune.
           const delve: string[] = [];
-          if (view.settings.enforceRules && /^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+          if (/^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id).length;
             if (mine > 0) {
               const value = await ui.ask(`Fouille : combien de cartes de ton cimetière exiler (0 à ${mine}) ?`, "0", "number");
@@ -1047,7 +897,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
           const convoke: string[] = [];
-          if (view.settings.enforceRules && (/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
+          if ((/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
             if (mine > 0) {
               const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
@@ -1061,7 +911,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             }
           }
           // Une aura : ce qu'elle va enchanter.
-          const aura = view.settings.enforceRules && !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
+          const aura = !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
           if (aura?.permanent || aura?.player || aura?.graveyard) {
             const chosen = await ui.chooseTargets(cardName(view, card), id, [aura]);
             if (!chosen) return;
@@ -1137,7 +987,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.
       const faceText = (faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "";
-      const altEffects = view.settings.enforceRules && /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.name) : undefined;
+      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.name) : undefined;
       const alt = altEffects?.alternativeCost;
       if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
@@ -1152,7 +1002,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Omniscience, One with the Multiverse, Demon of Fate's Design : coût alternatif donné par un permanent.
-      if (view.settings.enforceRules && !topPayLife) {
+      if (!topPayLife) {
         const state = stateFromView(view);
         const instance = state.cards[id];
         for (const grant of instance ? grantedAltCosts(state, view.viewerId, instance, f.typeLine) : []) {
@@ -1163,10 +1013,10 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       }
       // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
       // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
-      const kicker = view.settings.enforceRules ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
+      const kicker = kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null);
       if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
       // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
-      if (view.settings.enforceRules && (/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {
+      if ((/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {
         items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
       }
       if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
@@ -1181,22 +1031,20 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
       // Cadeau (702.174) : promis à un adversaire en lançant le sort.
-      const giftLine = view.settings.enforceRules ? /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText) : null;
+      const giftLine = /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText);
       if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
       // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
-      if (view.settings.enforceRules) {
-        const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
-        for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
-          const cost = keywordAltCost(data, f.face ?? 0, kind);
-          if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
-        }
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
+      for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
+        const cost = keywordAltCost(data, f.face ?? 0, kind);
+        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
       }
       // Morph, mégamorphe : lancée face cachée pour {3}.
-      if (view.settings.enforceRules && card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
+      if (card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
         items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
       }
       // Évocation : la sienne, et celle que donne Ashling (sacrifiée en arrivant).
-      if (view.settings.enforceRules && card.zone === "hand") {
+      if (card.zone === "hand") {
         const evoke = evokeOptions(stateFromView(view), view.viewerId, data, f.face ?? 0, true);
         const label = (c: { mana: string; exileColor?: string }) => (c.exileColor ? "en exilant une carte de ta main" : `pour ${c.mana}`);
         if (evoke.printed) items.push({ label: `Évoquer ${f.name} ${label(evoke.printed)}`, onClick: cast(false, true, evoke.printed.exileColor) });

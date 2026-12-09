@@ -143,15 +143,6 @@ describe("Obligations d'attaquer et de bloquer", () => {
     expect(g.combat!.blockers[kharn]).toBeDefined();
   });
 
-  it("la règle n'est pas imposée quand le moteur ne fait pas respecter les règles (contournement)", () => {
-    let g = toMain(newTestGame(2));
-    [g] = put(g, "p1", real("Khârn the Betrayer"));
-    g = structuredClone(g);
-    g.settings.enforceRules = false;
-    g = act(g, "p1", { type: "nextStep", to: "main2" });
-    expect(g.turn.step).toBe("main2");
-  });
-
   it("créature provoquée (701.15b) : on ne peut pas non plus sauter la déclaration", () => {
     let g = toMain(newTestGame(2));
     let c: string;

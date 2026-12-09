@@ -8,7 +8,7 @@ Audit du 2026-11-29, `packages/core` sur `main` (2e passage après PR #210 : lig
 
 Statut : **R** respectée · **P** partielle · **A** absente. Une issue GitHub (`bug`, `area: engine`) existe pour chaque écart important (colonne Issue). Fichiers dans `packages/core/src/` ; `red.` = `reducer.ts`.
 
-Principe de conception à garder en tête : l'hôte force `enforceRules: true` (les actions hors timing sont refusées ; le contournement manuel n'est plus utilisé en partie, voir l'issue #468). Les choix du joueur sont parfois remplacés par un automatisme : c'est la source de la plupart des écarts.
+Principe de conception à garder en tête : les actions hors timing sont toujours refusées (le réglage `enforceRules` et le jeu manuel ont été retirés, issue #468). Les choix du joueur sont parfois remplacés par un automatisme : c'est la source de la plupart des écarts.
 
 ## Sections (un fichier chacune : ne lire que la section utile)
 

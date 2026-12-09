@@ -109,8 +109,7 @@ describe("actions", () => {
     let g = newTestGame();
     const id = g.players.p1!.zones.hand[0]!;
     g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
-    g = act(g, "p2", { type: "changeControl", cardId: id, controllerId: "p2" });
-    expect(g.players.p2!.zones.battlefield).toContain(id);
+    expect(g.players.p1!.zones.battlefield).toContain(id);
     g = act(g, "p3", { type: "moveCard", cardId: id, to: "graveyard" });
     expect(g.players.p1!.zones.graveyard).toContain(id);
     expect(g.cards[id]!.controllerId).toBe("p1");
@@ -119,7 +118,11 @@ describe("actions", () => {
 
   it("fait disparaître un jeton qui quitte le champ de bataille", () => {
     let g = newTestGame();
-    g = act(g, "p1", { type: "createToken", card: fakeCard("Soldier", { typeLine: "Token Creature" }), count: 3 });
+    g = structuredClone(g);
+    for (const id of g.players.p1!.zones.hand.slice(0, 3)) {
+      g.cards[id]!.isToken = true;
+      g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield", force: true });
+    }
     const tokens = g.players.p1!.zones.battlefield;
     expect(tokens).toHaveLength(3);
     g = act(g, "p1", { type: "moveCard", cardId: tokens[0]!, to: "graveyard" });
@@ -167,16 +170,6 @@ describe("actions", () => {
     expect(newId).not.toBe(cmd);
     expect(g.players.p2!.commanderDamage[newId]).toBe(6);
     expect(g.players.p2!.commanderDamage[cmd]).toBeUndefined();
-  });
-
-  it("change les identifiants des cartes mélangées pour qu'on ne puisse pas les suivre", () => {
-    let g = newTestGame();
-    const before = new Set(g.players.p1!.zones.library);
-    g = act(g, "p1", { type: "shuffleLibrary" });
-    const after = g.players.p1!.zones.library;
-    expect(after).toHaveLength(before.size);
-    expect(after.some((id) => before.has(id))).toBe(false);
-    expect(Object.keys(g.cards)).toHaveLength(4 * 100);
   });
 
   it("prend un mulligan (le premier est gratuit)", () => {
@@ -244,14 +237,6 @@ describe("actions", () => {
     expect(g.turn.step).toBe("draw");
   });
 
-  it("garde le mulligan libre quand les règles ne sont pas imposées", () => {
-    let g = newTestGame();
-    g.settings.enforceRules = false;
-    g = act(g, "p2", { type: "mulligan" });
-    g = act(g, "p2", { type: "mulligan" });
-    expect(refuse(g, "p1", { type: "nextStep" })).toMatch(/Bruno doit d'abord mettre des cartes au-dessous/);
-  });
-
   it("meule et regarde le dessus de la bibliothèque", () => {
     let g = newTestGame();
     const top3 = g.players.p1!.zones.library.slice(0, 3);
@@ -269,20 +254,6 @@ describe("actions", () => {
     g = endTurn(g, "p1");
     expect(g.turn).toMatchObject({ number: 2, activePlayerId: "p3" });
     expect(refuse(g, "p2", { type: "draw", count: 1 })).toMatch(/abandonné/);
-  });
-
-  it("transforme une carte double face", () => {
-    let g = newTestGame();
-    const dfc = fakeCard("Delver of Secrets // Insectile Aberration", {
-      faces: [
-        { name: "Delver of Secrets", manaCost: "{U}", typeLine: "Creature", oracleText: "" },
-        { name: "Insectile Aberration", manaCost: "", typeLine: "Creature", oracleText: "Flying" },
-      ],
-    });
-    g = act(g, "p1", { type: "createToken", card: dfc });
-    const id = g.players.p1!.zones.battlefield[0]!;
-    g = act(g, "p1", { type: "transform", cardId: id });
-    expect(g.log.at(-1)!.message).toBe("Alice transforme Delver of Secrets en Insectile Aberration.");
   });
 
   it("lance un dé de façon reproductible", () => {

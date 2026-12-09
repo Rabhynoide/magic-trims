@@ -1,7 +1,7 @@
 import type { ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 import type { Target } from "./effects.js";
-import type { CardData, CardInstanceId, PlayerId, PriorityStops, Zone } from "./types.js";
+import type { CardInstanceId, PlayerId, PriorityStops, Zone } from "./types.js";
 
 /**
  * Toutes les modifications d'une partie passent par une action.
@@ -20,7 +20,6 @@ export interface ManaSource {
 export type GameAction =
   // Bibliothèque et main
   | { type: "draw"; count: number }
-  | { type: "shuffleLibrary" }
   | { type: "mulligan" }
   /** Après un mulligan : met les cartes choisies de la main au-dessous de la bibliothèque (dans cet ordre). */
   | { type: "bottomMulligan"; cardIds: CardInstanceId[] }
@@ -62,8 +61,6 @@ export type GameAction =
       force?: boolean;
     }
   | { type: "setTapped"; cardIds: CardInstanceId[]; tapped: boolean }
-  /** Dégage tous les permanents de l'acteur. */
-  | { type: "untapAll" }
   /**
    * Engage un permanent pour son mana. `choice` : index du choix dans
    * `manaOptions` quand la carte peut produire plusieurs sortes de mana.
@@ -243,18 +240,11 @@ export type GameAction =
   /** Déclare ses bloqueurs (étape des bloqueurs), chacun contre un attaquant. Une liste vide : pas de blocage. */
   | { type: "assignCombatDamage"; attackerId: CardInstanceId; blockers: Record<CardInstanceId, number>; defender?: number }
   | { type: "declareBlockers"; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] }
-  /** Bonus de force/endurance jusqu'à la fin du tour, à la main (Croissance gigantesque…). */
-  | { type: "boostCreature"; cardId: CardInstanceId; power: number; toughness: number }
   /** Ajoute (ou retire, si négatif) du mana dans la réserve de l'acteur, à la main. */
   | { type: "adjustMana"; mana: ManaType; delta: number }
-  | { type: "setFaceDown"; cardId: CardInstanceId; faceDown: boolean }
-  /** Passe à la face suivante d'une carte double face. */
-  | { type: "transform"; cardId: CardInstanceId }
   | { type: "adjustCardCounter"; cardId: CardInstanceId; kind: string; delta: number }
   | { type: "attach"; cardId: CardInstanceId; targetId: CardInstanceId | null }
-  | { type: "changeControl"; cardId: CardInstanceId; controllerId: PlayerId }
   | { type: "revealCards"; cardIds: CardInstanceId[]; to: PlayerId[] | "all" }
-  | { type: "createToken"; card: CardData; count?: number; tapped?: boolean }
   // Joueurs
   | { type: "adjustLife"; playerId: PlayerId; delta: number }
   | { type: "adjustPoison"; playerId: PlayerId; delta: number }
@@ -268,7 +258,6 @@ export type GameAction =
       /** Retire aussi les points de vie (vrai par défaut). */
       affectLife?: boolean;
     }
-  | { type: "adjustPlayerCounter"; playerId: PlayerId; kind: string; delta: number }
   // Tour et table
   /**
    * Passe à l'étape suivante du tour, ou jusqu'à l'étape `to` (plus loin dans
@@ -310,21 +299,13 @@ export type ActionType = GameAction["type"];
  */
 export const MANUAL_ACTIONS: ReadonlySet<GameAction["type"]> = new Set<GameAction["type"]>([
   "draw",
-  "shuffleLibrary",
   "moveTopOfLibrary",
   "moveCard",
   "setTapped",
-  "untapAll",
-  "boostCreature",
   "adjustMana",
-  "setFaceDown",
-  "transform",
   "adjustCardCounter",
   "attach",
-  "changeControl",
-  "createToken",
   "adjustLife",
   "adjustPoison",
   "setMonarch",
-  "adjustPlayerCounter",
 ]);

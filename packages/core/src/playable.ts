@@ -36,7 +36,7 @@ export function playableIds(view: GameView): Set<string> {
   cache.set(view, ids);
   const me = view.players[view.viewerId];
   // Mains de départ, partie finie, jeu manuel : rien à mettre en avant.
-  if (!me || me.hasConceded || view.outcome.winners || !view.settings.enforceRules) return ids;
+  if (!me || me.hasConceded || view.outcome.winners) return ids;
   try {
     // Une copie propre au calcul (l'état reconstruit partage les objets de la vue), gelée : chaque essai refusé
     // (timing, priorité, mana…) se voit sans copier la partie, et les caractéristiques des permanents sont calculées

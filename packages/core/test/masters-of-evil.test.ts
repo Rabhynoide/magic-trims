@@ -533,7 +533,7 @@ describe("Deck Masters of Evil, lot 2 : comportement", () => {
     expect(g.cards[b]!.tapped).toBe(true);
     expect(g.cards[b]!.counters.stun).toBe(1);
     expect(g.cardData[g.cards[z]!.cardId]!.name).toBe("Ours brun");
-    g = act(g, "p2", { type: "untapAll" });
+    g = act(g, "p2", { type: "setTapped", cardIds: g.players.p2!.zones.battlefield, tapped: false });
     g = settle(g);
     expect(g.cardData[g.cards[z]!.cardId]!.name).toBe("Zygon Infiltrator");
   });
