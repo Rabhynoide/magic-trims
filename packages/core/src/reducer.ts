@@ -580,7 +580,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
             throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
           }
           const others = allowed.filter((f) => !goaders.includes(f));
-          if (others.length > 0 && goaders.includes(declared.defender)) {
+          // 508.1d : l'obligation est remplie au maximum. Une limite par défenseur (Judoon Enforcers) peut empêcher d'envoyer
+          // toutes les créatures provoquées vers un autre joueur que celui qui les a provoquées : seul le surplus évitable est refusé.
+          if (others.length > 0 && goaders.includes(declared.defender) && !goadViolationUnavoidable(g, actor, attackers, foes)) {
             throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
           }
         }
@@ -2272,14 +2274,14 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const priority = g.priority;
     if (!priority) throw new ActionError("La pile est vide : personne n'a la priorité.");
     const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
-    if (picking) throw new ActionError(`${g.players[picking.controllerId]!.name} doit d'abord choisir une carte pour ${cardName(g, picking)}.`);
+    if (picking) throw new ActionError(`${g.players[picking.cardChoice!.playerId ?? picking.controllerId]!.name} doit d'abord choisir une carte pour ${cardName(g, picking)}.`);
     const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen);
     if (choosing) throw new ActionError(`${g.players[choosing.controllerId]!.name} doit d'abord choisir les modes de ${cardName(g, choosing)}.`);
     const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done);
     if (scrying) throw new ActionError(`${g.players[scrying.controllerId]!.name} doit d'abord ranger les cartes de son regard.`);
     const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
     if (deciding) {
-      throw new ActionError(`${g.players[deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
+      throw new ActionError(`${g.players[deciding.ability!.decider ?? deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
     }
     const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
     if (copying) throw new ActionError(`${g.players[copying.retargetBy ?? copying.controllerId]!.name} doit d'abord choisir les cibles de ${copying.retargetBy ? "" : "la copie de "}${cardName(g, copying)}.`);
@@ -9189,6 +9191,45 @@ function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
  * attaque a déjà lieu.
  */
 /** Gideon Jura : le planeswalker que les créatures de ce joueur doivent attaquer pendant ce tour, s'il est encore là. */
+/**
+ * 508.1d : parmi les créatures provoquées qui doivent attaquer un autre joueur que leur provocateur, combien au plus peuvent le faire
+ * quand chaque défenseur ne peut être attaqué que par une créature (Judoon Enforcers) ? Vrai si la déclaration viole l'obligation
+ * autant que la meilleure répartition (affectation maximale créatures → défenseurs), donc si la violation est inévitable.
+ */
+function goadViolationUnavoidable(g: GameState, actor: PlayerState, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[], foes: PlayerId[]): boolean {
+  const duty: { id: CardInstanceId; others: PlayerId[] }[] = [];
+  for (const id of actor.zones.battlefield) {
+    const c = g.cards[id]!;
+    const goaders = goadersOf(g, c);
+    if (!goaders.length || !canAttack(g, c)) continue;
+    const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
+    const others = allowed.filter((f) => !goaders.includes(f));
+    if (others.length > 0) duty.push({ id, others });
+  }
+  const capacity = (f: PlayerId) => (maxOneAttacksPlayer(g, f) ? 1 : Infinity);
+  const taken = new Map<PlayerId, CardInstanceId[]>();
+  const assign = (i: number, seen: Set<PlayerId>): boolean => {
+    for (const f of duty[i]!.others) {
+      if (seen.has(f)) continue;
+      seen.add(f);
+      const list = taken.get(f) ?? [];
+      if (list.length < capacity(f)) { taken.set(f, [...list, duty[i]!.id]); return true; }
+      for (const other of list) {
+        const j = duty.findIndex((d) => d.id === other);
+        if (j >= 0 && assign(j, seen)) { taken.set(f, [...list.filter((x) => x !== other), duty[i]!.id]); return true; }
+      }
+    }
+    return false;
+  };
+  let matched = 0;
+  duty.forEach((_, i) => { if (assign(i, new Set())) matched++; });
+  const violations = duty.filter((d) => {
+    const a = attackers.find((x) => x.cardId === d.id);
+    return a && !d.others.includes(a.defender);
+  }).length;
+  return violations <= duty.length - matched;
+}
+
 export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: CardInstanceId): CardInstance | undefined {
   if (!isActivePlayer(g, playerId)) return undefined;
   for (const f of g.forcedAttacks ?? []) {

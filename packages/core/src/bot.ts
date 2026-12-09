@@ -368,8 +368,40 @@ function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: C
   // Les créatures obligées d'attaquer (508.1d) se retirent en dernier : retirer une créature facultative suffit d'abord.
   const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT);
   const kept = [...attackers].sort((a, b) => Number(forced(b.cardId)) - Number(forced(a.cardId)) || power(b.cardId) - power(a.cardId));
-  while (kept.length > 0 && !accepted(g, botId, { type: "declareAttackers", attackers: kept })) kept.pop();
+  // Une limite par défenseur (« une seule créature peut attaquer ce joueur ») refuse la liste : avant de retirer une créature, on
+  // les répartit entre les adversaires qu'elles peuvent attaquer (un défenseur de départ différent à chaque essai).
+  while (kept.length > 0) {
+    if (accepted(g, botId, { type: "declareAttackers", attackers: kept })) return kept;
+    const spread = spreadAttacks(g, botId, kept, accepted);
+    if (spread) return spread;
+    kept.pop();
+  }
   return kept;
+}
+
+type BotAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+
+/**
+ * Répartit les attaquants (hors planeswalkers et batailles) entre les adversaires qu'ils ont le droit d'attaquer, sans taxe d'attaque,
+ * en préférant ceux qui ne les ont pas provoqués (508.1d) ; renvoie la première répartition acceptée par le moteur, sinon null.
+ */
+function spreadAttacks(g: GameState, botId: PlayerId, attackers: BotAttack[], ok: (g: GameState, botId: PlayerId, a: GameAction) => boolean): BotAttack[] | null {
+  const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+  const options = attackers.map((a) => {
+    if (a.permanent) return [a.defender];
+    const card = g.cards[a.cardId]!;
+    const goaders = goadersOf(g, card);
+    const allowed = foes.filter((f) => !cantAttackPlayer(g, card, f) && attackTaxPerCreature(g, f) === 0);
+    const preferred = allowed.filter((f) => !goaders.includes(f));
+    // Les défenseurs préférés d'abord, puis les autres (un défenseur limité à une créature peut obliger à viser le provocateur).
+    return allowed.length > 0 ? [...preferred, ...allowed.filter((f) => !preferred.includes(f))] : [a.defender];
+  });
+  const width = Math.max(1, ...options.map((o) => o.length));
+  for (let shift = 0; shift < width; shift++) {
+    const tried = attackers.map((a, i) => ({ ...a, defender: options[i]![(i + shift) % options[i]!.length]! }));
+    if (ok(g, botId, { type: "declareAttackers", attackers: tried })) return tried;
+  }
+  return null;
 }
 
 function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {

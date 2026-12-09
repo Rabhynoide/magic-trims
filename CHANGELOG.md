@@ -6,6 +6,8 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Bot : plus de blocage avec des créatures provoquées sous une limite d'attaque (#454, #457, reste de #456)** : quand « une seule créature peut attaquer ce joueur » (Judoon Enforcers) limite un adversaire, le bot répartit ses créatures provoquées entre les adversaires au lieu de n'en déclarer aucune ; et le moteur applique 508.1d au maximum (une créature provoquée ne peut éviter son provocateur que si la limite le permet : la meilleure répartition est acceptée, la pire refusée). Le message « doit d'abord choisir une carte / décider » nomme désormais le joueur qui choisit vraiment (Davros, choix scélérat d'un autre joueur), ce qui retire du rapport 181 fausses alertes de refus. Parties sans vainqueur (#456) : cause analysée, non corrigée (voir l'issue). Version du moteur 7. (PR 474)
+
 - **Consignes allégées pour les Claude (outillage, aucun changement en jeu)** : `docs/regles.md` (154 Ko) devient un index court avec un fichier par section dans `docs/regles/` ; `etat-chantiers.md` passe de 93 à 31 Ko (reprises et chantiers anciens dans `docs/connaissances/archives/`) ; anciennes versions du journal dans `docs/archives/` ; faits périmés de `CLAUDE.md` corrigés. (Closes #464)
 
 - **Vérifications plus rapides (outil de développement, aucun changement en jeu)** : le typecheck passe de 4 min 24 à 43 s (références de projet TypeScript : le moteur n'est vérifié qu'une fois) et les tests du moteur de 83 s à 36 s (modules partagés entre fichiers de test). Même nombre de tests, tous verts. (Refs #463)
