@@ -461,7 +461,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       const value = Math.max(0, had + count);
       if (value === 0) delete self.counters[effect.kind];
       else self.counters[effect.kind] = value;
-      const n = Math.abs(count);
+      // On ne retire que les marqueurs présents : rien à dire s'il n'y en avait plus (Arixmethes sans marqueur sommeil).
+      const n = Math.min(Math.abs(count), had);
+      if (n === 0) break;
       log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       // Disparition (702.63a) : « When the last time counter is removed from ~ ».
       if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
