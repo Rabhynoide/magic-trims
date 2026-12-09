@@ -67,7 +67,7 @@ const CHOICE_PENDING = /^(Choisis |Cible invalide|Valeur de X|Il faut (sacrifier
 function playableByCopy(view: GameView): string[] {
   const ids = new Set<string>();
   const me = view.players[view.viewerId];
-  if (!me || me.hasConceded || view.outcome.winners || !view.settings.enforceRules) return [];
+  if (!me || me.hasConceded || view.outcome.winners) return [];
   const state = stateFromView(view);
   const acceptable = (action: GameAction) => {
     const r = applyAction(state, { actorId: view.viewerId, action });

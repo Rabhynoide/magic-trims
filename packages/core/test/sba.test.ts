@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "../src/actions.js";
 import { evaluateOutcome, turnDriverId } from "../src/modes.js";
-import { applyAction } from "../src/reducer.js";
+import { applyAction, giveControl } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
@@ -32,7 +32,8 @@ describe("Actions d'état", () => {
     [g, mine] = put(g, "p1", bear());
     let stolen: string;
     [g, stolen] = put(g, "p2", bear("Thief"));
-    g = act(g, "p2", { type: "changeControl", cardId: stolen, controllerId: "p1" });
+    g = structuredClone(g);
+    giveControl(g, g.cards[stolen]!, "p1");
     g = act(g, "p2", { type: "adjustLife", playerId: "p1", delta: -40 });
     expect(g.players.p1!.hasConceded).toBe(true);
     expect(g.players.p1!.lostReason).toBe("points de vie");
@@ -133,15 +134,4 @@ describe("Actions d'état", () => {
     expect(g.commanderChoices).toBeUndefined();
   });
 
-  it("sans « faire respecter les règles », seules les blessures mortelles s'appliquent", () => {
-    let g = newTestGame(2);
-    g.settings.enforceRules = false;
-    g = act(g, "p1", { type: "adjustLife", playerId: "p2", delta: -40 });
-    expect(g.players.p2!.hasConceded).toBe(false);
-    const legend = fakeCard("Hero", { typeLine: "Legendary Creature — Human", power: "1", toughness: "1" });
-    let first: string;
-    [g, first] = put(g, "p1", legend, 0);
-    [g] = put(g, "p1", legend, 0);
-    expect(g.cards[first]!.zone).toBe("battlefield");
-  });
 });

@@ -34,10 +34,8 @@ import {
   TURN_PHASES,
   CREATURE_TYPES,
   counterLabel,
-  PLAYER_COUNTER_KINDS,
   starEnemies,
   turnDriverId,
-  type CardData,
   type CardView,
   type GameAction,
   type GameView,
@@ -455,29 +453,9 @@ function useDrop(target: ZoneTarget, view: GameView) {
         const sameZone =
           card.zone === target.zone && (target.zone !== "battlefield" || card.controllerId === target.playerId);
         if (sameZone) return;
-        if (view.settings.autoOnly) {
-          // Seul jouer une carte (main, commandement) reste possible : glisser ailleurs est un déplacement manuel.
-          const dropOnPlay = target.zone === "stack" || (target.zone === "battlefield" && target.playerId === view.viewerId);
-          if ((card.zone === "hand" || card.zone === "command") && card.ownerId === view.viewerId && dropOnPlay) return playCard(e, view, card);
-          return;
-        }
-        if (target.zone === "battlefield" && card.zone === "battlefield") {
-          void act({ type: "changeControl", cardId, controllerId: target.playerId });
-          return;
-        }
-        // Avec les règles : glisser une carte de sa main sur son champ de bataille ou la pile, c'est la jouer.
-        const playing =
-          view.settings.enforceRules !== false &&
-          (card.zone === "hand" || card.zone === "command") &&
-          card.ownerId === view.viewerId &&
-          (target.zone === "stack" || (target.zone === "battlefield" && target.playerId === view.viewerId));
-        if (playing) return playCard(e, view, card);
-        void act({
-          type: "moveCard",
-          cardId,
-          to: target.zone,
-          ...(target.zone === "battlefield" ? { controllerId: target.playerId } : {}),
-        });
+        // Seul jouer une carte (main, commandement) reste possible : glisser ailleurs ne fait rien.
+        const dropOnPlay = target.zone === "stack" || (target.zone === "battlefield" && target.playerId === view.viewerId);
+        if ((card.zone === "hand" || card.zone === "command") && card.ownerId === view.viewerId && dropOnPlay) return playCard(e, view, card);
       },
     },
   };
@@ -504,8 +482,6 @@ function tapOrProduce(e: React.MouseEvent, view: GameView, card: CardView) {
   const options = card.tapped || card.controllerId !== view.viewerId ? [] : cardManaOptions(view, card);
   if (options.length === 1) return void act({ type: "tapForMana", cardId: id });
   if (options.length > 1) return ui.openMenu(e.clientX, e.clientY, manaItems(view, card));
-  if (view.settings.autoOnly) return;
-  void act({ type: "setTapped", cardIds: [id], tapped: !card.tapped });
 }
 
 /** Double-clic dans la main (ou sur son commandant) : jouer le terrain ou lancer le sort. */
@@ -1821,7 +1797,6 @@ export function Table() {
   const view = s.view!;
   const me = view.viewerId;
   const [zoneViewer, setZoneViewer] = useState<ZoneTarget | null>(null);
-  const [tokens, setTokens] = useState(false);
 
   // Les adversaires, dans l'ordre du tour à partir du joueur suivant.
   const myIndex = view.turnOrder.indexOf(me);
@@ -1880,7 +1855,7 @@ export function Table() {
         <CombatPanel view={view} isActive={isActive} combat={combatUi} />
         <DamageSplitPanel view={view} />
         <PhaseBar view={view} isActive={drivesTurn} />
-        <Toolbar view={view} isActive={drivesTurn} onTokens={() => setTokens(true)} />
+        <Toolbar view={view} isActive={drivesTurn} />
       </div>
 
       <aside className="sidebar">
@@ -1900,7 +1875,6 @@ export function Table() {
         </div>
       )}
       {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
-      {tokens && <TokenPicker onClose={() => setTokens(false)} />}
       <TurnClock view={view} />
       <CardZoom view={view} />
       <Overlays />
@@ -1948,7 +1922,6 @@ function PlayerArea(props: {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
-  const manual = !view.settings.autoOnly;
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
@@ -2014,24 +1987,10 @@ function PlayerArea(props: {
         )}
         <PlayerTags view={view} playerId={playerId} />
         {eliminated && <span className="badge badge-warn">éliminé ({eliminated})</span>}
-        {view.monarch === playerId && !manual ? (
+        {view.monarch === playerId && (
           <span className="badge badge-ok" title="Monarque : pioche une carte au début de son étape de fin.">
             ♛ monarque
           </span>
-        ) : view.monarch === playerId ? (
-          <button
-            className="badge badge-ok"
-            title="Monarque : pioche une carte au début de son étape de fin. Une créature qui lui inflige des blessures de combat donne le titre à son contrôleur. (Cliquer : plus de monarque)"
-            onClick={() => void act({ type: "setMonarch", playerId: null })}
-          >
-            ♛ monarque
-          </button>
-        ) : (
-          isMe && manual && (
-            <button className="link small" title="Devenir le monarque (effet que le moteur ne gère pas)" onClick={() => void act({ type: "setMonarch", playerId })}>
-              ♛
-            </button>
-          )
         )}
         {view.initiative === playerId && (
           <span className="badge badge-ok" title="Initiative : s'aventure dans Undercity au début de son entretien ; un joueur dont les créatures le blessent au combat la prend.">
@@ -2069,13 +2028,11 @@ function PlayerArea(props: {
           label="PV"
           value={p.life}
           className="life"
-          onChange={manual ? (delta) => void act({ type: "adjustLife", playerId, delta }) : undefined}
-        />
+                  />
         <Stepper
           label="Poison"
           value={p.poison}
-          onChange={manual ? (delta) => void act({ type: "adjustPoison", playerId, delta }) : undefined}
-        />
+                  />
         {!isMe && (
           <span className="hand-count" title={`${p.zones.hand.length} carte(s) en main`}>
             <span className="hand-count-icon" aria-hidden="true" />
@@ -2089,7 +2046,6 @@ function PlayerArea(props: {
             key={kind}
             label={counterLabel(kind)}
             value={n}
-            onChange={manual ? (delta) => void act({ type: "adjustPlayerCounter", playerId, kind, delta }) : undefined}
           />
         ))}
         {p.assistOffer && p.assistOffer.turn === view.turn.number && (
@@ -2097,7 +2053,7 @@ function PlayerArea(props: {
             aide de {view.players[p.assistOffer.from]?.name} : {"{"}{p.assistOffer.amount}{"}"}
           </span>
         )}
-        {!isMe && view.settings.enforceRules && (
+        {!isMe && (
           <button
             className="link small"
             title="Aide (assist) : proposer de payer une part du coût générique de son prochain sort avec l'aide, depuis ta réserve de mana."
@@ -2107,17 +2063,6 @@ function PlayerArea(props: {
             }}
           >
             aider
-          </button>
-        )}
-        {isMe && manual && (
-          <button
-            className="link small"
-            onClick={async () => {
-              const kind = await ui.askChoice("Marqueur de joueur", PLAYER_COUNTER_KINDS.map((k) => ({ value: k, label: counterLabel(k) })), "energy");
-              if (kind) void act({ type: "adjustPlayerCounter", playerId, kind, delta: 1 });
-            }}
-          >
-            + marqueur
           </button>
         )}
       </header>
@@ -2239,26 +2184,19 @@ function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
   if (!pool) return null;
   const reserved = view.players[playerId]!.restrictedMana ?? [];
   const isMe = playerId === view.viewerId;
-  const manual = !view.settings.autoOnly;
   const shown = MANA_TYPES.filter((m) => isMe || pool[m] > 0);
   if (shown.length === 0) return null;
   return (
-    <span className="mana-pool" title={isMe && manual ? "Réserve de mana : clic pour ajouter, clic droit pour dépenser" : "Réserve de mana"}>
+    <span className="mana-pool" title="Réserve de mana">
       {shown.map((m) => (
-        <button
+        <span
           key={m}
           className={`mana ${pool[m] > 0 ? "has" : ""}`}
-          disabled={!isMe || !manual}
           aria-label={`Mana ${MANA_LABELS[m]} : ${pool[m]}`}
-          onClick={(e) => void act({ type: "adjustMana", mana: m, delta: e.shiftKey ? 5 : 1 })}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            if (pool[m] > 0) void act({ type: "adjustMana", mana: m, delta: -1 });
-          }}
         >
           <img src={manaSymbolUrl(m)} alt={m} />
           {pool[m] > 0 && <span className="mana-count">{pool[m]}</span>}
-        </button>
+        </span>
       ))}
       {isMe && view.players[playerId]!.lifeForMana === view.turn.number && (
         // Channel : payer 1 PV pour ajouter {C}, à tout moment où une capacité de mana peut être activée (jusqu'à la fin du tour).
@@ -2701,7 +2639,7 @@ function StopsMenu(props: { view: GameView }) {
   );
 }
 
-function Toolbar(props: { view: GameView; isActive: boolean; onTokens: () => void }) {
+function Toolbar(props: { view: GameView; isActive: boolean }) {
   const { view } = props;
   const me = view.players[view.viewerId]!;
   // Mains de départ en cours : le tour 1 n'a pas commencé.
@@ -2746,24 +2684,7 @@ function Toolbar(props: { view: GameView; isActive: boolean; onTokens: () => voi
       >
         Finir le tour
       </button>
-      {view.settings.enforceRules && <StopsMenu view={view} />}
-      {!view.settings.autoOnly && (
-        <>
-          <button onClick={() => void act({ type: "untapAll" })}>Tout dégager</button>
-          <button onClick={() => void act({ type: "draw", count: 1 })}>Piocher</button>
-        </>
-      )}
-      {/* Après les mains de départ, le mulligan ne reste que sans règles imposées (contournement). */}
-      {!choosing && !view.settings.enforceRules && !view.settings.autoOnly && (
-        <button
-          onClick={() => {
-            if (confirm("Prendre un mulligan ? Ta main repart dans la bibliothèque.")) void act({ type: "mulligan" });
-          }}
-        >
-          Mulligan{me.mulligans > 0 ? ` (${me.mulligans})` : ""}
-        </button>
-      )}
-      {!view.settings.autoOnly && <button onClick={props.onTokens}>Jeton…</button>}
+      <StopsMenu view={view} />
       <button onClick={() => void act({ type: "rollDie", sides: 6 })}>Dé 6</button>
       <button onClick={() => void act({ type: "rollDie", sides: 20 })}>Dé 20</button>
       {view.settings.planechase && (
@@ -2992,71 +2913,6 @@ function ZoneViewer(props: { view: GameView; target: ZoneTarget; onClose: () => 
       <div className="zone-grid">
         {shown.map((c, i) => (
           <Card key={c.instanceId ?? i} view={view} card={c} size="medium" onMenu={(e) => openCardMenu(e, view, c)} />
-        ))}
-      </div>
-    </Modal>
-  );
-}
-
-function TokenPicker(props: { onClose: () => void }) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CardData[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [count, setCount] = useState(1);
-  const search = async () => {
-    if (!window.magic) return session.toast("La recherche de jetons n'est possible que dans l'appli Windows.");
-    setBusy(true);
-    try {
-      setResults(await window.magic.searchCards(`t:token ${query}`));
-    } catch (err) {
-      session.toast(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal title="Créer un jeton" onClose={props.onClose} wide>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
-        }}
-      >
-        <input
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ex. soldier, treasure, zombie"
-        />
-        <label className="inline">
-          Nombre
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={count}
-            onChange={(e) => setCount(Math.max(1, Number(e.target.value) || 1))}
-          />
-        </label>
-        <button className="primary" type="submit" disabled={busy}>
-          {busy ? "Recherche…" : "Chercher"}
-        </button>
-      </form>
-      {results && results.length === 0 && <p className="hint">Aucun jeton trouvé.</p>}
-      <div className="zone-grid">
-        {results?.slice(0, 60).map((t) => (
-          <button
-            key={t.id}
-            className="token-choice"
-            onClick={() => {
-              void act({ type: "createToken", card: t, count });
-              props.onClose();
-            }}
-            title={`${t.name} — ${t.typeLine}`}
-          >
-            {t.image ? <img src={t.image.small} alt={t.name} /> : <span>{t.name}</span>}
-          </button>
         ))}
       </div>
     </Modal>
