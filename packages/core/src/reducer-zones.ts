@@ -182,6 +182,15 @@ export function moveCardTo(
 ): CardInstance {
   const card = getCardToEdit(g, cardId);
   const from = card.zone;
+  // 400.4a : une carte d'éphémère ou de rituel qui arriverait sur le champ de bataille depuis une autre zone que la pile reste où elle est.
+  if (to === "battlefield" && from !== "stack" && from !== "battlefield" && !card.isToken && !card.faceDown && !card.originalCardId && !card.ability) {
+    const data = g.cardData[card.cardId];
+    const lines = data ? (data.faces?.length ? data.faces.map((f) => f.typeLine) : [data.typeLine]) : [];
+    if (lines.length > 0 && lines.every((t) => /\b(?:Instant|Sorcery)\b/.test(t ?? "") && !/\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(t ?? ""))) {
+      log(g, null, `${cardName(g, card)} n'est pas une carte de permanent : elle reste dans sa zone (400.4a).`);
+      return card;
+    }
+  }
   // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
   if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
   // Don't Blink : « Until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle
