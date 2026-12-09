@@ -13,6 +13,21 @@ import type { EffectContext } from "./context.js";
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject } = c;
   switch (effect.type) {
+    case "removeCountersAmong": {
+      // Overseer of Vault 76 : les marqueurs peuvent venir de plusieurs permanents ; le joueur choisit chacun (rien sans assez de marqueurs).
+      const holders = () => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => (c.counters[effect.kind] ?? 0) > 0);
+      const total = holders().reduce((n, c) => n + (c.counters[effect.kind] ?? 0), 0);
+      if (total < effect.count) break;
+      if (effect.optional && askReplacementChoice(caster.id, `${sourceName} : retirer ${effect.count} marqueurs ${effect.kind} parmi tes permanents ?`, [{ id: "yes", label: "Retirer" }, { id: "no", label: "Ne pas retirer" }], "yes") !== "yes") break;
+      for (let i = 0; i < effect.count; i++) {
+        const options = holders().map((c) => ({ id: c.instanceId, label: `${cardName(g, c)} (${c.counters[effect.kind]})` }));
+        const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(caster.id, `${sourceName} : marqueur ${effect.kind} à retirer (${i + 1}/${effect.count})`, options, options[0]!.id);
+        removeCounters(g, g.cards[pick]!, effect.kind, 1);
+      }
+      log(g, null, `${caster.name} retire ${effect.count} marqueurs ${effect.kind} de ses permanents (${sourceName}).`);
+      state.paid = true;
+      break;
+    }
     case "eachPutCounter": {
       const index = effects.indexOf(effect);
       const eventPlayer = ability?.eventPlayerId ? g.players[ability.eventPlayerId] : undefined;

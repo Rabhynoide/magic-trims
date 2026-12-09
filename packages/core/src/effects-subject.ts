@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|its controller|they)";
+const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -67,6 +67,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
     // MacCready, Lamplight Mayor : « Whenever a creature … attacks you, its controller … » : le contrôleur d'une créature attaquante est le joueur attaquant (506.2).
     case "attacking player":
       return "attacking";
+    // Yes Man, Personal Securitron : « When ~ leaves the battlefield, its owner creates … » : le propriétaire de la source (sans cible précédente).
+    case "its owner":
+      return lastTarget() >= 0 ? null : "owner";
     case "its controller":
       return lastTarget() >= 0 ? { controllerOf: lastTarget() } : null;
     default:
@@ -142,6 +145,12 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(.+? tokens?) for each (.+)$`, "i").exec(rest)) && PER_PLAYER.test(m[4]!) && !/ (?:with|that|equal)\b/i.test(m[3]!) && parseToken(m[3]!) && typeof amount(m[1]!) === "number") {
     const c = perPlayerCount(m[4]!);
     if (c && typeof c === "object") return [{ type: "token", count: { ...c, times: amount(m[1]!) as number }, token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
+  }
+  // Legate Lanius (Décimer) : « sacrifices a tenth of the creatures they control of their choice, rounded up » (nombre propre à chaque joueur).
+  if ((m = /^sacrifices? (?:a|one) (half|third|quarter|tenth) of the (.+?) they control(?: of their choice)?, rounded up$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""));
+    const fraction = { half: 2, third: 3, quarter: 4, tenth: 10 }[m[1]!.toLowerCase() as "half"]!;
+    if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction, filter: { ...filter, controller: "you" } }];
   }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
   if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {

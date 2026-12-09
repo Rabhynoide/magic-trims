@@ -68,6 +68,8 @@ export interface TargetSpec {
   exactX?: boolean;
   /** Avec `anyNumber` : au plus autant de cibles que le nombre de l'événement, fixé en mettant la capacité réflexe sur la pile (Nyssa of Traken : « tap up to that many target creatures »). */
   maxEvent?: boolean;
+  /** Avec `anyNumber` : au plus autant de cibles que de paiements du kicker de la source (Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked »), fixé en mettant la capacité sur la pile. */
+  maxKicks?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -425,7 +427,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
 export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };
@@ -494,7 +496,7 @@ export type Effect = EffectBase & {
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
   ifOpponentCast?: { colors: string[] };
   /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
-  ifTargetIs?: { target: number; subtype?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
+  ifTargetIs?: { target: number; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
   /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
@@ -584,7 +586,7 @@ type EffectBase =
   | { type: "sacrificeEventAtEndOfCombat" }
   /** Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat » (la source). */
   | { type: "sacrificeSelfAtEndOfCombat" }
-  | { type: "playerCounters"; who: Who; kind: string; count: Amount }
+  | { type: "playerCounters"; who: Who; kind: string; count: Amount; /** Survivor's Med Kit : « loses all rad counters » (tous les marqueurs de ce type sont retirés). */ loseAll?: true }
   /**
    * « you may pay {E}{E} », « you may pay eight {E} », « you may pay an amount of {E} equal to that permanent's mana value », « you may pay one or more {E} »
    * (`amount: "any"`) : payé à la résolution (choix demandé avant) ; les effets suivants marqués `ifPaid` n'ont lieu que s'il a payé (« If you do », « If you pay »).
@@ -668,7 +670,9 @@ type EffectBase =
   /** Clear the Mind, Struggle // Survive, Feldon's Cane : « target player shuffles their graveyard into their library ». */
   | { type: "shuffleGraveyard"; who: Who }
   /** Decompose, Dwell on the Past, Footbottom Feast : toutes les cartes de cimetière visées à partir de l'indice `first` (autant que voulu, `TargetSpec.anyNumber`) partent au même endroit. */
-  | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" }
+  /** Overseer of Vault 76 : « you may remove three quest counters from among permanents you control » (payé à la résolution ; `state.paid` si retirés). */
+  | { type: "removeCountersAmong"; kind: string; count: number; optional?: boolean }
+  | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" | /** Marshal's Anthem : sous le contrôle du lanceur. */ "battlefield" }
   /** Cavalier of Dawn : le contrôleur de la cible (détruite) crée un jeton. */
   | { type: "tokenForController"; target: number; token: TokenSpec }
   /** Cavalier of Thorns : révéler N cartes, un terrain sur le champ de bataille, le reste au cimetière. */
@@ -1128,7 +1132,7 @@ type EffectBase =
    * Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné (`who` : « each player », « that player »)
    * sacrifie `count` permanents du filtre, choisis par lui-même.
    */
-  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.

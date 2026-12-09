@@ -1825,7 +1825,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
-    const effects = abilityEffects(g, card);
+    const raw = abilityEffects(g, card);
+    const effects = raw && raw.targets.some((s) => s.maxKicks) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets) } : raw;
     const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
     if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
@@ -4158,11 +4159,27 @@ function exchangePairLegal(g: GameState, effects: SpellEffects | undefined, pick
   return true;
 }
 
+/** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
+function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[]): TargetSpec[] {
+  if (!specs.some((s) => s.maxKicks)) return specs;
+  const src = g.cards[sourceId];
+  const kicks = src?.kickCount ?? (src?.kicked ? 1 : 0);
+  return kicks > 0 ? specs.map((s) => (s.maxKicks ? { ...s, max: kicks } : s)) : specs.filter((s) => !s.maxKicks);
+}
+
 export function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[], effects?: SpellEffects): boolean {
   const ability = instance.ability!;
   if (specs.length === 0) {
     instance.targets = [];
     return true;
+  }
+  // Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked » (X fixé maintenant ; 0 : aucune cible).
+  if (specs.some((s) => s.maxKicks)) {
+    specs = kickedTargetSpecs(g, ability.sourceId, specs);
+    if (specs.length === 0) {
+      instance.targets = [];
+      return true;
+    }
   }
   specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
@@ -4838,6 +4855,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifTargetIs) {
       const back = card(effect.ifTargetIs.target);
       if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
+      if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) continue;
       if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
       if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) continue;
     }
@@ -5136,6 +5154,7 @@ function villainFacingPlayers(g: GameState, card: CardInstance, facing: VillainF
     players = live(d ? g.players[d] : undefined);
   } else if (facing === "gift") players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
+  else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
   else if ("controllerOf" in facing) players = live(targetCard(facing.controllerOf) ? g.players[targetCard(facing.controllerOf)!.controllerId] : undefined);
   else players = [];
@@ -6524,11 +6543,12 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
         const key = sacrificeKey(index, seat);
         if (card.choices?.[key]) continue;
         const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
-        if (options.length <= effect.count) {
+        const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.count;
+        if (options.length <= count) {
           card.choices = { ...(card.choices ?? {}), [key]: options };
           continue;
         }
-        card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
+        card.cardChoice = { index: key, options, min: count, max: count, label: `Choisis ${plural(count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
         log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
         return true;
       }

@@ -2024,7 +2024,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const options = m[1]!.split(/,? or |, /i).map((o) => counterKey(o.trim().replace(/^an?\s+/i, "").replace(/\s+counters?$/i, "")));
     if (options.length >= 2 && options.every((o) => /^(\+\d+\/\+\d+|-\d+\/-\d+|[a-z]+(?: strike)?)$/.test(o))) return { kind: "chooseType", what: "option", options, counterOption: true };
   }
-  if ((m = /^As ~ enters, choose ([A-Z][a-z]+) or ([A-Z][a-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
+  // Battle of Hoover Dam : « choose NCR or Legion » (un nom en capitales).
+  if ((m = /^As ~ enters, choose ([A-Z][A-Za-z]+) or ([A-Z][A-Za-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
   if ((m = /^as (?:~|it) enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) };
@@ -2670,6 +2671,11 @@ const pluralize = (np: string): string => /^(.+?)( with (?:power|toughness) \d+ 
 export function parseStaticCondition(text: string): StaticCondition | null {
   const t = text.trim().replace(/\.$/, "").replace(/\s+/g, " ");
   let m: RegExpExecArray | null;
+  // White Glove Gourmand : « another Human died under your control this turn » (la source, sur le champ de bataille, n'est pas morte ce tour : tout Human mort compte).
+  if ((m = /^(?:another|an?) ([A-Z][a-z]+|creature) died under (your|an opponent's) control this turn$/.exec(t))) {
+    const sub = m[1] === "creature" ? undefined : m[1]!;
+    return { kind: "count", count: { kind: "diedThisTurn", whose: m[2] === "your" ? "you" : "opponents", ...(sub ? { subtype: sub } : {}) }, min: 1 };
+  }
   // ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ».
   if ((m = /^the number of (.+?) is greater than the number of (.+)$/i.exec(t))) {
     const a = parseCount(m[1]!);

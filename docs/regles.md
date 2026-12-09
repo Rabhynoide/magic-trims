@@ -32,6 +32,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck From Cute to Brute (Esika, God of the Tree, PR 400) | `docs/regles/deck-from-cute-to-brute.md` | 10 |
 | Deck Delina, Wild Mage (cartes simples, PR 409) | `docs/regles/deck-delina-wild-mage.md` | 10 |
 | Deck Blast from the Past (Sarah Jane Smith et The Fourth Doctor, PR 429) | `docs/regles/deck-blast-from-the-past.md` | 11 |
+| Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461 et suivantes) | `docs/regles/deck-hail-caesar.md` | 7 |
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 

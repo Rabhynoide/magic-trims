@@ -274,9 +274,10 @@ export function expandKeywordReminders(text: string): string {
 
 /**
  * Mot de capacité (« Venom Blast — », « Cosmic Awareness — », « Landfall — ») : un simple mot d'ambiance, sans effet de jeu.
- * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique ou effet), jamais « Revolt — » ni « Choose one — ».
+ * Retire le préfixe quand ce qui suit est une capacité (déclencheur, statique, effet ou capacité activée : « Blind Betrayal — Sacrifice … : »),
+ * jamais « Revolt — » ni « Choose one — », ni un mot-clé suivi d'un coût (Exhaust, Power-up, Boast, Forecast, Max speed).
  */
 export function stripAbilityWord(line: string): string {
-  const m = /^\s*(?!Revolt\b)(?![IVX]+ — )(?:[A-Z][A-Za-z0-9'.!-]*|~)(?: [A-Za-z'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ )/.exec(line);
+  const m = /^\s*(?!Revolt\b)(?![IVX]+ — )(?!(?:Exhaust|Power-up|Boast|Forecast|Max [Ss]peed) — (?:\{|Sacrifice|Exile|Discard|Pay|Tap|Remove))(?:[A-Z][A-Za-z0-9'.!-]*|~)(?: [A-Za-z'.!-]+)*(?: \d+)? — (?=(?:When|Whenever|At|If|As long as|Artifacts?|Creatures?|Other|Each|You may|Whenever)\b|~ |(?:\{[^}]+\}|Sacrifice|Exile|Discard|Pay|Tap|Remove)[^.:"—]{0,80}: )/.exec(line);
   return m ? line.slice(m[0].length) : line;
 }

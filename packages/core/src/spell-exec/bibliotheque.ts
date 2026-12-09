@@ -81,6 +81,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           // « the exiled cards » (Gravegouger), « cards exiled with this » : la carte reste liée à la source.
           if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
           log(g, null, `${caster.name} exile ${name} du cimetière de ${owner.name} (${sourceName}).`);
+        } else if (effect.to === "battlefield") {
+          moveCardTo(g, t.instanceId, "battlefield", "top", { controllerId: caster.id });
+          log(g, null, `${name} revient du cimetière sur le champ de bataille sous le contrôle de ${caster.name}.`);
         } else if (effect.to === "hand") {
           moveCardTo(g, t.instanceId, "hand", "top");
           log(g, null, `${name} retourne dans la main de ${owner.name}.`);
@@ -159,6 +162,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "playerCounters": {
+      if (effect.loseAll) {
+        for (const p of whoOf(effect.who)) {
+          const had = p.counters[effect.kind] ?? 0;
+          if (had <= 0) continue;
+          p.counters[effect.kind] = 0;
+          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+        }
+        break;
+      }
       const n = amountOf(effect.count);
       if (n <= 0) break;
       for (const p of whoOf(effect.who)) {

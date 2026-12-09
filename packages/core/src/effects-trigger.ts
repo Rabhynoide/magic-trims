@@ -450,6 +450,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
     return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
   }
+  // Survivor's Med Kit : « Target player loses all rad counters » (122.8 : retirer les marqueurs d'un joueur).
+  if ((m = /^(you|each opponent|each player|target player|target opponent) loses? all (rad|poison|energy) counters$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "playerCounters", who, kind: m[2]!.toLowerCase(), count: 0, loseAll: true }];
+  }
   // « Mill three cards. » : c'est vous qui meulez.
   if ((m = new RegExp(`^mill ${NUM} cards?$`, "i").exec(s))) return [{ type: "mill", who: "you", count: amount(m[1]!) }];
   if (/^mill twice X cards$/i.test(s)) return [{ type: "mill", who: "you", count: { q: { xPaid: true }, times: 2 } }];
