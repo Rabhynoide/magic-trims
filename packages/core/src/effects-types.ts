@@ -14,6 +14,8 @@ export interface TargetSpec {
   label: string;
   /** Une carte sur le champ de bataille correspondant au filtre peut être choisie. */
   permanent?: PermanentFilter;
+  /** La source de la capacité peut elle-même être choisie (coût « engager N permanents » sans {T} : 302.6). */
+  allowSource?: boolean;
   /** Un sort sur la pile correspondant au filtre peut être choisi. */
   spell?: SpellFilter;
   /** Un joueur peut être choisi. */

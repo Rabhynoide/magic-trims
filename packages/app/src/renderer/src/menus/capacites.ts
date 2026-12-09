@@ -90,7 +90,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let tap: string[] | undefined;
       if (ability.cost.tapOthers) {
         const { count, filter } = ability.cost.tapOthers;
-        const specs = Array.from({ length: count }, (_, i) => ({ label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à engager (${i + 1}/${count})`, permanent: filter, choice: true }));
+        const specs = Array.from({ length: count }, (_, i) => ({ label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à engager (${i + 1}/${count})`, permanent: filter, choice: true, allowSource: !ability.cost.tap }));
         const chosen = await ui.chooseTargets(name, id, specs);
         if (!chosen) return;
         tap = chosen.map((t) => t.id);

@@ -265,6 +265,22 @@ describe("Elven Empire : coûts « engager N créatures » et défausse d'un Elf
     expect(refuse(g, "p1", { type: "activateAbility", cardId: shepherd, index, targets: target, tap: [...crew, shepherd] })).toBeTruthy();
   });
 
+  it("Druidesse de l'héritage : elle peut s'engager elle-même, même avec le mal d'invocation (302.6, pas de {T})", () => {
+    let g = toMain(newTestGame(2));
+    let druid: string;
+    [g, druid] = put(g, "p1", fakeCard("Heritage Druid", { typeLine: "Creature — Elf Druid Shaman", oracleText: "Tap three untapped Elves you control: Add {G}{G}{G}.", manaCost: "{G}", manaValue: 1, colors: ["G"], power: "1", toughness: "1" }), 0);
+    g.cards[druid]!.summoningSick = true;
+    const others: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      let id: string;
+      [g, id] = put(g, "p1", elf(`Elfe ${i}`), 0);
+      others.push(id);
+    }
+    const index = abilityIndex(g, druid, /Add/);
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: druid, index, tap: [...others, druid] }));
+    for (const id of [...others, druid]) expect(g.cards[id]!.tapped).toBe(true);
+  });
+
   it("Voice of the Woods : cinq Elfes engagés créent un Élémentaire 7/7 train", () => {
     let g = toMain(newTestGame(2));
     let voice: string;
