@@ -1,0 +1,539 @@
+import { ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
+import { numberOf, parseStaticCondition } from "./statics-conditions.js";
+import { typeLineHasCreatureType } from "./statics-couts.js";
+
+export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+
+export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
+
+/** Pluriels irréguliers des types de créature. */
+export const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus" };
+
+
+export function capitalize(w: string): string {
+  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+}
+
+
+/** « Zombies » → « Zombie », « Elves » → « Elf », « Sphinxes » → « Sphinx ». */
+export function singularSubtype(word: string): string {
+  const low = word.toLowerCase();
+  if (IRREGULAR_PLURALS[low]) return IRREGULAR_PLURALS[low]!;
+  if (/(x|ch|sh)es$/.test(low)) return capitalize(low.slice(0, -2));
+  if (/s$/.test(low) && !/ss$/.test(low)) return capitalize(low.slice(0, -1));
+  return capitalize(low);
+}
+
+
+/** Un mot qui ne peut pas être un type de créature : on renonce plutôt que de deviner. */
+export const NOT_SUBTYPES = /^(attacking|blocking|tapped|untapped|enchanted|equipped|modified|multicolored|colorless|monocolored|face-down|cards?|spells?|players?|opponents?|that|with|without|each|all|another|target)$/i;
+
+
+/**
+ * « other legendary creatures », « Horses », « nonland permanents », « creature token » :
+ * le groupe nominal devant « you control ». `whose` est fixé par l'appelant.
+ */
+export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): PermFilter | null {
+  // Goblin Mutant : « untapped creature with power 3 or greater ».
+  const stat = / with (power|toughness) (\d+) or (greater|less)$/i.exec(text.trim());
+  if (stat) {
+    const base = parsePermanentGroup(text.trim().slice(0, stat.index), whose);
+    return base && !base.stat ? { ...base, stat: { stat: stat[1]!.toLowerCase() as "power" | "toughness", cmp: stat[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(stat[2]!, 10) } } : null;
+  }
+  let words = text.trim().split(/\s+/);
+  const filter: PermFilter = { types: [], whose };
+  if (words[0] && /^(other|another)$/i.test(words[0])) {
+    filter.others = true;
+    words = words.slice(1);
+  }
+  if (words.length === 0) return null;
+  const noun = words[words.length - 1]!;
+  const low = noun.toLowerCase();
+  const nounType = low.replace(/s$/, "");
+  if (PERMANENT_TYPES.includes(nounType)) filter.types.push(nounType);
+  else if (low === "permanents" || low === "permanent") {
+    /* tout permanent */
+  } else if (low === "tokens" || low === "token") filter.token = true;
+  else if (/^[A-Z]/.test(noun) && !NOT_SUBTYPES.test(noun)) filter.subtype = singularSubtype(noun);
+  else return null;
+  for (const w of words.slice(0, -1)) {
+    const lw = w.toLowerCase();
+    if (lw === "legendary") filter.legendary = true;
+    else if (lw === "nonlegendary") filter.nonlegendary = true;
+    else if (lw === "nontoken") filter.nontoken = true;
+    else if (lw === "nonbasic") filter.nonbasic = true;
+    else if (lw === "basic") filter.basic = true;
+    else if (/^non-[a-z]/i.test(w) && !filter.notSubtype) filter.notSubtype = capitalize(w.slice(4));
+    else if (lw === "token") filter.token = true;
+    else if (lw === "commander") filter.commander = true;
+    else if (lw === "modified") filter.modified = true;
+    else if (lw === "multicolored") filter.multicolored = true;
+    else if (lw === "colorless") filter.colorless = true;
+    else if (lw === "historic") filter.historic = true;
+    else if (lw === "face-down") filter.faceDown = true;
+    else if (lw === "face-up") filter.faceDown = false;
+    else if (lw === "attacking") filter.attacking = true;
+    else if (lw === "tapped") filter.tapped = true;
+    else if (lw === "untapped") filter.untapped = true;
+    else if (COLOR_WORDS[lw]) (filter.colors ??= []).push(COLOR_WORDS[lw]!);
+    else if (PERMANENT_TYPES.includes(lw)) filter.types.push(lw);
+    else if (lw.startsWith("non") && PERMANENT_TYPES.includes(lw.slice(3))) (filter.notTypes ??= []).push(lw.slice(3));
+    else if (/^[A-Z]/.test(w) && !NOT_SUBTYPES.test(w) && !filter.subtype) filter.subtype = capitalize(w);
+    else return null;
+  }
+  return filter;
+}
+
+
+/** « artifact creatures », « Walls », « creatures with flying or reach », « black creatures » : le bloqueur visé, ou `null` si on ne sait pas le lire. */
+export function parseBlockerMatch(text: string): BlockerMatch | null {
+  const t = text.trim();
+  const kw = /^(?:non-?\w+ )?creatures with ([a-z]+)(?: or ([a-z]+))?$/i.exec(t);
+  if (kw) {
+    const keywords = [kw[1]!, kw[2]].filter((k): k is string => !!k).map(capitalize);
+    return keywords.every((k) => ["Flying", "Reach", "Defender", "Menace", "Haste", "Trample", "Vigilance", "Deathtouch", "Lifelink", "Shadow", "Horsemanship"].includes(k)) ? { filter: { types: ["creature"], whose: "all" }, keywords } : null;
+  }
+  const filter = parsePermanentGroup(t, "all");
+  if (!filter || !(filter.types.includes("creature") || filter.subtype)) return null;
+  return { filter };
+}
+
+
+/** « creatures you control », « Zombies your opponents control », « creatures on the battlefield », « all creatures ». */
+export function parsePermanentSubject(text: string): PermFilter | null {
+  let m: RegExpExecArray | null;
+  let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "");
+  // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
+  const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
+  if (statSuffix) {
+    const base = parsePermanentSubject(t.slice(0, statSuffix.index));
+    return base && !base.stat ? { ...base, stat: { stat: statSuffix[1]!.toLowerCase() as "power" | "toughness", cmp: statSuffix[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(statSuffix[2]!, 10) } } : null;
+  }
+  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)$/i.exec(t);
+  if (kwFilter) {
+    const base = parsePermanentSubject(t.slice(0, kwFilter.index));
+    const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
+    return base && !base.withKeyword ? { ...base, withKeyword: { keywords, ...(kwFilter[1]!.toLowerCase() === "without" ? { without: true } : {}) } } : null;
+  }
+  // « creatures you control with a +1/+1 counter on it ».
+  const anyCounter = / with (an? counter|no counters|counters) on (?:it|them)$/i.exec(t);
+  if (anyCounter) {
+    const base = parsePermanentSubject(t.slice(0, anyCounter.index));
+    return base ? { ...base, counters: /^no/i.test(anyCounter[1]!) ? "none" : "any" } : null;
+  }
+  const withCounter = / with an? (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
+  if (withCounter) {
+    const base = parsePermanentSubject(t.slice(0, withCounter.index));
+    return base ? { ...base, withCounter: withCounter[1]!.toLowerCase() } : null;
+  }
+  // Folk Hero : « Commander creatures you own ».
+  if (/^commander creatures you own$/i.test(t)) return { types: ["creature"], commander: true, owned: true, whose: "all" };
+  if ((m = /^(.+?) you control( of the chosen type)?$/i.exec(t))) {
+    const f = parsePermanentGroup(m[1]!, "you");
+    if (f && m[2]) f.chosenType = true;
+    return f;
+  }
+  if ((m = /^(.+?) (?:your opponents control|an opponent controls)$/i.exec(t))) return parsePermanentGroup(m[1]!, "opponents");
+  if ((m = /^(.+?) on the battlefield$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
+  if ((m = /^(?:all|each) (.+)$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
+  // « Nonbasic lands », « Non-Archon creatures » : un groupe sans « you control » parle de tous les permanents.
+  if (/^non-?[a-z]+ [a-z]+s$/i.test(t)) return parsePermanentGroup(t, "all");
+  return null;
+}
+
+
+/**
+ * La valeur de X : « the number of … », « the greatest power among creatures you control »,
+ * « the total power of creatures you control ».
+ */
+export function parseXValue(text: string): CountSpec | null {
+  let m: RegExpExecArray | null;
+  const t = text.trim().replace(/\.$/, "");
+  if ((m = /^the number of (.+)$/i.exec(t))) return parseCount(m[1]!);
+  if ((m = /^the (greatest|total) (power|toughness) (?:among|of) (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[3]!);
+    if (!f || f.types.join() !== "creature") return null;
+    return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
+  }
+  if ((m = /^the total mana value of (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f ? { kind: "manaValue", filter: f } : null;
+  }
+  return null;
+}
+
+
+/** Ce que l'on compte : « artifact you control », « color among permanents you control », « card in your hand ». */
+export function parseCount(text: string): CountSpec | null {
+  let m: RegExpExecArray | null;
+  const t = text.trim().replace(/\.$/, "");
+  if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
+  if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
+  if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
+  if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    const f = parsePermanentSubject(m[2]!);
+    if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
+  }
+  if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  // Born to Drive : « for each creature and/or Vehicle you control ».
+  // Butch DeLoria : « for each other Rogue and/or Snake you control ».
+  if ((m = /^((?:other )?[a-z]+|(?:other )?[A-Z][a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
+    const f = parsePermanentSubject(`${m[1]!} you control`);
+    return f ? { kind: "permanents", filter: { ...f, orSubtype: m[2]! } } : null;
+  }
+  // Multani, Yavimaya's Avatar : « for each land you control and each land card in your graveyard ».
+  const andEach = /^(.+?) and each (.+)$/i.exec(t);
+  if (andEach) {
+    const parts = [parseCount(andEach[1]!), parseCount(andEach[2]!)];
+    if (parts.every((p): p is CountSpec => !!p)) return { kind: "sum", parts };
+  }
+  // « the number of Elves you control plus the number of Elf cards in your graveyard ».
+  const plus = /^(.+?) plus (?:the number of )?(.+)$/i.exec(t);
+  if (plus) {
+    const parts = [parseCount(plus[1]!), parseCount(plus[2]!)];
+    return parts.every((p): p is CountSpec => !!p) ? { kind: "sum", parts } : null;
+  }
+  if ((m = /^([A-Z][a-z]+) cards? in (your|all) graveyards?$/.exec(t)) && !/^(Creature|Artifact|Enchantment|Land|Instant|Sorcery|Planeswalker)$/.test(m[1]!)) {
+    return { kind: "graveyard", types: [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all", subtype: m[1]! };
+  }
+  // Bedlam Reveler : « instant and sorcery cards in your graveyard » ; Ghalta-like : « noncreature, nonland cards in your graveyard ».
+  if ((m = /^(instant|sorcery|creature|artifact|enchantment|land|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|land|planeswalker) cards? in your graveyard$/i.exec(t))) {
+    return { kind: "graveyard", types: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], whose: "you", anyOf: true };
+  }
+  if ((m = /^non(creature|land|artifact|enchantment)(?:, | and )non(creature|land|artifact|enchantment) cards? in your graveyard$/i.exec(t))) {
+    return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
+  }
+  if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
+  if (/^creatures? in your party$/i.test(t)) return { kind: "party" };
+  if ((m = /^([a-z]+) counters? (you|your opponents) have$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+    return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
+  }
+  if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  if (/^\{E\} you(?:'ve| have)? paid or lost this turn$/i.test(t)) return { kind: "energySpentThisTurn" };
+  if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
+  if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(t))) {
+    const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return { kind: "devotion", colors: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => letter[c.toLowerCase()]!) };
+  }
+  if (/^differently named lands you control$/i.test(t)) return { kind: "namedLands" };
+  if (/^cards? you've drawn this turn$/i.test(t)) return { kind: "drawnThisTurn" };
+  if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
+    return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
+  }
+  if ((m = /^(the total power of )?(creatures?|[A-Z][a-z]+) that died (?:under (your|your opponents') control )?this turn$/.exec(t))) {
+    const sub = /^creatures?$/.test(m[2]!) ? undefined : m[2]!.replace(/s$/, "");
+    return { kind: "diedThisTurn", ...(m[3] ? { whose: m[3] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}), ...(m[1] ? { totalPower: true } : {}) };
+  }
+  if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
+  if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
+  if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };
+  if ((m = /^opponents? who (drew (\w+) or more cards|had (\w+) or more lands enter the battlefield under their control) this turn$/i.exec(t))) {
+    const n = numberOf((m[2] ?? m[3])!);
+    if (n !== undefined) return m[2] ? { kind: "opponents", drewAtLeast: n } : { kind: "opponents", landsAtLeast: n };
+  }
+  if (/^opponents? whose life totals? (?:is|are) less than half their starting life totals?$/i.test(t)) return { kind: "opponents", belowHalfStarting: true };
+  if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
+  if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
+    return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
+  }
+  // Descend (Basking Capybara) : « four or more permanent cards in your graveyard » (carte de permanent : artefact, créature, enchantement, terrain, planeswalker ou bataille).
+  if ((m = /^permanent cards? in (your|all) graveyards?$/i.exec(t))) {
+    return { kind: "graveyard", types: ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"], whose: m[1]!.toLowerCase() === "your" ? "you" : "all", anyOf: true };
+  }
+  if ((m = /^colors? among (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f ? { kind: "colors", filter: f } : null;
+  }
+  const f = parsePermanentSubject(t);
+  return f ? { kind: "permanents", filter: f } : null;
+}
+
+export const SPELL_TYPES = ["creature", "artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle"];
+
+
+/** « +1 », « -1 », « +X » (X vaut 1 : multiplié ensuite par le nombre compté). */
+export function ptValue(v: string): number {
+  return /x$/i.test(v) ? (v.startsWith("-") ? -1 : 1) : parseInt(v, 10) || 0;
+}
+
+
+/**
+ * Les capacités entre guillemets en fin de phrase : « has "A" », « has "A" and "B" », « gets +1/+1 and has flying and "A" ».
+ * Rend le reste (« gets +1/+1 and has flying », vide si seulement des guillemets) et les textes, ou `null`.
+ */
+export function quotedGrants(text: string): { rest: string; quotes: string[] } | null {
+  const quotes: string[] = [];
+  let rest = text.trim();
+  let q: RegExpExecArray | null;
+  while ((q = /^(.*?)(?:,? and |, | )"([^"]+)"$/i.exec(rest))) {
+    quotes.unshift(q[2]!);
+    rest = q[1]!.trim();
+  }
+  if (quotes.length === 0 || rest.includes('"')) return null;
+  rest = rest.replace(/^ha(?:s|ve)$/i, "").replace(/,?(?: and)? ha(?:s|ve)$/i, "").trim();
+  return { rest, quotes };
+}
+
+
+/**
+ * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
+ * « get +X/+X, where X is the number of legendary creatures you control ».
+ */
+export function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[] } | null {
+  let power = 0;
+  let toughness = 0;
+  let keywords: string[] = [];
+  let perCount: CountSpec | undefined;
+  let rest = text.trim();
+  // Faith's Fetters, Gelid Shackles : « …, and its activated abilities can't be activated (unless they're mana abilities) » (fin de phrase).
+  const noActivate = /,?(?: and)? its activated abilities can't be activated( unless they're mana abilities)?$/i.exec(rest);
+  if (noActivate) {
+    keywords.push(noActivate[1] ? CANT_ACTIVATE_NONMANA : CANT_ACTIVATE);
+    rest = rest.slice(0, noActivate.index).trim();
+  }
+  // Provocation (701.15) : « Enchanted creature gets +2/+2 and is goaded » : provoquée par le contrôleur de la source.
+  // The Sound of Drums : « Enchanted creature is goaded » (seul).
+  const goaded = /(?:^|,?(?: and)? )is goaded$/i.exec(rest);
+  if (goaded) {
+    keywords.push(GOADED);
+    rest = rest.slice(0, goaded.index).trim();
+  }
+  // Vow of Duty : « gets +2/+2, has vigilance, and can't attack you or planeswalkers you control » (« you » : le contrôleur de l'Aura).
+  const cantYou = /,?(?: and)? can't attack you or planeswalkers you control$/i.exec(rest);
+  if (cantYou) {
+    keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
+    rest = rest.slice(0, cantYou.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
+  }
+  // Ace's Baseball Bat : « it has first strike and must be blocked by a Dalek if able ».
+  const mustBlockedBy = /,?(?: and)? must be blocked by an? ([A-Z][\w-]*) if able$/.exec(rest);
+  if (mustBlockedBy) {
+    keywords.push(mustBeBlockedBy(mustBlockedBy[1]!));
+    rest = rest.slice(0, mustBlockedBy.index).trim();
+  }
+  // Predatory Impetus : « gets +3/+3, must be blocked if able, and is goaded ».
+  const mustBlocked = /,?(?: and)? must be blocked if able$/i.exec(rest);
+  if (mustBlocked) {
+    keywords.push(MUST_BE_BLOCKED);
+    rest = rest.slice(0, mustBlocked.index).trim();
+  }
+  // Raven Wings : « …, has flying, and is a Bird in addition to its other types » (couche 4 : un type de créature en plus).
+  let addTypes: string[] | undefined;
+  const addType = /,?(?: and)? (?:is|are) an? ([A-Z][a-z]+) in addition to its other types$/.exec(rest);
+  if (addType) {
+    addTypes = [addType[1]!];
+    rest = rest.slice(0, addType.index).replace(/^(gets? [+-][^,]*), (ha(?:s|ve) )/i, "$1 and $2");
+  }
+  // « …, where X is the number of … » : à la fin de la phrase.
+  const where = /^(.*), where X is the number of (.+)$/i.exec(rest);
+  if (where) {
+    if (!/[+-]X\//i.test(where[1]!)) return null;
+    const c = parseCount(where[2]!);
+    if (!c) return null;
+    perCount = c;
+    rest = where[1]!;
+  }
+  const pt = /^gets? ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: for each (.+?))?(?: and ((?:ha(?:s|ve)|can't|attacks) .+))?$/i.exec(rest);
+  if (pt) {
+    if (/x/i.test(pt[1]! + pt[2]!) !== !!where) return null;
+    power = ptValue(pt[1]!);
+    toughness = ptValue(pt[2]!);
+    if (pt[3]) {
+      if (perCount) return null;
+      const c = parseCount(pt[3]);
+      if (!c) return null;
+      perCount = c;
+    }
+    rest = pt[4] ?? "";
+  } else if (where) return null;
+  // Whispersilk Cloak : « Equipped creature can't be blocked and has shroud. »
+  const unblockable = /^can't be blocked(?: and (.+))?$/i.exec(rest);
+  if (unblockable) {
+    keywords.push(CANT_BE_BLOCKED);
+    rest = unblockable[1] ?? "";
+  }
+  // Pacifism, Arrest… : « Enchanted creature can't attack or block », « gets +2/+2 and can't block », « attacks each combat if able ».
+  const duty = /^(?:can't (attack|block)(?: or (attack|block))?|(attacks each combat if able))(?: and (.+))?$/i.exec(rest);
+  if (duty) {
+    if (duty[3]) keywords.push(ATTACKS_EACH_COMBAT);
+    for (const w of [duty[1], duty[2]]) if (w) keywords.push(w.toLowerCase() === "attack" ? CANT_ATTACK : CANT_BLOCK);
+    rest = duty[4] ?? "";
+  }
+  // Royal Role : « Enchanted creature gets +1/+1 and has ward {1} » : le Ward est une capacité donnée en texte (couche 6).
+  let grantText: string[] | undefined;
+  const ward = /^(?:has|have) ward ((?:\{[^}]+\})+)$/i.exec(rest);
+  if (ward) {
+    grantText = [`Ward ${ward[1]!}`];
+    rest = "";
+  }
+  if (rest) {
+    const has = /^(?:has|have) (.+)$/i.exec(rest);
+    if (!has) return null;
+    keywords = [...keywords, ...keywordList(has[1]!)];
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+  }
+  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
+}
+
+
+/**
+ * Seigneurs : « Legendary creatures you control get +X/+X… », « Horses you control have haste »,
+ * « You, planeswalkers you control, and other creatures you control have hexproof ».
+ */
+export function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Sylvan Advocate : « As long as you control six or more lands, … land creatures you control get +2/+2 » : la condition en tête.
+  const lead = /^as long as ([^,]+), (.+)$/i.exec(line);
+  if (lead) return parseAnthem(`${lead[2]!} as long as ${lead[1]!}`, noQuoted);
+  // Nadaar, Voracious Hunter… : « Other creatures you control get +1/+1 as long as <condition> » (condition autre qu'un nombre de permanents).
+  const general = /^(.+?) as long as (.+)$/i.exec(line);
+  if (general && !/^you control (?:\w+) or more /i.test(general[2]!)) {
+    const when = parseStaticCondition(general[2]!);
+    const base = when ? parseAnthemBase(general[1]!, noQuoted) : null;
+    if (when && base && base.kind === "anthem") return { ...base, when };
+  }
+  // Métal : « Artifacts you control have shroud as long as you control three or more artifacts ».
+  const cond = /^(.+?) as long as you control (\w+) or more (.+)$/i.exec(line);
+  let condition: { count: CountSpec; min: number } | undefined;
+  let l = line;
+  if (cond) {
+    const min = NUMBER_WORDS[cond[2]!.toLowerCase()] ?? parseInt(cond[2]!, 10);
+    const f = parsePermanentSubject(`${cond[3]!} you control`);
+    if (!Number.isFinite(min) || !f) return null;
+    condition = { count: { kind: "permanents", filter: f }, min };
+    l = cond[1]!;
+  }
+  const out = parseAnthemBase(l, noQuoted);
+  return out && condition && out.kind === "anthem" ? { ...out, condition } : condition ? null : out;
+}
+
+
+export function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
+  const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  if (!m) return null;
+  // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
+  // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.
+  const quoted = !noQuoted && /"$/.test(m[2]!) ? quotedGrants(m[2]!) : null;
+  if (quoted) {
+    const filters = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean).map((part) => parsePermanentSubject(part.replace(/^each /i, "")));
+    const g = quoted.rest ? grant(quoted.rest) : { keywords: [], power: 0, toughness: 0 };
+    if (!g || g.addTypes || filters.length === 0 || !filters.every((f): f is PermFilter => !!f)) return null;
+    return { kind: "anthem", filters, ...g, grantText: quoted.quotes };
+  }
+  // Matt Murdock : « Each creature you control with a counter on it has ward {1} » ; Danny Pink, Folk Hero : « Creatures you control have "Whenever …" ».
+  // Cyberman Patrol : « Artifact creatures you control have afflict 3 » : mot-clé défini par son rappel (capacités déclenchées
+  // seulement) ; le rappel est donné en texte (couche 6).
+  const reminder = /^ha(?:s|ve) ([a-z]+(?: [a-z]+)?(?: \d+)?)$/i.exec(m[2]!);
+  const reminderLines = reminder ? keywordReminderLines(reminder[1]!) : null;
+  if (reminderLines?.length && reminderLines.every((r) => /^(?:When|Whenever|At) /.test(r) && !/^When this \w+ (?:enters|dies)/.test(r))) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: reminderLines };
+  }
+  // Cayth, Famed Mechanist : « Other nontoken creatures you control have fabricate 1 » (capacité déclenchée d'arrivée, 702.123a : elle se déclenche
+  // pour une créature qui arrive pendant que l'effet s'applique, 603.6d).
+  const fabricate = /^ha(?:s|ve) fabricate (\d+)$/i.exec(m[2]!);
+  if (fabricate) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [`Fabricate ${fabricate[1]!}`] };
+  }
+  const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
+  if (text) {
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (!filter) return null;
+    const granted = text[1] ?? text[2]!.replace(/^ward/i, "Ward");
+    return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [granted] };
+  }
+  const parts = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean);
+  const filters: PermFilter[] = [];
+  let you = false;
+  for (const part of parts) {
+    if (/^you$/i.test(part)) {
+      you = true;
+      continue;
+    }
+    // Sylvan Advocate : « this creature and land creatures you control » (la source et les autres, chacune une seule fois).
+    if (/^~$/.test(part) && parts.length > 1) {
+      filters.push({ types: [], whose: "all", self: true });
+      continue;
+    }
+    const f = parsePermanentSubject(part);
+    if (!f) return null;
+    filters.push(f);
+  }
+  const g = grant(m[2]!);
+  if (!g) return null;
+  if (you) {
+    // Seuls la défense talismanique et le linceul ont un sens pour un joueur ici.
+    if (g.power || g.toughness || g.keywords.some((k) => k !== "hexproof" && k !== "shroud")) return null;
+    return { kind: "anthem", filters, keywords: g.keywords, power: 0, toughness: 0, player: g.keywords };
+  }
+  return { kind: "anthem", filters, ...g };
+}
+
+
+export type SpellClass = { colors: string[]; types: string[]; notTypes: string[]; legendary?: boolean; subtypes?: string[]; colorless?: boolean };
+
+
+/**
+ * Les sorts concernés par une réduction : « Black creature », « Legendary », « Instant and sorcery »,
+ * « Aura and Equipment », « Angel spells and Human », « Dragon », « Colorless », « Noncreature », ou rien.
+ */
+export function parseSpellClass(text: string): SpellClass | null {
+  const out: SpellClass = { colors: [], types: [], notTypes: [] };
+  const t = text.replace(/ spells (and|or) /gi, " $1 ").trim();
+  if (!t) return out;
+  const parts = t.split(/,\s*(?:and |or )?|\s+(?:and|or)\s+/).filter(Boolean);
+  if (parts.length > 1) {
+    // Une alternative : des types de carte, ou des sous-types.
+    for (const p of parts) {
+      const low = p.toLowerCase();
+      if (SPELL_TYPES.includes(low)) out.types.push(low);
+      else if (/^[A-Z][a-z]+$/.test(p) && !NOT_SUBTYPES.test(p)) (out.subtypes ??= []).push(p);
+      else return null;
+    }
+    return out.types.length > 0 && out.subtypes ? null : out;
+  }
+  const words = t.split(/\s+/);
+  for (const [i, w] of words.entries()) {
+    const low = w.toLowerCase();
+    if (COLOR_WORDS[low] && out.colors.length === 0) out.colors.push(COLOR_WORDS[low]!);
+    else if (low === "colorless") out.colorless = true;
+    else if (low === "legendary") out.legendary = true;
+    else if (SPELL_TYPES.includes(low) && out.types.length === 0) out.types.push(low);
+    else if (low.startsWith("non") && SPELL_TYPES.includes(low.slice(3))) out.notTypes.push(low.slice(3));
+    else if (i === words.length - 1 && /^[A-Z][a-z]+$/.test(w) && !NOT_SUBTYPES.test(w)) out.subtypes = [w];
+    else return null;
+  }
+  return out;
+}
+
+
+
+/** « Spirit spells », « creature and enchantment spells », « sorcery spells and Dragon spells », « spells » (aucune restriction : liste vide) ; `null` si le groupe n'est pas lu. */
+export function parseFlashClasses(text: string): SpellClass[] | null {
+  const t = text.trim().replace(/\s*\bspells?$/i, "").trim();
+  if (!t) return [];
+  const out: SpellClass[] = [];
+  for (const part of t.split(/\s+spells\s+(?:and|or)\s+/i)) {
+    const c = parseSpellClass(part);
+    if (!c || (c.colors.length === 0 && c.types.length === 0 && c.notTypes.length === 0 && !c.legendary && !c.subtypes && !c.colorless)) return null;
+    out.push(c);
+  }
+  return out;
+}
+
+
+/** Ce sort (face lancée) fait-il partie de cette catégorie ? Même lecture que les réductions de coût. */
+export function spellClassMatches(c: SpellClass, spell: { typeLine: string; colors: string[]; oracleText?: string }): boolean {
+  const type = spell.typeLine.toLowerCase();
+  const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
+  if (c.colors.length > 0 && !c.colors.some((x) => spell.colors.includes(x))) return false;
+  if (c.colorless && spell.colors.length > 0) return false;
+  if (c.types.length > 0 && !c.types.some(has)) return false;
+  if (c.notTypes.some(has)) return false;
+  if (c.legendary && !has("legendary")) return false;
+  if (c.subtypes && !c.subtypes.some((t) => typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", t))) return false;
+  return true;
+}
