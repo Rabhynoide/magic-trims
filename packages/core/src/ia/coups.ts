@@ -730,7 +730,7 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
     }
     if (cost.tapOthers) {
       const { count, filter } = cost.tapOthers;
-      const pool = mine.filter((id) => id !== card.instanceId && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
+      const pool = mine.filter((id) => (!cost.tap || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
       costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
     }
     if (cost.crew !== undefined) costChoices.push(crewChoices(ctx, card, cost.crew).map((crew) => ({ crew })));

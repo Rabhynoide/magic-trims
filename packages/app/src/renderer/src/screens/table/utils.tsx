@@ -111,7 +111,7 @@ export function tapOrProduce(e: React.MouseEvent, view: GameView, card: CardView
 /** La carte peut-elle être choisie comme cible ? (le moteur revérifie au lancement) */
 export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, sourceId: string): boolean {
   const id = card.instanceId;
-  if (!id || id === sourceId) return false;
+  if (!id || (id === sourceId && !spec.allowSource)) return false;
   const data = card.hidden ? undefined : cardData(view, card);
   const typeLine =
     card.hidden || card.faceDown ? "Creature" : ((card as VisibleCardView).layered?.typeLine ?? data?.faces?.[(card as VisibleCardView).faceIndex]?.typeLine ?? data?.typeLine ?? "");

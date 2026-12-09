@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
 
 ## Non publié
+- **Correctif : la Druidesse de l'héritage (et les coûts « engager N permanents » sans {T}) peut s'engager elle-même** : le choix des permanents à engager dans l'interface ne la proposait pas, et le bot l'excluait à tort (règle 302.6). Test ajouté.
 - Bot : les cibles distinctes (« another target », Saheeli copiée par Repeated Reverberation) se choisissent parmi les objets pas encore pris ; plus de blocage de la partie (#513).
 
 - **Campagnes plus rapides, mêmes parties (outillage, aucun changement en jeu)** : le mana des sources et l'identité de couleur du commandant sont calculés une fois par état gelé au lieu d'une fois par coup candidat. Bot « test » : environ 14 % de temps en moins par action ; 32 parties de 4 séries de decks rejouées identiques coup pour coup. Nouveau `scripts/bots/profil.mts` (profil d'une série de parties sans threads).
