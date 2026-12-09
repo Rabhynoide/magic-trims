@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CardView, ManaSource, ManaType, Target, TargetSpec } from "@magic-trims/core";
+import { multiTargetSpecs, type CardView, type ManaSource, type ManaType, type Target, type TargetSpec } from "@magic-trims/core";
 
 /** État d'interface local (aperçu de carte, menus, invites). */
 
@@ -162,11 +162,24 @@ export const ui = {
     state.targeting?.resolve(null);
     return new Promise((resolve) => set({ targeting: { sourceName, sourceId, specs, chosen: [], resolve } }));
   },
+  /**
+   * Choisit de `min` à `max` objets différents d'une même nature (coûts en cartes : fouille, cartes du
+   * cimetière à exiler, artefacts à engager…) : une seule fenêtre ou un seul passage sur la table.
+   */
+  async chooseCards(sourceName: string, sourceId: string, spec: TargetSpec, min: number, max: number): Promise<string[] | null> {
+    if (max <= 0) return [];
+    const chosen = await ui.chooseTargets(sourceName, sourceId, multiTargetSpecs(spec, min, max));
+    return chosen ? chosen.map((t) => t.id) : null;
+  },
   pickTarget(target: Target) {
+    ui.pickTargets([target]);
+  },
+  /** Plusieurs cibles d'un même groupe choisies d'un coup ; `finish` : les emplacements restants (facultatifs) restent vides. */
+  pickTargets(targets: Target[], finish = false) {
     const t = state.targeting;
     if (!t) return;
-    const chosen = [...t.chosen, target];
-    if (chosen.length >= t.specs.length) {
+    const chosen = [...t.chosen, ...targets];
+    if (finish || chosen.length >= t.specs.length) {
       set({ targeting: null });
       t.resolve(chosen);
     } else set({ targeting: { ...t, chosen } });

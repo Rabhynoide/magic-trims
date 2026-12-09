@@ -18,7 +18,7 @@ import { AWAKEN_RE } from "./lecteurs/outils.js";
 import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 
 export { selfToTilde };
-export { expandTargetSpecs, graveyardLabel, specAt } from "./effects-types.js";
+export { expandTargetSpecs, graveyardLabel, multiTargetSpecs, specAt, targetGroup } from "./effects-types.js";
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";

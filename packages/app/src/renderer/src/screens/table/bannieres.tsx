@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, exilePermissionHolds, flattenModes, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, targetSlots } from "../../menus";
@@ -195,15 +195,18 @@ export function TargetingBanner() {
   if (!targeting) return null;
   const index = targeting.chosen.length;
   const spec = targeting.specs[index]!;
+  // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (plusieurs d'un coup si elles forment un groupe).
+  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent);
+  const group = modal ? targetGroup(targeting.specs, index) : null;
   const where = spec.player ? (spec.permanent ? "une carte ou sur « Cibler » à côté d'un joueur" : "« Cibler » à côté d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
   return (
     <div className="targeting-banner" role="status">
       <span>
         <strong>{targeting.sourceName}</strong> : choisis{" "}
         {spec.choice ? `un(e) ${spec.label}` : spec.label === "n'importe quelle cible" ? "n'importe quelle cible" : `une cible (${spec.label})`}
-        {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. Clique sur {where}.
+        {spec.anyNumber ? `, autant de cibles que tu veux (${index} choisie${index > 1 ? "s" : ""})` : group ? `, ${group.min === group.count ? group.count : `jusqu'à ${group.count}`} d'un coup` : targeting.specs.length > 1 ? `, cible ${index + 1} sur ${targeting.specs.length}` : ""}. {group ? "Coche-les dans la fenêtre, puis valide." : `Clique sur ${where}.`}
       </span>
-      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{spec.anyNumber && index > 0 ? "Terminé" : "Sans cible"}</button>}
+      {targeting.specs.slice(index).every((s) => s.upTo) && <button onClick={() => ui.skipTargets()}>{index > 0 ? "Terminé" : spec.choice ? "Aucune" : "Sans cible"}</button>}
       <button onClick={() => ui.cancelTargeting()}>Annuler</button>
     </div>
   );
