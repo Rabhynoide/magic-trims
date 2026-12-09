@@ -40,7 +40,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
-- 602.2b modes d'une capacité activée (Survivor's Med Kit, « choose one that hasn't been chosen ») : choisis quand la capacité commence à se résoudre, pas à l'activation ; même résultat sauf réponse adverse qui dépend du mode (PR Hail, Caesar 3/4).
+- 602.2b modes d'une capacité activée (Survivor's Med Kit, « choose one that hasn't been chosen ») : choisis quand la capacité commence à se résoudre, pas à l'activation ; même résultat sauf réponse adverse qui dépend du mode (PR 478).
 - Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)

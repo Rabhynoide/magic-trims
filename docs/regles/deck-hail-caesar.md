@@ -1,4 +1,4 @@
-# Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461, 473 et suivantes)
+# Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461, 473, 478 et suivantes)
 
 Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Escouade (702.157) et enrôlement (702.154) : `docs/regles/priorite-et-pile.md`.
 
