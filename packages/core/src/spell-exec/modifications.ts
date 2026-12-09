@@ -3,7 +3,7 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../co
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, faceTypeLine, turnFaceUpByEffect, cardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -556,7 +556,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const options = caster.zones.battlefield.filter((id) => g.cards[id]?.faceDown);
       if (options.length === 0) break;
       const none = "aucun";
-      const pick = askReplacementChoice(caster.id, `${sourceName} : retourner face visible un de tes permanents face cachée ?`, [...(effect.optional ? [{ id: none, label: "Aucun" }] : []), ...options.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], effect.optional ? none : options[0]!, true);
+      const pick = askReplacementChoice(caster.id, `${sourceName} : retourner face visible un de tes permanents face cachée ?`, [...(effect.optional ? [{ id: none, label: "Aucun" }] : []), ...options.map((id) => ({ id, label: trueCardName(g, g.cards[id]!) }))], effect.optional ? none : options[0]!, true);
       if (pick !== none && g.cards[pick]) turnFaceUpByEffect(g, g.cards[pick]!);
       break;
     }

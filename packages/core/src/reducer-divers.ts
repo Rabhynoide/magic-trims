@@ -440,7 +440,24 @@ export function names(players: PlayerState[]): string {
 }
 
 
+/** Nom public d'un permanent face cachée (708.2 : il n'a pas de nom ; seul son contrôleur connaît la face, 708.5-708.6). */
+export const FACE_DOWN_PERMANENT_NAME = "une créature face cachée";
+/** Nom public d'un sort face cachée sur la pile (morph, déguisement : 708.4). */
+export const FACE_DOWN_SPELL_NAME = "un sort face cachée";
+
+/**
+ * Le nom d'une carte tel que tous les joueurs le voient (journal, libellés de choix, messages envoyés à chaque client).
+ * Un permanent ou un sort face cachée n'a pas de nom (708.2) : « une créature face cachée », sauf s'il a été révélé à tous.
+ */
 export function cardName(g: GameState, card: CardInstance): string {
+  if (card.faceDown && (card.zone === "battlefield" || card.zone === "stack") && !g.turnOrder.every((p) => card.revealedTo.includes(p))) {
+    return card.zone === "stack" ? FACE_DOWN_SPELL_NAME : FACE_DOWN_PERMANENT_NAME;
+  }
+  return trueCardName(g, card);
+}
+
+/** Le vrai nom de la carte, même face cachée : seulement pour un texte privé (choix secret de son contrôleur) ou un calcul. */
+export function trueCardName(g: GameState, card: CardInstance): string {
   const data: CardData | undefined = g.cardData[card.cardId];
   if (!data) return "une carte";
   // Un effet qui donne un nom (Witness Protection) joue dans les couches.
@@ -453,6 +470,12 @@ export function cardName(g: GameState, card: CardInstance): string {
 
 
 export function log(g: GameState, actorId: PlayerId | null, message: string): void {
+  // Le nom public d'un objet face cachée commence par un article : « d'une », et une majuscule en tête de phrase.
+  if (message.includes(" face cachée")) {
+    message = message
+      .replace(/\bde (une créature|un sort) face cachée/g, "d'$1 face cachée")
+      .replace(/(^|[.!?]\s+)(une créature|un sort) face cachée/g, (_, head: string, what: string) => `${head}${what.charAt(0).toUpperCase()}${what.slice(1)} face cachée`);
+  }
   const seq = (g.log[g.log.length - 1]?.seq ?? 0) + 1;
   g.log.push({ seq, actorId, message });
 }
