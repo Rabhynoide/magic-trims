@@ -163,8 +163,11 @@ export class ScryfallClient {
   /**
    * Cherche les cartes imprimées dans la langue voulue : d'abord la même
    * édition et le même numéro que la carte d'origine (même illustration),
-   * sinon n'importe quelle impression dans cette langue. Retourne `null`
-   * pour les cartes jamais imprimées dans cette langue (on garde l'anglais).
+   * sinon n'importe quelle impression dans cette langue. Une impression dont
+   * le texte imprimé manque sur Scryfall (fréquent pour les vieilles éditions
+   * traduites) est écartée au profit d'une autre impression complète. Retourne
+   * `null` pour les cartes sans aucune impression complète dans cette langue
+   * (on garde l'anglais).
    */
   async localize(
     cards: Pick<CardData, "id" | "oracleId" | "set" | "collectorNumber">[],
@@ -173,31 +176,47 @@ export class ScryfallClient {
     const result = new Map<string, LocalizedCard | null>();
     if (!/^[a-z]{2,3}$/.test(lang)) throw new Error(`Langue inconnue : ${lang}`);
     const quote = (value: string) => value.replace(/[^\w-]/g, "");
+    const byOracle = (list: typeof cards) =>
+      `lang:${lang} (${[...new Set(list.map((c) => `oracleid:${quote(c.oracleId)}`))].join(" or ")})`;
     for (let i = 0; i < cards.length; i += LOCALIZE_BATCH) {
       const batch = cards.slice(i, i + LOCALIZE_BATCH);
-      // 1. Même impression, dans la langue voulue.
+      // 1. Même impression, dans la langue voulue (si son texte est complet).
       const exact = await this.searchAll(
         `lang:${lang} (${batch
           .map((c) => `(oracleid:${quote(c.oracleId)} set:${quote(c.set)} cn:${quote(c.collectorNumber)})`)
           .join(" or ")})`,
         "prints",
       );
-      const rest: typeof batch = [];
+      let rest: typeof batch = [];
       for (const card of batch) {
         const raw = exact.find(
-          (r) => oracleIdOf(r) === card.oracleId && r.set === card.set && r.collector_number === card.collectorNumber,
+          (r) =>
+            oracleIdOf(r) === card.oracleId &&
+            r.set === card.set &&
+            r.collector_number === card.collectorNumber &&
+            hasPrintedText(r),
         );
         if (raw) result.set(card.id, toLocalizedCard(raw, lang));
         else rest.push(card);
       }
       if (rest.length === 0) continue;
-      // 2. N'importe quelle impression dans cette langue.
-      const any = await this.searchAll(
-        `lang:${lang} (${[...new Set(rest.map((c) => `oracleid:${quote(c.oracleId)}`))].join(" or ")})`,
-        "cards",
-      );
+      // 2. Une impression quelconque dans cette langue (celle que Scryfall
+      // retient par carte), si son texte est complet.
+      const any = await this.searchAll(byOracle(rest), "cards");
+      const incomplete: typeof batch = [];
       for (const card of rest) {
         const raw = any.find((r) => oracleIdOf(r) === card.oracleId);
+        if (raw && hasPrintedText(raw)) result.set(card.id, toLocalizedCard(raw, lang));
+        else if (raw) incomplete.push(card);
+        else result.set(card.id, null);
+      }
+      rest = incomplete;
+      if (rest.length === 0) continue;
+      // 3. Toutes les impressions dans cette langue, pour en trouver une
+      // complète ; à défaut, l'anglais.
+      const prints = await this.searchAll(byOracle(rest), "prints");
+      for (const card of rest) {
+        const raw = prints.find((r) => oracleIdOf(r) === card.oracleId && hasPrintedText(r));
         result.set(card.id, raw ? toLocalizedCard(raw, lang) : null);
       }
     }
@@ -391,6 +410,19 @@ export function toCardData(raw: ScryfallCard): CardData {
 
 function oracleIdOf(raw: ScryfallCard): string | undefined {
   return raw.oracle_id ?? raw.card_faces?.[0]?.oracle_id;
+}
+
+/**
+ * Vrai si l'impression traduite porte bien son texte : chaque face qui a un
+ * texte Oracle doit avoir un texte imprimé. Les cartes sans texte et les
+ * terrains de base (texte de rappel souvent absent) passent toujours.
+ */
+function hasPrintedText(raw: ScryfallCard): boolean {
+  if (/\bBasic\b/.test(raw.type_line ?? "")) return true;
+  if (raw.card_faces && raw.card_faces.length > 0 && raw.oracle_text === undefined) {
+    return raw.card_faces.every((f) => !f.oracle_text || !!f.printed_text);
+  }
+  return !raw.oracle_text || !!raw.printed_text;
 }
 
 /** Texte et images traduits d'une carte Scryfall (anglais à défaut). */
