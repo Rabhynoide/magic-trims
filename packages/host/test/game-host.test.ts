@@ -13,8 +13,14 @@ class Conn {
   ) {
     host.connect(id, (msg) => this.received.push(structuredClone(msg)));
   }
+  /** Les tests de lancement n'ont pas à se déclarer prêts : sauf `manualReady`, un deck choisi vaut « prêt ». */
+  manualReady = false;
   send(msg: ClientMessage) {
     this.host.receive(this.id, msg);
+    if (msg.type === "setDeck" && !this.manualReady && this.received.some((m) => m.type === "lobby")) {
+      const me = this.last("lobby").lobby.players.find((p) => p.id === this.last("welcome").playerId);
+      if (me?.deck) this.host.receive(this.id, { type: "setReady", ready: true });
+    }
   }
   last<T extends ServerMessage["type"]>(type: T): Extract<ServerMessage, { type: T }> {
     const found = this.received.filter((m) => m.type === type).at(-1);
@@ -103,6 +109,32 @@ describe("salon", () => {
     conns[0]!.send({ type: "setDeck", deck: fakeDeck("Alice") });
     conns[0]!.send({ type: "start" });
     expect(conns[0]!.last("error").message).toBe("En attente du deck de Bruno.");
+  });
+
+  it("attend que les joueurs soient prêts avant de lancer, et retire « prêt » quand le deck change", () => {
+    const { conns } = setup(3);
+    conns.forEach((c) => (c.manualReady = true));
+    conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(`P${i}`) }));
+    const readyOf = (i: number) => conns[0]!.last("lobby").lobby.players[i]!.ready;
+    expect([readyOf(0), readyOf(1), readyOf(2)]).toEqual([true, false, false]);
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toBe("En attente que Bruno, Chloé soient prêts.");
+    conns[1]!.send({ type: "setReady", ready: true });
+    conns[2]!.send({ type: "setReady", ready: true });
+    expect(readyOf(1)).toBe(true);
+    conns[2]!.send({ type: "setDeck", deck: fakeDeck("Autre") });
+    expect(readyOf(2)).toBe(false);
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toMatch(/prêt/);
+    conns[2]!.send({ type: "setReady", ready: true });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("lobby").lobby.started).toBe(true);
+  });
+
+  it("refuse « prêt » sans deck", () => {
+    const { conns } = setup(2);
+    conns[1]!.send({ type: "setReady", ready: true });
+    expect(conns[1]!.last("error").message).toBe("Choisis un deck avant de te déclarer prêt.");
   });
 
   it("explique un mode incompatible avec le nombre de joueurs", () => {

@@ -53,6 +53,9 @@ describe("serveur de partie", () => {
     bruno.setDeck(fakeDeck("Bruno"));
     chloe.setDeck(fakeDeck("Chloé"));
     await ready;
+    bruno.setReady(true);
+    chloe.setReady(true);
+    await next<LobbyState>(alice, "lobby", (l) => l.players.every((p) => p.ready));
 
     const started = next<GameView>(bruno, "state", () => true);
     alice.start();
