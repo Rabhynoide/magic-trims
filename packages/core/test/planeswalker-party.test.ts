@@ -493,6 +493,22 @@ describe("Combat autour des planeswalkers", () => {
     g = settle(act(g, "p1", { type: "castSpell", cardId: zap, targets: [card(g, gideon)] }));
     expect(loyalty(g, gideon)).toBe(loy);
   });
+  it("Gideon Jura + « une seule créature peut attaquer » : une seule créature attaque Gideon, c'est légal (508.1d, #501)", () => {
+    let g = toMain(newTestGame(2));
+    let gideon: string, b1: string, b2: string;
+    [g, gideon] = put(g, "p1", real("Gideon Jura"));
+    [g] = put(g, "p1", fakeCard("Arbitre", { typeLine: "Creature — Construct", oracleText: "No more than one creature can attack each combat.\nNo more than one creature can block each combat.", power: "3", toughness: "5" }), 1);
+    [g, b1] = put(g, "p2", bear("A"), 0);
+    [g, b2] = put(g, "p2", bear("B"), 0);
+    g = settle(act(g, "p1", { type: "activateAbility", cardId: gideon, index: 0, targets: [{ kind: "player", id: "p2" }] }));
+    g = toP2Main(g);
+    // Une seule créature qui attaque Gideon remplit l'obligation maximale.
+    expect(attackOn(g, "p2", [{ id: b1, defender: "p1", permanent: gideon }]).cards[b1]!.tapped).toBe(true);
+    expect(attackOn(g, "p2", [{ id: b2, defender: "p1", permanent: gideon }]).cards[b2]!.tapped).toBe(true);
+    expect(() => attackOn(g, "p2", [{ id: b1, defender: "p1", permanent: gideon }, { id: b2, defender: "p1", permanent: gideon }])).toThrow(/Une seule créature/);
+    // Attaquer le joueur plutôt que Gideon reste refusé.
+    expect(() => attackOn(g, "p2", [{ id: b1, defender: "p1" }])).toThrow(/doit attaquer/);
+  });
   it("Vronos −2 : une cible par adversaire, remise en main ; +1 : les autres planeswalkers passent hors phase à l'étape de fin", () => {
     let g = toMain(newTestGame(3));
     let vronos: string, b2: string, b3: string, other: string;
