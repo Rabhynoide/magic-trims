@@ -256,7 +256,10 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   // Son regard : il garde tout au-dessus.
   const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done && c.controllerId === botId);
   if (scrying) {
-    return { type: "scry", cardId: scrying.instanceId, top: g.players[botId]!.zones.library.slice(0, scrying.scry!.count), bottom: [] };
+    const looked = g.players[botId]!.zones.library.slice(0, scrying.scry!.count);
+    // Thassa's Oracle : une carte au plus au-dessus.
+    if (scrying.scry!.keepOne) return { type: "scry", cardId: scrying.instanceId, top: looked.slice(0, 1), bottom: looked.slice(1) };
+    return { type: "scry", cardId: scrying.instanceId, top: looked, bottom: [] };
   }
   return null;
 }

@@ -318,6 +318,23 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       });
       break;
     }
+    case "delayedManaNextMain": {
+      const n = amountOf(effect.amount);
+      if (n <= 0) {
+        log(g, null, `${sourceName} : le sort valait 0, aucun mana à ajouter.`);
+        break;
+      }
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "main",
+        playerId: caster.id,
+      });
+      log(g, null, `${caster.name} ajoutera ${n} mana {${effect.mana}} au début de sa prochaine phase principale (${sourceName}).`);
+      break;
+    }
     case "delayedCastExiled": {
       const t = targets[effect.target];
       const c = t?.kind === "card" && legal[effect.target] ? g.cards[t.id] : undefined;

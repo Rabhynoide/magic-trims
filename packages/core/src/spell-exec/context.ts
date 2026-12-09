@@ -243,6 +243,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const manaValueAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
     // Jolted Awake : « that card's mana value » (une carte du cimetière ciblée).
+    if (c && c.zone === "stack" && !c.ability) {
+      // Mana Drain : « that spell's mana value » (sur la pile, le X choisi compte, 202.3e).
+      const data = g.cardData[c.cardId];
+      return (data?.manaValue ?? 0) + (c.xValue ?? 0) * ((data?.manaCost ?? "").match(/\{X\}/g)?.length ?? 0);
+    }
     return c && (c.zone === "battlefield" || c.zone === "graveyard") ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
   });
   const statsAtStart = targets.map((t, i) => {

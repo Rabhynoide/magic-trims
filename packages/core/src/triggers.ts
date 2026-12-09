@@ -140,7 +140,7 @@ export type TriggerEvent =
   /** Mutation (702.140d) : un sort qui mute a fusionné avec ce permanent. */
   | { type: "mutated"; cardId: CardInstanceId; controllerId: PlayerId }
   /** Un permanent devient engagé (coût {T}, attaque, effet). */
-  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId }
+  | { type: "tapped"; cardId: CardInstanceId; controllerId: PlayerId; /** Engagé pour une capacité de mana (Forbidden Orchard : « Whenever you tap ~ for mana »). */ forMana?: boolean }
   /** Un Véhicule est piloté (« Whenever this Vehicle becomes crewed »). */
   /** Une Classe monte au niveau `level` (« When this Class becomes level 2 »). */
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
@@ -332,7 +332,7 @@ type TriggerConditionBase =
   /** « Whenever this creature mutates » (702.140d). */
   | { on: "mutated" }
   /** « Whenever an artifact you control becomes tapped » (emblème de Tezzeret). */
-  | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean }
+  | { on: "tapped"; whose: Whose; types: string[]; /** City of Brass : « Whenever this land becomes tapped ». */ self?: boolean; /** Forbidden Orchard : « Whenever you tap ~ for mana » (engagé pour une capacité de mana, 106.12a). */ forMana?: boolean }
   /** Mobilizer Mech : « Whenever this Vehicle becomes crewed ». */
   | { on: "crewed"; first?: boolean }
   | { on: "classLevel"; level: number }
@@ -712,7 +712,7 @@ export interface TriggeredAbility {
    * Bloodchief Ascension : « if an opponent lost 2 or more life this turn » (`opponentLostLife`), « if this enchantment has three or more quest counters on it » (`selfCounters`).
    * Vérifiée au déclenchement et à la résolution (603.4).
    */
-  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string }; /** Kytheon : « if ~ and at least two other creatures attacked this combat » (créatures déclarées attaquantes, 508.1). */ selfAttackedWith?: number };
+  ifState?: { /** Délire, seuil, « you've gained 3 or more life this turn » : toute condition lue par `parseStaticCondition`, vérifiée au déclenchement et à la résolution (603.4). */ condition?: StaticCondition; opponentLostLife?: number; selfCounters?: { kind: string; atLeast: number }; castNoncreature?: boolean; /** Eshki Dragonclaw : « if you've cast both a creature spell and a noncreature spell this turn ». */ castBoth?: boolean; /** Young Hero Role : « if its toughness is 3 or less » (la source, au déclenchement et à la résolution). */ selfStat?: { stat: "power" | "toughness"; max?: number; min?: number }; /** Écho : le permanent est passé sous votre contrôle depuis le début de votre dernier entretien. */ echoDue?: boolean; /** Ancient Cellarspawn : le sort de l'événement a coûté moins de mana que sa valeur de mana. */ castUnderpaid?: boolean; /** Évolution (702.100a) : la créature arrivée a une force ou une endurance plus grande que la source. */ evolve?: boolean; /** Vitesse maximale (702.179f). */ maxSpeed?: boolean; /** Animate Dead : « if it's on the battlefield » (la source n'a pas quitté le champ de bataille). */ selfOnBattlefield?: boolean; /** Renommée : la source n'est pas encore renommée. */ notRenowned?: boolean; /** Captain Marvel, Apex Avenger : « if it's not a Kree » (la carte de l'événement n'a pas ce type de créature). */ eventNotSubtype?: string; /** Avengers Assemble! : « if you attacked with a Hero this turn or a Hero entered the battlefield under your control this turn » (sous-types ; l'un ou l'autre). */ heroTurn?: { attacked?: string; entered?: string }; /** Kytheon : « if ~ and at least two other creatures attacked this combat » (créatures déclarées attaquantes, 508.1). */ selfAttackedWith?: number };
   /**
    * Persistance, Résurrection (702.79a, 702.93a) : « if it had no -1/-1 counters on it » : la créature morte n'avait aucun marqueur
    * de cette sorte (dernière information connue). Vérifiée au déclenchement ; à la résolution, l'information connue est la même (603.4, 603.10a).
@@ -1017,6 +1017,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (cond && cond.kind === "count") return { on: "stateHolds", condition: cond };
   }
   if (/^~ becomes tapped$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true };
+  if (/^you tap ~ for mana$/i.test(t)) return { on: "tapped", whose: "any", types: [], self: true, forMana: true };
   if ((m = /^an? (artifact|creature|land|permanent) (you control|an opponent controls)?\s*becomes tapped$/i.exec(t))) {
     return { on: "tapped", whose: m[2] ? (/^you/i.test(m[2]) ? "you" : "opponent") : "any", types: m[1]!.toLowerCase() === "permanent" ? [] : [m[1]!.toLowerCase()] };
   }
@@ -1758,6 +1759,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       return rewritten;
     }
     const raw = rawOrig;
+    // Animate Dead, Necromancy : « When ~ enters, … . When ~ leaves the battlefield, … » : deux capacités sur une même ligne.
+    const twoTriggers = /^((?:When|Whenever) .+\.) (When (?:this [A-Za-z]+|~|[A-Z][\w',-]*(?: [\w',-]+)*) leaves the battlefield, [^"]+)$/.exec(raw.trim());
+    if (twoTriggers) return [twoTriggers[1]!, twoTriggers[2]!];
     const reminder = keywordReminderLines(raw);
     if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
@@ -2147,6 +2151,14 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, castNoncreature: true, castBoth: true };
         body = castBoth[1]!;
       }
+      // Animate Dead, Necromancy : « When ~ enters, if it's on the battlefield, … » (la source est encore sur le champ de bataille, 603.4).
+      const stillHere = /^if it's on the battlefield, (.+)$/i.exec(body);
+      if (stillHere && condition?.on === "enters" && condition.self) {
+        ifState = { ...ifState, selfOnBattlefield: true };
+        body = stillHere[1]!;
+      }
+      // Animate Dead : « When ~ leaves the battlefield, that creature's controller sacrifices it » : la créature mise sur le champ de bataille par ~ (607.2a).
+      if (condition?.on === "leaves" && /^~ leaves the battlefield$/i.test(m[2]!) && /^that creature's controller sacrifices it$/i.test(body.replace(/\.$/, ""))) body = "the controller of the creature put onto the battlefield with ~ sacrifices it.";
       const attackedWith = /^if ~ and at least (\w+) other creatures attacked this combat, (.+)$/i.exec(body);
       if (attackedWith && NUMBER_WORDS_AND_DIGITS(attackedWith[1]!) !== undefined) {
         ifState = { ...ifState, selfAttackedWith: NUMBER_WORDS_AND_DIGITS(attackedWith[1]!)! };
@@ -2758,7 +2770,7 @@ export function conditionMatches(
     case "turnedFaceUp":
       return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
     case "tapped": {
-      if (c.on !== "tapped") return false;
+      if (c.on !== "tapped" || (c.forMana && !event.forMana)) return false;
       if (c.self) return event.cardId === source.instanceId;
       const tapped = g.cards[event.cardId];
       if (!tapped || (c.types.length > 0 && !c.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLineOf(g, tapped))))) return false;
@@ -3004,6 +3016,7 @@ function NUMBER_WORDS_AND_DIGITS(word: string): number | undefined {
 export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"], controllerId: PlayerId, sourceId: CardInstanceId, eventCardId?: CardInstanceId, lastKnown?: LastKnown): boolean {
   if (!ifState) return true;
   if (ifState.maxSpeed && (g.players[controllerId]?.speed ?? 0) < 4) return false;
+  if (ifState.selfOnBattlefield && g.cards[sourceId]?.zone !== "battlefield") return false;
   if (ifState.condition) {
     const here = g.cards[sourceId];
     // 608.2h : une source partie du champ de bataille est lue sur sa dernière information connue (marqueurs, contrôleur, engagée).

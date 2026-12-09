@@ -657,6 +657,17 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "winIfLibraryAtMost": {
+      // Thassa's Oracle : X (la dévotion, relue à la résolution) au moins égal au nombre de cartes de sa bibliothèque.
+      const x = amountOf(effect.amount);
+      if (x < caster.zones.library.length) break;
+      const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
+      if (losers.length === 0) break;
+      for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
+      log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} (X = ${x}, ${plural(caster.zones.library.length, "carte")} dans sa bibliothèque) !`);
+      leaveGame(g, losers);
+      break;
+    }
     case "winIf": {
       const ok =
         effect.always ||

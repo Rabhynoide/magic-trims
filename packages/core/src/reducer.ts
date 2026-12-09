@@ -1113,7 +1113,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (duplicate) throw new ActionError(duplicate);
     // Une aura enchante ce qu'on choisit en la lançant (« Enchant creature you control »).
     const auraSpec = !effects ? auraTarget(typeLine, faceData?.oracleText ?? data.oracleText) : null;
-    const aura = auraSpec?.permanent || auraSpec?.player ? auraSpec : null;
+    const aura = auraSpec?.permanent || auraSpec?.player || auraSpec?.graveyard ? auraSpec : null;
     if (aura && (chosen.length !== 1 || !isLegalTarget(g, aura, chosen[0]!, actor.id, card.instanceId))) {
       throw new ActionError(`Choisis ce que l'aura enchante : un(e) ${aura.label}.`);
     }
@@ -2145,6 +2145,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError(`Range exactement les ${plural(looked.length, "carte")} du dessus de ta bibliothèque.`);
     }
     if (card.scry.topOnly && bottom.length > 0) throw new ActionError("Les cartes regardées retournent toutes au-dessus de ta bibliothèque.");
+    if (card.scry.keepOne && top.length > 1) throw new ActionError("Une seule carte au plus reste au-dessus de ta bibliothèque.");
     if (shuffle && !card.scry.mayShuffle) throw new ActionError("Ce sort ne permet pas de mélanger.");
     if (card.scry.surveil) {
       // Surveillance (701.25a) : les cartes écartées vont au cimetière, le reste au-dessus dans l'ordre choisi.
@@ -2156,7 +2157,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     } else {
       library.splice(0, looked.length);
       library.unshift(...top);
-      library.push(...bottom);
+      // Thassa's Oracle : « the rest on the bottom of your library in a random order ».
+      const under = [...bottom];
+      if (card.scry.keepOne) g.rngState = shuffleInPlace(under, g.rngState);
+      library.push(...under);
       card.scry.done = true;
       if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
       else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
@@ -3779,7 +3783,8 @@ function flushTriggers(g: GameState): boolean {
         for (const cast of d.repeat ? casts : casts.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
         return;
       }
-      const stepEvent = events.find((e) => e.type === "step" && e.step === d.step && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
+      // Mana Drain : « your next main phase » (première ou seconde, 505.1).
+      const stepEvent = events.find((e) => e.type === "step" && (e.step === d.step || (d.step === "main" && (e.step === "main1" || e.step === "main2"))) && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
       if (!stepEvent) return;
       const src = g.cards[d.sourceId];
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
@@ -5006,7 +5011,7 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
   }
-  const count = Math.min(first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0)) : first.count, player.zones.library.length);
+  const count = Math.min(first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0, undefined, card)) : first.count, player.zones.library.length);
   if (count === 0) {
     // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
     if (first.surveil && first.count > 0) {
@@ -5015,7 +5020,7 @@ function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boo
     }
     return false;
   }
-  card.scry = { count, ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
+  card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
   log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
   return true;
@@ -5675,6 +5680,13 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       if (waiting) return true;
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
+    }
+    // Demonic Consultation : nommer une carte (608.2 ; les noms des cartes de la partie : un nom absent de la bibliothèque fait tout exiler, comme n'importe quel autre).
+    if (effect.type === "namedRevealUntil") {
+      if (card.choices?.[index]) continue;
+      const names = [...new Set(Object.values(g.cardData).filter((d) => !d.id.startsWith("token:")).flatMap((d) => (d.faces?.length ? d.faces.map((f) => f.name) : [d.name])))].sort();
+      card.cardChoice = { index, options: names.map((n) => `${WORD_OPTION}${n}`), min: 1, max: 1, label: "Choisis un nom de carte" };
+      return true;
     }
     // Day of the Moon : nommer une carte de créature (les noms des cartes de créature de la partie ; un autre nom ne changerait rien).
     if (effect.type === "goadChosenName") {
@@ -8061,10 +8073,10 @@ export function unlessX(g: GameState, sourceId: CardInstanceId): number {
 
 /** Dégage un permanent ; « Whenever ~ becomes untapped » (Daring Thief) se déclenche s'il était engagé. */
 /** Engage un permanent et signale qu'il « devient engagé » (emblème de Tezzeret). */
-export function tapCard(g: GameState, card: CardInstance): void {
+export function tapCard(g: GameState, card: CardInstance, forMana = false): void {
   if (card.tapped) return;
   card.tapped = true;
-  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId });
+  emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}) });
 }
 
 /**
@@ -8657,7 +8669,7 @@ function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice
     if (lifeLocked(g, owner.id)) throw new ActionError("Tes points de vie ne peuvent pas changer : tu ne peux pas payer de points de vie.");
     if (detail.life > owner.life) throw new ActionError(`Tu n'as pas assez de points de vie pour engager ${cardName(g, card)}.`);
   }
-  tapCard(g, card);
+  tapCard(g, card, true);
   // Mogg Hollows, Thalakos Lowlands : le terrain ne se dégage pas à la prochaine étape de dégagement de son contrôleur (502.3).
   if (detail?.noUntapNext) card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };
   if (detail?.life) payLife(g, owner, detail.life);
@@ -10565,6 +10577,21 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
     }
     if (card.zone !== "battlefield" || card.faceDown || !card.attachedTo) continue;
     const host = g.cards[card.attachedTo];
+    // Animate Dead : « Enchant creature card in a graveyard » : l'Aura attachée à une carte de cimetière reste tant que la carte y est (303.4a, 704.5m).
+    if (host && host.zone !== "battlefield" && /\bAura\b/.test(currentTypeLine(g, card))) {
+      const data = g.cardData[card.cardId];
+      const spec = auraTarget(currentTypeLine(g, card), data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "");
+      const legalHere = !!spec?.graveyard && !card.reanimated && host.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: host.instanceId }, card.controllerId, card.instanceId);
+      if (!legalHere && (spec?.graveyard || card.reanimated)) {
+        const name = cardName(g, card);
+        actions.push(() => {
+          if (g.cards[id]?.zone !== "battlefield") return;
+          moveCardTo(g, id, "graveyard", "top");
+          log(g, null, `${name} n'enchante plus une carte légale et va au cimetière.`);
+        });
+      }
+      continue;
+    }
     if (!host || host.zone !== "battlefield") continue;
     const hostId = host.instanceId;
     const typeLine = currentTypeLine(g, card);
@@ -10575,7 +10602,11 @@ function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
       const data = g.cardData[card.cardId];
       const oracle = data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "";
       const spec = auraTarget(typeLine, oracle);
-      const illegal = (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
+      // Animate Dead, Necromancy : « enchant creature put onto the battlefield with ~ » remplace l'enchantement imprimé (la même créature, toujours une créature).
+      const link = card.reanimated;
+      const illegal = link
+        ? link.id !== host.instanceId || (host.moves ?? 0) !== link.moves || !isCreature(g, host) || protectedFromObject(g, host, card)
+        : (spec?.graveyard && !card.bestowed) || (spec?.permanent && !matchesPermanent(g, host, spec.permanent, card.controllerId)) || protectedFromObject(g, host, card);
       if (illegal && card.bestowed) {
         // Grâce (702.103f) : elle se détache et reste sur le champ de bataille, comme une créature.
         actions.push(() => {
@@ -11559,11 +11590,12 @@ export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
   return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded && lands(id) > mine).length;
 }
 
-function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }): number {
+function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }, source?: CardInstance): number {
   const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
   return resolveAmount(count, x, 0, {
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
-    quantity: (q) => ("playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),
+    // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur).
+    quantity: (q) => ("count" in q && source ? countValue(g, q.count, source) : "playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),
   });
 }
 

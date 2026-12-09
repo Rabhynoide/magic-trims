@@ -1,4 +1,4 @@
-import { addContinuousEffect } from "../layers.js";
+import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
@@ -692,6 +692,102 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
         }
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${g.players[entered.controllerId]?.name ?? caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
+      }
+      break;
+    }
+    case "reanimateAttach": {
+      // Animate Dead / Necromancy : l'Aura doit être encore sur le champ de bataille (même objet) ; la carte enchantée ou ciblée revient sous notre contrôle.
+      const aura = self && self.zone === "battlefield" && (ability?.sourceMoves === undefined || (self.moves ?? 0) === ability.sourceMoves) ? self : undefined;
+      const c = effect.target !== undefined ? card(effect.target) : aura?.attachedTo ? g.cards[aura.attachedTo] : undefined;
+      if (!aura) break;
+      delete aura.reanimated;
+      if (effect.becomeAura) {
+        // Necromancy : « it becomes an Aura » (couche 4, tant qu'elle reste sur le champ de bataille).
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "addSubtypes", subtypes: ["Aura"] } });
+      }
+      if (!c || c.zone !== "graveyard" || !/\bCreature\b/.test(currentTypeLine(g, c))) {
+        // Plus de carte à remettre : l'Aura n'enchante rien et va au cimetière (704.5m).
+        log(g, null, `${cardName(g, aura)} n'a plus de carte de créature à ramener.`);
+        delete aura.attachedTo;
+        if (/\bAura\b/.test(currentTypeLine(g, aura))) moveCardTo(g, aura.instanceId, "graveyard", "top");
+        break;
+      }
+      const name = cardName(g, c);
+      const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+      if (entered.zone !== "battlefield") break;
+      c_noteObject(entered.instanceId);
+      aura.reanimated = { id: entered.instanceId, moves: entered.moves ?? 0 };
+      aura.attachedTo = entered.instanceId;
+      aura.timestamp = nextTimestamp(g);
+      log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}, enchanté(e) par ${cardName(g, aura)}.`);
+      break;
+    }
+    case "sacrificeReanimated": {
+      // « that creature's controller sacrifices it » : la créature ramenée par cette Aura, si c'est encore le même objet.
+      const aura = self ?? (ability ? g.cards[ability.sourceId] : undefined);
+      const link = aura?.reanimated;
+      if (!aura || !link) break;
+      delete aura.reanimated;
+      const c = g.cards[link.id];
+      if (!c || c.zone !== "battlefield" || (c.moves ?? 0) !== link.moves) break;
+      const name = cardName(g, c);
+      const who = g.players[c.controllerId]!;
+      sacrificePermanent(g, c);
+      log(g, null, `${who.name} sacrifie ${name} (${sourceName}).`);
+      break;
+    }
+    case "namedRevealUntil": {
+      const said = source.choices?.[effects.indexOf(effect)]?.[0]?.slice(WORD_OPTION.length) ?? "";
+      if (said) log(g, null, `${caster.name} nomme « ${said} » (${sourceName}).`);
+      const lib = caster.zones.library;
+      const first = lib.slice(0, effect.exileFirst);
+      for (const id of first) moveCardTo(g, id, "exile", "top");
+      if (first.length > 0) log(g, null, `${caster.name} exile les ${plural(first.length, "carte")} du dessus de sa bibliothèque.`);
+      // Révéler jusqu'à une carte du nom choisi (un nom de face compte aussi) ; les autres cartes révélées sont exilées.
+      const named = (id: CardInstanceId) => {
+        const d = g.cardData[g.cards[id]!.cardId];
+        return !!d && (d.name === said || (d.faces ?? []).some((f) => f.name === said));
+      };
+      const revealed: CardInstanceId[] = [];
+      let hit: CardInstanceId | undefined;
+      while (lib.length > 0) {
+        const id = lib[0]!;
+        revealed.push(id);
+        if (named(id)) {
+          hit = id;
+          break;
+        }
+        moveCardTo(g, id, "exile", "top");
+      }
+      if (hit) {
+        const name = cardName(g, g.cards[hit]!);
+        moveCardTo(g, hit, "hand", "top");
+        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} et met ${name} dans sa main ; les autres sont exilées.`);
+      } else log(g, null, `${caster.name} révèle et exile toute sa bibliothèque (${plural(revealed.length, "carte")}) sans trouver « ${said} ».`);
+      break;
+    }
+    case "exileUntilKeepOrPair": {
+      // Tainted Pact : une carte à la fois ; le joueur peut la garder sauf si son nom est déjà parmi les cartes exilées ainsi.
+      const seen = new Set<string>();
+      let step = 0;
+      while (caster.zones.library.length > 0) {
+        const top = g.cards[caster.zones.library[0]!]!;
+        const name = cardName(g, top);
+        moveCardTo(g, top.instanceId, "exile", "top");
+        step++;
+        if (seen.has(name)) {
+          log(g, null, `${caster.name} exile ${name}, un deuxième exemplaire du même nom : ${sourceName} s'arrête.`);
+          break;
+        }
+        seen.add(name);
+        const keep = askReplacementChoice(caster.id, `${sourceName} (carte ${step}) : mettre ${name} dans ta main ?`, [{ id: "yes", label: `Mettre ${name} dans ma main` }, { id: "no", label: "Continuer à exiler" }], "yes");
+        if (keep === "yes") {
+          const c = g.cards[top.instanceId];
+          if (c?.zone === "exile") moveCardTo(g, c.instanceId, "hand", "top");
+          log(g, null, `${caster.name} met ${name} dans sa main (${sourceName}, ${plural(step, "carte")} exilée${step > 1 ? "s" : ""}).`);
+          break;
+        }
+        log(g, null, `${caster.name} exile ${name} et continue (${sourceName}).`);
       }
       break;
     }

@@ -178,6 +178,12 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
     const who = () => (cached ??= resolveSubject(subject, tgt, last, lastPlayer))!;
     const single = parseVerb(rest, who, last, subject);
     if (single) return single;
+    // Une liste de verbes : « sacrifices a creature or planeswalker of their choice, discards a card, and loses 3 life » (Archon of Cruelty).
+    const list = rest.split(/, (?:and |then )?/i);
+    if (list.length >= 3 && /, (?:and|then) [^,]+$/i.test(rest)) {
+      const all = list.map((part) => parseVerb(part, who, last, subject));
+      if (all.every((e) => e)) return all.flatMap((e) => e!);
+    }
     // Deux verbes : « draws two cards and loses 2 life », « loses 2 life and you gain 2 life » (le second sujet peut changer).
     const parts = rest.split(/ and /i);
     for (let i = 1; i < parts.length; i++) {
