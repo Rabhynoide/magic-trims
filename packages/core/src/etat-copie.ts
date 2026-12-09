@@ -16,9 +16,40 @@ function freezeDeep<T>(value: T): T {
   return value;
 }
 
+/**
+ * Copie profonde d'un arbre d'objets et de tableaux simples. Plus rapide que `structuredClone` pour les joueurs, la
+ * pile, le combat… Les cartes, elles, restent copiées par `structuredClone` : copiées à la main, elles ralentissent tout
+ * le reste du moteur (essai mesuré pour #469). Un objet partagé entre deux branches devient deux copies : seul partage vu
+ * dans la suite de tests, les couleurs d'un sort (historique des sorts lancés et événement), jamais modifiées en place.
+ */
+function copyTree<T>(value: T): T {
+  if (Array.isArray(value)) {
+    const n = value.length;
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = value[i];
+      out[i] = v !== null && typeof v === "object" ? copyTree(v) : v;
+    }
+    return out as T;
+  }
+  const out: Record<string, unknown> = {};
+  for (const k in value as Record<string, unknown>) {
+    const v = (value as Record<string, unknown>)[k];
+    out[k] = v !== null && typeof v === "object" ? copyTree(v) : v;
+  }
+  return out as T;
+}
+
 export function cloneState(state: GameState): GameState {
-  const { cardData, log, ...rest } = state;
-  const copy = structuredClone(rest) as GameState;
+  const { cardData, log } = state;
+  // Même ordre de clés qu'avant (celles de l'état, puis `cardData` et `log`) : les sauvegardes et empreintes n'en changent pas.
+  const out: Record<string, unknown> = {};
+  for (const k in state) {
+    if (k === "cardData" || k === "log") continue;
+    const v = (state as unknown as Record<string, unknown>)[k];
+    out[k] = v === null || typeof v !== "object" ? v : k === "cards" ? structuredClone(v) : copyTree(v);
+  }
+  const copy = out as unknown as GameState;
   for (const data of Object.values(cardData)) if (!Object.isFrozen(data)) freezeDeep<CardData>(data);
   copy.cardData = { ...cardData };
   copy.log = log.slice();
