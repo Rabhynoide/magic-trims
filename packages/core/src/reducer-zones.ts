@@ -1,0 +1,791 @@
+import { counterKey } from "./counters.js";
+import { isClassText } from "./text.js";
+import { areTeammates } from "./modes.js";
+import { matchesPermanent } from "./effects.js";
+import { sagaChapters } from "./triggers.js";
+import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue } from "./statics.js";
+import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
+import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
+import { ActionError } from "./reducer-types.js";
+import { cardName, dayNightBound, log, noteDeath, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
+import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
+import { currentTypeLine } from "./reducer-mana.js";
+import { entersUntapped, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
+import { V } from "./reducer-variables.js";
+import { addCounters, setClassLevel } from "./reducer-marqueurs.js";
+import { opponentsOf } from "./reducer-degats.js";
+import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
+import { zoneBatchOf } from "./reducer-effets.js";
+import { removeAttacker } from "./reducer-combat.js";
+
+// ---------------------------------------------------------------------------
+// Outils internes, exportés pour la mise en place de partie et les tests.
+
+export function getPlayer(g: GameState, id: PlayerId): PlayerState {
+  const player = g.players[id];
+  if (!player) throw new ActionError("Joueur inconnu.");
+  return player;
+}
+
+
+export function getCard(g: GameState, id: CardInstanceId): CardInstance {
+  const card = g.cards[id];
+  if (!card) throw new ActionError("Carte introuvable.");
+  return card;
+}
+
+
+/** Liste (modifiable) des cartes d'une zone. */
+export function zoneList(g: GameState, card: Pick<CardInstance, "zone" | "ownerId" | "controllerId">): CardInstanceId[] {
+  if (card.zone === "stack" || card.zone === "planarDeck" || card.zone === "plane") return g[card.zone];
+  const holder = card.zone === "battlefield" || card.zone === "phasedOut" ? card.controllerId : card.ownerId;
+  return g.players[holder]!.zones[card.zone];
+}
+
+
+export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): boolean {
+  if (card.revealedTo.includes(viewerId)) return true;
+  // Realmwalker, Bolas's Citadel : son propriétaire peut regarder à tout moment la carte du dessus de sa bibliothèque.
+  if (card.zone === "library" && card.ownerId === viewerId && g.players[viewerId]?.zones.library[0] === card.instanceId && looksAtTop(g, viewerId)) return true;
+  // Oracle of Mul Daya : « Play with the top card of your library revealed » : visible de tous.
+  if (card.zone === "library" && g.players[card.ownerId]?.zones.library[0] === card.instanceId && playsTopRevealed(g, card.ownerId)) return true;
+  if (HIDDEN_ORDERED_ZONES.has(card.zone)) return false;
+  if (card.zone === "hand") {
+    return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
+  }
+  if (card.faceDown) return card.controllerId === viewerId;
+  return true;
+}
+
+
+export function isVisibleToAll(card: CardInstance): boolean {
+  return PUBLIC_ZONES.has(card.zone) && !card.faceDown;
+}
+
+
+/**
+ * Un joueur peut manipuler ses propres cartes, et toute carte visible par tous
+ * (pratique pour détruire ou voler un permanent adverse : le journal garde la
+ * trace de qui a fait quoi).
+ */
+export function assertCanHandle(g: GameState, actor: PlayerState, card: CardInstance): void {
+  if (card.ownerId === actor.id || card.controllerId === actor.id) return;
+  if (PUBLIC_ZONES.has(card.zone)) return;
+  throw new ActionError("Tu ne peux pas toucher aux cartes cachées d'un autre joueur.");
+}
+
+
+export function removeFromZone(g: GameState, card: CardInstance): void {
+  const list = zoneList(g, card);
+  const index = list.indexOf(card.instanceId);
+  if (index >= 0) list.splice(index, 1);
+}
+
+
+export function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone, position: "top" | "bottom" | number): void {
+  if (typeof position === "number") {
+    list.splice(Math.max(0, Math.min(position, list.length)), 0, id);
+  } else if (position === "bottom") {
+    list.push(id);
+  } else if (HIDDEN_ORDERED_ZONES.has(zone)) {
+    // Bibliothèque et autres pioches : l'index 0 est le dessus.
+    list.unshift(id);
+  } else {
+    // Autres zones : la carte la plus récente est à la fin (dessus du cimetière, haut de la pile).
+    list.push(id);
+  }
+}
+
+
+/**
+ * Déplace une carte en appliquant les règles de changement de zone :
+ * - une carte qui quitte le champ de bataille perd ses marqueurs, se dégage,
+ *   revient à son propriétaire et se détache ;
+ * - un jeton qui quitte le champ de bataille cesse d'exister ;
+ * - une carte qui entre dans une bibliothèque devient un nouvel objet inconnu ;
+ * - lancer son commandant depuis la zone de commandement augmente la taxe.
+ *
+ * Retourne la carte déplacée (son identifiant peut avoir changé).
+ */
+/** Le marqueur de finalité (Shuri's Fabricator). */
+export const FINALITY = "finality";
+
+
+/** Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis. */
+export function discardCard(g: GameState, cardId: CardInstanceId): void {
+  const c = getCard(g, cardId);
+  const playerId = c.ownerId;
+  // Folie (702.35a) : défaussée en exil plutôt qu'au cimetière (remplacement), puis une capacité déclenchée permet de la lancer.
+  if (c.zone === "hand" && madnessCost(g.cardData[c.cardId], c.faceIndex)) {
+    const exiled = moveCardTo(g, cardId, "exile", "top");
+    if (exiled.zone === "exile") {
+      log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
+      emit(g, { type: "discarded", playerId, cardId });
+      emit(g, { type: "madnessExiled", cardId });
+      return;
+    }
+  }
+  const moved = moveCardTo(g, cardId, "graveyard", "top");
+  if (moved.zone === "graveyard") emit(g, { type: "discarded", playerId, cardId });
+}
+
+
+/**
+ * « If this would enter, you may discard a land card instead » / « sacrifice a Swamp instead » : le joueur paie (il choisit la carte, ou refuse quand c'est facultatif).
+ * Retourne vrai si le coût est payé : la carte arrive alors sur le champ de bataille. Sans coût payé, elle va au cimetière de son propriétaire.
+ */
+export function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullable<ReturnType<typeof entersInstead>>, playerId: PlayerId): boolean {
+  const player = g.players[playerId]!;
+  const name = cardName(g, card);
+  const discard = "discard" in instead.pay ? instead.pay.discard : undefined;
+  const candidates = discard
+    ? player.zones.hand.filter((id) => id !== card.instanceId && new RegExp(`\\b${discard}\\b`, "i").test(currentTypeLine(g, g.cards[id]!)))
+    : player.zones.battlefield.filter((id) => id !== card.instanceId && new RegExp(`\\b${(instead.pay as { sacrifice: string }).sacrifice}\\b`).test(currentTypeLine(g, g.cards[id]!)));
+  if (candidates.length === 0) {
+    log(g, null, `${player.name} ne peut pas ${discard ? "défausser de terrain" : "sacrifier de Marais"} : ${name} va au cimetière.`);
+    return false;
+  }
+  const NONE = "non";
+  const options = candidates.map((id) => ({ id, label: `${discard ? "Défausser" : "Sacrifier"} ${cardName(g, g.cards[id]!)}` }));
+  if (instead.optional) options.push({ id: NONE, label: `Ne pas défausser : ${name} va au cimetière` });
+  // Une seule carte possible et paiement obligatoire (Lake of the Dead avec un seul Marais) : pas de question.
+  const answer = options.length === 1 && !instead.optional ? options[0]!.id : askReplacementChoice(playerId, `${name} arrive sur le champ de bataille`, options, instead.optional ? NONE : candidates[0]!);
+  if (answer === NONE) {
+    log(g, null, `${player.name} ne défausse pas de terrain : ${name} va au cimetière.`);
+    return false;
+  }
+  const paid = g.cards[answer]!;
+  const paidName = cardName(g, paid);
+  if (discard) discardCard(g, answer);
+  else sacrificePermanent(g, paid);
+  log(g, null, `${player.name} ${discard ? "défausse" : "sacrifie"} ${paidName} à la place : ${name} arrive sur le champ de bataille.`);
+  return true;
+}
+
+
+export function moveCardTo(
+  g: GameState,
+  cardId: CardInstanceId,
+  to: Zone,
+  position: "top" | "bottom" | number,
+  options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
+): CardInstance {
+  const card = getCard(g, cardId);
+  const from = card.zone;
+  // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
+  if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
+  // Don't Blink : « Until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle
+  // them into their libraries instead » (remplacement, 614.1a).
+  if (to === "battlefield" && g.enterFromExileShuffle === g.turn.number && (from === "exile" || (from === "stack" && card.castFromExile)) && !card.isToken) {
+    const data = g.cardData[card.cardId];
+    const typeLine = from === "stack" ? currentTypeLine(g, card) : (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
+    if (/\bCreature\b/.test(typeLine)) {
+      const owner = g.players[card.ownerId]!;
+      const name = cardName(g, card);
+      const moved = moveCardTo(g, cardId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${name} n'arrive pas sur le champ de bataille : ${owner.name} la mélange dans sa bibliothèque.`);
+      return moved;
+    }
+  }
+  // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
+  const spellX = from === "stack" ? card.xValue : undefined;
+  // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
+  if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
+  // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
+  if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
+    card.cardId = card.originalCardId;
+    delete card.originalCardId;
+    delete card.bestowed;
+    delete card.unlocked;
+  }
+  // Rétrospective, perturbation (702.34a, 702.146a) : un sort lancé depuis le cimetière qui quitterait la pile est exilé à la place.
+  // The Eighth Doctor : « If this permanent would leave the battlefield… » ne vaut que pour le permanent que devient le sort.
+  if (from === "stack" && to !== "battlefield") delete card.exileIfLeavesBattlefield;
+  if (from === "stack" && card.exileIfLeaves && to === "graveyard") {
+    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
+    to = "exile";
+  }
+  // Unearth (702.84a) : un permanent revenu ainsi qui quitterait le champ de bataille est exilé à la place.
+  if (from === "battlefield" && card.exileIfLeavesBattlefield && to !== "exile" && to !== "battlefield") {
+    log(g, null, `${cardName(g, card)} est exilé(e) à la place.`);
+    to = "exile";
+  }
+  // Remplacements d'une mise au cimetière (614.1a, 614.6), dans la file 616.1 (le contrôleur de l'objet, ou son propriétaire, choisit l'ordre) :
+  // Benevolent Geist, marqueur de finalité, statiques `graveyardReplace` (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano)
+  // et effets « this turn » (Malicious Eclipse).
+  let shuffleAfter = false;
+  if (to === "graveyard" && !card.ability && !card.spellCopy) {
+    type GyEvent = { to: Zone; position: "top" | "bottom" | number; shuffle?: boolean };
+    const reps: Replacement<GyEvent>[] = [];
+    const destLabel: Record<GraveyardReplace["to"], string> = { exile: "exilé(e) à la place", libraryTop: "mis(e) sur la bibliothèque de son propriétaire à la place", libraryBottom: "mis(e) sous la bibliothèque de son propriétaire à la place", libraryShuffle: "mélangé(e) dans la bibliothèque de son propriétaire à la place" };
+    const destEvent = (t: GraveyardReplace["to"]): GyEvent => (t === "exile" ? { to: "exile", position: "top" } : { to: "library", position: t === "libraryBottom" ? "bottom" : "top", ...(t === "libraryShuffle" ? { shuffle: true } : {}) });
+    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean) =>
+      reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => log(g, null, `${cardName(g, card)} est ${destLabel[t]}.`) });
+    const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
+    if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
+    // « If that creature would die this turn, exile it instead » (Puncturing Blow, Anger of the Gods : 614.1a, dans la file 616.1).
+    if (from === "battlefield" && card.exileIfDiesTurn === g.turn.number && !card.faceDown && isCreature(g, card)) push("exil-si-meurt", `${cardName(g, card)} : exilé(e) s'il meurt ce tour`, "exile", false);
+    if (from === "battlefield" && (card.counters[FINALITY] ?? 0) > 0) {
+      reps.push({ id: "finalité", label: "Marqueur de finalité", self: true, applies: (e) => e.to === "graveyard", apply: () => ({ to: "exile", position: "top" }), commit: () => log(g, null, `${cardName(g, card)} est exilé à la place (marqueur de finalité).`) });
+    }
+    const typeLine = from === "battlefield" ? currentTypeLine(g, card) : (g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
+    const fits = (rep: GraveyardReplace, ctrl: PlayerId, holder: CardInstance | undefined): boolean => {
+      if (!rep.anywhere && from !== "battlefield") return false;
+      if (rep.dies && (from !== "battlefield" || card.faceDown || !isCreature(g, card))) return false;
+      if (rep.self) return !!holder && holder.instanceId === card.instanceId;
+      if (rep.filter && (from !== "battlefield" || !matchesPermanent(g, card, rep.filter, ctrl))) return false;
+      if (rep.cards) {
+        if (card.isToken && !rep.cards.tokens) return false;
+        if (rep.cards.types && !rep.cards.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) return false;
+        if (rep.cards.owner === "you" && card.ownerId !== ctrl) return false;
+        if (rep.cards.owner === "opponents" && (card.ownerId === ctrl || areTeammates(g, card.ownerId, ctrl))) return false;
+      }
+      if (rep.damagedBy === "self" && (!holder || !card.damagedBy?.includes(holder.instanceId))) return false;
+      if (rep.damagedBy === "attached" && (!holder?.attachedTo || !card.damagedBy?.includes(holder.attachedTo))) return false;
+      return true;
+    };
+    // Remplacement de soi-même (616.1a), imprimé sur la carte qui bouge (de n'importe quelle zone avec « from anywhere »).
+    own.forEach((s, i) => {
+      if (s.kind === "graveyardReplace" && s.rep.self && fits(s.rep, card.controllerId, card)) push(`soi:${i}`, `${cardName(g, card)} : ${destLabel[s.rep.to]}`, s.rep.to, true);
+    });
+    for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
+      staticsOf(g, holder).forEach((s, i) => {
+        if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
+          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}`, s.rep.to, false);
+          // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
+          if (s.rep.to === "exile") {
+            const last = reps.at(-1)!;
+            const commit = last.commit;
+            last.commit = (before) => {
+              commit?.call(last, before);
+              emit(g, { type: "replacedExile", sourceId: holder.instanceId, cardId: card.instanceId });
+            };
+          }
+        }
+      });
+    }
+    (g.graveyardReplaces ?? []).forEach((r, i) => {
+      if (fits(r.rep, r.controllerId, undefined)) push(`tour:${i}`, `${r.sourceName} : ${destLabel[r.rep.to]}`, r.rep.to, false);
+    });
+    if (reps.length > 0) {
+      const chooserId = from === "battlefield" ? card.controllerId : card.ownerId;
+      const out = resolveReplacements<GyEvent>({ to, position }, reps, { chooser: { playerId: chooserId, what: `${cardName(g, card)} irait au cimetière` } }).event;
+      to = out.to;
+      position = out.position;
+      shuffleAfter = !!out.shuffle;
+    }
+  }
+  // 616.1b, c : contrôleur et copie d'abord (Gather Specimens, Essence of the Wild) ; les autres remplacements d'arrivée sont lus
+  // ensuite sur l'objet tel qu'il arrive (614.12 : une créature qui arrive en copie d'Essence of the Wild n'arrive pas engagée).
+  if (to === "battlefield" && from !== "battlefield" && !card.ability && !options.faceDown) {
+    const startData = options.copyDataId ?? card.cardId;
+    const e = entryReplacement(g, card, options.controllerId ?? card.controllerId, startData, options.copyDataId ? 0 : card.faceIndex);
+    if (e.controllerId !== (options.controllerId ?? card.controllerId) || e.dataId !== startData) options = { ...options, controllerId: e.controllerId, copyDataId: e.dataId === card.cardId ? undefined : e.dataId };
+  }
+  // 800.4b : un objet qui serait mis sur le champ de bataille ou sur la pile sous le contrôle d'un joueur qui a quitté la partie
+  // reste dans sa zone.
+  if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
+    log(g, null, `${cardName(g, card)} reste ${zoneTo(from)} : ${g.players[options.controllerId ?? card.controllerId]!.name} a quitté la partie (800.4b).`);
+    return card;
+  }
+  // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
+  if (to === "battlefield" && from !== "battlefield" && !card.ability) {
+    const instead = entersInstead(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
+    if (instead && !paidEntersInstead(g, card, instead, options.controllerId ?? card.controllerId)) to = "graveyard";
+  }
+  // Règle 903.9b : un commandant qui irait en main ou en bibliothèque (de n'importe où) peut aller en zone de commandement à la place.
+  // C'est un remplacement : le propriétaire choisit avant le déplacement, la carte n'arrive jamais en main (pas de déclencheur d'arrivée en main).
+  if (card.isCommander && !card.ability && !card.isToken && from !== to && (to === "hand" || to === "library") && !g.players[card.ownerId]!.hasConceded) {
+    const answer = askReplacementChoice(
+      card.ownerId,
+      `${cardName(g, card)} irait ${zoneTo(to)} : zone de commandement à la place ?`,
+      [
+        { id: "command", label: "Zone de commandement" },
+        { id: "stay", label: to === "hand" ? "En main" : "En bibliothèque" },
+      ],
+      "command",
+    );
+    if (answer === "command") {
+      log(g, card.ownerId, `${g.players[card.ownerId]!.name} met ${cardName(g, card)} dans la zone de commandement à la place.`);
+      to = "command";
+      position = "top";
+    }
+  }
+  // Ses valeurs copiables au moment où il part (une copie reste une copie : Ratadrabik).
+  const lastDataId = card.cardId;
+  // Les capacités déclenchées qu'il avait gagnées, vues avant que les effets ne le quittent (dernière information connue).
+  const grantedTexts = from === "battlefield" ? grantedAbilityTexts(g, card) : [];
+  // 608.2h / 113.7a : ses caractéristiques au moment où il part, pour les capacités dont il est la source et qui restent sur la pile.
+  if (from === "battlefield" && to !== "battlefield" && !card.ability) {
+    card.lastKnown = { moves: card.moves ?? 0, typeLine: currentTypeLine(g, card), colors: colorsOf(g, card), counters: { ...card.counters }, controllerId: card.controllerId, tapped: card.tapped, ...(card.attachedTo ? { attachedTo: card.attachedTo } : {}) };
+  }
+  if (from !== to && !card.ability) card.moves = (card.moves ?? 0) + 1;
+  // Une copie (Clone, Sakashima) redevient elle-même hors du champ de bataille.
+  if (card.copyBaseId) {
+    card.cardId = card.copyBaseId;
+    delete card.copyBaseId;
+  }
+  const wasPublic = isVisibleToAll(card);
+  removeFromZone(g, card);
+  if (from === "exile") {
+    delete card.exiledUntilMonarch;
+    delete card.exiledUntilLeaves;
+    delete card.exiledUntilLeavesFrom;
+  }
+  // Une capacité qui quitte la pile (résolue, contrée, retirée) disparaît.
+  if (card.ability) {
+    delete g.cards[card.instanceId];
+    return card;
+  }
+  // Une copie de sort qui quitte la pile sans arriver sur le champ de bataille cesse d'exister (règle 707.10a).
+  if (card.spellCopy && from === "stack") {
+    delete card.spellCopy;
+    delete card.newTargets;
+    if (to !== "battlefield") {
+      delete g.cards[card.instanceId];
+      return card;
+    }
+  }
+  // « Meurt » : une créature va du champ de bataille au cimetière (règle 700.4).
+  const dies =
+    from === "battlefield" && to === "graveyard" && !card.faceDown && isCreature(g, card)
+      ? ({
+          type: "dies",
+          cardId: card.instanceId,
+          controllerId: card.controllerId,
+          dataId: lastDataId,
+          faceIndex: card.faceIndex,
+          isToken: card.isToken,
+          ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
+          ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
+          ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
+          stats: creatureStats(g, card),
+          subtypes: (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean),
+        } as const)
+      : null;
+  // Sous-types de la créature qui meurt (dernière information connue) : « Zubera that died this turn ».
+  const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
+  // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
+  const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
+  const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
+  if (splitting) {
+    const self = card.merged!.find((m) => m.self);
+    if (self && /^(mut|meld):/.test(card.cardId)) {
+      card.cardId = self.cardId;
+      card.faceIndex = self.faceIndex;
+    }
+  }
+
+  if (to === "battlefield" && from !== "battlefield") {
+    if (options.copyDataId && g.cardData[options.copyDataId]) {
+      card.copyBaseId = card.cardId;
+      card.cardId = options.copyDataId;
+      card.faceIndex = 0;
+    }
+    card.summoningSick = true;
+    card.enteredTurn = g.turn.number;
+    const enteringData = g.cardData[card.cardId];
+    const enteringPlayer = g.players[card.controllerId];
+    if (enteringPlayer && !card.faceDown && /\bLand\b/.test(enteringData?.typeLine ?? "")) {
+      const n = enteringPlayer.landsEnteredThisTurn?.turn === g.turn.number ? enteringPlayer.landsEnteredThisTurn.count : 0;
+      enteringPlayer.landsEnteredThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+    if (enteringPlayer && (card.faceDown || /\bCreature\b/.test(enteringData?.typeLine ?? ""))) {
+      const n = enteringPlayer.creaturesEnteredThisTurn?.turn === g.turn.number ? enteringPlayer.creaturesEnteredThisTurn.count : 0;
+      enteringPlayer.creaturesEnteredThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+    card.echoDue = true;
+    delete card.powerUpUsed;
+    for (const text of options.grantAbilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+    // Jour et nuit (702.145) : un permanent « daybound » fait commencer le jour ; la nuit, il arrive transformé.
+    if (!card.faceDown && card.faceIndex === 0 && dayNightBound(g, card) === "day") {
+      if (!g.dayNight) setDayNight(g, "day");
+      else if (g.dayNight === "night" && (g.cardData[card.cardId]?.faces?.length ?? 0) === 2) card.faceIndex = 1;
+    }
+    // Un planeswalker arrive avec ses marqueurs de loyauté.
+    const data = g.cardData[card.cardId];
+    const loyalty = card.startingLoyalty ?? parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
+    delete card.startingLoyalty;
+    if (!card.faceDown && Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
+      card.counters["loyalty"] = loyalty;
+      card.hasLoyalty = true;
+    }
+    // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).
+    const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
+    for (const e of extra) {
+      if (e.counter === "loyalty" && !card.hasLoyalty) continue;
+      addCounters(g, card, e.counter, e.count);
+    }
+    delete card.enterExtraCounters;
+    // Displaced Dinosaurs (614.12) : le permanent arrive déjà créature 7/7 Dinosaure, en plus de ses autres types, sans fin d'effet.
+    if (!card.faceDown)
+      for (const b of enterAsByOthers(g, card)) {
+        card.animated = { ...card.animated, power: b.power, toughness: b.toughness, types: ["Creature"], subtypes: b.subtypes, timestamp: nextTimestamp(g), forever: true };
+        log(g, null, `${cardName(g, card)} arrive en tant que créature ${b.power}/${b.toughness}${b.subtypes.length ? ` ${b.subtypes.join(" ")}` : ""} en plus de ses autres types.`);
+      }
+    // Arena of Glory : le mana dépensé pour ce sort de créature lui donne la célérité jusqu'à la fin du tour.
+    if (card.enterHaste) {
+      addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+      delete card.enterHaste;
+    }
+    // Une bataille arrive avec ses marqueurs de défense ; son contrôleur lui donne pour protecteur l'adversaire suivant dans l'ordre du tour.
+    const defense = parseInt(data?.faces?.[card.faceIndex]?.defense ?? data?.defense ?? "", 10);
+    if (!card.faceDown && Number.isFinite(defense) && /\bBattle\b/.test(currentTypeLine(g, card))) {
+      card.counters["défense"] = defense;
+      card.hasDefense = true;
+      // Le protecteur choisi en lançant la bataille ; sans choix (posée par un effet), l'adversaire suivant dans l'ordre du tour.
+      const first = Math.max(0, g.turnOrder.indexOf(card.controllerId));
+      const foes = [...g.turnOrder.slice(first + 1), ...g.turnOrder.slice(0, first)].filter((id) => id !== card.controllerId && !g.players[id]!.hasConceded);
+      const protector = card.protectorId && foes.includes(card.protectorId) ? card.protectorId : foes[0];
+      if (protector) {
+        card.protectorId = protector;
+        log(g, null, `${g.players[protector]!.name} protège ${cardName(g, card)}.`);
+      } else delete card.protectorId;
+    }
+    // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
+    if (!card.faceDown && sagaChapters(data, card.faceIndex) > 0) {
+      const start = card.chapter ?? 1;
+      if (!countersForbiddenOn(g, card)) card.counters["lore"] = start;
+      emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
+    }
+    delete card.chapter;
+    // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
+    if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
+    // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
+    if (!card.faceDown) {
+      for (const { counter, count, per, condition, kickedWith, keywords, abilities, each } of entersWithCounters(data, card.faceIndex)) {
+        if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
+        if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
+        if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
+        if (condition === "castFromHand" && !(from === "stack" && card.castFromHand)) continue;
+        if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
+        // Déchaîner, émeute : le choix fait à la résolution du sort (`enterWithCounter`) ; sans sort, pas de marqueur.
+        if (condition === "chosen" || condition === "riot") {
+          const chosen = from === "stack" && card.enterWithCounter === true;
+          delete card.enterWithCounter;
+          if (!chosen) {
+            if (condition === "riot") {
+              grantKeywords(g, card, ["haste"]);
+              log(g, null, `${cardName(g, card)} arrive sans marqueur et gagne la célérité (émeute).`);
+            }
+            continue;
+          }
+        }
+        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count;
+        // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
+        if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
+        for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
+        // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
+        if (per) n *= countValue(g, per.kind === "permanents" ? { ...per, filter: { ...per.filter, others: true } } : per, card);
+        if (n > 0) addCounters(g, card, counter, n);
+      }
+    }
+    // Suspension : une créature lancée ainsi a la célérité tant que son contrôleur la contrôle (702.62a).
+    if (from === "stack" && card.suspendCast && !card.faceDown && /\bCreature\b/.test(currentTypeLine(g, card))) {
+      grantKeywords(g, card, ["haste"]);
+    }
+  }
+  if (from === "stack" && to !== "stack") {
+    delete card.targets;
+    delete card.xValue;
+  }
+  if (from === "battlefield" && to !== "battlefield") {
+    // Révolte : un permanent de ce joueur a quitté le champ de bataille ce tour.
+    const leaver = g.players[card.controllerId];
+    if (leaver) leaver.leftBattlefieldTurn = g.turn.number;
+    // Fight for the Throne : la créature meurt ce tour-là, le joueur devient le monarque (s'il contrôle son commandant).
+    if (to === "graveyard" && card.monarchOnDeath?.turn === g.turn.number && (!card.monarchOnDeath.ifCommander || controlsCommander(g, card.monarchOnDeath.playerId))) {
+      setMonarch(g, card.monarchOnDeath.playerId);
+    }
+    delete card.monarchOnDeath;
+    delete card.suspected;
+    // 722.3c : la copie du sort préparé cesse d'exister quand le permanent quitte le champ de bataille.
+    if (card.prepared) unprepare(g, card);
+    delete card.exileIfLeavesBattlefield;
+    delete card.exileIfDiesTurn;
+    // Mysterious Limousine : les cartes exilées « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
+    for (const other of Object.values(g.cards)) {
+      if (other.zone !== "exile" || other.exiledUntilLeaves !== card.instanceId) continue;
+      // 610.3 : l'objet retourne dans sa zone précédente (Valki : la main de son propriétaire).
+      if (other.exiledUntilLeavesFrom === "hand") {
+        const back = moveCardTo(g, other.instanceId, "hand", "top");
+        log(g, null, `${cardName(g, back)} retourne dans la main de ${g.players[back.ownerId]!.name}.`);
+        continue;
+      }
+      const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
+      log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+    }
+    if (!card.faceDown) {
+      const auras = Object.values(g.cards)
+        .filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown)
+        .map((o) => ({ cardId: o.instanceId, controllerId: o.controllerId, dataId: o.cardId, faceIndex: o.faceIndex }));
+      emit(g, {
+        type: "leaves",
+        cardId: card.instanceId,
+        controllerId: card.controllerId,
+        dataId: lastDataId,
+        faceIndex: card.faceIndex,
+        to,
+        ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
+        ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
+        ...(card.exileLink ? { exileLink: card.exileLink } : {}),
+        ...(auras.length > 0 ? { auras } : {}),
+        ...(leavingStats ? { creature: true, stats: leavingStats } : {}),
+        batch: zoneBatchOf(g),
+      });
+    }
+    delete card.summoningSick;
+    delete card.hasLoyalty;
+    delete card.hasDefense;
+    delete card.defeatTriggered;
+    delete card.protectorId;
+    delete card.damage;
+    delete card.deathtouched;
+    delete card.damagedBy;
+    delete card.blockRequirements;
+    { delete card.ptBoost; delete card.ptBoostFrom; }
+    delete card.ptSwitches;
+    delete card.crewed;
+    delete card.crewedBy;
+    delete card.saddled;
+    delete card.saddledBy;
+    delete card.tempCopyRevert;
+    delete card.copyWhileTapped;
+    delete card.animated;
+    delete card.usedAbilities;
+    delete card.monstrous;
+    delete card.modesChosen;
+    if (g.combat) {
+      removeAttacker(g.combat, card.instanceId);
+      delete g.combat.blockers[card.instanceId];
+    }
+    card.tapped = false;
+    card.counters = {};
+    // 603.10a : « becomes unattached » regarde en arrière quand l'Équipement lui-même quitte le champ de bataille.
+    const leftHost = card.attachedTo;
+    delete card.attachedTo;
+    if (leftHost) emit(g, { type: "unattached", cardId: card.instanceId, hostId: leftHost, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
+    delete card.attachedPlayer;
+    delete card.chosenType;
+    for (const other of Object.values(g.cards)) {
+      if (other.attachedTo !== card.instanceId) continue;
+      delete other.attachedTo;
+      emitUnattached(g, other, card.instanceId);
+      // Grâce (702.103f) : l'Aura n'est plus attachée et redevient une créature.
+      if (other.bestowed && other.zone === "battlefield") {
+        unbestow(g, other);
+        continue;
+      }
+      // Une aura sans hôte va au cimetière (règle 704.5m).
+      if (other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
+        moveCardTo(g, other.instanceId, "graveyard", "top");
+        log(g, null, `${cardName(g, other)} n'est plus attachée et va au cimetière.`);
+      }
+    }
+    if (card.isToken) {
+      if (dies) {
+        noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power);
+        emit(g, dies);
+      }
+      delete g.cards[card.instanceId];
+      return card;
+    }
+  }
+
+  if (card.isCommander && from === "command" && to === "stack") {
+    const owner = g.players[card.ownerId]!;
+    owner.commanderCasts[card.instanceId] = (owner.commanderCasts[card.instanceId] ?? 0) + 1;
+  }
+
+  if (from === "stack") {
+    if (to !== "battlefield") delete card.chapter;
+    delete card.cardChoice;
+    delete card.choices;
+    delete card.appliedBefore;
+    delete card.scry;
+    delete card.modes;
+    delete card.castWithCommander;
+    delete card.alternative;
+    delete card.castFromHand;
+    delete card.castFromGraveyard;
+    delete card.bargained;
+    delete card.gainsRebound;
+    delete card.foretold;
+    delete card.suspendCast;
+    if (to !== "battlefield") {
+      delete card.evoked;
+      delete card.castAlt;
+      delete card.escaped;
+      delete card.kicked;
+      delete card.kickCount;
+      delete card.kickedWith;
+      delete card.giftTo;
+    }
+  }
+  if (from === "battlefield" && to !== "battlefield") {
+    delete card.imprinted;
+    delete card.chosenPlayers;
+    delete card.goadedBy;
+    delete card.bondedTo;
+    delete card.manifested;
+    delete card.goadedWhile;
+    delete card.goadedWhileSource;
+    delete card.secretPlayer;
+    delete card.secretRevealed;
+    for (const other of Object.values(g.cards)) {
+      if (other.goadedWhileSource?.some((r) => r.source === card.instanceId)) {
+        other.goadedWhileSource = other.goadedWhileSource.filter((r) => r.source !== card.instanceId);
+        if (other.goadedWhileSource.length === 0) delete other.goadedWhileSource;
+      }
+    }
+    delete card.chosenNumbers;
+    delete card.renowned;
+    // L'Anneau : un porteur qui quitte le champ de bataille n'est plus porteur (701.54c).
+    for (const p of Object.values(g.players)) if (p.ring?.bearer === card.instanceId) delete p.ring.bearer;
+    delete card.castAlt;
+    delete card.escaped;
+    delete card.kicked;
+    delete card.kickCount;
+    delete card.kickedWith;
+    delete card.giftTo;
+    delete card.attackedTurn;
+  }
+  if ((from === "exile" || from === "graveyard") && to !== from) {
+    delete card.castPermission;
+    delete card.exiledWith;
+    delete card.rebound;
+    delete card.suspended;
+    delete card.gainsSuspend;
+    delete card.counters["time"];
+  }
+  card.controllerId = to === "battlefield" || to === "stack" ? (options.controllerId ?? card.controllerId) : card.ownerId;
+  if (from === "battlefield" && to !== "battlefield") {
+    delete card.stayTapped;
+    delete card.sacrificedStats;
+  }
+  // Âme liée (702.95b) : l'appariement cesse quand l'une des deux quitte le champ de bataille.
+  if (from === "battlefield" && to !== "battlefield" && card.pairedWith) {
+    const other = g.cards[card.pairedWith];
+    if (other?.pairedWith === card.instanceId) delete other.pairedWith;
+    delete card.pairedWith;
+  }
+  if (from === "battlefield" && to !== "battlefield") {
+    card.controllerId = card.ownerId;
+    // Un nouvel objet (400.7) : les effets continus qui le touchaient ne lui sont plus liés.
+    delete card.baseControllerId;
+    forgetEffectsOn(g, card.instanceId);
+  }
+  card.zone = to;
+  // Out of Time, The Moment : les permanents hors phase « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
+  if (from === "battlefield" && to !== "battlefield") releasePhased(g, card);
+  if (to === "graveyard" && from !== "graveyard") card.graveyardTurn = g.turn.number;
+  if (to === "battlefield" && from !== "battlefield") {
+    card.timestamp = nextTimestamp(g);
+    card.baseControllerId = card.controllerId;
+  }
+  card.faceDown = (to === "battlefield" || to === "exile") && (options.faceDown ?? false);
+  if (card.faceDown && options.faceDownAs) card.faceDownAs = options.faceDownAs;
+  else delete card.faceDownAs;
+  // Salles (709.5d) : la moitié lancée arrive déverrouillée ; sinon aucune porte ne l'est.
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
+    const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
+    setRoomDoors(g, card, [cast === 0, cast === 1]);
+  }
+  if (to !== "battlefield") card.faceIndex = 0;
+  if (to === "battlefield") card.tapped = options.tapped ?? false;
+  // « This land enters tapped », éventuellement « unless … ».
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTapped(g.cardData[card.cardId], card.faceIndex)) {
+    card.tapped = !entersUntapped(g, card, options.untapChoice ?? false);
+  }
+  // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;
+
+  if (card.faceDown) {
+    card.revealedTo = [card.controllerId];
+  } else if (HIDDEN_ORDERED_ZONES.has(to)) {
+    card.revealedTo = wasPublic ? [...g.turnOrder] : [];
+  } else if (wasPublic) {
+    card.revealedTo = [...g.turnOrder];
+  }
+
+  let id = card.instanceId;
+  if (HIDDEN_ORDERED_ZONES.has(to) && from !== to) {
+    id = renameInstance(g, id);
+  }
+  insertAt(zoneList(g, card), id, to, position);
+  if (splitting) splitMerged(g, card, to, position);
+  // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
+  if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
+  // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).
+  if (from === "graveyard" && to !== "graveyard") {
+    const data = g.cardData[card.cardId];
+    emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
+  }
+  if (dies) {
+    noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power);
+    emit(g, dies);
+  }
+  // The War Doctor : « one or more other cards are put into exile from anywhere ».
+  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id });
+  if (to === "battlefield" && from !== "battlefield") {
+    // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
+    const entered = g.cards[id]!;
+    const what = !entered.faceDown && chooseTypeOf(g.cardData[entered.cardId], entered.faceIndex);
+    if (what && !entered.chosenType) entered.chosenType = what === "card" ? "creature" : what === "color" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.includes("G") === false ? chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)![0]! : "G") : what === "option" ? (chooseOptionsOf(g.cardData[entered.cardId], entered.faceIndex)?.[0] ?? "") : mostCommonCreatureType(g, entered.controllerId);
+    // Flycatcher Giraffid : « enters with your choice of a reach counter or a vigilance counter » : l'option choisie est le marqueur posé.
+    if (what === "option" && entered.chosenType && staticsOfData(g.cardData[entered.cardId], entered.faceIndex).some((st) => st.kind === "chooseType" && st.counterOption)) {
+      addCounters(g, entered, counterKey(entered.chosenType), 1);
+    }
+    // Sower of Discord : « As ~ enters, choose two players » (614.12 : fait avant l'arrivée, sans pile).
+    const nPlayers = !entered.faceDown ? choosePlayersOf(g.cardData[entered.cardId], entered.faceIndex) : 0;
+    if (nPlayers > 0 && !entered.chosenPlayers) {
+      const alive = g.turnOrder.filter((pid) => !g.players[pid]!.hasConceded);
+      const picked: string[] = [];
+      while (picked.length < Math.min(nPlayers, alive.length)) {
+        const left = alive.filter((pid) => !picked.includes(pid));
+        const remaining = Math.min(nPlayers, alive.length) - picked.length;
+        picked.push(
+          left.length === remaining
+            ? left[0]!
+            : askReplacementChoice(entered.controllerId, `${cardName(g, entered)} : choisis un joueur (${picked.length + 1}/${nPlayers})`, left.map((pid) => ({ id: pid, label: g.players[pid]!.name })), left.find((pid) => pid !== entered.controllerId) ?? left[0]!),
+        );
+      }
+      entered.chosenPlayers = picked;
+      log(g, null, `${cardName(g, entered)} : joueurs choisis : ${picked.map((pid) => g.players[pid]!.name).join(", ")}.`);
+    }
+    if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
+    // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
+    if (!entered.faceDown) {
+      for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
+        if (st.kind !== "enterEmblem") continue;
+        const owner = g.players[entered.controllerId]!;
+        const sourceName = cardName(g, entered);
+        const dataId = `emblem-${sourceName}-${st.text.length}`;
+        const text = st.text.replace(/~/g, sourceName);
+        g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: `Emblème de ${sourceName}`, manaCost: "", manaValue: 0, typeLine: "Emblem", oracleText: text, colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "emb", collectorNumber: "0" } as unknown as CardData;
+        const emblem = newInstance(g, dataId, owner.id, "command");
+        owner.zones.command.push(emblem.instanceId);
+        emblem.revealedTo = [...g.turnOrder];
+        emblem.exileLink = entered.instanceId;
+        log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
+      }
+    }
+    emitEnters(g, entered, from === "stack", spellX, true);
+  }
+  const result = g.cards[id]!;
+  if (from !== to) delete result.commanderDeclined;
+  // Darksteel Colossus : « shuffle it into its owner's library » (le mélange change les identifiants : l'objet renvoyé reste le même).
+  if (shuffleAfter && result.zone === "library") shuffleLibrary(g, g.players[result.ownerId]!);
+  return result;
+}
+
+
+/** Le propriétaire du commandant doit choisir : zone de commandement ou non (règles 903.9a et 903.9b). */
+export function askCommanderZone(g: GameState, card: CardInstance): void {
+  g.commanderChoices ??= [];
+  if (g.commanderChoices.some((c) => c.cardId === card.instanceId)) return;
+  g.commanderChoices.push({ cardId: card.instanceId, zone: card.zone, ownerId: card.ownerId });
+}

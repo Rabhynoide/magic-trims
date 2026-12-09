@@ -1,0 +1,269 @@
+import { ATTACKS_EACH_COMBAT } from "./text.js";
+import { isActivePlayer } from "./modes.js";
+import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxOneAttacksPlayer, combatDuties } from "./statics.js";
+import { canAttack, cantAttackPlayer } from "./combat.js";
+import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
+import { pendingBlockers, permanentDefender, pruneDamagePending } from "./reducer-combat.js";
+import { ActionError } from "./reducer-types.js";
+import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
+import { openResponseWindow } from "./reducer-mana.js";
+import { enterStep, startTurn } from "./reducer-etapes.js";
+import { checkStateBasedActions } from "./reducer-joueurs.js";
+import { flushTriggers } from "./reducer-declencheurs.js";
+import { nextActivePlayer } from "./reducer-instances.js";
+import { activePlayers } from "./reducer-verification.js";
+
+/**
+ * Obligation d'attaquer non respectée (508.1d) : une créature de `actor` qui doit attaquer, qui le peut (sans payer de taxe,
+ * jamais obligatoire) et qui ne fait pas partie des attaquants déclarés. Rien si une seule créature peut attaquer et qu'une
+ * attaque a déjà lieu.
+ */
+/** Gideon Jura : le planeswalker que les créatures de ce joueur doivent attaquer pendant ce tour, s'il est encore là. */
+/**
+ * 508.1d : parmi les créatures provoquées qui doivent attaquer un autre joueur que leur provocateur, combien au plus peuvent le faire
+ * quand chaque défenseur ne peut être attaqué que par une créature (Judoon Enforcers) ? Vrai si la déclaration viole l'obligation
+ * autant que la meilleure répartition (affectation maximale créatures → défenseurs), donc si la violation est inévitable.
+ */
+export function goadViolationUnavoidable(g: GameState, actor: PlayerState, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[], foes: PlayerId[]): boolean {
+  const duty: { id: CardInstanceId; others: PlayerId[] }[] = [];
+  for (const id of actor.zones.battlefield) {
+    const c = g.cards[id]!;
+    const goaders = goadersOf(g, c);
+    if (!goaders.length || !canAttack(g, c)) continue;
+    const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
+    const others = allowed.filter((f) => !goaders.includes(f));
+    if (others.length > 0) duty.push({ id, others });
+  }
+  const capacity = (f: PlayerId) => (maxOneAttacksPlayer(g, f) ? 1 : Infinity);
+  const taken = new Map<PlayerId, CardInstanceId[]>();
+  const assign = (i: number, seen: Set<PlayerId>): boolean => {
+    for (const f of duty[i]!.others) {
+      if (seen.has(f)) continue;
+      seen.add(f);
+      const list = taken.get(f) ?? [];
+      if (list.length < capacity(f)) { taken.set(f, [...list, duty[i]!.id]); return true; }
+      for (const other of list) {
+        const j = duty.findIndex((d) => d.id === other);
+        if (j >= 0 && assign(j, seen)) { taken.set(f, [...list.filter((x) => x !== other), duty[i]!.id]); return true; }
+      }
+    }
+    return false;
+  };
+  let matched = 0;
+  duty.forEach((_, i) => { if (assign(i, new Set())) matched++; });
+  const violations = duty.filter((d) => {
+    const a = attackers.find((x) => x.cardId === d.id);
+    return a && !d.others.includes(a.defender);
+  }).length;
+  return violations <= duty.length - matched;
+}
+
+
+export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: CardInstanceId): CardInstance | undefined {
+  if (!isActivePlayer(g, playerId)) return undefined;
+  for (const f of g.forcedAttacks ?? []) {
+    if (f.playerId !== playerId || f.turn !== g.turn.number) continue;
+    // Gideon, Battle-Forged : seulement la créature visée (ou, sans créature précisée, toutes les créatures du joueur).
+    if (f.creatureId !== undefined && f.creatureId !== creatureId) continue;
+    const pw = g.cards[f.permanentId];
+    if (pw && pw.zone === "battlefield" && permanentDefender(g, pw) !== null && pw.controllerId !== playerId) return pw;
+  }
+  return undefined;
+}
+
+
+export function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
+  if (declared.length > 0 && maxOneCreature(g, true)) return null;
+  if (declared.length === 0) {
+    const must = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => { const forced = forcedAttackFor(g, actor.id, c.instanceId); return !!forced && canAttack(g, c) && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0; });
+    if (must) return must;
+  }
+  const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+  for (const id of actor.zones.battlefield) {
+    const c = g.cards[id]!;
+    if (!(combatDuties(g, c).has(ATTACKS_EACH_COMBAT) || goadersOf(g, c).length > 0) || !canAttack(g, c) || declared.includes(id)) continue;
+    if (!foes.some((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0)) continue;
+    return c;
+  }
+  return null;
+}
+
+
+/**
+ * Fait avancer le tour comme le demande le joueur actif. Avant de quitter
+ * chaque étape clé, les autres joueurs qui le veulent peuvent répondre :
+ * l'avancée reprend quand ils ont tous passé (`resumed` : la fenêtre de
+ * l'étape en cours a déjà eu lieu).
+ */
+export function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, resumed = false): void {
+  let target: TurnStep = request.type === "passTurn" ? "cleanup" : request.to ?? followingStep(g);
+  const start = g.turn.step;
+  // Phase supplémentaire : la cible précède l'étape en cours dans l'ordre normal du tour (on reboucle).
+  let wrapped = request.type === "nextStep" && stepIndex(target) <= stepIndex(start);
+  let moved = false;
+  while (wrapped ? !(moved && g.turn.step === target) : stepIndex(g.turn.step) < stepIndex(target)) {
+    const first = !moved;
+    if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) {
+      const breach = attackDutyBreach(g, g.players[g.turn.activePlayerId] ?? actor, []);
+      if (breach) {
+        if (first) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut : déclarez les attaquants.`);
+        log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+        return;
+      }
+    }
+    if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
+      if (first) throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+      log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+      logWaitingBlockers(g);
+      return;
+    }
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
+    if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
+      if (first) throw new ActionError("En attente de la répartition des blessures de combat.");
+      log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+      return;
+    }
+    if (!(first && resumed) && openResponseWindow(g, request)) {
+      if (!first) log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+      return;
+    }
+    const before = stepIndex(g.turn.step);
+    enterStep(g, followingStep(g));
+    moved = true;
+    if (stepIndex(g.turn.step) < before) wrapped = true;
+    // Personne ne peut attaquer : le combat est sans objet, on va jusqu'à la seconde phase principale.
+    if (g.turn.step === "declareAttackers" && noAttack(g) && request.type === "nextStep" && stepIndex(target) <= stepIndex("declareAttackers")) {
+      target = "main2";
+      request = { type: "nextStep", to: target };
+    }
+    // Des capacités se déclenchent (entretien, blessures, fin du tour…) : on s'arrête là pour les résoudre.
+    checkStateBasedActions(g);
+    if (flushTriggers(g)) {
+      log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+      return;
+    }
+  }
+  if (request.type === "passTurn") passTurn(g, actor);
+  else log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+}
+
+
+export function passTurn(g: GameState, actor: PlayerState): void {
+  if (nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId) === null) throw new ActionError("Plus aucun joueur en lice.");
+  // Les étapes restantes ont lieu (le nettoyage rappelle la taille de main).
+  if (advanceTo(g, "cleanup") !== "cleanup") {
+    log(g, actor.id, `${actor.name} passe à ${STEP_PHRASES[g.turn.step]}.`);
+    logWaitingBlockers(g);
+    return;
+  }
+  for (;;) {
+    // Une capacité s'est déclenchée pendant le nettoyage et a été résolue : nouvelle étape de nettoyage (514.3a).
+    if (g.turn.cleanupAgain) {
+      delete g.turn.cleanupAgain;
+      log(g, null, "Nouvelle étape de nettoyage.");
+      enterStep(g, "cleanup");
+    }
+    // Trop de cartes en main : le tour s'arrête au nettoyage le temps de choisir les défausses (règle 514.1)
+    // (le rappel du nettoyage dit déjà combien de cartes défausser).
+    if (activePlayers(g).some((p) => handSizeDiscards(g, p.id) > 0)) return;
+    // Actions d'état et déclencheurs pendant le nettoyage : les joueurs reçoivent la priorité (514.3a).
+    checkStateBasedActions(g);
+    if (flushTriggers(g)) {
+      g.turn.cleanupAgain = true;
+      log(g, null, "Des capacités se déclenchent pendant le nettoyage : les joueurs reçoivent la priorité.");
+      return;
+    }
+    break;
+  }
+  // Tour supplémentaire (500.7) : le dernier créé a lieu en premier ; sinon, le joueur suivant le dernier tour normal.
+  g.turn.baseActiveId ??= g.turn.activePlayerId;
+  let extra: PlayerId | undefined;
+  while (g.extraTurns?.length) {
+    const id = g.extraTurns.pop()!;
+    if (g.players[id]!.hasConceded) continue;
+    const skipper = extraTurnSkippedBy(g, id);
+    if (skipper) {
+      log(g, null, `${g.players[id]!.name} passe son tour supplémentaire (effet de ${g.players[skipper]!.name}).`);
+      continue;
+    }
+    {
+      extra = id;
+      break;
+    }
+  }
+  if (g.extraTurns && g.extraTurns.length === 0) delete g.extraTurns;
+  if (extra !== undefined) {
+    startTurn(g, extra, true);
+    return;
+  }
+  const next = nextActivePlayer(g, g.turn.baseActiveId ?? g.turn.activePlayerId);
+  if (next === null) throw new ActionError("Plus aucun joueur en lice.");
+  startTurn(g, next);
+}
+
+
+/**
+ * Avance d'étape en étape jusqu'à `target`, en s'arrêtant à l'étape des
+ * bloqueurs tant que des joueurs attaqués n'ont pas déclaré leurs bloqueurs.
+ * Retourne l'étape atteinte.
+ */
+export function advanceTo(g: GameState, target: TurnStep): TurnStep {
+  const start = g.turn.step;
+  while (g.turn.step !== target) {
+    if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
+      if (start === "declareBlockers") {
+        throw new ActionError(`En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+      }
+      break;
+    }
+    if (g.turn.step === "combatDamage") pruneDamagePending(g);
+    if (g.turn.step === "combatDamage" && g.combat?.damagePending?.length) {
+      if (start === "combatDamage") throw new ActionError("En attente de la répartition des blessures de combat.");
+      break;
+    }
+    enterStep(g, followingStep(g));
+  }
+  return g.turn.step;
+}
+
+
+/**
+ * L'étape suivante. Sans attaquant, les étapes des bloqueurs et des blessures
+ * de combat n'ont pas lieu (règle 508.8).
+ */
+export function followingStep(g: GameState): TurnStep {
+  if (g.turn.step === "upkeep" && (g.turn.extraUpkeeps ?? 0) > 0) return "upkeep";
+  const normal = g.turn.step === "declareAttackers" && noAttack(g) ? "endCombat" : TURN_STEPS[stepIndex(g.turn.step) + 1]!;
+  // Fin d'une phase : les phases supplémentaires créées (500.8) ont lieu avant la phase normale suivante.
+  if (PHASE_END_STEPS.includes(g.turn.step)) {
+    const queue = g.turn.extraPhases ?? [];
+    if (queue.length > 0) {
+      g.turn.resumeStep ??= normal;
+      return queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2";
+    }
+    if (g.turn.resumeStep) return g.turn.resumeStep;
+  }
+  return normal;
+}
+
+
+/** Dernières étapes de phase où une phase supplémentaire peut s'insérer. */
+export const PHASE_END_STEPS: TurnStep[] = ["draw", "main1", "endCombat", "main2"];
+
+
+/** La prochaine étape est-elle celle d'une phase supplémentaire (ou le retour de l'une d'elles) ? */
+export function extraPhaseNext(g: GameState): boolean {
+  return PHASE_END_STEPS.includes(g.turn.step) && ((g.turn.extraPhases?.length ?? 0) > 0 || !!g.turn.resumeStep);
+}
+
+
+/** Les attaquants sont déclarés, et il n'y en a aucun. */
+export function noAttack(g: GameState): boolean {
+  return !!g.combat?.attackersDeclared && Object.keys(g.combat.attackers).length === 0;
+}
+
+
+export function logWaitingBlockers(g: GameState): void {
+  log(g, null, `En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
+}

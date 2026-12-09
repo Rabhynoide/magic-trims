@@ -1,0 +1,584 @@
+import { counterLabel } from "./counters.js";
+import { nextRandom } from "./rng.js";
+import { type ManaType } from "./mana.js";
+import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
+import { colorsOfCost, manaValueOfCost } from "./triggers.js";
+import { unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
+import { addContinuousEffect, nextTimestamp } from "./layers.js";
+import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
+import { ActionError } from "./reducer-types.js";
+import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
+import { faceTypeLine } from "./reducer-mana.js";
+import { addRevealed, emit, newInstance, shuffleLibrary } from "./reducer-instances.js";
+import { phaseOut } from "./reducer-permanents.js";
+import { insertAt, moveCardTo, removeFromZone, zoneList } from "./reducer-zones.js";
+import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
+import { emitTargeted } from "./reducer-cibles.js";
+
+/** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
+export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0): number[] {
+  // Planewide Celebration : le même mode peut être choisi plusieurs fois (700.2d), et le nombre de modes est exact.
+  const chosen = (spec.repeat ? [...modes] : [...new Set(modes)]).sort((a, b) => a - b);
+  // Doomsday Confluence : « Choose X » : exactement X modes.
+  if (spec.countX) {
+    if (chosen.length !== x || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) throw new ActionError(`Choisis ${plural(x, "mode")} (X = ${x}).`);
+    return chosen;
+  }
+  const max = modesMax(spec, withCommander);
+  if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
+    throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
+  }
+  return chosen;
+}
+
+
+/** Le joueur contrôle-t-il un commandant (le sien ou un autre) sur le champ de bataille ? */
+/** Nombre de couleurs dans l'identité de couleur des commandants de ce joueur (903.4), où qu'ils soient. */
+export function commanderColorCount(g: GameState, playerId: PlayerId): number {
+  return commanderColors(g, playerId).length;
+}
+
+
+/** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
+export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
+  const colors = new Set<string>();
+  for (const c of Object.values(g.cards)) {
+    if (!c.isCommander || c.ownerId !== playerId) continue;
+    for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
+  }
+  return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
+}
+
+
+export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
+  return g.players[playerId]!.zones.battlefield.some((id) => g.cards[id]!.isCommander);
+}
+
+
+/** Donne des mots-clés à un permanent, jusqu'à la fin du tour ou (`untilTurnOf`) jusqu'au prochain tour de ce joueur. */
+/**
+ * Zimone, Mystery Unraveler : note qu'une capacité de ce permanent se résout ; `true` si c'est la première fois ce tour
+ * (le même objet : un permanent revenu sur le champ de bataille est un nouvel objet, 400.7).
+ */
+export function noteAbilityResolution(g: GameState, ability: CardInstance["ability"]): boolean {
+  const src = ability ? g.cards[ability.sourceId] : undefined;
+  if (!ability || !src) return true;
+  const moves = ability.sourceMoves ?? src.moves ?? 0;
+  const rec: { turn: number; moves: number; indices: number[] } = src.resolvedAbilities?.turn === g.turn.number && src.resolvedAbilities.moves === moves ? src.resolvedAbilities : { turn: g.turn.number, moves, indices: [] };
+  const first = !rec.indices.includes(ability.index);
+  if (first) rec.indices.push(ability.index);
+  src.resolvedAbilities = rec;
+  return first;
+}
+
+
+/**
+ * Retourne face visible un permanent face cachée par un effet (Zimone, Hauntwoods Shrieker) : 701.40g / 701.58g, un éphémère
+ * ou un rituel manifesté ou masqué est seulement révélé et reste face cachée (aucun déclenchement). `false` s'il reste face cachée.
+ */
+export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "battlefield" || !card.faceDown) return false;
+  const tl = faceTypeLine(g, card, 0);
+  if (/\b(?:Instant|Sorcery)\b/.test(tl)) {
+    addRevealed(card, g.turnOrder);
+    log(g, null, `${g.players[card.controllerId]!.name} révèle ${cardName(g, card)} : un éphémère ou un rituel reste face cachée.`);
+    return false;
+  }
+  card.faceDown = false;
+  delete card.faceDownAs;
+  delete card.manifested;
+  card.revealedTo = [...g.turnOrder];
+  log(g, null, `${cardName(g, card)} est retourné(e) face visible.`);
+  emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
+  return true;
+}
+
+
+export function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+  if (keywords.length === 0) return;
+  addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
+}
+
+
+/** « Target creature loses flying until end of turn » : perte de mots-clés, y compris imprimés (couche 6, 613.1f). */
+export function loseKeywordsUntil(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+  if (keywords.length === 0) return;
+  addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "loseKeywords", keywords: keywords.map((k) => k.toLowerCase()) } });
+}
+
+
+/** Donne une capacité déclenchée (texte « At the beginning of … ») jusqu'à la fin du tour (couche 6, 613.1f). */
+export function grantAbilityText(g: GameState, card: CardInstance, text: string, duration: EffectDuration = { type: "endOfTurn" }): void {
+  addContinuousEffect(g, { layer: 6, duration, affected: [card.instanceId], mod: { kind: "ability", text } });
+}
+
+
+/**
+ * Capacité retardée sur des objets précis (603.7) : « At the beginning of the next end step, exile / sacrifice / return that … ».
+ * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
+ * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
+ */
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean; /** Lukka : « at the beginning of your next upkeep » (l'entretien du contrôleur). */ atUpkeep?: boolean }): void {
+  const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+  const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
+  const playerId = action.atUpkeep ? action.controllerId : action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
+  const text = `At the beginning of ${action.atUpkeep ? "your upkeep" : "the end step"}, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
+  if (action.cardIds.length === 0) return;
+  (g.delayedTriggers ??= []).push({
+    text,
+    sourceId: action.sourceId ?? action.cardIds[0]!,
+    controllerId: action.controllerId,
+    cardId: action.cardIds[0]!,
+    cardIds: [...action.cardIds],
+    step: action.atUpkeep ? "upkeep" : "end",
+    playerId,
+    zone: action.action === "returnBattlefield" ? "exile" : "battlefield",
+  });
+}
+
+
+/** Modes déjà pris par la source (Kimoyo Beads : pour toute la partie ; Parapet Thrasher : pour ce tour seulement). */
+export function modesAlreadyChosen(g: GameState, source: CardInstance | undefined, modes: { exclusiveThisTurn?: boolean }): number[] {
+  if (!source?.modesChosen) return [];
+  return modes.exclusiveThisTurn && source.modesChosenTurn !== g.turn.number ? [] : source.modesChosen;
+}
+
+
+/**
+ * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
+ * hasard (700.2) ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
+ */
+export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
+  const modes = effects.modes;
+  if (!modes || modes.random) return false;
+  if (modes.exclusive && instance.ability && modesAlreadyChosen(g, g.cards[instance.ability.sourceId], modes).length >= modes.list.length) return false;
+  return true;
+}
+
+
+/** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
+export function startModes(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
+  if (!effects.modes || card.modes?.chosen) return false;
+  // Kimoyo Beads : tous les modes ont déjà été choisis, rien à faire.
+  const done = effects.modes.exclusive && card.ability ? modesAlreadyChosen(g, g.cards[card.ability.sourceId], effects.modes) : [];
+  if (effects.modes.exclusive && done.length >= effects.modes.list.length) {
+    card.modes = { chosen: [] };
+    return false;
+  }
+  // Cult of Skaro : « choose one at random » (700.2 : le mode est tiré au hasard, sans choix du joueur).
+  if (effects.modes.random) {
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    const i = Math.floor(r.value * effects.modes.list.length);
+    card.modes = { chosen: [i] };
+    log(g, null, `Mode tiré au hasard pour ${cardName(g, card)} : « ${effects.modes.list[i]!.label} ».`);
+    return false;
+  }
+  card.modes = {};
+  log(g, null, `${g.players[card.controllerId]!.name} choisit les modes de ${cardName(g, card)}.`);
+  return true;
+}
+
+
+/** Les effets à appliquer : ceux du sort, puis ceux des modes choisis (dans l'ordre imprimé). */
+export function withModes(effects: SpellEffects, card: CardInstance): Effect[] {
+  // Les effets des modes choisis sont déjà ajoutés (`flattenModes`) par `spellEffectsOf` et `abilityEffects`.
+  void card;
+  return effects.effects;
+}
+
+
+/** La carte exilée peut-elle encore être lancée (rebond, cascade) ? */
+export function exilePermissionHolds(g: GameState, card: CardInstance): boolean {
+  const p = card.castPermission;
+  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary))) return false;
+  if (p.foretell) return g.turn.number > p.turn;
+  if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;
+  if (p.lasting) return card.zone === "exile";
+  if (p.whileOnBattlefield) return card.zone === "exile" && g.cards[p.whileOnBattlefield]?.zone === "battlefield";
+  if (p.turn !== g.turn.number) return false;
+  if (p.step && g.turn.step !== p.step) return false;
+  return true;
+}
+
+
+/** 608.2g : met le sort `cardId` sous les objets arrivés sur la pile depuis `before` (capacités déclenchées pendant la résolution). */
+export function placeUnderNewTriggers(g: GameState, cardId: CardInstanceId, before: CardInstanceId[]): void {
+  const at = g.stack.indexOf(cardId);
+  if (at < 0) return;
+  const first = g.stack.findIndex((id, i) => i < at && !before.includes(id));
+  if (first < 0) return;
+  g.stack.splice(at, 1);
+  g.stack.splice(first, 0, cardId);
+}
+
+
+/** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
+export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined): void {
+  const rest = [...(queue ?? [])];
+  while (rest.length > 0) {
+    const id = rest.shift()!;
+    const c = g.cards[id];
+    if (c && c.zone === "exile" && c.castPermission) {
+      // Guff Rewrites History : chaque joueur peut lancer sa carte : la permission dit qui la lance.
+      g.pendingCast = { cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      return;
+    }
+  }
+}
+
+
+/** Paradigme : la première fois qu'un joueur résout un sort de ce nom, il pourra en lancer une copie au début de chacune de ses premières phases principales. */
+export function registerParadigm(g: GameState, card: CardInstance): void {
+  const owner = g.players[card.controllerId]!;
+  const name = cardName(g, card);
+  if (owner.paradigms?.includes(name)) return;
+  (owner.paradigms ??= []).push(name);
+  (g.delayedTriggers ??= []).push({
+    text: "At the beginning of your first main phase, you may cast a copy of that card without paying its mana cost.",
+    sourceId: card.instanceId,
+    controllerId: owner.id,
+    cardId: card.instanceId,
+    step: "main1",
+    playerId: owner.id,
+    repeat: true,
+  });
+  log(g, null, `${owner.name} met ${name} en paradigme : il pourra en lancer une copie gratuitement au début de chacune de ses premières phases principales.`);
+}
+
+
+/**
+ * 715.3d : un sort lancé comme une Aventure qui se résout est exilé par son contrôleur au lieu d'aller au cimetière ;
+ * tant que la carte reste exilée, ce joueur peut la lancer, mais pas comme une Aventure (seulement sa face normale).
+ * Une copie (715.3c) n'est pas une carte : elle cesse d'exister comme toute copie, sans permission.
+ * Un sort contrecarré ou qui quitte la pile sans se résoudre (608.2b) ne passe pas par ici : il va au cimetière.
+ */
+export function exileResolvedAdventure(g: GameState, card: CardInstance, before?: string): boolean {
+  if (card.ability || card.spellCopy || card.isToken) return false;
+  if (!/\bAdventure\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? "")) return false;
+  if (before) log(g, null, before);
+  const controller = card.controllerId;
+  const name = cardName(g, card);
+  const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+  // Un remplacement (commandant renvoyé dans la zone de commandement, 903.9a) peut l'avoir mise ailleurs : pas de permission alors.
+  if (exiled.zone !== "exile") return true;
+  exiled.castPermission = { free: false, turn: g.turn.number, lasting: true, castFace: 0, reason: "aventure", caster: controller };
+  log(g, null, `${name} est exilé(e) (aventure) : ${g.players[controller]!.name} pourra lancer ${cardName(g, exiled)} depuis l'exil.`);
+  return true;
+}
+
+
+/** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
+export function finishSpell(g: GameState, card: CardInstance): void {
+  if (exileResolvedAdventure(g, card)) return;
+  const data = g.cardData[card.cardId];
+  if (card.castFromHand && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
+    const owner = card.ownerId;
+    const name = cardName(g, card);
+    const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+    exiled.rebound = owner;
+    log(g, null, `${name} est exilé (rebond) : ${g.players[owner]!.name} pourra le relancer gratuitement à son prochain entretien.`);
+    return;
+  }
+  // Rachat (702.27a) : un sort dont le rachat a été payé revient dans la main de son propriétaire en se résolvant.
+  if (!card.ability && !card.spellCopy && !card.exileIfLeaves && card.kicked && kickerInfo(data, card.faceIndex)?.buyback) {
+    const name = cardName(g, card);
+    moveCardTo(g, card.instanceId, "hand", "top");
+    log(g, null, `${name} revient dans la main de ${g.players[card.ownerId]!.name} (rachat).`);
+    return;
+  }
+  // « Exile ~. » (Teferi's Protection).
+  if (!card.ability && spellEffectsOf(g, card)?.exileSelf) {
+    const name = cardName(g, card);
+    const copy = card.spellCopy;
+    const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+    const withCounters = spellEffectsOf(g, card)?.exileSelfCounters;
+    if (withCounters && !copy) {
+      // « Exile ~ with three time counters on it » : la carte a la suspension, elle revient donc au bout du compte (702.62a).
+      addCounters(g, exiled, withCounters.kind, withCounters.n);
+      if (withCounters.kind === "time" && suspendInfo(data, card.faceIndex)) exiled.suspended = true;
+      log(g, null, `${name} est exilé(e) avec ${plural(withCounters.n, "marqueur", "marqueurs")} ${counterLabel(withCounters.kind)}.`);
+    } else log(g, null, `${name} est exilé(e).`);
+    if (!copy && spellEffectsOf(g, card)?.paradigm) registerParadigm(g, card);
+    return;
+  }
+  // Green Sun's Zenith : « Shuffle ~ into its owner's library. » (une copie cesse simplement d'exister).
+  if (!card.ability && !card.spellCopy && spellEffectsOf(g, card)?.shuffleSelf) {
+    const name = cardName(g, card);
+    const owner = g.players[card.ownerId]!;
+    moveCardTo(g, card.instanceId, "library", "top");
+    shuffleLibrary(g, owner);
+    log(g, null, `${name} est mélangé(e) dans la bibliothèque de ${owner.name}.`);
+    return;
+  }
+  moveCardTo(g, card.instanceId, "graveyard", "top");
+}
+
+
+/**
+ * Met une copie du sort sur la pile (règle 707.10) : mêmes cibles, X et modes ; elle n'est pas lancée.
+ * Une copie de sort de permanent devient un jeton en se résolvant ; une copie d'éphémère ou de rituel
+ * cesse d'exister en quittant la pile. `newTargets` : son contrôleur peut lui choisir de nouvelles cibles.
+ */
+export function copySpellOnStack(g: GameState, spell: CardInstance, controllerId: PlayerId, newTargets?: boolean, except?: CopyExcept, targetsOverride?: Target[]): CardInstance {
+  // 707.9 : « except the copy isn't legendary » (Storm of Saruman) : une donnée de carte modifiée, à une seule face.
+  const copy = newInstance(g, except ? copyDataWith(g, spell.cardId, spell.faceIndex, except) : spell.cardId, controllerId, "stack");
+  copy.faceIndex = except ? 0 : spell.faceIndex;
+  copy.isToken = true;
+  copy.spellCopy = true;
+  if (spell.targets) copy.targets = spell.targets.map((t) => ({ ...t }));
+  if (targetsOverride) copy.targets = targetsOverride.map((t) => ({ ...t }));
+  if (spell.xValue !== undefined) copy.xValue = spell.xValue;
+  if (spell.modes) copy.modes = structuredClone(spell.modes);
+  if (spell.castWithCommander) copy.castWithCommander = true;
+  // 707.10 : la copie reprend le cadeau promis (coût supplémentaire payé).
+  if (spell.giftTo) copy.giftTo = spell.giftTo;
+  // 707.10 : la copie reprend aussi le kicker payé (702.33d), et lequel (702.33f).
+  if (spell.kicked) {
+    copy.kicked = true;
+    if (spell.kickCount !== undefined) copy.kickCount = spell.kickCount;
+    if (spell.kickedWith) copy.kickedWith = [...spell.kickedWith];
+  }
+  if (spell.chapter !== undefined) copy.chapter = spell.chapter;
+  g.stack.push(copy.instanceId);
+  const specs = spell.targets && spell.targets.length > 0 ? spellEffectsOf(g, copy)?.targets : undefined;
+  if (newTargets && specs && specs.length > 0) copy.newTargets = true;
+  else emitTargeted(g, copy);
+  // 707.10 : la copie n'est pas lancée, mais « cast or copy » (Magecraft) la voit.
+  const data = g.cardData[spell.cardId];
+  const face = data?.faces?.[spell.faceIndex];
+  if (data) {
+    const costText = face?.manaCost ?? data.manaCost;
+    const typeLine = face?.typeLine ?? data.typeLine;
+    const record: CastRecord = {
+      cardId: copy.instanceId,
+      typeLine,
+      colors: face ? colorsOfCost(face.manaCost) : data.colors,
+      manaValue: (face ? manaValueOfCost(face.manaCost) : data.manaValue) + (spell.xValue ?? 0) * (costText.match(/\{X\}/g)?.length ?? 0),
+      fromHand: false,
+      hasX: /\{X\}/.test(costText),
+    };
+    emit(g, { type: "cast", playerId: controllerId, cardId: copy.instanceId, typeLine, spell: record, copied: true });
+  }
+  return copy;
+}
+
+
+/** Les données d'un sort Arcane avec le texte des cartes raccordées (702.47b), sans leur ligne de raccord. */
+export function splicedData(g: GameState, dataId: string, faceIndex: number, spliced: string[]): string {
+  const id = `splice:${dataId}@${faceIndex}+${spliced.join("+")}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const texts = spliced.map((s) => (g.cardData[s]?.oracleText ?? "").split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(g.cardData[s]?.name ?? "\u0000", data.name));
+  const base = data.faces?.[faceIndex]?.oracleText ?? data.oracleText;
+  g.cardData[id] = { ...data, id, oracleText: [base, ...texts].join("\n"), faces: undefined };
+  return id;
+}
+
+
+/** Fusion (702.102) : les données d'un sort scindé fusionné (coût total, texte des deux moitiés, gauche puis droite). */
+export function fusedData(g: GameState, dataId: string): string {
+  const id = `fuse:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const faces = data.faces!;
+  const text = faces.map((f) => (f.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(f.name, data.name)).join("\n");
+  const typeLine = [...new Set(faces.map((f) => f.typeLine ?? ""))].join(" // ");
+  g.cardData[id] = { ...data, id, oracleText: text, typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), faces: undefined };
+  return id;
+}
+
+
+/** Grâce (702.103b) : les données d'Aura d'une carte lancée pour son coût de grâce (sans types ni sous-types de créature). */
+export function bestowData(g: GameState, dataId: string): string {
+  const id = `bestow:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const [types] = data.typeLine.split(/\s+[—–-]\s+/);
+  const typeLine = `${types!.replace(/\bCreature\s*/, "").trim()} — Aura`;
+  const oracleText = `Enchant creature\n${data.oracleText}`;
+  const { power: _p, toughness: _t, ...rest } = data;
+  g.cardData[id] = { ...rest, id, typeLine, oracleText };
+  return id;
+}
+
+
+/** Grâce (702.103e, f) : l'Aura cesse d'être « bestowed » et redevient une créature enchantement. */
+export function unbestow(g: GameState, card: CardInstance): void {
+  if (!card.originalCardId) return;
+  card.cardId = card.originalCardId;
+  delete card.originalCardId;
+  delete card.bestowed;
+  log(g, null, `${cardName(g, card)} n'enchante plus rien : elle redevient une créature (grâce).`);
+}
+
+
+/** Les sous-types d'une ligne de type (après le tiret). */
+export function subtypesOf(typeLine: string): string[] {
+  const part = typeLine.split(/\s+[—–-]\s+/)[1];
+  return part ? part.split(/\s+/).filter(Boolean) : [];
+}
+
+
+/** Les données d'une carte lancée prototypée (702.160) : coût, couleur, valeur de mana, force et endurance du prototype. */
+/** Salles (709.5) : une carte à deux moitiés qui partagent la ligne de type « Room ». */
+export function isRoomData(d: CardData | undefined): boolean {
+  return !!d && d.faces?.length === 2 && d.faces.every((f) => /\bRoom\b/.test(f.typeLine));
+}
+
+
+/**
+ * Les caractéristiques d'une Salle sur le champ de bataille (709.5) : seulement le nom, le coût de mana et le texte des
+ * portes déverrouillées, la ligne de type partagée. Données mises en cache par combinaison de portes.
+ */
+export function roomData(g: GameState, baseId: string, unlocked: [boolean, boolean]): string {
+  const id = `salle:${baseId}:${unlocked.map((u) => (u ? 1 : 0)).join("")}`;
+  if (g.cardData[id]) return id;
+  const base = g.cardData[baseId]!;
+  const faces = base.faces!;
+  const costs = base.manaCost.split(" // ");
+  const open = faces.map((f, i) => ({ f, cost: f.manaCost || costs[i] || "" })).filter((_, i) => unlocked[i]);
+  const cost = open.map((o) => o.cost).join("");
+  g.cardData[id] = {
+    ...base,
+    id,
+    // Sans porte déverrouillée, la Salle n'a pas de nom (709.5) : le nom de la carte reste affiché.
+    name: open.length > 0 ? open.map((o) => o.f.name).join(" // ") : base.name,
+    typeLine: faces[0]!.typeLine,
+    oracleText: open.map((o) => o.f.oracleText).join("\n"),
+    manaCost: cost,
+    manaValue: manaValueOfCost(cost),
+    colors: colorsOfCost(cost),
+    faces: undefined,
+  };
+  return id;
+}
+
+
+/** Donne à une Salle ses portes déverrouillées et les données de carte qui vont avec. */
+export function setRoomDoors(g: GameState, card: CardInstance, unlocked: [boolean, boolean]): void {
+  const baseId = card.originalCardId ?? card.cardId;
+  card.originalCardId = baseId;
+  card.unlocked = unlocked;
+  card.cardId = roomData(g, baseId, unlocked);
+  card.faceIndex = 0;
+}
+
+
+/** Ce que coûte le déverrouillage d'une porte : son coût de mana, moins les réductions (Inquisitive Glimmer). */
+export function unlockCost(g: GameState, card: CardInstance, door: 0 | 1): { cost: string; reduction: number } | null {
+  const base = g.cardData[card.originalCardId ?? card.cardId];
+  if (!isRoomData(base) || card.zone !== "battlefield" || card.unlocked?.[door]) return null;
+  const cost = base!.faces![door]!.manaCost || base!.manaCost.split(" // ")[door] || "";
+  return { cost, reduction: unlockReduction(g, card.controllerId) };
+}
+
+
+export function prototypeData(g: GameState, dataId: string): string {
+  const id = `proto:${dataId}`;
+  if (g.cardData[id]) return id;
+  const data = g.cardData[dataId]!;
+  const info = prototypeInfo(data);
+  if (!info) return dataId;
+  g.cardData[id] = { ...data, id, manaCost: info.cost, manaValue: manaValueOfCost(info.cost), colors: colorsOfCost(info.cost), power: info.power, toughness: info.toughness };
+  return id;
+}
+
+
+/** Index du choix « enter as a copy » dans `choices` d'un sort de permanent. */
+export const COPY_CHOICE = -1;
+
+/** Mutation : le propriétaire choisit de mettre la carte au-dessus ou au-dessous (702.140c). */
+export const MUTATE_CHOICE = -2;
+
+/** Déchaîner, émeute : arriver avec un marqueur +1/+1 ou non. */
+export const ENTER_COUNTER_CHOICE = -3;
+
+
+
+/** Les données d'un permanent fusionné : celles de la carte du dessus, avec les capacités de toutes ses cartes (702.140e). */
+export function mergedData(g: GameState, merged: NonNullable<CardInstance["merged"]>): string {
+  const id = `mut:${merged.map((m) => `${m.cardId}@${m.faceIndex}`).join("|")}`;
+  if (g.cardData[id]) return id;
+  const faceOf = (m: (typeof merged)[number]) => {
+    const d = g.cardData[m.cardId]!;
+    const f = d.faces?.[m.faceIndex];
+    return { d, f, text: f?.oracleText ?? d.oracleText };
+  };
+  const top = faceOf(merged[0]!);
+  const base = top.d;
+  g.cardData[id] = {
+    ...base,
+    id,
+    oracleId: id,
+    name: top.f?.name ?? base.name,
+    manaCost: top.f?.manaCost ?? base.manaCost,
+    typeLine: top.f?.typeLine ?? base.typeLine,
+    oracleText: merged.map((m) => faceOf(m).text).filter(Boolean).join("\n"),
+    keywords: [...new Set(merged.flatMap((m) => g.cardData[m.cardId]!.keywords))],
+    ...(top.f?.power !== undefined ? { power: top.f.power, toughness: top.f.toughness } : {}),
+  };
+  delete g.cardData[id]!.faces;
+  return id;
+}
+
+
+/** Fusionne le sort qui mute avec sa cible (702.140c) : un seul permanent, le même objet que la cible. */
+export function mergeOnto(g: GameState, spell: CardInstance, host: CardInstance, onTop: boolean): void {
+  const own: NonNullable<CardInstance["merged"]> = host.merged ?? [{ cardId: host.cardId, faceIndex: host.faceIndex, ownerId: host.ownerId, isCommander: host.isCommander, isToken: host.isToken, self: true }];
+  const added = { cardId: spell.cardId, faceIndex: spell.faceIndex, ownerId: spell.ownerId, isCommander: spell.isCommander, isToken: spell.isToken };
+  const merged = onTop ? [added, ...own] : [...own, added];
+  const name = cardName(g, spell);
+  const hostName = cardName(g, host);
+  removeFromZone(g, spell);
+  delete g.cards[spell.instanceId];
+  host.merged = merged;
+  host.cardId = mergedData(g, merged);
+  host.faceIndex = 0;
+  host.timestamp = nextTimestamp(g);
+  log(g, null, `${name} mute ${onTop ? "au-dessus" : "au-dessous"} de ${hostName} : ${cardName(g, host)} est fait de ${merged.length} cartes.`);
+  emit(g, { type: "mutated", cardId: host.instanceId, controllerId: host.controllerId });
+}
+
+
+/**
+ * Fusion (701.42, 712.4) : les deux cartes exilées deviennent un seul permanent, la carte résultat ; il arrive sur le champ de bataille
+ * (c'est un nouvel objet). Comme un permanent muté, il part avec ses deux cartes.
+ */
+export function meldInto(g: GameState, a: CardInstance, b: CardInstance, data: CardData): CardInstance | undefined {
+  g.cardData[data.id] ??= data;
+  const first = moveCardTo(g, a.instanceId, "exile", "top");
+  const second = moveCardTo(g, b.instanceId, "exile", "top");
+  if (first.zone !== "exile" || second.zone !== "exile") return undefined;
+  const entry = (c: CardInstance, self: boolean) => ({ cardId: c.cardId, faceIndex: c.faceIndex, ownerId: c.ownerId, isCommander: c.isCommander, isToken: c.isToken, ...(self ? { self: true } : {}) });
+  const merged = [entry(first, true), entry(second, false)];
+  removeFromZone(g, second);
+  delete g.cards[second.instanceId];
+  first.cardId = data.id;
+  first.faceIndex = 0;
+  first.merged = merged;
+  const melded = moveCardTo(g, first.instanceId, "battlefield", "top", { controllerId: first.ownerId });
+  log(g, null, `${g.cardData[merged[0]!.cardId]?.name ?? "?"} et ${g.cardData[merged[1]!.cardId]?.name ?? "?"} fusionnent en ${cardName(g, melded)}.`);
+  return melded;
+}
+
+
+/** Un permanent fusionné quitte le champ de bataille : chacune de ses cartes va dans la même zone (702.140f) ; les jetons cessent d'exister. */
+export function splitMerged(g: GameState, card: CardInstance, to: Zone, position: "top" | "bottom" | number): void {
+  const merged = card.merged!;
+  delete card.merged;
+  const self = merged.find((m) => m.self);
+  if (self && /^(mut|meld):/.test(card.cardId)) {
+    card.cardId = self.cardId;
+    card.faceIndex = self.faceIndex;
+  }
+  for (const m of merged) {
+    if (m.self || m.isToken || !g.players[m.ownerId]) continue;
+    const c = newInstance(g, m.cardId, m.ownerId, to);
+    c.isCommander = m.isCommander;
+    c.revealedTo = HIDDEN_ORDERED_ZONES.has(to) ? [] : [...g.turnOrder];
+    insertAt(zoneList(g, c), c.instanceId, to, position);
+    log(g, null, `${cardName(g, c)} va ${zoneTo(to)}.`);
+    if (to === "graveyard") emit(g, { type: "toGraveyard", playerId: c.ownerId, cardId: c.instanceId });
+  }
+}

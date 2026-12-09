@@ -1,0 +1,427 @@
+import { CANT_BE_REGENERATED } from "./text.js";
+import { lifeSharers, areTeammates } from "./modes.js";
+import { type Effect, type Target } from "./effects.js";
+import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
+import type { ReplaceWho } from "./life-draw-replace.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
+import { hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
+import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { applyRetraitEffect } from "./spell-exec/retrait.js";
+import { applyBibliothequeEffect } from "./spell-exec/bibliotheque.js";
+import { applyLancerJouerEffect } from "./spell-exec/lancer-jouer.js";
+import { applyCopiesEffect } from "./spell-exec/copies.js";
+import { applyJetonsMarqueursEffect } from "./spell-exec/jetons-marqueurs.js";
+import { applyManaEffect } from "./spell-exec/mana.js";
+import { applyBlessuresVieEffect } from "./spell-exec/blessures-vie.js";
+import { applyModificationsEffect } from "./spell-exec/modifications.js";
+import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
+import { type EffectContext } from "./spell-exec/context.js";
+import { targetName } from "./reducer-cibles.js";
+import { cardName, drawCards, log, names, plural } from "./reducer-divers.js";
+import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, newInstance } from "./reducer-instances.js";
+import { onBattlefield, removeAttacker } from "./reducer-combat.js";
+import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
+import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
+import { moveCardTo } from "./reducer-zones.js";
+
+/**
+ * 614.9 : les redirections (Heroic Sacrifice, en-Kor, Pariah, Kor Chant…) envoient tout ou partie des blessures vers un autre destinataire.
+ * Chaque redirection s'applique au plus une fois par événement (614.5) ; la nouvelle destination peut à son tour être redirigée.
+ * Une redirection vers ou depuis un permanent qui n'est plus sur le champ de bataille, ou plus une créature, un planeswalker ou une bataille,
+ * ou vers un joueur qui a quitté la partie, ne fait rien. Renvoie les morceaux (destinataire, quantité).
+ */
+export function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Target, amount: number, used: ReadonlySet<string> = new Set()): { t: Target; amount: number }[] {
+  if (amount <= 0) return [];
+  const victim = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
+  const list = [...(g.damageRedirects ?? []).map((r, i) => ({ r, key: `turn:${i}` })), ...activeDamageRedirects(g).map((r) => ({ r, key: r.key! }))];
+  const damageable = (c: CardInstance | undefined): boolean => !!c && c.zone === "battlefield" && (isCreature(g, c) || !!c.hasLoyalty || !!c.hasDefense);
+  const candidates: { r: (typeof list)[number]["r"]; key: string; dest: Target }[] = [];
+  for (const { r, key } of list) {
+    if (used.has(key) || !redirectApplies(g, r, from, victim)) continue;
+    if (victim.card && !damageable(victim.card)) continue;
+    let dest: Target | undefined;
+    if (r.dest.card) dest = { kind: "card", id: r.dest.card };
+    else if (r.dest.player) dest = { kind: "player", id: r.dest.player };
+    else if (r.dest.sourceController) dest = { kind: "player", id: from.controllerId };
+    else if (r.dest.victimController && victim.card) dest = { kind: "player", id: victim.card.controllerId };
+    else if (r.dest.source) {
+      const c = from.creature ?? (from.sourceId ? g.cards[from.sourceId] : undefined);
+      const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
+      if (perm) dest = { kind: "card", id: perm.instanceId };
+    }
+    if (!dest || (dest.kind === t.kind && dest.id === t.id)) continue;
+    if (dest.kind === "card" ? !damageable(g.cards[dest.id]) : !g.players[dest.id] || g.players[dest.id]!.hasConceded) continue;
+    candidates.push({ r, key, dest });
+  }
+  if (candidates.length > 0) {
+    // 616.1 : plusieurs redirections s'appliquent : le joueur touché (ou le contrôleur du permanent touché) choisit celle qui s'applique d'abord.
+    const affected = t.kind === "player" ? t.id : victim.card!.controllerId;
+    const pickId =
+      candidates.length === 1
+        ? candidates[0]!.key
+        : askReplacementChoice(affected, `Blessures de ${sourceName} à ${targetName(g, t)} : quelle redirection s'applique d'abord ?`, candidates.map((c) => ({ id: c.key, label: `${c.r.sourceName} : à ${targetName(g, c.dest)}` })), candidates[0]!.key);
+    const { r, key, dest } = candidates.find((c) => c.key === pickId) ?? candidates[0]!;
+    const n = r.remaining !== undefined ? Math.min(r.remaining, amount) : amount;
+    if (r.remaining !== undefined) r.remaining -= n;
+    if (r.once) r.used = true;
+    log(g, null, `${r.sourceName} : ${n < amount ? `${plural(n, "blessure")} de ${sourceName}` : `les blessures de ${sourceName}`} ${n > 1 || n === amount ? "sont infligées" : "est infligée"} à ${targetName(g, dest)} à la place.`);
+    const next = new Set(used).add(key);
+    return [...routeDamage(g, sourceName, from, dest, n, next), ...routeDamage(g, sourceName, from, t, amount - n, next)];
+  }
+  return [{ t, amount }];
+}
+
+
+/** Otherworldly Escort, Steel Hellkite : les joueurs blessés par cette source ce tour (`combat` : par des blessures de combat). */
+export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: PlayerId, combat: boolean): void {
+  const prev = source.damagedPlayers?.turn === g.turn.number ? source.damagedPlayers : { turn: g.turn.number, players: [], combat: [] };
+  source.damagedPlayers = { turn: g.turn.number, players: [...new Set([...prev.players, playerId])], combat: combat ? [...new Set([...prev.combat, playerId])] : prev.combat };
+}
+
+
+export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+  if (raw <= 0) return 0;
+  return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from), 0);
+}
+
+
+export function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+  if (raw <= 0) return 0;
+  const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
+  const amount = modifyDamage(g, from, target, raw);
+  if (amount <= 0) {
+    log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+    return 0;
+  }
+  // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
+  if (from.sourceId && g.cards[from.sourceId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
+    const src = g.cards[from.sourceId]!;
+    emit(g, { type: "damageDealt", cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
+  }
+  // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
+  const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
+  if (dealer) {
+    const prev = dealer.damageDealtTurn;
+    const same = prev && prev.turn === g.turn.number && prev.moves === (dealer.moves ?? 0);
+    dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
+  }
+  const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
+  const infect = onBattlefield && hasKeyword(g, dealer!, "Infect");
+  const wither = infect || (onBattlefield && hasKeyword(g, dealer!, "Wither"));
+  if (t.kind === "player") {
+    if (infect) {
+      const sharers = lifeSharers(g, t.id).filter((p) => !p.hasConceded);
+      addPoison(g, sharers, amount);
+      if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+      log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
+      if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
+      emit(g, { type: "playerDamaged", playerId: t.id, amount });
+      return amount;
+    }
+    if (lifeLocked(g, t.id)) {
+      log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${g.players[t.id]!.name}, dont les points de vie ne peuvent pas changer.`);
+      emit(g, { type: "playerDamaged", playerId: t.id, amount });
+      return amount;
+    }
+    const sharers = lifeSharers(g, t.id);
+    const loss = amount * lifeLossMultiplier(g, t.id);
+    for (const p of sharers) p.life -= loss;
+    emit(g, { type: "lifeLoss", playerId: t.id, amount: loss });
+    if (onBattlefield && isCreature(g, dealer!)) {
+      emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+    }
+    log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${names(sharers)} (${sharers[0]!.life} PV).`);
+    if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
+    emit(g, { type: "playerDamaged", playerId: t.id, amount });
+    return amount;
+  }
+  const card = g.cards[t.id];
+  if (!card || card.zone !== "battlefield") return 0;
+  if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
+  if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
+  if (isCreature(g, card)) {
+    if (wither) addCounters(g, card, "-1/-1", amount);
+    else card.damage = (card.damage ?? 0) + amount;
+    if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
+  }
+  const partner = pairedPartner(g, card);
+  emit(g, { type: "damaged", cardId: card.instanceId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
+  card.lastDamagedTurn = g.turn.number;
+  log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
+  return amount;
+}
+
+
+/** Les blessures d'une créature (fight, morsure) : contact mortel retenu sur la créature blessée ; renvoie le montant infligé. */
+export function creatureDamage(g: GameState, from: CardInstance, to: Target, power: number): number {
+  const source: DamageSource = { controllerId: from.controllerId, spell: false, combat: false, colors: g.cardData[from.cardId]?.colors ?? [], sourceId: from.instanceId };
+  const done = dealDamage(g, cardName(g, from), to, power, source);
+  const victim = to.kind === "card" ? g.cards[to.id] : undefined;
+  if (done > 0 && victim && hasKeyword(g, from, "Deathtouch")) victim.deathtouched = true;
+  return done;
+}
+
+
+/** Lien de vie : le contrôleur de la source gagne autant de points de vie que de blessures infligées. */
+export function lifelinkGain(g: GameState, from: CardInstance, dealt: number): void {
+  if (dealt > 0 && hasKeyword(g, from, "Lifelink")) changeLife(g, from.controllerId, dealt);
+}
+
+
+/** Donne des marqueurs poison à un joueur (et à son équipe quand les coéquipiers partagent le poison). */
+export function givePoison(g: GameState, playerId: PlayerId, count: number): void {
+  const sharers = lifeSharers(g, playerId).filter((p) => !p.hasConceded);
+  if (count <= 0 || sharers.length === 0) return;
+  if (playersCantGetCounters(g)) return;
+  addPoison(g, sharers, count);
+  log(g, null, `${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(count, "marqueur poison", "marqueurs poison")} (${sharers[0]!.poison}).`);
+}
+
+
+/**
+ * Destruction (« destroy », blessures mortelles) : les marqueurs bouclier et la régénération la remplacent (614, 615).
+ * Quand les deux sont possibles, le contrôleur choisit lequel est utilisé (616.1) : tant que le choix n'est pas posé, le marqueur
+ * bouclier passe d'abord. Renvoie vrai si la destruction n'a pas lieu.
+ */
+export function replaceDestruction(g: GameState, card: CardInstance): boolean {
+  const effects: Replacement<{ destroyed: boolean }>[] = [];
+  const shields = card.counters.shield ?? 0;
+  if (shields > 0) {
+    effects.push({
+      id: "shield",
+      label: "Marqueur bouclier",
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        if (shields > 1) card.counters.shield = shields - 1;
+        else delete card.counters.shield;
+        log(g, null, `${cardName(g, card)} perd un marqueur bouclier à la place.`);
+      },
+    });
+  }
+  if (card.regenerationShield && !grantedTo(g, card).keywords.includes(CANT_BE_REGENERATED)) {
+    effects.push({
+      id: "regeneration",
+      label: "Régénération",
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        delete card.regenerationShield;
+        delete card.damage;
+        delete card.deathtouched;
+        tapCard(g, card);
+        if (g.combat) {
+          removeAttacker(g.combat, card.instanceId);
+          delete g.combat.blockers[card.instanceId];
+        }
+        log(g, null, `${cardName(g, card)} se régénère.`);
+      },
+    });
+  }
+  // Armure d'ombre (702.89a) : « If enchanted permanent would be destroyed, instead remove all damage marked on it and destroy this Aura. »
+  for (const aura of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!)).filter((a) => a.attachedTo === card.instanceId && hasUmbraArmor(g, a))) {
+    effects.push({
+      id: `umbra:${aura.instanceId}`,
+      label: `Armure d'ombre (${cardName(g, aura)})`,
+      applies: (e) => e.destroyed,
+      apply: () => ({ destroyed: false }),
+      commit: () => {
+        delete card.damage;
+        delete card.deathtouched;
+        log(g, null, `${cardName(g, card)} n'est pas détruit(e) : ses blessures sont retirées et ${cardName(g, aura)} est détruite à la place (armure d'ombre).`);
+        if (aura.zone === "battlefield" && !hasKeyword(g, aura, "Indestructible") && !replaceDestruction(g, aura)) moveCardTo(g, aura.instanceId, "graveyard", "top");
+      },
+    });
+  }
+  if (effects.length === 0) return false;
+  return !resolveReplacements({ destroyed: true }, effects, { score: (e) => (e.destroyed ? 1 : 0), chooser: { playerId: card.controllerId, what: `Destruction de ${cardName(g, card)}` } }).event.destroyed;
+}
+
+
+export function changeLife(g: GameState, playerId: PlayerId, delta: number): number {
+  // Retourne la variation réellement appliquée (0 si rien n'a changé : PV bloqués, gain impossible).
+  if (delta === 0) return 0;
+  if (lifeLocked(g, playerId)) {
+    log(g, null, `Les points de vie de ${g.players[playerId]!.name} ne peuvent pas changer.`);
+    return 0;
+  }
+  if (delta > 0 && cantGainLife(g, playerId)) {
+    log(g, null, `${g.players[playerId]!.name} ne peut pas gagner de points de vie.`);
+    return 0;
+  }
+  if (delta < 0 && g.players[playerId]!.cantLoseLifeTurn === g.turn.number) {
+    log(g, null, `${g.players[playerId]!.name} ne peut pas perdre de points de vie ce tour.`);
+    return 0;
+  }
+  // 614.1a / 616 : gain de vie remplacé (Rhox Faithmender, Tainted Remedy, Sulfuric Vortex, Lich…).
+  if (delta > 0) {
+    const rep = lifeGainReplacement(g, playerId, delta);
+    if (rep.result !== "gain") {
+      const p = g.players[playerId]!;
+      if (rep.result === "lose") {
+        log(g, null, `${rep.via} : ${p.name} perd des PV au lieu d'en gagner.`);
+        changeLife(g, playerId, -rep.amount);
+      } else if (rep.result === "draw") {
+        log(g, null, `${rep.via} : ${p.name} pioche au lieu de gagner des PV.`);
+        drawCards(g, p, rep.amount);
+      } else log(g, null, `${rep.via} : ${p.name} ne gagne aucun PV.`);
+      return 0;
+    }
+    delta = rep.amount;
+  }
+  // Bloodletter of Aclazotz : la perte est doublée (remplacement).
+  if (delta < 0) delta *= lifeLossMultiplier(g, playerId);
+  const sharers = lifeSharers(g, playerId);
+  for (const p of sharers) {
+    p.life += delta;
+    if (delta > 0) p.lifeGainedThisTurn = { turn: g.turn.number, amount: (p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0) + delta };
+  }
+  emit(g, delta > 0 ? { type: "lifeGain", playerId, amount: delta } : { type: "lifeLoss", playerId, amount: -delta });
+  const verb = sharers.length > 1 ? (delta > 0 ? "gagnent" : "perdent") : delta > 0 ? "gagne" : "perd";
+  log(g, null, `${names(sharers)} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
+  return delta;
+}
+
+
+/** Le joueur `playerId` est-il concerné par un remplacement « you / an opponent / a player » contrôlé par `controllerId` ? */
+export function replaceWhoMatches(g: GameState, who: ReplaceWho, controllerId: PlayerId, playerId: PlayerId): boolean {
+  if (who === "you") return controllerId === playerId;
+  if (who === "opponent") return controllerId !== playerId && !areTeammates(g, controllerId, playerId);
+  return true;
+}
+
+
+export type LifeGainEvent = { result: "gain" | "none" | "lose" | "draw"; amount: number; via?: string };
+
+
+/** 614.1a / 616.1 : ce que devient un gain de vie de `amount` PV ; le joueur concerné choisit l'ordre (plus 1 puis double, ou l'inverse). */
+export function lifeGainReplacement(g: GameState, playerId: PlayerId, amount: number): LifeGainEvent {
+  const effects: Replacement<LifeGainEvent>[] = [];
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id]!;
+      staticsOf(g, source).forEach((s, i) => {
+        if (s.kind !== "lifeGainReplace" || !replaceWhoMatches(g, s.rep.who, p.id, playerId) || (s.when && !staticConditionHolds(g, s.when, source))) return;
+        const op = s.rep.op;
+        const via = cardName(g, source);
+        const label =
+          op.kind === "plus" ? `${via} : ${op.n} PV de plus` : op.kind === "times" ? `${via} : ${op.n === 2 ? "le double" : "le triple"} de PV` : op.kind === "none" ? `${via} : aucun PV` : op.kind === "lose" ? `${via} : perte de PV à la place` : `${via} : pioche à la place`;
+        effects.push({
+          id: `lifeGainReplace:${id}:${i}`,
+          label,
+          applies: (e) => e.result === "gain",
+          apply: (e) =>
+            op.kind === "plus" ? { ...e, amount: e.amount + op.n } : op.kind === "times" ? { ...e, amount: e.amount * op.n } : { result: op.kind, amount: e.amount, via },
+        });
+      });
+    }
+  }
+  if (effects.length === 0) return { result: "gain", amount };
+  // Plus c'est petit, mieux c'est pour le joueur : gagner beaucoup, puis piocher, puis rien, puis perdre.
+  const score = (e: LifeGainEvent) => (e.result === "gain" ? -e.amount : e.result === "draw" ? -e.amount / 2 : e.result === "none" ? 0 : e.amount);
+  return resolveReplacements<LifeGainEvent>({ result: "gain", amount }, effects, { score, chooser: { playerId, what: `Gain de PV de ${g.players[playerId]!.name}` } }).event;
+}
+
+
+export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
+  return g.turnOrder
+    .map((id) => g.players[id]!)
+    .filter((p) => !p.hasConceded && p.id !== playerId && !areTeammates(g, p.id, playerId));
+}
+
+
+/** Jetons prédéfinis (Treasure, Food, Clue, Blood, Vibranium, Gold, Powerstone, Map, Junk, Lander, Mutagen, Shard) créés sous le contrôle du joueur. */
+/** Overlord of the Hauntwoods : un jeton de terrain incolore nommé, avec ces types de terrain de base (305.6 : leurs capacités de mana). */
+export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
+  n = tokenCount(g, owner.id, n);
+  if (n <= 0) return;
+  const id = `token:land:${name}`;
+  g.cardData[id] ??= { id, oracleId: id, name, manaCost: "", manaValue: 0, typeLine: `Token Land — ${subtypes.join(" ")}`, oracleText: "", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "tok", collectorNumber: "0" };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.tapped = tapped;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} de terrain ${name}${tapped ? " engagé" : ""}.`);
+}
+
+
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
+  n = tokenCount(g, owner.id, n);
+  if (n <= 0) return;
+  const id = `token:${name}`;
+  g.cardData[id] ??= {
+    id,
+    oracleId: id,
+    name,
+    manaCost: "",
+    manaValue: 0,
+    typeLine: `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
+    oracleText: NAMED_TOKENS[name] ?? "",
+    colors: [],
+    colorIdentity: [],
+    keywords: [],
+    commanderLegality: "legal",
+    set: "tok",
+    collectorNumber: "0",
+  };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.tapped = tapped;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}.`);
+}
+
+
+/** Les jetons Rôle (111.10j-r) : Aura enchantement incolore « Enchant creature ». */
+export const ROLE_TEXTS: Record<string, string> = {
+  Cursed: "Enchant creature\nEnchanted creature has base power and toughness 1/1.",
+  Monster: "Enchant creature\nEnchanted creature gets +1/+1 and has trample.",
+  Royal: "Enchant creature\nEnchanted creature gets +1/+1 and has ward {1}.",
+  Sorcerer: 'Enchant creature\nEnchanted creature gets +1/+1 and has "Whenever this creature attacks, scry 1."',
+  Virtuous: "Enchant creature\nEnchanted creature gets +1/+1 for each enchantment you control.",
+  Wicked: "Enchant creature\nEnchanted creature gets +1/+1.\nWhen this Aura is put into a graveyard from the battlefield, each opponent loses 1 life.",
+  "Young Hero": 'Enchant creature\nEnchanted creature has "Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it."',
+};
+
+
+/** Crée un jeton Rôle sous le contrôle du joueur, attaché à `host` (les doublements de jetons s'appliquent). */
+export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance, custom?: { colors: string[]; text: string }): void {
+  const n = tokenCount(g, owner.id, 1);
+  if (n <= 0) return;
+  // The Rani : un jeton Aura nommé (« Mark of the Rani »), avec ses couleurs et son texte, qui n'est pas un Rôle.
+  const id = custom ? `token:${role}` : `token:${role} Role`;
+  g.cardData[id] ??= {
+    id,
+    oracleId: id,
+    name: role,
+    manaCost: "",
+    manaValue: 0,
+    typeLine: custom ? "Token Enchantment — Aura" : "Token Enchantment — Aura Role",
+    oracleText: custom ? custom.text : (ROLE_TEXTS[role] ?? ""),
+    colors: custom ? custom.colors : [],
+    colorIdentity: [],
+    keywords: [],
+    commanderLegality: "legal",
+    set: "tok",
+    collectorNumber: "0",
+  };
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.attachedTo = host.instanceId;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${custom ? `Aura ${role}` : `Rôle ${role}`}, attaché à ${cardName(g, host)}.`);
+}
+
+
+/** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
+export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];

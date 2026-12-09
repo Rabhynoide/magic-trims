@@ -1,0 +1,717 @@
+import { counterLabel } from "./counters.js";
+import { PROTECTION_COLOR_OF_CHOICE } from "./text.js";
+import { isActivePlayer, areTeammates } from "./modes.js";
+import { isLegalTarget, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
+import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
+import { withEffectSource, parseTypeLine } from "./layers.js";
+import { askReplacementChoice } from "./replacement.js";
+import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { countThisWay, makeEffectContext, type MoveRecord } from "./spell-exec/context.js";
+import { V } from "./reducer-variables.js";
+import { currentTypeLine } from "./reducer-mana.js";
+import { EFFECT_FAMILIES, opponentsOf } from "./reducer-degats.js";
+import { noteAbilityResolution } from "./reducer-sorts.js";
+import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
+import { moveCardTo } from "./reducer-zones.js";
+import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
+import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
+
+export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+  const previous = V.countersActor;
+  const previousTrigger = V.resolvingTriggerController;
+  V.countersActor = source.controllerId;
+  V.resolvingTriggerController = source.ability && !source.ability.activated ? source.controllerId : undefined;
+  try {
+    withEffectSource(g.cardData[source.cardId]?.name, () => applySpellEffectsInner(g, source, effects, targets, legal));
+  } finally {
+    V.countersActor = previous;
+    V.resolvingTriggerController = previousTrigger;
+  }
+}
+
+
+/**
+ * 609.7a : les objets qu'un joueur peut choisir comme source de blessures : permanents, sorts sur la pile, objets cités par un objet
+ * de la pile (source d'une capacité, cibles, objet de l'événement) ou attendus par une capacité retardée (même s'ils ont changé de zone),
+ * et objets face visible de la zone de commandement (commandants, emblèmes).
+ */
+export function damageSourceCandidates(g: GameState): CardInstanceId[] {
+  const out = new Set<CardInstanceId>();
+  const add = (id: CardInstanceId | undefined) => {
+    const c = id ? g.cards[id] : undefined;
+    if (c && !c.ability) out.add(c.instanceId);
+  };
+  for (const pid of g.turnOrder) for (const id of g.players[pid]!.zones.battlefield) add(id);
+  for (const id of g.stack) {
+    const c = g.cards[id];
+    if (!c) continue;
+    if (!c.ability) add(id);
+    else {
+      add(c.ability.sourceId);
+      add(c.ability.eventCardId);
+    }
+    for (const t of c.targets ?? []) if (t.kind === "card") add(t.id);
+  }
+  for (const d of g.delayedTriggers ?? []) {
+    add(d.cardId);
+    for (const id of d.cardIds ?? []) add(id);
+  }
+  for (const pid of g.turnOrder) for (const id of g.players[pid]!.zones.command) if (!g.cards[id]?.faceDown) add(id);
+  return [...out];
+}
+
+
+/** 615.8 : les blessures infligées pendant `run` forment un seul événement (« la prochaine fois » vaut pour tous ses destinataires). */
+export function withDamageEvent<T>(g: GameState, run: () => T): T {
+  const previous = g.damageEvent;
+  const previousBatch = g.zoneBatch;
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  g.damageEvent = g.damageEventSeq;
+  // 603.10a : les permanents qui partent pendant ce même événement partent en même temps.
+  g.zoneBatch = g.damageEventSeq;
+  try {
+    return run();
+  } finally {
+    if (previous === undefined) delete g.damageEvent;
+    else g.damageEvent = previous;
+    if (previousBatch === undefined) delete g.zoneBatch;
+    else g.zoneBatch = previousBatch;
+  }
+}
+
+
+/** 603.10a : le numéro du lot de départs simultanés en cours ; hors d'un lot, chaque départ a le sien. */
+export function zoneBatchOf(g: GameState): number {
+  if (g.zoneBatch !== undefined) return g.zoneBatch;
+  g.damageEventSeq = (g.damageEventSeq ?? 0) + 1;
+  return g.damageEventSeq;
+}
+
+
+export function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+  const c = makeEffectContext(g, source, effects, targets, legal);
+  const { x, caster, self, card, controlledMatching } = c;
+  let rerolls = 0;
+  for (let at = 0; at < effects.length; at++) {
+    const effect = effects[at]!;
+    if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
+    if (effect.ifXAtLeast !== undefined && x < effect.ifXAtLeast) continue;
+    if (effect.ifCond && !staticConditionHolds(g, effect.ifCond, source.ability ? (g.cards[source.ability.sourceId] ?? source) : source)) continue;
+    if (effect.ifEventPower !== undefined) {
+      const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
+      if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) continue;
+    }
+    if (effect.ifDesignation) {
+      const d = effect.ifDesignation;
+      const has = d.which === "monarch" ? g.monarch === caster.id : d.which === "initiative" ? g.initiative === caster.id : (caster.completedDungeons?.length ?? 0) > 0;
+      if (has === !!d.not) continue;
+    }
+    if (effect.ifTargetIs) {
+      const back = card(effect.ifTargetIs.target);
+      if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
+      if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) continue;
+      if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
+      if (effect.ifTargetIs.minCounters && (back.zone !== "battlefield" || (back.counters[effect.ifTargetIs.minCounters.kind] ?? 0) < effect.ifTargetIs.minCounters.atLeast)) continue;
+    }
+    if (effect.ifControls && controlledMatching(effect.ifControls.filter).filter((p) => !(effect.ifControls!.another && p.instanceId === source.instanceId)).length < effect.ifControls.atLeast !== !!effect.ifControls.not) continue;
+    if (effect.ifGraveyard) {
+      const need = effect.ifGraveyard;
+      const n = caster.zones.graveyard.filter((id) => need.types[need.anyOf ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+      if (n < need.atLeast !== !!need.not) continue;
+    }
+    if (effect.ifSelfNoCounters && (self?.counters[effect.ifSelfNoCounters] ?? 0) > 0) continue;
+    if (effect.ifSelfDealtAtLeast !== undefined) {
+      const d = self?.damageDealtTurn;
+      if (!self || !d || d.turn !== g.turn.number || d.moves !== (self.moves ?? 0) || d.amount < effect.ifSelfDealtAtLeast) continue;
+    }
+    if (effect.ifExiledWithDistinctMv !== undefined) {
+      const holder = c.ability?.sourceId ?? source.instanceId;
+      const mvs = new Set(Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder).map((x) => g.cardData[x.cardId]?.manaValue ?? 0));
+      if (mvs.size < effect.ifExiledWithDistinctMv) continue;
+    }
+    // Treasure Map : la condition est vérifiée une fois, avant « remove those counters » (les effets suivants de la même phrase la gardent).
+    if (effect.ifSelfCounters) {
+      c.state.selfCountersHeld ??= self?.zone === "battlefield" && (self.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
+      if (!c.state.selfCountersHeld) continue;
+    }
+    if (effect.ifTargetType) {
+      const was = card(effect.ifTargetType.target);
+      // Forge of Heroes : un permanent est vu avec ses types actuels (couches) ; une carte hors du champ, avec ses types imprimés.
+      const typeLine = was?.zone === "battlefield" ? currentTypeLine(g, was) : (was ? (g.cardData[was.cardId]?.typeLine ?? "") : "");
+      if (!was || !new RegExp(`\\b${effect.ifTargetType.type}\\b`, "i").test(typeLine)) continue;
+    }
+    if (effect.ifThisWay) {
+      c.state.current = effects.indexOf(effect);
+      if (countThisWay(c.state, effect.ifThisWay) === 0) continue;
+    }
+    if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
+    // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
+    if (effect.ifOpponentCast) {
+      const wanted = effect.ifOpponentCast.colors;
+      const cast = opponentsOf(g, caster.id).some((o) => (o.castHistory?.turn === g.turn.number ? o.castHistory.spells : []).some((r) => r.colors.some((c) => wanted.includes(c))));
+      if (!cast) continue;
+    }
+    if (!kickConditionHolds(source, effect)) continue;
+    if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (effect.ifPaid && !c.state.optionalDone) continue;
+    if (effect.ifFirstResolution !== undefined) {
+      c.state.firstResolution ??= noteAbilityResolution(g, c.ability);
+      if (c.state.firstResolution !== effect.ifFirstResolution) continue;
+    }
+    if (effect.ifNotPaid && c.state.optionalDone) continue;
+    // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
+    if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
+    if (effect.ifVote) {
+      const votes = c.state.votes ?? {};
+      const mine = votes[effect.ifVote.option] ?? 0;
+      const best = Math.max(0, ...Object.values(votes));
+      const others = Object.entries(votes).filter(([o]) => o !== effect.ifVote!.option);
+      const most = others.every(([, n]) => n < mine);
+      const tied = Object.values(votes).filter((n) => n === best).length > 1;
+      if (!most && !(effect.ifVote.tie && tied)) continue;
+    }
+    if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
+    if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
+    if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
+    if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
+    if (effect.ifNotKicked && source.kicked) continue;
+    // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
+    const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
+    if (effect.ifGift && !giftTo) continue;
+    if (effect.ifNotGift && giftTo) continue;
+    // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
+    const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
+    if (effect.ifCastAlt && castAltOf !== effect.ifCastAlt) continue;
+    if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
+    if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
+    c.state.current = effects.indexOf(effect);
+    if (effect.type === "villainousChoice") continue;
+    // 706.3c : « You may roll again » : le même dé (mêmes modificateurs), puis la table est relue.
+    if (effect.type === "rollAgain") {
+      const roll = effects.slice(0, at).map((e) => e.type).lastIndexOf("rollDie");
+      if (roll < 0) continue;
+      const again = !effect.optional || askReplacementChoice(caster.id, `${c.sourceName} : relancer le dé ?${rerolls > 0 ? ` (relance ${rerolls + 1})` : ""}`, [{ id: "yes", label: "Relancer" }, { id: "no", label: "Ne pas relancer" }], "yes") === "yes";
+      if (!again) continue;
+      rerolls++;
+      at = roll - 1;
+      continue;
+    }
+    const chosen = withChosenProtection(g, effect, caster.id, source);
+    const run = () => {
+      const outer = V.moveJournal;
+      const journal: MoveRecord[] = [];
+      V.moveJournal = journal;
+      try {
+        // 615.8 : les blessures d'un même effet sont simultanées (« deals 2 damage to each creature »).
+        withDamageEvent(g, () => {
+          for (const family of EFFECT_FAMILIES) if (family(c, chosen)) break;
+        });
+      } finally {
+        V.moveJournal = outer;
+        outer?.push(...journal);
+      }
+      c.state.moves[c.state.current] = [...(c.state.moves[c.state.current] ?? []), ...journal];
+    };
+    // Choix scélérat (701.55a) : l'effet a lieu une fois pour chaque joueur qui a pris son option, « that player » étant ce joueur.
+    if (effect.villain) {
+      const before = c.eventPlayer;
+      try {
+        for (const p of villainChoosers(g, source, { villain: effect.villain.index, option: effect.villain.option })) {
+          c.eventPlayer = p;
+          run();
+        }
+      } finally {
+        c.eventPlayer = before;
+      }
+      continue;
+    }
+    run();
+  }
+}
+
+
+export const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
+
+
+/**
+ * « protection from the color of your choice » : le contrôleur de l'effet choisit la couleur en le résolvant (608.2d),
+ * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
+ */
+export function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
+  const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+  const seen: Record<string, number> = {};
+  for (const o of opponentsOf(g, playerId)) for (const id of o.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
+  const best = Object.keys(letters).sort((a, b) => (seen[letters[b]!] ?? 0) - (seen[letters[a]!] ?? 0))[0]!;
+  const color = askReplacementChoice(playerId, `${cardName(g, source)} : protection contre quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
+  log(g, null, `${cardName(g, source)} : couleur choisie, ${COLOR_WORDS_FR[color]}.`);
+  return { ...effect, keywords: effect.keywords.map((k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k)) } as Effect;
+}
+
+
+/**
+ * Un sort ou une capacité qui commence par « Scry N » : on montre les cartes
+ * du dessus à son contrôleur et la résolution attend qu'il les range.
+ * Retourne vrai si la résolution doit attendre.
+ */
+export function startScry(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
+  const first = effects.effects[0];
+  if (first?.type !== "scry" || card.scry?.done) return false;
+  if (first.ifForetold && !card.foretold) return false;
+  const player = g.players[card.controllerId]!;
+  // Cavalier of Gales : « shuffle it into its owner's library, then scry 2 ».
+  if (first.shuffleEventFirst && !card.scry) {
+    const dead = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+    if (dead && dead.zone === (card.ability?.eventZone ?? "graveyard")) {
+      const owner = g.players[dead.ownerId]!;
+      const name = cardName(g, dead);
+      moveCardTo(g, dead.instanceId, "library", "top");
+      shuffleLibrary(g, owner);
+      log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
+    }
+  }
+  const count = Math.min(first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0, undefined, card)) : first.count, player.zones.library.length);
+  if (count === 0) {
+    // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
+    if (first.surveil && first.count > 0) {
+      card.scry = { count: 0, surveil: true, done: true };
+      noteSurveil(g, player);
+    }
+    return false;
+  }
+  card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
+  for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
+  return true;
+}
+
+
+/**
+ * Surveillance en dernier effet (Price of Fame : « Destroy target creature. Surveil 2. ») :
+ * les autres effets sont faits, le sort ou la capacité reste sur la pile jusqu'au choix du joueur.
+ */
+export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number, surveil = true): void {
+  if (requested <= 0) return;
+  const count = Math.min(requested, player.zones.library.length);
+  if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
+    if (count > 0) log(g, null, `À appliquer à la main : ${player.name} ${surveil ? "surveille" : "regarde"} ${requested}.`);
+    else if (surveil) noteSurveil(g, player);
+    return;
+  }
+  card.scry = { count, ...(surveil ? { surveil: true } : {}), after: true };
+  for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
+  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
+}
+
+
+/** La résolution attend une surveillance faite après les autres effets. */
+export const lateSurveilPending = (card: CardInstance | undefined): boolean => Boolean(card?.scry?.after && !card.scry.done && card.zone === "stack");
+
+
+/** Un joueur vient de surveiller : compte de ce tour, puis « Whenever you surveil » (Dimir Spybug, Whispering Snitch). */
+export function noteSurveil(g: GameState, player: PlayerState): void {
+  const before = player.surveilsThisTurn?.turn === g.turn.number ? player.surveilsThisTurn.count : 0;
+  player.surveilsThisTurn = { turn: g.turn.number, count: before + 1 };
+  emit(g, { type: "surveilled", playerId: player.id, nth: before + 1 });
+}
+
+
+/** Oui / non attaché à l'effet d'index `index` (The Day of the Doctor IV). */
+export const confirmKey = (index: number) => -(61000 + index);
+
+
+/** Clockspinning : « Retirer un marqueur X » / « Ajouter un marqueur X » pour chaque genre de marqueur présent. */
+export function counterTweakOptions(kinds: string[]): string[] {
+  return kinds.flatMap((k) => [`${WORD_OPTION}Retirer un marqueur ${counterLabel(k)}`, `${WORD_OPTION}Ajouter un marqueur ${counterLabel(k)}`]);
+}
+
+
+/** Voyage dans le temps : la clé du second choix (les objets qui perdent un marqueur de temps). */
+export const timeTravelRemoveKey = (index: number) => -(60000 + index);
+
+/** Agitator Ant, Promise of Loyalty : la créature choisie par le joueur du rang `seat` pour recevoir les marqueurs (`eachPutCounter`). */
+export const eachCounterKey = (index: number, seat: number) => -(62000 + index * 10 + seat);
+
+
+/** 701.56a : les permanents que ce joueur contrôle avec un marqueur de temps et les cartes suspendues qu'il possède (avec un marqueur de temps). */
+export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanceId[] {
+  const p = g.players[playerId];
+  if (!p) return [];
+  return [
+    ...p.zones.battlefield.filter((id) => (g.cards[id]!.counters["time"] ?? 0) > 0),
+    ...p.zones.exile.filter((id) => isSuspended(g, g.cards[id]!)),
+  ];
+}
+
+
+/** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
+export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
+  if (effect.countX) return Math.max(0, card.xValue ?? 0);
+  if (!effect.countersOnSelf) return effect.count;
+  const src = card.ability ? g.cards[card.ability.sourceId] : card;
+  return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);
+}
+
+
+/** La clé du choix de la prise `k` d'un effet « digPicks » (négative, pour ne pas croiser les index des effets). */
+/** La clé du choix du marqueur `j` d'un effet « distributeCounters » (au-delà du premier de chaque cible). */
+export const distributeKey = (index: number, j: number) => -(9000 + index * 100 + j);
+
+/** Conniver : la pioche de l'action d'index `index` a eu lieu. */
+export const conniveKey = (index: number) => -(21000 + index);
+
+
+/**
+ * La créature qui agit (explorer, conniver, suspecter) : « ~ » (la source), « it » (la créature de l'événement, à défaut la source),
+ * la créature enchantée par la source, ou une cible.
+ */
+export function actingPermanent(g: GameState, card: CardInstance, on: "self" | "event" | "enchanted" | { target: number }, targets: Target[], legal: boolean[]): CardInstance | undefined {
+  if (typeof on === "object") return legal[on.target] && targets[on.target]?.kind === "card" ? g.cards[(targets[on.target] as { id: string }).id] : undefined;
+  const source = card.ability ? g.cards[card.ability.sourceId] : card;
+  if (on === "enchanted") return source?.attachedTo ? g.cards[source.attachedTo] : undefined;
+  if (on === "event" && card.ability?.eventCardId) return g.cards[card.ability.eventCardId];
+  return source;
+}
+
+
+/** Affrontement : l'adversaire choisi (« joueur:<id> »), le résultat (« win » / « lose ») et la réponse « dessous ? » du joueur de rang `seat`. */
+export const clashOpponentKey = (index: number) => -(22000 + index);
+
+export const clashResultKey = (index: number) => -(23000 + index);
+
+export const clashBottomKey = (index: number, seat: number) => -(24000 + index * 10 + seat);
+
+/** Vote : le choix du votant de rang `seat` (en partant du contrôleur, dans l'ordre du tour). */
+export const voteKey = (index: number, seat: number) => -(25000 + index * 10 + seat);
+
+/** Défausse imposée (« Each opponent discards a card ») : la clé du choix de chaque joueur concerné. */
+export const discardPlayerKey = (index: number, seat: number) => -(29000 + index * 10 + seat);
+
+/** Préfixe des options de choix qui sont des mots (options d'un vote). */
+export const WORD_OPTION = "choix:";
+
+/** Choix scélérat (701.55) : les joueurs qui y font face, un par choix à faire (701.55c : un même joueur peut y être plusieurs fois). */
+export const villainFacingKey = (index: number) => -(52000 + index);
+
+/** Choix scélérat : l'option prise par le joueur de rang `seat` (« choix:Option 1 » ou « choix:Option 2 »). */
+export const villainKey = (index: number, seat: number) => -(53000 + index * 10 + seat);
+
+export const VILLAIN_OPTIONS = ["Option 1", "Option 2"] as const;
+
+/** Choix scélérat : l'adversaire au plus de PV choisi par le contrôleur, en cas d'égalité (The Master, Gallifrey's End). */
+export const villainMostLifeKey = (index: number) => -(54000 + index);
+
+/** Qui fait face au choix scélérat d'indice `index`, dans l'ordre APNAP ; « wait » : le contrôleur doit d'abord départager les adversaires au plus de PV. */
+export function villainFacingPlayers(g: GameState, card: CardInstance, facing: VillainFacing, controller: PlayerState, targets: Target[], legal: boolean[], index: number): PlayerState[] | "wait" {
+  const live = (p: PlayerState | undefined): PlayerState[] => (p && !p.hasConceded ? [p] : []);
+  const targetCard = (i: number) => (legal[i] && targets[i]?.kind === "card" ? g.cards[targets[i]!.id] : undefined);
+  let players: PlayerState[];
+  if (facing === "mostLife") {
+    const opps = opponentsOf(g, controller.id);
+    const best = Math.max(...opps.map((p) => p.life));
+    const top = opps.filter((p) => p.life === best);
+    if (top.length > 1) {
+      const answer = card.choices?.[villainMostLifeKey(index)]?.[0];
+      const chosen = answer ? g.players[answer.slice(PROLIFERATE_PLAYER.length)] : undefined;
+      if (!chosen) {
+        card.cardChoice = { index: villainMostLifeKey(index), options: top.map((p) => `${PROLIFERATE_PLAYER}${p.id}`), min: 1, max: 1, label: "Choisis un adversaire parmi ceux qui ont le plus de points de vie" };
+        return "wait";
+      }
+      return live(chosen);
+    }
+    return top;
+  }
+  if (typeof facing === "object" && "ownerOf" in facing) {
+    const c = targetCard(facing.ownerOf);
+    return live(c ? g.players[c.ownerId] : undefined);
+  }
+  if (typeof facing === "object" && "controllersOf" in facing) return facing.controllersOf.flatMap((i) => live(targetCard(i) ? g.players[targetCard(i)!.controllerId] : undefined));
+  if (typeof facing === "object" && "lostLifeAtLeast" in facing) players = opponentsOf(g, controller.id).filter((p) => p.lifeLost?.turn === g.turn.number && p.lifeLost.amount >= facing.lostLifeAtLeast);
+  else if (facing === "opponents") players = opponentsOf(g, controller.id);
+  else if (facing === "you") players = [controller];
+  else if (facing === "all") players = g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+  else if (facing === "event") players = live(card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined);
+  else if (facing === "defending") {
+    const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
+    players = live(d ? g.players[d] : undefined);
+  } else if (facing === "gift") players = [];
+  else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
+  else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
+  else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
+  else if ("controllerOf" in facing) players = live(targetCard(facing.controllerOf) ? g.players[targetCard(facing.controllerOf)!.controllerId] : undefined);
+  else players = [];
+  return [...players].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
+}
+
+/** The Valeyard (701.55c) : un adversaire du contrôleur d'un tel permanent fait face au choix une fois de plus, pour chacun d'eux. */
+export function villainExtraTimes(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const other of opponentsOf(g, playerId)) for (const id of other.zones.battlefield) if (staticsOf(g, g.cards[id]!).some((st) => st.kind === "villainExtra")) n++;
+  return n;
+}
+
+/** Les joueurs qui ont pris l'option `who.option` du choix scélérat `who.villain`, une fois par choix fait, dans l'ordre où ils ont choisi. */
+export function villainChoosers(g: GameState, card: CardInstance, who: VillainWho): PlayerState[] {
+  const facing = card.choices?.[villainFacingKey(who.villain)] ?? [];
+  return facing.flatMap((id, seat) => {
+    const p = g.players[id];
+    return p && !p.hasConceded && card.choices?.[villainKey(who.villain, seat)]?.[0] === `${WORD_OPTION}${VILLAIN_OPTIONS[who.option]}` ? [p] : [];
+  });
+}
+
+/** Les votants : en partant du contrôleur (« starting with you »), dans l'ordre du tour. */
+export function votersFrom(g: GameState, controllerId: PlayerId): PlayerState[] {
+  const start = Math.max(0, g.turnOrder.indexOf(controllerId));
+  // 701.38d : « While voting, you may vote an additional time » (The Valeyard) : un vote de plus, juste après le sien, pour chaque tel permanent.
+  return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)]
+    .map((id) => g.players[id]!)
+    .filter((p) => !p.hasConceded)
+    .flatMap((p) => [p, ...p.zones.battlefield.flatMap((id) => staticsOf(g, g.cards[id]!).filter((st) => st.kind === "extraVote").map(() => p))]);
+}
+
+/** Feather : les autres créatures que le sort de l'événement (encore sur la pile) pourrait cibler, avec la même spécification de cible. */
+export function copyPerCreatureOptions(g: GameState, abilityCard: CardInstance): CardInstanceId[] {
+  const ability = abilityCard.ability;
+  const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+  if (!ability || !spell || spell.zone !== "stack") return [];
+  const specs = spellEffectsOf(g, spell)?.targets ?? [];
+  if (specs.length === 0) return [];
+  return Object.values(g.cards)
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== ability.sourceId && isCreature(g, c) && specs.every((spec) => isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, spell.controllerId, spell.instanceId)))
+    .map((c) => c.instanceId);
+}
+
+/** Qui vote (ou choisit) pour cet effet de vote : tous les joueurs à partir du contrôleur, ou ses adversaires (« each opponent secretly chooses »). */
+export function voteParticipants(g: GameState, controllerId: PlayerId, effect: { voters?: "opponents" }): PlayerState[] {
+  if (effect.voters !== "opponents") return votersFrom(g, controllerId);
+  const start = Math.max(0, g.turnOrder.indexOf(controllerId));
+  return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)].map((id) => g.players[id]!).filter((p) => !p.hasConceded && p.id !== controllerId && !areTeammates(g, p.id, controllerId));
+}
+
+/** Options d'un vote pour un votant : les mots du texte, ou les autres joueurs (« votes for another player », par leur nom). */
+export function voteOptionsFor(g: GameState, effect: { options: string[]; forPlayer?: boolean }, voter: PlayerState): string[] {
+  return effect.forPlayer ? g.turnOrder.filter((id) => id !== voter.id && !g.players[id]!.hasConceded).map((id) => g.players[id]!.name) : effect.options;
+}
+
+/** Vote supplémentaire facultatif (701.38d) : l'option pour ne pas l'exprimer. */
+export const NO_EXTRA_VOTE = "Pas de vote supplémentaire";
+
+/** Vault 11 : ne voter pour aucune créature (« up to one creature »). */
+export const NO_CREATURE_VOTE = "Aucune créature";
+
+
+/** Deux tas : l'adversaire désigné, le premier tas (choisi par celui qui sépare), puis le tas retenu (« choix:Tas 1 … »). */
+export const pileOpponentKey = (index: number) => -(26000 + index);
+
+export const pileSplitKey = (index: number) => -(27000 + index);
+
+export const pilePickKey = (index: number) => -(28000 + index);
+
+
+/** Rang d'un joueur dans l'ordre APNAP (le joueur actif d'abord, puis dans l'ordre du tour). */
+export function apnapRank(g: GameState, id: PlayerId): number {
+  const n = g.turnOrder.length;
+  return (g.turnOrder.indexOf(id) - g.turnOrder.indexOf(g.turn.activePlayerId) + n) % n;
+}
+
+
+/** Clé du choix de rang `ti` (un type par rang) d'un « keepOnePerPlayer ». */
+/** Hurkyl : les types de carte des sorts non-créature que le joueur a lancés ce tour (dans l'ordre où ils sont apparus). */
+export function noncreatureSpellTypes(player: PlayerState, turn: number): string[] {
+  const spells = player.castHistory?.turn === turn ? player.castHistory.spells : [];
+  const found: string[] = [];
+  for (const r of spells) {
+    if (/\bCreature\b/i.test(r.typeLine)) continue;
+    for (const t of ["artifact", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "land"]) {
+      if (new RegExp(`\\b${t}\\b`, "i").test(r.typeLine) && !found.includes(t)) found.push(t);
+    }
+  }
+  return found;
+}
+
+
+export const keepKey = (index: number, ti: number) => -(7000 + index * 10 + ti);
+
+
+export const sacrificeKey = (index: number, seat: number) => -(5000 + index * 10 + seat);
+
+/** Jace, Architect of Thought : la carte cherchée dans la bibliothèque du joueur du rang `seat`. */
+export const eachSearchKey = (index: number, seat: number) => -(63000 + index * 10 + seat);
+
+/** Cataclysm : le choix du joueur du rang `seat` pour le groupe `gi` d'un « sacrificeKeep ». */
+export const keepSeatKey = (index: number, seat: number, gi: number) => -(30000 + index * 100 + seat * 10 + gi);
+
+/** « Search your library and/or graveyard » : la clé du choix des zones fouillées, et ce choix (absent tant qu'il n'est pas fait). */
+export const searchZoneKey = (index: number) => -(50000 + index);
+
+export const SEARCH_ZONE_OPTIONS = ["Bibliothèque", "Cimetière", "Les deux"] as const;
+
+export function searchZones(card: CardInstance, index: number): "library" | "graveyard" | "both" | undefined {
+  const answer = card.choices?.[searchZoneKey(index)]?.[0];
+  if (!answer) return undefined;
+  const word = answer.slice(WORD_OPTION.length);
+  return word === "Cimetière" ? "graveyard" : word === "Les deux" ? "both" : "library";
+}
+
+
+/** 401.4 : la clé de l'ordre choisi pour des cartes mises ensemble au même endroit d'une bibliothèque (`sub` : un propriétaire, un tas). */
+export const orderKey = (index: number, sub = 0) => -(40000 + index * 10 + sub);
+
+
+/**
+ * 401.4 : plusieurs cartes vont en même temps au même endroit d'une bibliothèque « in any order » : leur propriétaire les range.
+ * Pose la question (vrai : la résolution attend) ; rien à demander pour une carte seule ou si l'ordre est déjà donné.
+ */
+export function askOrder(card: CardInstance, key: number, ids: CardInstanceId[], label: string, playerId?: PlayerId, shown?: CardInstanceId[]): boolean {
+  if (card.choices?.[key]) return false;
+  if (ids.length <= 1) {
+    card.choices = { ...(card.choices ?? {}), [key]: ids };
+    return false;
+  }
+  card.cardChoice = { index: key, options: ids, min: ids.length, max: ids.length, label, kind: "order", ...(playerId ? { playerId } : {}), ...(shown ? { shown } : {}) };
+  return true;
+}
+
+
+/**
+ * Les cartes `ids` dans l'ordre choisi par leur propriétaire (401.4) : de la plus haute à la plus basse, donc à déplacer
+ * l'une après l'autre au-dessous de la bibliothèque. Les cartes absentes de la réponse gardent leur ordre, après les autres.
+ */
+export function inChosenOrder(source: CardInstance, key: number, ids: CardInstanceId[]): CardInstanceId[] {
+  const chosen = (source.choices?.[key] ?? []).filter((id) => ids.includes(id));
+  return [...chosen, ...ids.filter((id) => !chosen.includes(id))];
+}
+
+
+export const TOP_ORDER_LABEL = "Range les cartes qui retournent sur ta bibliothèque : de celle du dessus (à gauche) à la plus basse (à droite)";
+
+export const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta bibliothèque : de la plus haute (à gauche) à celle tout en dessous (à droite)";
+
+
+/** 401.4 : les cartes du dessus regardées qui restent et vont au-dessous « in any order » (pas « in a random order »), une fois les prises connues. */
+export function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
+  const chosen = card.choices?.[index] ?? [];
+  if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest !== "graveyard" && !effect.randomOrder) {
+    return controller.zones.library.slice(0, effect.type === "digPicks" ? digPicksCount(g, card, effect) : effect.count).filter((id) => !chosen.includes(id));
+  }
+  if (effect.type === "lookTopKeepOne") {
+    const entered = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;
+    const x = entered && entered.zone === "battlefield" ? Math.max(0, creatureStats(g, entered).power) : chosen.length;
+    return controller.zones.library.slice(0, x).filter((id) => !chosen.includes(id));
+  }
+  return null;
+}
+
+
+export const isGraveyardBottom = (e: Effect | undefined): boolean => e?.type === "fromGraveyard" && e.to === "libraryBottom" && !e.battlefieldIfEvent;
+
+
+/** Les cartes encore au cimetière visées par une suite d'effets « fromGraveyard » vers le dessous de la bibliothèque, à partir de `start`. */
+export function graveyardBottomRun(g: GameState, effects: Effect[], start: number, targets: Target[], legal: boolean[]): CardInstanceId[] {
+  const out: CardInstanceId[] = [];
+  for (let i = start; i < effects.length && isGraveyardBottom(effects[i]); i++) {
+    const ti = (effects[i] as Extract<Effect, { type: "fromGraveyard" }>).target;
+    const t = targets[ti];
+    if (!legal[ti] || t?.kind !== "card") continue;
+    const c = g.cards[t.id];
+    if (c?.zone === "graveyard" && !out.includes(c.instanceId)) out.push(c.instanceId);
+  }
+  return out;
+}
+
+
+export function askBottomOrder(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): boolean {
+  const rest = bottomRest(g, card, effect, index, controller);
+  const label = effect.type === "digTop" && effect.rest === "top" ? TOP_ORDER_LABEL : BOTTOM_ORDER_LABEL;
+  return !!rest && askOrder(card, orderKey(index), rest, label);
+}
+
+
+/** Les joueurs touchés par un sacrifice collectif, en partant du joueur actif ; `seat` est leur rang dans cet ordre. */
+export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = [], card?: CardInstance): { player: PlayerState; seat: number }[] {
+  if (typeof who === "object" && "villain" in who) return card ? villainChoosers(g, card, who).map((player, seat) => ({ player, seat })) : [];
+  // Diabolic Edict : « target player sacrifices a creature of their choice » : le joueur ciblé (encore légal à la résolution) choisit.
+  if (typeof who === "object") {
+    const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
+    const p = t?.kind === "player" ? g.players[t.id] : undefined;
+    return p && !p.hasConceded ? [{ player: p, seat: 0 }] : [];
+  }
+  if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [{ player: eventPlayer, seat: 0 }] : [];
+  if (who === "defending") {
+    const d = defendingPlayerOf(g, undefined, caster.id);
+    return d && g.players[d] && !g.players[d]!.hasConceded ? [{ player: g.players[d]!, seat: 0 }] : [];
+  }
+  if (who === "you") return [{ player: caster, seat: 0 }];
+  const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+  const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
+  return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && (who !== "opponents" || player.id !== caster.id));
+}
+
+
+/** Préfixe des options de choix qui sont des types de créature (choix à la résolution d'un effet de texte). */
+export const CREATURE_TYPE_OPTION = "type:";
+
+
+/** Tous les types de créature des cartes de la partie, par ordre alphabétique (ceux qui n'y figurent pas ne changent rien). */
+export function creatureTypesInGame(g: GameState): string[] {
+  const out = new Set<string>();
+  for (const data of Object.values(g.cardData)) {
+    for (const face of data.faces?.length ? data.faces : [data]) {
+      const parsed = parseTypeLine(face.typeLine);
+      if (parsed.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal")) for (const sub of parsed.subtypes) if (isCreatureSubtype(sub)) out.add(sub);
+    }
+  }
+  return [...out].sort((a, b) => a.localeCompare(b));
+}
+
+
+export const digPickKey = (index: number, k: number) => -(1000 + index * 10 + k);
+
+/** Cartes à prendre par un « digTop » : Flow State en prend deux si un éphémère et un rituel sont au cimetière. */
+export function digTake(g: GameState, player: PlayerState, effect: Extract<Effect, { type: "digTop" }>): number | "any" {
+  const alt = effect.takeIf;
+  if (alt && alt.types.every((t) => player.zones.graveyard.some((id) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return alt.take;
+  return effect.take;
+}
+
+/** La clé qui marque « les cartes regardées ont été montrées » pour un effet « digPicks ». */
+export const digSeenKey = (index: number) => -(3000 + index);
+
+
+/** Le texte de la fenêtre qui montre les cartes regardées quand aucune ne peut être prise. */
+export function viewLabel(_what: string, rest: "bottom" | "graveyard" | "top"): string {
+  return `Aucune carte à prendre parmi celles-ci (le reste va ${restWhere(rest)})`;
+}
+
+
+/** Où va le reste des cartes regardées, pour les fenêtres de choix. */
+export function restWhere(rest: "bottom" | "graveyard" | "top"): string {
+  return rest === "bottom" ? "au-dessous de ta bibliothèque" : rest === "top" ? "sur ta bibliothèque, dans l'ordre de ton choix" : "au cimetière";
+}
+
+
+export const TYPE_FR: Record<string, string> = {
+  artifact: "artefact",
+  creature: "créature",
+  enchantment: "enchantement",
+  land: "terrain",
+  instant: "éphémère",
+  sorcery: "rituel",
+  planeswalker: "planeswalker",
+  permanent: "permanent",
+  battle: "bataille",
+  legendary: "légendaire",
+  basic: "de base",
+  nonland: "non-terrain",
+  noncreature: "non-créature",
+};
+
+export const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
+
+
+export function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
+  if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+  const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
+  return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+}

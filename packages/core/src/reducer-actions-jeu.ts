@@ -1,0 +1,191 @@
+import { isActivePlayer } from "./modes.js";
+import { formatMana } from "./mana.js";
+import { cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
+import { type CardInstance, type CastRecord } from "./types.js";
+import { ActionError, type Handler } from "./reducer-types.js";
+import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
+import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
+import { exilePermissionHolds } from "./reducer-sorts.js";
+import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
+import { cardName, log, plural, usePlayPermission } from "./reducer-divers.js";
+import { addRevealed, emit, samePriorityUnit } from "./reducer-instances.js";
+import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
+import { addCounters } from "./reducer-marqueurs.js";
+
+export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "offerAssist" | "plot" | "suspend" | "castMorph" | "turnFaceUp"]: Handler<T> } = {
+
+
+  playLand(g, actor, { cardId, face, chosenType, untap }) {
+    const card = getCard(g, cardId);
+    // Kethis : un terrain qu'on peut jouer depuis son cimetière ce tour-ci.
+    // Conduit of Worlds : tous ses terrains du cimetière.
+    const fromGraveyard =
+      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (landsFromGraveyard(g, actor.id)));
+    // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
+    const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
+    // Bolas's Citadel : un terrain du dessus de sa bibliothèque.
+    const topPlay = topPlayOption(g, card, actor.id);
+    const fromTop = !!topPlay;
+    // The Eighth Doctor : un terrain historique de son cimetière, une fois pendant chacun de ses tours.
+    const gyPlay = card.zone === "graveyard" && !fromGraveyard ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop && !gyPlay))) throw new ActionError("Joue un terrain de ta main.");
+    const faceIndex = face ?? 0;
+    if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
+    assertSorceryTiming(g, actor, "jouer un terrain");
+    if (actor.landsPlayed >= landPlaysAllowed(g, actor.id)) {
+      throw new ActionError(actor.landsPlayed > 1 ? `Tu as déjà joué ${actor.landsPlayed} terrains ce tour.` : "Tu as déjà joué un terrain ce tour.");
+    }
+    if (cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
+    const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
+    const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
+    if (chosen) card.chosenType = chosen;
+    if (untap) {
+      const offer = entersUntappedChoice(g, actor.id, card, faceIndex);
+      if (!offer) throw new ActionError(`${cardName(g, card)} n'a pas de choix pour arriver dégagé.`);
+      if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
+    }
+    card.faceIndex = faceIndex;
+    const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
+    actor.landsPlayed += 1;
+    log(g, actor.id, `${actor.name} joue ${cardName(g, played)}.`);
+    usePlayPermission(g, actor, played, topPlay, gyPlay);
+    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });
+  },
+
+  foretell(g, actor, { cardId }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Présage : la carte doit être dans ta main.");
+    const cost = foretellCostFor(g, actor.id, g.cardData[card.cardId]);
+    if (!cost) throw new ActionError("Cette carte n'a pas le présage.");
+    if (!isActivePlayer(g, actor.id)) throw new ActionError("Tu ne peux présager que pendant ton tour.");
+    if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
+      throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+    }
+    payMana(g, actor, "{2}", 0, 0, card.instanceId, "présager");
+    const exiled = moveCardTo(g, cardId, "exile", "top", { faceDown: true });
+    exiled.castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
+    log(g, actor.id, `${actor.name} présage une carte (exilée face cachée).`);
+  },
+
+  revealMiracle(g, actor, { cardId }) {
+    const offer = actor.miracleOffer;
+    const card = getCard(g, cardId);
+    if (!offer || offer.cardId !== cardId || offer.turn !== g.turn.number || card.zone !== "hand" || card.ownerId !== actor.id) {
+      throw new ActionError("Miracle : seule la première carte piochée ce tour se révèle, au moment de la pioche.");
+    }
+    delete actor.miracleOffer;
+    card.revealedTo = [...g.turnOrder];
+    log(g, actor.id, `${actor.name} révèle ${cardName(g, card)} (miracle).`);
+    emit(g, { type: "miracleRevealed", cardId });
+  },
+
+  offerAssist(g, actor, { playerId, amount }) {
+    const target = g.players[playerId];
+    if (!target || target.id === actor.id) throw new ActionError("Aide : choisis un autre joueur.");
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100) throw new ActionError("Montant d'aide invalide.");
+    if (amount === 0) delete target.assistOffer;
+    else target.assistOffer = { from: actor.id, amount, turn: g.turn.number };
+    log(g, actor.id, amount === 0 ? `${actor.name} retire son aide à ${target.name}.` : `${actor.name} propose à ${target.name} de payer jusqu'à {${amount}} de son prochain sort avec l'aide (assist).`);
+  },
+
+  plot(g, actor, { cardId }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Complot : la carte doit être dans ta main.");
+    const cost = plotCost(g.cardData[card.cardId]);
+    if (!cost) throw new ActionError("Cette carte n'a pas le complot.");
+    // Action spéciale (116.2k) : en rythme de rituel.
+    assertSorceryTiming(g, actor, "comploter");
+    payMana(g, actor, cost, 0, 0, card.instanceId, "comploter");
+    const name = cardName(g, card);
+    const exiled = moveCardTo(g, cardId, "exile", "top");
+    exiled.castPermission = { free: true, turn: g.turn.number, plotted: true, reason: "complot" };
+    log(g, actor.id, `${actor.name} complote ${name} (exilée, à lancer gratuitement lors d'un prochain tour).`);
+  },
+
+  suspend(g, actor, { cardId }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Suspension : la carte doit être dans ta main.");
+    const data = g.cardData[card.cardId];
+    const info = suspendInfo(data, card.faceIndex);
+    if (!info) throw new ActionError("Cette carte n'a pas la suspension.");
+    // Action spéciale (116.2f) : au moment où l'on pourrait lancer cette carte.
+    const fast = /\bInstant\b/.test(data?.typeLine ?? "") || !!data?.keywords.includes("Flash");
+    if (fast) {
+      if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+    } else assertSorceryTiming(g, actor, "suspendre cette carte");
+    const name = cardName(g, card);
+    payMana(g, actor, info.cost, 0, 0, card.instanceId, "suspendre", { typeLine: data?.typeLine ?? "", oracleText: data?.oracleText ?? "" });
+    const exiled = moveCardTo(g, cardId, "exile", "top");
+    exiled.counters["time"] = info.count;
+    exiled.suspended = true;
+    log(g, actor.id, `${actor.name} suspend ${name} pour ${info.cost} (${plural(info.count, "marqueur de temps", "marqueurs de temps")}).`);
+  },
+
+  castMorph(g, actor, { cardId, payWith }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "hand" || card.ownerId !== actor.id) throw new ActionError("Face cachée : la carte doit être dans ta main.");
+    const data = g.cardData[card.cardId];
+    if (!morphInfo(data, card.faceIndex)) throw new ActionError("Cette carte n'a pas de morph.");
+    // Un sort de créature face cachée : à la vitesse d'un rituel (702.37c).
+    assertSorceryTiming(g, actor, "lancer ce sort");
+    const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
+    const restriction = castRestriction(g, actor.id, "Creature", castThisTurn);
+    if (restriction) throw new ActionError(restriction);
+    if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
+    // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
+    const reductions = costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" });
+    const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
+    noteManaSpentCasting(g, actor, payment.spent.length);
+    const stormCount = spellsCastThisTurn(g);
+    actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
+    actor.castNames = [...(actor.castNames ?? []), ""];
+    const cast = moveCardTo(g, cardId, "stack", "top", { controllerId: actor.id });
+    cast.stormCount = stormCount;
+    cast.castFromHand = true;
+    cast.faceDown = true;
+    cast.revealedTo = [actor.id];
+    const record: CastRecord = { cardId: cast.instanceId, typeLine: "Creature", colors: [], manaValue: 0, fromHand: true, hasX: false };
+    const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
+    actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
+    emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine: "Creature", spell: record });
+    const paid = payment.spent.length > 0 ? formatMana(payment.spent) : "rien";
+    log(g, actor.id, `${actor.name} lance une carte face cachée (${morphInfo(data, card.faceIndex)!.disguise ? "déguisement" : "morph"}) en payant ${paid}.`);
+  },
+
+  turnFaceUp(g, actor, { cardId, payWith, choice }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "battlefield" || !card.faceDown || card.controllerId !== actor.id) throw new ActionError("Choisis une de tes créatures face cachée.");
+    // Manifestée ou masquée (701.40a, 701.58a) : une carte de créature se retourne pour son coût de mana (sinon son coût de morph, s'il en a un).
+    const info = faceUpCost(g.cardData[card.cardId], card);
+    if (!info) throw new ActionError("Cette créature ne peut pas être retournée face visible en payant un coût de morph.");
+    // Action spéciale (116.2b) : quand on a la priorité, sans utiliser la pile.
+    if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+    // Coût de morph : une carte de la main à défausser ou à révéler, des PV, du mana.
+    let chosen: CardInstance | undefined;
+    if (info.discard || info.reveal) {
+      chosen = choice ? g.cards[choice] : undefined;
+      if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError(info.discard ? "Choisis une carte de ta main à défausser." : "Choisis une carte de ta main à révéler.");
+      if (info.reveal && !g.cardData[chosen.cardId]?.colors.includes(info.reveal)) throw new ActionError("La carte révélée n'a pas la bonne couleur.");
+    }
+    if (info.life > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${info.life} à payer).`);
+    if (info.mana) payMana(g, actor, info.mana, 0, 0, card.instanceId, "retourner face visible", undefined, payWith);
+    if (info.life > 0) payLife(g, actor, info.life);
+    if (chosen && info.discard) {
+      const n = cardName(g, chosen);
+      discardCard(g, chosen.instanceId);
+      log(g, actor.id, `${actor.name} défausse ${n}.`);
+    } else if (chosen) {
+      addRevealed(chosen, g.turnOrder);
+      log(g, actor.id, `${actor.name} révèle ${cardName(g, chosen)}.`);
+    }
+    card.faceDown = false;
+    delete card.faceDownAs;
+    delete card.manifested;
+    card.revealedTo = [...g.turnOrder];
+    // Mégamorphe : un marqueur +1/+1 de plus (702.37b).
+    if (info.mega) addCounters(g, card, "+1/+1", 1);
+    log(g, actor.id, `${actor.name} retourne ${cardName(g, card)} face visible pour ${info.cost}${info.mega ? " (mégamorphe : un marqueur +1/+1)" : ""}.`);
+    emit(g, { type: "turnedFaceUp", cardId: card.instanceId, controllerId: card.controllerId });
+  }
+};
+
