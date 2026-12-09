@@ -152,7 +152,13 @@ function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: Ext
     if (!pending.options.some((o) => o.id === optionId)) return { ok: false, error: "Cet effet ne fait pas partie des choix possibles." };
     const base = cloneState(state);
     delete base.replacementChoice;
-    return applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId], extra);
+    const replay = applyActionWithAnswers(base, pending.envelope, [...pending.answers, optionId], extra);
+    if (replay.ok) return replay;
+    // 733 : l'action interrompue par la question se révèle illégale (paiement impossible découvert après la question, #505) :
+    // la partie revient au moment d'avant l'action, sans question en attente, au lieu de rester bloquée.
+    base.version += 1;
+    log(base, null, `${state.players[pending.envelope.actorId]?.name ?? "Un joueur"} ne peut pas aller au bout de son action (${replay.error}) : elle est annulée.`);
+    return { ok: true, state: base };
   }
   return applyActionWithAnswers(state, envelope, [], extra);
 }

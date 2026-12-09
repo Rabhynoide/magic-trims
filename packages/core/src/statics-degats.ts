@@ -188,8 +188,8 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
   const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
   const effects: Replacement<{ amount: number }>[] = [];
-  const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void) =>
-    effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}) });
+  const add = (id: string, label: string, apply: (n: number) => number, commit?: (before: number) => void, neutralCommit = false) =>
+    effects.push({ id, label, applies: (e) => e.amount > 0, apply: (e) => ({ amount: apply(e.amount) }), ...(commit ? { commit: (e) => commit(e.amount) } : {}), ...(neutralCommit ? { neutralCommit } : {}) });
   // Un effet de prévention : sans effet sur le nombre de blessures si elles ne peuvent pas être prévenues.
   // Selfless Squire : le total prévenu pour un joueur (événement « damagePrevented » une fois les blessures fixées).
   let preventedTotal = 0;
@@ -197,7 +197,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     add(id, label, unpreventable ? (n) => n : apply, (before) => {
       if (!unpreventable) preventedTotal += Math.max(0, before - apply(before));
       commit?.(before);
-    });
+    }, !commit);
   // + 2 pour un éphémère ou un rituel (Pyromancer's Swath).
   if (source.spell) {
     for (const c of g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!)) {
