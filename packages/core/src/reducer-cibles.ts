@@ -157,8 +157,12 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
   if (targets.length > 0 && legal.every((ok) => !ok)) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
+    // 608.2 : la résolution est annoncée avant ce qu'elle fait (pioche d'Eureka Moment, regard de Ponder, surveillance), une seule fois.
+    if (!card.resolveAnnounced) {
+      log(g, null, `La capacité de ${ability.sourceName} se résout.`);
+      card.resolveAnnounced = true;
+    }
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
-    if (!card.resolveAnnounced) log(g, null, `La capacité de ${ability.sourceName} se résout.`);
     delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
     if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);

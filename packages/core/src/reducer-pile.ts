@@ -50,8 +50,12 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       log(g, null, `${name} n'a plus de cible valide : il ne fait rien.`);
       return;
     }
+    // 608.2 : la résolution est annoncée avant ce qu'elle fait (pioche d'Eureka Moment, regard de Ponder, surveillance), une seule fois.
+    if (!card.resolveAnnounced) {
+      log(g, null, `${name} se résout.`);
+      card.resolveAnnounced = true;
+    }
     if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
-    if (!card.resolveAnnounced) log(g, null, `${name} se résout.`);
     delete card.resolveAnnounced;
     applySpellEffects(g, card, withModes(effects, card), targets, legal);
     if (effects.unknown.length > 0) {

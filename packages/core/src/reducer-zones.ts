@@ -421,6 +421,9 @@ export function moveCardTo(
   }
 
   if (to === "battlefield" && from !== "battlefield") {
+    // Face cachée dès l'arrivée (708.2, 701.40a) : une carte manifestée n'a aucun texte, donc aucun « enters with … counters »
+    // (Arixmethes manifesté par Zimone n'a pas de marqueur sommeil), et une carte d'exil face cachée qui arrive face visible les reçoit.
+    card.faceDown = options.faceDown ?? false;
     if (options.copyDataId && g.cardData[options.copyDataId]) {
       card.copyBaseId = card.cardId;
       card.cardId = options.copyDataId;
@@ -648,6 +651,7 @@ export function moveCardTo(
     delete card.choices;
     delete card.appliedBefore;
     delete card.scry;
+    delete card.resolveAnnounced;
     delete card.modes;
     delete card.castWithCommander;
     delete card.alternative;

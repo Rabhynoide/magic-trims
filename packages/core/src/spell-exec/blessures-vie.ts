@@ -622,7 +622,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (bt.kind === "player" && g.players[bt.id]?.hasConceded) break;
       const power = Math.max(0, creatureStats(g, a).power) * (effect.times ?? 1);
       const victimName = b ? cardName(g, b) : g.players[bt.id]!.name;
-      log(g, null, `${cardName(g, a)} inflige des blessures égales à ${effect.times === 2 ? "deux fois " : effect.times === 3 ? "trois fois " : ""}sa force (${power}) à ${victimName}.`);
+      // La ligne des blessures suit (« X inflige 2 blessures à Y ») : l'annonce ne sert que pour « deux fois sa force » ou une force nulle.
+      if ((effect.times ?? 1) > 1 || power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à ${effect.times === 2 ? "deux fois " : effect.times === 3 ? "trois fois " : ""}sa force (${power}) à ${victimName}.`);
       let toVictim = power;
       let excess = 0;
       // Ram Through : avec le piétinement, seules les blessures létales vont à la créature, le surplus à son contrôleur (120.4a).
@@ -641,7 +642,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const victim = ability ? g.cards[ability.sourceId] : self;
       if (!a || a.zone !== "battlefield" || !isCreature(g, a) || !victim || victim.zone !== "battlefield") break;
       const power = Math.max(0, creatureStats(g, a).power);
-      log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (${power}) à ${cardName(g, victim)}.`);
+      if (power === 0) log(g, null, `${cardName(g, a)} inflige des blessures égales à sa force (0) à ${cardName(g, victim)}.`);
       lifelinkGain(g, a, creatureDamage(g, a, { kind: "card", id: victim.instanceId }, power));
       break;
     }

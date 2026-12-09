@@ -284,7 +284,7 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
   card = editCardOf(g, card);
   card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
+  log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
   return true;
 }
 
@@ -303,7 +303,7 @@ export function startLateSurveil(g: GameState, card: CardInstance, player: Playe
   }
   card.scry = { count, ...(surveil ? { surveil: true } : {}), after: true };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
-  log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
+  log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
 }
 
 
