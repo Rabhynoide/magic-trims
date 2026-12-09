@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { characteristics, withLayerScope } from "../src/layers.js";
-import { creatureStats } from "../src/combat.js";
+import { characteristics, characteristicsBeforePT, withLayerScope, withReadOnlyLayers } from "../src/layers.js";
+import { canBlock, creatureStats, hasKeyword } from "../src/combat.js";
 import { viewFor } from "../src/view.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -47,6 +47,19 @@ describe("Couches : coût d'une vue (60 permanents, 5 joueurs)", () => {
     expect(scoped).toEqual(plain);
     const viewsShared = withLayerScope(g, () => g.turnOrder.map((p) => viewFor(g, p)));
     expect(viewsShared).toEqual(g.turnOrder.map((p) => viewFor(g, p)));
+  });
+
+  it("lecture seule (#469) : mêmes résultats qu'un appel isolé, objet par objet, et la partie n'est pas modifiée", { timeout: 120_000 }, () => {
+    const all = (): unknown[] => sample.flatMap((id) => {
+      const c = g.cards[id]!;
+      return [characteristics(g, c), characteristicsBeforePT(g, c), creatureStats(g, c), hasKeyword(g, c, "Flying"), canBlock(g, c)];
+    });
+    const before = JSON.stringify(g);
+    const plain = all();
+    const cached = withReadOnlyLayers(g, () => [all(), all()]);
+    expect(cached[0]).toEqual(plain);
+    expect(cached[1]).toEqual(plain);
+    expect(JSON.stringify(g)).toBe(before);
   });
 
   it("mesure : les vues des 5 joueurs dans une portée partagée", () => {

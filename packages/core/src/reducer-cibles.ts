@@ -3,7 +3,7 @@ import { nextRandom } from "./rng.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
-import { withLayerScope } from "./layers.js";
+import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
@@ -31,7 +31,10 @@ export function retargetSlotsToSelf(g: GameState, spell: CardInstance, self: Car
 
 
 /** Toutes les cibles valables pour une spécification. */
-export function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
+export function legalTargets(...args: Parameters<typeof legalTargetsIn>): ReturnType<typeof legalTargetsIn> {
+  return withReadOnlyLayers(args[0], () => legalTargetsIn(...args));
+}
+function legalTargetsIn(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
   const candidates: Target[] = [
     ...g.turnOrder.map((id) => ({ kind: "player", id }) as Target),
     ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),

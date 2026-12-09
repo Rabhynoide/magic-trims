@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Moteur plus rapide (+15 %, aucun changement en jeu, #469)** : pendant les tests qui ne modifient pas la partie (mot-clé, créature, blocage et attaque possibles, protection, blessure mortelle, cible légale), les caractéristiques calculées par les couches sont gardées au lieu d'être recalculées à chaque question. Parties de bots rejouées à l'identique, état par état (nouveau script `scripts/bots/empreinte.mts`). (PR 489)
 - **Statiques et déclencheurs découpés (outillage, aucun changement en jeu, #470)** : `statics.ts` (4 650 lignes) est réparti en 13 modules `statics-*.ts` et `triggers.ts` (3 146 lignes) en 7 modules `triggers-*.ts`, les deux fichiers d'origine ne gardant que les réexportations. Lecture identique carte par carte sur les 35 889 cartes Oracle, 2 710 tests verts, parties de bots rejouées à l'identique (même graine).
 - **Réducteur découpé (outillage, aucun changement en jeu, #466)** : `reducer.ts` (11 750 lignes) est réparti en 26 modules `reducer-*.ts` (zones, déclencheurs, cibles, dégâts, effets, choix de cartes, pile, activation, mana, tour, combat, étapes… et les actions de joueur en cinq fichiers `reducer-actions-*`). Comportement identique : 2 710 tests verts, parties de bots rejouées à l'identique (même graine, même replay). `reducer.ts` ne garde que `applyAction`, la répartition des actions et les réexportations.
 
