@@ -1,0 +1,13 @@
+# Mises à jour des actions GitHub (versions des `uses:` des workflows) : une PR
+# groupée par semaine. Les dépendances npm ne sont volontairement pas suivies ici.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "CI"
