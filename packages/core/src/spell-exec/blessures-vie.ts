@@ -1,3 +1,4 @@
+import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
@@ -268,7 +269,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const dealt = dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
         state.dealt += dealt;
         // 614.1a : posé avant les actions d'état qui suivent la résolution, seulement si des blessures ont été infligées.
-        if (effect.exileIfDies && dealt > 0 && c.zone === "battlefield") c.exileIfDiesTurn = g.turn.number;
+        if (effect.exileIfDies && dealt > 0 && g.cards[c.instanceId]?.zone === "battlefield") editCard(g, c.instanceId).exileIfDiesTurn = g.turn.number;
       }
       for (const p of players) {
         const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);

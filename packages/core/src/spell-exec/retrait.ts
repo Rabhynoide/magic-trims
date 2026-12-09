@@ -45,7 +45,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const ids = p.zones.graveyard.filter((id) => /\bCreature\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
         exiled.set(p.id, ids.map((id) => moveCardTo(g, id, "exile", "top").instanceId));
       }
-      for (const p of players) for (const id of [...p.zones.battlefield]) if (isCreature(g, g.cards[id]!)) sacrificePermanent(g, g.cards[id]!);
+      for (const p of players) for (const id of [...p.zones.battlefield]) { const c = g.cards[id]; if (c?.zone === "battlefield" && isCreature(g, c)) sacrificePermanent(g, c); }
       for (const p of players) for (const id of exiled.get(p.id) ?? []) if (g.cards[id]?.zone === "exile") moveCardTo(g, id, "battlefield", "top", { controllerId: p.id });
       log(g, null, "Living Death : les créatures des cimetières remplacent celles du champ de bataille.");
       break;
@@ -351,7 +351,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Zimone's Hypothesis : la parité choisie (zéro est pair) ; une force négative est paire ou impaire selon sa valeur absolue.
       const parity = effect.parityOf !== undefined ? (source.choices?.[effect.parityOf]?.[0] ?? "") : undefined;
       if (parity !== undefined) log(g, null, `${caster.name} choisit ${/Impair/.test(parity) ? "impair" : "pair"}.`);
-      for (const c of allMatching(effect.filter)) {
+      for (const listed of allMatching(effect.filter)) {
+        // Relu à chaque tour : un objet déjà parti (Aura-jeton tombée avec son hôte) est sauté (#500).
+        const c = g.cards[listed.instanceId];
+        if (!c || c.zone !== "battlefield") continue;
         if (effect.exceptSelf && c.instanceId === (ability?.sourceId ?? source.instanceId)) continue;
         if (parity !== undefined && (Math.abs(creatureStats(g, c).power) % 2 === 1) !== /Impair/.test(parity)) continue;
         const name = cardName(g, c);
@@ -369,7 +372,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const where = effect.position === "top" ? "au-dessus" : "au-dessous";
         const ordered = askOrderByChoice(g, pid, mine, `Cartes mises ${where} de ta bibliothèque`);
         const names = ordered.map((id) => cardName(g, g.cards[id]!));
-        for (const id of effect.position === "top" ? [...ordered].reverse() : ordered) moveCardTo(g, id, "library", effect.position);
+        for (const id of effect.position === "top" ? [...ordered].reverse() : ordered) if (g.cards[id]?.zone === "battlefield") moveCardTo(g, id, "library", effect.position);
         log(g, null, `${names.join(", ")} ${mine.length > 1 ? "sont mis" : "est mis"} ${where} de la bibliothèque de ${g.players[pid]!.name}.`);
       }
       break;
@@ -383,8 +386,10 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (const f of effect.also ?? []) for (const c of allMatching(f)) hit.set(c.instanceId, c);
       state.exiledPower = {};
       for (const c of hit.values()) if (c.zone === "battlefield" && isCreature(g, c)) state.exiledPower[c.controllerId] = (state.exiledPower[c.controllerId] ?? 0) + creatureStats(g, c).power;
-      for (const c of hit.values()) {
-        if (c.zone !== "battlefield") continue;
+      for (const listed of hit.values()) {
+        // Relu à chaque tour : l'hôte exilé avant elle a fait tomber une Aura-jeton, qui a cessé d'exister (704.5m, 111.7) (#500).
+        const c = g.cards[listed.instanceId];
+        if (!c || c.zone !== "battlefield") continue;
         const name = cardName(g, c);
         moveCardTo(g, c.instanceId, "exile", "top");
         log(g, null, `${name} est exilé(e).`);
@@ -687,7 +692,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let n = 0;
       for (const id of g.turnOrder.flatMap((pid) => [...g.players[pid]!.zones.battlefield])) {
         const c = g.cards[id];
-        if (!c || keep.has(id) || !isCreature(g, c)) continue;
+        if (!c || c.zone !== "battlefield" || keep.has(id) || !isCreature(g, c)) continue;
         moveCardTo(g, id, "exile", "top");
         n++;
       }
