@@ -253,4 +253,50 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(done.ok, done.ok ? "" : done.error).toBe(true);
     expect(action.type === "declareAttackers" && action.attackers.length).toBe(1);
   });
+
+  it("provoquées par p2 et p3 limité à une créature : le moteur accepte la meilleure répartition et le bot la déclare", () => {
+    let g = keepAllHands(newTestGame(3));
+    const put = (owner: string, card: CardData): string => {
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const bear = (n: string) => fakeCard(n, { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" });
+    const a = put("p1", bear("Ours A"));
+    const b = put("p1", bear("Ours B"));
+    put("p3", fakeCard("Judoon", { typeLine: "Creature — Judoon", manaCost: "{3}", power: "1", toughness: "1", oracleText: "No more than one creature can attack you each combat." }));
+    g.cards[a]!.goadedBy = ["p2"];
+    g.cards[b]!.goadedBy = ["p2"];
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    // Les deux vers p2 (le provocateur) alors que p3 est attaquable : refusé ; une vers p3 et l'autre vers p2 : la meilleure répartition possible.
+    const both = applyAction(r.state, { actorId: "p1", action: { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p2" }] } });
+    expect(both.ok).toBe(false);
+    const split = applyAction(r.state, { actorId: "p1", action: { type: "declareAttackers", attackers: [{ cardId: a, defender: "p3" }, { cardId: b, defender: "p2" }] } });
+    expect(split.ok, split.ok ? "" : split.error).toBe(true);
+    const action = chooseBotAction(r.state, "p1")!;
+    expect(action.type === "declareAttackers" && action.attackers.length).toBe(2);
+    const done = applyAction(r.state, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+  });
+
+  it("passPriority refusé pendant le choix d'un autre joueur : le message nomme celui qui doit choisir", () => {
+    let g = keepAllHands(newTestGame(3));
+    const spell = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[spell]!.cardId] = { ...fakeCard("Sort", { typeLine: "Sorcery", manaCost: "{1}" }), id: g.cards[spell]!.cardId };
+    g = structuredClone(g);
+    g.cards[spell]!.zone = "stack";
+    g.players.p1!.zones.hand = g.players.p1!.zones.hand.filter((id) => id !== spell);
+    g.stack.push(spell);
+    g.cards[spell]!.cardChoice = { index: 0, options: ["choix:A", "choix:B"], min: 1, max: 1, label: "choix", playerId: "p2" } as never;
+    g.priority = { playerId: "p1", passed: [] };
+    const r = applyAction(g, { actorId: "p1", action: { type: "passPriority" } });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain(`${g.players.p2!.name} doit d'abord choisir une carte`);
+    expect(chooseBotAction(g, "p2")).toMatchObject({ type: "chooseCards" });
+  });
 });
