@@ -30,7 +30,7 @@ import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
 import { auraTarget } from "../effects-support.js";
 import { crewCost, crewPower, mutateTarget } from "../statics.js";
-import { abilitiesOfCard, stackTrigger } from "../triggers.js";
+import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 
@@ -369,7 +369,8 @@ function stackChoices(ctx: Ctx): boolean {
   // Copie d'un sort dont il peut changer les cibles (707.10c) : les mêmes, ou d'autres.
   const copy = stack.find((c) => c.newTargets && c.controllerId === playerId);
   if (copy) {
-    offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
+    // Mysterious Stranger : une copie lancée sans cibles doit en choisir.
+    if ((copy.targets ?? []).length > 0) offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
     const effects = spellEffectsOf(g, copy);
     if (effects) {
       for (const targets of targetSequences(ctx, expand(g, effects.targets, playerId), playerId, copy.instanceId)) {
@@ -415,13 +416,16 @@ function stackChoices(ctx: Ctx): boolean {
   // Modes d'un sort ou d'une capacité, choisis sur la pile.
   const choosing = stack.find((c) => c.modes && !c.modes.chosen && c.controllerId === playerId);
   if (choosing) {
-    const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
+    // Survivor's Med Kit : une capacité activée modale se relit aussi (`stackAbilityEffects`), avec ses modes déjà pris exclus.
+    const effects = choosing.ability ? stackAbilityEffects(g.cardData[choosing.cardId], choosing.ability) : spellEffectsOf(g, choosing);
     const spec = effects?.modes;
     if (spec) {
       const max = modesMax(spec, controlsCommander(g, playerId));
       // 700.2b : un mode sans cible légale ne peut pas être choisi.
-      const indices = choosing.ability && choosing.modes?.atStack ? legalModes(g, choosing) : spec.list.map((_, i) => i);
-      const lists = spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
+      const indices = choosing.ability && (choosing.modes?.atStack || choosing.ability.activated) ? legalModes(g, choosing) : spec.list.map((_, i) => i);
+      // Doomsday Confluence : « Choose X » : exactement X modes (aucun si X = 0).
+      const x = choosing.xValue ?? 0;
+      const lists = spec.countX ? (x === 0 ? [[]] : subsets(indices, x, x, ctx.limit, ctx)) : spec.repeat ? repeatedModes(indices, Math.max(1, spec.min), ctx) : subsets(indices, Math.max(1, spec.min), max, ctx.limit, ctx);
       for (const modes of lists) offer(ctx, { type: "chooseModes", cardId: choosing.instanceId, modes });
     }
     return true;

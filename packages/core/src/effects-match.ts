@@ -234,6 +234,9 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
 export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[]): string | null {
   const dup = duplicateTargetError(specs, targets);
   if (dup) return dup;
+  // V.A.T.S. : « any number of target creatures with equal toughness ».
+  const same = targets.flatMap((t, i) => (specAt(specs, i)?.sameToughness && t.kind === "card" && g.cards[t.id] ? [creatureStats(g, g.cards[t.id]!).toughness] : []));
+  if (same.some((v) => v !== same[0])) return "Les créatures visées doivent avoir la même endurance.";
   let single: string | undefined;
   for (let i = 0; i < targets.length; i++) {
     const spec = specAt(specs, i);
@@ -372,6 +375,7 @@ export function isLegalTarget(g: GameState, spec: TargetSpec, target: Target, ca
     if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
+    if (f.typeOrMaxMv && !new RegExp(`\\b${f.typeOrMaxMv.type}\\b`).test(typeLine) && (data?.manaValue ?? 0) > f.typeOrMaxMv.maxManaValue) return false;
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
     if (f.maxManaValueSelfPower) {

@@ -590,6 +590,11 @@ function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const printedEscape = escapeCost(data, 0);
   const escape = printedEscape ? null : escapeGranted(state, view.viewerId, data.faces?.[0]?.typeLine ?? data.typeLine);
   if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
+  // Desdemona : échappée donnée à cette carte jusqu'à la fin du tour.
+  else if (!card.hidden && card.escapeGrant?.turn === view.turn.number) {
+    items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${card.escapeGrant.exile} autres cartes exilées)`, onClick: cast("escape", 0, card.escapeGrant.exile) });
+    return items;
+  }
   if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
     items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
   }

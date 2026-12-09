@@ -1019,7 +1019,8 @@ function CopyTargetsBanner(props: { view: GameView }) {
   const change = async () => {
     // Deflecting Swat : une capacité (activée ou déclenchée) relit ses propres cibles.
     const effects = copy.ability ? stackAbilityEffects(data, copy.ability) : data ? parseSpellEffects(face?.oracleText ?? data.oracleText, name) : undefined;
-    const specs = (effects?.targets ?? []).slice(0, copy.targets?.length ?? 0);
+    // Mysterious Stranger : une copie lancée sans cibles les choisit toutes (601.2c).
+    const specs = copy.freshTargets ? (effects?.targets ?? []) : (effects?.targets ?? []).slice(0, copy.targets?.length ?? 0);
     const chosen = await ui.chooseTargets(label, id, specs);
     if (chosen) void act({ type: "chooseTargets", cardId: id, targets: chosen });
   };
@@ -1029,8 +1030,8 @@ function CopyTargetsBanner(props: { view: GameView }) {
         {copy.ability ? "Capacité de " : copy.retargetBy ? "Sort " : "Copie de "}
         <strong>{copy.ability ? abilitySourceName(view, copy) : name}</strong> : {copy.mustChange ? "choisis une autre cible si possible." : "tu peux lui choisir de nouvelles cibles."}
       </span>
-      <button onClick={keep}>Garder les cibles</button>
-      <button onClick={() => void change()}>Changer les cibles</button>
+      {!copy.freshTargets && <button onClick={keep}>Garder les cibles</button>}
+      <button onClick={() => void change()}>{copy.freshTargets ? "Choisir les cibles" : "Changer les cibles"}</button>
     </div>
   );
 }

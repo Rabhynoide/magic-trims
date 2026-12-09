@@ -66,6 +66,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand" }];
     }
   }
+  // Lethal Scheme : « Each creature that convoked ~ connives » (701.50c).
+  if (/^each creature that convoked ~ connives$/i.test(s)) return [{ type: "connive", on: "convokers" }];
   // Conniver (701.50) : « it connives », « ~ connives », « target creature (you control) connives ».
   if ((m = /^(?:then )?(~|it|he|she|they|target creature(?: you control)?|up to one target creature you control) connives$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
@@ -104,6 +106,17 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(you may )?clash with an opponent$/i.exec(s))) return [{ type: "clash", ...(m[1] ? { optional: true } : {}) }];
   if ((m = /^roll a d(\d+)$/i.exec(s))) return [{ type: "rollDie", sides: parseInt(m[1]!, 10) }];
   // Wyll's Reversal : « Roll a d20 and add the greatest power among creatures you control » (modificateur, 706.2).
+  // Luck Bobblehead : « Roll X six-sided dice, where X is the number of Bobbleheads you control » (706.2 : plusieurs lancers).
+  if ((m = /^roll X six-sided dice, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "rollDie", sides: 6, count: quantityOf(m[1]!, -1)! }];
+  // Mr. House : « Roll a six-sided die plus an additional six-sided die for each mana from Treasures spent to activate this ability ».
+  if (/^roll a six-sided die plus an additional six-sided die for each mana from Treasures spent to activate this ability$/i.test(s)) return [{ type: "rollDie", sides: 6, count: 1, plusTreasureMana: true }];
+  if (/^roll a six-sided die$/i.test(s)) return [{ type: "rollDie", sides: 6 }];
+  // Luck Bobblehead : « Create a tapped Treasure token for each even result ».
+  if ((m = /^create an? (tapped )?(treasure|food|clue|blood|junk) token for each even result$/i.exec(s))) return [{ type: "namedToken", name: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), count: { q: { evenDice: true } }, tapped: !!m[1] }];
+  // Luck Bobblehead : « If you rolled 6 exactly seven times, you win the game ».
+  if ((m = /^if you rolled (\d+) exactly (\w+) times, you win the game$/i.exec(s)) && NUMBER_WORDS[m[2]!.toLowerCase()]) return [{ type: "winIf", always: true, ifDiceFace: { face: parseInt(m[1]!, 10), times: NUMBER_WORDS[m[2]!.toLowerCase()]! } }];
+  // Mr. House : « If you rolled 6 or higher, instead create that token and a Treasure token » (le jeton déjà créé, plus un Trésor).
+  if ((m = /^if you rolled (\d+) or higher, instead create that token and an? (treasure|food|clue|blood|junk) token$/i.exec(s))) return [{ type: "namedToken", name: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), count: 1, tapped: false, ifEventAmount: { min: parseInt(m[1]!, 10) } }];
   if ((m = /^roll a d(\d+) and add (.+)$/i.exec(s)) && quantityOf(m[2]!, -1)) return [{ type: "rollDie", sides: parseInt(m[1]!, 10), add: quantityOf(m[2]!, -1)! }];
   // Delina : « You may roll again » (706.3c).
   if ((m = /^(you may )?roll again$/i.exec(s))) return [{ type: "rollAgain", ...(m[1] ? { optional: true } : {}) }];
@@ -362,6 +375,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
   // Tibalt, Cosmic Impostor : « Exile the top card of each player's library. »
   if (/^exile the top card of each player's library$/i.test(s)) return [{ type: "exileTop", who: "all", count: 1 }];
+  // Stolen Strategy : « exile the top card of each opponent's library ».
+  if (/^exile the top card of each opponent's library$/i.test(s)) return [{ type: "exileTop", who: "opponents", count: 1 }];
   // Daredevil : « If that card is a Hero card, ~ gets +2/+1 until end of turn » (la carte exilée par l'effet précédent).
   if ((m = /^if that card is an? ([a-z]+) card, ~ gets ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
@@ -369,7 +384,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^you may (?:look at and )?play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
   // Grenzo, Havoc Raiser : « … and you may spend mana as though it were mana of any color to cast that spell ».
-  if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card)(?: this turn)?( and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
+  if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card|spells from among (?:those exiled cards|those cards|them))(?: this turn| until end of turn)?(,? and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
   if (/^until end of turn, you may play (?:them|the exiled cards?|that card)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
   // Ragavan : « exile the top card of that player's library » (le joueur de l'événement : celui qui a subi les blessures).
   if ((m = new RegExp(`^exile the top (card|${NUM} cards) of that player's library$`, "i").exec(s))) {

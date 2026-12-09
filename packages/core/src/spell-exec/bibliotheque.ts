@@ -194,6 +194,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${caster.name} engage ${picked.map((c) => cardName(g, c)).join(", ")} (X = ${picked.length}).`);
       break;
     }
+    case "grantEscape": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c.escapeGrant = { turn: g.turn.number, exile: effect.exile };
+      log(g, null, `${cardName(g, c)} gagne l'échappée jusqu'à la fin du tour (son coût de mana et ${plural(effect.exile, "autre carte exilée", "autres cartes exilées")} de son cimetière).`);
+      break;
+    }
     case "grantJumpStart": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;

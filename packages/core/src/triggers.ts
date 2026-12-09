@@ -51,7 +51,7 @@ export type TriggerEvent =
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
   | { type: "clashed"; playerId: PlayerId; won: boolean }
   /** Dés lancés (706) : « whenever you roll one or more dice » ; aussi le dé planaire (706.7). Un seul événement par instruction de lancer. */
-  | { type: "diceRolled"; playerId: PlayerId }
+  | { type: "diceRolled"; playerId: PlayerId; /** Résultat du dé (706.2), pour « whenever you roll a 4 or higher ». */ amount?: number }
   /** L'Anneau tente un joueur (701.54) ; `bearer` : la créature choisie comme porteur, s'il y en a une. */
   | { type: "ringTempted"; playerId: PlayerId; bearer?: CardInstanceId }
   /** Le marqueur d'aventure entre dans une salle de donjon (309.4c) : `cardId` est le donjon dans la zone de commandement. */
@@ -254,7 +254,7 @@ type TriggerConditionBase =
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
-  | { on: "diceRolled"; whose: Whose }
+  | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number }
   /** « Whenever the Ring tempts you » ; `chosen` : « Whenever you choose a creature as your Ring-bearer ». */
   | { on: "ringTempted"; whose: Whose; chosen?: boolean }
   /** Capacité de salle de donjon : « When you venture into this room ». */
@@ -910,6 +910,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you choose a creature as your ring-bearer$/i.test(t)) return { on: "ringTempted", whose: "you", chosen: true };
   // Wyll, Barbarian Class : « Whenever you roll one or more dice » ; « Whenever you roll a die » (un seul dé est lancé à la fois par le moteur).
   if (/^you roll (?:one or more dice|a die)$/i.test(t)) return { on: "diceRolled", whose: "you" };
+  if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
@@ -1633,7 +1634,10 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
     .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
-    .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|them)[^.]*\.?$/i, "")
+    .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
+    .replace(/\buntil end of turn, you may cast them\.?$/i, "")
+    // Mysterious Stranger : « You may cast the copy without paying its mana cost » (choix à la résolution, `exileGraveyardTargetsCopyRandom`).
+    .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
     // Spinerock Knoll : « You may play the exiled card without paying its mana cost (if …) » (choix à la résolution).
@@ -2930,6 +2934,7 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "diceRolled":
       if (c.on !== "diceRolled") return false;
+      if (c.min !== undefined && (event.amount ?? 0) < c.min) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "explored":
       if (c.on !== "explored") return false;

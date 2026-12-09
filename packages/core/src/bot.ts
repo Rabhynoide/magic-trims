@@ -10,7 +10,7 @@
 import type { GameAction } from "./actions.js";
 import { canAttack, canBlock as canBlockAttacker, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
-import { abilitiesOf, stackTrigger } from "./triggers.js";
+import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
 import { abilityEffects, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
@@ -173,10 +173,12 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
  */
 export function stackDecision(g: GameState, botId: PlayerId): GameAction | null {
   // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
-  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId);
+  // Mysterious Stranger : une copie lancée sans cibles (707.12) les choisit comme une capacité qui attend ses cibles.
+  const blankCopy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId && (c.targets ?? []).length === 0 && !c.ability);
+  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId) ?? blankCopy;
   if (waiting) {
     // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
-    const specs = abilityEffects(g, waiting)?.targets ?? [];
+    const specs = (waiting.ability ? abilityEffects(g, waiting)?.targets : spellEffectsOf(g, waiting)?.targets) ?? [];
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
@@ -194,7 +196,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       // « For each player, choose target … that player controls » : un permanent valide par joueur.
       if (spec.perPlayer) {
         for (const pid of g.turnOrder) {
-          const t = g.players[pid]!.zones.battlefield.find((id) => isLegalTarget(g, spec, { kind: "card", id }, botId, waiting.instanceId));
+          // Mysterious Stranger : « for each graveyard … » : une carte par cimetière.
+          const t = g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].find((id) => isLegalTarget(g, spec, { kind: "card", id }, botId, waiting.instanceId));
           if (t) picked.push({ kind: "card", id: t });
         }
         continue;
@@ -246,11 +249,13 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   // Ses modes : le premier (ou le nombre minimum).
   const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen && c.controllerId === botId);
   if (choosing) {
-    const effects = choosing.ability ? stackTrigger(g.cardData[choosing.cardId], choosing.ability)?.effects : spellEffectsOf(g, choosing);
-    const n = Math.max(1, effects?.modes?.min ?? 1);
+    // Survivor's Med Kit : une capacité activée modale se relit aussi (`stackAbilityEffects`), avec ses modes déjà pris exclus.
+    const effects = choosing.ability ? stackAbilityEffects(g.cardData[choosing.cardId], choosing.ability) : spellEffectsOf(g, choosing);
+    // Doomsday Confluence : « Choose X » : exactement X modes (aucun si X = 0).
+    const n = effects?.modes?.countX ? (choosing.xValue ?? 0) : Math.max(1, effects?.modes?.min ?? 1);
     // 700.2b : seulement des modes possibles (une cible légale pour chacun) ; le moteur refuse les autres.
-    const possible = choosing.ability && choosing.modes?.atStack ? legalModes(g, choosing) : Array.from({ length: effects?.modes?.list.length ?? n }, (_, i) => i);
-    return { type: "chooseModes", cardId: choosing.instanceId, modes: (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) };
+    const possible = choosing.ability && (choosing.modes?.atStack || choosing.ability.activated) ? legalModes(g, choosing) : Array.from({ length: effects?.modes?.list.length ?? n }, (_, i) => i);
+    return { type: "chooseModes", cardId: choosing.instanceId, modes: effects?.modes?.repeat ? Array.from({ length: n }, (_, i) => possible[i % Math.max(1, possible.length)] ?? 0) : (possible.length >= n ? possible : Array.from({ length: n }, (_, i) => i)).slice(0, n) };
   }
 
   // Son regard : il garde tout au-dessus.

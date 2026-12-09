@@ -82,6 +82,8 @@ function durationLabel(g: GameState, d: EffectDuration, sourceName?: string): st
       return `tant que ${sourceName ?? "la source"} reste attachée`;
     case "sourceOnBattlefield":
       return `tant que ${sourceName ?? "la source"} reste sur le champ de bataille`;
+    case "sourceControlled":
+      return `tant que ${g.players[d.playerId]?.name ?? "ce joueur"} contrôle ${sourceName ?? "la source"}`;
     default:
       return "sans limite de durée";
   }

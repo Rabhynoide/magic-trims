@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import type { CardData, GameState } from "../src/types.js";
 import { act, creature, inHand, mana, put, refuse, toMain } from "./argentum-helpers.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
@@ -349,5 +349,199 @@ describe("Deck Hail, Caesar : cimetière, sacrifices et marqueurs", () => {
     expect(g.cards[ov]!.counters.quest ?? 0).toBe(0);
     expect(g.cards[b]!.counters["+1/+1"]).toBe(1);
     expect(hasKeyword(g, g.cards[b]!, "Vigilance")).toBe(true);
+  });
+});
+
+describe("Deck Hail, Caesar : contrôle, vote, dés et cartes délicates", () => {
+  it("tout le deck est lu entièrement (89 cartes uniques)", () => {
+    const partial = (deck as OracleCard[]).filter((c) => cardSupport(real(c.name)).level !== "full").map((c) => c.name);
+    expect(partial).toEqual([]);
+  });
+
+  it("Kellogg : le contrôle dure tant qu'on contrôle Kellogg (611.2b)", () => {
+    let g = toMain(newTestGame(2));
+    let kel: string, foe: string;
+    [g, kel] = put(g, "p1", real("Kellogg, Dangerous Mind", { power: "3", toughness: "2" }));
+    const treasures: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      let t: string;
+      [g, t] = put(g, "p1", fakeCard(`Trésor ${i}`, { typeLine: "Token Artifact — Treasure", oracleText: "{T}, Sacrifice this artifact: Add one mana of any color." }));
+      treasures.push(t);
+    }
+    [g, foe] = put(g, "p2", creature("Géant", 5, 5));
+    const idx = abilityIndex(g, kel, "Sacrifice five Treasures");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: kel, index: idx, targets: [{ kind: "card", id: foe }], sacrifice: treasures[0], sacrifices: treasures.slice(1) }));
+    expect(g.cards[foe]!.controllerId).toBe("p1");
+    // Kellogg quitte le champ de bataille : l'effet prend fin, le Géant revient à son propriétaire.
+    g = act(g, "p1", { type: "moveCard", cardId: kel, to: "graveyard" });
+    expect(g.cards[foe]!.controllerId).toBe("p2");
+  });
+
+  it("Yes Man : l'adversaire en prend le contrôle, puis on pioche deux cartes et Yes Man reçoit un marqueur de quête", () => {
+    let g = toMain(newTestGame(2));
+    let yes: string;
+    [g, yes] = put(g, "p1", real("Yes Man, Personal Securitron", { power: "2", toughness: "2" }));
+    const hand = g.players.p1!.zones.hand.length;
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: yes, index: 0, targets: [{ kind: "player", id: "p2" }] }));
+    expect(g.cards[yes]!.controllerId).toBe("p2");
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+    expect(g.cards[yes]!.counters.quest).toBe(1);
+  });
+
+  it("The Nipton Lottery : une créature tirée au hasard change de camp, toutes les autres sont détruites", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", creature("Ours", 2, 2));
+    [g] = put(g, "p2", creature("Loup", 2, 2));
+    [g] = put(g, "p2", creature("Lion", 3, 3));
+    let id: string;
+    [g, id] = inHand(g, "p1", real("The Nipton Lottery", { manaCost: "{5}{B}{B}", manaValue: 7 }));
+    g = mana(g, "p1", "BBCCCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: id }));
+    const left = Object.values(g.cards).filter((c) => c.zone === "battlefield" && /Creature/.test(g.cardData[c.cardId]!.typeLine));
+    expect(left.length).toBe(1);
+    expect(left[0]!.controllerId).toBe("p1");
+    expect(hasKeyword(g, left[0]!, "Haste")).toBe(true);
+  });
+
+  it("V.A.T.S. : cibles d'endurance égale seulement, et seconde scindée bloque les réponses (702.61a)", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, c: string, id: string, bolt: string;
+    [g, a] = put(g, "p2", creature("Ours", 2, 2));
+    [g, b] = put(g, "p2", creature("Loup", 3, 2));
+    [g, c] = put(g, "p2", creature("Lion", 3, 3));
+    [g, id] = inHand(g, "p1", real("V.A.T.S.", { manaCost: "{2}{B}{B}", manaValue: 4 }));
+    g = mana(g, "p1", "BBCC");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "card", id: a }, { kind: "card", id: c }] })).toMatch(/même endurance/);
+    g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    [g, bolt] = inHand(g, "p2", fakeCard("Choc", { typeLine: "Instant", oracleText: "Choc deals 2 damage to any target.", manaCost: "{R}", manaValue: 1 }));
+    g = act(g, "p1", { type: "passPriority" });
+    g = mana(g, "p2", "R");
+    expect(refuse(g, "p2", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p1" }] })).toMatch(/Seconde scindée/);
+    g = resolveAll(g);
+    expect(g.cards[a]!.zone).toBe("graveyard");
+    expect(g.cards[b]!.zone).toBe("graveyard");
+    expect(g.cards[c]!.zone).toBe("battlefield");
+  });
+
+  it("Lethal Scheme : chaque créature qui a convoqué le sort connive", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, foe: string, id: string;
+    [g, a] = put(g, "p1", creature("Ours", 2, 2, { colors: ["B"] }));
+    [g, b] = put(g, "p1", creature("Loup", 2, 2, { colors: ["B"] }));
+    [g, foe] = put(g, "p2", creature("Géant", 5, 5));
+    [g, id] = inHand(g, "p1", real("Lethal Scheme", { manaCost: "{2}{B}{B}", manaValue: 4, colors: ["B"] }));
+    g = mana(g, "p1", "BB");
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "card", id: foe }], convoke: [a, b] });
+    g = resolveAll(g);
+    for (let i = 0; i < 4 && g.replacementChoice; i++) g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: g.replacementChoice.options[0]!.id }));
+    expect(g.cards[foe]!.zone).toBe("graveyard");
+    // Le sort a quitté la main (−1) ; deux pioches et deux défausses.
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1);
+    expect(g.log.filter((l) => /connive\)/.test(l.message)).length).toBe(2);
+  });
+
+  it("Stolen Strategy : à l'entretien, la carte du dessus de chaque adversaire est exilée et peut être lancée ce tour", () => {
+    let g = toMain(newTestGame(3));
+    [g] = put(g, "p1", real("Stolen Strategy", { manaCost: "{4}{R}", manaValue: 5 }));
+    g = endTurn(endTurn(endTurn(g, "p1"), "p2"), "p3");
+    g = advanceUntil(g, (x) => x.turn.step === "main1" && x.turn.activePlayerId === "p1");
+    const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.castPermission?.caster === "p1");
+    expect(exiled.length).toBe(2);
+    expect(exiled.every((c) => c.castPermission!.anyColor && c.ownerId !== "p1")).toBe(true);
+  });
+
+  it("Desdemona : la carte visée gagne l'échappée jusqu'à la fin du tour (son coût de mana et deux autres cartes exilées)", () => {
+    let g = toMain(newTestGame(2));
+    let des: string, art: string, x1: string, x2: string;
+    [g, des] = put(g, "p1", real("Desdemona, Freedom's Edge", { power: "3", toughness: "3" }));
+    [g, art] = toGraveyard(g, "p1", creature("Robot", 4, 4, { typeLine: "Artifact Creature — Robot", manaCost: "{4}", manaValue: 4 }));
+    [g, x1] = toGraveyard(g, "p1", creature("Ours", 2, 2));
+    [g, x2] = toGraveyard(g, "p1", creature("Loup", 2, 2));
+    g = atk(g, "p1", [des]);
+    const trig = g.stack.find((s) => g.cards[s]!.ability?.needsTargets);
+    if (trig) g = act(g, "p1", { type: "chooseTargets", cardId: trig, targets: [{ kind: "card", id: art }] });
+    g = resolveAll(g);
+    expect(g.cards[art]!.escapeGrant?.exile).toBe(2);
+    g = advanceUntil(g, (s) => s.turn.step === "main2");
+    g = mana(g, "p1", "CCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: art, graveyardCast: "escape", escapeExile: [x1, x2] }));
+    expect(g.cards[art]!.zone).toBe("battlefield");
+    expect(g.cards[x1]!.zone).toBe("exile");
+  });
+
+  it("Vault 11 : vote secret pour une créature ; la plus votée est détruite, ou chacun pioche sans vote", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g, a] = put(g, "p1", creature("Ours", 2, 2));
+    [g, b] = put(g, "p2", creature("Loup", 2, 2));
+    const effects = parseSpellEffects("Each player secretly votes for up to one creature, then those votes are revealed. If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes.", "Vault 11");
+    expect(effects.unknown).toEqual([]);
+    let s: string;
+    [g, s] = inHand(g, "p1", fakeCard("Vote test", { typeLine: "Sorcery", oracleText: "Each player secretly votes for up to one creature, then those votes are revealed. If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes." }));
+    g = mana(g, "p1", "CCCCCC");
+    g = act(g, "p1", { type: "castSpell", cardId: s });
+    g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "passPriority" });
+    for (let i = 0; i < 2; i++) {
+      const top = g.stack.find((x) => g.cards[x]!.cardChoice)!;
+      const ch = g.cards[top]!.cardChoice!;
+      expect(ch.kind).toBe("vote");
+      g = act(g, ch.playerId!, { type: "chooseCards", cardId: top, cardIds: [b] });
+    }
+    g = resolveAll(g);
+    expect(g.cards[b]!.zone).toBe("graveyard");
+    expect(g.cards[a]!.zone).toBe("battlefield");
+  });
+
+  it("Luck Bobblehead : X dés, un Trésor engagé par résultat pair", () => {
+    let g = toMain(newTestGame(2));
+    let bob: string;
+    [g, bob] = put(g, "p1", real("Luck Bobblehead", { manaCost: "{3}", manaValue: 3 }));
+    [g] = put(g, "p1", fakeCard("Autre Bobblehead", { typeLine: "Artifact — Bobblehead" }));
+    g = mana(g, "p1", "C");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: bob, index: abilityIndex(g, bob, "Roll X") }));
+    const line = g.log.find((l) => /lance 2 d6 : /.test(l.message))!.message;
+    const even = line.split(": ")[1]!.replace(".", "").split(", ").map(Number).filter((n) => n % 2 === 0).length;
+    const treasures = named(g, "p1", "Treasure");
+    expect(treasures.length).toBe(even);
+    expect(treasures.every((t) => g.cards[t]!.tapped)).toBe(true);
+  });
+
+  it("Mr. House : un Robot pour chaque dé de 4 ou plus, et un Trésor en plus sur 6", () => {
+    let g = toMain(newTestGame(2));
+    let house: string;
+    [g, house] = put(g, "p1", real("Mr. House, President and CEO", { power: "0", toughness: "4" }));
+    let robots = 0, treasures = 0, rolls: number[] = [];
+    for (let t = 0; t < 6 && rolls.length === 0 || (t < 6 && !rolls.some((r) => r >= 4)); t++) {
+      g = structuredClone(g);
+      g.cards[house]!.tapped = false;
+      g = mana(g, "p1", "CCCC");
+      g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: house, index: abilityIndex(g, house, "Roll a six-sided die") }));
+      rolls = [...g.log].reverse().find((l) => /lance 1 d6 : /.test(l.message))!.message.split(": ")[1]!.replace(".", "").split(", ").map(Number);
+      robots += rolls.filter((r) => r >= 4).length;
+      treasures += rolls.filter((r) => r >= 6).length;
+    }
+    expect(named(g, "p1", "Robot").length).toBe(robots);
+    expect(named(g, "p1", "Treasure").length).toBe(treasures);
+  });
+
+  it("Mysterious Stranger : une carte par cimetière ; deux exilées, une copie tirée au hasard peut être lancée", () => {
+    let g = toMain(newTestGame(2));
+    let i1: string, i2: string, id: string;
+    [g, i1] = toGraveyard(g, "p1", fakeCard("Pioche", { typeLine: "Sorcery", oracleText: "Draw two cards.", manaCost: "{2}{U}", manaValue: 3 }));
+    [g, i2] = toGraveyard(g, "p2", fakeCard("Pioche bis", { typeLine: "Instant", oracleText: "Draw two cards.", manaCost: "{2}{U}", manaValue: 3 }));
+    [g, id] = inHand(g, "p1", real("Mysterious Stranger", { manaCost: "{5}{U}{B}", manaValue: 7, power: "5", toughness: "4" }));
+    g = mana(g, "p1", "UBCCCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: id }));
+    const trig = g.stack.find((s) => g.cards[s]!.ability?.needsTargets)!;
+    expect(refuse(g, "p1", { type: "chooseTargets", cardId: trig, targets: [{ kind: "card", id: i1 }] })).toMatch(/Choisis aussi/);
+    g = resolveAll(act(g, "p1", { type: "chooseTargets", cardId: trig, targets: [{ kind: "card", id: i1 }, { kind: "card", id: i2 }] }));
+    const hand = g.players.p1!.zones.hand.length;
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "yes" }));
+    expect(g.cards[i1]!.zone).toBe("exile");
+    expect(g.cards[i2]!.zone).toBe("exile");
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
   });
 });

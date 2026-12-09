@@ -3,7 +3,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
@@ -493,6 +493,27 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     case "connive": {
+      if (effect.on === "convokers") {
+        // 701.50c : chaque créature qui a convoqué le sort connive l'une après l'autre (ici dans l'ordre de convocation ;
+        // une créature partie connive quand même, son dernier contrôleur connu étant le lanceur, 701.50b).
+        for (const entry of source.convokedBy ?? []) {
+          const who = entry.id ? g.cards[entry.id] : undefined;
+          const p = g.players[who?.zone === "battlefield" ? who.controllerId : caster.id]!;
+          const label = who ? cardName(g, who) : "une créature";
+          drawCards(g, p, 1);
+          const hand = [...p.zones.hand];
+          if (hand.length > 0) {
+            const pick = hand.length === 1 ? hand[0]! : askReplacementChoice(p.id, `${label} connive : choisis la carte à défausser (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, hand.map((h) => ({ id: h, label: cardName(g, g.cards[h]!) })), hand[0]!, true);
+            const nonland = !/\bLand\b/.test(currentTypeLine(g, g.cards[pick]!));
+            const n = cardName(g, g.cards[pick]!);
+            discardCard(g, pick);
+            log(g, null, `${p.name} défausse ${n} (${label} connive).`);
+            if (nonland && who?.zone === "battlefield") addCounters(g, who, "+1/+1", 1);
+          }
+          if (who) emit(g, { type: "connived", cardId: who.instanceId, controllerId: p.id });
+        }
+        break;
+      }
       // 701.50a : la défausse choisie ; un non-terrain donne un marqueur +1/+1 à la créature (si elle est encore là).
       const who = actingPermanent(g, source, effect.on, targets, legal);
       const [id] = (source.choices?.[effects.indexOf(effect)] ?? []).filter((x) => g.cards[x]?.zone === "hand");

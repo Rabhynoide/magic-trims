@@ -918,6 +918,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
 
   castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCard(g, cardId);
+    // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
+    const split = splitSecondSpell(g);
+    if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucun sort ne peut être lancé.`);
     const fromCommand = card.zone === "command" && card.isCommander;
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
@@ -1319,7 +1322,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
     const convoked = convokeCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Convoke") ? "\nConvoke" : ""), convoke ?? [], paidCost, xValue);
     paidCost = convoked.cost;
-    if (convoked.cards.length > 0) card.convokedBy = convoked.cards.map((c) => ({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }));
+    if (convoked.cards.length > 0) card.convokedBy = convoked.cards.map((c) => ({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "", id: c.instanceId }));
     else delete card.convokedBy;
     for (const c of convoked.cards) tapCard(g, c);
     if (convoked.cards.length > 0) log(g, actor.id, `${actor.name} engage ${convoked.cards.map((c) => cardName(g, c)).join(", ")} (convocation).`);
@@ -1831,7 +1834,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.
     if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
-      const owners = targets.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId);
+      const owners = targets.filter((t) => t.kind === "card").map((t) => (g.cards[t.id]?.zone === "graveyard" ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId));
       if (new Set(owners).size !== owners.length) throw new ActionError(effects.targets.some((s) => s.perPlayer) ? "Une seule cible par joueur." : "Une seule cible par adversaire.");
       const missing = missingPerPlayerTarget(g, effects.targets, targets, actor.id, card.instanceId);
       if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
@@ -3734,7 +3737,7 @@ function flushTriggers(g: GameState): boolean {
           if (damageKey !== undefined) {
             const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.damageKey === damageKey);
             if (already.length > 0) {
-              for (const p of already) if ("amount" in p.event && "amount" in event) p.event = { ...p.event, amount: p.event.amount + event.amount } as TriggerEvent;
+              for (const p of already) if ("amount" in p.event && "amount" in event) p.event = { ...p.event, amount: (p.event.amount ?? 0) + (event.amount ?? 0) } as TriggerEvent;
               return;
             }
           }
@@ -3972,7 +3975,7 @@ export function retargetSlotsToSelf(g: GameState, spell: CardInstance, self: Car
 }
 
 /** Toutes les cibles valables pour une spécification. */
-function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
+export function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
   const candidates: Target[] = [
     ...g.turnOrder.map((id) => ({ kind: "player", id }) as Target),
     ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
@@ -4113,8 +4116,13 @@ export function stackTargetSpecs(g: GameState, card: CardInstance): TargetSpec[]
 function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
   if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
   if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
-  const specs = stackTargetSpecs(g, card);
-  if (targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  const fresh = !!card.freshTargets;
+  const specs = fresh ? expandTargetSpecs(stackTargetSpecs(g, card), opponentsOf(g, actor.id).length, anyNumberSlots(g)) : stackTargetSpecs(g, card);
+  if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  if (fresh) {
+    const dup = targetSetError(g, stackTargetSpecs(g, card), targets);
+    if (dup) throw new ActionError(dup);
+  }
   // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).
   const viewer = card.retargetBy !== undefined ? card.controllerId : actor.id;
   targets.forEach((t, i) => {
@@ -4131,6 +4139,7 @@ function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance,
   delete card.mustChange;
   card.targets = targets.map((t) => ({ ...t }));
   delete card.newTargets;
+  delete card.freshTargets;
   const redirected = card.retargetBy !== undefined;
   delete card.retargetBy;
   emitTargeted(g, card);
@@ -4157,6 +4166,18 @@ function exchangePairLegal(g: GameState, effects: SpellEffects | undefined, pick
     if (!ok) return false;
   }
   return true;
+}
+
+/** 702.61a : le nom d'un sort à seconde scindée (« Split second ») sur la pile, s'il y en a un. */
+export function splitSecondSpell(g: GameState): string | undefined {
+  for (const id of g.stack) {
+    const c = g.cards[id];
+    if (!c || c.ability) continue;
+    const data = g.cardData[c.cardId];
+    const text = data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+    if (/^Split second\b/im.test(text)) return cardName(g, c);
+  }
+  return undefined;
 }
 
 /** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
@@ -4918,6 +4939,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
+    if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
+    if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
     const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
@@ -5206,6 +5229,8 @@ export function voteOptionsFor(g: GameState, effect: { options: string[]; forPla
 }
 /** Vote supplémentaire facultatif (701.38d) : l'option pour ne pas l'exprimer. */
 export const NO_EXTRA_VOTE = "Pas de vote supplémentaire";
+/** Vault 11 : ne voter pour aucune créature (« up to one creature »). */
+export const NO_CREATURE_VOTE = "Aucune créature";
 
 /** Deux tas : l'adversaire désigné, le premier tas (choisi par celui qui sépare), puis le tas retenu (« choix:Tas 1 … »). */
 const pileOpponentKey = (index: number) => -(26000 + index);
@@ -5550,7 +5575,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       continue;
     }
     // Conniver (701.50) : le contrôleur de la créature pioche, puis choisit la carte à défausser.
-    if (effect.type === "connive") {
+    if (effect.type === "connive" && effect.on !== "convokers") {
       if (card.choices?.[index]) continue;
       const who = actingPermanent(g, card, effect.on, targets, legal);
       if (!who) {
@@ -5864,8 +5889,14 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
               return said ? [{ name: v.name, option: said }] : [];
             });
         const extra = seat > 0 && voters[seat - 1]?.id === p.id;
-        const options = voteOptionsFor(g, effect, p);
         if (effect.secret) card.secretVotes = true;
+        if (effect.forCreature) {
+          // Vault 11 : une créature sur le champ de bataille, ou aucune (« up to one creature »).
+          const creatures = Object.values(g.cards).filter((c) => c.zone === "battlefield" && isCreature(g, c)).map((c) => c.instanceId);
+          card.cardChoice = { index: key, options: [...creatures, `${WORD_OPTION}${extra ? NO_EXTRA_VOTE : NO_CREATURE_VOTE}`], min: 1, max: 1, label: `${p.name}, ${extra ? "vote secret supplémentaire" : "vote secret"} : une créature (ou aucune)`, playerId: p.id, kind: "vote", votes };
+          return true;
+        }
+        const options = voteOptionsFor(g, effect, p);
         const what = effect.voters === "opponents" ? "choix secret" : effect.secret ? (extra ? "vote secret supplémentaire" : "vote secret") : extra ? "vote supplémentaire" : "vote";
         card.cardChoice = { index: key, options: [...options, ...(extra ? [NO_EXTRA_VOTE] : [])].map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: `${p.name}, ${what} : ${options.join(" ou ")}`, playerId: p.id, kind: "vote", votes };
         return true;
@@ -7857,6 +7888,17 @@ export function suggestPayment(state: GameState, playerId: PlayerId, action: Gam
  */
 function syncControl(g: GameState): void {
   for (const card of Object.values(g.cards)) if (card.zone === "battlefield") card.baseControllerId ??= card.controllerId;
+  // Kellogg : un effet « for as long as you control ~ » prend fin quand la source change de contrôleur : on recommence
+  // tant qu'un changement de contrôle met fin à un tel effet (quelques passes au plus).
+  for (let pass = 0; pass < 4; pass++) {
+    const before = g.continuousEffects?.length ?? 0;
+    syncControlOnce(g);
+    pruneContinuousEffects(g);
+    if ((g.continuousEffects?.length ?? 0) === before) break;
+  }
+}
+
+function syncControlOnce(g: GameState): void {
   pruneContinuousEffects(g);
   for (const [id, playerId] of effectiveControllers(g)) {
     const card = g.cards[id];
@@ -7876,11 +7918,11 @@ function syncControl(g: GameState): void {
 }
 
 /** Un effet de contrôle (couche 2) donne le permanent à ce joueur, puis le contrôleur est recalculé. */
-export function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }): void {
+export function giveControl(g: GameState, card: CardInstance, playerId: PlayerId, duration: EffectDuration = { type: "forever" }, sourceId?: CardInstanceId): void {
   // 800.4b : un objet ne passe pas sous le contrôle d'un joueur qui a quitté la partie.
   if (g.players[playerId]?.hasConceded) return;
   card.baseControllerId ??= card.controllerId;
-  addContinuousEffect(g, { layer: 2, duration, affected: [card.instanceId], mod: { kind: "control", playerId } });
+  addContinuousEffect(g, { layer: 2, duration, affected: [card.instanceId], mod: { kind: "control", playerId }, ...(sourceId ? { sourceId } : {}) });
   syncControl(g);
 }
 
@@ -8250,9 +8292,10 @@ const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindred", "t
 function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | undefined {
   const spec = specs.find((s) => s.perPlayer && s.eachRequired);
   if (!spec) return undefined;
-  const covered = new Set(chosen.filter((t) => t.kind === "card").map((t) => g.cards[t.id]?.controllerId));
+  // Mysterious Stranger : « for each graveyard with an instant or sorcery card in it » (une carte par cimetière, par propriétaire).
+  const covered = new Set(chosen.filter((t) => t.kind === "card").map((t) => (spec.graveyard ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId)));
   const missing = g.turnOrder.find(
-    (pid) => !g.players[pid]!.hasConceded && !covered.has(pid) && g.players[pid]!.zones.battlefield.some((id) => isLegalTarget(g, spec, { kind: "card", id }, actorId, sourceId)),
+    (pid) => !g.players[pid]!.hasConceded && !covered.has(pid) && g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].some((id) => isLegalTarget(g, spec, { kind: "card", id }, actorId, sourceId)),
   );
   return missing ? g.players[missing]!.name : undefined;
 }
@@ -8301,6 +8344,9 @@ function activateAbility(
   const card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
+  // 702.61a seconde scindée : pas de capacité activée autre qu'une capacité de mana tant que le sort est sur la pile.
+  const split = ability.mana ? undefined : splitSecondSpell(g);
+  if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucune capacité autre que de mana ne peut être activée.`);
   // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
   const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
   const name = cardName(g, card);
@@ -8517,7 +8563,9 @@ function activateAbility(
   const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
+  treasureManaTapped = 0;
   const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const treasureMana = treasureManaTapped;
   {
     // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
     const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
@@ -8574,6 +8622,8 @@ function activateAbility(
     // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
     ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),
     ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power) } : {}),
+    // Mr. House : « for each mana from Treasures spent to activate this ability ».
+    ...(treasureMana > 0 ? { treasureMana } : {}),
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
@@ -8658,9 +8708,13 @@ function manaTapSick(g: GameState, card: CardInstance): boolean {
   return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
 }
 
+/** Mr. House : nombre de mana produit par des Trésors pendant le paiement en cours (remis à zéro avant chaque activation). */
+let treasureManaTapped = 0;
+
 function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {
   const mana = cardManaOptions(g, card)[choice];
   if (!mana) throw new ActionError("Choix de mana invalide.");
+  if (/\bTreasure\b/.test(currentTypeLine(g, card))) treasureManaTapped++;
   if (manaTapSick(g, card)) throw new ActionError(`${cardName(g, card)} vient d'arriver : mal d'invocation.`);
   const owner = g.players[card.controllerId]!;
   // Capacité de mana avec effet supplémentaire (Ancient Tomb, terrains de douleur, terrains de l'Horizon) : appliqué à l'activation (605.3).
@@ -10269,6 +10323,8 @@ function graveyardCastOption(
   // Échappée imprimée (702.138a) : son propre coût ; sinon celle donnée par Underworld Breach (coût de mana de la carte).
   const printed = escapeCost(data, 0);
   if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n };
+  // Desdemona : l'échappée donnée à cette carte jusqu'à la fin du tour.
+  if (card.escapeGrant?.turn === g.turn.number) return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: card.escapeGrant.exile };
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
   const n = escapeGranted(g, actor.id, typeLine);
   if (!n || /\bLand\b/.test(typeLine)) throw new ActionError(`${name} n'a pas l'échappée (escape).`);
