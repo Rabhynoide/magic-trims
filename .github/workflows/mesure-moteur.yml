@@ -11,7 +11,37 @@ on:
       - ".github/workflows/mesure-moteur.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  # Avertissement (jamais bloquant) : une PR qui change le code du moteur sans
+  # augmenter ENGINE_VERSION. Un découpage pur ou une optimisation sans effet
+  # sur les règles n'a pas à l'augmenter : c'est seulement un rappel.
+  version-moteur:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: ENGINE_VERSION lisible et augmentée ?
+        run: |
+          APRES=$(scripts/ci/version-moteur.sh)
+          git show origin/main:packages/core/src/engine-version.ts > "$RUNNER_TEMP/avant.ts"
+          AVANT=$(scripts/ci/version-moteur.sh "$RUNNER_TEMP/avant.ts")
+          echo "ENGINE_VERSION : $AVANT (main) → $APRES (PR)"
+          if [ "$APRES" -lt "$AVANT" ]; then
+            echo "::error::ENGINE_VERSION a baissé ($AVANT → $APRES)."
+            exit 1
+          fi
+          # Fichiers du moteur hors tests et hors engine-version.ts.
+          CHANGES=$(git diff --name-only origin/main...HEAD -- packages/core/src ':!packages/core/src/engine-version.ts' | head -n 20)
+          if [ "$APRES" -eq "$AVANT" ] && [ -n "$CHANGES" ]; then
+            echo "::warning title=ENGINE_VERSION non augmentée::Cette PR modifie packages/core/src sans augmenter ENGINE_VERSION. Si le comportement des règles change, l'augmenter de 1 (CLAUDE.md, « Version du moteur »)."
+          fi
+
   mesure:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -26,7 +56,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
         env:
