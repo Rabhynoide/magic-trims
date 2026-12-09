@@ -6,10 +6,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Droits minimaux par défaut ; chaque job demande en plus ce dont il a besoin.
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
     # Une nouvelle poussée sur une PR annule le passage précédent. Sur main
     # (et à la demande), chaque passage a son propre groupe : jamais annulé,
     # sinon une fusion rapprochée pourrait perdre sa release.
@@ -17,16 +24,54 @@ jobs:
       group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
+      # PR de pure documentation (uniquement *.md, docs/, .claude/) : le travail
+      # lourd est sauté, mais le job tourne et finit « réussi », donc une
+      # vérification obligatoire reste satisfaite. Tout autre fichier, et tout
+      # passage sur main ou à la demande, lance les vérifications complètes.
+      - name: Fichiers modifiés par la PR
+        id: portee
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          COMPLET=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FICHIERS=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename' || echo "")
+            # Liste vide ou illisible (échec de l'API) : par prudence, tout lancer.
+            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -vE '(^docs/|^\.claude/|\.md$)' | grep -q .; then
+              COMPLET=false
+            fi
+          fi
+          echo "complet=$COMPLET" >> "$GITHUB_OUTPUT"
+          echo "Vérifications complètes : $COMPLET"
       - uses: actions/checkout@v4
+        if: steps.portee.outputs.complet == 'true'
       - uses: actions/setup-node@v4
+        if: steps.portee.outputs.complet == 'true'
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+        if: steps.portee.outputs.complet == 'true'
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      # Typecheck incrémental (`tsc -b`, fichiers .tsbuildinfo). La clé change
+      # avec le lockfile et la config TypeScript ; tsc revérifie lui-même tout
+      # fichier modifié, donc aucune erreur n'est masquée par le cache.
+      - uses: actions/cache@v4
+        if: steps.portee.outputs.complet == 'true'
+        with:
+          path: node_modules/.cache/tsc
+          key: tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'packages/*/tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: |
+            tsc-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'packages/*/tsconfig*.json') }}-
       - run: npm run typecheck
+        if: steps.portee.outputs.complet == 'true'
       - run: npm test
+        if: steps.portee.outputs.complet == 'true'
+      # Contrôle de ENGINE_VERSION (doit rester lisible : la release la lit).
+      - name: ENGINE_VERSION lisible
+        if: steps.portee.outputs.complet == 'true'
+        run: echo "ENGINE_VERSION = $(scripts/ci/version-moteur.sh)"
 
   installateur-windows:
     runs-on: windows-latest
@@ -48,7 +93,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       # Sur main, chaque passage reçoit un numéro de version qui augmente
@@ -73,13 +118,16 @@ jobs:
         run: |
           ls -la
           test -f latest.yml
+          # Échec net si ENGINE_VERSION est illisible (sinon la release
+          # partirait avec des notes vides).
+          ENGINE=$(bash "$GITHUB_WORKSPACE/scripts/ci/version-moteur.sh" "$GITHUB_WORKSPACE/packages/core/src/engine-version.ts")
           gh release create "v$VERSION" \
             --latest=false \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Magic Trims $VERSION" \
             --generate-notes \
-            --notes "Version du moteur de règles : $(grep -oE 'ENGINE_VERSION = [0-9]+' ../../core/src/engine-version.ts | grep -oE '[0-9]+')" \
+            --notes "Version du moteur de règles : $ENGINE" \
             "MagicTrims-Setup-$VERSION.exe" \
             "MagicTrims-Setup-$VERSION.exe.blockmap" \
             latest.yml
