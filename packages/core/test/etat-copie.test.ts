@@ -24,6 +24,22 @@ describe("copie de l'état avant une action", () => {
     expect(g.log.length).toBe(copy.log.length - 1);
   });
 
+  it("copie en profondeur les joueurs, garde l'ordre des clés et les clés de valeur undefined (#469)", () => {
+    const g = newTestGame(2);
+    (g as unknown as Record<string, unknown>).essai = undefined;
+    const copy = cloneState(g);
+    expect(Object.keys(copy)).toEqual([...Object.keys(g).filter((k) => k !== "cardData" && k !== "log"), "cardData", "log"]);
+    expect("essai" in copy).toBe(true);
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(cloneState(copy)));
+    const p = g.turnOrder[0]!;
+    copy.players[p]!.zones.hand.push("x");
+    copy.players[p]!.life -= 3;
+    expect(g.players[p]!.zones.hand).not.toContain("x");
+    expect(g.players[p]!.life).toBe(copy.players[p]!.life + 3);
+    expect(copy.turn).not.toBe(g.turn);
+    expect(copy.turn).toEqual(g.turn);
+  });
+
   it("une action ne modifie pas l'état reçu", () => {
     const g = newTestGame(2);
     const before = JSON.stringify(g);
