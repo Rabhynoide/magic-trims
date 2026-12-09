@@ -18,4 +18,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-07 | Delina, Wild Mage (PR 407 cartes délicates en Opus, PR 409 cartes simples en Sonnet) | Opus + Sonnet | 2 fils | ≈ 3 h chacun | 31 / 31 du deck (+107 Commander full pour la PR 409) | oui (avec `prompt-moteur`) |
 | 2026-12-08 | Zimone, Mystery Unraveler (PR 423) | Opus | 1 | ≈ 8 h | 31 / 31 du deck (+97 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-08 | Blast from the Past / Sarah Jane Smith et The Fourth Doctor (PR 429) | Opus | 1 | ≈ 9 h | 37 / 37 du deck (+57 sur les préconstruits, mesure du bulk en CI) | oui (avec `prompt-moteur` et `oracle-reconstitue`) |
-| 2026-12-09 | Hail, Caesar / Caesar, Legion's Emperor (PR 461, 473, 478, 4XX : une PR par famille) | Opus | 1 | ≈ 12 h | 36 / 36 du deck (+131 Commander full) | oui (avec `prompt-moteur` et `oracle-reconstitue`) |
+| 2026-12-09 | Hail, Caesar / Caesar, Legion's Emperor (PR 461, 473, 478, 480 : une PR par famille) | Opus | 1 | ≈ 12 h | 36 / 36 du deck (+131 Commander full) | oui (avec `prompt-moteur` et `oracle-reconstitue`) |
