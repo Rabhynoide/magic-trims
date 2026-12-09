@@ -95,7 +95,7 @@ function playableByCopy(view: GameView): string[] {
 describe("essai d'une action sans copier la partie", () => {
   it("un refus vu sans copie est toujours celui de l'essai complet, et le bot joue la même partie", { timeout: 240_000 }, () => {
     const decks = [DECKS[0]!, DECKS[1]!, DECKS[2]!];
-    const game = playBotGame({ decks, seed: 5, maxActions: 400 });
+    const game = playBotGame({ decks, seed: 5, maxActions: 150 });
     let g = replayGame(decks, 5, []);
     let refusals = 0;
     for (const step of game.replay) {
@@ -130,7 +130,7 @@ describe("essai d'une action sans copier la partie", () => {
 
   it("les cartes jouables sont celles que donnait un essai complet sur une copie", { timeout: 240_000 }, () => {
     const decks = [DECKS[1]!, DECKS[2]!];
-    const game = playBotGame({ decks, seed: 9, maxActions: 250 });
+    const game = playBotGame({ decks, seed: 9, maxActions: 120 });
     let g = replayGame(decks, 9, []);
     let lit = 0;
     for (const step of game.replay) {

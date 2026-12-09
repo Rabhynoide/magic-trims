@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, net, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from "electron";
 import {
   archidektDeckId,
   CentralClient,
@@ -126,7 +126,24 @@ ipcMain.handle("logs:openBotFolder", async () => {
 /** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
 ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
   if (typeof contenu !== "string" || contenu.length > 200_000_000) return;
-  await writeFile(join(userData, "miroir-campagne.json"), contenu);
+  await writeFile(join(userData, "miroir-campagne.json"), contenu, { mode: 0o600 });
+});
+
+/** Chiffrement des secrets du stockage de l'interface (jeton du serveur central) par `safeStorage` : DPAPI sous Windows, clé liée à la session de l'utilisateur. Synchrone, car le stockage est lu de façon synchrone. */
+ipcMain.on("secrets:encrypt", (e, clair: unknown) => {
+  try {
+    e.returnValue =
+      typeof clair === "string" && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(clair).toString("base64") : null;
+  } catch {
+    e.returnValue = null;
+  }
+});
+ipcMain.on("secrets:decrypt", (e, chiffre: unknown) => {
+  try {
+    e.returnValue = typeof chiffre === "string" ? safeStorage.decryptString(Buffer.from(chiffre, "base64")) : null;
+  } catch {
+    e.returnValue = null;
+  }
 });
 
 ipcMain.handle("host:stop", async () => {
