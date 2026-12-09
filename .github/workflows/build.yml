@@ -43,9 +43,9 @@ jobs:
           fi
           echo "complet=$COMPLET" >> "$GITHUB_OUTPUT"
           echo "Vérifications complètes : $COMPLET"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.portee.outputs.complet == 'true'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.portee.outputs.complet == 'true'
         with:
           node-version-file: .nvmrc
@@ -57,7 +57,7 @@ jobs:
       # Typecheck incrémental (`tsc -b`, fichiers .tsbuildinfo). La clé change
       # avec le lockfile et la config TypeScript ; tsc revérifie lui-même tout
       # fichier modifié, donc aucune erreur n'est masquée par le cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         if: steps.portee.outputs.complet == 'true'
         with:
           path: node_modules/.cache/tsc
@@ -90,8 +90,8 @@ jobs:
       group: installateur-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -171,7 +171,7 @@ jobs:
             '{username: "Magic Trims", allowed_mentions: {parse: []},
               content: ("🚀 **Magic Trims " + $v + "** est disponible : l'"'"'appli se met à jour toute seule au prochain lancement.\n\n" + $notes + "\n\n" + $url)}' \
             | curl -sS -f -H "Content-Type: application/json" -d @- "$WEBHOOK" || echo "Annonce Discord non envoyée."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MagicTrims-installateur-windows
           path: packages/app/release/*.exe
