@@ -93,7 +93,7 @@ describe("salon", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "setDeck", deck: fakeDeck("Bruno") });
     const deck = conns[0]!.last("lobby").lobby.players[1]!.deck;
-    expect(deck).toEqual({ commanders: ["Bruno Commander"], cardCount: 100, issues: [], legal: true });
+    expect(deck).toEqual({ commanders: ["Bruno Commander"], cardCount: 100, issues: [], legal: true, bracket: 2 });
   });
 
   it("réserve les réglages et le lancement à l'hôte", () => {

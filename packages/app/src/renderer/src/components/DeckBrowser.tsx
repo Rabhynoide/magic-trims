@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+  bracketTitle,
+  deckBracket,
+  tauxVictoireMesure,
+  type DeckBracket,
   deckColorIdentity,
   deckLegalityByMode,
   deckFullySupported,
@@ -195,6 +199,7 @@ export function DeckBrowser(props: Props) {
                 <th className="deck-colors-col">Couleurs</th>
                 <th>Format</th>
                 <AutoHeader sort={autoSort} onSort={setAutoSort} />
+                <BracketHeader />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
@@ -270,6 +275,7 @@ function DeckRow(props: {
   const legality = useMemo(() => deckLegalityByMode(deck.deck, MODES), [deck.deck]);
   const support = useMemo(() => deckSupport(deck.deck), [deck.deck]);
   const complete = deckFullySupported(deck.deck);
+  const bracket = useMemo(() => deckBracket(deck.deck), [deck.deck]);
   const colors = deckColorIdentity(deck.deck);
   const commanders = deck.deck.commanders.map((c) => c.name).join(" & ");
   const cardCount = deck.deck.commanders.length + deck.deck.cards.reduce((n, c) => n + c.quantity, 0);
@@ -302,6 +308,9 @@ function DeckRow(props: {
       </td>
       <td className="deck-auto-col">
         <SupportMark support={support} />
+      </td>
+      <td className="deck-auto-col">
+        <BracketMark bracket={bracket} deckName={deck.name} />
       </td>
       <td className="deck-prompt-col" onClick={(e) => e.stopPropagation()}>
         {!complete && (
@@ -413,6 +422,28 @@ function nameList(names: string[], max = 12): string {
   const shown = names.slice(0, max).map((n) => `    ${n}`);
   if (names.length > max) shown.push(`    … et ${names.length - max} autres`);
   return shown.join("\n");
+}
+
+/** En-tête « Tranche » (tranches officielles de Commander). */
+export function BracketHeader() {
+  return (
+    <th className="deck-auto-col" title="Tranche officielle de Commander (Brackets), estimée d'après les Game Changers, la destruction de terrains et les tours supplémentaires">
+      Tranche
+    </th>
+  );
+}
+
+/** Tranche Commander estimée, avec le détail et le taux de victoire mesuré en bots au survol. */
+export function BracketMark(props: { bracket: DeckBracket | undefined; deckName: string }) {
+  if (!props.bracket) return <span className="support-mark none">…</span>;
+  const rate = tauxVictoireMesure(props.deckName);
+  const title = bracketTitle(props.bracket, rate);
+  return (
+    <span className={`support-mark bracket b${props.bracket.bracket}`} title={title} aria-label={title}>
+      {props.bracket.bracket}
+      {rate !== null && <small> · {rate} %</small>}
+    </span>
+  );
 }
 
 /** Pourcentage de cartes entièrement gérées par le moteur, avec le détail au survol. */
