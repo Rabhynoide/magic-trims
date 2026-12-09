@@ -1,0 +1,565 @@
+import { type CardView, type GameView, type Target } from "@magic-trims/core";
+import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { cardData, cardManaOptions, cardName } from "../cards";
+import { storage } from "../storage";
+import { ui, type MenuItem } from "../ui-store";
+import { act, CARD_TYPE_FR, chooseSacrifice, extraCostLabel, extraCostSpec, giftLabel } from "./commun";
+import { targetSlots } from "./carte";
+
+/**
+ * Règles 601.2g-h : propose au joueur de choisir les sources de mana qu'il engage (proposition automatique
+ * modifiable). `undefined` : paiement laissé au moteur ; `null` : annulé.
+ */
+export async function chooseManaSources(view: GameView, title: string, action: GameAction, excludeId?: string): Promise<ManaSource[] | undefined | null> {
+  if (!storage.getManualMana()) return undefined;
+  const plan = suggestPayment(stateFromView(view), view.viewerId, action);
+  // Rien à engager (la réserve suffit) ou action refusée (le moteur dira pourquoi) : pas de choix à faire.
+  if (!plan || plan.sources.length === 0) return undefined;
+  const sources = (view.players[view.viewerId]?.zones.battlefield ?? [])
+    .filter((c) => !c.hidden && !c.tapped && c.instanceId && c.instanceId !== excludeId)
+    .map((c) => ({ cardId: c.instanceId!, name: cardName(view, c), options: cardManaOptions(view, c) }))
+    .filter((s) => s.options.length > 0);
+  const picked = await ui.chooseManaSources({ title, cost: plan.cost, sources, initial: plan.sources });
+  if (picked === null) return null;
+  return picked.length > 0 ? picked : undefined;
+}
+
+/** « Engager pour {G} », un choix par sorte de mana que la carte peut produire. */
+export function manaItems(view: GameView, card: CardView): MenuItem[] {
+  const id = card.instanceId;
+  if (!id) return [];
+  const options = cardManaOptions(view, card);
+  return options.map((mana, i) => ({
+    label: `Engager pour ${formatMana(mana)}`,
+    onClick: () => void act({ type: "tapForMana", cardId: id, ...(options.length > 1 ? { choice: i } : {}) }),
+  }));
+}
+
+/** Rétrospective (flashback), perturbation (disturb) et échappée (escape) : lancer la carte depuis le cimetière. */
+export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
+  const id = card.instanceId;
+  const data = cardData(view, card);
+  if (!id || !data) return [];
+  const state = stateFromView(view);
+  const name = cardName(view, card);
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters", face: number, n = 0) => async () => {
+    const faceData = data.faces?.[face] ?? data;
+    const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
+    let targets: Target[] | undefined;
+    if (parsed && parsed.targets.length > 0) {
+      const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+      if (!chosen) return;
+      targets = chosen;
+    }
+    let escapeExile: string[] | undefined;
+    if (kind === "escape") {
+      escapeExile = [];
+      while (escapeExile.length < n) {
+        const chosen = await ui.chooseTargets(name, id, [{ label: `autre carte de ton cimetière à exiler (${escapeExile.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+        if (!chosen) return;
+        if (chosen[0]!.id !== id && !escapeExile.includes(chosen[0]!.id)) escapeExile.push(chosen[0]!.id);
+      }
+    }
+    // Dragon Man : la carte de la main défaussée en coût supplémentaire.
+    let discardCost: string | undefined;
+    if (kind === "discard") {
+      const chosen = await ui.chooseTargets(name, id, [{ label: "carte de ta main à défausser", hand: true, choice: true }]);
+      if (!chosen) return;
+      discardCost = chosen[0]!.id;
+    }
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}) };
+    const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
+    if (payWith === null) return;
+    void act(payWith ? { ...action, payWith } : action);
+  };
+  const items: MenuItem[] = [];
+  const flashback = flashbackCost(data, 0);
+  if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
+  const after = aftermathFace(data);
+  if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
+  const disturb = disturbCost(data);
+  if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
+  const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
+  if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(gyText)) {
+    items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Jump-start\b/m.test(gyText) || (!card.hidden && card.jumpStartTurn === view.turn.number)) {
+    items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
+  } else if (/^Retrace\b/m.test(gyText)) {
+    items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
+  }
+  // Quilled Greatwurm : depuis le cimetière en retirant des marqueurs parmi ses créatures (choisis au lancement).
+  const counterCost = graveyardCounterCost(data);
+  if (counterCost) items.push({ label: `Lancer ${name} depuis le cimetière (retirer ${counterCost} marqueurs parmi tes créatures)`, onClick: cast("counters", 0) });
+  const printedEscape = escapeCost(data, 0);
+  const escape = printedEscape ? null : escapeGranted(state, view.viewerId, data.faces?.[0]?.typeLine ?? data.typeLine);
+  if (printedEscape) items.push({ label: `Lancer ${name} avec échappée (${printedEscape.mana} et ${printedEscape.n} autres cartes exilées)`, onClick: cast("escape", 0, printedEscape.n) });
+  // Desdemona : échappée donnée à cette carte jusqu'à la fin du tour.
+  else if (!card.hidden && card.escapeGrant?.turn === view.turn.number) {
+    items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${card.escapeGrant.exile} autres cartes exilées)`, onClick: cast("escape", 0, card.escapeGrant.exile) });
+    return items;
+  }
+  if (escape && !/\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) {
+    items.push({ label: `Lancer ${name} avec échappée (${data.faces?.[0]?.manaCost ?? data.manaCost} et ${escape} autres cartes exilées)`, onClick: cast("escape", 0, escape) });
+  }
+  return items;
+}
+
+/**
+ * Jouer la carte avec les règles : « Jouer » pour un terrain, « Lancer » pour
+ * un sort (une entrée par face jouable d'une carte scindée ou modale).
+ */
+export function playItems(view: GameView, card: CardView, topPayLife?: boolean, onlyFace?: number): MenuItem[] {
+  const id = card.instanceId;
+  const data = cardData(view, card);
+  if (!id || !data) return [];
+  const faces = data.faces && data.faces.length > 1 ? data.faces : null;
+  // Nom affiché dans la langue du client si la traduction est connue (anglais en repli).
+  const entries: { face: number | undefined; name: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
+    face: faces ? i : undefined,
+    name: (faces ? data.localized?.faces?.[i]?.name : data.localized?.name) ?? f.name,
+    typeLine: f.typeLine ?? data.typeLine,
+    manaCost: f.manaCost || (faces ? "" : data.manaCost),
+  }));
+  // Fusion (702.102) : depuis la main, une entrée de plus pour lancer les deux moitiés ensemble (coût total).
+  const inHand = view.players[view.viewerId]?.zones.hand.some((c) => c.instanceId === id) ?? false;
+  if (faces && faces.length === 2 && inHand && faces.every((f) => /^Fuse\b/m.test(f.oracleText ?? ""))) {
+    entries.push({ face: undefined, name: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
+  }
+  // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
+  return entries
+    .filter((f, i) => i === 0 || f.manaCost || /\bLand\b/.test(f.typeLine))
+    .filter((f) => onlyFace === undefined || (f.face ?? 0) === onlyFace)
+    .flatMap((f): MenuItem[] => {
+      const face = f.fuse ? { fuse: true as const } : f.face !== undefined ? { face: f.face } : {};
+      // « As ~ enters, choose a creature type » : demandé en jouant la carte.
+      const askType = async (): Promise<string | null | undefined> => {
+        const what = chooseTypeOf(data, f.face ?? 0);
+        if (!what) return undefined;
+        if (what === "option") {
+          const options = chooseOptionsOf(data, f.face ?? 0) ?? [];
+          return ui.askChoice("Choix à l'arrivée", options.map((o) => ({ value: o })), options[0]);
+        }
+        if (what === "color") {
+          // Terrains « Thriving » : « choose a color other than red » (seules les couleurs permises sont proposées).
+          const allowed = chooseOptionsOf(data, f.face ?? 0);
+          const colors = [{ value: "W", label: "Blanc" }, { value: "U", label: "Bleu" }, { value: "B", label: "Noir" }, { value: "R", label: "Rouge" }, { value: "G", label: "Vert" }].filter((c) => !allowed || allowed.includes(c.value));
+          return ui.askChoice("Couleur choisie", colors, colors.some((c) => c.value === "G") ? "G" : colors[0]!.value);
+        }
+        if (what === "card") return ui.askChoice("Type de carte choisi", CHOOSABLE_CARD_TYPES.map((t) => ({ value: t, label: CARD_TYPE_FR[t] ?? t })), "creature");
+        return ui.askChoice("Type de créature choisi", CREATURE_TYPES.map((t) => ({ value: t })), mostCommonCreatureType(stateFromView(view), view.viewerId));
+      };
+      if (/\bLand\b/.test(f.typeLine)) {
+        const play = (untap: boolean) => async () => {
+          const chosenType = await askType();
+          if (chosenType === null) return;
+          void act({ type: "playLand", cardId: id, ...face, ...(chosenType ? { chosenType } : {}), ...(untap ? { untap } : {}) });
+        };
+        // « You may reveal an Elemental card / pay 2 life. If you don't, it enters tapped. »
+        const state = stateFromView(view);
+        const instance = state?.cards[id];
+        const offer = state && instance ? entersUntappedChoice(state, view.viewerId, instance, f.face ?? 0) : null;
+        if (offer) {
+          const how = offer.life ? `payer ${offer.life} PV` : `révéler une carte ${offer.reveal}`;
+          return [
+            { label: `Jouer ${f.name} dégagé (${how})`, disabled: !offer.possible, onClick: play(true) },
+            { label: `Jouer ${f.name} engagé`, onClick: play(false) },
+          ];
+        }
+        return [{ label: `Jouer ${f.name}`, onClick: play(false) }];
+      }
+      // Victime et conspiration : imprimées ou données par un permanent (Ashad, the Lone Cyberman ; Rassilon, the War President).
+      const grantState = stateFromView(view);
+      const grantCard = grantState?.cards[id];
+      const history = grantState?.players[view.viewerId]?.castHistory;
+      const spellGrants = grantState && grantCard ? grantedSpellKeywords(grantState, view.viewerId, f.typeLine, grantCard.zone, history?.turn === grantState.turn.number ? history.spells : []) : [];
+      const grantedCasualty = spellGrants.map((k) => /^Casualty (\d+)$/.exec(k)).find(Boolean);
+      const casualtyN = casualtyPower(data, f.face ?? 0) ?? (grantedCasualty ? parseInt(grantedCasualty[1]!, 10) : null);
+      const cast = (alternative: boolean, evoke?: true | "granted", exileColor?: string, kicked?: boolean | "multi" | "casualty" | "conspire" | number[], castAlt?: "dash" | "blitz" | "spectacle" | "surge" | "mutate" | "prototype" | "emerge" | "prowl" | "bestow" | "warp" | "impending", promise?: boolean, grantedAlt?: "free" | "life") => async () => {
+          let x: number | undefined;
+          // Kicker {X} (Verdeloth) : X se choisit aussi quand seul le kicker en contient un.
+          const kickX = kicked === true && hasX(kickerInfo(data, f.face ?? 0)?.mana ?? "");
+          if (hasX(f.manaCost) || kickX) {
+            const value = await ui.ask("Valeur de X", "1", "number");
+            if (value === null) return;
+            x = Math.max(0, Math.floor(Number(value) || 0));
+          }
+          // Les cibles des effets que le moteur applique (quand l'hôte fait respecter les règles).
+          const faceData = faces ? faces[f.face ?? 0] : data;
+          // Raccord (splice onto Arcane) : les cartes de la main dont le texte s'ajoute au sort.
+          const splice: string[] = [];
+          let spellText = f.fuse
+            ? faces!.map((h) => (h.oracleText ?? "").split("\n").filter((l) => !/^Fuse\b/i.test(l)).join("\n").replaceAll(h.name, data.name)).join("\n")
+            : (faceData?.oracleText ?? data.oracleText);
+          if (/\bArcane\b/.test(f.typeLine)) {
+            const hand = view.players[view.viewerId]?.zones.hand ?? [];
+            for (const c of hand) {
+              const d = c.instanceId && c.instanceId !== id ? cardData(view, c) : undefined;
+              const cost = spliceCost(d);
+              if (!d || !cost || !c.instanceId) continue;
+              if (!confirm(`Raccorder ${cardName(view, c)} (${cost}) à ${f.name} ?`)) continue;
+              splice.push(c.instanceId);
+              spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.name);
+            }
+          }
+          const parsed =
+            /\b(Instant|Sorcery)\b/.test(f.typeLine)
+              ? parseSpellEffects(spellText, f.name, { alternative })
+              : null;
+          // Toxic Deluge : X PV payés en coût supplémentaire.
+          if (parsed?.payLifeX && x === undefined) {
+            const value = await ui.ask("Valeur de X (PV à payer)", "1", "number");
+            if (value === null) return;
+            x = Math.max(0, Math.floor(Number(value) || 0));
+          }
+          // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis d'abord, leurs cibles suivent.
+          let modes: number[] | undefined;
+          if (parsed?.modes && modesAtCast(parsed)) {
+            const withCommander = view.players[view.viewerId]?.zones.battlefield.some((c) => !c.hidden && c.isCommander) ?? false;
+            const picked = await ui.chooseModes(`Modes de ${f.name}`, parsed.modes.list.map((m) => m.label), parsed.modes.min, modesMax(parsed.modes, withCommander), parsed.modes.repeat);
+            if (!picked) return;
+            modes = picked;
+          }
+          // Cadeau (702.174) : l'adversaire à qui il est promis ; les cibles de « If the gift was promised » ne se choisissent que dans ce cas.
+          let gift: string | undefined;
+          if (promise) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length === 1) gift = foes[0]!.id;
+            else if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire à qui promettre le cadeau", player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              gift = chosen[0]!.id;
+            }
+          }
+          const flat = parsed && modes ? flattenModes(parsed, modes) : parsed;
+          const effects = flat ? giftEffects(flat, gift !== undefined) : flat;
+          // Coût supplémentaire : la créature à sacrifier (Village Rites…).
+          let sacrifice: string | undefined;
+          if (effects?.sacrifice) {
+            const chosen = await chooseSacrifice(cardName(view, card), id, effects.sacrifice);
+            if (!chosen) return;
+            sacrifice = chosen;
+          }
+          // Kicker (702.33) : combien de fois (multikicker), et le permanent à sacrifier ou à engager pour un kicker autre qu'en mana.
+          const kickInfo = kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? (kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null)) : null;
+          // Victime (casualty N) : la créature de force N ou plus à sacrifier (le sort est copié).
+          let casualty: string | undefined;
+          if (kicked === "casualty") {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you", minPower: casualtyN ?? 0 });
+            if (!chosen) return;
+            casualty = chosen;
+          }
+          let kickCount: number | undefined;
+          if (kicked === "multi") {
+            const value = await ui.ask(kickInfo?.squad ? "Combien de fois payer l'escouade ?" : "Combien de fois payer le multikicker ?", "1", "number");
+            if (value === null) return;
+            kickCount = Math.max(1, Math.floor(Number(value) || 1));
+          }
+          if (kickInfo?.sacrifice && !effects?.sacrifice) {
+            const filter = parsePermanentFilterText(kickInfo.sacrifice);
+            if (!filter) return;
+            const chosen = await chooseSacrifice(cardName(view, card), id, { ...filter, controller: "you" });
+            if (!chosen) return;
+            sacrifice = chosen;
+          }
+          // Coût supplémentaire : le permanent dégagé à engager (New Blood, Kicker—Tap an untapped Vampire you control).
+          let tapCost: string | undefined;
+          const tapFilter = effects?.tapCost ?? (kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilterText(kickInfo.tap) : null);
+          // Réplique « Tap an untapped Dalek you control » (Exterminate!) : un permanent différent à engager par paiement.
+          const replicateTap: string[] = [];
+          const replicateFilter = kickInfo?.replicate && kickInfo.tap ? parsePermanentFilterText(kickInfo.tap) : null;
+          if (replicateFilter) {
+            while (replicateTap.length < (kickCount ?? 1)) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(replicateFilter)} dégagé(e) à engager (${replicateTap.length + 1}/${kickCount ?? 1})`, permanent: { ...replicateFilter, controller: "you", state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!replicateTap.includes(chosen[0]!.id)) replicateTap.push(chosen[0]!.id);
+            }
+          }
+          // Escouade à coût en cartes (702.157a) : les cartes de la main à défausser ou du cimetière à exiler, pour chaque paiement.
+          const squadCards: string[] = [];
+          const squadPer = kickInfo?.squad ? (kickInfo.discard ?? kickInfo.exileGraveyard ?? 0) : 0;
+          while (squadCards.length < squadPer * (kickCount ?? 1)) {
+            const total = squadPer * (kickCount ?? 1);
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [kickInfo?.discard ? { label: `carte de ta main à défausser (escouade, ${squadCards.length + 1}/${total})`, hand: true, choice: true } : { label: `carte de ton cimetière à exiler (escouade, ${squadCards.length + 1}/${total})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+            if (!chosen) return;
+            if (chosen[0]!.id !== id && !squadCards.includes(chosen[0]!.id)) squadCards.push(chosen[0]!.id);
+          }
+          // Conspiration (702.78a) : deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
+          const conspire: string[] = [];
+          if (kicked === "conspire") {
+            while (conspire.length < 2) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature de sa couleur à engager pour la conspiration (${conspire.length + 1}/2)`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!conspire.includes(chosen[0]!.id)) conspire.push(chosen[0]!.id);
+            }
+          }
+          if (tapFilter) {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { ...tapFilter, controller: "you" }, "engager");
+            if (!chosen) return;
+            tapCost = chosen;
+          }
+          // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
+          const extraCosts: { cards?: string[]; mana?: boolean }[] = [];
+          for (const cost of effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []) {
+            const label = extraCostLabel(cost);
+            if (cost.orMana) {
+              const pick = await ui.chooseModes(`${f.name} : coût supplémentaire`, [label, `Payer ${cost.orMana} à la place`], 1, 1);
+              if (!pick) return;
+              if (pick[0] === 1) {
+                extraCosts.push({ mana: true });
+                continue;
+              }
+            }
+            const spec = extraCostSpec(cost);
+            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" ? 1 : 0;
+            const cards: string[] = [];
+            while (spec && cards.length < times) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ ...spec, label: `${spec.label} (${cards.length + 1}/${times})` }]);
+              if (!chosen) return;
+              if (chosen[0]!.id !== id && !cards.includes(chosen[0]!.id)) cards.push(chosen[0]!.id);
+            }
+            extraCosts.push({ cards });
+          }
+          // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
+          const escalateTap: string[] = [];
+          if (parsed?.escalate?.tap && modes && modes.length > 1) {
+            const need = modes.length - 1;
+            while (escalateTap.length < need) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `${permanentLabel(parsed.escalate.tap)} dégagé(e) à engager (${escalateTap.length + 1}/${need})`, permanent: { ...parsed.escalate.tap, state: "untapped" }, choice: true }]);
+              if (!chosen) return;
+              if (!escalateTap.includes(chosen[0]!.id)) escalateTap.push(chosen[0]!.id);
+            }
+          }
+          let targets: Target[] | undefined;
+          if (effects && effects.targets.length > 0) {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+            if (!chosen) return;
+            targets = chosen;
+          }
+          // Évocation « Exile a green card from your hand » : la carte à exiler.
+          let evokeExile: string | undefined;
+          if (exileColor) {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "carte de ta main à exiler (de la bonne couleur)", hand: true, choice: true }]);
+            if (!chosen) return;
+            evokeExile = chosen[0]!.id;
+          }
+          // Invigorate : l'adversaire qui gagne les PV du coût alternatif.
+          let lifeOpponent: string | undefined;
+          if (alternative && effects?.alternativeOpponentLife) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `adversaire qui gagne ${effects.alternativeOpponentLife} PV`, player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              lifeOpponent = chosen[0]!.id;
+            }
+          }
+          const chosenType = await askType();
+          if (chosenType === null) return;
+          // Bataille : son contrôleur choisit l'adversaire qui la protège.
+          let protector: string | undefined;
+          if (/\bBattle\b/.test(f.typeLine)) {
+            const foes = Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded);
+            if (foes.length === 1) protector = foes[0]!.id;
+            else if (foes.length > 1) {
+              const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "adversaire qui protège la bataille", player: true, opponent: true, choice: true }]);
+              if (!chosen) return;
+              protector = chosen[0]!.id;
+            }
+          }
+          // Saga avec lecture anticipée : le chapitre de départ.
+          let chapter: number | undefined;
+          const chapters = sagaChapters(data, f.face ?? 0);
+          if (chapters > 0 && (grantState ? hasReadAhead(grantState, view.viewerId, faceData?.oracleText ?? data.oracleText) : /\bRead ahead\b/i.test(faceData?.oracleText ?? data.oracleText))) {
+            const value = await ui.ask(`Lecture anticipée : chapitre de départ (1 à ${chapters})`, "1", "number");
+            if (value === null) return;
+            chapter = Math.max(1, Math.min(chapters, Math.floor(Number(value) || 1)));
+          }
+          // Improvise : les artefacts engagés pour payer le coût générique.
+          const improvise: string[] = [];
+          if (/^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
+            if (mine > 0) {
+              const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (improvise.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `artefact à engager (${improvise.length + 1}/${n})`, permanent: { types: ["artifact"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+                if (!chosen) return;
+                if (!improvise.includes(chosen[0]!.id)) improvise.push(chosen[0]!.id);
+              }
+            }
+          }
+          // Fouille (delve) : les cartes de son cimetière exilées pour payer {1} chacune.
+          const delve: string[] = [];
+          if (/^Delve\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id).length;
+            if (mine > 0) {
+              const value = await ui.ask(`Fouille : combien de cartes de ton cimetière exiler (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (delve.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `carte de ton cimetière à exiler (${delve.length + 1}/${n})`, graveyard: { types: [], whose: "you" }, choice: true }]);
+                if (!chosen) return;
+                if (chosen[0]!.id !== id && !delve.includes(chosen[0]!.id)) delve.push(chosen[0]!.id);
+              }
+            }
+          }
+          // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
+          const convoke: string[] = [];
+          if ((/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
+            const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bCreature\b/.test(cardData(view, c)?.typeLine ?? "")).length ?? 0;
+            if (mine > 0) {
+              const value = await ui.ask(`Convoke : combien de créatures engager (0 à ${mine}) ?`, "0", "number");
+              if (value === null) return;
+              const n = Math.max(0, Math.min(mine, Math.floor(Number(value) || 0)));
+              while (convoke.length < n) {
+                const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: `créature à engager (${convoke.length + 1}/${n})`, permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }]);
+                if (!chosen) return;
+                if (!convoke.includes(chosen[0]!.id)) convoke.push(chosen[0]!.id);
+              }
+            }
+          }
+          // Une aura : ce qu'elle va enchanter.
+          const aura = !effects ? auraTarget(f.typeLine, faceData?.oracleText ?? data.oracleText) : null;
+          if (aura?.permanent || aura?.player || aura?.graveyard) {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [aura]);
+            if (!chosen) return;
+            targets = chosen;
+          }
+          // Aide (assist) : la part payée par le joueur qui l'a proposée.
+          let assist: { playerId: string; amount: number } | undefined;
+          const offer = view.players[view.viewerId]?.assistOffer;
+          if (offer && offer.turn === view.turn.number && /^Assist\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+            const value = await ui.ask(`Aide de ${view.players[offer.from]?.name} : combien de mana générique lui faire payer (0 à ${offer.amount}) ?`, String(offer.amount), "number");
+            if (value === null) return;
+            const n = Math.max(0, Math.min(offer.amount, Math.floor(Number(value) || 0)));
+            if (n > 0) assist = { playerId: offer.from, amount: n };
+          }
+          // Émergence : la créature à sacrifier (le coût baisse de sa valeur de mana).
+          if (castAlt === "emerge") {
+            const chosen = await chooseSacrifice(cardName(view, card), id, { types: ["creature"], notTypes: [], controller: "you" });
+            if (!chosen) return;
+            sacrifice = chosen;
+          }
+          // Grâce : la créature à enchanter.
+          if (castAlt === "bestow") {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [{ label: "créature à enchanter", permanent: { types: ["creature"], notTypes: [] } }]);
+            if (!chosen) return;
+            targets = chosen;
+          }
+          // Mutation : la créature non-Humain (qu'on possède) sur laquelle muter.
+          if (castAlt === "mutate") {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, [mutateTarget()]);
+            if (!chosen) return;
+            targets = chosen;
+          }
+          const castAction: GameAction = {
+            type: "castSpell",
+            cardId: id,
+            ...face,
+            ...(x !== undefined ? { x } : {}),
+            ...(targets ? { targets } : {}),
+            ...(sacrifice ? { sacrifice } : {}),
+            ...(tapCost ? { tapCost } : {}),
+            ...(extraCosts.length > 0 ? { extraCosts } : {}),
+            ...(escalateTap.length > 0 ? { escalateTap } : {}),
+            ...(alternative ? { alternative } : {}),
+            ...(castAlt ? { castAlt } : {}),
+            ...(assist ? { assist } : {}),
+            ...(splice.length > 0 ? { splice } : {}),
+            ...(chapter !== undefined ? { chapter } : {}),
+            ...(evoke ? { evoke } : {}),
+            ...(kicked && kicked !== "casualty" && kicked !== "conspire" && !Array.isArray(kicked) ? { kicked: true } : {}),
+            ...(replicateTap.length > 0 ? { replicateTap } : {}),
+            ...(squadCards.length > 0 ? { squadCards } : {}),
+            ...(conspire.length > 0 ? { conspire } : {}),
+            ...(Array.isArray(kicked) ? { kickers: kicked } : {}),
+            ...(casualty ? { casualty } : {}),
+            ...(kickCount ? { kickCount } : {}),
+            ...(gift ? { gift } : {}),
+            ...(evokeExile ? { evokeExile } : {}),
+            ...(lifeOpponent ? { lifeOpponent } : {}),
+            ...(topPayLife ? { topPayLife } : {}),
+            ...(grantedAlt ? { grantedAlt } : {}),
+            ...(chosenType ? { chosenType } : {}),
+            ...(protector ? { protector } : {}),
+            ...(modes ? { modes } : {}),
+            ...(improvise.length > 0 ? { improvise } : {}),
+            ...(delve.length > 0 ? { delve } : {}),
+            ...(convoke.length > 0 ? { convoke } : {}),
+          };
+          const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);
+          if (payWith === null) return;
+          void act(payWith ? { ...castAction, payWith } : castAction);
+      };
+      if (f.fuse) return [{ label: `Lancer ${f.name} fusionnée ${f.manaCost}`, onClick: cast(false) }];
+      const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
+      // Coût alternatif (Baleful Mastery) : une seconde entrée.
+      const faceText = (faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "";
+      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.name) : undefined;
+      const alt = altEffects?.alternativeCost;
+      if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
+      // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
+      else if (alt && altEffects?.overload) items.push({ label: `Lancer ${f.name} avec surcharge ${alt}`, onClick: cast(true) });
+      // Éveil (Planar Outburst) : le terrain ciblé devient une créature 0/0 avec N marqueurs +1/+1.
+      else if (alt && altEffects?.awaken) items.push({ label: `Lancer ${f.name} avec éveil ${altEffects.awaken} ${alt}`, onClick: cast(true) });
+      // Snuff Out : 4 PV à la place du coût de mana, si l'on contrôle un Marais.
+      else if (alt && altEffects?.alternativeLife) items.push({ label: `Lancer ${f.name} en payant ${altEffects.alternativeLife} PV (coût alternatif)`, onClick: cast(true) });
+      // Invigorate : un adversaire gagne des PV à la place du coût de mana.
+      else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
+      // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
+      else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
+      else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
+      // Omniscience, One with the Multiverse, Demon of Fate's Design : coût alternatif donné par un permanent.
+      if (!topPayLife) {
+        const state = stateFromView(view);
+        const instance = state.cards[id];
+        for (const grant of instance ? grantedAltCosts(state, view.viewerId, instance, f.typeLine) : []) {
+          const by = cardName(view, grant.source as unknown as CardView);
+          if (grant.cost === "free") items.push({ label: `Lancer ${f.name} sans payer son coût de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "free") });
+          else items.push({ label: `Lancer ${f.name} en payant des PV égaux à sa valeur de mana (${by})`, onClick: cast(false, undefined, undefined, undefined, undefined, undefined, "life") });
+        }
+      }
+      // Kicker : le coût supplémentaire facultatif, payé en lançant le sort.
+      // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort.
+      const kicker = kickerInfo(data, f.face ?? 0) ?? (spellGrants.includes("Replicate") && f.manaCost ? { mana: f.manaCost, multi: true, replicate: true } : null);
+      if (casualtyN !== null) items.push({ label: `Lancer ${f.name} avec victime ${casualtyN} (sacrifier une créature pour le copier)`, onClick: cast(false, undefined, undefined, "casualty") });
+      // Conspiration (702.78a) : imprimée ou donnée (Rassilon, the War President).
+      if ((/^Conspire\b/m.test(data.faces?.[f.face ?? 0]?.oracleText ?? data.oracleText) || spellGrants.includes("Conspire"))) {
+        items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
+      }
+      if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.squad) items.push({ label: `Lancer ${f.name} avec escouade ${[kicker.mana, kicker.discard ? `défausser ${kicker.discard} carte(s)` : "", kicker.exileGraveyard ? `exiler ${kicker.exileGraveyard} cartes de ton cimetière` : ""].filter(Boolean).join(", ")} (un jeton copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
+      // Plusieurs kickers (702.33b) : l'un, l'autre ou les deux.
+      else if (kicker?.options) {
+        kicker.options.forEach((cost, i) => items.push({ label: `Lancer ${f.name} avec kicker ${cost}`, onClick: cast(false, undefined, undefined, [i]) }));
+        items.push({ label: `Lancer ${f.name} avec les deux kickers (${kicker.options.join(" et ")})`, onClick: cast(false, undefined, undefined, kicker.options.map((_, i) => i)) });
+      } else if (kicker?.mana) items.push({ label: `Lancer ${f.name} avec kicker ${kicker.mana}`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.sacrifice) items.push({ label: `Lancer ${f.name} avec kicker (sacrifier un(e) ${kicker.sacrifice})`, onClick: cast(false, undefined, undefined, true) });
+      else if (kicker?.tap) items.push({ label: `Lancer ${f.name} avec kicker (engager un(e) ${kicker.tap} dégagé(e))`, onClick: cast(false, undefined, undefined, true) });
+      // Cadeau (702.174) : promis à un adversaire en lançant le sort.
+      const giftLine = /^Gift (an? [^(\n]+?)\s*(?:\(|$)/m.exec(faceText);
+      if (giftLine) items.push({ label: `Lancer ${f.name} en promettant un cadeau (${giftLabel(giftLine[1]!)})`, onClick: cast(false, undefined, undefined, undefined, undefined, true) });
+      // Précipitation, blitz, spectacle, déferlement : coûts alternatifs de mot-clé.
+      const words = { dash: "précipitation (dash)", blitz: "blitz", spectacle: "spectacle", surge: "déferlement (surge)", mutate: "mutation", prototype: "prototype", emerge: "émergence (emerge)", prowl: "rôder (prowl)", bestow: "grâce (bestow)", warp: "distorsion (warp)", impending: "imminence (impending)" } as const;
+      for (const kind of ["dash", "blitz", "spectacle", "surge", "mutate", "prototype", "emerge", "prowl", "bestow", "warp", "impending"] as const) {
+        const cost = keywordAltCost(data, f.face ?? 0, kind);
+        if (cost) items.push({ label: `Lancer ${f.name} avec ${words[kind]} ${cost}`, onClick: cast(false, undefined, undefined, undefined, kind) });
+      }
+      // Morph, mégamorphe : lancée face cachée pour {3}.
+      if (card.zone === "hand" && morphInfo(data, f.face ?? 0)) {
+        items.push({ label: `Lancer ${f.name} face cachée pour {3} (${morphInfo(data, f.face ?? 0)!.disguise ? "déguisement" : morphInfo(data, f.face ?? 0)!.mega ? "mégamorphe" : "morph"})`, onClick: () => void act({ type: "castMorph", cardId: id }) });
+      }
+      // Évocation : la sienne, et celle que donne Ashling (sacrifiée en arrivant).
+      if (card.zone === "hand") {
+        const evoke = evokeOptions(stateFromView(view), view.viewerId, data, f.face ?? 0, true);
+        const label = (c: { mana: string; exileColor?: string }) => (c.exileColor ? "en exilant une carte de ta main" : `pour ${c.mana}`);
+        if (evoke.printed) items.push({ label: `Évoquer ${f.name} ${label(evoke.printed)}`, onClick: cast(false, true, evoke.printed.exileColor) });
+        if (evoke.granted && evoke.granted.mana !== evoke.printed?.mana) {
+          items.push({ label: `Évoquer ${f.name} pour ${evoke.granted.mana} (donné par un autre permanent)`, onClick: cast(false, "granted") });
+        }
+      }
+      return items;
+    });
+}

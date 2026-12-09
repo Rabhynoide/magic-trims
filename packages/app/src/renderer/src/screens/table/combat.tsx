@@ -1,0 +1,332 @@
+import { useEffect, useState } from "react";
+import { mayExert, hasEnlist, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { Card } from "../../components/Card";
+import { cardName } from "../../cards";
+import { session } from "../../session";
+import { ui } from "../../ui-store";
+import { act, opponents, attackableCards, pendingBlockers, sameSide, findCard } from "./utils";
+
+export interface CombatUi {
+  mode: "attack" | "block" | null;
+  target: string | null;
+  setTarget: (key: string) => void;
+  attackPlan: Record<string, string>;
+  blockPlan: Record<string, string>;
+  blocker: string | null;
+  clear: () => void;
+  unblock: (blockerId: string) => void;
+  /** Props à ajouter à une carte du champ de bataille : étiquette de combat et sélection. */
+  cardProps: (card: CardView) => Partial<Parameters<typeof Card>[0]>;
+}
+
+/** Préparation des attaques et des blocages avant de les déclarer. */
+export function useCombatUi(view: GameView, isActive: boolean): CombatUi {
+  const me = view.viewerId;
+  const combat = view.combat;
+  const mode: CombatUi["mode"] =
+    combat && view.turn.step === "declareAttackers" && !combat.attackersDeclared && isActive
+      ? "attack"
+      : pendingBlockers(view).includes(me)
+        ? "block"
+        : null;
+  const [target, setTarget] = useState<string | null>(null);
+  const [attackPlan, setAttackPlan] = useState<Record<string, string>>({});
+  const [blockPlan, setBlockPlan] = useState<Record<string, string>>({});
+  const [blocker, setBlocker] = useState<string | null>(null);
+  const clear = () => {
+    setAttackPlan({});
+    setBlockPlan({});
+    setBlocker(null);
+  };
+  useEffect(clear, [view.turn.number, view.turn.step]);
+  const foes = opponents(view);
+  const walkers = mode === "attack" ? attackableCards(view) : [];
+  const currentTarget = target && (foes.includes(target) || walkers.some((w) => w.key === target)) ? target : (foes[0] ?? null);
+  const planLabel = (key: string) => (key.startsWith("perm:") ? name(key.slice(5)) : view.players[key]!.name);
+  const name = (id: string) => {
+    const card = findCard(view, id);
+    return card ? cardName(view, card) : "?";
+  };
+
+  const cardProps = (card: CardView): Partial<Parameters<typeof Card>[0]> => {
+    const id = card.instanceId;
+    if (!id || card.zone !== "battlefield") return {};
+    const props: Partial<Parameters<typeof Card>[0]> = {};
+    // Étiquettes : ce qui est déclaré, sinon ce qui est prévu.
+    if (combat?.attackers[id]) {
+      const permanent = combat.attackTargets?.[id];
+      props.combat = { kind: "attacking", label: `attaque ${permanent ? name(permanent) : view.players[combat.attackers[id]]!.name}` };
+    }
+    else if (combat?.blockers[id]) props.combat = { kind: "blocking", label: `bloque ${name(combat.blockers[id])}` };
+    else if (attackPlan[id]) props.combat = { kind: "attacking", label: `→ ${planLabel(attackPlan[id]!)}` };
+    else if (blockPlan[id]) props.combat = { kind: "blocking", label: `bloquera ${name(blockPlan[id])}` };
+
+    const mine = card.controllerId === me || (mode === "attack" && sameSide(view, card.controllerId, me));
+    // Le moteur dit quelles créatures peuvent attaquer (mal d'invocation, défenseur, effets) : les autres ne sont pas sélectionnables.
+    if (mode === "attack" && mine && !card.tapped && !card.hidden && card.canAttack === false) {
+      props.onSelect = () =>
+        session.toast(
+          card.summoningSick ? `${cardName(view, card)} vient d'arriver : mal d'invocation, elle ne peut pas attaquer ce tour.` : `${cardName(view, card)} ne peut pas attaquer.`,
+          "info",
+        );
+    } else if (mode === "attack" && mine && !card.tapped) {
+      props.selected = Boolean(attackPlan[id]);
+      props.onSelect = () =>
+        setAttackPlan((plan) => {
+          const next = { ...plan };
+          // Un clic sur une créature déjà prévue contre la cible courante l'annule ;
+          // sinon elle part (ou repart) vers la cible courante.
+          if (next[id] && next[id] === currentTarget) delete next[id];
+          else if (currentTarget) next[id] = currentTarget;
+          else delete next[id];
+          return next;
+        });
+    }
+    if (mode === "block") {
+      if (card.controllerId === me && !card.tapped) {
+        props.selected = blocker === id;
+        props.onSelect = () => {
+          if (blockPlan[id]) {
+            setBlockPlan((plan) => {
+              const next = { ...plan };
+              delete next[id];
+              return next;
+            });
+          } else setBlocker((b) => (b === id ? null : id));
+        };
+      } else if (combat?.attackers[id] && sameSide(view, combat.attackers[id], me)) {
+        // Seuls les attaquants qui visent mon camp peuvent être bloqués par moi.
+        props.onSelect = () => {
+          if (!blocker) return session.toast("Choisis d'abord une de tes créatures, puis l'attaquant à bloquer.", "info");
+          setBlockPlan((plan) => ({ ...plan, [blocker]: id }));
+          setBlocker(null);
+        };
+      }
+    }
+    return props;
+  };
+
+  return {
+    mode,
+    target: currentTarget,
+    setTarget,
+    attackPlan,
+    blockPlan,
+    blocker,
+    clear,
+    unblock: (blockerId) =>
+      setBlockPlan((plan) => {
+        const next = { ...plan };
+        delete next[blockerId];
+        return next;
+      }),
+    cardProps,
+  };
+}
+
+export function CombatPanel(props: { view: GameView; isActive: boolean; combat: CombatUi }) {
+  const { view, combat: ui } = props;
+  const combat = view.combat;
+  // Épuiser (701.43) : les attaquants prévus que le joueur choisit d'épuiser (« You may exert this creature as it attacks »).
+  const [exerted, setExerted] = useState<Record<string, boolean>>({});
+  // Enrôlement (702.154) : pour un attaquant avec « Enlist », la créature dégagée qui n'attaque pas à engager.
+  const [enlisted, setEnlisted] = useState<Record<string, string>>({});
+  const name = (id: string) => {
+    const card = findCard(view, id);
+    return card ? cardName(view, card) : "?";
+  };
+  if (ui.mode === "attack") {
+    const planned = Object.entries(ui.attackPlan);
+    return (
+      <div className="combat-panel">
+        <span className="combat-title">Attaque</span>
+        <span className="attack-targets" role="radiogroup" aria-label="Cible de l'attaque">
+          {opponents(view).map((id) => {
+            const count = planned.filter(([, d]) => d === id).length;
+            return (
+              <button
+                key={id}
+                role="radio"
+                aria-checked={ui.target === id}
+                className={`attack-target${ui.target === id ? " active" : ""}`}
+                onClick={() => ui.setTarget(id)}
+              >
+                {view.players[id]!.name}
+                {count > 0 && <span className="attack-target-count">{count}</span>}
+              </button>
+            );
+          })}
+          {attackableCards(view).map((w) => {
+            const count = planned.filter(([, d]) => d === w.key).length;
+            return (
+              <button
+                key={w.key}
+                role="radio"
+                aria-checked={ui.target === w.key}
+                className={`attack-target${ui.target === w.key ? " active" : ""}`}
+                title={`Attaquer ${w.name} (${view.players[w.defender]!.name})`}
+                onClick={() => ui.setTarget(w.key)}
+              >
+                {w.name}
+                {count > 0 && <span className="attack-target-count">{count}</span>}
+              </button>
+            );
+          })}
+        </span>
+        <span className="hint">
+          {opponents(view).length > 1 || attackableCards(view).length > 0
+            ? `Clique sur tes créatures pour qu'elles attaquent ${ui.target ? (ui.target.startsWith("perm:") ? attackableCards(view).find((w) => w.key === ui.target)?.name : view.players[ui.target]!.name) : "la cible choisie"}. Change de cible (joueur, planeswalker, bataille) pour envoyer les suivantes ailleurs.`
+            : "Clique sur tes créatures pour les faire attaquer."}
+        </span>
+        {planned
+          .filter(([cardId]) => {
+            const card = findCard(view, cardId);
+            return !!card && !card.hidden && !card.faceDown && mayExert(view.cardData[card.cardId], card.faceIndex);
+          })
+          .map(([cardId]) => (
+            <label key={`exert-${cardId}`} className="attack-exert">
+              <input type="checkbox" checked={!!exerted[cardId]} onChange={(e) => setExerted((x) => ({ ...x, [cardId]: e.target.checked }))} />
+              Épuiser {name(cardId)}
+            </label>
+          ))}
+        {planned
+          .filter(([cardId]) => {
+            const card = findCard(view, cardId);
+            return !!card && !card.hidden && !card.faceDown && hasEnlist(view.cardData[card.cardId], card.faceIndex);
+          })
+          .map(([cardId]) => {
+            const candidates = view.players[view.viewerId]!.zones.battlefield.filter((c): c is VisibleCardView => {
+              if (c.hidden || c.faceDown || c.tapped || c.instanceId === cardId || planned.some(([p]) => p === c.instanceId)) return false;
+              const d = view.cardData[c.cardId];
+              return /\bCreature\b/.test(d?.faces?.[c.faceIndex]?.typeLine ?? d?.typeLine ?? "");
+            });
+            return (
+              <label key={`enlist-${cardId}`} className="attack-exert">
+                Enrôler pour {name(cardId)} :{" "}
+                <select value={enlisted[cardId] ?? ""} onChange={(e) => setEnlisted((x) => ({ ...x, [cardId]: e.target.value }))}>
+                  <option value="">personne</option>
+                  {candidates.map((c) => (
+                    <option key={c.instanceId} value={c.instanceId}>
+                      {cardName(view, c)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        <button
+          className="primary"
+          disabled={planned.length === 0}
+          onClick={() =>
+            void act({
+              type: "declareAttackers",
+              attackers: planned.map(([cardId, key]) => {
+                const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
+                if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };
+                const w = attackableCards(view).find((x) => x.key === key)!;
+                return { cardId, defender: w.defender, permanent: w.permanent, ...exert };
+              }),
+            })
+          }
+        >
+          Attaquer ({planned.length})
+        </button>
+        <button onClick={() => void act({ type: "declareAttackers", attackers: [] })}>Pas d'attaque</button>
+      </div>
+    );
+  }
+  if (ui.mode === "block") {
+    const planned = Object.entries(ui.blockPlan);
+    return (
+      <div className="combat-panel">
+        <span className="combat-title">Blocage</span>
+        <span className="hint">
+          {ui.blocker
+            ? `Clique sur l'attaquant que ${name(ui.blocker)} doit bloquer.`
+            : "Clique sur une de tes créatures, puis sur l'attaquant à bloquer."}
+        </span>
+        <span className="assignments">
+          {planned.map(([b, a]) => (
+            <span key={b} className="assignment">
+              {name(b)} bloque {name(a)}{" "}
+              <button className="link small" onClick={() => ui.unblock(b)} aria-label="Retirer">
+                ×
+              </button>
+            </span>
+          ))}
+        </span>
+        <button
+          className="primary"
+          disabled={planned.length === 0}
+          onClick={() =>
+            void act({ type: "declareBlockers", blocks: planned.map(([cardId, attackerId]) => ({ cardId, attackerId })) })
+          }
+        >
+          Bloquer ({planned.length})
+        </button>
+        <button onClick={() => void act({ type: "declareBlockers", blocks: [] })}>Pas de blocage</button>
+      </div>
+    );
+  }
+  const waiting = pendingBlockers(view);
+  if (combat && waiting.length > 0) {
+    return (
+      <div className="combat-panel">
+        <span className="combat-title">Combat</span>
+        <span className="hint">En attente des bloqueurs de {waiting.map((id) => view.players[id]!.name).join(", ")}.</span>
+      </div>
+    );
+  }
+  return null;
+}
+
+/**
+ * Répartition des blessures d'un attaquant bloqué par plusieurs créatures (ou piétinant), règle 510.1c :
+ * à l'étape des blessures, le moteur propose une répartition, son contrôleur la modifie puis la valide.
+ */
+export function DamageSplitPanel(props: { view: GameView }) {
+  const { view } = props;
+  const split = view.combat?.damageSplit;
+  const pending = view.combat?.damagePending ?? [];
+  const mine = split && view.turn.step === "combatDamage" && sameSide(view, view.turn.activePlayerId, view.viewerId)
+    ? pending.filter((id) => split[id]).map((id) => [id, split[id]!] as const)
+    : [];
+  const [edits, setEdits] = useState<Record<string, { blockers: Record<string, number>; defender: number }>>({});
+  const key = JSON.stringify(split ?? {});
+  useEffect(() => setEdits({}), [key]);
+  if (mine.length === 0) return null;
+  const name = (id: string) => {
+    const card = findCard(view, id);
+    return card ? cardName(view, card) : "?";
+  };
+  return (
+    <div className="combat-panel damage-split">
+      <span className="combat-title">Répartition des blessures</span>
+      {mine.map(([attackerId, proposed]) => {
+        const cur = edits[attackerId] ?? proposed;
+        const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
+        const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
+        const trample = cur.defender > 0 || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample"));
+        const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
+        return (
+          <span key={attackerId} className="assignment">
+            {name(attackerId)} :{" "}
+            {Object.entries(cur.blockers).map(([b, n]) => (
+              <label key={b}>
+                {name(b)}{" "}
+                <input type="number" min={0} value={n} style={{ width: 48 }} onChange={(e) => set({ ...cur, blockers: { ...cur.blockers, [b]: Math.max(0, Math.floor(Number(e.target.value) || 0)) } })} />{" "}
+              </label>
+            ))}
+            {trample && (
+              <label>
+                cible attaquée{" "}
+                <input type="number" min={0} value={cur.defender} style={{ width: 48 }} onChange={(e) => set({ ...cur, defender: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />{" "}
+              </label>
+            )}
+            <button onClick={() => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender })}>Valider ({total})</button>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
