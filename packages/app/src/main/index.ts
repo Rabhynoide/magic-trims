@@ -201,14 +201,25 @@ async function localizeCards(cards: CardToLocalize[], lang: string): Promise<Rec
       if (cached !== undefined) result[card.id] = cached;
       else missing.push(card);
     }
-    if (missing.length > 0) {
-      const found = await scryfall.localize(missing, lang);
-      for (const card of missing) {
-        const value = found.get(card.id) ?? null;
-        result[card.id] = value;
-        await localizedCache.set(`${lang}:${card.id}`, value);
+    // Par petits lots : un échec (Scryfall limité ou injoignable) ne fait pas perdre les lots déjà traduits.
+    // Les cartes d'un lot en échec sont absentes du résultat (et non « null » = pas de traduction) :
+    // l'interface les redemandera au lieu de les laisser en anglais.
+    let failure: unknown;
+    for (let i = 0; i < missing.length; i += 15) {
+      const batch = missing.slice(i, i + 15);
+      try {
+        const found = await scryfall.localize(batch, lang);
+        for (const card of batch) {
+          const value = found.get(card.id) ?? null;
+          result[card.id] = value;
+          await localizedCache.set(`${lang}:${card.id}`, value);
+        }
+      } catch (err) {
+        failure = err;
+        break;
       }
     }
+    if (failure !== undefined && Object.keys(result).length === 0) throw failure;
     return result;
   }
 }
