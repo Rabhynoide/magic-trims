@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  deckBracket,
   deckFullySupported,
   cardSupport,
   applyAction,
@@ -702,6 +703,7 @@ export class GameHost {
                 cardCount: p.deck.commanders.length + p.deck.cards.reduce((n, c) => n + c.quantity, 0),
                 issues,
                 legal: isDeckLegal(issues),
+                bracket: deckBracket(p.deck).bracket,
               }
             : null,
           ready: p.isHost || p.isBot === true || p.ready === true,

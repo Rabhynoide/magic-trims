@@ -1848,6 +1848,26 @@ textarea:focus {
   background: #4a2626;
   color: #f0a8a8;
 }
+.support-mark.bracket {
+  min-width: 0;
+  white-space: nowrap;
+}
+.support-mark.bracket small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.support-mark.b2 {
+  background: #234a31;
+  color: #a6e0b8;
+}
+.support-mark.b3 {
+  background: #4a4023;
+  color: #e8d49a;
+}
+.support-mark.b4 {
+  background: #4a2626;
+  color: #f0a8a8;
+}
 .support-mark.none {
   color: var(--text-dim);
 }

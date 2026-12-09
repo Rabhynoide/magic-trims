@@ -1,4 +1,6 @@
 import {
+  entriesBracket,
+  type DeckBracket,
   cardsSupport,
   formatForMode,
   parseDeckList,
@@ -53,6 +55,10 @@ const supports = new Map<string, DeckSupport>();
  * (`cardSupport`) que pour « Mes decks », sur le texte Oracle embarqué. Une
  * carte absente du fichier Oracle compte comme « à la main ».
  */
+export function preconBracket(p: Precon, oracle: PreconOracle): DeckBracket {
+  return entriesBracket(preconEntries(p, oracle).map((e) => e.card));
+}
+
 export function preconSupport(p: Precon, oracle: PreconOracle): DeckSupport {
   let s = supports.get(p.id);
   if (s) return s;

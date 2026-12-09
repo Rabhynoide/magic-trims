@@ -243,6 +243,14 @@ export function Lobby() {
                     >
                       {p.deck.legal ? "légal" : `non légal (${p.deck.issues.length})`}
                     </span>
+                    {p.deck.bracket !== undefined && (
+                      <span
+                        className={`badge bracket-badge b${p.deck.bracket}`}
+                        title="Tranche officielle de Commander estimée (Game Changers, destruction de terrains, tours supplémentaires). Les combos ne sont pas détectés : la tranche réelle peut être plus haute."
+                      >
+                        Tranche {p.deck.bracket}
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <div className="player-deck hint">Choisit son deck…</div>

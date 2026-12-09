@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { deckSupportPercent, GAME_MODES, type CardData, type DeckSupport, type GameModeType } from "@magic-trims/core";
+import { deckSupportPercent, GAME_MODES, type CardData, type DeckBracket, type DeckSupport, type GameModeType } from "@magic-trims/core";
 import { commanderCards } from "../commander-cards";
 import {
   addPrecon,
@@ -8,6 +8,7 @@ import {
   preconCommanders,
   preconEntries,
   preconIssues,
+  preconBracket,
   preconSupport,
   savedPrecon,
   type Precon,
@@ -16,7 +17,7 @@ import { session } from "../session";
 import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
 import { copyEnginePrompt, openEnginePromptIssue } from "../engine-prompt";
-import { AutoHeader, LegalityMark, MODES, MODE_SHORT, IssueButton, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
+import { AutoHeader, BracketHeader, BracketMark, LegalityMark, MODES, MODE_SHORT, IssueButton, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
 import { ManaText } from "./ManaText";
 import { DeckCardsModal, type DeckCardEntry } from "./DeckCardsModal";
 
@@ -39,6 +40,7 @@ export function PreconTable(props: {
   const [precons, setPrecons] = useState<Precon[] | null>(null);
   /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 1 s en tout). */
   const [supports, setSupports] = useState<ReadonlyMap<string, DeckSupport>>(new Map());
+  const [brackets, setBrackets] = useState<ReadonlyMap<string, DeckBracket>>(new Map());
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [, refresh] = useState(0);
@@ -59,12 +61,15 @@ export function PreconTable(props: {
         const step = () => {
           if (!alive) return;
           const done = new Map<string, DeckSupport>();
+          const doneB = new Map<string, DeckBracket>();
           const until = performance.now() + 12;
           while (next < file.decks.length && performance.now() < until) {
             const p = file.decks[next++]!;
             done.set(p.id, preconSupport(p, oracle));
+            doneB.set(p.id, preconBracket(p, oracle));
           }
           setSupports((prev) => new Map([...prev, ...done]));
+          setBrackets((prev) => new Map([...prev, ...doneB]));
           if (next < file.decks.length) setTimeout(step, 0);
         };
         step();
@@ -161,6 +166,7 @@ export function PreconTable(props: {
                 <th>Nom</th>
                 <th className="deck-colors-col">Couleurs</th>
                 <AutoHeader sort={props.autoSort} onSort={props.onAutoSort} />
+                <BracketHeader />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
@@ -213,6 +219,9 @@ export function PreconTable(props: {
                           …
                         </span>
                       )}
+                    </td>
+                    <td className="deck-auto-col">
+                      <BracketMark bracket={brackets.get(p.id)} deckName={p.name} />
                     </td>
                     <td className="deck-prompt-col">
                       {!fullyAuto(p) && (

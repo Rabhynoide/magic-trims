@@ -59,6 +59,8 @@ export interface LobbyPlayer {
     /** Problèmes de construction pour le mode choisi. */
     issues: DeckIssue[];
     legal: boolean;
+    /** Tranche officielle de Commander estimée (2 à 4), absente d'un hôte plus ancien. */
+    bracket?: number;
   } | null;
   /** Le joueur a indiqué qu'il est prêt (deck choisi). Toujours vrai pour l'hôte et les bots. */
   ready?: boolean;
