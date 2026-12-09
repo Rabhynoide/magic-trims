@@ -471,7 +471,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const hand = p.zones.hand;
         const top = effect.fromHand
           ? hand.length > 1
-            ? hand[Number(askReplacementChoice(p.id, `${effect.cloak ? "Masquer" : "Manifester"} : choisis une carte de ta main`, hand.map((id, i) => ({ id: String(i), label: cardName(g, g.cards[id]!) })), "0", true))]
+            ? hand[Number(askReplacementChoice(p.id, `${effect.cloak ? "Masquer" : "Manifester"} : choisis une carte de ta main`, hand.map((id, i) => ({ id: String(i), cardId: id, label: cardName(g, g.cards[id]!) })), "0", true))]
             : hand[0]
           : p.zones.library[0];
         if (!top) continue;

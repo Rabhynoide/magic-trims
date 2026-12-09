@@ -15,6 +15,7 @@
  * rejouée avec la réponse (le moteur est déterministe : même état, mêmes choix, même résultat). Hors d'une action du moteur
  * (tests, simulation) ou sans joueur désigné, on prend l'ordre le plus favorable au joueur concerné d'après `score`.
  */
+import type { ReplacementOption } from "./types.js";
 
 /** Une question à poser au joueur concerné : quel effet appliquer en premier (616.1). */
 export class ReplacementChoiceNeeded extends Error {
@@ -22,7 +23,7 @@ export class ReplacementChoiceNeeded extends Error {
     public readonly playerId: string,
     /** Ce qui arrive (« Blessures infligées à Ours »). */
     public readonly what: string,
-    public readonly options: { id: string; label: string }[],
+    public readonly options: ReplacementOption[],
     /** L'option la plus favorable au joueur : choix des bots et du chrono. */
     public readonly recommended: string,
     /** `order` : quel effet passe en premier (616.1) ; `choice` : une décision pendant le remplacement (Mox Diamond : défausser un terrain ?). */
@@ -52,7 +53,7 @@ export function runWithReplacementAnswers<T>(answers: string[], fn: () => T): T 
  * la réponse déjà connue, sinon la question est posée (l'action est rejouée avec la réponse, comme pour l'ordre de 616.1).
  * Hors d'une action du moteur, on prend l'option recommandée.
  */
-export function askReplacementChoice(playerId: string, what: string, options: { id: string; label: string }[], recommended: string, secret = false): string {
+export function askReplacementChoice(playerId: string, what: string, options: ReplacementOption[], recommended: string, secret = false): string {
   if (!session) return recommended;
   const answer = session.answers[session.cursor++];
   const found = options.find((o) => o.id === answer);
