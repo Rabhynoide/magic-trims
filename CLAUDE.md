@@ -23,7 +23,7 @@ Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core`
 
 ## Le moteur : le texte Oracle est lu par motifs
 
-**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières (`packages/core/src/effects*.ts`, `triggers.ts`, `activated.ts`, `statics.ts`) et produit des structures typées, exécutées par `spell-exec/` via `reducer.ts`. Une carte est « gérée » (`cardSupport` : `full | partial | manual`) si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur. Carte détaillée des fichiers et des aides de test : `.claude/skills/moteur-motif/reference.md`. Tests : vitest dans `packages/core/test/` ; les tests de deck vérifient `cardSupport(...).level` : ne jamais faire régresser une carte « full ».
+**Aucune carte n'est codée à la main** : le moteur lit le texte Oracle avec des expressions régulières (`packages/core/src/effects*.ts`, `lecteurs/` = lecture des sorts phrase par phrase, un fichier par famille, `triggers.ts`, `activated.ts`, `statics.ts`) et produit des structures typées, exécutées par `spell-exec/` via `reducer.ts`. Une carte est « gérée » (`cardSupport` : `full | partial | manual`) si toutes ses lignes sont reconnues. Ne jamais tester le nom d'une carte dans le moteur. Carte détaillée des fichiers et des aides de test : `.claude/skills/moteur-motif/reference.md`. Tests : vitest dans `packages/core/test/` ; les tests de deck vérifient `cardSupport(...).level` : ne jamais faire régresser une carte « full ».
 
 ## Compétences Claude Code (`.claude/skills/`) : procédures chargées à la demande
 
@@ -94,7 +94,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 
 ## Optimiser les tokens (pour toute IA)
 
-- Ne jamais lire en entier `reducer.ts` (~11 500 lignes) ni `effects.ts` (~4 900 lignes), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Ne jamais lire en entier `reducer.ts` (~11 500 lignes) ni un lecteur entier sans besoin (`lecteurs/*.ts`, 100 à 400 lignes : la table des familles est dans `reference.md`), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
 - Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
 - Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
 - Avant de toucher une section du moteur, lire sa ligne dans le fichier de la section (`docs/regles.md` = index court, une section par fichier dans `docs/regles/`), et la mettre à jour dans la même PR.

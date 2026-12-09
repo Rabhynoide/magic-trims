@@ -1,0 +1,261 @@
+/**
+ * Restrictions de mana, suites sur la cible précédente, votes secrets, bonus X
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « Spend this mana only … », « untap it / those creatures », « it gets … », conseils et votes secrets, « gets +X/+X ».
+ * Effets produits : `namedRevealUntil`, `exileUntilKeepOrPair`, `mana`, `manaPer`, `manaRider`, `untapAll`, `untapTarget`, `untapSelf`, `pumpTarget`, `pumpBatch`, `counterBatch`, `vote`, `voteCreatureOutcome`, `voteDamage`, `draw`, `reflexive`.
+ */
+import { amount, COUNTER_KIND_WORDS, escapeRe, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import type { Amount, Effect } from "../effects-types.js";
+import { countOf, negate, quantityOf } from "../effects-variable.js";
+import { parseSpellEffects } from "../effects.js";
+import { CANT_ATTACK, CANT_BE_REGENERATED, CANT_BLOCK, keywordList } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Restrictions de mana, suites sur la cible précédente, votes secrets, bonus X : « Spend this mana only … », « untap it / those creatures », « it gets … », conseils et votes secrets, « gets +X/+X ». */
+export function lireManaSuites(c: Lecture): boolean {
+  const { result, target, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  {
+    const at = sentences.indexOf(sentence);
+    const next = (k: number) => (sentences[at + k] ?? "").replace(/\.$/, "");
+    // Demonic Consultation : « Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library
+    // until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. »
+    if (
+      /^choose a card name$/i.test(s) &&
+      (m = new RegExp(`^exile the top ${NUM} cards of your library$`, "i").exec(next(1))) &&
+      typeof amount(m[1]!) === "number" &&
+      /^reveal cards from the top of your library until you reveal a card with the chosen name$/i.test(next(2)) &&
+      /^put that card into your hand and exile all other cards revealed this way$/i.test(next(3))
+    ) {
+      result.effects.push({ type: "namedRevealUntil", exileFirst: amount(m[1]!) as number });
+      followUps.push(new RegExp(`^${escapeRe(next(1))}$`, "i"), /^reveal cards from the top of your library until you reveal a card with the chosen name$/i, /^put that card into your hand and exile all other cards revealed this way$/i);
+      return true;
+    }
+    // Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card
+    // exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »
+    if (
+      /^exile the top card of your library$/i.test(s) &&
+      /^you may put that card into your hand unless it has the same name as another card exiled this way$/i.test(next(1)) &&
+      /^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/i.test(next(2))
+    ) {
+      result.effects.push({ type: "exileUntilKeepOrPair" });
+      followUps.push(/^you may put that card into your hand unless it has the same name as another card exiled this way$/i, /^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/i);
+      return true;
+    }
+  }
+  // Castle Garenbrig : « Spend this mana only to cast creature spells or activate abilities of creatures. »
+  if ((m = /^spend this mana only to cast (creature|artifact|enchantment|instant|sorcery|planeswalker) spells or activate abilities of \1s$/i.exec(s)) && result.effects.at(-1)?.type === "mana") {
+    (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };
+    return true;
+  }
+  // Elementalist's Palette : « Spend this mana only on costs that contain {X}. » (sort ou capacité dont le coût contient {X}).
+  if (/^spend this mana only on costs that contain \{X\}$/i.test(s) && result.effects.at(-1)?.type === "manaPer") {
+    (result.effects.at(-1) as Extract<Effect, { type: "manaPer" }>).xOnly = true;
+    return true;
+  }
+  // Opal Palace : « If you spend this mana to cast your commander, it enters with a number of additional +1/+1 counters on it equal to
+  // the number of times it's been cast from the command zone this game. » ; Study Hall : « When you spend this mana to cast your commander,
+  // scry X, where X is the number of times it's been cast from the command zone this game. »
+  if (result.effects.at(-1)?.type === "manaAny" || result.effects.at(-1)?.type === "manaRider") {
+    const tail = "the number of times it's been cast from the command zone this game";
+    if (new RegExp(`^if you spend this mana to cast your commander, it enters with a number of additional \\+1/\\+1 counters on it equal to ${tail}$`, "i").test(s)) {
+      result.effects.push({ type: "manaRider", rider: "commanderCounters" });
+      return true;
+    }
+    if (new RegExp(`^when you spend this mana to cast your commander, scry X, where X is ${tail}$`, "i").test(s)) {
+      result.effects.push({ type: "manaRider", rider: "commanderScry" });
+      return true;
+    }
+  }
+  // Arena of Glory : « If any of that mana is spent on a creature spell, it gains haste until end of turn. »
+  if (/^if any of that mana is spent on a creature spell, it gains haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "mana") {
+    result.effects.push({ type: "manaRider", rider: "creatureHaste" });
+    return true;
+  }
+  // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
+  if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
+    const last = result.effects.at(-1);
+    if (last?.type === "manaPer" || last?.type === "manaCombo") {
+      last.restrict = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+      return true;
+    }
+  }
+  // Jeskai Ascendancy, Valley Floodcaller : « … get +1/+1 until end of turn. Untap those creatures. » / « Untap them. »
+  if (/^untap (?:those creatures|them)$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "grantAll") {
+      last.untap = true;
+      return true;
+    }
+    // The Fifth Doctor : « put a +1/+1 counter on each creature you control that didn't attack or enter this turn. Untap those creatures. » (le même filtre, qui tient encore).
+    if (last?.type === "counterAll" && last.player === undefined && !last.other) {
+      result.effects.push({ type: "untapAll", filter: last.filter });
+      return true;
+    }
+  }
+  // « Target creature gets +3/+3 until end of turn. Untap that creature. » (Seedcradle Witch), « … Untap it. » : le même objet.
+  if (/^untap (?:that creature|it)$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "pumpTarget") {
+      result.effects.push({ type: "untapTarget", target: last.target });
+      return true;
+    }
+    if (last?.type === "pumpSelf") {
+      result.effects.push({ type: "untapSelf" });
+      return true;
+    }
+  }
+  // Engulfing Flames : « ~ deals X damage to target creature. It can't be regenerated this turn. » : la dernière cible.
+  if (/^(?:it|that creature) can't be regenerated this turn$/i.test(s) && result.targets.at(-1)?.permanent) {
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_REGENERATED] });
+    return true;
+  }
+  // Mugging, Wrap in Flames : « ~ deals 2 damage to target creature. That creature can't block this turn. » / « Those creatures can't block this turn. » : les cibles de permanent déjà lues.
+  if ((m = /^(it|that creature|they|those creatures) can't (attack|block|attack or block) this turn$/i.exec(s)) && result.targets.some((t) => t.permanent)) {
+    const plural = /^(?:they|those)/i.test(m[1]!);
+    const kws = /^attack or block$/i.test(m[2]!) ? [CANT_ATTACK, CANT_BLOCK] : /^attack$/i.test(m[2]!) ? [CANT_ATTACK] : [CANT_BLOCK];
+    const idx = result.targets.map((t, i) => (t.permanent ? i : -1)).filter((i) => i >= 0);
+    for (const i of plural ? idx : [idx.at(-1)!]) result.effects.push({ type: "pumpTarget", target: i, power: 0, toughness: 0, keywords: kws });
+    return true;
+  }
+  // Frontier Warmonger : « those creatures gain menace until end of turn » en tête de l'effet : les créatures de l'événement (déclencheur « one or more creatures attack … »).
+  if ((m = /^those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    result.effects.push({ type: "pumpBatch", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
+    return true;
+  }
+  // Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » en tête de l'effet d'un déclencheur à lot (« you attack with one or more Insects »).
+  if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && result.effects.length === 0 && result.targets.length === 0 && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number });
+    return true;
+  }
+  // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
+  if ((m = /^(they|those creatures|it|that creature) (?:also )?gains? ([a-z ,]+?) until end of turn$/i.exec(s))) {
+    const last = result.effects.at(-1);
+    const plural = /^(?:they|those creatures)$/i.test(m[1]!);
+    const kws = keywordList(m[2]!);
+    // Run the Play : « Put a +1/+1 counter on each of up to X target creatures. Those creatures gain flying until end of turn. » (les mêmes cibles).
+    if (last?.type === "counterTarget" && last.each && plural && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+      result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws, each: true });
+      return true;
+    }
+    if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && !last.untilNextTurn) || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
+      last.keywords = [...(last.keywords ?? []), ...kws];
+      return true;
+    }
+  }
+  // Métal (« Metalcraft — If you control three or more artifacts, … ») : la condition est lue juste après.
+  s = c.s = s.replace(/^metalcraft — (?=if you control )/i, "");
+  // Vote : « Will of the council — Starting with you, … », « Council's dilemma — … » (mots de capacité, sans effet de jeu).
+  s = c.s = s.replace(/^(?:will of the council|council's dilemma) — (?=starting with you, )/i, "");
+  // Conseil secret (Mob Verdict) : « Each player secretly votes for another player, then those votes are revealed. »
+  s = c.s = s.replace(/^secret council — (?=each player secretly votes )/i, "");
+  if (/^each player secretly votes for another player$/i.test(s)) {
+    result.effects.push({ type: "vote", options: [], secret: true, forPlayer: true });
+    return true;
+  }
+  // Vault 11 : « Each player secretly votes for up to one creature, then those votes are revealed. »
+  if (/^each player secretly votes for up to one creature$/i.test(s)) {
+    result.effects.push({ type: "vote", options: [], secret: true, forCreature: true });
+    return true;
+  }
+  if (/^if no creature got votes, each player draws a card$/i.test(s) && result.effects.at(-1)?.type === "vote") {
+    if (/^otherwise, destroy each creature with the most votes or tied for most votes\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      result.effects.push({ type: "voteCreatureOutcome" });
+      followUps.push(/^otherwise, destroy each creature with the most votes or tied for most votes$/i);
+      return true;
+    }
+  }
+  // Prisoner's Dilemma : « Each opponent secretly chooses silence or snitch, then the choices are revealed. »
+  if ((m = /^each opponent secretly chooses ([a-z]+) or ([a-z]+)$/i.exec(s))) {
+    result.effects.push({ type: "vote", options: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], secret: true, voters: "opponents" });
+    return true;
+  }
+  if (/^(?:those votes|the choices) are revealed$/i.test(s) && result.effects.at(-1)?.type === "vote") return true;
+  if ((m = /^for each vote an opponent received, ~ deals (\d+) damage to that player( and each creature that player controls)?$/i.exec(s)) && result.effects.some((e) => e.type === "vote")) {
+    result.effects.push({ type: "voteDamage", perVote: { amount: parseInt(m[1]!, 10), creatures: !!m[2] } });
+    return true;
+  }
+  if (/^for each vote you received, draw a card$/i.test(s) && result.effects.some((e) => e.type === "vote")) {
+    result.effects.push({ type: "draw", who: "you", count: { q: { votes: "@you" } } });
+    return true;
+  }
+  if ((m = /^if each opponent chose ([a-z]+), ~ deals (\d+) damage to each of them$/i.exec(s)) && result.effects.some((e) => e.type === "vote")) {
+    const prev = result.effects.at(-1);
+    if (prev?.type === "voteDamage") prev.unanimous = { ...(prev.unanimous ?? {}), [m[1]!.toLowerCase()]: parseInt(m[2]!, 10) };
+    else result.effects.push({ type: "voteDamage", unanimous: { [m[1]!.toLowerCase()]: parseInt(m[2]!, 10) } });
+    return true;
+  }
+  if ((m = /^otherwise, ~ deals (\d+) damage to each opponent who chose ([a-z]+)$/i.exec(s)) && result.effects.at(-1)?.type === "voteDamage") {
+    (result.effects.at(-1) as Extract<Effect, { type: "voteDamage" }>).otherwise = { option: m[2]!.toLowerCase(), amount: parseInt(m[1]!, 10) };
+    return true;
+  }
+  // Shuri : « draw a card if you control three or more artifacts » (« Then if you control … » : relu sans « Then » par le découpage en propositions).
+  if ((m = /^(draw (?:a|an|one|two|three) cards?) if you control (\w+ or more .+)$/i.exec(s))) s = c.s = `If you control ${m[2]!}, ${m[1]!}`;
+  // The One Ring : « you gain protection from everything until your next turn » (même effet que la forme « Until your next turn, … »).
+  if ((m = /^(you gain protection from everything) until your next turn$/i.exec(s))) s = c.s = `Until your next turn, ${m[1]!}`;
+  // Gideon, Battle-Forged : « Until your next turn, target creature gains indestructible. » : l'ordre habituel.
+  if ((m = /^until (end of turn|your next turn), ((?:another |up to one )?target [a-z ]+?) gains ([a-z ]+?)$/i.exec(s)) && keywordList(m[3]!).every((k) => KEYWORD_HELP[k])) s = c.s = `${m[2]!} gains ${m[3]!} until ${m[1]!}`;
+  // Storm : « until end of turn, another target attacking creature gains flying and gets +X/+0 » : l'ordre habituel.
+  if ((m = /^until end of turn, ((?:another |up to one )?target .+?) gains ([a-z ]+?) and gets ([+-]\w+\/[+-]\w+)(, where X is .+)?$/i.exec(s))) {
+    s = c.s = `${m[1]!} gets ${m[3]!} and gains ${m[2]!} until end of turn${m[4] ?? ""}`;
+  }
+  // Berserk : « Target creature gains trample and gets +X/+0 until end of turn, where X is its power. » (X lu à la résolution).
+  if ((m = /^target (.+?) gains ([a-z ]+?) and gets \+X\/\+(0|X) until end of turn, where X is its power$/i.exec(s)) && parsePermanentFilter(m[1]!) && keywordList(m[2]!).every((k) => KEYWORD_HELP[k])) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter });
+    result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[2]!), x: { amount: { q: { stat: "power", of: t } }, power: true, toughness: m[3] === "X" } });
+    return true;
+  }
+  c.pumpSelfX = null;
+  // Vile Deacon, Dross Scorpion : « ~ gets +1/+0 until end of turn for each creature you control », « it gets +X/+X until end of turn, where X is the number of Clerics on the battlefield ».
+  if ((m = /^(?:~|it) gets ([+-])(\d+|X)\/([+-])(\d+|X) until end of turn(?: for each (.+)|, where X is (.+))$/i.exec(s))) {
+    // « for each » : « +1/+0 », « +2/+2 » (Rabid Elephant) : un seul multiplicateur, et le même signe, pour les deux valeurs non nulles.
+    const per = m[5] ? [m[2]!, m[4]!].filter((v) => v !== "0") : [];
+    const step = per.length > 0 && per.every((v) => v === per[0]) && /^\d+$/.test(per[0]!) && (per.length < 2 || m[1] === m[3]) ? parseInt(per[0]!, 10) : 0;
+    const pX = /x/i.test(m[2]!) || (!!m[5] && m[2] !== "0");
+    const tX = /x/i.test(m[4]!) || (!!m[5] && m[4] !== "0");
+    // Rampage N (702.23a) garde sa lecture dédiée (plus bas).
+    const rampage = !!m[5] && /^creatures? blocking it beyond the first$/i.test(m[5]) && m[1] === "+" && m[3] === "+" && m[2] === m[4];
+    const counted = m[5] && step > 0 && !rampage ? countOf(m[5]) : null;
+    const q = m[5] ? (counted && typeof counted === "object" ? (step > 1 ? { ...counted, times: (counted.times ?? 1) * step } : counted) : null) : quantityOf(m[6]!, -1);
+    if (q && typeof q === "object" && (pX || tX) && (m[5] || /x/i.test(m[2]! + m[4]!))) {
+      const neg = (pX ? m[1]! : m[3]!) === "-";
+      const signed = neg ? negate(q) : q;
+      if (signed) {
+        c.pumpSelfX = { amount: signed, power: pX, toughness: tX };
+        s = c.s = `~ gets ${m[1]!}${pX ? 0 : m[2]!}/${m[3]!}${tX ? 0 : m[4]!} until end of turn`;
+      }
+    }
+  }
+  // Defile : « Target creature gets -1/-1 until end of turn for each Swamp you control » (= -X/-X, X : le nombre de Marais).
+  if ((m = /^(.+ gets )([+-])1\/([+-])1 until end of turn for each (.+)$/i.exec(s)) && m[2] === m[3] && !/\bblocking it\b/i.test(m[4]!)) {
+    s = c.s = `${m[1]!}${m[2]!}X/${m[2]!}X until end of turn, where X is the number of ${m[4]!}`;
+  }
+  // Bast : « target attacking creature gets +X/+X until end of turn, where X is the number of creatures you control ».
+  // Lys Alana Scarblade : « target creature gets -X/-X until end of turn, where X is the number of Elves you control ».
+  c.pumpX = null;
+  if ((m = /^((?:another |up to one )?target .+? gets )([+-])(X|\d+)\/([+-])(X|\d+)(.* until end of turn), where X is (.+)$/i.exec(s)) && (/x/i.test(m[3]!) || /x/i.test(m[5]!))) {
+    const pX = /x/i.test(m[3]!);
+    const tX = /x/i.test(m[5]!);
+    const signs = [pX ? m[2]! : null, tX ? m[4]! : null].filter((v): v is string => v !== null);
+    const q = signs.every((v) => v === signs[0]) ? quantityOf(m[7]!, result.targets.length - 1) : null;
+    const signed = q !== null && typeof q !== "number" ? (signs[0] === "-" ? negate(q) : q) : null;
+    if (signed !== null) {
+      c.pumpX = { amount: signed, power: pX, toughness: tX };
+      s = c.s = `${m[1]!}${m[2]!}${pX ? 0 : m[3]!}/${m[4]!}${tX ? 0 : m[5]!}${m[6]!}`;
+    }
+  }
+  // Narset of the Ancient Way : « When you discard a nonland card this way, ~ deals damage equal to that card's mana value to … » (603.12).
+  if ((m = /^when you discard an? ((?:non\w+ )*)card this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+    const text = m[2]!.replace(/\bthat card's mana value\b/i, "the discarded card's mana value");
+    const body = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
+    const notTypes = [...m[1]!.matchAll(/non(\w+)/gi)].map((x) => x[1]!.toLowerCase());
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ifDiscarded: { notTypes } });
+    result.unknown.push(...body.unknown);
+    return true;
+  }
+  return false;
+}

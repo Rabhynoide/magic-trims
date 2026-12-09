@@ -1,0 +1,402 @@
+/**
+ * Coûts supplémentaires, phrases déclenchées, mana, pioche, destruction et bonus ciblés
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : phrases de déclencheur et de quantité variable, coûts supplémentaires, puis le début de la chaîne générale : mana, pioche, détruire / exiler une cible, bonus ciblés, mettre depuis la main.
+ * Effets produits : `fromGraveyard`, `tap`, `noUntap`, `destroy`, `chooseRandomPermanent`, `takeControl`, `destroyAll`, `grantAll`, `draw`, `life`, `mana`, `exile`, `returnAllExiledWith`, `returnExiledWith`, `pumpTarget`, `handToTop`, `shuffleEventCard`, `putFromHand`, `eachDealsDamage`, `castFromHandFree`, `phaseOutProliferated`, `extraLand`, `delayedAtEnd`.
+ */
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { parseAdditionalCost } from "../effects-helpers.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { parseTriggerSentence } from "../effects-trigger.js";
+import type { Amount, Effect, TargetSpec, Who } from "../effects-types.js";
+import { parseVariableSentence, quantityOf } from "../effects-variable.js";
+import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS } from "../text.js";
+import type { Lecture } from "./contexte.js";
+import { putHandFilter } from "./outils.js";
+
+/** Coûts supplémentaires, phrases déclenchées, mana, pioche, destruction et bonus ciblés : phrases de déclencheur et de quantité variable, coûts supplémentaires, puis le début de la chaîne générale : mana, pioche, détruire / exiler une cible, bonus ciblés, mettre depuis la main. */
+export function lireCoutsCibles(c: Lecture): boolean {
+  const { result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter on it » complète la phrase précédente.
+  const extra = /^if an? ([a-z]+) enters this way, it enters with an additional (\+1\/\+1|-1\/-1) counter on it$/i.exec(s);
+  if (extra && result.effects.at(-1)?.type === "fromGraveyard") {
+    (result.effects.at(-1) as Extract<Effect, { type: "fromGraveyard" }>).extraCounter = { subtype: extra[1]!.charAt(0).toUpperCase() + extra[1]!.slice(1).toLowerCase(), kind: extra[2]! };
+    return true;
+  }
+  // Snow Day : « Tap up to two target creatures. Those creatures don't untap during their controller's next untap step. » : chaque cible engagée juste avant.
+  const those = /^those (?:creatures|permanents|lands) don't untap during (?:their controllers'|their controller's) next untap steps?$/i.test(s);
+  if (those) {
+    const taps = [];
+    for (let i = result.effects.length - 1; i >= 0 && result.effects[i]!.type === "tap"; i--) taps.unshift(result.effects[i] as Extract<Effect, { type: "tap" }>);
+    if (taps.length > 0) {
+      result.effects.push(...taps.map((t) => ({ type: "noUntap" as const, on: { target: t.target } })));
+      return true;
+    }
+  }
+  const triggered = parseTriggerSentence(s, target, () => result.targets.length - 1);
+  if (triggered) {
+    if (c.pumpSelfX && triggered[0]?.type === "pumpSelf") triggered[0] = { ...triggered[0], x: c.pumpSelfX };
+    result.effects.push(...triggered);
+    return true;
+  }
+  const variable = parseVariableSentence(s, target, () => result.targets.length - 1);
+  if (variable) {
+    result.effects.push(...variable);
+    return true;
+  }
+  // Toxic Deluge : « As an additional cost to cast this spell, pay X life. »
+  if (/^as an additional cost to cast ~, discard a card$/i.test(s)) {
+    result.discardCost = true;
+    return true;
+  }
+  if (/^as an additional cost to cast ~, pay X life$/i.test(s)) {
+    result.payLifeX = true;
+    return true;
+  }
+  // Coûts supplémentaires : « exile a creature card from your graveyard », « discard two cards », « sacrifice a creature or pay {2} », « reveal a Dinosaur card from your hand or pay {1} »…
+  if ((m = /^as an additional cost to cast ~, (.+)$/i.exec(s))) {
+    const cost = parseAdditionalCost(m[1]!);
+    if (cost) {
+      (result.additionalCosts ??= []).push(cost);
+      return true;
+    }
+  }
+  // V.A.T.S. : « Choose any number of target creatures with equal toughness. Destroy the chosen creatures. »
+  if ((m = /^choose any number of target (.+?)s with equal toughness$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const i = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, sameToughness: true });
+    if (/^destroy the chosen (?:creatures|permanents)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+      result.effects.push({ type: "destroy", target: i, fromIndex: true });
+      followUps.push(/^destroy the chosen (?:creatures|permanents)$/i);
+    } else result.unknown.push(sentence);
+    return true;
+  }
+  // The Nipton Lottery : « Choose a creature at random. You gain control of that creature until end of turn. … Then destroy all
+  // other creatures. » (700.2-like : tirage parmi les permanents ; « that creature » et « all other » renvoient au permanent tiré).
+  if ((m = /^choose an? (.+?) at random$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "chooseRandomPermanent", filter: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  if ((m = /^(?:you )?gain control of that (creature|permanent)( until end of turn)?$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent")) {
+    result.effects.push({ type: "takeControl", chosen: true, ...(m[2] ? { untilEndOfTurn: true } : {}) });
+    return true;
+  }
+  if ((m = /^(?:then )?destroy all other (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent") && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[1]!)!, exceptChosen: true });
+    return true;
+  }
+  // Martial Coup : « If X is 5 or more, destroy all other creatures. » (les jetons créés par le sort survivent)
+  if ((m = /^if X is (\d+) or more, destroy all other (creatures)$/i.exec(s))) {
+    result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[2]!)!, exceptCreated: true, ifXAtLeast: parseInt(m[1]!, 10) });
+    return true;
+  }
+  // Overwhelming Stampede : « Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control. »
+  // Craterhoof Behemoth : « creatures you control gain trample and get +X/+X until end of turn, where X is the number of creatures you control. »
+  if ((m = /^(?:until end of turn, )?(creatures you control) gain ([a-z ]+?) and get \+X\/\+X(?: until end of turn)?, where X is (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const q = quantityOf(m[3]!, -1);
+    if (filter && q) {
+      result.effects.push({ type: "grantAll", filter, keywords: keywordList(m[2]!), power: "X", toughness: "X", xFrom: q });
+      return true;
+    }
+  }
+  // « All creatures get -X/-X until end of turn. »
+  if ((m = /^all (.+?) get ([+-](?:\d+|X))\/([+-](?:\d+|X)) until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const pt = (v: string): number | "X" | "-X" => (/x$/i.test(v) ? (v.startsWith("-") ? "-X" : "X") : parseInt(v, 10));
+    if (filter && filter.types.includes("creature")) {
+      result.effects.push({ type: "grantAll", filter, keywords: [], power: pt(m[2]!), toughness: pt(m[3]!) });
+      return true;
+    }
+  }
+  if ((m = new RegExp(`^(you |target player )?draws? ${NUM} cards? and (?:you )?loses? ${NUM} life$`, "i").exec(s))) {
+    // « You draw two cards and you lose 2 life. », « Target player draws X cards and loses X life. »
+    const targeted = /target/i.test(m[1] ?? "");
+    if (targeted !== /draws/i.test(s)) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const who = targeted ? { target: target({ label: "joueur", player: true }) } : ("you" as const);
+    const lose = amount(m[3]!);
+    result.effects.push({ type: "draw", who, count: amount(m[2]!) });
+    result.effects.push({ type: "life", who, amount: lose === "X" ? "-X" : -(lose as number) });
+    return true;
+  }
+  if ((m = /^add (two|three|four|five|six|seven|eight|nine|ten) (\{[WUBRGC]\})$/i.exec(s))) {
+    // Castle Garenbrig : « Add six {G}. »
+    result.effects.push({ type: "mana", mana: Array(NUMBER_WORDS[m[1]!.toLowerCase()]!).fill(m[2]!.toUpperCase().charAt(1)) });
+    return true;
+  }
+  if ((m = /^add ((?:\{[WUBRGC]\})+)$/i.exec(s))) {
+    result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
+    return true;
+  }
+  if ((m = /^add ((?:\{[WUBRGC]\})+) and you gain (\d+) life$/i.exec(s))) {
+    // Colossal Plow : « add {W}{W}{W} and you gain 3 life ».
+    result.effects.push({ type: "mana", mana: [...m[1]!.toUpperCase().matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1]!) });
+    result.effects.push({ type: "life", who: "you", amount: parseInt(m[2]!, 10) });
+    return true;
+  }
+  if (/^until end of turn, you don't lose this mana as steps and phases end$/i.test(s)) {
+    const last = [...result.effects].reverse().find((e) => e.type === "mana" || e.type === "manaCombo");
+    if (!last || (last.type !== "mana" && last.type !== "manaCombo")) result.unknown.push(sentence);
+    else last.persist = true;
+    return true;
+  }
+  if ((m = new RegExp(`^(?:you )?draw ${NUM} cards?$`, "i").exec(s))) {
+    result.effects.push({ type: "draw", who: "you", count: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^you and (target opponent|target player|the controller of those creatures|that player) each draw (${NUM.slice(1, -1)}|that many) cards?$`, "i").exec(s))) {
+    // Loran of the Third Path : « You and target opponent each draw a card » ; Nelly Borca : « you and the controller of those creatures » ;
+    // Sergeant John Benton : « you and that player each draw that many cards » (les blessures de l'événement).
+    const other: Who = /^target/i.test(m[1]!) ? { target: target(playerTarget(m[1]!)) } : "event";
+    const n: Amount = /^that many$/i.test(m[2]!) ? "event" : amount(m[2]!);
+    result.effects.push({ type: "draw", who: "you", count: n }, { type: "draw", who: other, count: n });
+    return true;
+  }
+  if ((m = new RegExp(`^two target players each draw ${NUM} cards?$`, "i").exec(s))) {
+    // Huddle Up : deux joueurs ciblés différents (115.3) piochent chacun.
+    for (let i = 0; i < 2; i++) result.effects.push({ type: "draw", who: { target: target({ label: `joueur (${i + 1}/2)`, player: true }) }, count: amount(m[1]!) });
+    return true;
+  }
+  if (/^exile up to two target cards from a single graveyard$/i.test(s)) {
+    // Unlicensed Hearse : deux cartes au plus, gardées « avec » la source (elles servent à sa force et son endurance).
+    for (let i = 0; i < 2; i++) {
+      const t = target({ label: "carte d'un cimetière", graveyard: { types: [], whose: "any" }, upTo: true });
+      result.effects.push({ type: "exile", target: t, withSource: true });
+    }
+    return true;
+  }
+  if ((m = /^destroy target (.+?) and target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+    // Hull Breach : « Destroy target artifact and target enchantment. » (deux cibles distinctes, toutes deux détruites).
+    for (const part of [m[1]!, m[2]!]) {
+      const filter = parsePermanentFilter(part)!;
+      result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter }) });
+    }
+    return true;
+  }
+  if ((m = /^(destroy|exile) (up to one )?(other |another )?target (.+)$/i.exec(s))) {
+    // Palace Jailer : « exile target creature an opponent controls until an opponent becomes the monarch ».
+    const untilMonarch = /^exile/i.test(m[1]!) && / until an opponent becomes the monarch$/i.test(m[4]!);
+    // Mysterious Limousine : « exile up to one other target creature until ~ leaves the battlefield ».
+    const untilLeaves = /^exile/i.test(m[1]!) && / until ~ leaves the battlefield$/i.test(m[4]!);
+    // The Spear of Bashenga : « destroy target tapped nonland permanent that player controls » (le joueur attaqué).
+    const eventPlayer = / that (?:player|opponent) controls$/i.test(m[4]!);
+    const filter = parsePermanentFilter(m[4]!.replace(/ until an opponent becomes the monarch$/i, "").replace(/ until ~ leaves the battlefield$/i, "").replace(/ that (?:player|opponent) controls$/i, ""));
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}), ...(m[3] ? { another: true } : {}), ...(eventPlayer ? { eventPlayer: true } : {}) });
+    result.effects.push(m[1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t, ...(untilMonarch ? { untilMonarch: true } : {}), ...(untilLeaves ? { untilLeaves: true } : {}) });
+    return true;
+  }
+  if ((m = /^(?:return all cards|put each (permanent )?card) exiled with (?:~|it) (?:to|onto) the battlefield under (?:their owners' control|the control of that card's owner|its owner's control)$/i.exec(s))) {
+    // Admonition Angel, Trove Warden.
+    result.effects.push({ type: "returnAllExiledWith", ...(m[1] ? { permanentsOnly: true } : {}) });
+    return true;
+  }
+  if (/^if a creature is put into exile this way, return each other card exiled with ~ to the battlefield under its owner's control$/i.test(s)) {
+    // Mysterious Limousine : les autres cartes exilées par cette source reviennent si une créature vient d'être exilée.
+    result.effects.push({ type: "returnExiledWith" });
+    return true;
+  }
+  if ((m = new RegExp(`^up to ${NUM} target (.+?) each get ([+-]\\d+)/([+-]\\d+)(?: and gain (.+?))? until end of turn$`, "i").exec(s)) &&
+    typeof amount(m[1]!) === "number" &&
+    parsePermanentFilter(m[2]!.replace(/s$/i, ""))?.types.includes("creature") &&
+    keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])) {
+    const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""))!;
+    for (let i = 0; i < (amount(m[1]!) as number); i++) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
+      result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10), keywords: m[5] ? keywordList(m[5]) : [] });
+    }
+    return true;
+  }
+  if ((m = new RegExp(`^up to ${NUM} target (.+?) (?:each )?gains? (.+?) until end of turn$`, "i").exec(s)) &&
+    typeof amount(m[1]!) === "number" &&
+    parsePermanentFilter(m[2]!) &&
+    keywordList(m[3]!).length > 0 &&
+    keywordList(m[3]!).every((k) => KEYWORD_HELP[k])) {
+    // Invisible Force Field : « Up to four target permanents you control gain indestructible until end of turn. » (autant de cibles facultatives, toutes différentes).
+    const filter = parsePermanentFilter(m[2]!.replace(/^(permanent|creature|artifact|enchantment|land)s\b/i, "$1"))!;
+    for (let i = 0; i < (amount(m[1]!) as number); i++) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
+      result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[3]!) });
+    }
+    return true;
+  }
+  if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) until (end of turn|your next turn)$/i.exec(s)) &&
+    keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
+    // Un bonus de force ne va qu'à une créature ; des mots-clés seuls, à tout permanent (Tamiyo's Safekeeping).
+    (m[3] ? parsePermanentFilter(m[2]!)?.types.includes("creature") : !!parsePermanentFilter(m[2]!))) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1] ?? "") ? { upTo: true } : {}), ...(/another/i.test(m[1] ?? "") ? { another: true } : {}) });
+    result.effects.push({
+      type: "pumpTarget",
+      target: t,
+      power: m[3] ? parseInt(m[3], 10) : 0,
+      toughness: m[4] ? parseInt(m[4], 10) : 0,
+      keywords: m[5] ?? m[6] ? keywordList(m[5] ?? m[6]!) : [],
+      ...(/next turn/i.test(m[7]!) ? { untilNextTurn: true } : {}),
+      ...(c.pumpX ? { x: c.pumpX } : {}),
+    });
+    return true;
+  }
+  if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s)) &&
+    parsePermanentFilter(m[2]!)?.types.includes("creature")) {
+    // « Target creature can't be blocked this turn », « Target creature with power 2 or less gets +1/+0 and can't be blocked this turn ».
+    const filter = parsePermanentFilter(m[2]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1] ?? "") ? { upTo: true } : {}), ...(/another/i.test(m[1] ?? "") ? { another: true } : {}) });
+    result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED], ...(c.pumpX ? { x: c.pumpX } : {}) });
+    return true;
+  }
+  if ((m = new RegExp(`^you gain ${NUM} life and draw ${NUM} cards?$`, "i").exec(s))) {
+    result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) }, { type: "draw", who: "you", count: amount(m[2]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^put ${NUM} cards? from your hand on top of your library(?: in any order)?$`, "i").exec(s))) {
+    // « Draw three cards, then put two cards… » : la pioche se fait avant le choix.
+    const prev = result.effects.at(-1);
+    if (prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number") {
+      result.effects.pop();
+      result.effects.push({ type: "handToTop", count: amount(m[1]!) as number, drawFirst: prev.count });
+    } else result.effects.push({ type: "handToTop", count: amount(m[1]!) as number });
+    return true;
+  }
+  if (/^shuffle it into its owner's library$/i.test(s)) {
+    result.effects.push({ type: "shuffleEventCard" });
+    return true;
+  }
+  if ((m = /^(?:you may )?put (an?|any number of) (?:(\w+) )?creature cards? (with lesser power )?from your hand onto the battlefield( tapped and attacking)?$/i.exec(s))) {
+    // Soulstoke (« an Elemental creature card »), Last March (« any number of creature cards »), Shadowfax (« with lesser power … tapped and attacking »).
+    const any = /^any/i.test(m[1]!);
+    const prev = result.effects.at(-1);
+    // Last March : « Draw cards equal to …, then put any number … » : la pioche se fait avant le choix.
+    const drawFirst = any && prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({
+      type: "putFromHand",
+      ...(m[2] ? { subtype: m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase() } : {}),
+      ...(drawFirst !== undefined ? { drawFirst } : {}),
+      haste: false,
+      sacrificeAtEnd: false,
+      ...(any ? { any: true } : {}),
+      ...(m[3] ? { lesserPower: true } : {}),
+      ...(m[4] ? { attacking: true } : {}),
+    });
+    return true;
+  }
+  if ((m = new RegExp(`^each (.+? you control) deals ${NUM} damage to that creature$`, "i").exec(s)) && parsePermanentFilter(m[1]!) && typeof amount(m[2]!) === "number" && result.targets.length === 0) {
+    // Sarkhan the Masterless : chaque Dragon blesse la créature qui attaque.
+    result.effects.push({ type: "eachDealsDamage", filter: parsePermanentFilter(m[1]!)!, amount: amount(m[2]!) as number, to: "eventCreature" });
+    return true;
+  }
+  if ((m = new RegExp(`^each (.+? you control) deals ${NUM} damage to (that opponent|that player|target opponent|target player)$`, "i").exec(s)) && parsePermanentFilter(m[1]!) && typeof amount(m[2]!) === "number") {
+    // Missy : chaque créature inflige ses propres blessures (contact mortel, lien de vie, 120.3).
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "eachDealsDamage", filter, amount: amount(m[2]!) as number, to: /^that/i.test(m[3]!) ? "event" : target(playerTarget(m[3]!) as TargetSpec) });
+    return true;
+  }
+  if (/^you may cast a spell from your hand without paying its mana cost$/i.test(s)) {
+    // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat).
+    result.effects.push({ type: "castFromHandFree" });
+    return true;
+  }
+  if ((m = /^you may cast a spell with mana value (\w+) or less from your hand without paying its mana cost$/i.exec(s)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+    // Rishkar's Expertise : la pioche se fait avant le choix (les cartes piochées peuvent être lancées).
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({ type: "castFromHandFree", maxMv: amount(m[1]!) as number, ...(drawFirst !== undefined ? { drawFirst } : {}) });
+    return true;
+  }
+  if (/^choose any number of permanents you control that had a counter put on them this way$/i.test(s) &&
+    result.effects.at(-1)?.type === "proliferate" &&
+    /^those permanents phase out\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "phaseOutProliferated" });
+    followUps.push(/^those permanents phase out$/i);
+    return true;
+  }
+  if (/^(?:that|its) (?:creature|permanent)'s controller gains life equal to its power$/i.test(s) && result.targets.length > 0) {
+    // Captain Marvel, Shooting Star : « Exile up to one target creature. That creature's controller gains life equal to its power. »
+    const t = result.targets.length - 1;
+    result.effects.push({ type: "life", who: { controllerOf: t }, amount: { q: { stat: "power", of: t } } });
+    return true;
+  }
+  if (/^you gain life equal to its power$/i.test(s) && result.targets.length === 0) {
+    // Captain Marvel, Shooting Star : « Whenever a creature other than ~ is exiled from the battlefield, you gain life equal to its power. »
+    result.effects.push({ type: "life", who: "you", amount: { q: { stat: "power", of: "event" } } });
+    return true;
+  }
+  if ((m = /^if X is (\d+) or more, you may cast an? ([A-Z][a-z]+) spell from your hand without paying its mana cost$/i.exec(s))) {
+    // West Coast Expansion : la pioche de X cartes se fait avant le choix.
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({ type: "castFromHandFree", subtype: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), ifX: parseInt(m[1]!, 10), ...(drawFirst !== undefined ? { drawFirst } : {}) });
+    return true;
+  }
+  if (/^you may put a land card from your hand onto the battlefield$/i.test(s)) {
+    // Growth Spiral : la pioche se fait avant le choix du terrain.
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({ type: "putFromHand", land: true, ...(drawFirst !== undefined ? { drawFirst } : {}), haste: false, sacrificeAtEnd: false });
+    return true;
+  }
+  if ((m = /^(?:you may )?put an? (.+?) card with mana value X or less from your hand onto the battlefield( tapped and attacking| tapped)?, where X is ~'s power$/i.exec(s)) && putHandFilter(m[1]!)) {
+    // Paladin Elizabeth Taggerdy : « … a creature card with mana value X or less … tapped and attacking, where X is ~'s power » (force de la source au moment du choix).
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({
+      type: "putFromHand",
+      filter: putHandFilter(m[1]!)!,
+      maxMvSelfPower: true,
+      ...(/attacking/i.test(m[2] ?? "") ? { attacking: true } : m[2] ? { tapped: true } : {}),
+      ...(drawFirst !== undefined ? { drawFirst } : {}),
+      haste: false,
+      sacrificeAtEnd: false,
+    });
+    return true;
+  }
+  if ((m = /^(?:you may )?put an? (.+?) card(?: (with .+?))? from your hand onto the battlefield( tapped)?$/i.exec(s)) &&
+    (putHandFilter(m[1]!, m[2]) ?? null)) {
+    // Elvish Pioneer, Curzon Dax, Goblin Lackey : une carte de la main filtrée (terrain de base, créature de valeur de mana ≤ 3, « Goblin permanent »…), facultative.
+    // Jefferies Tube : « Draw a card. You may put a land card… » : la pioche se fait avant le choix (comme Growth Spiral).
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({
+      type: "putFromHand",
+      filter: putHandFilter(m[1]!, m[2])!,
+      ...(m[3] ? { tapped: true } : {}),
+      ...(drawFirst !== undefined ? { drawFirst } : {}),
+      haste: false,
+      sacrificeAtEnd: false,
+    });
+    return true;
+  }
+  if ((m = /^you may play (an|one|two|three) additional lands? this turn$/i.exec(s))) {
+    result.effects.push({ type: "extraLand", count: m[1]!.toLowerCase() === "an" ? 1 : (NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1) });
+    return true;
+  }
+  if (/^that (?:creature|artifact|permanent) gains haste(?: until end of turn)?$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
+    (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).haste = true;
+    return true;
+  }
+  if (/^at the beginning of the next end step, sacrifice that token unless you pay an amount of \{E\} equal to its mana value$/i.test(s) && ["copyTarget", "token"].includes(result.effects.at(-1)?.type ?? "") || (/^at the beginning of the next end step, sacrifice that token unless you pay an amount of \{E\} equal to its mana value$/i.test(s) && result.effects.at(-1)?.type === "playerCounters" && ["copyTarget", "token"].includes(result.effects.at(-2)?.type ?? ""))) {
+    // Satya : « You get {E}{E}. At the beginning of the next end step, sacrifice that token unless you pay … » (le jeton créé plus haut).
+    result.effects.push({ type: "delayedAtEnd", action: "sacrifice", unlessEnergyMv: true });
+    return true;
+  }
+  if (/^(?:sacrifice (?:it|that (?:creature|artifact|permanent)) at the beginning of the next end step|at the beginning of the next end step, sacrifice (?:it|that (?:creature|artifact|permanent)))$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
+    (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).sacrificeAtEnd = true;
+    return true;
+  }
+  return false;
+}

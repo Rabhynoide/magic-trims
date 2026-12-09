@@ -1,0 +1,199 @@
+/**
+ * Main révélée, choix de cartes, redirections de blessures
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « reveals their hand », « you choose a card from it », échange de texte, coût supplémentaire « tap an untapped … », redirection vers une créature, choix du méchant ciblé.
+ * Effets produits : `revealHand`, `becomeCopyExiledWith`, `exileRevealedEach`, `playHideaway`, `castFromHandFree`, `chooseDiscard`, `exchangeText`, `replaceCreatureType`, `redirectDamageTo`, `grantTrigger`, `copyThisSpell`, `exile`, `suspect`, `villainousChoice`.
+ */
+import { amount, CARD_TYPE_LIST, escapeRe, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import type { Effect, PermanentFilter, Who } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { parseStaticCondition } from "../statics.js";
+import type { Lecture } from "./contexte.js";
+
+/** Main révélée, choix de cartes, redirections de blessures : « reveals their hand », « you choose a card from it », échange de texte, coût supplémentaire « tap an untapped … », redirection vers une créature, choix du méchant ciblé. */
+export function lireRevelationRedirection(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  if ((m = /^(target opponent|target player|each opponent) reveals (?:their|his or her) hand$/i.exec(s))) {
+    const who: Who = /each/i.test(m[1]!) ? "opponents" : { target: target(playerTarget(m[1]!)) };
+    result.effects.push({ type: "revealHand", who });
+    return true;
+  }
+  if ((m = /^choose an? (creature|artifact) card exiled with ~ with mana value X$/i.exec(s)) && /^~ becomes a copy of that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "becomeCopyExiledWith", types: [m[1]!.toLowerCase()], mvX: true });
+    followUps.push(/^~ becomes a copy of that card$/i);
+    return true;
+  }
+  if ((m = /^for each opponent, exile an? (creature|artifact|enchantment|land|planeswalker|nonland) card they revealed this way until ~ leaves the battlefield$/i.exec(s)) && result.effects.at(-1)?.type === "revealHand") {
+    result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
+    return true;
+  }
+  // Hideaway : « You may play the exiled card without paying its mana cost (if …). »
+  if ((m = /^you may play the exiled card without paying its mana cost(?: if (.+))?$/i.exec(s))) {
+    const cond = m[1] ? parseStaticCondition(m[1]) : undefined;
+    if (!m[1] || cond) {
+      result.effects.push({ type: "playHideaway", ...(cond ? { ifCond: cond } : {}) });
+      return true;
+    }
+  }
+  // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost. » (la main qui vient d'être révélée).
+  if ((m = new RegExp(`^you may cast an? ${CARD_TYPE_LIST} spell from among those cards without paying its mana cost$`, "i").exec(s)) && result.effects.at(-1)?.type === "revealHand") {
+    const reveal = result.effects.at(-1) as { type: "revealHand"; who: Who };
+    result.effects.push({ type: "castFromHandFree", revealedOf: reveal.who, types: m[1]!.toLowerCase().split(/,? or |, /) });
+    return true;
+  }
+  if ((m = /^you choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from it$/i.exec(s))) {
+    const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
+    if (reveal && reveal.type === "revealHand") {
+      result.effects.push({ type: "chooseDiscard", who: reveal.who, types: (m[1] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean) });
+      return true;
+    }
+  }
+  // Duress, Inquisition of Kozilek, Lay Bare the Heart : « You choose a noncreature, nonland card from it », « a nonland card from it with mana value 3 or less ».
+  if ((m = /^you choose an? (?:(.+?) )?card from it(?: with mana value (\d+) or (less|greater))?$/i.exec(s)) && (m[1] || m[2]) && result.effects.some((e) => e.type === "revealHand")) {
+    const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
+    const base = m[1] ? (/\bpermanent$/i.test(m[1]) ? parsePermanentFilter(m[1]) : parsePermanentFilter(m[1])) : { types: [], notTypes: [] };
+    if (reveal && reveal.type === "revealHand" && base) {
+      const filter: PermanentFilter = { ...base, ...(/\bpermanent$/i.test(m[1] ?? "") ? { notTypes: [...new Set([...base.notTypes, "instant", "sorcery"])] } : {}) };
+      if (m[2]) filter[m[3]!.toLowerCase() === "less" ? "maxManaValue" : "minManaValue"] = parseInt(m[2], 10);
+      result.effects.push({ type: "chooseDiscard", who: reveal.who, types: [], filter });
+      return true;
+    }
+  }
+  if (/^that player discards that card$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
+  // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
+  if ((m = /^choose two target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+      target({ label: permanentLabel(filter), permanent: filter, distinct: true });
+      return true;
+    }
+  }
+  if (/^for as long as ~ remains on the battlefield, exchange the text boxes of those creatures$/i.test(s) && result.targets.length >= 2) {
+    result.effects.push({ type: "exchangeText", a: result.targets.length - 2, b: result.targets.length - 1 });
+    return true;
+  }
+  // New Blood : « Change the text of that creature by replacing all instances of one creature type with Vampire. »
+  if ((m = /^change the text of that creature by replacing all instances of one creature type with ([A-Z][A-Za-z']+)$/i.exec(s))) {
+    const take = result.effects.at(-1);
+    if (take?.type === "takeControl" && take.target !== undefined) {
+      result.effects.push({ type: "replaceCreatureType", target: take.target, to: m[1]! });
+      return true;
+    }
+  }
+  const tapped = /^as an additional cost to cast ~, tap an untapped (.+)$/i.exec(s);
+  const tapFilter = tapped && parsePermanentFilter(tapped[1]!);
+  if (tapFilter) {
+    result.tapCost = { ...tapFilter, controller: "you" };
+    return true;
+  }
+  // Heroic Sacrifice : la créature choisie reçoit à la place les blessures destinées à son contrôleur et à ses créatures ; si elle meurt ce tour, ses marqueurs passent à une autre créature.
+  if (
+    (m = /^choose target (creature you control)$/i.exec(s)) &&
+    /^until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead\s*\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+  ) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter });
+    result.effects.push({ type: "redirectDamageTo", target: t });
+    followUps.push(/^until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead\s*$/i);
+    if (/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+      result.effects.push({ type: "grantTrigger", target: t, text: "When ~ dies, put its counters on up to one target creature you control and draw a card." });
+      followUps.push(/^when that creature dies this turn, put its counters on up to one target creature you control and draw a card$/i);
+    }
+    return true;
+  }
+  // Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. »
+  if ((m = /^(if ~ was cast from a graveyard, )(you may )?copy ~(?: and (?:you )?may choose (?:a )?new targets? for the copy)?$/i.exec(s))) {
+    result.effects.push({ type: "copyThisSpell", ...(m[1] ? { ifCastFromGraveyard: true } : {}), ...(m[2] ? { optional: true } : {}), ...(/new targets?/i.test(s) ? { newTargets: true } : {}) });
+    return true;
+  }
+  // Stalking Leonin : « Exile target creature that's attacking you if it's controlled by the chosen player. »
+  if ((m = /^exile (target creature that's attacking you) if it's controlled by the chosen player$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!.replace(/^target /i, ""));
+    if (filter) {
+      result.effects.push({ type: "exile", target: target({ label: permanentLabel(filter), permanent: filter }), ifSecretPlayer: true });
+      return true;
+    }
+  }
+  // Hot Pursuit : « Suspect target creature … As long as this enchantment remains on the battlefield, that creature is also goaded. »
+  if (/^as long as ~ remains on the battlefield, that creature is also goaded$/i.test(s) && result.effects.at(-1)?.type === "suspect") {
+    (result.effects.at(-1) as Extract<Effect, { type: "suspect" }>).goadWhileSource = true;
+    return true;
+  }
+  // Gideon's Sacrifice : « Choose a creature or planeswalker you control. All damage that would be dealt this turn to you and permanents you control
+  // is dealt to the chosen permanent instead. » (choix sans ciblage).
+  const gideonNext = /^all damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead\s*\.?$/i;
+  if ((m = /^choose an? (creature or planeswalker you control)$/i.exec(s)) && gideonNext.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, choice: true });
+      result.effects.push({ type: "redirectDamageTo", target: t, permanents: true });
+      followUps.push(/^all damage that would be dealt this turn to you and permanents you control is dealt to the chosen permanent instead\s*$/i);
+      return true;
+    }
+  }
+  // Hunted by The Family : « Choose up to four target creatures you don't control. » (les cibles servent aux phrases suivantes).
+  if ((m = new RegExp(`^choose up to ${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && (amount(m[1]!) as number) >= 2 && (amount(m[1]!) as number) <= 5) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      const first = result.targets.length;
+      for (let i = 0; i < (amount(m[1]!) as number); i++) target({ label: permanentLabel(filter), permanent: filter, upTo: true });
+      c.chosenGroup = Array.from({ length: (amount(m[1]!) as number) }, (_, i) => first + i);
+      return true;
+    }
+  }
+  let mx2: RegExpExecArray | null;
+  // Combustible Gearhulk : « Target opponent may have you draw three cards. If the player doesn't, you mill three cards, then ~ deals damage
+  // to that player equal to the total mana value of those cards. » : l'adversaire choisit l'une des deux branches (pas un choix scélérat).
+  if ((m = /^(?:then )?target opponent may have you (.+)$/i.exec(s)) && (mx2 = /^if (?:the player|that player|they) (?:doesn't|don't), (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    const read = (t: string) => {
+      const r = parseSpellEffects(`${t.charAt(0).toUpperCase()}${t.slice(1)}.`.replace(/^You (draw|mill|create|gain)\b/, (_, v: string) => v.charAt(0).toUpperCase() + v.slice(1)), cardName);
+      return r.unknown.length === 0 && r.targets.length === 0 ? r.effects : null;
+    };
+    const yes = read(m[1]!);
+    // « …, then ~ deals damage to that player … » : la suite (coupée en phrase) appartient à la même branche.
+    const more = sentences[sentences.indexOf(sentence) + 2] ?? "";
+    const tail = /\b(?:that player|those cards)\b/i.test(more) ? more.replace(/\.$/, "") : "";
+    const noText = `${mx2[1]!}${tail ? `. ${tail}` : ""}`.replace(/\bthat player\b/gi, "~TARGET~").replace(/^(.*\bmill\b.*)\bthe total mana value of those cards\b/i, "$1the total mana value of the cards milled this way");
+    const no = (() => {
+      const r = parseSpellEffects(`${noText.charAt(0).toUpperCase()}${noText.slice(1)}.`.replace(/~TARGET~/g, "target opponent"), cardName);
+      return r.unknown.length === 0 && r.targets.length <= 1 && r.targets.every((t) => t.player && t.opponent) ? r.effects : null;
+    })();
+    if (yes && no) {
+      const t = target({ label: "adversaire", player: true, opponent: true });
+      const index = result.effects.length;
+      const remap = (e: Effect): Effect => JSON.parse(JSON.stringify(e), (k, v) => (k === "target" && v === 0 ? t : v));
+      result.effects.push({ type: "villainousChoice", facing: { target: t }, labels: [`you ${m[1]!}`, `${mx2[1]!}${tail ? `, then ${tail}` : ""}`], notVillainous: true });
+      for (const e of yes) result.effects.push({ ...e, villain: { index, option: 0 } });
+      for (const e of no) result.effects.push({ ...remap(e), villain: { index, option: 1 } });
+      followUps.push(new RegExp(`^${escapeRe(mx2[0].replace(/\.$/, ""))}$`, "i"));
+      if (tail) followUps.push(new RegExp(`^${escapeRe(tail)}$`, "i"));
+      return true;
+    }
+  }
+  // « For each of them, that creature's controller faces a villainous choice — That creature becomes …, or you create a token that's a copy of it. » :
+  // un choix par cible, fait par son contrôleur ; « that creature » / « it » = cette cible.
+  if ((m = /^for each of them, that creature's controller faces a villainous choice — (.+)$/i.exec(s)) && c.chosenGroup.length > 0) {
+    const asTarget = m[1]!.replace(/\bthat creature\b/gi, "target creature").replace(/\bcopy of it\b/gi, "copy of target creature");
+    const cuts = [...asTarget.matchAll(/, or /gi)].map((x) => x.index!);
+    const read = (t: string) => {
+      const r = parseSpellEffects(`${t.charAt(0).toUpperCase()}${t.slice(1).replace(/^you create\b/i, "create")}.`, cardName);
+      return r.unknown.length === 0 && r.targets.length === 1 && r.effects.length > 0 ? r.effects : null;
+    };
+    const split = cuts.map((at) => [read(asTarget.slice(0, at)), read(asTarget.slice(at + 5).replace(/^you create\b/i, "create"))] as const).find(([a, b]) => a && b);
+    if (split) {
+      const labels: [string, string] = [m[1]!.slice(0, cuts[0]), m[1]!.slice(cuts[0]! + 5)];
+      const remap = (e: Effect, t: number): Effect => JSON.parse(JSON.stringify(e), (k, v) => (k === "target" && v === 0 ? t : v));
+      for (const t of c.chosenGroup) {
+        const index = result.effects.length;
+        result.effects.push({ type: "villainousChoice", facing: { controllerOf: t }, labels });
+        for (const [k, opt] of split.entries()) for (const e of opt!) result.effects.push({ ...remap(e, t), villain: { index, option: k } });
+      }
+      return true;
+    }
+  }
+  return false;
+}

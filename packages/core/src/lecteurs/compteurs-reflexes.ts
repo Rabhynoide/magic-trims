@@ -1,0 +1,271 @@
+/**
+ * Marqueurs, capacités réflexes et conditions sur la cible
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ».
+ * Effets produits : `exileTargets`, `token`, `extraCounterKindEach`, `counterTarget`, `sacrificeAny`, `reflexive`, `tap`, `draw`, `exileGraveyardTargetsCopyRandom`, `shuffleTargetsExileUntil`, `chooseAttackDirection`, `drawReveal`, `counterSelf`, `removeCounterEach`, `exileTop`, `doubleCounters`, `moveCounterSelfToTarget`, `sacrificeOrDamage`, `pumpSelf`, `pumpTarget`, `becomePrepared`.
+ */
+import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { counterKind, parseToken } from "../effects-helpers.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { quantityOf } from "../effects-variable.js";
+import { parseSpellEffects } from "../effects.js";
+import { CANT_BE_BLOCKED, NUMBER_WORDS } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». */
+export function lireCompteursReflexes(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // The Curse of Fenric : « For each player, destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates a 3/3 green Mutant creature token with deathtouch. »
+  if ((m = /^for each player, destroy up to one target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const next = /^for each (?:creature|permanent) destroyed this way, its controller creates (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
+    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true }), draw: false, destroy: true, ...(token ? { tokenForController: token } : {}) });
+    if (token) followUps.push(/^for each (?:creature|permanent) destroyed this way, its controller creates /i);
+    return true;
+  }
+  // The War Games : « Each player creates three tapped 1/1 white Warrior creature tokens. The tokens are goaded for as long as this Saga remains on the battlefield. »
+  if (/^the tokens are goaded for as long as (?:~|this saga|this enchantment|this artifact|this creature) remains on the battlefield$/i.test(s) && result.effects.at(-1)?.type === "token") {
+    (result.effects.at(-1) as Extract<Effect, { type: "token" }>).goadWhileSource = true;
+    return true;
+  }
+  // The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. »
+  if ((m = /^for each (.+?), choose a counter on it$/i.exec(s)) && parsePermanentFilter(m[1]!) && /^you may put an additional counter of that kind on that permanent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "extraCounterKindEach", filter: parsePermanentFilter(m[1]!)! });
+    followUps.push(/^you may put an additional counter of that kind on that permanent$/i);
+    return true;
+  }
+  // The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it. » (la cible de l'effet précédent).
+  if ((m = /^put your choice of an? (.+?) counter on it$/i.exec(s)) && result.targets.length > 0) {
+    const kinds = m[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    if (kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k] || /^[+-]\d+\/[+-]\d+$/.test(k))) {
+      result.effects.push({ type: "counterTarget", target: result.targets.length - 1, kind: kinds[0]!, count: 1, choiceKinds: kinds });
+      return true;
+    }
+  }
+  // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
+  if ((m = /^sacrifice any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+    return true;
+  }
+  if ((m = /^when you sacrifice one or more (.+?) this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrificeAny") {
+    const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, sacrificedThisWay: true });
+    result.unknown.push(...body.unknown);
+    return true;
+  }
+  // « tap up to that many target creatures » (le nombre de l'événement, fixé par la capacité réflexe de Nyssa of Traken).
+  if ((m = /^tap up to that many target (.+?)(?: and (draw that many cards))?$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxEvent: true });
+    result.effects.push({ type: "tap", target: t, each: true });
+    if (m[2]) result.effects.push({ type: "draw", who: "you", count: "event" });
+    return true;
+  }
+  // Yes Man : « Target opponent gains control of ~. When they do, you draw two cards … » (603.12 : réflexe, si le contrôle a changé).
+  if ((m = /^when they do, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "gainControl") {
+    const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, afterCost: true });
+    result.unknown.push(...body.unknown);
+    return true;
+  }
+  // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
+  if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
+    const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+    // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
+    const before = result.effects.at(-1);
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" ? { afterCost: true } : {}) });
+    result.unknown.push(...body.unknown);
+    return true;
+  }
+  // The Thing : « Double the number of each kind of counter on any number of target permanents you control. »
+  // Mysterious Stranger : « for each graveyard with an instant or sorcery card in it, exile target instant or sorcery card from that graveyard.
+  // If two or more cards are exiled this way, choose one of them at random and copy it. You may cast the copy without paying its mana cost. »
+  if ((m = /^for each graveyard with an? (.+?) card in it, exile target (.+?) card from that graveyard$/i.exec(s)) && m[1]!.toLowerCase() === m[2]!.toLowerCase()) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} card from a graveyard`);
+    const next = sentences.slice(sentences.indexOf(sentence) + 1).map((x) => x.trim().replace(/\.$/, ""));
+    const many = /^if (two|three) or more cards are exiled this way, choose one of them at random and copy it$/i.exec(next[0] ?? "");
+    if (filter && many && /^you may cast the copy without paying its mana cost$/i.test(next[1] ?? "")) {
+      const first = target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perPlayer: true, eachRequired: true });
+      result.effects.push({ type: "exileGraveyardTargetsCopyRandom", first, min: NUMBER_WORDS[many[1]!.toLowerCase()]! });
+      followUps.push(/^if (?:two|three) or more cards are exiled this way, choose one of them at random and copy it$/i, /^you may cast the copy without paying its mana cost$/i);
+      return true;
+    }
+  }
+  // Guff Rewrites History : « For each player, choose target nonenchantment, nonland permanent that player controls. » (une cible par joueur).
+  if ((m = /^for each player, choose (up to one )?target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perPlayer: true, ...(m[1] ? {} : { eachRequired: true }) });
+    const next = sentences.slice(sentences.indexOf(sentence) + 1).map((x) => x.replace(/\.$/, ""));
+    const shuffle = /^those permanents' owners shuffle them into their libraries$/i.test(next[0] ?? "");
+    const until = /^each player who controlled one of those permanents exiles cards from the top of their library until they exile a nonland card$/i.test(next[1] ?? "");
+    const rest = /^(?:then )?puts? the rest on the bottom of their library in a random order$/i.test(next[2] ?? "");
+    const cast = /^each player may cast the nonland card they exiled without paying its mana cost$/i.test(next[3] ?? "");
+    if (shuffle && until && rest) {
+      result.effects.push({ type: "shuffleTargetsExileUntil", target: first, castFree: cast });
+      followUps.push(/^those permanents' owners shuffle them into their libraries$/i, /^each player who controlled one of those permanents exiles cards /i, /^(?:then )?puts? the rest on the bottom of their library in a random order$/i);
+      if (cast) followUps.push(/^each player may cast the nonland card they exiled without paying its mana cost$/i);
+      return true;
+    }
+  }
+  // Forge of Heroes : « Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker. » (la dernière cible).
+  if ((m = /^put an? ([a-z+\/\d-]+) counter on it if it's an? (\w+) and an? ([a-z+\/\d-]+) counter on it if it's an? (\w+)$/i.exec(s)) && result.targets.at(-1)?.permanent) {
+    const t = result.targets.length - 1;
+    result.effects.push(
+      { type: "counterTarget", target: t, kind: m[1]!.toLowerCase(), count: 1, ifTargetType: { target: t, type: m[2]!.toLowerCase() } },
+      { type: "counterTarget", target: t, kind: m[3]!.toLowerCase(), count: 1, ifTargetType: { target: t, type: m[4]!.toLowerCase() } },
+    );
+    return true;
+  }
+  // Teyo, Geometric Tactician : « Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction
+  // and planeswalkers controlled by that opponent. »
+  if (/^choose left or right$/i.test(s) && /^until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "chooseAttackDirection" });
+    followUps.push(/^until your next turn, each player may attack only the nearest opponent in the last chosen direction/i);
+    return true;
+  }
+  // Jace, Mirror Mage : « Draw a card and reveal it. Remove a number of loyalty counters equal to that card's mana value from Jace. »
+  if (/^draw a card and reveal it$/i.test(s)) {
+    result.effects.push({ type: "drawReveal" });
+    return true;
+  }
+  if ((m = /^remove a number of ([a-z+\/\d-]+) counters equal to that card's mana value from ~$/i.exec(s)) && result.effects.at(-1)?.type === "drawReveal") {
+    result.effects.push({ type: "counterSelf", kind: m[1]!.toLowerCase(), count: -1, times: { q: { revealedDrawnMv: true } } });
+    return true;
+  }
+  // Chandra, Legacy of Fire : « Remove a loyalty counter from each of any number of permanents you control. »
+  if ((m = /^remove an? ([a-z+\/\d-]+) counter from each of any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    result.effects.push({ type: "removeCounterEach", kind: m[1]!.toLowerCase(), filter: parsePermanentFilter(m[2]!)! });
+    return true;
+  }
+  // « Exile that many cards from the top of your library » : autant que les marqueurs retirés par l'effet précédent.
+  if (/^exile that many cards from the top of your library$/i.test(s) && result.effects.at(-1)?.type === "removeCounterEach") {
+    result.effects.push({ type: "exileTop", who: "you", count: { q: { countersRemoved: true } } });
+    return true;
+  }
+  // Deepglow Skate : « … on any number of target permanents. » (n'importe quels permanents).
+  if ((m = /^double the number of each kind of counter on any number of target permanents( you control)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1] ? "permanent you control" : "permanent")!;
+    result.effects.push({ type: "doubleCounters", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }) });
+    return true;
+  }
+  // Diamond City : « Move a shield counter from this land onto target creature. » (122.5)
+  if ((m = /^move an? ([a-z+\-\/0-9]+) counter from ~ onto target (.+?)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "moveCounterSelfToTarget", kind: m[1]!.toLowerCase(), target: target({ label: permanentLabel(filter), permanent: filter }) });
+    return true;
+  }
+  // Star Athlete : « Choose up to one target nonland permanent. Its controller may sacrifice it. If they don't, ~ deals N damage to that player. »
+  if ((m = /^choose (up to one )?target (.+?)$/i.exec(s)) && /^its controller may sacrifice it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && (m[1] = /^if they don't, (?:~|this creature) deals (\d+) damage to that player\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "")?.[1] ?? "") && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "sacrificeOrDamage", target: target({ label: permanentLabel(filter), permanent: filter, upTo: /up to one/i.test(s) }), damage: Number(m[1]) });
+    followUps.push(/^its controller may sacrifice it$/i, /^if they don't, (?:~|this creature) deals \d+ damage to that player$/i);
+    return true;
+  }
+  // Lockjaw : « When you do, ~ and up to one other target creature you control can't be blocked this turn. » (réaction approchée : à la suite).
+  if ((m = /^(?:when you do, )?~ and up to one other target (.+?) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const tgt = target({ label: permanentLabel(filter), permanent: filter, upTo: true, another: true });
+    result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] }, { type: "pumpTarget", target: tgt, power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+    return true;
+  }
+  // Invisible Woman : « Target creature gets +1/+0 until end of turn for each creature you control and can't be blocked this turn. »
+  if ((m = /^(target creature) gets \+(\d+)\/\+(\d+) until end of turn for each (.+?) and can't be blocked this turn$/i.exec(s))) {
+    const q = quantityOf(`the number of ${m[4]!}`, -1);
+    if (q !== null && typeof q !== "number") {
+      const pw = m[2] !== "0";
+      const th = m[3] !== "0";
+      c.pumpX = { amount: q, power: pw, toughness: th };
+      s = c.s = `${m[1]!} gets +0/+0 and can't be blocked this turn`;
+    }
+  }
+  // Yavimaya Bloomsage : « Then if that creature has power 7 or greater, ~ becomes prepared. » (la créature visée juste avant).
+  if ((m = /^then if that creature has power (\d+) or greater, (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.permanent) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minPower: parseInt(m[1]!, 10) } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it, transform ~. » (la créature visée juste avant).
+  if ((m = new RegExp(`^then if that creature has ${NUM} or more ([\\w+/-]+) counters on it, (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && result.targets.length > 0 && result.targets[result.targets.length - 1]!.permanent) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minCounters: { kind: counterKind(m[2]!), atLeast: amount(m[1]!) as number } } };
+    s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+  }
+  // 722.3a : « ~ becomes prepared ».
+  if (/^(?:~|it) becomes prepared$/i.test(s)) {
+    result.effects.push({ type: "becomePrepared" });
+    return true;
+  }
+  // General's Enforcer : « Exile target card from a graveyard. If it was a creature card, create … » (la carte visée, où qu'elle soit maintenant).
+  if ((m = /^if it was an? (creature|artifact|enchantment|land|instant|sorcery|planeswalker) card, (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, cardType: m[1]!.toLowerCase() } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
+  if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Finale of Devastation : « If X is 10 or more, creatures you control get +X/+X and gain haste until end of turn. »
+  if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
+    c.pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // 701.10e. Tanazir Quandrix : « double the number of +1/+1 counters on target creature you control » ; Kinetic Ooze : « … on any number of
+  // other target creatures » ; Primordial Hydra : « … on ~ » ; Fractal Harness : « … on it » (la créature qui attaque).
+  if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on (?:(any number of )?(other |another )?target (.+?)|~|it|that creature)$/i.exec(s))) {
+    const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));
+    const filter = m[4] ? parsePermanentFilter(m[4]) : null;
+    if (m[4] && !filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    if (filter) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { anyNumber: true, distinct: true } : {}), ...(m[3] ? { another: true } : {}) });
+      result.effects.push({ type: "doubleCounters", target: t, ...(m[2] ? {} : { single: true }), ...(kind ? { kind } : {}) });
+    } else result.effects.push({ type: "doubleCounters", on: /~/.test(s) ? "self" : "event", ...(kind ? { kind } : {}) });
+    return true;
+  }
+  // Chandra, Fire of Kaladesh : « If ~ has dealt 3 or more damage this turn, exile her, then return her … transformed … ».
+  if ((m = /^if ~ has dealt (\d+) or more damage this turn, (.+)$/i.exec(s))) {
+    const rest = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      for (const e of rest.effects) e.ifSelfDealtAtLeast = parseInt(m[1]!, 10);
+      result.effects.push(...rest.effects);
+      return true;
+    }
+  }
+  // Azor's Gateway : « If cards with five or more different mana values are exiled with ~, you gain 5 life, untap ~, and transform it. »
+  if ((m = new RegExp(`^if cards with ${NUM} or more different mana values are exiled with ~, (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const rest = parseSpellEffects(`${m[2]!.charAt(0).toUpperCase()}${m[2]!.slice(1)}.`, cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      for (const e of rest.effects) e.ifExiledWithDistinctMv = amount(m[1]!) as number;
+      result.effects.push(...rest.effects);
+      return true;
+    }
+  }
+  // Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, transform ~, and create three Treasure tokens. »
+  if ((m = new RegExp(`^(?:then )?if (?:there are ${NUM} or more ([\\w+/-]+) counters on (?:it|~)|~ has ${NUM} or more ([\\w+/-]+) counters on it), (.+)$`, "i").exec(s)) && typeof amount((m[1] ?? m[3])!) === "number") {
+    const kind = counterKind((m[2] ?? m[4])!);
+    c.pendingSelfCounters = { from: result.effects.length, kind, atLeast: amount((m[1] ?? m[3])!) as number };
+    s = c.s = m[5]!.replace(/^remove those counters(?=,| and|$)/i, `remove all ${kind} counters from ~`);
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+    // Une suite d'actions sans cible (« remove …, transform ~, and create … ») : lue comme un texte à part.
+    if (/, /.test(s)) {
+      const rest = parseSpellEffects(`${s}.`, cardName);
+      if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+        result.effects.push(...rest.effects);
+        return true;
+      }
+    }
+  }
+  // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
+  if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
+    c.pendingNoCounters = { from: result.effects.length, kind: counterKind((m[1] ?? m[2])!) };
+    // Hickory Woodlot : « If there are no depletion counters on this land, sacrifice it. » : « it » est la source (Regenerations Restored : « exile it »).
+    s = c.s = /^sacrifice it$/i.test(m[3]!) ? "Sacrifice ~" : /^exile it$/i.test(m[3]!) ? "Exile ~" : m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+  }
+  return false;
+}

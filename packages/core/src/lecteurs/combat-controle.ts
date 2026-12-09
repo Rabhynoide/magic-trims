@@ -1,0 +1,294 @@
+/**
+ * Combat, exil, mise hors phase, contrôle, renvoi en main
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles.
+ * Effets produits : `bite`, `fight`, `pumpTarget`, `forceBlock`, `fightSelf`, `monarchIfDies`, `goad`, `exileTargets`, `blinkSelf`, `exileSelfPermanent`, `manaPer`, `playerUntilNextTurn`, `phaseOutAll`, `phaseOut`, `phaseOutSelf`, `selfNotCreatureTurn`, `takeControl`, `pumpEvent`, `allToLibrary`, `bounceAll`, `bounceOwnChoose`, `bounce`, `counterSelf`.
+ */
+import { amount, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import type { Effect, PermanentFilter } from "../effects-types.js";
+import { countOf } from "../effects-variable.js";
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
+export function lireCombatControle(c: Lecture): boolean {
+  const { cardName, result, target, sentences, lastFightable, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any target)$/i.exec(s)) &&
+    (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
+    damageTarget(m[5]!) &&
+    (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)) {
+    // Rabid Bite, Nature's Way, Ram Through : la créature inflige des blessures égales à sa force, sans riposte.
+    // Flesh // Blood (« any target »), Punishing Punch (« twice its power »), Fall of the Hammer (« another target creature »).
+    const bSpec = damageTarget(m[5]!)!;
+    let a: number;
+    if (m[1]!.toLowerCase() === "it") a = lastFightable();
+    else {
+      const fa = parsePermanentFilter(m[2]!)!;
+      a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { distinct: true } : {}) });
+    }
+    const times = m[3] ? (/twice/i.test(m[3]) ? 2 : 3) : undefined;
+    result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true } : {}) }), ...(times ? { times } : {}) });
+    return true;
+  }
+  if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
+    (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
+    return true;
+  }
+  if ((m = /^(another )?target ([^,]+? you control) fights (up to one )?target (creature .+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[4]!)) {
+    // Smell Fear : « Target creature you control fights up to one target creature you don't control. »
+    // Tovolar's Huntmaster : « Another target Wolf or Werewolf you control fights target creature you don't control. »
+    m = [m[0], m[2], m[3], m[4], m[1]] as unknown as RegExpExecArray;
+    const fa = parsePermanentFilter(m[1]!)!;
+    const fb = parsePermanentFilter(m[3]!)!;
+    const a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { another: true } : {}) });
+    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, ...(m[2] ? { upTo: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^target (.+?) fights another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)?.types.includes("creature")) {
+    // The Curse of Fenric : « Target Mutant fights another target creature named Fenric. » (deux objets différents, 115.3).
+    const fa = parsePermanentFilter(m[1]!)!;
+    const fb = parsePermanentFilter(m[2]!)!;
+    const a = target({ label: permanentLabel(fa), permanent: fa, distinct: true });
+    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(fb), permanent: fb, distinct: true }) });
+    return true;
+  }
+  if ((m = /^(?:target (.+?) (must be blocked) this turn if able|all creatures able to block target (.+?) this turn do so|target (.+?) (blocks) this turn if able)$/i.exec(s)) &&
+    parsePermanentFilter(m[1] ?? m[3] ?? m[4]!)?.types.includes("creature")) {
+    // Irresistible Prey : « Target creature must be blocked this turn if able » ; « All creatures able to block target creature this turn do so ».
+    const filter = parsePermanentFilter(m[1] ?? m[3] ?? m[4]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter });
+    const keyword = m[2] ? MUST_BE_BLOCKED : m[3] ? ALL_MUST_BLOCK : BLOCKS_EACH_COMBAT;
+    result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: [keyword] });
+    return true;
+  }
+  if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
+    // Tangle Angler : une exigence de blocage (509.1c).
+    const f = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f }) });
+    return true;
+  }
+  if ((m = /^~ fights (another |up to one )?target (creature.*)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    // Brash Taunter : « This creature fights another target creature » (la source de la capacité, 701.12).
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() < 0 && result.effects.at(-1)?.type === "counterSelf" && parsePermanentFilter(m[2]!)) {
+    // Ace, Fearless Rebel : « put a +1/+1 counter on ~, then it fights up to one target creature defending player controls » (« it » : la source).
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() >= 0 && parsePermanentFilter(m[2]!)) {
+    // Primal Might : « Then it fights up to one target creature you don't control. » (cible facultative).
+    const filter = parsePermanentFilter(m[2]!)!;
+    const a = lastFightable();
+    result.effects.push({ type: "fight", a, b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^when the creature an opponent controls dies this turn,( if you control your commander,)? you become the monarch$/i.exec(s)) && result.effects.at(-1)?.type === "fight") {
+    result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
+    return true;
+  }
+  if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Sontaran General : une cible par adversaire ; « Those creatures can't block this turn » : les mêmes cibles.
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true });
+    result.effects.push({ type: "goad", targets: [first], fromIndex: true });
+    if (/^those creatures can't block this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "pumpTarget", target: first, power: 0, toughness: 0, keywords: [CANT_BLOCK], each: true });
+      followUps.push(/^those creatures can't block this turn$/i);
+    }
+    return true;
+  }
+  if ((m = /^for each opponent, (exile|destroy) up to one target (.+?) that player controls( with mana value \d+ or (?:greater|less))?( until ~ leaves the battlefield)?$/i.exec(s)) && parsePermanentFilter(m[2]! + (m[3] ?? "")) && !(m[4] && /destroy/i.test(m[1]!))) {
+    // King Solomon's Frogs ; Grasp of Fate (« … until ~ leaves the battlefield ») ; The Parting of the Ways (« destroy up to one target artifact »).
+    const destroy = /destroy/i.test(m[1]!);
+    const draw = !destroy && /^for each permanent exiled this way, its controller draws a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[2]! + (m[3] ?? ""))!, controller: "notYou" };
+    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), draw, ...(destroy ? { destroy: true } : {}), ...(m[4] ? { untilLeaves: true } : {}) });
+    if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
+    return true;
+  }
+  if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »
+    const filter = parsePermanentFilter(m[1]!)!;
+    const first = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true, exactX: true });
+    const next = /^for each (?:creature|permanent) exiled this way, its controller creates (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const token = next ? parseToken(next[1]!.replace(/^an? /i, "")) : null;
+    result.effects.push({ type: "exileTargets", first, draw: false, ...(token ? { tokenForController: token } : {}) });
+    if (token) followUps.push(/^for each (?:creature|permanent) exiled this way, its controller creates /i);
+    return true;
+  }
+  if (/^exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control$/i.test(s)) {
+    // Liliana, Heretical Healer, Jace, Vryn's Prodigy : la source s'exile et revient transformée (712.14a), un nouvel objet.
+    result.effects.push({ type: "blinkSelf", transformed: true });
+    return true;
+  }
+  if (/^exile ~$/i.test(s) && /^return it to the battlefield under its owner's control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    // Kimoyo Beads : la source s'exile puis revient (un nouvel objet).
+    result.effects.push({ type: "blinkSelf" });
+    followUps.push(/^return it to the battlefield under its owner's control$/i);
+    return true;
+  }
+  if (/^exile ~$/i.test(s)) {
+    result.exileSelf = true;
+    // Sur une capacité de permanent (corps lu avec le nom « ~ »), la source quitte le champ de bataille ; un sort est exilé par `exileSelf` en se résolvant.
+    if (cardName === "~") result.effects.push({ type: "exileSelfPermanent" });
+    return true;
+  }
+  if ((m = new RegExp(`^exile ~ with ${NUM} (${COUNTER_KIND_WORDS}) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    result.exileSelf = true;
+    result.exileSelfCounters = { kind: counterKind(m[2]!), n: amount(m[1]!) as number };
+    return true;
+  }
+  if (/^choose a color$/i.test(s) &&
+    (m = /^add one mana of that color for each (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "")) &&
+    countOf(m[1]!)) {
+    result.effects.push({ type: "manaPer", mana: "any", amount: countOf(m[1]!)! });
+    followUps.push(/^add one mana of that color for each /i);
+    return true;
+  }
+  if (/^choose a color$/i.test(s) &&
+    /^add an amount of mana of that color equal to your devotion to that color\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "manaPer", mana: "any", amount: { q: { devotionToChosen: true } } });
+    followUps.push(/^add an amount of mana of that color equal to your devotion to that color$/i);
+    return true;
+  }
+  if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
+    result.effects.push({
+      type: "playerUntilNextTurn",
+      lifeCantChange: /life total can't change/i.test(m[1]!),
+      protection: /protection from everything/i.test(m[1]!),
+      ...(/protection from each opponent/i.test(m[1]!) ? { protectionFromOpponents: true } : {}),
+    });
+    return true;
+  }
+  if ((m = /^(?:all|each) (.+?) phases? out$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "phaseOutAll", filter });
+    return true;
+  }
+  if ((m = /^any number of target (.+?) phase out$/i.exec(s))) {
+    // Clever Concealment : « Any number of target nonland permanents you control phase out. » (choisies en lançant le sort, 601.2c).
+    const filter = parsePermanentFilter(m[1]!.replace(/^(permanent|creature|artifact|enchantment)s\b/i, "$1").replace(/^(nonland permanent)s\b/i, "$1"));
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
+    return true;
+  }
+  if (/^~ phases out$/i.test(s)) {
+    result.effects.push({ type: "phaseOutSelf" });
+    return true;
+  }
+  if (/^~ isn't a creature until end of turn$/i.test(s)) {
+    // Weeping Angel : « this creature isn't a creature until end of turn » (couche 4, perd le type et ses sous-types de créature).
+    result.effects.push({ type: "selfNotCreatureTurn" });
+    return true;
+  }
+  if ((m = /^(up to one )?target (.+?) phases out$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^gain control of (target|all) (.+?)( until end of turn| for as long as you control ~)?$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({
+      type: "takeControl",
+      ...(m[1]!.toLowerCase() === "target" ? { target: target({ label: permanentLabel(filter), permanent: filter }) } : { filter }),
+      ...(m[3] && /end of turn/i.test(m[3]) ? { untilEndOfTurn: true } : m[3] ? { whileControlSource: true } : {}),
+    });
+    return true;
+  }
+  if ((m = /^untap target (.+?) and gain control of it until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Word of Seizing, Threaten.
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter }), untilEndOfTurn: true, untap: true });
+    return true;
+  }
+  if (/^untap (?:them|it|that creature|that permanent|those permanents|those creatures)$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
+    (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).untap = true;
+    return true;
+  }
+  if (/^(?:they|it|that creature) gains? haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
+    (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).haste = true;
+    return true;
+  }
+  if ((m = /^(?:it|that creature|that [A-Z][a-z]+) gains (.+?) until end of turn$/i.exec(s)) &&
+    result.targets.length === 0 &&
+    keywordList(m[1]!).length > 0 &&
+    keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    result.effects.push({ type: "pumpEvent", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
+    return true;
+  }
+  if ((m = /^(destroy|exile) (?:all|each) (.+)$/i.exec(s))) {
+    // Nevinyrral's Disk : « all artifacts, creatures, and enchantments » (liste de types à virgules).
+    const filter = parsePermanentFilter(m[2]!.replace(/^(\w+) and (\w+)$/, "$1 or $2").replace(/^((?:\w+, )+)and (\w+)$/, "$1or $2"));
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: m[1]!.toLowerCase() === "destroy" ? "destroyAll" : "exileAll", filter });
+    return true;
+  }
+  if ((m = /^put (?:each|all) (.+?) on (?:the )?(top|bottom) of (?:its|their) owners?'s? librar(?:y|ies)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Terminus : « Put all creatures on the bottom of their owners' libraries. »
+    result.effects.push({ type: "allToLibrary", filter: parsePermanentFilter(m[1]!)!, position: m[2]!.toLowerCase() as "top" | "bottom" });
+    return true;
+  }
+  if ((m = /^return (?:each|all) (other )?(.+?) to (?:its|their) owners?'s? hands?$/i.exec(s))) {
+    // Aethersquall Ancient : « Return all other creatures to their owners' hands » (pas la source).
+    const filter = parsePermanentFilter(m[2]!);
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "bounceAll", filter, ...(m[1] ? { exceptSelf: true } : {}) });
+    return true;
+  }
+  if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+    return true;
+  }
+  if ((m = /^for each opponent, return up to one target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Vronos, Masked Inquisitor −2 : une cible par adversaire.
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
+    return true;
+  }
+  if ((m = /^return up to one (other )?target (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[2]!.replace(/ or /g, " or "))) {
+    // Rescue : « return up to one other target artifact or creature you control to its owner's hand ».
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, ...(m[1] ? { another: true } : {}) }) });
+    return true;
+  }
+  if ((m = /^if it was an? (artifact|creature|land|enchantment) ?, put an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && result.effects.at(-1)?.type === "bounce") {
+    result.effects.push({ type: "counterSelf", kind: m[2]!, count: 1, ifTargetType: { target: (result.effects.at(-1) as Extract<Effect, { type: "bounce" }>).target, type: m[1]!.toLowerCase() } });
+    return true;
+  }
+  if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (!filter) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
+    return true;
+  }
+  return false;
+}

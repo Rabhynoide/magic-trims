@@ -1,0 +1,204 @@
+/**
+ * Copies de sorts, de capacités et de permanents
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : copier un sort ou une capacité (nouvelles cibles), copies retardées, jetons copies et leurs suites (célérité, sacrifice en fin de tour).
+ * Effets produits : `untapSelf`, `copyTriggered`, `rampage`, `counterSelf`, `becomeRenowned`, `moveCounterToEvent`, `lifeForMana`, `doubleEventX`, `copyEventAbility`, `delayedCopyTriggers`, `copyStackSpell`, `delayedCopyCast`, `copySpell`, `copyEventCard`, `copyExiledForOthers`, `handToBottomDraw`, `copyEach`, `copySelf`, `copyEquipped`.
+ */
+import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { parseCopyExcept } from "../effects-helpers.js";
+import { parseSpellFilter, spellLabel } from "../effects-match.js";
+import type { Lecture } from "./contexte.js";
+import { stackObjectSpec } from "./outils.js";
+
+/** Copies de sorts, de capacités et de permanents : copier un sort ou une capacité (nouvelles cibles), copies retardées, jetons copies et leurs suites (célérité, sacrifice en fin de tour). */
+export function lireCopies(c: Lecture): boolean {
+  const { result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence, prev } = c;
+  let m: RegExpExecArray | null;
+  // Coveted Jewel : « … gains control of ~. Untap it. »
+  // Westvale Abbey : « Transform this land, then untap it. » (le même objet, 712.18).
+  if (/^untap (?:it|~)$/i.test(s) && ((prev?.type === "gainControl" && prev.permanent === "self") || prev?.type === "transformSelf")) {
+    result.effects.push({ type: "untapSelf" });
+    return true;
+  }
+  // « When you cast this spell, copy it [for each time you've cast your commander from the command zone this game]. »
+  // Mister Fantastic : « Copy target triggered ability you control twice. »
+  if ((m = /^copy target triggered ability you control( twice| three times)?$/i.exec(s))) {
+    const times = /twice/i.test(m[1] ?? "") ? 2 : /three/i.test(m[1] ?? "") ? 3 : 1;
+    result.effects.push({ type: "copyTriggered", target: target({ label: "capacité déclenchée que tu contrôles", triggeredAbility: true }), times });
+    return true;
+  }
+  // Rampage N (702.23a).
+  if ((m = /^(?:~|it) gets \+(\d+)\/\+\1 until end of turn for each creature blocking it beyond the first$/i.exec(s))) {
+    result.effects.push({ type: "rampage", n: parseInt(m[1]!, 10) });
+    return true;
+  }
+  // Renommée (702.112a) : « put N +1/+1 counters on it and it becomes renowned ».
+  if ((m = /^put (a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on (?:it|~) and (?:it|~) becomes renowned$/i.exec(s))) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    result.effects.push({ type: "counterSelf", kind: "+1/+1", count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10) }, { type: "becomeRenowned" });
+    return true;
+  }
+  // Greffe (702.58a).
+  // Gatewatch Beacon : « move a loyalty counter from this artifact onto that planeswalker ».
+  if ((m = /^move an? (\+1\/\+1|loyalty|[a-z]+) counter from ~ onto (?:that creature|that planeswalker|that permanent|it)$/i.exec(s))) {
+    result.effects.push({ type: "moveCounterToEvent", kind: m[1]!.toLowerCase() });
+    return true;
+  }
+  // Channel : « Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}. »
+  if (/^until end of turn, any time you could activate a mana ability, you may pay 1 life$/i.test(s) && /^if you do, add \{C\}\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "lifeForMana" });
+    followUps.push(/^if you do, add \{C\}$/i);
+    return true;
+  }
+  if (/^double the value of X$/i.test(s)) {
+    result.effects.push({ type: "doubleEventX" });
+    return true;
+  }
+  if ((m = /^copy that ability( twice)?$/i.exec(s))) {
+    result.effects.push({ type: "copyEventAbility", ...(m[1] ? { times: 2 } : {}) });
+    return true;
+  }
+  // Jaya's Phoenix : « copy the next loyalty ability you activate this turn when you activate it ».
+  if (/^copy the next loyalty ability you activate this turn when you activate it$/i.test(s)) {
+    const fresh = /^you may choose (?:a )?new targets? for the copy\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate a loyalty ability, copy that ability.${fresh ? " You may choose new targets for the copy." : ""}`] });
+    if (fresh) followUps.push(/^you may choose (?:a )?new targets? for the copy$/i);
+    return true;
+  }
+  // Repeated Reverberation : « When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice. »
+  if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice$/i.test(s)) {
+    const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const tail = fresh ? " You may choose new targets for the copies." : "";
+    result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you cast an instant or sorcery spell, copy that spell twice.${tail}`, `Whenever you activate a loyalty ability, copy that ability twice.${tail}`] });
+    if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+    return true;
+  }
+  // Leori : « choose a planeswalker type. Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. »
+  if (/^choose a planeswalker type$/i.test(s) && /^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
+    result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate an ability of a {TYPE} planeswalker, copy that ability.${fresh ? " You may choose new targets for the copies." : ""}`], repeat: true, chooseType: true });
+    followUps.push(/^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability$/i);
+    if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+    return true;
+  }
+  // Return the Favor : « Copy target instant spell, sorcery spell, activated ability, or triggered ability. » (707.10)
+  if ((m = /^copy target (.+? (?:spell|ability)(?:,? (?:or )?.+? (?:spell|ability))+)$/i.exec(s)) && stackObjectSpec(m[1]!)?.stackAbility) {
+    result.effects.push({ type: "copyStackSpell", target: target(stackObjectSpec(m[1]!)!), times: 1 });
+    return true;
+  }
+  // Lithoform Engine : « Copy target activated or triggered ability you control. » (707.10)
+  if ((m = /^copy target (activated or triggered|activated|triggered) ability( you control)?( twice)?$/i.exec(s))) {
+    const kinds = m[1]!.toLowerCase();
+    const label = `capacité ${kinds === "activated" ? "activée" : kinds === "triggered" ? "déclenchée" : "activée ou déclenchée"}${m[2] ? " que tu contrôles" : ""}`;
+    result.effects.push({ type: "copyTriggered", target: target({ label, stackAbility: { activated: kinds !== "triggered", triggered: kinds !== "activated", ...(m[2] ? { youControl: true } : {}) } }), times: m[3] ? 2 : 1 });
+    return true;
+  }
+  // Twincast, Reverberate, Lithoform Engine : « Copy target instant or sorcery spell [you control] [twice]. »
+  if ((m = /^copy target (?:(.+?) )?spell( you control)?( twice)?$/i.exec(s))) {
+    const spell = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    if (spell) {
+      if (m[2]) spell.youControl = true;
+      result.effects.push({ type: "copyStackSpell", target: target({ label: `${spellLabel(spell)}${m[2] ? " que tu contrôles" : ""}`, spell }), times: m[3] ? 2 : 1 });
+      return true;
+    }
+  }
+  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
+    prev.newTargets = true;
+    return true;
+  }
+  // Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell. »
+  if ((m = /^when you next cast an? (instant or sorcery) spell this turn, copy that spell$/i.exec(s))) {
+    result.effects.push({ type: "delayedCopyCast", types: ["instant", "sorcery"] });
+    return true;
+  }
+  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "delayedCopyCast") {
+    prev.newTargets = true;
+    return true;
+  }
+  // Repeated Reverberation (capacité retardée) : « copy that spell twice ».
+  if (/^copy that spell twice$/i.test(s)) {
+    result.effects.push({ type: "copySpell", times: 2 });
+    return true;
+  }
+  // Cosmic Crucible : « Do this only once each turn. »
+  if (/^do this only once each turn$/i.test(s) && prev?.type === "copySpell") {
+    prev.once = true;
+    return true;
+  }
+  if ((m = /^copy (?:it|~|this spell|that spell)( for each time you've cast your commander from the command zone this game| for each spell cast before it this turn)?(?:, except (.+))?$/i.exec(s))) {
+    const except = m[2] ? parseCopyExcept(m[2].replace(/^the copy\b/i, "it")) : undefined;
+    if (except !== null) {
+      result.effects.push({ type: "copySpell", ...(m[1] ? (/commander/.test(m[1]) ? { perCommanderCast: true } : { perSpellCast: true }) : {}), ...(except ? { except } : {}) });
+      return true;
+    }
+  }
+  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
+    prev.newTargets = true;
+    return true;
+  }
+  // Ashling : « create a token that's a copy of it. The token gains haste until end of turn.
+  // At the beginning of your next end step, sacrifice it unless you pay {W}{U}{B}{R}{G}. »
+  if (/^create a token that's a copy of it$/i.test(s)) {
+    result.effects.push({ type: "copyEventCard" });
+    return true;
+  }
+  // Ratadrabik : « create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie… ».
+  if ((m = /^create a token that's a copy of (?:it|that creature)(?:, except (.+))?$/i.exec(s))) {
+    const except = m[1] ? parseCopyExcept(m[1]) : {};
+    if (except) {
+      result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}) });
+      return true;
+    }
+  }
+  if (/^each player other than its controller creates a token that's a copy of it$/i.test(s) && prev?.type === "exile") {
+    result.effects.push({ type: "copyExiledForOthers" });
+    return true;
+  }
+  // Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. »
+  if ((m = new RegExp(`^put any number of cards from your hand on the bottom of your library, then draw that many cards plus ${NUM}$`, "i").exec(s))) {
+    result.effects.push({ type: "handToBottomDraw", plus: amount(m[1]!) as number });
+    return true;
+  }
+  // Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. »
+  if ((m = /^for each (.+?), create a token that's a copy of that (creature|permanent|artifact|enchantment|land)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "copyEach", filter: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  // Council of Reeds : « create a token that's a copy of ~ ».
+  if ((m = /^create a token that's a copy of ~(?:, except (.+))?$/i.exec(s))) {
+    const except = m[1] ? parseCopyExcept(m[1]) : {};
+    if (except) {
+      result.effects.push({ type: "copySelf", ...(m[1] ? { except } : {}) });
+      return true;
+    }
+  }
+  if ((m = /^create a token that's a copy of equipped creature(, except the token isn't legendary)?$/i.exec(s))) {
+    result.effects.push({ type: "copyEquipped", nonLegendary: !!m[1] });
+    return true;
+  }
+  // Sokenzan : « Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. »
+  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.hasteEOT) {
+    prev.hasteEOT = true;
+    return true;
+  }
+  if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
+    prev.haste = true;
+    return true;
+  }
+  if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEventCard") {
+    prev.haste = true;
+    return true;
+  }
+  if ((m = /^at the beginning of your next end step, sacrifice it unless you pay ((?:\{[^}]+\})+)$/i.exec(s)) && prev?.type === "copyEventCard") {
+    prev.endStepUnless = m[1]!;
+    return true;
+  }
+  // Cadric, Soul Kindler : « Sacrifice it at the beginning of the next end step. »
+  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "copyEventCard" && !prev.endStepUnless) {
+    prev.sacrificeAtEnd = true;
+    return true;
+  }
+  return false;
+}

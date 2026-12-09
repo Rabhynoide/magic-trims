@@ -1,0 +1,49 @@
+/**
+ * Ordre des lecteurs de phrase de `parseSpellEffects` : chaque phrase est proposée aux lecteurs dans cet ordre,
+ * le premier qui renvoie `true` la consomme. Un motif plus spécifique doit rester AVANT un motif général :
+ * ne pas réordonner sans mesure sur tout le bulk (`node scripts/photo-moteur/mesure.mjs`).
+ */
+import type { Lecteur } from "./contexte.js";
+import { lireTete } from "./tete.js";
+import { lireManaSuites } from "./mana-suites.js";
+import { lireCompteursReflexes } from "./compteurs-reflexes.js";
+import { lireConditions } from "./conditions.js";
+import { lireDefausseDivers } from "./defausse-divers.js";
+import { lireRecherche } from "./recherche.js";
+import { lireRevelationRedirection } from "./revelation-redirection.js";
+import { lirePileRemplacements } from "./pile-remplacements.js";
+import { lireRetardesLancer } from "./retardes-lancer.js";
+import { lireRegardMelange } from "./regard-melange.js";
+import { lireSuspensionRevelation } from "./suspension-revelation.js";
+import { lireAnimation } from "./animation.js";
+import { lireCopies } from "./copies.js";
+import { lirePreventionFinTour } from "./prevention-fin-tour.js";
+import { lireCoutsCibles } from "./couts-cibles.js";
+import { lireCimetiereBibliotheque } from "./cimetiere-bibliotheque.js";
+import { lireCombatControle } from "./combat-controle.js";
+import { lireDegats } from "./degats.js";
+import { lireJetonsMarqueurs } from "./jetons-marqueurs.js";
+import { lireContresortsDernierRecours } from "./contresorts-dernier-recours.js";
+
+export const LECTEURS: Lecteur[] = [
+  lireTete,
+  lireManaSuites,
+  lireCompteursReflexes,
+  lireConditions,
+  lireDefausseDivers,
+  lireRecherche,
+  lireRevelationRedirection,
+  lirePileRemplacements,
+  lireRetardesLancer,
+  lireRegardMelange,
+  lireSuspensionRevelation,
+  lireAnimation,
+  lireCopies,
+  lirePreventionFinTour,
+  lireCoutsCibles,
+  lireCimetiereBibliotheque,
+  lireCombatControle,
+  lireDegats,
+  lireJetonsMarqueurs,
+  lireContresortsDernierRecours,
+];

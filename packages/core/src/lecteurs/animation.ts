@@ -1,0 +1,379 @@
+/**
+ * Force et endurance, animation
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés.
+ * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
+ */
+import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { parseToken } from "../effects-helpers.js";
+import { parsePumpSentence } from "../effects-pump.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { quantityOf } from "../effects-variable.js";
+import { parseSpellEffects } from "../effects.js";
+import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, keywordList } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Force et endurance, animation : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés. */
+export function lireAnimation(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence, prev } = c;
+  let m: RegExpExecArray | null;
+  let mb: RegExpExecArray | null;
+  // Reverse the Polarity : « Switch each creature's power and toughness until end of turn. »
+  if ((m = /^switch each (.+?)'s power and toughness until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+    result.effects.push({ type: "switchPT", filter: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  // Reverse the Polarity : « Creatures can't be blocked this turn. » (toutes les créatures, sans cible).
+  if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "grantAll", filter: parsePermanentFilter(m[1]!)!, keywords: [CANT_BE_BLOCKED] });
+    return true;
+  }
+  // Twisted Image, Inside Out : « Switch target creature's power and toughness until end of turn. »
+  if ((m = /^switch (?:~'s|target (.+?)'s) power and toughness until end of turn$/i.exec(s)) && m[1]) {
+    const filter = parsePermanentFilter(m[1]);
+    if (filter) {
+      result.effects.push({ type: "switchPT", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      return true;
+    }
+  }
+  // Myr Battlesphere : « this creature gets +X/+0 until end of turn and deals X damage to the player or planeswalker it's attacking ».
+  if (/^~ gets \+X\/\+0 until end of turn and deals X damage to the player or planeswalker it's attacking$/i.test(s) && result.effects.some((e) => e.type === "tapUntappedX")) {
+    const x = { q: { tappedThisWay: true as const } };
+    result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, x: { amount: x, power: true, toughness: false } }, { type: "damageAttacked", amount: x });
+    return true;
+  }
+  // Overclocked Electromancer : « double its power until end of turn » (701.10d : il gagne +X/+0, X étant sa force à la résolution).
+  if (/^double (?:its|~'s) power until end of turn$/i.test(s) && result.targets.length === 0) {
+    result.effects.push({ type: "pumpSelf", power: 0, toughness: 0, x: { amount: { q: { stat: "power", of: "self" } }, power: true, toughness: false } });
+    return true;
+  }
+  // Skyclave Apparition : « the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card ».
+  if ((m = /^the exiled card's owner creates an (X\/X .+? creature token), where X is the mana value of the exiled card$/i.exec(s))) {
+    const token = parseToken(m[1]!);
+    if (token) {
+      result.effects.push({ type: "token", count: 1, token, tapped: false, exiledOwner: true });
+      return true;
+    }
+  }
+  // Bident of Thassa : « Creatures your opponents control attack this turn if able » (les créatures présentes à la résolution, 611.2c).
+  if ((m = /^creatures (.+?) attack this turn if able$/i.exec(s))) {
+    const filter = parsePermanentFilter(`creatures ${m[1]!}`) ?? parsePermanentFilter(`creature ${m[1]!}`);
+    if (filter) {
+      result.effects.push({ type: "grantAll", filter, keywords: [ATTACKS_EACH_COMBAT] });
+      return true;
+    }
+  }
+  // Bespoke Battlewagon : « This Vehicle becomes an artifact creature until end of turn » (sa force et son endurance imprimées, comme équipé, 301.7b).
+  if (/^~ becomes an artifact creature until end of turn$/i.test(s)) {
+    result.effects.push({ type: "animate", self: true, keywords: [], types: ["Artifact"] });
+    return true;
+  }
+  // Katsumasa, Tezzeret : « If it's not a Vehicle, it has base power and toughness 1/1 [until end of turn]. »
+  if ((m = /^if it(?:'s not| isn't) a vehicle, it has base power and toughness (\d+)\/(\d+)(?: until end of turn)?$/i.exec(s)) && prev?.type === "animate") {
+    prev.power = parseInt(m[1]!, 10);
+    prev.toughness = parseInt(m[2]!, 10);
+    prev.unlessVehicle = true;
+    return true;
+  }
+  // Coward : « Target creature can't block this turn and becomes a Coward in addition to its other types until end of turn » (le nom de la
+  // carte, remplacé par « ~ » à la lecture, est ici un sous-type).
+  if ((m = /^target (.+?) (can't block this turn and )?becomes an? (~|[A-Z][a-z]+) in addition to its other (?:creature )?types until end of turn$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const subtype = m[3] === "~" ? cardName : m[3]!;
+    if (filter?.types.includes("creature") && /^[A-Z][a-z]+$/.test(subtype)) {
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      if (m[2]) result.effects.push(...(parsePumpSentence("Target creature can't block this turn", () => t, () => t) ?? []));
+      result.effects.push({ type: "animate", target: t, keywords: [], subtypes: [subtype] });
+      return true;
+    }
+  }
+  // Butch DeLoria : « Put a menace counter on another target creature. It becomes a Rogue in addition to its other types. » (sans durée : pour toujours, 611.2a).
+  if ((m = /^(?:it|that creature) becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
+    result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], forever: true });
+    return true;
+  }
+  // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
+  if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], forever: true, ptMv: true });
+      return true;
+    }
+  }
+  // « Target Vehicle becomes an artifact creature until end of turn » (Mech Hangar, Peacewalker Colossus, Mobilizer Mech),
+  // « Until end of turn, target noncreature artifact you control becomes an artifact creature and gains flying » (Katsumasa).
+  if (
+    (m = /^(?:until end of turn, )?((?:up to one other |up to one |another )?)target (.+?) becomes an? (artifact creature|creature)( until end of turn)?(?: and gains (.+?))?(?: until end of turn)?$/i.exec(s)) &&
+    keywordList(m[5] ?? "").every((k) => KEYWORD_HELP[k])
+  ) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1]!) ? { upTo: true } : {}), ...(/another|other/i.test(m[1]!) ? { another: true } : {}) });
+      result.effects.push({ type: "animate", target: t, keywords: m[5] ? keywordList(m[5]) : [], ...(/until end of turn/i.test(s) ? {} : { forever: true }) });
+      return true;
+    }
+  }
+  // Inspiring Call : « Draw a card for each creature you control with a +1/+1 counter on it. Those creatures gain indestructible until end of turn. »
+  if ((m = /^those creatures (gains? .+|gets? .+)$/i.exec(s)) && prev && "count" in prev && typeof prev.count === "object" && "perPermanent" in prev.count && !prev.count.all) {
+    const filter = prev.count.perPermanent;
+    const inner = parseSpellEffects(`Creatures you control ${m[1]!}.`, cardName).effects;
+    if (inner.length === 1 && inner[0]!.type === "grantAll" && filter.controller === "you") {
+      result.effects.push({ ...inner[0]!, filter });
+      return true;
+    }
+  }
+  // Emeria Shepherd : « If that land is a Plains, you may return that nonland permanent card to the battlefield instead. »
+  if ((m = /^[Ii]f that land is an? (Plains|Island|Swamp|Mountain|Forest), you may return (?:that [a-z -]+? card|it) to the battlefield instead$/.exec(s)) && prev?.type === "fromGraveyard" && prev.to === "hand" && !prev.battlefieldIfEvent) {
+    prev.battlefieldIfEvent = m[1]!;
+    return true;
+  }
+  // « It's still a land. » après une animation lue par un autre chemin (Obuun : « where X is … », lu par `parseFactoredQuantity`).
+  if (/^(?:it's still a land|they're still lands)$/i.test(s) && prev?.type === "animate") return true;
+  // Inkmoth Nexus, terrains-créatures : « ~ becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land. »
+  // Needle Spires : « Until end of turn, ~ becomes a 2/1 red and white Elemental creature with double strike. » ; Obuun : « up to one target land you
+  // control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power » (X lu par `parseFactoredQuantity`) ;
+  // Embodiment of Insight : « you may have target land you control become a 3/3 Elemental creature with haste until end of turn » ;
+  // Waker of the Wilds, éveil : « That land becomes a 0/0 Elemental creature with haste » (sans durée : pour toujours, 611.2a).
+  if (
+    (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|(?:[Uu]p to one |[Aa]nother )?target (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn)?$/.exec(s)) &&
+    keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
+    (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X"))
+  ) {
+    const timed = /^until end of turn, /i.test(s) || !!m[9];
+    const who = m[1]!;
+    const filter = m[2] ? parsePermanentFilter(m[2]) : null;
+    const lastTarget = result.targets.length - 1;
+    const ok = who === "~" ? timed && !/^have /i.test(s.replace(/^until end of turn, /i, "")) : /^that land$/i.test(who) ? lastTarget >= 0 && !timed : !!filter;
+    if (ok) {
+      const colors = (m[5] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
+      const subtypes = (m[6] ?? "").trim().split(" ").filter(Boolean);
+      const pt = m[3] === "X" ? { power: 0, toughness: 0, ptX: true as const } : { power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) };
+      const on =
+        who === "~"
+          ? { self: true }
+          : /^that land$/i.test(who)
+            ? { target: lastTarget }
+            : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}), ...(/^another/i.test(who) ? { another: true } : {}) }) };
+      result.effects.push({
+        type: "animate",
+        ...on,
+        ...pt,
+        keywords: keywordList(m[8] ?? ""),
+        ...(m[7] ? { types: ["Artifact"] } : {}),
+        ...(subtypes.length > 0 ? { subtypes } : {}),
+        ...(colors.length > 0 ? { colors } : {}),
+        ...(timed ? {} : { forever: true }),
+      });
+      if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
+      return true;
+    }
+  }
+  // Animations plus riches : Sarkhan the Masterless (« each planeswalker you control becomes a 4/4 red Dragon creature and gains flying »),
+  // Gideon Jura (« ~ becomes a 6/6 Human Soldier creature that's still a planeswalker »), Vronos (« … and gains vigilance, indestructible,
+  // and "This creature can't be blocked." »), Sparkshaper Visionary (« they become 3/3 blue Bird creatures with flying, hexproof, and "…" »).
+  {
+    // Gideon, Battle-Forged : « becomes a 4/4 Human Soldier creature with indestructible that's still a planeswalker » (même sens que l'ordre inverse).
+    const sa = s.replace(/ creature with ([a-z ,]+?) (that's still an? (?:planeswalker|land))$/, " creature $2 with $1");
+    const am = /^((?:[Uu]ntil end of turn, )?)(~|[Tt]hey|[Ee]ach (.+?)|(?:[Uu]p to one )?[Tt]arget (.+?)) becomes? (?:an? )?(\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creatures?( that's still an? (?:planeswalker|land))?(?: with (.+?))?(?: and gains? (.+?))?( until end of turn)?$/.exec(sa);
+    const split = (t: string | undefined): { keywords: string[]; abilities: string[] } | null => {
+      if (!t) return { keywords: [], abilities: [] };
+      const abilities = [...t.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/~/g, "this creature"));
+      const rest = t.replace(/,? (?:and )?"[^"]+"/g, "").replace(/,?\s*and\s*$/, "").trim();
+      const keywords = rest ? keywordList(rest) : [];
+      if (rest && (keywords.length === 0 || !keywords.every((k) => KEYWORD_HELP[k]))) return null;
+      return { keywords, abilities };
+    };
+    const withPart = am ? split(am[11]) : null;
+    const gainsPart = am ? split(am[12]) : null;
+    const who = am?.[2] ?? "";
+    // Nissa, Sage Animist : « Untap up to six target lands. They become 6/6 Elemental creatures. » : la série de cibles identiques qui précède.
+    let runStart = result.targets.length - 1;
+    const sameSpec = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+    while (runStart > 0 && sameSpec(result.targets[runStart - 1], result.targets.at(-1))) runStart--;
+    const series = result.targets.length > 1 && runStart < result.targets.length - 1 && runStart >= 0;
+    const lastAny = result.targets.length > 0 && (result.targets.at(-1)!.anyNumber || series);
+    const filter = am?.[3] ? parsePermanentFilter(am[3]) : am?.[4] ? parsePermanentFilter(am[4]) : null;
+    const timed = !!am && (!!am[1] || !!am[13]);
+    const okSubject = who === "~" ? timed : /^they$/i.test(who) ? lastAny : !!filter;
+    // Seulement les formes que la branche précédente ne lit pas (pluriel, « each », « that's still », « and gains », capacité entre guillemets).
+    const richer = !!am && (/^they$|^each /i.test(who) || !!am[10] || !!am[12] || /"/.test(am[11] ?? ""));
+    if (am && withPart && gainsPart && okSubject && richer) {
+      const colors = (am[7] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
+      const subtypes = (am[8] ?? "").trim().split(" ").filter(Boolean);
+      const on =
+        who === "~"
+          ? { self: true }
+          : /^they$/i.test(who)
+            ? { target: series ? runStart : result.targets.length - 1, each: true }
+            : /^each /i.test(who)
+              ? { filter: filter! }
+              : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}) }) };
+      const abilities = [...withPart.abilities, ...gainsPart.abilities];
+      result.effects.push({
+        type: "animate",
+        ...on,
+        power: parseInt(am[5]!, 10),
+        toughness: parseInt(am[6]!, 10),
+        keywords: [...withPart.keywords, ...gainsPart.keywords],
+        ...(am[9] ? { types: ["Artifact"] } : {}),
+        ...(subtypes.length > 0 ? { subtypes } : {}),
+        ...(colors.length > 0 ? { colors } : {}),
+        ...(abilities.length > 0 ? { abilities } : {}),
+        ...(timed ? {} : { forever: true }),
+      });
+      return true;
+    }
+  }
+  // Sparkshaper Visionary : « choose any number of target planeswalkers you control » (les cibles, que la phrase suivante reprend par « they »).
+  if ((m = /^choose any number of target (.+?)$/i.exec(s)) && /^(?:until end of turn, )?they /i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s( you control)?$/i, "$1").replace(/s$/i, ""));
+    if (filter) {
+      target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true });
+      return true;
+    }
+  }
+  // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
+  if ((m = /^[Uu]ntil end of turn, (?:target (.+?)|each (.+?)) becomes an? ((?:white|blue|black|red|green) )?([A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
+    const filter = parsePermanentFilter(m[1] ?? m[2]!);
+    if (filter && filter.types.includes("creature")) {
+      const common = {
+        keywords: [],
+        power: parseInt(m[5]!, 10),
+        toughness: parseInt(m[6]!, 10),
+        subtypes: [m[4]!],
+        replaceCreatureTypes: true,
+        ...(m[3] ? { colors: [COLORS[m[3].trim().toLowerCase()]!] } : {}),
+      };
+      if (m[1]) result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), ...common });
+      else result.effects.push({ type: "animate", filter, ...common });
+      return true;
+    }
+  }
+  // Zimone, All-Questioning : « create Primo, the Indivisible, a legendary 0/0 green and blue Fractal creature token, then … » (jeton nommé en tête).
+  if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, the [A-Z][\w'-]*)?), (an? (?:legendary )?\d+\/\d+ [a-z ]+?(?: [A-Z][a-z]+)+ creature token)(, then .+)?$/.exec(s))) {
+    s = c.s = `Create ${m[2]!} named ${m[1]!}${m[3] ?? ""}`;
+  }
+  // Commander's Insight : « Target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game. »
+  if (/^target player draws X cards plus an additional card for each time they've cast a commander from the command zone this game$/i.test(s)) {
+    const t = target({ label: "joueur", player: true });
+    result.effects.push({ type: "draw", who: { target: t }, count: { q: { commanderCasts: t, plusX: true } } });
+    return true;
+  }
+  // Expansion Algorithm : « Proliferate X times. »
+  if ((m = /^proliferate (X|two|three|four|five) times$|^proliferate twice$/i.exec(s))) {
+    result.effects.push({ type: "proliferate", times: m[1] ? amount(m[1]) : 2 });
+    return true;
+  }
+  // Open the Way : « X can't be greater than the number of players in the game. »
+  if (/^X can't be greater than the number of players in the game$/i.test(s)) {
+    result.maxXPlayers = true;
+    return true;
+  }
+  // Open the Way : « Reveal cards from the top of your library until you reveal X land cards. Put those land cards onto the battlefield tapped and the rest
+  // on the bottom of your library in a random order. »
+  if (
+    (m = new RegExp(`^reveal cards from the top of your library until you reveal ${NUM} (land|creature|artifact|enchantment|nonland) cards$`, "i").exec(s)) &&
+    (mb = /^put those (?:land|creature|artifact|enchantment|nonland) cards (onto the battlefield( tapped)?|into your hand) and the rest on the bottom of your library in a random order\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+  ) {
+    const kind = m[2]!.toLowerCase();
+    result.effects.push({ type: "revealUntil", types: [kind === "nonland" ? "land" : kind], ...(kind === "nonland" ? { not: true } : {}), to: /hand/i.test(mb[1]!) ? "hand" : "battlefield", count: amount(m[1]!), ...(mb[2] ? { tapped: true } : {}) });
+    followUps.push(/^put those (?:land|creature|artifact|enchantment|nonland) cards (?:onto the battlefield|into your hand)/i);
+    return true;
+  }
+  // Animist's Awakening : « untap those lands » (ceux que l'effet précédent a mis sur le champ de bataille).
+  if (/^untap those lands$/i.test(s) && result.effects.at(-1)?.type === "digPicks") {
+    result.effects.push({ type: "untapThisWay" });
+    return true;
+  }
+  // Oversimplify (après « Exile all creatures. »).
+  if ((m = /^each player creates an? (.+?) and puts a number of (\+1\/\+1) counters on it equal to the total power of creatures they controlled that were exiled this way$/i.exec(s)) && parseToken(m[1]!) && result.effects.at(-1)?.type === "exileAll") {
+    result.effects.push({ type: "eachPlayerTokenExiledPower", token: parseToken(m[1]!)!, kind: m[2]! });
+    return true;
+  }
+  // Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. »
+  if ((m = /^move all counters from target (.+?) onto another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+    const a = parsePermanentFilter(m[1]!)!;
+    const b = parsePermanentFilter(m[2]!)!;
+    const from = target({ label: permanentLabel(a), permanent: a });
+    result.effects.push({ type: "moveAllCounters", from, to: target({ label: permanentLabel(b), permanent: b, distinct: true }) });
+    result.targets[from]!.distinct = true;
+    return true;
+  }
+  // Nexus Mentality : « Remove all counters from target nonland permanent you control. Draw a card for each counter removed this way. »
+  if ((m = /^remove all counters from target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const f = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "removeAllCounters", target: target({ label: permanentLabel(f), permanent: f }) });
+    return true;
+  }
+  if (/^draw a card for each counter removed this way$/i.test(s) && result.effects.at(-1)?.type === "removeAllCounters") {
+    result.effects.push({ type: "draw", who: "you", count: { q: { countersRemoved: true } } });
+    return true;
+  }
+  // Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (aucune cible : choisie à la résolution).
+  if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    result.effects.push({ type: "counterChosen", filter: parsePermanentFilter(m[3]!)!, kind: m[2]!, count: 1, ...(m[1] ? { optional: true } : {}) });
+    return true;
+  }
+  // Zimone's Hypothesis : « Then choose odd or even. Return each creature with power of the chosen quality to its owner's hand. »
+  if (/^(?:then )?choose odd or even$/i.test(s) && (m = /^return each (creature|nonland permanent) with power of the chosen quality to its owner's hand\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    const at = result.effects.length;
+    result.effects.push({ type: "chooseParity" }, { type: "bounceAll", filter: parsePermanentFilter(m[1]!)!, parityOf: at });
+    followUps.push(/^return each (?:creature|nonland permanent) with power of the chosen quality to its owner's hand$/i);
+    return true;
+  }
+  // Lifeblood Hydra : « you gain life and draw cards equal to its power » (une même quantité pour les deux).
+  if ((m = /^you gain life and draw cards equal to (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, result.targets.length - 1);
+    if (q) {
+      result.effects.push({ type: "life", who: "you", amount: q }, { type: "draw", who: "you", count: q });
+      return true;
+    }
+  }
+  // Hydroid Krasis : « you gain half X life and draw half X cards. Round down each time. » (107.1a).
+  if (/^you gain half X life and draw half X cards$/i.test(s) && /^round down each time\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const half = { q: { xPaid: true as const }, half: "down" as const };
+    result.effects.push({ type: "life", who: "you", amount: half }, { type: "draw", who: "you", count: half });
+    followUps.push(/^round down each time$/i);
+    return true;
+  }
+  // The Goose Mother : « create half X Food tokens, rounded up ».
+  if ((m = /^create half X (Food|Treasure|Clue|Blood|Map) tokens, rounded (up|down)$/i.exec(s))) {
+    result.effects.push({ type: "namedToken", name: m[1]!, count: { q: { xPaid: true }, half: m[2]!.toLowerCase() as "up" | "down" }, tapped: false });
+    return true;
+  }
+  // Quandrix Charm : « Target creature has base power and toughness 5/5 until end of turn. » ; Biomass Mutation : « Creatures you control have
+  // base power and toughness X/X until end of turn. » (613.4b, couche 7b).
+  if ((m = /^(target (.+?) has|(.+?) have) base power and toughness (\d+|X)\/(\d+|X) until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter((m[2] ?? m[3])!);
+    if (filter && filter.types.includes("creature")) {
+      const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
+      if (m[2]) result.effects.push({ type: "setBasePT", target: target({ label: permanentLabel(filter), permanent: filter }), power: pt(m[4]!), toughness: pt(m[5]!) });
+      else result.effects.push({ type: "setBasePT", filter, power: pt(m[4]!), toughness: pt(m[5]!) });
+      return true;
+    }
+  }
+  // Tanazir Quandrix : « you may have the base power and toughness of other creatures you control become equal to ~'s power and toughness until end of turn ».
+  if ((m = /^(?:you may )?have the base power and toughness of (other )?(.+?) become equal to ~'s power and toughness until end of turn$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    result.effects.push({ type: "setBasePT", filter: parsePermanentFilter(m[2]!)!, fromSource: true, ...(m[1] ? { exceptSelf: true } : {}) });
+    return true;
+  }
+  // Allosaurus Shepherd : « Until end of turn, each Elf creature you control has base power and toughness 5/5 and becomes a Dinosaur in addition to its other creature types. »
+  if ((m = /^until end of turn, each (.+?) has base power and toughness (\d+)\/(\d+) and becomes an? ([A-Z][a-z]+) in addition to its other creature types$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.includes("creature") && filter.controller === "you") {
+      result.effects.push({ type: "animate", filter, keywords: [], power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[4]!] });
+      return true;
+    }
+  }
+  // « Vehicles you control become artifact creatures until end of turn », « each noncreature artifact you control becomes a 4/4 artifact creature until end of turn ».
+  if ((m = /^(?:each |all )?(.+?) becomes? (?:an? (\d+)\/(\d+) )?artifact creatures? until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.controller === "you") {
+      result.effects.push({ type: "animate", filter, keywords: [], ...(m[2] ? { power: parseInt(m[2], 10), toughness: parseInt(m[3]!, 10) } : {}) });
+      return true;
+    }
+  }
+  return false;
+}
