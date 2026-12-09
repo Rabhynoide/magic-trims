@@ -17,7 +17,7 @@ import type { CardData, CardInstance, CardInstanceId, GameState } from "./types.
  */
 export const cardSharing = {
   /** Cartes partagées entre les états, copiées à la première écriture. */
-  enabled: false,
+  enabled: true,
   /**
    * Vérification (tests) : pas de repli sur une copie complète, et chaque carte partagée est vue à travers un `Proxy`
    * qui refuse les écritures et signale une lecture périmée (une référence lue avant `editCard`, qui ne voit pas les
