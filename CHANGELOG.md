@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
 
 ## Non publié
+- Bot : les cibles distinctes (« another target », Saheeli copiée par Repeated Reverberation) se choisissent parmi les objets pas encore pris ; plus de blocage de la partie (#513).
 
 - **Bot test : Auras, permanents à X et faces arrière enfin lancés (#507)** : le bot « test » des campagnes lance maintenant les Auras avec une cible légale, les permanents dont le coût contient {X} (X petit, de 1 à 3) et toutes les faces des cartes à deux faces, que le bot simple ne tentait jamais. Aucun changement pour les joueurs.
 - **Correctif : partie bloquée par un choix de prévention pendant le paiement (#505, PR 511)** : deux boucliers identiques (deux The Wanderer) ne demandent plus quel effet appliquer ; et quand un sort se révèle impayable après une telle question (blessure d'un Talisman, puis mana manquant), le lancer est annulé et la partie revient à l'état d'avant (règle 733), au lieu de rester bloquée.
