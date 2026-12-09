@@ -21,7 +21,7 @@ describe("jeu manuel désactivé quand tous les decks sont à 100 % (autoOnly)",
     const me = g.turn.activePlayerId;
     for (const action of [
       { type: "draw", count: 1 },
-      { type: "untapAll" },
+      { type: "moveTopOfLibrary", count: 1, to: "graveyard" },
       { type: "adjustLife", playerId: me, delta: 1 },
       { type: "adjustPoison", playerId: me, delta: 1 },
       { type: "setMonarch", playerId: me },

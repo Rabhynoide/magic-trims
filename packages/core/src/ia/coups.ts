@@ -601,7 +601,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   for (const face of faces) {
     for (const way of ways) {
       const faceIndex = face ?? card.faceIndex;
-      const effects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, way.alternative ?? false) : null;
+      const effects = spellEffectsOf(g, card, faceIndex, way.alternative ?? false);
       const spec = effects?.modes;
       const modeLists: (number[] | undefined)[] = [undefined];
       if (spec && modesAtCast(effects)) {
@@ -613,7 +613,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
         const flat = effects && modes ? flattenModes(effects, modes) : effects;
         let specs = flat?.targets ?? [];
         // Aura (303.4a) et mutation (702.140a) : la cible se choisit en lançant le sort.
-        if (!flat && g.settings.enforceRules) {
+        if (!flat) {
           const typeLine = data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
           const aura = auraTarget(typeLine, data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
           if (aura?.permanent || aura?.player) specs = [aura];

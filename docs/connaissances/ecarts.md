@@ -102,7 +102,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
-- 122.1 Solemnity : ajustements manuels de marqueurs permis (contournement voulu) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
+- 122.1 Solemnity : ajustements manuels de marqueurs refusés en partie (jeu manuel retiré) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
 - 118 coûts « pay {E} » : voir famille 2.

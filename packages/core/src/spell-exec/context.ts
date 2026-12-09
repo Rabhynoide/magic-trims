@@ -336,7 +336,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return;
     }
     // 800.4b, 800.4d : aucun jeton n'est créé pour un joueur qui a quitté la partie.
-    if (owners[0]?.hasConceded && g.settings.enforceRules) {
+    if (owners[0]?.hasConceded) {
       if (n > 0) log(g, null, `Aucun jeton n'est créé pour ${owners[0].name} : ce joueur a quitté la partie (800.4b).`);
       return;
     }

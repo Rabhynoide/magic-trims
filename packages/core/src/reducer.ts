@@ -282,16 +282,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     drawCards(g, actor, count);
   },
 
-  shuffleLibrary(g, actor) {
-    shuffleLibrary(g, actor);
-    log(g, actor.id, `${actor.name} mélange sa bibliothèque.`);
-  },
-
   mulligan(g, actor) {
     const choosing = playersChoosingOpeningHand(g).length > 0;
     if (choosing && actor.handKept !== false) throw new ActionError("Tu as déjà gardé ta main.");
-    // Sans règles imposées, le mulligan reste libre (contournement).
-    if (!choosing && g.settings.enforceRules) throw new ActionError("Le mulligan se fait seulement en début de partie.");
+    if (!choosing) throw new ActionError("Le mulligan se fait seulement en début de partie.");
     for (const id of [...actor.zones.hand]) moveCardTo(g, id, "library", "top");
     shuffleLibrary(g, actor);
     for (let i = 0; i < 7 && actor.zones.library.length > 0; i++) {
@@ -411,7 +405,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     if (controllerId !== undefined) getPlayer(g, controllerId);
     const from = card.zone;
     if (
-      g.settings.enforceRules &&
       !force &&
       (from === "hand" || from === "command") &&
       (to === "battlefield" || to === "stack")
@@ -448,10 +441,8 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const price = unlockCost(g, card, door);
     if (!price) throw new ActionError("Cette porte n'est pas une porte verrouillée d'une Salle.");
     // 709.5e : action spéciale, quand on a la priorité, pile vide, pendant une phase principale de son tour.
-    if (g.settings.enforceRules) {
-      assertSorceryTiming(g, actor, "déverrouiller une porte");
-      if (g.stack.length > 0) throw new ActionError("Tu ne peux déverrouiller une porte que si la pile est vide.");
-    }
+    assertSorceryTiming(g, actor, "déverrouiller une porte");
+    if (g.stack.length > 0) throw new ActionError("Tu ne peux déverrouiller une porte que si la pile est vide.");
     const base = g.cardData[card.originalCardId ?? card.cardId]!;
     const doorName = base.faces![door]!.name;
     payMana(g, actor, price.cost, 0, -price.reduction, card.instanceId, `déverrouiller ${doorName}`);
@@ -538,75 +529,65 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
       }
       // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.
-      if (g.settings.enforceRules && attackers.length === 1) {
+      if (attackers.length === 1) {
         const solo = g.cards[attackers[0]!.cardId];
         if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
       }
-      if (g.settings.enforceRules && attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
+      if (attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
       // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
-      if (g.settings.enforceRules) {
-        for (const id of new Set(attackers.map((a) => a.defender))) {
-          if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
-        }
+      for (const id of new Set(attackers.map((a) => a.defender))) {
+        if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
       }
       // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
-      if (g.settings.enforceRules) {
-        {
-          for (const id of actor.zones.battlefield) {
-            const c = g.cards[id]!;
-            const forced = forcedAttackFor(g, actor.id, id);
-            if (!forced) continue;
-            if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
-            if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
-          }
+      {
+        for (const id of actor.zones.battlefield) {
+          const c = g.cards[id]!;
+          const forced = forcedAttackFor(g, actor.id, id);
+          if (!forced) continue;
+          if (!canAttack(g, c) || cantAttackPlayer(g, c, forced.controllerId) || attackTaxPerCreature(g, forced.controllerId, true) > 0) continue;
+          if (!attackers.some((a) => a.cardId === id && a.permanent === forced.instanceId)) throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
         }
       }
       // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
-      if (g.settings.enforceRules) {
-        const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
-        for (const id of actor.zones.battlefield) {
-          const c = g.cards[id]!;
-          const goaders = goadersOf(g, c);
-          if (!goaders.length || !canAttack(g, c)) continue;
-          // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
-          // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
-          const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
-          if (allowed.length === 0) continue;
-          const declared = attackers.find((a) => a.cardId === id);
-          const name = cardName(g, c);
-          if (!declared) {
-            // 508.1d : si une seule créature peut attaquer, une autre créature obligée d'attaquer remplit déjà l'obligation maximale.
-            if (maxOneCreature(g, true) && attackers.some((a) => { const o = g.cards[a.cardId]!; return goadersOf(g, o).length > 0 || combatDuties(g, o).has(ATTACKS_EACH_COMBAT); })) continue;
-            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
-          }
-          const others = allowed.filter((f) => !goaders.includes(f));
-          // 508.1d : l'obligation est remplie au maximum. Une limite par défenseur (Judoon Enforcers) peut empêcher d'envoyer
-          // toutes les créatures provoquées vers un autre joueur que celui qui les a provoquées : seul le surplus évitable est refusé.
-          if (others.length > 0 && goaders.includes(declared.defender) && !goadViolationUnavoidable(g, actor, attackers, foes)) {
-            throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
-          }
+      const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+      for (const id of actor.zones.battlefield) {
+        const c = g.cards[id]!;
+        const goaders = goadersOf(g, c);
+        if (!goaders.length || !canAttack(g, c)) continue;
+        // Queen Mother Ramonda : seulement les joueurs que la créature a le droit d'attaquer.
+        // Une taxe d'attaque n'est jamais obligatoire (508.1d) : un adversaire qui en impose une ne compte pas.
+        const allowed = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
+        if (allowed.length === 0) continue;
+        const declared = attackers.find((a) => a.cardId === id);
+        const name = cardName(g, c);
+        if (!declared) {
+          // 508.1d : si une seule créature peut attaquer, une autre créature obligée d'attaquer remplit déjà l'obligation maximale.
+          if (maxOneCreature(g, true) && attackers.some((a) => { const o = g.cards[a.cardId]!; return goadersOf(g, o).length > 0 || combatDuties(g, o).has(ATTACKS_EACH_COMBAT); })) continue;
+          throw new ActionError(`${name} est provoqué(e) : elle doit attaquer.`);
+        }
+        const others = allowed.filter((f) => !goaders.includes(f));
+        // 508.1d : l'obligation est remplie au maximum. Une limite par défenseur (Judoon Enforcers) peut empêcher d'envoyer
+        // toutes les créatures provoquées vers un autre joueur que celui qui les a provoquées : seul le surplus évitable est refusé.
+        if (others.length > 0 && goaders.includes(declared.defender) && !goadViolationUnavoidable(g, actor, attackers, foes)) {
+          throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
         }
       }
       // « Attacks each combat if able » (508.1d) : la créature attaque si elle le peut ; une taxe d'attaque n'est jamais obligatoire.
-      if (g.settings.enforceRules) {
-        const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
-        if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
-      }
+      const breach = attackDutyBreach(g, actor, attackers.map((a) => a.cardId));
+      if (breach) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut.`);
     });
     // Taxes d'attaque (Ghostly Prison, Propaganda…) : payées d'office, en engageant des terrains au besoin.
-    if (g.settings.enforceRules) {
-      let tax = 0;
-      let taxMana = "";
-      for (const { defender, permanent } of attackers) {
-        const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)));
-        tax += t.generic;
-        taxMana += t.mana;
-      }
-      if (tax > 0 || taxMana) {
-        // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f).
-        const paid = payMana(g, actor, taxMana, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`);
-        log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${paid.life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${paid.life} PV` : ""} pour attaquer.`);
-      }
+    let tax = 0;
+    let taxMana = "";
+    for (const { defender, permanent } of attackers) {
+      const t = attackTaxFor(g, defender, !!permanent && /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[permanent]!)));
+      tax += t.generic;
+      taxMana += t.mana;
+    }
+    if (tax > 0 || taxMana) {
+      // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f).
+      const paid = payMana(g, actor, taxMana, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`);
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${paid.life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${paid.life} PV` : ""} pour attaquer.`);
     }
     const combat = g.combat;
     combat.attackersDeclared = true;
@@ -689,12 +670,12 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       throw new ActionError("Tu n'as pas de bloqueurs à déclarer.");
     }
     assertStackEmpty(g);
-    if (g.settings.enforceRules && maxOneCreature(g, false)) {
+    if (maxOneCreature(g, false)) {
       const already = Object.keys(combat.blockers).length;
       if (already + new Set(blocks.map((b) => b.cardId)).size > 1) throw new ActionError("Une seule créature peut bloquer à chaque combat.");
     }
     // « ~ can't block alone » (509.1b) : une autre créature doit aussi bloquer (avec les autres bloqueurs déjà déclarés).
-    if (g.settings.enforceRules && blocks.length > 0 && Object.keys(combat.blockers).length + new Set(blocks.map((b) => b.cardId)).size === 1) {
+    if (blocks.length > 0 && Object.keys(combat.blockers).length + new Set(blocks.map((b) => b.cardId)).size === 1) {
       const solo = g.cards[blocks[0]!.cardId];
       if (solo && cantBlockAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas bloquer seule.`);
     }
@@ -739,7 +720,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const requirements = blockRequirementsOf(g, actor.id);
     if (requirements.length > 0) {
       const obeyed = requirements.filter((r) => requirementObeyed(g, combat.blockers, r)).length;
-      const best = planBlockRequirements(g, actor.id, requirements, g.settings.enforceRules && maxOneCreature(g, false)).best;
+      const best = planBlockRequirements(g, actor.id, requirements, maxOneCreature(g, false)).best;
       if (obeyed < best) {
         const missing = requirements.find((r) => !requirementObeyed(g, combat.blockers, r))!;
         const who = missing.blockerId ? cardName(g, g.cards[missing.blockerId]!) : "";
@@ -762,48 +743,31 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
   },
 
-  boostCreature(g, actor, { cardId, power, toughness }) {
-    const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    if (card.zone !== "battlefield") throw new ActionError("Seules les créatures sur le champ de bataille reçoivent un bonus.");
-    if (![power, toughness].every((n) => Number.isInteger(n) && Math.abs(n) <= 100)) {
-      throw new ActionError("Bonus invalide.");
-    }
-    const boost = card.ptBoost ?? { power: 0, toughness: 0 };
-    boost.power += power;
-    boost.toughness += toughness;
-    if (boost.power === 0 && boost.toughness === 0) { delete card.ptBoost; delete card.ptBoostFrom; }
-    else card.ptBoost = boost;
-    const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-    log(g, actor.id, `${cardName(g, card)} reçoit ${sign(power)}/${sign(toughness)} jusqu'à la fin du tour.`);
-    destroyLethal(g);
-  },
-
   playLand(g, actor, { cardId, face, chosenType, untap }) {
     const card = getCard(g, cardId);
     // Kethis : un terrain qu'on peut jouer depuis son cimetière ce tour-ci.
     // Conduit of Worlds : tous ses terrains du cimetière.
     const fromGraveyard =
-      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (g.settings.enforceRules && landsFromGraveyard(g, actor.id)));
+      card.zone === "graveyard" && card.ownerId === actor.id && ((exilePermissionHolds(g, card) && card.castPermission?.lands === true) || (landsFromGraveyard(g, actor.id)));
     // Gix : un terrain exilé de la bibliothèque d'un adversaire, que l'on peut jouer.
     const fromExile = card.zone === "exile" && (card.castPermission?.caster ?? card.ownerId) === actor.id && card.castPermission?.lands === true && exilePermissionHolds(g, card);
     // Bolas's Citadel : un terrain du dessus de sa bibliothèque.
-    const topPlay = g.settings.enforceRules ? topPlayOption(g, card, actor.id) : null;
+    const topPlay = topPlayOption(g, card, actor.id);
     const fromTop = !!topPlay;
     // The Eighth Doctor : un terrain historique de son cimetière, une fois pendant chacun de ses tours.
-    const gyPlay = g.settings.enforceRules && card.zone === "graveyard" && !fromGraveyard ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    const gyPlay = card.zone === "graveyard" && !fromGraveyard ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
     if (!fromExile && (card.ownerId !== actor.id || (card.zone !== "hand" && !fromGraveyard && !fromTop && !gyPlay))) throw new ActionError("Joue un terrain de ta main.");
     const faceIndex = face ?? 0;
     if (!/\bLand\b/.test(faceTypeLine(g, card, faceIndex))) throw new ActionError(`${cardName(g, card)} n'est pas un terrain.`);
     assertSorceryTiming(g, actor, "jouer un terrain");
-    if (actor.landsPlayed >= (g.settings.enforceRules ? landPlaysAllowed(g, actor.id) : 1)) {
+    if (actor.landsPlayed >= landPlaysAllowed(g, actor.id)) {
       throw new ActionError(actor.landsPlayed > 1 ? `Tu as déjà joué ${actor.landsPlayed} terrains ce tour.` : "Tu as déjà joué un terrain ce tour.");
     }
-    if (g.settings.enforceRules && cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
+    if (cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
     const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
     const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
     if (chosen) card.chosenType = chosen;
-    if (untap && g.settings.enforceRules) {
+    if (untap) {
       const offer = entersUntappedChoice(g, actor.id, card, faceIndex);
       if (!offer) throw new ActionError(`${cardName(g, card)} n'a pas de choix pour arriver dégagé.`);
       if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
@@ -893,13 +857,11 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Un sort de créature face cachée : à la vitesse d'un rituel (702.37c).
     assertSorceryTiming(g, actor, "lancer ce sort");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
-    if (g.settings.enforceRules) {
-      const restriction = castRestriction(g, actor.id, "Creature", castThisTurn);
-      if (restriction) throw new ActionError(restriction);
-      if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
-    }
+    const restriction = castRestriction(g, actor.id, "Creature", castThisTurn);
+    if (restriction) throw new ActionError(restriction);
+    if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
-    const reductions = g.settings.enforceRules ? costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" }) : { generic: 0, colored: [] as string[] };
+    const reductions = costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" });
     const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     const stormCount = spellsCastThisTurn(g);
@@ -964,9 +926,9 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
-    const topCast = g.settings.enforceRules && card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
+    const topCast = card.zone === "library" ? topPlayOption(g, card, actor.id) : null;
     // The Eighth Doctor : un sort de permanent historique de son cimetière, une fois pendant chacun de ses tours.
-    const gyPlay = g.settings.enforceRules && card.zone === "graveyard" && !permission && !gyCast ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
+    const gyPlay = card.zone === "graveyard" && !permission && !gyCast ? graveyardPlayOption(g, card, actor.id, face ?? 0) : null;
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
@@ -1002,18 +964,18 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         card.bestowed = true;
       }
       // Spectacle (702.137a) : un adversaire a perdu des points de vie ce tour.
-      if (castAlt === "spectacle" && g.settings.enforceRules && !opponentsOf(g, actor.id).some((o) => o.lifeLost?.turn === g.turn.number && o.lifeLost.amount > 0)) {
+      if (castAlt === "spectacle" && !opponentsOf(g, actor.id).some((o) => o.lifeLost?.turn === g.turn.number && o.lifeLost.amount > 0)) {
         throw new ActionError("Spectacle : aucun adversaire n'a perdu de points de vie ce tour.");
       }
       // Rôder (702.76a) : une source de ce joueur partageant un type de créature avec le sort a infligé des blessures de combat à un joueur ce tour.
-      if (castAlt === "prowl" && g.settings.enforceRules) {
+      if (castAlt === "prowl") {
         const dealt = actor.combatDamageTypes?.turn === g.turn.number ? actor.combatDamageTypes.types : [];
         const own = subtypesOf(g.cardData[card.cardId]?.faces?.[face ?? 0]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "");
         const changeling = /^Changeling\b/m.test(g.cardData[card.cardId]?.oracleText ?? "");
         if (!dealt.some((t) => t === "*" || changeling || own.includes(t))) throw new ActionError("Rôder : aucune créature d'un type commun n'a infligé de blessures de combat à un joueur ce tour.");
       }
       // Déferlement (702.117a) : tu as déjà lancé un autre sort ce tour.
-      if (castAlt === "surge" && g.settings.enforceRules && !(actor.castHistory?.turn === g.turn.number && actor.castHistory.spells.length > 0)) {
+      if (castAlt === "surge" && !(actor.castHistory?.turn === g.turn.number && actor.castHistory.spells.length > 0)) {
         throw new ActionError("Déferlement : tu n'as pas encore lancé d'autre sort ce tour.");
       }
     }
@@ -1036,16 +998,16 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const typeLine = spellTypeLineFor(g, actor.id, faceData?.typeLine ?? data.typeLine);
     if (/\bLand\b/.test(typeLine)) throw new ActionError("Un terrain se joue, il ne se lance pas.");
     // Après-coup (702.127a) : cette moitié ne se lance que depuis un cimetière.
-    if (g.settings.enforceRules && card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
+    if (card.zone !== "graveyard" && /^Aftermath\b/m.test(faceData?.oracleText ?? "")) throw new ActionError("Cette moitié (après-coup) ne se lance que depuis ton cimetière.");
     const spellInfo = { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText };
     // Flash du sort lui-même (Asinine Antics : « if you pay {2} more »), puis donné par un permanent ou par un effet de ce tour.
-    const selfFlash = g.settings.enforceRules && card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0) : null;
-    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (g.settings.enforceRules && flashAllowed(g, actor.id, spellInfo));
+    const selfFlash = card.zone === "hand" ? selfFlashCost(g, actor.id, card, faceIndex, x ?? 0) : null;
+    const otherFlash = /\bInstant\b/.test(typeLine) || data.keywords.includes("Flash") || (flashAllowed(g, actor.id, spellInfo));
     const fast = otherFlash || selfFlash !== null;
     const offTiming = !!selfFlash && !otherFlash && !sorceryTimingNow(g, actor);
     const selfFlashExtra = offTiming ? selfFlash!.cost : "";
     // Teferi, Mage of Zhalfir / Dosan : les sorts d'un joueur ne se lancent qu'à vitesse de rituel, ou seulement pendant son tour.
-    const timingRule = g.settings.enforceRules && !permission?.ignoreTiming && g.pendingCast?.cardId !== cardId ? castTimingRestriction(g, actor.id) : null;
+    const timingRule = !permission?.ignoreTiming && g.pendingCast?.cardId !== cardId ? castTimingRestriction(g, actor.id) : null;
     if (timingRule === "ownTurn" && !isActivePlayer(g, actor.id)) throw new ActionError("Un permanent t'empêche de lancer des sorts en dehors de ton tour.");
     if (timingRule === "sorcery") assertSorceryTiming(g, actor, "lancer ce sort");
     if (g.pendingCast?.cardId === cardId) {
@@ -1063,12 +1025,10 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const xValue = permission?.free ? 0 : (x ?? 0);
     if (!Number.isInteger(xValue) || xValue < 0 || xValue > 100) throw new ActionError("Valeur de X invalide.");
     const castThisTurn = actor.spellsCast?.turn === g.turn.number ? actor.spellsCast.count : 0;
-    if (g.settings.enforceRules) {
-      const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
-      if (restriction) throw new ActionError(restriction);
-      if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
-      if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
-    }
+    const restriction = castRestriction(g, actor.id, typeLine, castThisTurn);
+    if (restriction) throw new ActionError(restriction);
+    if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
+    if (permission?.alone && castThisTurn > 0) throw new ActionError("Tu as déjà lancé un sort ce tour : impossible de lancer cette carte depuis ton cimetière.");
     // Raccord (702.47) : le texte des cartes raccordées s'ajoute au sort Arcane ; elles restent dans la main.
     const spliceCosts: string[] = [];
     if (splice && splice.length > 0) {
@@ -1093,7 +1053,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
       if (!foe || foe.id === actor.id || foe.hasConceded) throw new ActionError("Le cadeau se promet à un adversaire encore en jeu.");
     }
     // Cibles des effets que le moteur sait appliquer (celles d'un cadeau seulement s'il est promis, 702.174m).
-    const parsedEffects = g.settings.enforceRules ? spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined) : null;
+    const parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined);
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
@@ -1112,7 +1072,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     }
     if (alternative && effects?.alternativeLife && actor.life < effects.alternativeLife) throw new ActionError(`Tu n'as pas assez de points de vie (${effects.alternativeLife} à payer).`);
     // « Cast ~ only during combat / if you've cast another spell this turn » (Angelic Favor, Illusory Angel) : lu sur la carte, vaut aussi depuis la main.
-    if (g.settings.enforceRules && !permission?.ignoreTiming) {
+    if (!permission?.ignoreTiming) {
       const early = castWhenError(g, actor.id, card, faceIndex);
       if (early) throw new ActionError(early);
     }
@@ -1152,7 +1112,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     const duplicate = effects ? targetSetError(g, effects.targets, chosen) : null;
     if (duplicate) throw new ActionError(duplicate);
     // Une aura enchante ce qu'on choisit en la lançant (« Enchant creature you control »).
-    const auraSpec = g.settings.enforceRules && !effects ? auraTarget(typeLine, faceData?.oracleText ?? data.oracleText) : null;
+    const auraSpec = !effects ? auraTarget(typeLine, faceData?.oracleText ?? data.oracleText) : null;
     const aura = auraSpec?.permanent || auraSpec?.player ? auraSpec : null;
     if (aura && (chosen.length !== 1 || !isLegalTarget(g, aura, chosen[0]!, actor.id, card.instanceId))) {
       throw new ActionError(`Choisis ce que l'aura enchante : un(e) ${aura.label}.`);
@@ -1313,17 +1273,15 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
         escalateTapped.push(c);
       }
     }
-    // Réductions de coût (Jet Medallion…), seulement quand l'hôte applique les règles.
-    const reductions = g.settings.enforceRules
-      ? costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost) })
-      : { generic: 0, colored: [] as string[] };
+    // Réductions de coût (Jet Medallion…).
+    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost) });
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
-    const selfReduction = g.settings.enforceRules && !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
+    const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
     const reduction = permission?.free || grant || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
-    let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + (g.settings.enforceRules ? striveExtraCost(g, card, faceIndex, chosen.length) : "");
+    let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
     // Bargain (702.166) : sacrifier un artefact, un enchantement ou un jeton en coût supplémentaire facultatif.
     let bargained: CardInstance | undefined;
     if (bargain) {
@@ -1708,35 +1666,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     log(g, actor.id, `${actor.name} ${delta > 0 ? "ajoute" : "dépense"} ${formatMana(Array(Math.abs(delta)).fill(mana))}.`);
   },
 
-  untapAll(g, actor) {
-    for (const id of actor.zones.battlefield) untap(g, g.cards[id]!, { ignoreStun: true });
-    log(g, actor.id, `${actor.name} dégage ses permanents.`);
-  },
-
-  setFaceDown(g, actor, { cardId, faceDown }) {
-    const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    if (card.zone !== "battlefield" && card.zone !== "exile") {
-      throw new ActionError("Une carte ne peut être face cachée que sur le champ de bataille ou en exil.");
-    }
-    const wasVisible = isVisibleToAll(card);
-    card.faceDown = faceDown;
-    if (!faceDown) delete card.faceDownAs;
-    if (faceDown) card.revealedTo = [card.controllerId];
-    const name = wasVisible || !faceDown ? cardName(g, card) : "une carte";
-    log(g, actor.id, `${actor.name} ${faceDown ? "retourne face cachée" : "retourne face visible"} ${name}.`);
-  },
-
-  transform(g, actor, { cardId }) {
-    const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    const faces = g.cardData[card.cardId]?.faces?.length ?? 0;
-    if (faces < 2) throw new ActionError("Cette carte n'a qu'une face.");
-    const before = cardName(g, card);
-    card.faceIndex = (card.faceIndex + 1) % faces;
-    log(g, actor.id, `${actor.name} transforme ${before} en ${cardName(g, card)}.`);
-  },
-
   adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
     const card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
@@ -1771,14 +1700,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     noteAttached(g, card);
   },
 
-  changeControl(g, actor, { cardId, controllerId }) {
-    const card = getCard(g, cardId);
-    assertCanHandle(g, actor, card);
-    if (card.zone !== "battlefield") throw new ActionError("Seuls les permanents changent de contrôleur.");
-    const newController = getPlayer(g, controllerId);
-    if (card.controllerId !== controllerId) giveControl(g, card, controllerId);
-  },
-
   revealCards(g, actor, { cardIds, to }) {
     const targets = to === "all" ? g.turnOrder : to;
     for (const id of targets) getPlayer(g, id);
@@ -1793,20 +1714,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     // Le journal est public : on ne nomme les cartes que si elles sont révélées à tous.
     const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
     log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
-  },
-
-  createToken(g, actor, { card, count, tapped }) {
-    const n = count ?? 1;
-    assertCount(n);
-    g.cardData[card.id] ??= card;
-    for (let i = 0; i < n; i++) {
-      const instance = newInstance(g, card.id, actor.id, "battlefield");
-      instance.isToken = true;
-      instance.tapped = tapped ?? false;
-      actor.zones.battlefield.push(instance.instanceId);
-      emitEnters(g, instance);
-    }
-    log(g, actor.id, `${actor.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${card.name}.`);
   },
 
   adjustLife(g, actor, { playerId, delta }) {
@@ -1855,15 +1762,6 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
     );
   },
 
-  adjustPlayerCounter(g, actor, { playerId, kind, delta }) {
-    const player = getPlayer(g, playerId);
-    if (!kind.trim()) throw new ActionError("Type de marqueur vide.");
-    const value = Math.max(0, (player.counters[kind] ?? 0) + delta);
-    if (value === 0) delete player.counters[kind];
-    else player.counters[kind] = value;
-    log(g, actor.id, `${player.name} a ${value} ${kind}.`);
-  },
-
   nextStep(g, actor, { to }) {
     assertTurnDriver(g, actor);
     assertStackEmpty(g);
@@ -1908,7 +1806,7 @@ const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   stayTapped(g, actor, { cardId, keep }) {
     const card = getCard(g, cardId);
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur du permanent choisit de le dégager ou non.");
-    if (g.settings.enforceRules && !mayStayTapped(g, card)) throw new ActionError(`${cardName(g, card)} n'a pas « You may choose not to untap ».`);
+    if (!mayStayTapped(g, card)) throw new ActionError(`${cardName(g, card)} n'a pas « You may choose not to untap ».`);
     if (keep) card.stayTapped = true;
     else delete card.stayTapped;
     log(g, actor.id, keep ? `${actor.name} ne dégagera pas ${cardName(g, card)} à son étape de dégagement.` : `${actor.name} dégagera ${cardName(g, card)} à son étape de dégagement.`);
@@ -2632,12 +2530,12 @@ export function moveCardTo(
   }
   // 800.4b : un objet qui serait mis sur le champ de bataille ou sur la pile sous le contrôle d'un joueur qui a quitté la partie
   // reste dans sa zone.
-  if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.settings.enforceRules && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
+  if ((to === "battlefield" || to === "stack") && from !== to && !card.ability && g.players[options.controllerId ?? card.controllerId]?.hasConceded) {
     log(g, null, `${cardName(g, card)} reste ${zoneTo(from)} : ${g.players[options.controllerId ?? card.controllerId]!.name} a quitté la partie (800.4b).`);
     return card;
   }
   // Mox Diamond, Lake of the Dead (614.12) : « If this would enter, … instead » : le coût remplace l'arrivée, sinon la carte va au cimetière.
-  if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.ability) {
+  if (to === "battlefield" && from !== "battlefield" && !card.ability) {
     const instead = entersInstead(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
     if (instead && !paidEntersInstead(g, card, instead, options.controllerId ?? card.controllerId)) to = "graveyard";
   }
@@ -2759,16 +2657,14 @@ export function moveCardTo(
       card.hasLoyalty = true;
     }
     // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).
-    if (g.settings.enforceRules) {
-      const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
-      for (const e of extra) {
-        if (e.counter === "loyalty" && !card.hasLoyalty) continue;
-        addCounters(g, card, e.counter, e.count);
-      }
+    const extra = [...(card.enterExtraCounters ?? []).filter((e) => !e.ifType || new RegExp(`\\b${e.ifType}\\b`, "i").test(currentTypeLine(g, card))).map((e) => ({ counter: e.kind, count: e.n })), ...extraEnterCounters(g, card)];
+    for (const e of extra) {
+      if (e.counter === "loyalty" && !card.hasLoyalty) continue;
+      addCounters(g, card, e.counter, e.count);
     }
     delete card.enterExtraCounters;
     // Displaced Dinosaurs (614.12) : le permanent arrive déjà créature 7/7 Dinosaure, en plus de ses autres types, sans fin d'effet.
-    if (g.settings.enforceRules && !card.faceDown)
+    if (!card.faceDown)
       for (const b of enterAsByOthers(g, card)) {
         card.animated = { ...card.animated, power: b.power, toughness: b.toughness, types: ["Creature"], subtypes: b.subtypes, timestamp: nextTimestamp(g), forever: true };
         log(g, null, `${cardName(g, card)} arrive en tant que créature ${b.power}/${b.toughness}${b.subtypes.length ? ` ${b.subtypes.join(" ")}` : ""} en plus de ses autres types.`);
@@ -2793,16 +2689,16 @@ export function moveCardTo(
       } else delete card.protectorId;
     }
     // Une saga arrive avec un marqueur de savoir (ou au chapitre choisi avec la lecture anticipée).
-    if (!card.faceDown && g.settings.enforceRules && sagaChapters(data, card.faceIndex) > 0) {
+    if (!card.faceDown && sagaChapters(data, card.faceIndex) > 0) {
       const start = card.chapter ?? 1;
       if (!countersForbiddenOn(g, card)) card.counters["lore"] = start;
       emit(g, { type: "lore", cardId: card.instanceId, from: start - 1, to: start });
     }
     delete card.chapter;
     // Une Classe arrive au niveau 1 : seules les capacités de ce niveau comptent.
-    if (!card.faceDown && g.settings.enforceRules && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
+    if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
-    if (!card.faceDown && g.settings.enforceRules) {
+    if (!card.faceDown) {
       for (const { counter, count, per, condition, kickedWith, keywords, abilities, each } of entersWithCounters(data, card.faceIndex)) {
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
@@ -2927,7 +2823,7 @@ export function moveCardTo(
         continue;
       }
       // Une aura sans hôte va au cimetière (règle 704.5m).
-      if (g.settings.enforceRules && other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
+      if (other.zone === "battlefield" && /\bAura\b/.test(currentTypeLine(g, other))) {
         moveCardTo(g, other.instanceId, "graveyard", "top");
         log(g, null, `${cardName(g, other)} n'est plus attachée et va au cimetière.`);
       }
@@ -3044,11 +2940,11 @@ export function moveCardTo(
   if (to !== "battlefield") card.faceIndex = 0;
   if (to === "battlefield") card.tapped = options.tapped ?? false;
   // « This land enters tapped », éventuellement « unless … ».
-  if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.faceDown && entersTapped(g.cardData[card.cardId], card.faceIndex)) {
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTapped(g.cardData[card.cardId], card.faceIndex)) {
     card.tapped = !entersUntapped(g, card, options.untapChoice ?? false);
   }
   // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
-  if (to === "battlefield" && from !== "battlefield" && g.settings.enforceRules && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;
 
   if (card.faceDown) {
     card.revealedTo = [card.controllerId];
@@ -3105,7 +3001,7 @@ export function moveCardTo(
     }
     if (what) log(g, null, `${cardName(g, entered)} : ${what === "color" ? "couleur choisie" : "type choisi"} « ${entered.chosenType} ».`);
     // Tibalt, Cosmic Impostor : « As ~ enters, you get an emblem with "…" » (614.1c) : l'emblème parle de cet objet (`exileLink`).
-    if (!entered.faceDown && g.settings.enforceRules) {
+    if (!entered.faceDown) {
       for (const st of staticsOfData(g.cardData[entered.cardId], entered.faceIndex)) {
         if (st.kind !== "enterEmblem") continue;
         const owner = g.players[entered.controllerId]!;
@@ -3364,7 +3260,6 @@ export function emit(g: GameState, event: TriggerEvent): void {
     hit.damageTakenThisTurn = { turn: g.turn.number, total: (hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn.total : 0) + event.amount };
   }
   if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
-  if (!g.settings.enforceRules) return;
   (g.events ??= []).push(event);
 }
 
@@ -3380,7 +3275,7 @@ function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "enter
 
 export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false): void {
   // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
-  if (!fromMove && card.isToken && card.zone === "battlefield" && g.settings.enforceRules && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
+  if (!fromMove && card.isToken && card.zone === "battlefield" && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
     removeFromZone(g, card);
     if (g.combat) removeAttacker(g.combat, card.instanceId);
     delete g.cards[card.instanceId];
@@ -3436,7 +3331,7 @@ export function entryReplacement(g: GameState, card: CardInstance, controllerId:
 
 /** Les remplacements d'arrivée 616.1b-c qui pourraient s'appliquer à `card`. */
 function entryEffects(g: GameState, card: CardInstance): Replacement<EntryEvent>[] {
-  if (!g.settings.enforceRules || card.faceDown) return [];
+  if (card.faceDown) return [];
   const isCreatureData = (e: EntryEvent) => {
     const d = g.cardData[e.dataId];
     return /\bCreature\b/.test(d?.faces?.[e.faceIndex]?.typeLine ?? d?.typeLine ?? "");
@@ -4451,7 +4346,7 @@ function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: B
 export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[]; locked: CardInstanceId[] } {
   const requirements = blockRequirementsOf(g, playerId);
   if (requirements.length === 0) return { blocks: [], locked: [] };
-  const { blocks } = planBlockRequirements(g, playerId, requirements, g.settings.enforceRules && maxOneCreature(g, false));
+  const { blocks } = planBlockRequirements(g, playerId, requirements, maxOneCreature(g, false));
   return { blocks, locked: [...new Set(requirements.flatMap((r) => (r.blockerId ? [r.blockerId] : [])))] };
 }
 
@@ -7037,7 +6932,7 @@ function startCardChoice(g: GameState, card: CardInstance, effects: Effect[], ta
       }
       // Opposition Agent : un adversaire contrôle le joueur pendant sa recherche (il fait tous les choix) ; les cartes trouvées sont exilées.
       const searcher = chooser;
-      const hijacker = g.settings.enforceRules && !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
+      const hijacker = !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
       if (hijacker) chooser = g.players[hijacker]!;
       const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
@@ -7340,7 +7235,7 @@ function exileResolvedAdventure(g: GameState, card: CardInstance, before?: strin
 function finishSpell(g: GameState, card: CardInstance): void {
   if (exileResolvedAdventure(g, card)) return;
   const data = g.cardData[card.cardId];
-  if (card.castFromHand && g.settings.enforceRules && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
+  if (card.castFromHand && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
     const owner = card.ownerId;
     const name = cardName(g, card);
     const exiled = moveCardTo(g, card.instanceId, "exile", "top");
@@ -7349,14 +7244,14 @@ function finishSpell(g: GameState, card: CardInstance): void {
     return;
   }
   // Rachat (702.27a) : un sort dont le rachat a été payé revient dans la main de son propriétaire en se résolvant.
-  if (g.settings.enforceRules && !card.ability && !card.spellCopy && !card.exileIfLeaves && card.kicked && kickerInfo(data, card.faceIndex)?.buyback) {
+  if (!card.ability && !card.spellCopy && !card.exileIfLeaves && card.kicked && kickerInfo(data, card.faceIndex)?.buyback) {
     const name = cardName(g, card);
     moveCardTo(g, card.instanceId, "hand", "top");
     log(g, null, `${name} revient dans la main de ${g.players[card.ownerId]!.name} (rachat).`);
     return;
   }
   // « Exile ~. » (Teferi's Protection).
-  if (g.settings.enforceRules && !card.ability && spellEffectsOf(g, card)?.exileSelf) {
+  if (!card.ability && spellEffectsOf(g, card)?.exileSelf) {
     const name = cardName(g, card);
     const copy = card.spellCopy;
     const exiled = moveCardTo(g, card.instanceId, "exile", "top");
@@ -7371,7 +7266,7 @@ function finishSpell(g: GameState, card: CardInstance): void {
     return;
   }
   // Green Sun's Zenith : « Shuffle ~ into its owner's library. » (une copie cesse simplement d'exister).
-  if (g.settings.enforceRules && !card.ability && !card.spellCopy && spellEffectsOf(g, card)?.shuffleSelf) {
+  if (!card.ability && !card.spellCopy && spellEffectsOf(g, card)?.shuffleSelf) {
     const name = cardName(g, card);
     const owner = g.players[card.ownerId]!;
     moveCardTo(g, card.instanceId, "library", "top");
@@ -7704,7 +7599,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     }
     if (mutateOn) delete card.targets;
     // « You may have ~ enter as a copy of … » (Clone, Sakashima) : son contrôleur choisit d'abord la créature copiée.
-    const asCopy = !card.faceDown && g.settings.enforceRules ? enterAsCopyOf(g.cardData[card.cardId], card.faceIndex) : undefined;
+    const asCopy = !card.faceDown ? enterAsCopyOf(g.cardData[card.cardId], card.faceIndex) : undefined;
     let copyDataId: string | undefined;
     // 616.1c : avec Essence of the Wild, la créature arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
     const start = { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
@@ -7740,7 +7635,7 @@ function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       }
     }
     // Déchaîner (702.98a), émeute (702.136a) : son contrôleur choisit d'avoir le marqueur +1/+1 (ou, pour l'émeute, la célérité).
-    const optional = !card.faceDown && g.settings.enforceRules ? entersWithCounters(g.cardData[copyDataId ?? card.cardId], card.faceIndex).find((e) => e.condition === "chosen" || e.condition === "riot") : undefined;
+    const optional = !card.faceDown ? entersWithCounters(g.cardData[copyDataId ?? card.cardId], card.faceIndex).find((e) => e.condition === "chosen" || e.condition === "riot") : undefined;
     if (optional) {
       const pick = card.choices?.[ENTER_COUNTER_CHOICE];
       const yes = `${WORD_OPTION}Avec un marqueur +1/+1`;
@@ -7938,7 +7833,7 @@ function syncControl(g: GameState): void {
     if (!p) continue;
     if (p.hasConceded) {
       // 800.4c : l'effet de contrôle a pris fin et le contrôleur par défaut a quitté la partie : le permanent est exilé.
-      if (g.settings.enforceRules && !g.players[card.controllerId]?.hasConceded) {
+      if (!g.players[card.controllerId]?.hasConceded) {
         log(g, null, `${cardName(g, card)} est exilé : son contrôleur par défaut, ${p.name}, a quitté la partie (800.4c).`);
         moveCardTo(g, card.instanceId, "exile", "top");
       }
@@ -8371,7 +8266,6 @@ function activateAbility(
   payWith?: ManaSource[],
   xPaid = 0,
 ): void {
-  if (!g.settings.enforceRules) throw new ActionError("L'hôte n'applique pas les règles : gère cette capacité à la main.");
   const card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
@@ -8578,7 +8472,7 @@ function activateAbility(
   const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true };
   // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
-  const abilityReduction = g.settings.enforceRules && !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
+  const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
   const reducedMana = cost.reduction
     ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
     : cost.mana;
@@ -9176,7 +9070,6 @@ function assertNoResponseWindow(g: GameState): void {
  * répondre : il reçoit la priorité, pile vide. Retourne vrai si elle s'ouvre.
  */
 function openResponseWindow(g: GameState, request: PendingAdvance): boolean {
-  if (!g.settings.enforceRules) return false;
   const [active, ...others] = priorityUnits(g);
   const responder = others.find((u) => unitWantsToRespond(g, u, g.turn.step));
   if (!active || !responder) return false;
@@ -9272,7 +9165,7 @@ function advanceTurn(g: GameState, actor: PlayerState, request: PendingAdvance, 
   let moved = false;
   while (wrapped ? !(moved && g.turn.step === target) : stepIndex(g.turn.step) < stepIndex(target)) {
     const first = !moved;
-    if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared && g.settings.enforceRules) {
+    if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared) {
       const breach = attackDutyBreach(g, g.players[g.turn.activePlayerId] ?? actor, []);
       if (breach) {
         if (first) throw new ActionError(`${cardName(g, breach)} attaque à chaque combat si elle le peut : déclarez les attaquants.`);
@@ -9602,16 +9495,14 @@ function continueCombatDamage(g: GameState): void {
   while (combat.damagePasses && combat.damagePasses.length > 0) {
     const pass = combat.damagePasses[0]!;
     const total = combat.damagePassTotal ?? 1;
-    if (g.settings.enforceRules) {
-      const needing = Object.keys(combat.attackers).filter(
-        (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass, total),
-      );
-      if (needing.length > 0) {
-        combat.damagePending = needing;
-        for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
-        log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
-        return;
-      }
+    const needing = Object.keys(combat.attackers).filter(
+      (a) => onBattlefield(g, a) && !(combat.damageConfirmed ?? []).includes(a) && needsDamageAssignment(g, a, pass, total),
+    );
+    if (needing.length > 0) {
+      combat.damagePending = needing;
+      for (const a of needing) (combat.damageSplit ??= {})[a] = defaultDamageSplit(g, a);
+      log(g, null, `Répartition des blessures de ${names(needing.map((a) => g.players[g.cards[a]!.controllerId]!).filter((p, i, all) => all.indexOf(p) === i))} : ${needing.map((a) => cardName(g, g.cards[a]!)).join(", ")}.`);
+      return;
     }
     runDamagePass(g, pass, total);
     combat.damagePasses.shift();
@@ -9755,7 +9646,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     // Initiative (725.2) : le joueur dont des créatures blessent au combat celui qui l'a la prend.
     // C'est une capacité déclenchée de la désignation (« Whenever one or more creatures a player controls deal combat damage to you »),
     // une seule fois par joueur et par étape de dégâts.
-    if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative) && g.settings.enforceRules) {
+    if (g.initiative && g.initiative !== source.controllerId && sharers.some((p) => p.id === g.initiative)) {
       const key = `${g.turn.number}:${g.turn.step}:${g.initiative}`;
       const marks = ((g.initiativeHitMarks ??= {}) as Record<string, string>);
       if (marks[source.controllerId] !== key) {
@@ -9842,41 +9733,39 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
     delete g.monarch;
     if (next) setMonarch(g, next.id);
   }
-  if (g.settings.enforceRules) {
-    const ids = new Set(leaving.map((p) => p.id));
-    for (const card of Object.values(g.cards)) {
-      // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
-      if (g.cards[card.instanceId] !== card) continue;
-      if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
-      if (ids.has(card.ownerId)) {
-        // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
-        if (card.zone === "stack" && (card.ability || card.spellCopy) && ids.has(card.controllerId)) continue;
-        if (card.zone !== "library" && card.zone !== "schemes") moveCardTo(g, card.instanceId, "exile", "top");
-      }
+  const ids = new Set(leaving.map((p) => p.id));
+  for (const card of Object.values(g.cards)) {
+    // Un objet peut cesser d'exister en route (un jeton, une copie ou une capacité liée à une carte déjà partie) : on ne le revoit pas.
+    if (g.cards[card.instanceId] !== card) continue;
+    if (card.zone === "exile" || card.zone === "planarDeck" || card.zone === "plane") continue;
+    if (ids.has(card.ownerId)) {
+      // Ses capacités et copies sur la pile cessent d'exister plus bas (dites dans le journal).
+      if (card.zone === "stack" && (card.ability || card.spellCopy) && ids.has(card.controllerId)) continue;
+      if (card.zone !== "library" && card.zone !== "schemes") moveCardTo(g, card.instanceId, "exile", "top");
     }
-    // 800.4a : les effets qui donnent à un joueur qui part le contrôle d'objets prennent fin ; les permanents reviennent au contrôleur suivant.
-    if (g.continuousEffects) g.continuousEffects = g.continuousEffects.filter((e) => !(e.mod.kind === "control" && ids.has(e.mod.playerId)));
-    // 800.4a : les capacités déclenchées retardées que contrôlait un joueur qui part cessent d'exister.
-    if (g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => !ids.has(d.controllerId));
-    if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
-    // Les permanents qu'un effet de contrôle avait donnés à un joueur qui part reviennent au contrôleur suivant (couche 2).
-    syncControl(g);
-    // 800.4a : les objets de la pile qui ne sont pas des cartes (capacités, copies) et que contrôlait un joueur qui part cessent d'exister ;
-    // les autres objets qu'il contrôle encore (sorts d'un autre propriétaire, permanents mis sous son contrôle sans effet de contrôle) sont exilés.
-    const gone: string[] = [];
-    const exiled: string[] = [];
-    for (const card of Object.values(g.cards)) {
-      if (g.cards[card.instanceId] !== card) continue;
-      if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
-      (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
-      moveCardTo(g, card.instanceId, "exile", "top");
-    }
-    if (gone.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${gone.join(", ")} ${gone.length > 1 ? "cessent" : "cesse"} d'exister (800.4a).`);
-    if (exiled.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${exiled.join(", ")} ${exiled.length > 1 ? "sont exilés" : "est exilé"} (800.4a).`);
-    if (g.combat) {
-      for (const [id, defender] of Object.entries(g.combat.attackers)) {
-        if (ids.has(defender)) removeAttacker(g.combat, id);
-      }
+  }
+  // 800.4a : les effets qui donnent à un joueur qui part le contrôle d'objets prennent fin ; les permanents reviennent au contrôleur suivant.
+  if (g.continuousEffects) g.continuousEffects = g.continuousEffects.filter((e) => !(e.mod.kind === "control" && ids.has(e.mod.playerId)));
+  // 800.4a : les capacités déclenchées retardées que contrôlait un joueur qui part cessent d'exister.
+  if (g.delayedTriggers) g.delayedTriggers = g.delayedTriggers.filter((d) => !ids.has(d.controllerId));
+  if (g.delayedTriggers?.length === 0) delete g.delayedTriggers;
+  // Les permanents qu'un effet de contrôle avait donnés à un joueur qui part reviennent au contrôleur suivant (couche 2).
+  syncControl(g);
+  // 800.4a : les objets de la pile qui ne sont pas des cartes (capacités, copies) et que contrôlait un joueur qui part cessent d'exister ;
+  // les autres objets qu'il contrôle encore (sorts d'un autre propriétaire, permanents mis sous son contrôle sans effet de contrôle) sont exilés.
+  const gone: string[] = [];
+  const exiled: string[] = [];
+  for (const card of Object.values(g.cards)) {
+    if (g.cards[card.instanceId] !== card) continue;
+    if ((card.zone !== "stack" && card.zone !== "battlefield") || !ids.has(card.controllerId)) continue;
+    (card.ability || card.spellCopy ? gone : exiled).push(cardName(g, card));
+    moveCardTo(g, card.instanceId, "exile", "top");
+  }
+  if (gone.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${gone.join(", ")} ${gone.length > 1 ? "cessent" : "cesse"} d'exister (800.4a).`);
+  if (exiled.length > 0) log(g, null, `${names(leaving)} ${leaving.length > 1 ? "quittent" : "quitte"} la partie : ${exiled.join(", ")} ${exiled.length > 1 ? "sont exilés" : "est exilé"} (800.4a).`);
+  if (g.combat) {
+    for (const [id, defender] of Object.entries(g.combat.attackers)) {
+      if (ids.has(defender)) removeAttacker(g.combat, id);
     }
   }
   const active = g.players[g.turn.activePlayerId]!;
@@ -9890,7 +9779,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
       const next = nextActivePlayer(g, active.id);
       // Partie finie : on donne la main sans dérouler de nouveau tour.
       if (next !== null && evaluateOutcomeOver(g)) g.turn.activePlayerId = next;
-      else if (next !== null && g.settings.enforceRules) {
+      else if (next !== null) {
         // 800.4j : le tour continue jusqu'au bout sans joueur actif ; le suivant dans l'ordre du tour reçoit la priorité et fait avancer les étapes.
         log(g, null, `Le tour de ${active.name} continue sans joueur actif : ${g.players[turnDriverId(g)]!.name} reçoit la priorité à sa place (800.4j).`);
         if (g.priority && g.players[g.priority.playerId]!.hasConceded) g.priority.playerId = turnDriverId(g);
@@ -9905,7 +9794,6 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
  * un autre joueur pour le faire (un autre adversaire si le joueur parti était son adversaire, si possible).
  */
 function settleLeftChoices(g: GameState): void {
-  if (!g.settings.enforceRules) return;
   const retried = new Set<string>();
   for (let guard = 0; guard < 20; guard++) {
     const card = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && g.players[c.cardChoice.playerId ?? c.controllerId]?.hasConceded);
@@ -9981,7 +9869,7 @@ function evaluateOutcomeOver(g: GameState): boolean {
  */
 function speedUp(g: GameState, loserId: PlayerId): void {
   const active = g.players[g.turn.activePlayerId];
-  if (!active || !g.settings.enforceRules || active.speed === undefined || active.speed < 1 || active.speed >= 4 || active.speedUpTurn === g.turn.number) return;
+  if (!active || active.speed === undefined || active.speed < 1 || active.speed >= 4 || active.speedUpTurn === g.turn.number) return;
   if (loserId === active.id || areTeammates(g, loserId, active.id)) return;
   // « This ability triggers only once each turn » : c'est une capacité déclenchée de la désignation de vitesse.
   active.speedUpTurn = g.turn.number;
@@ -10050,8 +9938,8 @@ function checkStateBasedActions(g: GameState): void {
 }
 
 function checkStateBasedActionsInner(g: GameState): void {
-  if (g.settings.enforceRules) startEngines(g);
-  if (g.settings.enforceRules) emblemExilePermissions(g);
+  startEngines(g);
+  emblemExilePermissions(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
   for (const p of Object.values(g.players)) {
     const d = p.dungeon;
@@ -10108,34 +9996,32 @@ function checkStateBasedActionsInner(g: GameState): void {
     delete g.legendChoices;
     delete g.legendKept;
     for (const run of sba.actions) run();
-    if (g.settings.enforceRules) {
-      // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
-      // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
-      // Seulement des événements ajoutés (rien que les couches lisent) : une seule évaluation des couches par permanent.
-      withLayerScope(g, () => {
-        for (const card of Object.values(g.cards)) {
-          if (card.zone !== "battlefield" || card.faceDown) continue;
-          // Les capacités déclenchées vues à travers les couches sont au plus les imprimées (`abilitiesWithLayers`) :
-          // sans déclencheur d'état imprimé, inutile de calculer les couches du permanent.
-          if (!abilitiesOf(g.cardData[card.cardId], card.faceIndex).triggers.some((t) => t.condition.on === "stateHolds" || t.condition.on === "lifeAtLeast")) continue;
-          for (const t of abilitiesOfCard(g, card).triggers) {
-            if (t.condition.on === "stateHolds") {
-              if (!staticConditionHolds(g, t.condition.condition, card)) continue;
-            } else if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
-            if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
-            if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
-            if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;
-            emit(g, { type: "lifeState", cardId: card.instanceId });
-          }
-        }
-      });
-      ascendCheck(g);
-      // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
+    // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
+    // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
+    // Seulement des événements ajoutés (rien que les couches lisent) : une seule évaluation des couches par permanent.
+    withLayerScope(g, () => {
       for (const card of Object.values(g.cards)) {
-        if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
-          if (g.players[card.ownerId]!.hasConceded || card.commanderDeclined) continue;
-          askCommanderZone(g, card);
+        if (card.zone !== "battlefield" || card.faceDown) continue;
+        // Les capacités déclenchées vues à travers les couches sont au plus les imprimées (`abilitiesWithLayers`) :
+        // sans déclencheur d'état imprimé, inutile de calculer les couches du permanent.
+        if (!abilitiesOf(g.cardData[card.cardId], card.faceIndex).triggers.some((t) => t.condition.on === "stateHolds" || t.condition.on === "lifeAtLeast")) continue;
+        for (const t of abilitiesOfCard(g, card).triggers) {
+          if (t.condition.on === "stateHolds") {
+            if (!staticConditionHolds(g, t.condition.condition, card)) continue;
+          } else if (t.condition.on !== "lifeAtLeast" || (g.players[card.controllerId]?.life ?? 0) < t.condition.amount) continue;
+          if ((g.events ?? []).some((e) => e.type === "lifeState" && e.cardId === card.instanceId)) continue;
+          if (g.stack.some((id) => g.cards[id]!.ability?.sourceId === card.instanceId && g.cards[id]!.ability?.text === t.text)) continue;
+          if (g.triggerOrder?.some((o) => o.ids.some((id) => g.cards[id]?.ability?.sourceId === card.instanceId))) continue;
+          emit(g, { type: "lifeState", cardId: card.instanceId });
         }
+      }
+    });
+    ascendCheck(g);
+    // Un commandant au cimetière ou en exil retourne dans la zone de commandement (règle 903.9a).
+    for (const card of Object.values(g.cards)) {
+      if (card.isCommander && (card.zone === "graveyard" || card.zone === "exile") && !card.faceDown) {
+        if (g.players[card.ownerId]!.hasConceded || card.commanderDeclined) continue;
+        askCommanderZone(g, card);
       }
     }
     if (g.log.length === before) return;
@@ -10505,7 +10391,6 @@ function scanStateBasedActions(g: GameState): StateBasedScan {
   const actions: (() => void)[] = [];
   const present = (id: CardInstanceId) => g.cards[id]?.zone === "battlefield";
   actions.push(...lethalActions(g));
-  if (!g.settings.enforceRules) return { actions };
   // 704.5a/b/c, 903.10a : défaites (points de vie, bibliothèque vide, poison, blessures de commandant).
   const losers = g.turnOrder
     .map((id) => g.players[id]!)
@@ -10914,7 +10799,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
   }
   // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
-  if (step === "end" && g.monarch && g.settings.enforceRules) {
+  if (step === "end" && g.monarch) {
     const monarch = activePlayers(g).find((p) => p.id === g.monarch);
     if (monarch) {
       log(g, null, `${monarch.name} est le monarque.`);
@@ -10924,7 +10809,7 @@ function enterStep(g: GameState, step: TurnStep): void {
   // Rebond (702.88a) : au début de l'entretien, chaque sort exilé se relance gratuitement ou jamais.
   if (step === "upkeep" && (g.turn.upkeeps ?? 1) <= 1) offerRebound(g);
   // Herald's Horn : la carte du dessus va en main si c'est une créature du type choisi.
-  if (step === "upkeep" && g.settings.enforceRules) {
+  if (step === "upkeep") {
     for (const p of activePlayers(g)) {
       for (const id of p.zones.battlefield) {
         const horn = g.cards[id]!;
@@ -10945,7 +10830,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     }
   }
   // Au début de la première phase principale, un marqueur de savoir sur chaque saga (règle 714.3b).
-  if (step === "main1" && g.settings.enforceRules) {
+  if (step === "main1") {
     for (const p of activePlayers(g)) {
       for (const id of p.zones.battlefield) {
         const card = g.cards[id]!;
@@ -10997,7 +10882,7 @@ function enterStep(g: GameState, step: TurnStep): void {
     case "declareAttackers": {
       // Aucune créature ne peut attaquer : la déclaration (vide) se fait d'office.
       const combat = g.combat;
-      if (!combat || !g.settings.enforceRules) break;
+      if (!combat) break;
       const players = activePlayers(g);
       const able = players.some((p) => p.zones.battlefield.some((id) => canAttack(g, g.cards[id]!)));
       const foes = g.turnOrder.some((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
@@ -11020,7 +10905,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         const able = p.zones.battlefield.some((id) => attackers.some((a) => canBlock(g, g.cards[id]!, a)));
         if (!able) {
           markBlocksDeclared(g, p.id);
-          if (g.settings.enforceRules) log(g, null, `${p.name} n'a aucune créature pouvant bloquer.`);
+          log(g, null, `${p.name} n'a aucune créature pouvant bloquer.`);
         }
       }
       break;
@@ -11096,7 +10981,7 @@ function enterStep(g: GameState, step: TurnStep): void {
         for (const id of p.zones.battlefield) {
           const c = g.cards[id]!;
           // « doesn't untap during your untap step » (Traxos, Claustrophobia), « …next untap step » (Ojutai's Breath).
-          if (c.tapped && g.settings.enforceRules && (doesntUntap(g, c) || skippedNow.has(id) || untapHeld(g, c))) {
+          if (c.tapped && (doesntUntap(g, c) || skippedNow.has(id) || untapHeld(g, c))) {
             log(g, null, `${cardName(g, c)} ne se dégage pas.`);
             continue;
           }
@@ -11110,17 +10995,15 @@ function enterStep(g: GameState, step: TurnStep): void {
       }
       if (players.length > 0) log(g, null, `${names(players)} ${players.length > 1 ? "dégagent leurs" : "dégage ses"} permanents.`);
       // Drumbellower, Unwinding Clock : les autres joueurs dégagent aussi ces permanents.
-      if (g.settings.enforceRules) {
-        for (const id of g.turnOrder) {
-          const other = g.players[id]!;
-          if (other.hasConceded || players.some((p) => p.id === id)) continue;
-          const list = untapDuringOthers(g, id);
-          for (const c of list) {
-            if (doesntUntap(g, c)) continue;
-            untap(g, c);
-          }
-          if (list.length > 0) log(g, null, `${other.name} dégage ${list.map((c) => cardName(g, c)).join(", ")} pendant l'étape de dégagement de ${names(players)}.`);
+      for (const id of g.turnOrder) {
+        const other = g.players[id]!;
+        if (other.hasConceded || players.some((p) => p.id === id)) continue;
+        const list = untapDuringOthers(g, id);
+        for (const c of list) {
+          if (doesntUntap(g, c)) continue;
+          untap(g, c);
         }
+        if (list.length > 0) log(g, null, `${other.name} dégage ${list.map((c) => cardName(g, c)).join(", ")} pendant l'étape de dégagement de ${names(players)}.`);
       }
       break;
     case "draw":
@@ -11129,7 +11012,7 @@ function enterStep(g: GameState, step: TurnStep): void {
       } else {
         for (const p of players) {
           // Solitary Confinement : « Skip your draw step ».
-          if (g.settings.enforceRules && skipsDrawStep(g, p.id)) log(g, null, `${p.name} passe son étape de pioche.`);
+          if (skipsDrawStep(g, p.id)) log(g, null, `${p.name} passe son étape de pioche.`);
           else drawCards(g, p, 1);
         }
       }
@@ -11507,7 +11390,7 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
     emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
     // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
-    if (before === 0 && g.settings.enforceRules && miracleCostFor(g, g.cards[drawnId]!)) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
+    if (before === 0 && miracleCostFor(g, g.cards[drawnId]!)) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
   }
   // « pioche X cartes » avec X = 0 (Zedruu sans permanent donné) : « ne pioche aucune carte » plutôt que « pioche 0 carte ».
   if (drawn > 0 || empty || count === 0) log(g, player.id, drawn === 0 ? `${player.name} ne pioche aucune carte.` : `${player.name} pioche ${plural(drawn, "carte")}.`);
@@ -11526,7 +11409,7 @@ function activeNames(g: GameState): string {
 function planeswalk(g: GameState, actor: PlayerState): void {
   if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
   // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.
-  const susan = g.settings.enforceRules ? actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOf(g, c).some((s) => s.kind === "planeswalkLook")) : undefined;
+  const susan = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOf(g, c).some((s) => s.kind === "planeswalkLook"));
   if (susan && g.planarDeck.length >= 2) {
     const [a, b] = [g.planarDeck[0]!, g.planarDeck[1]!];
     const keep = askReplacementChoice(actor.id, `${cardName(g, susan)} : quel plan mets-tu sur le dessus de la pioche de plans (l'autre va dessous) ?`, [a, b].map((id) => ({ id, label: cardName(g, g.cards[id]!) })), a, true);

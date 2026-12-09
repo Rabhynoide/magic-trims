@@ -212,7 +212,13 @@ describe("Remplacements d'arrivée, ordre 616.1b et c", () => {
     [g, mine] = put(g, "p1", ox, 1);
     expect(g.cards[mine]!.controllerId).toBe("p1");
     // Les jetons d'un adversaire aussi (créés directement sur le champ de bataille, 111.1).
-    g = act(g, "p2", { type: "createToken", card: fakeCard("Soldier", { typeLine: "Token Creature — Soldier", power: "1", toughness: "1" }), count: 2 });
+    for (const n of [0, 1]) {
+      let t: string;
+      [g, t] = inHand(g, "p2", fakeCard("Soldier", { typeLine: "Token Creature — Soldier", power: "1", toughness: "1" }), n);
+      g = structuredClone(g);
+      g.cards[t]!.isToken = true;
+      g = act(g, "p2", { type: "moveCard", cardId: t, to: "battlefield", force: true });
+    }
     const tokens = Object.values(g.cards).filter((c) => c.isToken && c.zone === "battlefield");
     expect(tokens).toHaveLength(2);
     for (const t of tokens) {
