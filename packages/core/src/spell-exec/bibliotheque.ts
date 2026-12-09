@@ -583,6 +583,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "revealHand":
+      // Mindclaw Shaman : déjà révélée au moment du choix du sort à lancer (`castFromHandFree.revealedOf`).
+      if (source.revealedHandFirst) break;
       for (const p of whoOf(effect.who)) {
         for (const id of p.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
         log(g, null, `${p.name} révèle sa main : ${p.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);

@@ -6,6 +6,7 @@ import type { GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deckOracle from "./delina-oracle.json" with { type: "json" };
 import { abilitiesOf } from "../src/triggers.js";
+import { chooseBotAction } from "../src/bot.js";
 import { abilityIndex, act, place, real, resolveAll, toMain } from "./delina-helpers.js";
 
 const bear = (name = "Ours", extra = {}) => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "", ...extra });
@@ -138,6 +139,35 @@ describe("Delina : Mindclaw Shaman", () => {
     g = act(g, "p1", { type: "chooseCards", cardId: trigger, cardIds: [bolt!] });
     expect(g.pendingCast?.cardId).toBe(bolt);
     expect(g.pendingCast?.playerId).toBe("p1");
+  });
+
+  it("révèle la main avant le choix (608.2c), et le bot lance le sort volé : contrôlé par lui, au cimetière de son propriétaire", () => {
+    let g: GameState = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const [expedite] = g.players.p2!.zones.hand;
+    g.cardData[g.cards[expedite!]!.cardId] = { ...fakeCard("Expedite", { typeLine: "Instant", manaCost: "{R}", colors: ["R"], oracleText: "Target creature gains haste until end of turn.\nDraw a card." }), id: g.cards[expedite!]!.cardId };
+    let shaman: string;
+    [g, shaman] = place(g, real("Mindclaw Shaman"), "battlefield");
+    g = resolveAll(g);
+    const trigger = g.stack.at(-1)!;
+    // Le lanceur voit la main au moment de choisir (interface, bot évalué) ; elle n'est révélée qu'une fois.
+    expect(g.cards[trigger]!.cardChoice!.options).toEqual([expedite]);
+    expect(g.cards[expedite!]!.revealedTo).toContain("p1");
+    expect(g.cards[trigger]!.cardChoice!.label).toMatch(/un éphémère ou un rituel/);
+    const handP1 = g.players.p1!.zones.hand.length;
+    // Le bot simple choisit la carte, puis la lance (il y renonçait toujours), en ciblant sa propre créature.
+    let pick = chooseBotAction(g, "p1")!;
+    expect(pick).toEqual({ type: "chooseCards", cardId: trigger, cardIds: [expedite] });
+    g = act(g, "p1", pick);
+    pick = chooseBotAction(g, "p1")!;
+    expect(pick).toMatchObject({ type: "castSpell", cardId: expedite, targets: [{ kind: "card", id: shaman }] });
+    g = act(g, "p1", pick);
+    expect(g.cards[expedite!]!.controllerId).toBe("p1");
+    g = resolveAll(g);
+    expect(g.log.filter((l) => /révèle sa main/.test(l.message))).toHaveLength(1);
+    expect(hasKeyword(g, g.cards[shaman]!, "Haste")).toBe(true);
+    expect(g.players.p1!.zones.hand.length).toBe(handP1 + 1);
+    expect(g.players.p2!.zones.graveyard).toContain(expedite);
   });
 });
 
