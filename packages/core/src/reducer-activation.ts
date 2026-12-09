@@ -45,6 +45,9 @@ export function activateAbility(
   let card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
+  // 605.3b : une capacité de mana que le moteur ne sait pas exécuter ici (Exotic Orchard, Fellwar Stone, Thriving…) ne passe jamais par la pile ni par cette action :
+  // elle s'engage par la voie du mana (`cardManaDetailed`).
+  if (ability.mana && ability.effects.effects.length === 0) throw new ActionError(`${cardName(g, card)} : c'est une capacité de mana, elle s'engage en payant du mana (605.3b), pas en l'activant.`);
   // 702.61a seconde scindée : pas de capacité activée autre qu'une capacité de mana tant que le sort est sur la pile.
   const split = ability.mana ? undefined : splitSecondSpell(g);
   if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucune capacité autre que de mana ne peut être activée.`);

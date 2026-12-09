@@ -720,6 +720,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "counterSelf", kind: counterKind(m[1]!), count: 1, times: "event" }];
   }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|\\w+) counters? on ~$`, "i").exec(s))) {
+    // Nev, the Practical Dean : « put X +1/+1 counters on ~ » : X est la valeur du sort lancé (un nombre, jamais le mot « X »).
+    if (m[1]!.toLowerCase() === "x") return [{ type: "counterSelf", kind: counterKind(m[2]!), count: 1, times: "X" }];
     return [{ type: "counterSelf", kind: counterKind(m[2]!), count: amount(m[1]!) as number }];
   }
   if ((m = /^if ~ was bargained, you may cast the exiled card without paying its mana cost if that spell's mana value is (\w+) or less$/i.exec(s)) && (/^\d+$/.test(m[1]!) || NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined)) {

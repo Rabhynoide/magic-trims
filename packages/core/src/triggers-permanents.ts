@@ -661,7 +661,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
       // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
       if (manaRiderLine(tilde)) continue;
-      if (activated.mana && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

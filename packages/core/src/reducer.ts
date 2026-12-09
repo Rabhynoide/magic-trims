@@ -294,11 +294,11 @@ const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineC
 
 const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
 
-const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "concede", "setPriorityStops", "rollDie"]);
+const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "keepLegend", "concede", "setPriorityStops", "rollDie"]);
 
 const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "rollDie"]);
 
-const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
+const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "chooseNameType", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 
 const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
 

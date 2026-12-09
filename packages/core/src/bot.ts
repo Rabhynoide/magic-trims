@@ -16,7 +16,7 @@ import { freezeState } from "./etat-copie.js";
 import { abilityEffects, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -338,6 +338,11 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
     const i = chosen.findIndex((a) => a.cardId === card.instanceId);
     if (i >= 0) chosen[i] = entry;
     else chosen.push(entry);
+  }
+  // 508.1d : « une seule créature peut attaquer » : une créature obligée qui attaque son planeswalker suffit, le reste est retiré.
+  if (maxOneCreature(g, true) && chosen.length > 1) {
+    const keep = chosen.find((a) => a.permanent !== undefined && forcedAttackFor(g, botId, a.cardId)?.instanceId === a.permanent);
+    if (keep) chosen.splice(0, chosen.length, keep);
   }
   // Les créatures provoquées attaquent forcément, un autre joueur que celui qui les a provoquées si possible.
   for (const card of attackersOf(g, botId)) {
