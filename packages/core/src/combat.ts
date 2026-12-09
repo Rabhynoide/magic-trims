@@ -78,9 +78,9 @@ const COLOR_NAMES: Record<string, string> = { white: "W", blue: "U", black: "B",
 
 /** « Protection from white and from black » : les couleurs dont le permanent est protégé. */
 export function protectionColors(g: GameState, card: CardInstance): string[] {
-  if (card.faceDown) return [];
   const colors: string[] = [];
-  for (const line of faceOf(g, card).oracleText.split("\n").flatMap((l) => l.split(/,\s*(?=protection from )/i))) {
+  // 708.2 : une face cachée n'a aucune capacité imprimée, mais garde celles que les effets lui donnent (couche 6).
+  for (const line of (card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.split(/,\s*(?=protection from )/i))) {
     const clean = line.replace(/\([^)]*\)/g, "").trim();
     if (!/^Protection from /i.test(clean)) continue;
     for (const m of clean.matchAll(/\bfrom (white|blue|black|red|green)\b/gi)) colors.push(COLOR_NAMES[m[1]!.toLowerCase()]!);
@@ -109,14 +109,13 @@ export function protectedFromObject(...args: Parameters<typeof protectedFromObje
   return withReadOnlyLayers(args[0], () => protectedFromObjectIn(...args));
 }
 function protectedFromObjectIn(g: GameState, card: CardInstance, source: CardInstance, controllerId: PlayerId = source.controllerId): boolean {
-  if (card.faceDown) return false;
   const colors = colorsOf(g, source);
   if (protectedFrom(g, card, colors)) return true;
   const typeLine = faceOf(g, source).typeLine;
   const isCreatureSource = /\bCreature\b/.test(typeLine);
   const subtypes = typeLine.includes("—") ? typeLine.slice(typeLine.indexOf("—") + 1).split(/\s+/).filter(Boolean) : [];
   // Stonecoil Serpent : « Reach, trample, protection from multicolored » : la protection peut suivre d'autres mots-clés sur la ligne.
-  const texts = [...faceOf(g, card).oracleText.split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
+  const texts = [...(card.faceDown ? "" : faceOf(g, card).oracleText).split("\n").flatMap((l) => l.replace(/\([^)]*\)/g, "").trim().split(/,\s*(?=protection from )/i)), ...grantedTo(g, card).keywords];
   for (const line of texts) {
     if (!/^Protection from /i.test(line)) continue;
     // Protection contre un joueur (702.16) : tout ce qu'il contrôle (sources, sorts, capacités, Auras, créatures qui bloquent).
@@ -195,8 +194,9 @@ export function hasKeyword(...args: Parameters<typeof hasKeywordIn>): ReturnType
 function hasKeywordIn(g: GameState, card: CardInstance, keyword: CombatKeyword): boolean {
   // Suspecté (701.60c) : la menace vient de la désignation, même face cachée.
   if (card.suspected && keyword.toLowerCase() === "menace" && card.zone === "battlefield") return true;
-  if (card.faceDown) return false;
   if (grantedTo(g, card).keywords.includes(keyword.toLowerCase())) return true;
+  // 708.2 : face cachée, aucun mot-clé imprimé ; seuls comptent ceux que les effets lui donnent (Thunderfoot Baloth : piétinement).
+  if (card.faceDown) return false;
   // « loses flying » (couche 6) : le mot-clé imprimé est perdu, sauf si un effet plus récent le redonne (traité ci-dessus).
   if (card.zone === "battlefield" && characteristicsBeforePT(g, card).lost?.includes(keyword.toLowerCase())) return false;
   // Les capacités imprimées sont perdues (Darksteel Mutation) : il ne reste que celles qu'on lui a données.

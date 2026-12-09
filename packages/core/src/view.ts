@@ -6,7 +6,7 @@ import { canAttack, creatureStats, isCreature } from "./combat.js";
 import { cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
-import { canSee, handSizeDiscards } from "./reducer.js";
+import { canSee, cardName, handSizeDiscards, trueCardName } from "./reducer.js";
 import {
   HIDDEN_ORDERED_ZONES,
   PLAYER_ZONES,
@@ -252,6 +252,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     if (card.zone === "battlefield" && card.faceDown && card.controllerId !== viewerId) return option;
     const data = g.cardData[card.cardId];
     if (data) cardData[data.id] = data;
+    // Son contrôleur connaît la face cachée (708.5) : le libellé public « une créature face cachée » redevient son nom pour lui.
+    if (card.faceDown && option.label === cardName(g, card) && option.label !== trueCardName(g, card)) option.label = `${trueCardName(g, card)} (face cachée)`;
     return { ...option, card: { ...structuredClone(card), hidden: false } };
   };
   if (g.replacementChoice) {
