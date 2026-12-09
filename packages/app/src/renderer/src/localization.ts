@@ -34,6 +34,8 @@ class Localizer {
     this.found.clear();
     this.queued.clear();
     this.asked.clear();
+    this.pending.clear();
+    this.failures = 0;
     this.notify();
   }
 
@@ -71,7 +73,25 @@ class Localizer {
 
   /** Cartes par appel : les traductions arrivent par morceaux, et un échec n'en perd qu'un. */
   private static readonly CHUNK = 30;
-  private retries = 0;
+  /** Échecs de suite (remis à zéro dès qu'une traduction arrive) : l'attente avant de réessayer grandit. */
+  private failures = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Les cartes non traduites par manque de réponse (Scryfall limité ou injoignable) sont redemandées, sans limite. */
+  private retryLater(ids: string[], lang: string) {
+    for (const id of ids) this.pending.add(id);
+    if (this.retryTimer) return;
+    const delay = Math.min(15_000 * 2 ** this.failures, 5 * 60_000);
+    this.failures++;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (lang !== this.lang) return;
+      for (const id of this.pending) this.asked.delete(id);
+      this.pending.clear();
+      this.notify();
+    }, delay);
+  }
+  private pending = new Set<string>();
 
   private async fetch() {
     this.timer = null;
@@ -90,20 +110,19 @@ class Localizer {
       try {
         result = await window.magic.localizeCards(chunk, lang);
       } catch (err) {
-        // Scryfall injoignable ou limité : anglais pour l'instant, nouvel essai dans une minute (3 fois au plus).
         console.warn("Traduction des cartes impossible", err);
-        const failed = cards.slice(i);
-        if (lang === this.lang && this.retries++ < 3) {
-          setTimeout(() => {
-            if (lang !== this.lang) return;
-            for (const c of failed) this.asked.delete(c.id);
-            this.notify();
-          }, 60_000);
-        }
+        if (lang === this.lang) this.retryLater(cards.slice(i).map((c) => c.id), lang);
         return;
       }
       if (lang !== this.lang) return;
-      for (const card of chunk) this.found.set(card.id, result[card.id] ?? null);
+      const missing: string[] = [];
+      for (const card of chunk) {
+        // Absente de la réponse = pas de réponse (à redemander) ; `null` = pas de traduction dans cette langue.
+        if (card.id in result) this.found.set(card.id, result[card.id] ?? null);
+        else missing.push(card.id);
+      }
+      if (missing.length < chunk.length) this.failures = 0;
+      if (missing.length > 0) this.retryLater(missing, lang);
       this.notify();
     }
   }
