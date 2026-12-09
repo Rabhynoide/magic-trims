@@ -990,6 +990,13 @@ export type PendingAdvance = { type: "nextStep"; to?: TurnStep } | { type: "pass
  */
 export type PriorityStops = TurnStep[];
 
+/** Une option d'un choix de remplacement ou de résolution. `cardId` : la carte que l'option désigne, montrée en image au joueur qui choisit (sinon, l'option dont l'`id` est une carte). */
+export interface ReplacementOption {
+  id: string;
+  label: string;
+  cardId?: CardInstanceId;
+}
+
 export interface GameState {
   id: string;
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
@@ -1101,7 +1108,7 @@ export interface GameState {
    * Règle 616.1 : le joueur concerné choisit lequel de plusieurs effets de remplacement appliquer en premier. L'action qui a
    * déclenché la question (`envelope`) est rejouée avec les réponses (`answers`) quand il a choisi.
    */
-  replacementChoice?: { playerId: PlayerId; what: string; options: { id: string; label: string }[]; recommended: string; kind?: "order" | "choice"; /** Options privées : montrées seulement à `playerId`. */ secret?: boolean; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
+  replacementChoice?: { playerId: PlayerId; what: string; options: ReplacementOption[]; recommended: string; kind?: "order" | "choice"; /** Options privées : montrées seulement à `playerId`. */ secret?: boolean; envelope: { actorId: PlayerId; action: GameAction }; answers: string[] };
   legendChoices?: { playerId: PlayerId; name: string; ids: CardInstanceId[] }[];
   /** 704.5j : les légendes gardées par les joueurs qui ont déjà choisi ; les autres partent avec les autres actions d'état du passage, une fois que chacun a choisi (704.3). */
   legendKept?: CardInstanceId[];

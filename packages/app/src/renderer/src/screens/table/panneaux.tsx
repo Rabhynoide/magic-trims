@@ -183,6 +183,15 @@ export function TriggerOrderPanel(props: { view: GameView }) {
   );
 }
 
+/** Libellé d'une option montrée avec sa carte : le nom anglais du moteur y est remplacé par le nom dans la langue du client. */
+function replacementLabel(view: GameView, card: VisibleCardView, label: string): string {
+  const english = view.cardData[card.cardId];
+  const local = cardName(view, card);
+  const names = [english?.faces?.[card.faceIndex]?.name, english?.name].filter((n): n is string => Boolean(n));
+  for (const n of names) if (label.includes(n)) return label.replace(n, local);
+  return label;
+}
+
 /** Règle 616.1 : plusieurs effets de remplacement s'appliquent au même événement : le joueur concerné choisit lequel passe en premier. */
 export function ReplacementChoicePanel(props: { view: GameView }) {
   const { view } = props;
@@ -197,8 +206,12 @@ export function ReplacementChoicePanel(props: { view: GameView }) {
       </div>
     );
   }
+  const choose = (optionId: string) => void act({ type: "chooseReplacement", optionId });
+  // Les options qui désignent une carte s'affichent en image (langue du client), avec leur libellé en dessous ; les autres restent des boutons.
+  const withCard = pending.options.filter((o) => o.card);
+  const plain = pending.options.filter((o) => !o.card);
   return (
-    <Modal title="Effets de remplacement" onClose={() => {}} peek>
+    <Modal title="Effets de remplacement" onClose={() => {}} wide={withCard.length > 0} peek>
       <p>
         {pending.kind === "choice" ? (
           <>
@@ -210,13 +223,27 @@ export function ReplacementChoicePanel(props: { view: GameView }) {
           </>
         )}
       </p>
-      <div className="row">
-        {pending.options.map((o) => (
-          <button key={o.id} className={o.id === pending.recommended ? "primary" : ""} onClick={() => void act({ type: "chooseReplacement", optionId: o.id })}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+      {withCard.length > 0 && (
+        <div className="zone-grid" data-testid="replacement-cards">
+          {withCard.map((o) => (
+            <div key={o.id} className="scry-card">
+              <Card view={view} card={o.card!} size="medium" onSelect={() => choose(o.id)} />
+              <button className={o.id === pending.recommended ? "primary" : ""} onClick={() => choose(o.id)}>
+                {replacementLabel(view, o.card!, o.label)}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {plain.length > 0 && (
+        <div className="row">
+          {plain.map((o) => (
+            <button key={o.id} className={o.id === pending.recommended ? "primary" : ""} onClick={() => choose(o.id)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
     </Modal>
   );
 }

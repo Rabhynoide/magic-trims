@@ -595,7 +595,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (gyCast?.removeCounters) {
       const removed: string[] = [];
       for (let i = 0; i < gyCast.removeCounters; i++) {
-        const options = counterHolders.flatMap((c) => Object.entries(c.counters).filter(([, n]) => n > 0).map(([kind]) => ({ id: `${c.instanceId}|${kind}`, label: `${cardName(g, c)} : marqueur ${counterLabel(kind)} (${c.counters[kind]})` })));
+        const options = counterHolders.flatMap((c) => Object.entries(c.counters).filter(([, n]) => n > 0).map(([kind]) => ({ id: `${c.instanceId}|${kind}`, cardId: c.instanceId, label: `${cardName(g, c)} : marqueur ${counterLabel(kind)} (${c.counters[kind]})` })));
         if (options.length === 0) break;
         const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(actor.id, `${name} : marqueur à retirer (${i + 1}/${gyCast.removeCounters})`, options, options[0]!.id);
         const [cid, kind] = [pick.slice(0, pick.indexOf("|")), pick.slice(pick.indexOf("|") + 1)];

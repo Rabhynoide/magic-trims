@@ -559,7 +559,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (top2.length === 0) break;
       const pick =
         top2.length === 2
-          ? askReplacementChoice(caster.id, "Manifester la terreur : choisis la carte à manifester (l'autre va au cimetière)", top2.map((id, i) => ({ id: String(i), label: `${cardName(g, g.cards[id]!)} (${i === 0 ? "dessus" : "deuxième"})` })), "0", true)
+          ? askReplacementChoice(caster.id, "Manifester la terreur : choisis la carte à manifester (l'autre va au cimetière)", top2.map((id, i) => ({ id: String(i), cardId: id, label: `${cardName(g, g.cards[id]!)} (${i === 0 ? "dessus" : "deuxième"})` })), "0", true)
           : "0";
       const chosen = top2[Number(pick)]!;
       const moved = moveCardTo(g, chosen, "battlefield", "top", { controllerId: caster.id, faceDown: true });

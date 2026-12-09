@@ -18,6 +18,7 @@ import {
   type PlayerId,
   type PlayerState,
   type PlayerZone,
+  type ReplacementOption,
 } from "./types.js";
 
 /** Une carte que le joueur voit. */
@@ -96,7 +97,10 @@ export interface GameView {
   legendChoices?: GameState["legendChoices"];
   pendingMana?: GameState["pendingMana"];
   /** Règle 616.1 : le joueur concerné choisit quel effet de remplacement appliquer en premier. */
-  replacementChoice?: Pick<NonNullable<GameState["replacementChoice"]>, "playerId" | "what" | "options" | "recommended" | "kind">;
+  replacementChoice?: Pick<NonNullable<GameState["replacementChoice"]>, "playerId" | "what" | "recommended" | "kind"> & {
+    /** `card` : la carte que l'option désigne, pour l'afficher en image (seulement si le joueur qui regarde peut la voir). */
+    options: (ReplacementOption & { card?: VisibleCardView })[];
+  };
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -238,6 +242,18 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.pendingMana) view.pendingMana = structuredClone(g.pendingMana);
+  // L'image de la carte qu'une option désigne : une carte que ce joueur voit, ou une carte de sa main ou de sa bibliothèque que l'effet lui fait regarder pour choisir.
+  const withOptionCard = (o: ReplacementOption, chooserId: PlayerId): ReplacementOption & { card?: VisibleCardView } => {
+    const option = { ...o };
+    const card = g.cards[o.cardId ?? o.id];
+    if (!card) return option;
+    const looked = viewerId === chooserId && card.ownerId === viewerId && (card.zone === "library" || card.zone === "hand");
+    if (!canSee(g, card, viewerId) && !looked) return option;
+    if (card.zone === "battlefield" && card.faceDown && card.controllerId !== viewerId) return option;
+    const data = g.cardData[card.cardId];
+    if (data) cardData[data.id] = data;
+    return { ...option, card: { ...structuredClone(card), hidden: false } };
+  };
   if (g.replacementChoice) {
     const { playerId, what, options, recommended, kind, secret } = g.replacementChoice;
     // Options privées (cartes regardées) : les autres joueurs savent seulement qu'un choix est en cours.
@@ -245,7 +261,7 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     view.replacementChoice = {
       playerId,
       what: hidden ? `${g.players[playerId]!.name} choisit parmi des cartes cachées.` : what,
-      options: hidden ? options.map((o, i) => ({ id: o.id, label: `Option ${i + 1}` })) : structuredClone(options),
+      options: hidden ? options.map((o, i) => ({ id: o.id, label: `Option ${i + 1}` })) : options.map((o) => withOptionCard(o, playerId)),
       recommended,
       ...(kind ? { kind } : {}),
     };
