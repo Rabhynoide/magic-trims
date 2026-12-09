@@ -17,6 +17,8 @@ export interface EffectState {
   drewThisWay?: PlayerId[];
   /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */
   sacrificedCount?: number;
+  /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
+  sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
@@ -146,7 +148,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).
         if ("greatest" in q) return q.greatest === "manaValue" ? Math.max(0, ...allMatching(q.filter).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...allMatching(q.filter).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]));
-        if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
+        if ("sacrificed" in q) return Math.max(0, (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
@@ -263,6 +265,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "opponents") return apnap(opponentsOf(g, caster.id));
     if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "owner") {
+      const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+      const p = g.players[src.ownerId];
+      return p && !p.hasConceded ? [p] : [];
+    }
     if (who === "attacking") {
       const p = g.players[g.turn.activePlayerId];
       return p && !p.hasConceded ? [p] : [];

@@ -311,7 +311,7 @@ type TriggerConditionBase =
   /** Khârn : « When you lose control of ~ » (contrôlée par le joueur qui l'a perdu). */
   | { on: "lostControl" }
   /** « When ~ exploits a creature ». */
-  | { on: "exploits" }
+  | { on: "exploits"; /** Colonel Autumn : « a creature you control exploits a creature ». */ yours?: boolean }
   /** Épuiser (701.43) : la créature elle-même (`self`) ou une créature d'un joueur (« Whenever you exert a creature »). */
   | { on: "exerted"; self?: boolean; whose?: Whose }
   | { on: "enlisted" }
@@ -979,6 +979,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
   }
   if (/^~ exploits a creature$/i.test(t)) return { on: "exploits" };
+  if (/^a creature you control exploits a creature$/i.test(t)) return { on: "exploits", yours: true };
   // Épuiser (701.43) : « You may exert ~ as it attacks. When you do, … » (réécrit), « Whenever you exert a creature ».
   if (/^~ is exerted$/i.test(t)) return { on: "exerted", self: true };
   if (/^you exert a creature$/i.test(t)) return { on: "exerted", whose: "you" };
@@ -1331,6 +1332,13 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
       };
     }
   }
+  // Overseer of Vault 76 : « you may remove three quest counters from among permanents you control. When you do, … » (603.12 : réflexe seulement s'ils ont été retirés).
+  const removeAmong = /^you may remove (two|three|four|five|\d+) ([a-z]+) counters from among permanents you control\. When you do, (.+)$/i.exec(bare);
+  if (removeAmong) {
+    const body = parseSpellEffects(cap(removeAmong[3]!), "~");
+    const count = NUMBER_WORDS[removeAmong[1]!.toLowerCase()] ?? parseInt(removeAmong[1]!, 10);
+    return { effects: { targets: [], effects: [{ type: "removeCountersAmong", kind: removeAmong[2]!.toLowerCase(), count, optional: true }, { type: "reflexive", afterCost: true, effects: { targets: body.targets, effects: body.effects, unknown: [] } }], unknown: body.unknown }, optional: false };
+  }
   // Craig Boone : « put two quest counters on ~. When you do, … » : les marqueurs sont toujours posés, puis la capacité réflexe (603.12) choisit ses cibles.
   const counterReflexive = /^(put (?:a|an|one|two|three|four|\d+) [^.]+? counters? on ~)\. When you do, (.+)$/i.exec(bare);
   if (counterReflexive) {
@@ -1616,7 +1624,7 @@ function parseTriggerBody(text: string): { effects: SpellEffects; optional: bool
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "sacrificeSharedReturn")) return { effects: parsed, optional: false };
   }
   // « copy this spell. You may choose a new target for the copy. » : le choix porte sur la copie, pas sur l'effet.
-  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may (?:look at and )?play (?:that card|them|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bIts controller may sacrifice it\./i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value [^.,]+? from your hand onto the battlefield( tapped)?\.?$/i, "")
+  if (/\bmay\b/i.test(text.replace(/\bat the beginning of your next upkeep, you may cast that card without paying its mana cost\.?/i, "").replace(/\byou may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)\.?$/i, "").replace(/\byou may play lands from among those cards for as long as they remain exiled\.?$/i, "").replace(/\byou may (?:look at and )?play (?:that card|them|those cards|the exiled cards?) this turn\.?$/i, "").replace(/\byou may play that card for as long as (?:~|this saga) remains on the battlefield\.?/i, "").replace(/\bIts controller may sacrifice it\./i, "").replace(/\bhas cascade and you may planeswalk\.?$/i, "").replace(/\. You may exile all other creatures\. If you do, (?:~|this saga) deals \d+ damage to you\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card from your hand onto the battlefield( tapped)?\.?$/i, "").replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value [^.,]+? from your hand onto the battlefield( tapped)?\.?$/i, "")
     // Paladin Elizabeth Taggerdy : « then you may put a creature card with mana value X or less … tapped and attacking, where X is ~'s power » (choix à la résolution).
     .replace(/\b(?:, then|\. Then) you may put an? [^.,]+? card with mana value X or less from your hand onto the battlefield tapped and attacking, where X is ~'s power\.?$/i, "")
     // The Caves of Androzani : « You may put an additional counter of that kind on that permanent » (choix par permanent, `extraCounterKindEach`).
@@ -1753,9 +1761,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const reminder = keywordReminderLines(raw);
     if (reminder) return reminder;
     // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » : une ligne par choix, marquée.
-    const choice = /^(As .+? enters, choose [A-Z][a-z]+ or [A-Z][a-z]+\.)\s*(•.+)$/.exec(raw.trim());
+    const choice = /^(As .+? enters, choose [A-Z][A-Za-z]+ or [A-Z][A-Za-z]+\.)\s*(•.+)$/.exec(raw.trim());
     if (choice) {
-      const bullets = choice[2]!.split("•").map((b) => b.trim()).filter(Boolean).map((b) => /^([A-Z][a-z]+) — (.+)$/.exec(b));
+      const bullets = choice[2]!.split("•").map((b) => b.trim()).filter(Boolean).map((b) => /^([A-Z][A-Za-z]+) — (.+)$/.exec(b));
       if (bullets.every((b) => b)) return [choice[1]!, ...bullets.map((b) => `\u0001${b![1]!}\u0001${b![2]!}`)];
     }
     // Umbral Mantle : « Equipped creature has "{3}, {Q}: This creature gets +2/+2 until end of turn." » : une capacité de l'équipement, dont le coût dégage la créature équipée.
@@ -2151,7 +2159,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -2721,6 +2729,8 @@ export function conditionMatches(
       if (c.on === "lostControl") return event.cardId === source.instanceId && event.previousControllerId !== undefined && event.previousControllerId === source.controllerId;
       return c.on === "controlledByNonOwner" && event.cardId === source.instanceId && g.cards[source.instanceId]?.ownerId !== event.controllerId;
     case "exploits":
+      // Colonel Autumn : « Whenever a creature you control exploits a creature ».
+      if (c.on === "exploits" && c.yours) return g.cards[event.cardId]?.controllerId === source.controllerId;
       return c.on === "exploits" && event.cardId === source.instanceId;
     case "enlisted":
       return c.on === "enlisted" && event.cardId === source.instanceId;

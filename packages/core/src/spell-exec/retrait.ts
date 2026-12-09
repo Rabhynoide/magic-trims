@@ -581,6 +581,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;
           const name = cardName(g, c);
+          if (isCreature(g, c)) state.sacrificedStats = { ...creatureStats(g, c), manaValue: c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0) };
           sacrificePermanent(g, c);
           log(g, null, `${p.name} sacrifie ${name}.`);
         }

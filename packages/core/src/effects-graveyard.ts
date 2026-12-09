@@ -76,6 +76,11 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
 export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => number): Effect[] | null {
   const original = s;
   let m: RegExpExecArray | null;
+  // Marshal's Anthem : « return up to X target creature cards from your graveyard to the battlefield, where X is the number of times ~ was kicked ».
+  if ((m = /^return up to X target (.+? cards?) from your graveyard to the battlefield, where X is the number of times (?:~|it) was kicked$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!.replace(/cards\b/i, "card")} from your graveyard`);
+    if (filter) return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, maxKicks: true }), to: "battlefield" }];
+  }
   const set = parseGraveyardSet(s, target);
   if (set) return set;
   const place = (d: string): "hand" | "battlefield" | "libraryTop" | "libraryBottom" =>

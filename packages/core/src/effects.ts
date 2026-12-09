@@ -663,7 +663,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     // Lisette, Dean of the Root : « put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn » : deux effets
     // sur le même groupe (fixé à la résolution, 611.2c).
     {
-      const lm = /^((?:if you do, )?put an? (?:\+1\/\+1|[a-z]+) counter on each (.+?)) and those creatures gain ([a-z ,]+?) until end of turn$/i.exec(s);
+      const lm = /^((?:if you do, )?put an? (?:\+1\/\+1|[a-z]+) counter on each (.+?)) and (?:those creatures|they) gain ([a-z ,]+?) until end of turn$/i.exec(s);
       if (lm && /creatures?/i.test(lm[2]!)) {
         const kw = lm[3]!;
         const group = lm[2]!.replace(/^creature\b/i, "creatures");
@@ -673,6 +673,15 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
           for (const e of sub.effects) result.effects.push(ifPaid ? { ...e, ifPaid: true } : e);
           continue;
         }
+      }
+    }
+    // Entrapment Maneuver : « Target player sacrifices an attacking creature of their choice. You create X 1/1 white Soldier creature tokens, where X is that creature's toughness. »
+    {
+      const em = /^(?:you )?create X (.+? tokens?), where X is that creature's (power|toughness)$/i.exec(s);
+      const prevSac = result.effects.at(-1);
+      if (em && prevSac?.type === "sacrificeMany" && prevSac.count === 1 && parseToken(em[1]!)) {
+        result.effects.push({ type: "token", count: { q: { sacrificed: em[2]!.toLowerCase() as "power" | "toughness" } }, token: parseToken(em[1]!)!, tapped: false });
+        continue;
       }
     }
     // Aradesh, the Founder : « If that creature's power is 4 or greater, draw a card. » (la créature de l'événement, sans cible).
@@ -1249,6 +1258,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     if (/^(?:~|it) becomes prepared$/i.test(s)) {
       result.effects.push({ type: "becomePrepared" });
       continue;
+    }
+    // General's Enforcer : « Exile target card from a graveyard. If it was a creature card, create … » (la carte visée, où qu'elle soit maintenant).
+    if ((m = /^if it was an? (creature|artifact|enchantment|land|instant|sorcery|planeswalker) card, (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
+      pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, cardType: m[1]!.toLowerCase() } };
+      s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
     // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
     if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
@@ -3202,6 +3216,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
         result.effects.push({ type: "animate", target: t, keywords: [], subtypes: [subtype] });
         continue;
       }
+    }
+    // Butch DeLoria : « Put a menace counter on another target creature. It becomes a Rogue in addition to its other types. » (sans durée : pour toujours, 611.2a).
+    if ((m = /^(?:it|that creature) becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
+      result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], forever: true });
+      continue;
     }
     // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
     if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
