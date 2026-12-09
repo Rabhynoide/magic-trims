@@ -5,7 +5,7 @@ import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
 import type { CardData, GameModeType, GameSettings, GameState, PlayerId, PlayerState, PriorityStops } from "./types.js";
 
-export const DEFAULT_SETTINGS: GameSettings = {
+const DEFAULT_SETTINGS: GameSettings = {
   mode: "freeForAll",
   startingLife: 40,
   archenemyLife: 80,
@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 export const MAX_PLAYERS = 5;
-export const OPENING_HAND_SIZE = 7;
+const OPENING_HAND_SIZE = 7;
 
 export interface NewGamePlayer {
   id: PlayerId;

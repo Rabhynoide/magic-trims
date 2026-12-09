@@ -29,7 +29,7 @@ import { onePlyValue, rootCandidates } from "./bot-evalue.js";
 import { determinize } from "./determinisation.js";
 import { DEFAULT_WEIGHTS, winShares, type EvalWeights } from "./evaluation.js";
 
-export interface SearchOptions {
+interface SearchOptions {
   weights?: EvalWeights;
   /** Temps de réflexion par décision, en millisecondes (défaut : 3 000). C'est le niveau de difficulté. */
   timeMs?: number;
@@ -62,7 +62,7 @@ export interface RootStats {
 export let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
 
 /** La suite de la partie jouée par le bot simple pour tous, jusqu'au tour `untilTurn` (ou `max` actions), puis la part du bot. */
-export function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights): number {
+function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights): number {
   for (let n = 0; n < max; n++) {
     if (g.turn.number >= untilTurn) break;
     if (evaluateOutcome(g).winners) break;

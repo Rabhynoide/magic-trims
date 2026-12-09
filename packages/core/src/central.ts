@@ -153,7 +153,7 @@ export function describeNetworkError(err: unknown, url: string, timeoutMs: numbe
 
 type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
-export interface CentralClientOptions {
+interface CentralClientOptions {
   url: string;
   token?: string;
   /** Délai maximal d'une requête (15 s par défaut : un Worker qui se réveille peut être lent). */

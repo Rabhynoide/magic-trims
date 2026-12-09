@@ -14,7 +14,7 @@ import type { CardData, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
 
 /** Le strict nécessaire d'un WebSocket (celui du navigateur ou de Node 22+). */
-export interface WebSocketLike {
+interface WebSocketLike {
   readonly readyState: number;
   send(data: string): void;
   close(code?: number, reason?: string): void;
@@ -24,9 +24,9 @@ export interface WebSocketLike {
   onmessage: ((ev: { data: unknown }) => void) | null;
 }
 
-export type WebSocketFactory = (url: string) => WebSocketLike;
+type WebSocketFactory = (url: string) => WebSocketLike;
 
-export interface GameClientOptions {
+interface GameClientOptions {
   url: string;
   name: string;
   /** Jeton d'une connexion précédente, pour reprendre sa place. */
@@ -43,7 +43,7 @@ export interface GameClientOptions {
   actionTimeoutMs?: number;
 }
 
-export interface ClientEvents {
+interface ClientEvents {
   welcome: { playerId: PlayerId; token: string; isHost: boolean };
   lobby: LobbyState;
   state: GameView;

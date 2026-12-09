@@ -3,7 +3,7 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type StaticAbility } from "./statics-types.js";
 import { parseStatics } from "./statics-lecture.js";
 
-export const dataStatics = new WeakMap<CardData, StaticAbility[][]>();
+const dataStatics = new WeakMap<CardData, StaticAbility[][]>();
 
 
 export function staticsOfData(data: CardData | undefined, faceIndex = 0): StaticAbility[] {
@@ -17,9 +17,9 @@ export function staticsOfData(data: CardData | undefined, faceIndex = 0): Static
 }
 
 
-export const graveyardStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
+const graveyardStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
 
-export const battlefieldStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
+const battlefieldStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
 
 /** Wonder : les statiques qui ne fonctionnent que depuis le cimetière (liste partagée, calculée une fois). */
 export function graveyardStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
@@ -47,7 +47,7 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 
 
 /** Une Aura retire-t-elle les capacités de ce permanent (couche 6) ? Test rapide avant de calculer les couches. */
-export function maybeStripped(g: GameState, card: CardInstance): boolean {
+function maybeStripped(g: GameState, card: CardInstance): boolean {
   // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
   if (card.animated?.loseAbilities) return true;
   const s = memoInScope(g, "strippers", () => strippers(g));
@@ -56,7 +56,7 @@ export function maybeStripped(g: GameState, card: CardInstance): boolean {
 
 
 /** Les permanents qui pourraient retirer des capacités : un effet « layered » qui les retire (ou fixe les sous-types) touche n'importe qui ; une Aura « becomes » touche son hôte. */
-export function strippers(g: GameState): { any: boolean; becomesOn: Set<string> } {
+function strippers(g: GameState): { any: boolean; becomesOn: Set<string> } {
   const becomesOn = new Set<string>();
   let any = false;
   for (const player of Object.values(g.players)) for (const id of player.zones.battlefield) {
@@ -73,9 +73,9 @@ export function strippers(g: GameState): { any: boolean; becomesOn: Set<string> 
 
 
 /** Les listes de statiques lues sont partagées (cache de `parseStatics`) : leurs drapeaux se calculent une fois. */
-export const stripFlagsCache = new WeakMap<StaticAbility[], { becomes: boolean; strip: boolean }>();
+const stripFlagsCache = new WeakMap<StaticAbility[], { becomes: boolean; strip: boolean }>();
 
-export function stripFlags(statics: StaticAbility[]): { becomes: boolean; strip: boolean } {
+function stripFlags(statics: StaticAbility[]): { becomes: boolean; strip: boolean } {
   let f = stripFlagsCache.get(statics);
   if (!f) {
     f = { becomes: statics.some((s) => s.kind === "becomes"), strip: statics.some((s) => s.kind === "layered" && !!(s.loseAbilities || s.setSubtypes)) };

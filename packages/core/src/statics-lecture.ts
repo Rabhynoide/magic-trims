@@ -10,12 +10,12 @@ import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 
-export const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
+const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
 export const COMBAT_STEPS = ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"];
 
 /** Phrases de « Cast ~ only … » qui désignent des étapes : [texte anglais, étapes, libellé français]. */
-export const CAST_STEP_PHRASES: [RegExp, string[], string][] = [
+const CAST_STEP_PHRASES: [RegExp, string[], string][] = [
   [/^during combat before blockers are declared$/i, ["beginCombat", "declareAttackers"], "pendant le combat, avant la déclaration des bloqueurs"],
   [/^during combat after blockers are declared$/i, ["declareBlockers", "combatDamage", "endCombat"], "pendant le combat, après la déclaration des bloqueurs"],
   [/^during combat$/i, COMBAT_STEPS, "pendant le combat"],
@@ -34,7 +34,7 @@ export const CAST_STEP_PHRASES: [RegExp, string[], string][] = [
 
 
 /** Le reste d'un « Cast ~ only … » : étapes, tour, condition (plusieurs morceaux reliés par « and only »). */
-export function parseCastWhen(rest: string): StaticAbility | null {
+function parseCastWhen(rest: string): StaticAbility | null {
   const out: { steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; labels: string[] } = { labels: [] };
   for (const raw of rest.split(/ and only /i)) {
     const part = raw.trim();
@@ -114,10 +114,10 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
 }
 
 
-export const COLOR_WORD_LETTER: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+const COLOR_WORD_LETTER: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 /** Les quatre autres couleurs, en lettres (« a color other than red »). */
-export function colorsOtherThan(word: string): string[] {
+function colorsOtherThan(word: string): string[] {
   const not = COLOR_WORD_LETTER[word.toLowerCase()];
   return ["W", "U", "B", "R", "G"].filter((c) => c !== not);
 }
@@ -134,7 +134,7 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
 }
 
 
-export function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
@@ -1007,7 +1007,7 @@ export const BASIC_LAND_TYPES = ["Plains", "Island", "Swamp", "Mountain", "Fores
 
 
 /** « Forest lands », « a Swamp », « artifacts » : les types de carte et les sous-types cités. */
-export function parseTypeWords(text: string): { types: string[]; subtypes: string[] } | null {
+function parseTypeWords(text: string): { types: string[]; subtypes: string[] } | null {
   const types: string[] = [];
   const subtypes: string[] = [];
   for (const raw of text.trim().split(/\s+/)) {
@@ -1023,7 +1023,7 @@ export function parseTypeWords(text: string): { types: string[]; subtypes: strin
 
 
 /** Les effets continus de types et de force et d'endurance de base sur un groupe (voir `layered`). */
-export function parseLayered(l: string): StaticAbility | null {
+function parseLayered(l: string): StaticAbility | null {
   let m: RegExpExecArray | null;
   // Humility : « All creatures lose all abilities and have base power and toughness 1/1. »
   if ((m = /^(.+?) lose all abilities and have base power and toughness (\d+)\/(\d+)$/i.exec(l))) {

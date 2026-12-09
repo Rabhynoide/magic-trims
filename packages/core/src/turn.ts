@@ -22,7 +22,7 @@ export const TURN_STEPS = [
 ] as const;
 export type TurnStep = (typeof TURN_STEPS)[number];
 
-export interface TurnPhase {
+interface TurnPhase {
   label: string;
   steps: TurnStep[];
 }

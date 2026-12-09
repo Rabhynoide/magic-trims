@@ -7,7 +7,7 @@ export interface ResolvedDeck {
   cards: { card: CardData; quantity: number }[];
 }
 
-export interface ResolveResult {
+interface ResolveResult {
   deck: ResolvedDeck;
   /** Lignes dont la carte n'a pas été trouvée sur Scryfall. */
   unresolved: DeckEntry[];

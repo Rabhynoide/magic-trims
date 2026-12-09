@@ -87,7 +87,7 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
 }
 
 
-export function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const amount = modifyDamage(g, from, target, raw);
@@ -297,11 +297,11 @@ export function replaceWhoMatches(g: GameState, who: ReplaceWho, controllerId: P
 }
 
 
-export type LifeGainEvent = { result: "gain" | "none" | "lose" | "draw"; amount: number; via?: string };
+type LifeGainEvent = { result: "gain" | "none" | "lose" | "draw"; amount: number; via?: string };
 
 
 /** 614.1a / 616.1 : ce que devient un gain de vie de `amount` PV ; le joueur concerné choisit l'ordre (plus 1 puis double, ou l'inverse). */
-export function lifeGainReplacement(g: GameState, playerId: PlayerId, amount: number): LifeGainEvent {
+function lifeGainReplacement(g: GameState, playerId: PlayerId, amount: number): LifeGainEvent {
   const effects: Replacement<LifeGainEvent>[] = [];
   for (const p of Object.values(g.players)) {
     if (p.hasConceded) continue;
@@ -386,7 +386,7 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
 
 
 /** Les jetons Rôle (111.10j-r) : Aura enchantement incolore « Enchant creature ». */
-export const ROLE_TEXTS: Record<string, string> = {
+const ROLE_TEXTS: Record<string, string> = {
   Cursed: "Enchant creature\nEnchanted creature has base power and toughness 1/1.",
   Monster: "Enchant creature\nEnchanted creature gets +1/+1 and has trample.",
   Royal: "Enchant creature\nEnchanted creature gets +1/+1 and has ward {1}.",

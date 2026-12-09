@@ -7,7 +7,7 @@ import type { GameModeType, GameSettings, GameState, PlayerId, PlayerState } fro
  * et Grande Mêlée (10 joueurs et plus).
  * Planechase est une variante qui se combine avec n'importe quel mode.
  */
-export interface GameModeInfo {
+interface GameModeInfo {
   type: GameModeType;
   label: string;
   description: string;

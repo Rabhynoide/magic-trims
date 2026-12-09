@@ -74,7 +74,7 @@ export function checkInvariants(g: GameState, baseline?: DeckBaseline): string[]
 }
 
 /** Nombre de cartes du deck de chaque joueur au début de la partie (les identifiants d'instance changent à chaque mélange, pas les données). */
-export interface DeckBaseline { dataIds: string[]; counts: Record<string, number> }
+interface DeckBaseline { dataIds: string[]; counts: Record<string, number> }
 
 // Une copie (Clone, Spark Double, Aurora Shifter) compte pour sa vraie carte (`copyBaseId`). Hors jetons, capacités sur la pile et objets sans carte de deck (Radiation, vitesse, initiative, donjons).
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {

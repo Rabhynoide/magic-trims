@@ -148,7 +148,7 @@ export function removeCounters(g: GameState, card: CardInstance, kind: string, n
  * Hardened Scales, Corpsejack Menace, Doubling Season : le nombre de marqueurs réellement mis (614, 616). Quand l'ordre change
  * le résultat (Hardened Scales et un doublement), le contrôleur du permanent choisit (616.1).
  */
-export function counterCount(g: GameState, card: CardInstance, kind: string, n: number): number {
+function counterCount(g: GameState, card: CardInstance, kind: string, n: number): number {
   const owner = g.players[card.controllerId];
   if (!owner) return n;
   const effects: Replacement<{ n: number }>[] = [];
@@ -205,7 +205,7 @@ export function setCounter(g: GameState, card: CardInstance, kind: string, value
  * and it's a 2/2 black Zombie in addition to its other colors and types »),
  * ajoutées une fois pour toutes à `g.cardData` ; rend leur identifiant.
  */
-export function stripPTDefinition(text: string, name: string, strip: boolean): string {
+function stripPTDefinition(text: string, name: string, strip: boolean): string {
   if (!strip) return text;
   const short = name.split(",")[0]!;
   return text
@@ -412,7 +412,7 @@ export function delveCards(g: GameState, actor: PlayerState, spell: CardInstance
 
 
 /** Les valeurs copiables d'une créature face cachée (707.2, 708.2) : une créature 2/2 incolore, sans nom, sans capacités. */
-export function faceDownCopyData(g: GameState): string {
+function faceDownCopyData(g: GameState): string {
   const id = "#face-cachee";
   g.cardData[id] ??= { id, oracleId: id, name: "", manaCost: "", manaValue: 0, typeLine: "Creature", oracleText: "", power: "2", toughness: "2", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "", collectorNumber: "" };
   return id;
@@ -467,7 +467,7 @@ export function enterCopyData(g: GameState, selfDataId: string, copiedId: string
 
 
 /** Ascension (702.131b) : un joueur qui contrôle un permanent avec l'ascension et dix permanents ou plus obtient la bénédiction de la cité. */
-export function ascendCheck(g: GameState): void {
+function ascendCheck(g: GameState): void {
   for (const p of Object.values(g.players)) {
     if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) continue;
     const hasAscend = p.zones.battlefield.some((id) => {

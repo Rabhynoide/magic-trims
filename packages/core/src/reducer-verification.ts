@@ -134,7 +134,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
 }
 
 
-export function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices"]>): void {
+function legendGroups(g: GameState, groups: NonNullable<GameState["legendChoices"]>): void {
   for (const player of Object.values(g.players)) {
     const byName = new Map<string, CardInstanceId[]>();
     for (const id of player.zones.battlefield) {
@@ -158,7 +158,7 @@ export function legendGroups(g: GameState, groups: NonNullable<GameState["legend
  * contre la couleur de l'aura) → cimetière ; Équipement attaché à un permanent qui n'est plus une
  * créature ou qui en est protégé (704.5n) → il se détache et reste sur le champ de bataille.
  */
-export function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
+function illegalAttachmentActions(g: GameState, actions: (() => void)[]): void {
   for (const card of Object.values(g.cards)) {
     const id = card.instanceId;
     // Aura attachée à un joueur (704.5m) : « Enchant player / opponent ». Elle va au cimetière si le joueur
@@ -246,7 +246,7 @@ export function illegalAttachmentActions(g: GameState, actions: (() => void)[]):
  * Rôles (303.7a) : si plusieurs Rôles du même contrôleur sont attachés à un même permanent, tous sauf le plus récent
  * (le dernier arrivé sur le champ de bataille) vont au cimetière de leur propriétaire.
  */
-export function roleRuleActions(g: GameState, actions: (() => void)[]): void {
+function roleRuleActions(g: GameState, actions: (() => void)[]): void {
   for (const player of Object.values(g.players)) {
     const byHost = new Map<CardInstanceId, CardInstance[]>();
     for (const id of player.zones.battlefield) {
@@ -274,7 +274,7 @@ export function roleRuleActions(g: GameState, actions: (() => void)[]): void {
  * 704.5f/g/h : les créatures d'endurance nulle ou négative vont au cimetière, celles qui ont des blessures mortelles (ou
  * infligées par une source avec le contact mortel) sont détruites. Toutes sont repérées avant que la première parte.
  */
-export function lethalActions(g: GameState): (() => void)[] {
+function lethalActions(g: GameState): (() => void)[] {
   const actions: (() => void)[] = [];
   for (const p of Object.values(g.players)) {
     for (const id of p.zones.battlefield) {

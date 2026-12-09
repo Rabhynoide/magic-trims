@@ -25,7 +25,7 @@ export interface SimDeck {
   deck: ResolvedDeck;
 }
 
-export interface SimOptions {
+interface SimOptions {
   /** Un deck par joueur (2 à 5). */
   decks: SimDeck[];
   seed: number;
@@ -50,10 +50,10 @@ export interface SimOptions {
 
 export type BotKind = "simple" | "evalue" | "recherche" | "test";
 
-export type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel" | "incoherence";
+type SimEnd = "victoire" | "nul" | "limite" | "blocage" | "plantage" | "gel" | "incoherence";
 
 /** Relevés d'une partie (option `collectStats`). */
-export interface SimStats {
+interface SimStats {
   /** Lignes du journal qui disent qu'un effet reste à la main (« À appliquer à la main pour … »), avec leur nombre. */
   manual: Record<string, number>;
   /** Noms des cartes de la partie sorties de la bibliothèque (hors jetons). */
@@ -62,7 +62,7 @@ export interface SimStats {
   played: string[];
 }
 
-export interface SimRefusal {
+interface SimRefusal {
   turn: number;
   playerId: PlayerId;
   action: string;
@@ -95,7 +95,7 @@ export interface SimResult {
   stats?: SimStats;
 }
 
-export interface SimGame {
+interface SimGame {
   result: SimResult;
   /** Les actions acceptées, dans l'ordre : de quoi rejouer la partie. */
   replay: SimAction[];

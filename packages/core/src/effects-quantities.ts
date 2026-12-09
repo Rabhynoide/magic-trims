@@ -16,7 +16,7 @@ import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
-export type InnerParse = (sentence: string) => { effects: Effect[]; targets: TargetSpec[] } | null;
+type InnerParse = (sentence: string) => { effects: Effect[]; targets: TargetSpec[] } | null;
 
 /**
  * Champ `Amount` (le nombre de l'effet) de chaque type d'effet qui en a un. Liste fermée : un champ `count: number`

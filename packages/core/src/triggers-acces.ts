@@ -40,7 +40,7 @@ export function sagaChapters(data: CardData | undefined, faceIndex = 0): number 
 
 /** Capacités déclenchées de la face visible d'une carte. */
 /** Capacités lues, par donnée de carte puis par face : une donnée de carte n'est jamais modifiée en place (`cloneState`). */
-export const dataAbilities = new WeakMap<CardData, PermanentAbilities[]>();
+const dataAbilities = new WeakMap<CardData, PermanentAbilities[]>();
 
 
 export function abilitiesOf(data: CardData | undefined, faceIndex = 0): PermanentAbilities {
@@ -57,7 +57,7 @@ export function abilitiesOf(data: CardData | undefined, faceIndex = 0): Permanen
 }
 
 
-export const NO_ABILITIES: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
+const NO_ABILITIES: PermanentAbilities = { triggers: [], activated: [], statics: [], unknown: [] };
 
 
 /** Ce que les couches changent aux capacités : les capacités imprimées perdues, et les capacités gagnées (texte, couche 6). */

@@ -90,7 +90,7 @@ export function zoneBatchOf(g: GameState): number {
 }
 
 
-export function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
+function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
   let rerolls = 0;
@@ -232,14 +232,14 @@ export function applySpellEffectsInner(g: GameState, source: CardInstance, effec
 }
 
 
-export const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
+const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" };
 
 
 /**
  * « protection from the color of your choice » : le contrôleur de l'effet choisit la couleur en le résolvant (608.2d),
  * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
  */
-export function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
+function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
   if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
   const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
   const seen: Record<string, number> = {};
@@ -402,7 +402,7 @@ export const villainKey = (index: number, seat: number) => -(53000 + index * 10 
 export const VILLAIN_OPTIONS = ["Option 1", "Option 2"] as const;
 
 /** Choix scélérat : l'adversaire au plus de PV choisi par le contrôleur, en cas d'égalité (The Master, Gallifrey's End). */
-export const villainMostLifeKey = (index: number) => -(54000 + index);
+const villainMostLifeKey = (index: number) => -(54000 + index);
 
 /** Qui fait face au choix scélérat d'indice `index`, dans l'ordre APNAP ; « wait » : le contrôleur doit d'abord départager les adversaires au plus de PV. */
 export function villainFacingPlayers(g: GameState, card: CardInstance, facing: VillainFacing, controller: PlayerState, targets: Target[], legal: boolean[], index: number): PlayerState[] | "wait" {
@@ -586,13 +586,13 @@ export function inChosenOrder(source: CardInstance, key: number, ids: CardInstan
 }
 
 
-export const TOP_ORDER_LABEL = "Range les cartes qui retournent sur ta bibliothèque : de celle du dessus (à gauche) à la plus basse (à droite)";
+const TOP_ORDER_LABEL = "Range les cartes qui retournent sur ta bibliothèque : de celle du dessus (à gauche) à la plus basse (à droite)";
 
 export const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta bibliothèque : de la plus haute (à gauche) à celle tout en dessous (à droite)";
 
 
 /** 401.4 : les cartes du dessus regardées qui restent et vont au-dessous « in any order » (pas « in a random order »), une fois les prises connues. */
-export function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
+function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
   const chosen = card.choices?.[index] ?? [];
   if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest !== "graveyard" && !effect.randomOrder) {
     return controller.zones.library.slice(0, effect.type === "digPicks" ? digPicksCount(g, card, effect) : effect.count).filter((id) => !chosen.includes(id));

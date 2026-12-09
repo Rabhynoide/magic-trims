@@ -11,7 +11,7 @@ export const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant"
 
 export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
-export const ORDINALS: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
+const ORDINALS: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
 
 
 /** Lit « [your first] legendary spell from your hand » (après « you cast »). */
@@ -102,11 +102,11 @@ export function parseCastFilter(text: string): CastFilter | null {
 }
 
 
-export const OUTLAWS = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
+const OUTLAWS = ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"];
 
 
 /** Les cibles d'un sort lancé : « a creature you control », « an opponent or a creature an opponent controls », « a player ». */
-export function parseCastTargets(text: string): CastFilter["targets"] | null {
+function parseCastTargets(text: string): CastFilter["targets"] | null {
   const t = text.trim();
   const playerWord = (p: string): Whose | null => (/^(?:a player|player)$/i.test(p) ? "any" : /^(?:an )?opponent$/i.test(p) ? "opponent" : /^you$/i.test(p) ? "you" : null);
   const both = /^(an opponent|a player|you) or (.+)$/i.exec(t);

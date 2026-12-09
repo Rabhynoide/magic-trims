@@ -233,7 +233,7 @@ export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardIn
 
 
 /** Paradigme : la première fois qu'un joueur résout un sort de ce nom, il pourra en lancer une copie au début de chacune de ses premières phases principales. */
-export function registerParadigm(g: GameState, card: CardInstance): void {
+function registerParadigm(g: GameState, card: CardInstance): void {
   const owner = g.players[card.controllerId]!;
   const name = cardName(g, card);
   if (owner.paradigms?.includes(name)) return;
@@ -504,7 +504,7 @@ export const ENTER_COUNTER_CHOICE = -3;
 
 
 /** Les données d'un permanent fusionné : celles de la carte du dessus, avec les capacités de toutes ses cartes (702.140e). */
-export function mergedData(g: GameState, merged: NonNullable<CardInstance["merged"]>): string {
+function mergedData(g: GameState, merged: NonNullable<CardInstance["merged"]>): string {
   const id = `mut:${merged.map((m) => `${m.cardId}@${m.faceIndex}`).join("|")}`;
   if (g.cardData[id]) return id;
   const faceOf = (m: (typeof merged)[number]) => {

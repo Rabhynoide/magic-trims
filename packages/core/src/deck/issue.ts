@@ -1,11 +1,11 @@
 /** Création d'une issue GitHub à partir du « Prompt moteur » d'un deck, sans jeton : on ouvre la page « nouvelle issue » préremplie. */
 
-export const ISSUE_REPO = "Rabhynoide/magic-trims";
-export const ISSUE_NEW_URL = `https://github.com/${ISSUE_REPO}/issues/new`;
+const ISSUE_REPO = "Rabhynoide/magic-trims";
+const ISSUE_NEW_URL = `https://github.com/${ISSUE_REPO}/issues/new`;
 /** Au-delà, l'adresse risque d'être refusée par GitHub (limite d'environ 8 000 caractères). */
 export const ISSUE_MAX_URL = 8000;
 
-export interface IssueLink {
+interface IssueLink {
   url: string;
   /** Le prompt est trop long pour l'adresse : il faut le copier dans le presse-papiers, l'utilisateur le colle. */
   needsClipboard: boolean;

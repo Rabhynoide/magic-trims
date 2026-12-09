@@ -4,7 +4,7 @@
  * transforme en liste texte, lue ensuite comme un export collé.
  */
 
-export const ARCHIDEKT_API = "https://archidekt.com/api";
+const ARCHIDEKT_API = "https://archidekt.com/api";
 
 /** Numéro du deck si le texte est (seulement) un lien Archidekt. */
 export function archidektDeckId(text: string): string | null {
@@ -13,7 +13,7 @@ export function archidektDeckId(text: string): string | null {
 }
 
 /** Champs de l'API Archidekt utilisés (le reste est ignoré). */
-export interface ArchidektDeck {
+interface ArchidektDeck {
   name?: string;
   categories?: { name: string; includedInDeck?: boolean; isPremier?: boolean }[];
   cards?: {

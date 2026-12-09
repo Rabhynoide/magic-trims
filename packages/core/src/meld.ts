@@ -4,7 +4,7 @@
  */
 import type { CardData } from "./types.js";
 
-export interface MeldResult {
+interface MeldResult {
   name: string;
   typeLine: string;
   oracleText: string;
@@ -15,7 +15,7 @@ export interface MeldResult {
   keywords: string[];
 }
 
-export const MELD_RESULTS: Record<string, MeldResult> = {
+const MELD_RESULTS: Record<string, MeldResult> = {
   "Hanweir, the Writhing Township": {"name": "Hanweir, the Writhing Township", "typeLine": "Legendary Creature — Eldrazi Ooze", "oracleText": "Trample, haste\nWhenever Hanweir attacks, create two 3/2 colorless Eldrazi Horror creature tokens that are tapped and attacking.", "power": "7", "toughness": "4", "colors": [], "keywords": ["Haste", "Trample"]},
   "Mishra, Lost to Phyrexia": {"name": "Mishra, Lost to Phyrexia", "typeLine": "Legendary Artifact Creature — Phyrexian Artificer", "oracleText": "Whenever Mishra enters or attacks, choose three —\n• Target opponent discards two cards.\n• Mishra deals 3 damage to any target.\n• Destroy target artifact or planeswalker.\n• Creatures you control gain menace and trample until end of turn.\n• Creatures you don't control get -1/-1 until end of turn.\n• Create two tapped Powerstone tokens.", "power": "9", "toughness": "9", "colors": ["B", "R"], "keywords": []},
   "Titania, Gaea Incarnate": {"name": "Titania, Gaea Incarnate", "typeLine": "Legendary Creature — Elemental Avatar", "oracleText": "Reach, vigilance, trample, haste\nTitania's power and toughness are each equal to the number of lands you control.\nWhen Titania enters, return all land cards from your graveyard to the battlefield tapped.\n{3}{G}: Put four +1/+1 counters on target land you control. It becomes a 0/0 Elemental creature with haste. It's still a land.", "power": "*", "toughness": "*", "colors": ["G"], "keywords": ["Reach", "Vigilance", "Haste", "Trample"]},

@@ -17,7 +17,7 @@ import { grantedTextsRead } from "./triggers-acces.js";
  * « {T}: Add X. ~ deals N damage to you. » (Ancient Tomb, terrains de douleur), « {T}, Pay N life: Add X. », « You lose N life. » :
  * une capacité de mana dont l'effet en plus est appliqué par « engager pour du mana » (`manaOptionsDetailed`, 605.3).
  */
-export function manaRiderLine(tilde: string): boolean {
+function manaRiderLine(tilde: string): boolean {
   const m = /^\{T\}(?:, Pay \d+ life)?: Add ([^.]+)\.(.*)$/.exec(tilde.trim());
   if (!m) return false;
   const rest = m[2]!

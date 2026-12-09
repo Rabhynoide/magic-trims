@@ -15,7 +15,7 @@ import { commanderColors } from "./reducer-sorts.js";
 import { priorityUnits } from "./reducer-instances.js";
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
-export function manaTapSick(g: GameState, card: CardInstance): boolean {
+function manaTapSick(g: GameState, card: CardInstance): boolean {
   return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
 }
 
@@ -87,7 +87,7 @@ export function findManaSource(
 }
 
 
-export function findManaSourceIn(
+function findManaSourceIn(
   g: GameState,
   actor: PlayerState,
   need: ManaNeed,
@@ -230,7 +230,7 @@ export function cardManaRestrictions(g: GameState, card: CardInstance): (ManaRes
  * color among permanents you control » (Faeburrow Elder, Bloom Tender), et le
  * mana en plus des auras (Utopia Sprawl, Fertile Ground : un choix par couleur).
  */
-export function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
+function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
   const data = g.cardData[card.cardId];
   if (!data) return [];
   const face = data.faces?.[card.faceIndex];
@@ -321,7 +321,7 @@ export function cardManaDetailed(g: GameState, card: CardInstance, textOverride?
 
 
 /** Les capacités de mana que d'autres permanents donnent à celui-ci (« Lands you control have "…" », « Enchanted land has "…" »). */
-export function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string): string[] {
+function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string): string[] {
   // Capacités de mana gagnées par les couches (Imprisoned in the Moon : « {T}: Add {C} »).
   const abilities: string[] = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card).abilities.filter((t) => /^\{T\}: Add /.test(t)).map((t) => t.replace(/\.?$/, ".")) : [];
   for (const pid of g.turnOrder) {
@@ -347,7 +347,7 @@ export function grantedManaAbilities(g: GameState, card: CardInstance, typeLine:
 
 
 /** Les effets « quand vous engagez un terrain pour du mana » qui s'appliquent à ce permanent engagé par ce joueur. */
-export function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): ManaTapEffect[] {
+function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): ManaTapEffect[] {
   const effects: ManaTapEffect[] = [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
@@ -368,7 +368,7 @@ export function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: stri
 }
 
 
-export const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|Planeswalker|Battle|Legendary|Kindred)$/i;
+const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|Planeswalker|Battle|Legendary|Kindred)$/i;
 
 
 /** Ce mana réservé peut-il payer ce sort (ou cette capacité) ? */
@@ -392,7 +392,7 @@ export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; o
  * Toutes leurs capacités de mana comptent, coûts compris ; celles qui dépendent elles-mêmes de ce que d'autres terrains
  * pourraient produire sont ignorées (106.7), ce qui évite aussi de tourner en rond entre deux Reflecting Pool.
  */
-export function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean, subtype?: string): ManaType[] {
+function landsCouldProduce(g: GameState, playerId: PlayerId, opponents: boolean, subtype?: string): ManaType[] {
   const found = new Set<ManaType>();
   const players = opponents ? opponentsOf(g, playerId) : [g.players[playerId]!];
   for (const p of players) {

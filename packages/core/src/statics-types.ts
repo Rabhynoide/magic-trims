@@ -45,7 +45,7 @@ export interface GraveyardReplace {
 }
 
 
-export const GY_DEST: Record<string, GraveyardReplace["to"]> = {
+const GY_DEST: Record<string, GraveyardReplace["to"]> = {
   "exile it": "exile",
   "exile that card": "exile",
   "put it on top of its owner's library": "libraryTop",

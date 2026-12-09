@@ -332,7 +332,7 @@ export function syncControl(g: GameState): void {
 }
 
 
-export function syncControlOnce(g: GameState): void {
+function syncControlOnce(g: GameState): void {
   pruneContinuousEffects(g);
   for (const [id, playerId] of effectiveControllers(g)) {
     const card = g.cards[id];
@@ -369,7 +369,7 @@ export function spellsCastThisTurn(g: GameState): number {
 
 
 /** Le permanent passe sous le contrôle d'un autre joueur (il a de nouveau le mal d'invocation). */
-export function setController(g: GameState, card: CardInstance, playerId: PlayerId): void {
+function setController(g: GameState, card: CardInstance, playerId: PlayerId): void {
   if (card.controllerId === playerId) return;
   removeFromZone(g, card);
   const previous = card.controllerId;

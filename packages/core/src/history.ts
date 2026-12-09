@@ -8,7 +8,7 @@ import type { GameModeType, LogEntry } from "./types.js";
  * l'hôte, quand la partie a un vainqueur.
  */
 
-export interface GamePlayerSummary {
+interface GamePlayerSummary {
   name: string;
   /** Commandant(s) du deck joué. */
   commanders: string[];
@@ -149,7 +149,7 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-export interface PlayerStats {
+interface PlayerStats {
   name: string;
   games: number;
   wins: number;

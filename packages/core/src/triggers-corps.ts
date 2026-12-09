@@ -8,7 +8,7 @@ export const cache = new Map<string, PermanentAbilities>();
 
 
 /** Filtre d'un coût « unless you return / sacrifice … » : « non-Lair land », « untapped Island », « Forest »… */
-export function unlessFilter(text: string): PermanentFilter | null {
+function unlessFilter(text: string): PermanentFilter | null {
   let t = text.trim();
   let state: "untapped" | undefined;
   if (/^untapped /i.test(t)) {

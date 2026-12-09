@@ -60,7 +60,7 @@ export function askReplacementChoice(playerId: string, what: string, options: { 
   return found.id;
 }
 
-export interface ResolveOptions<E> {
+interface ResolveOptions<E> {
   /** Plus il est petit, plus l'événement est favorable au joueur concerné. */
   score?: (e: E) => number;
   /** Ordre voulu (identifiants), s'il est déjà connu. */
@@ -86,7 +86,7 @@ export interface Replacement<E> {
   commit?(before: E): void;
 }
 
-export interface ReplacementOutcome<E> {
+interface ReplacementOutcome<E> {
   event: E;
   /** Les effets appliqués, dans l'ordre. */
   applied: string[];

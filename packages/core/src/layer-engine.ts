@@ -17,7 +17,7 @@
 export type Layer = 1 | 2 | 3 | 4 | 5 | 6 | "7a" | "7b" | "7c" | "7d";
 
 /** Les couches dans l'ordre d'application (613.1 et 613.4). */
-export const LAYER_ORDER: readonly Layer[] = [1, 2, 3, 4, 5, 6, "7a", "7b", "7c", "7d"];
+const LAYER_ORDER: readonly Layer[] = [1, 2, 3, 4, 5, 6, "7a", "7b", "7c", "7d"];
 
 /** Le monde : l'état de chaque objet, par identifiant. */
 export type World<S> = ReadonlyMap<string, S>;
@@ -82,7 +82,7 @@ function applyOne<S>(world: World<S>, e: LayerEffect<S>, locked: Map<string, str
  * 613.8a : `a` dépend-il de `b` ? Oui si les deux sont dans la même couche, que `a` et `b` sont tous deux des CDA ou
  * aucun, et qu'appliquer `b` change l'existence de `a`, ce à quoi il s'applique ou ce qu'il y fait.
  */
-export function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map(), memo?: DependencyMemo<S>): boolean {
+function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, locked: Map<string, string[]> = new Map(), memo?: DependencyMemo<S>): boolean {
   if (a === b || a.layer !== b.layer || !!a.cda !== !!b.cda) return false;
   // Une partie d'effet dont l'ensemble est déjà fixé (613.6) ne dépend plus de rien.
   if (a.group && locked.has(a.group)) return false;
@@ -156,7 +156,7 @@ function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map
  * force ni l'endurance pour savoir ce qu'ils touchent, s'ils existent ou ce qu'ils font (vrai le plus souvent : « legendary
  * creatures you control get … »).
  */
-export interface LayerFocus {
+interface LayerFocus {
   id: string;
   ptOnly: () => boolean;
 }

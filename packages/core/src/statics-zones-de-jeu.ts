@@ -73,7 +73,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
 }
 
 
-export const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
+const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
 
 
 /**

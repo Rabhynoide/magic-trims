@@ -7,10 +7,10 @@ export interface DeckIssue {
   message: string;
 }
 
-export const COMMANDER_DECK_SIZE = 100;
+const COMMANDER_DECK_SIZE = 100;
 
 /** Liste de bannies à appliquer : Commander multijoueur ou Duel Commander. */
-export type DeckFormat = "commander" | "duel";
+type DeckFormat = "commander" | "duel";
 
 export function formatForMode(mode: GameModeType): DeckFormat {
   return mode === "duel" ? "duel" : "commander";
@@ -122,7 +122,7 @@ function oracleLines(card: CardData): string[] {
     .filter(Boolean);
 }
 
-export function pairingOf(card: CardData): Pairing {
+function pairingOf(card: CardData): Pairing {
   const result: Pairing = { partner: false, friendsForever: false, chooseBackground: false, doctorsCompanion: false };
   for (const line of oracleLines(card)) {
     let m: RegExpMatchArray | null;

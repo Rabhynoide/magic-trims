@@ -80,7 +80,7 @@ export function onBattlefield(g: GameState, id: CardInstanceId): boolean {
 }
 
 
-export function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
+function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
   return Object.entries(g.combat?.blockers ?? {})
     .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
     .map(([blocker]) => blocker);
@@ -88,7 +88,7 @@ export function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): Ca
 
 
 /** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
-export function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
+function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
   const attacker = g.cards[attackerId]!;
   const power = Math.max(0, creatureStats(g, attacker).power);
   const trample = hasKeyword(g, attacker, "Trample");
@@ -151,7 +151,7 @@ export function dealCombatDamage(g: GameState): void {
 
 
 /** La créature inflige-t-elle des blessures de combat pendant ce passage ? */
-export function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regular", total: number): boolean {
+function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regular", total: number): boolean {
   const kw = (k: Parameters<typeof hasKeyword>[2]) => hasKeyword(g, g.cards[id]!, k);
   const firstStriker = kw("First strike") || kw("Double strike");
   return onBattlefield(g, id) && (pass === "first" ? firstStriker : !firstStriker || kw("Double strike") || total === 1);
@@ -159,7 +159,7 @@ export function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | 
 
 
 /** Cet attaquant doit-il répartir ses blessures lui-même (plusieurs bloqueurs, ou piétinement) ? */
-export function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular", total: number): boolean {
+function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular", total: number): boolean {
   const combat = g.combat!;
   if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass, total)) return false;
   if (creatureStats(g, g.cards[attackerId]!).power <= 0) return false;
@@ -219,7 +219,7 @@ export function continueCombatDamage(g: GameState): void {
 }
 
 
-export function runDamagePass(g: GameState, pass: "first" | "regular", total: number): void {
+function runDamagePass(g: GameState, pass: "first" | "regular", total: number): void {
   const combat = g.combat!;
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
   const blockersOf = (attackerId: CardInstanceId) => blockersOfAttacker(g, attackerId);
@@ -269,12 +269,12 @@ export function runDamagePass(g: GameState, pass: "first" | "regular", total: nu
 }
 
 
-export function combatDamageSource(g: GameState, source: CardInstance): DamageSource {
+function combatDamageSource(g: GameState, source: CardInstance): DamageSource {
   return { controllerId: source.controllerId, spell: false, creature: source, combat: true, colors: colorsOf(g, source) };
 }
 
 
-export function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
+function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
   const source = g.cards[hit.source]!;
   const to: Target = hit.card ? { kind: "card", id: hit.card } : { kind: "player", id: hit.player! };
   for (const piece of routeDamage(g, cardName(g, source), combatDamageSource(g, source), to, hit.amount)) {
@@ -283,7 +283,7 @@ export function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card
 }
 
 
-export function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
+function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
   const source = g.cards[hit.source]!;
   const sourceName = cardName(g, source);
   const infect = hasKeyword(g, source, "Infect");

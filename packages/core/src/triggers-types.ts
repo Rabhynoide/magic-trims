@@ -176,7 +176,7 @@ export type Whose = "you" | "opponent" | "any";
 export type TriggerCondition = TriggerConditionBase & ConditionPieces;
 
 
-export type TriggerConditionBase =
+type TriggerConditionBase =
   /** Sower of Discord : « damage is dealt to one of the chosen players ». */
   | { on: "playerDamaged"; chosen: true }
   /** Selfless Squire : « Whenever damage that would be dealt to you is prevented » ; Darien : « Whenever you're dealt damage » (`dealt`). */

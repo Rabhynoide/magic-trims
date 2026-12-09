@@ -243,7 +243,7 @@ export function creatureStats(g: GameState, card: CardInstance): { power: number
 }
 
 /** L'endurance imprimée est-elle un nombre (et non « * » ou absente) ? */
-export function hasKnownToughness(g: GameState, card: CardInstance): boolean {
+function hasKnownToughness(g: GameState, card: CardInstance): boolean {
   return card.faceDown || /^-?\d+$/.test(faceOf(g, card).toughness ?? "") || staticsOf(g, card).some((s) => s.kind === "ptEquals");
 }
 
@@ -382,7 +382,7 @@ function controlsMoreCreatures(g: GameState, card: CardInstance, opponentId: Pla
  * monarch, creatures with power 2 or less can't attack you »).
  */
 /** L'adversaire encore en jeu le plus proche à gauche (le suivant dans l'ordre du tour, 101.4) ou à droite (le précédent). */
-export function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
+function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"): PlayerId | undefined {
   const n = g.turnOrder.length;
   const start = g.turnOrder.indexOf(playerId);
   for (let k = 1; k < n; k++) {

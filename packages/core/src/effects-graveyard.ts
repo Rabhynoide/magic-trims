@@ -18,7 +18,7 @@ interface Tail {
 }
 
 /** La fin d'une phrase « … to the battlefield » : « tapped and attacking », « under your control », « with two +1/+1 counters on it ». */
-export function parseReturnTail(tail: string): Tail | null {
+function parseReturnTail(tail: string): Tail | null {
   const out: Tail = {};
   let rest = tail.trim();
   while (rest) {

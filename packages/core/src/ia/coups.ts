@@ -33,7 +33,7 @@ import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 
-export interface LegalActionsOptions {
+interface LegalActionsOptions {
   /** Nombre maximal de variantes par famille de choix (cibles d'un sort, attaques, ordres…). Défaut : 64. */
   limit?: number;
   /**
@@ -44,7 +44,7 @@ export interface LegalActionsOptions {
   validate?: boolean;
 }
 
-export interface LegalActions {
+interface LegalActions {
   actions: GameAction[];
   /** `false` quand une famille de choix a été tronquée par `limit`. */
   complete: boolean;

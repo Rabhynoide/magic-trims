@@ -643,7 +643,7 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
 
 
 /** Le permanent sacrifié avait-il ce type ? Changelin compris (Morophon sacrifié par Ashling). */
-export function sacrificedHasType(g: GameState, event: Extract<TriggerEvent, { type: "sacrificed" }>, subtype: string): boolean {
+function sacrificedHasType(g: GameState, event: Extract<TriggerEvent, { type: "sacrificed" }>, subtype: string): boolean {
   const data = g.cardData[event.dataId];
   return typeLineHasCreatureType(event.typeLine, data?.faces?.[event.faceIndex]?.oracleText ?? data?.oracleText ?? "", subtype);
 }
