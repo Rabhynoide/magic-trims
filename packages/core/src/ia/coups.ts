@@ -503,14 +503,31 @@ export function testBotExtras(g: GameState, playerId: PlayerId, limit = 6): { sp
   const me = g.players[playerId]!;
   for (const id of me.zones.hand) {
     const card = g.cards[id]!;
-    const type = g.cardData[card.cardId]?.typeLine ?? "";
-    if (/\bLand\b/.test(type) || /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(type)) continue;
-    castVariants(ctx, card);
+    if (testBotCastsFromHand(g, card)) castVariants(ctx, card);
   }
   const spells = ctx.out.splice(0);
   const sources = [...me.zones.battlefield.filter((id) => g.cards[id]!.controllerId === playerId), ...me.zones.graveyard];
   for (const id of sources) activationVariants(ctx, g.cards[id]!);
   return { spells, abilities: ctx.out.splice(0) };
+}
+
+/**
+ * Cartes de la main que le bot test lance en plus du bot simple : éphémères et rituels, mais aussi les Auras (cible
+ * à choisir, 303.4a), les permanents dont le coût contient {X} et les cartes à deux faces (faces arrière : face
+ * d'éphémère ou de permanent d'une carte bifaces à double usage, 712.12). Le bot simple ne lance ni l'un ni l'autre.
+ */
+function testBotCastsFromHand(g: GameState, card: CardInstance): boolean {
+  const data = g.cardData[card.cardId];
+  const faces = data?.faces && data.faces.length > 1 ? data.faces : null;
+  const types = faces ? faces.map((f) => f.typeLine) : [data?.typeLine ?? ""];
+  const permanent = (t: string) => /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(t);
+  const nonLand = types.filter((t) => !/\bLand\b/.test(t));
+  if (nonLand.length === 0) return false;
+  if (faces) return true;
+  const type = nonLand[0]!;
+  if (!permanent(type)) return true;
+  if (/\bAura\b/.test(type)) return true;
+  return /\{X\}/.test(data?.manaCost ?? "");
 }
 
 function spellsAndAbilities(ctx: Ctx): void {
@@ -598,7 +615,13 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   if (/\bFuse\b/.test(text)) ways.push({ fuse: true });
 
   const hasX = /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
-  const xs = hasX ? Array.from({ length: Math.min(16, availableManaUpperBound(g, playerId)) + 1 }, (_, i) => i) : [undefined];
+  // Permanent à X : X petit et non nul (0 ne montre rien) ; éphémère ou rituel : toutes les valeurs jusqu'à 16.
+  const permanentX = hasX && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(data.typeLine ?? "");
+  const xs = hasX
+    ? permanentX
+      ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1)
+      : Array.from({ length: Math.min(16, availableManaUpperBound(g, playerId)) + 1 }, (_, i) => i)
+    : [undefined];
 
   let budget = ctx.limit;
   for (const face of faces) {
