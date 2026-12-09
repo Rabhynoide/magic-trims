@@ -19,8 +19,8 @@ Carte des fichiers du moteur et des aides de test : [`reference.md`](reference.m
 
 - Nouvelle combinaison sujet × verbe : `effects-subject.ts` ou `effects-clauses.ts`, **pas** une énième regex dans `parseSpellEffects`.
 - Variante d'une tournure déjà lue (un mot diffère) : un synonyme dans `LINE_SYNONYMS` / `SENTENCE_SYNONYMS` + un test dans `synonyms.test.ts`. Candidats : `npx tsx scripts/photo-moteur/candidats-synonymes.mts`.
-- Déclencheur → `parseTriggerSentence` (`effects-trigger.ts`) et `triggers.ts` (`TriggerEvent`, `parseTriggerCondition`) ; quantité « égal à / pour chaque / X » → `parseVariableSentence` (`effects-variable.ts`) ; coût / activée → `activated.ts` ; statique → `statics.ts`.
-- Réutiliser les briques : `parsePermanentFilter` (`effects-filters.ts`), `quantityOf` / `countOf` (`effects-variable.ts`), conditions de `triggers.ts`. Chercher d'abord (`grep -n "<mot>" packages/core/src/effects-filters.ts`).
+- Déclencheur → `parseTriggerSentence` (`effects-trigger.ts`) et `triggers-*.ts` (`TriggerEvent`, `parseTriggerCondition`) ; quantité « égal à / pour chaque / X » → `parseVariableSentence` (`effects-variable.ts`) ; coût / activée → `activated.ts` ; statique → `statics.ts`.
+- Réutiliser les briques : `parsePermanentFilter` (`effects-filters.ts`), `quantityOf` / `countOf` (`effects-variable.ts`), conditions de `triggers-*.ts`. Chercher d'abord (`grep -n "<mot>" packages/core/src/effects-filters.ts`).
 
 ## 2. Les étapes
 

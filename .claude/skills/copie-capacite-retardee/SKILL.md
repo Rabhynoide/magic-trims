@@ -21,7 +21,7 @@ Exécution : `case "delayedCopyTriggers"` dans `spell-exec/copies.ts`.
 ## Étapes pour une nouvelle carte
 
 1. **Le texte du déclencheur retardé se lit-il seul ?** `npx tsx` sur `parsePermanentAbilities("<texte>", "Zed", "Emblem")` : `triggers.length === 1` et aucun `unknown`. Sinon, compléter d'abord :
-   - condition : `parseTriggerCondition` (`triggers.ts`) ; activations : `on: "activated"` avec `loyalty` (événement `activated.loyalty`, posé par `activateAbility`) ou `planeswalkerType` ; lancements : condition `cast` ;
+   - condition : `parseTriggerCondition` (`triggers-lecture-conditions.ts`) ; activations : `on: "activated"` avec `loyalty` (événement `activated.loyalty`, posé par `activateAbility`) ou `planeswalkerType` ; lancements : condition `cast` ;
    - effet : `copyEventAbility` (`times`), `copySpell` (`times`), « You may choose new targets for the copies » est déjà accepté (liste blanche du « may » de `parseTriggerBody`).
 2. **Lire la phrase de la carte** dans `parseSpellEffects` (`packages/core/src/lecteurs/copies.ts`, près de « copy that ability »), avec la phrase suivante « You may choose new targets … » consommée par `followUps`, et pousser `{ type: "delayedCopyTriggers", texts: [...] }`.
 3. **Test** : activer / lancer l'événement visé deux fois dans le tour et vérifier une copie la première fois seulement (ou à chaque fois avec `repeat`), et, pour un groupe, que l'autre événement n'est plus copié. Modèle : `describe("Copies de capacités de loyauté")` dans `packages/core/test/planeswalker-party.test.ts`.

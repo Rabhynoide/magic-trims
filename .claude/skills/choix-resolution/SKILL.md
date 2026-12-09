@@ -22,7 +22,7 @@ Conséquences à respecter :
 - `secret = true` quand les libellés révèlent des cartes cachées (manifest dread) : `viewFor` (view.ts) masque la question et les options aux autres joueurs.
 - Supprimer l'ancien choix anticipé (option au début de la résolution, `cardChoice` préalable, clé de mémoire du type `exploreOwnerKey`) plutôt que de le doubler.
 
-Exemples à copier : `spell-exec/jetons-marqueurs.ts` (explorer, manifest dread), `spell-exec/bibliotheque.ts` (payer {E} : nombre), `reducer.ts` `attackDefender` (choix d'un adversaire), `askOrderByChoice` (ordre de cartes, une question par place).
+Exemples à copier : `spell-exec/jetons-marqueurs.ts` (explorer, manifest dread), `spell-exec/bibliotheque.ts` (payer {E} : nombre), `reducer-divers.ts` `attackDefender` (choix d'un adversaire), `askOrderByChoice` (ordre de cartes, une question par place).
 
 ## Tests (piège principal : le rejeu)
 
