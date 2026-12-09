@@ -955,13 +955,6 @@ export interface GameSettings {
    */
   autoTurnActions: boolean;
   /**
-   * Faire respecter les règles pour jouer ses cartes : une carte de la main
-   * ou de la zone de commandement ne va sur le champ de bataille ou la pile
-   * qu'en étant jouée (terrain) ou lancée (sort). Un déplacement « forcé »
-   * reste possible pour les effets que le moteur ne connaît pas.
-   */
-  enforceRules: boolean;
-  /**
    * Jeu manuel désactivé : posé par l'hôte au lancement quand les règles sont
    * imposées et que tous les decks de la table sont gérés à 100 % en
    * automatique. Le moteur refuse alors les actions « à la main » (ajuster

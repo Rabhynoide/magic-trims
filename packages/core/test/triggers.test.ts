@@ -213,11 +213,4 @@ describe("Capacités déclenchées", () => {
     expect(action).toMatchObject({ type: "chooseTargets", targets: [{ kind: "player", id: "p2" }] });
   });
 
-  it("sans « faire respecter les règles », rien ne se déclenche", () => {
-    let g = newTestGame(2);
-    g.settings.enforceRules = false;
-    [g] = put(g, "p1", SHEOLDRED);
-    g = act(g, "p2", { type: "draw", count: 1 });
-    expect(g.stack).toEqual([]);
-  });
 });

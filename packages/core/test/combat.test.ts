@@ -233,7 +233,8 @@ describe("Combat", () => {
     let g = newTestGame(3);
     let a: string;
     [g, a] = creature(g, "p1", bear());
-    g = act(g, "p1", { type: "boostCreature", cardId: a, power: 3, toughness: 3 });
+    g = structuredClone(g);
+    g.cards[a]!.ptBoost = { power: 3, toughness: 3 };
     g = toAttackers(g);
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
     g = act(g, "p1", { type: "nextStep", to: "main2" });

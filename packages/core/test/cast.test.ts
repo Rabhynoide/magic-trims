@@ -210,12 +210,4 @@ describe("Respect des règles pour jouer ses cartes", () => {
     g = act(g, "p1", { type: "moveCard", cardId: g.players.p1!.zones.hand[0]!, to: "graveyard" });
   });
 
-  it("l'hôte peut désactiver cette vérification", () => {
-    let g = newTestGame(3);
-    g.settings.enforceRules = false;
-    let id: string;
-    [g, id] = inHand(g, "p1", forest);
-    g = act(g, "p1", { type: "moveCard", cardId: id, to: "battlefield" });
-    expect(g.players.p1!.zones.battlefield).toContain(id);
-  });
 });

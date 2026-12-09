@@ -510,7 +510,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (c.zone === "graveyard") state.foundInGraveyard = true;
         const name = cardName(g, c);
         const owner = g.players[c.ownerId]!;
-        if (source.searchedBy && c.ownerId === source.searchedBy && g.settings.enforceRules) {
+        if (source.searchedBy && c.ownerId === source.searchedBy) {
           // Opposition Agent : le joueur contrôlé exile chaque carte qu'il trouve ; son contrôleur peut la jouer (mana de toute couleur).
           const boss = searchHijacker(g, source.searchedBy) ?? caster.id;
           const exiled = moveCardTo(g, id, "exile", "top");

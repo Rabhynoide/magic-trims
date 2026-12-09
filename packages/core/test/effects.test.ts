@@ -246,14 +246,4 @@ describe("Effets des sorts", () => {
     expect(g.cards[wrath]!.scry).toBeTruthy();
   });
 
-  it("sans « faire respecter les règles », l'effet reste à appliquer à la main", () => {
-    let g = start();
-    g.settings.enforceRules = false;
-    let target: string, bolted: string;
-    [g, target] = onBattlefield(g, "p2", bear());
-    [g, bolted] = inHand(g, "p1", bolt);
-    g = resolve(act(g, "p1", { type: "castSpell", cardId: bolted }));
-    expect(g.cards[target]!.zone).toBe("battlefield");
-    expect(g.log.at(-1)!.message).toMatch(/appliquez son effet à la main/);
-  });
 });

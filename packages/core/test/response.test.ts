@@ -88,13 +88,6 @@ describe("Réponses pendant le tour des autres", () => {
     expect(g.priority).toBeNull();
   });
 
-  it("sans « faire respecter les règles », personne n'est attendu", () => {
-    let g = game();
-    g.settings.enforceRules = false;
-    g = act(g, "p1", { type: "nextStep" });
-    expect(g.turn.step).toBe("draw");
-  });
-
   it("un bot passe la priorité qu'on lui donne et attend les autres", () => {
     let g = game();
     g = act(g, "p1", { type: "nextStep" });

@@ -29,7 +29,6 @@ export function AbilityPanel(props: { view: GameView; card: CardView; className?
     <CardAbilities
       data={data}
       faceIndex={(card as VisibleCardView).faceIndex}
-      rulesOff={!view.settings.enforceRules}
       effects={(card as VisibleCardView).effects ?? []}
       {...(props.className ? { className: props.className } : {})}
       {...(props.style ? { style: props.style } : {})}
@@ -41,7 +40,6 @@ export function AbilityPanel(props: { view: GameView; card: CardView; className?
 export function CardAbilities(props: {
   data: CardData;
   faceIndex?: number;
-  rulesOff?: boolean;
   /** Effets en cours sur le permanent (temporaires ou conférés), affichés en tête sur un fond à part. */
   effects?: CardEffectInfo[];
   className?: string;
@@ -61,11 +59,9 @@ export function CardAbilities(props: {
     const i = english.indexOf(text);
     return i >= 0 ? french[i]! : text;
   };
-  const rulesOff = Boolean(props.rulesOff);
 
   return (
     <div className={`ability-panel ${props.className ?? ""}`} style={props.style}>
-      {rulesOff && <div className="ability-note">L'hôte n'applique pas les règles : tout est à faire à la main.</div>}
       {effects.map((e, i) => (
         <div key={`effet-${i}`} className={`ability-item effect ${e.temporary ? "temporary" : "granted"}`}>
           <div className="ability-head">
@@ -82,7 +78,7 @@ export function CardAbilities(props: {
         </div>
       ))}
       {items.map((item, i) => {
-        const status = rulesOff ? "manual" : item.status;
+        const status = item.status;
         // Le texte d'aide des mots-clés n'est jamais une ligne Oracle : `translate` le laisse tel quel.
         const keyword = english.indexOf(item.text) < 0;
         return (
@@ -97,7 +93,7 @@ export function CardAbilities(props: {
             <div className="ability-text" title={keyword ? undefined : item.text}>
               <ManaText text={keyword ? item.text : translate(item.text)} />
             </div>
-            {!rulesOff && item.manual && item.manual.length > 0 && (
+            {item.manual && item.manual.length > 0 && (
               <div className="ability-manual">
                 À la main : <ManaText text={item.manual.join(" ")} />
               </div>
