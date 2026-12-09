@@ -183,7 +183,9 @@ export function moveCardTo(
   const card = getCardToEdit(g, cardId);
   const from = card.zone;
   // 400.4a : une carte d'éphémère ou de rituel qui arriverait sur le champ de bataille depuis une autre zone que la pile reste où elle est.
-  if (to === "battlefield" && from !== "stack" && from !== "battlefield" && !card.isToken && !card.faceDown && !card.originalCardId && !card.ability) {
+  // Sauf face cachée (manifester, manifester la terreur, masquer…) : elle entre comme une créature 2/2 (701.40a, 701.58a, 708.2a) ;
+  // seule la retourner face visible est impossible (701.40g, 701.58g).
+  if (to === "battlefield" && from !== "stack" && from !== "battlefield" && !card.isToken && !card.faceDown && !options.faceDown && !card.originalCardId && !card.ability) {
     const data = g.cardData[card.cardId];
     const lines = data ? (data.faces?.length ? data.faces.map((f) => f.typeLine) : [data.typeLine]) : [];
     if (lines.length > 0 && lines.every((t) => /\b(?:Instant|Sorcery)\b/.test(t ?? "") && !/\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(t ?? ""))) {

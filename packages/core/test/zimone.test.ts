@@ -229,3 +229,40 @@ describe("Arixmethes : terrain tant qu'il a un marqueur sommeil", () => {
     expect(g.cards[id]!.tapped).toBe(true);
   });
 });
+
+describe("Manifester la terreur : un éphémère ou un rituel entre en 2/2 face cachée (701.40a, 701.62a)", () => {
+  const aetherGust = fakeCard("Aether Gust", {
+    typeLine: "Instant",
+    manaCost: "{1}{U}",
+    oracleText: "Choose target spell or permanent that's red or green. Its owner puts it on the top or bottom of their library.",
+  });
+  const rituel = fakeCard("Divination", { typeLine: "Sorcery", manaCost: "{2}{U}", oracleText: "Draw two cards." });
+
+  for (const [nom, carte] of [["l'éphémère", aetherGust], ["le rituel", rituel]] as const) {
+    it(`${nom} manifesté est une créature 2/2, et ne se retourne pas face visible (701.40g)`, () => {
+      let g = toMain(newTestGame(2));
+      [g] = put(g, "p1", real("Zimone, Mystery Unraveler", { power: "3", toughness: "3" }));
+      let ids: string[];
+      [g, ids] = library(g, "p1", [carte, creature("Ours", 2, 2)]);
+      let land: string;
+      [g, land] = inHand(g, "p1", forest);
+      g = resolveAll(act(g, "p1", { type: "playLand", cardId: land }));
+      expect(g.replacementChoice?.what).toMatch(/Manifester la terreur/);
+      const opt = g.replacementChoice!.options.find((o) => o.cardId === ids[0])!;
+      g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: opt.id }));
+      const card = g.cards[ids[0]!]!;
+      expect(card.zone).toBe("battlefield");
+      expect(card.faceDown).toBe(true);
+      expect(isCreature(g, card)).toBe(true);
+      expect(creatureStats(g, card)).toMatchObject({ power: 2, toughness: 2 });
+      expect(g.log.some((l) => /400\.4a/.test(l.message ?? ""))).toBe(false);
+      // Second terrain : Zimone propose de retourner un permanent ; l'éphémère / rituel est révélé et reste face cachée.
+      let land2: string;
+      [g, land2] = inHand(g, "p1", forest);
+      g = resolveAll(act(g, "p1", { type: "moveCard", cardId: land2, to: "battlefield", force: true }));
+      const yes = g.replacementChoice?.options.find((o) => o.id !== "aucun");
+      if (yes) g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: yes.id }));
+      expect(g.cards[ids[0]!]!.faceDown).toBe(true);
+    });
+  }
+});
