@@ -6,6 +6,7 @@ Format : une section par jour de fusion, les changements récents d'abord. **À 
 
 ## Non publié
 
+- **Correctif : partie bloquée par un exil ou une destruction de masse (#500, PR 509)** : quand un permanent exilé, détruit ou renvoyé par un effet « tous » (Urza's Ruinous Blast…) emportait avec lui une Aura-jeton qui lui était attachée, la suite de l'effet butait sur ce jeton disparu (« Carte introuvable ») et plus personne ne pouvait jouer. L'objet déjà parti est maintenant sauté.
 - **Moteur allégé (outillage, aucun changement en jeu, #471)** : 174 exports du moteur que personne n'utilisait hors de leur fichier sont retirés (type `ActionType` supprimé, le reste devient interne). Aucun motif en double trouvé dans les lecteurs.
 - **Moteur allégé (outillage, aucun changement en jeu, #479)** : les dix actions « à la main » (ajuster les PV, déplacer une carte, ajouter du mana…) quittent le moteur : elles ne servent plus qu'aux tests (`test/preparation.ts`), et le réglage `autoOnly` disparaît. Parties de bots rejouées identiques état par état.
 - **Statut « Prêt » au salon** : chaque joueur qui a rejoint (hors hôte) a un bouton « Je suis prêt », actif une fois son deck choisi ; une coche « ✓ prêt » apparaît à côté de son nom. Changer de deck retire le statut. L'hôte ne peut lancer la partie que quand tous les joueurs humains sont prêts (les bots comptent comme prêts) ; l'hôte lui-même le vérifie, pas seulement l'interface. Non vérifié à l'écran Windows.

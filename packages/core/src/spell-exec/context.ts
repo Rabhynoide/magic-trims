@@ -310,7 +310,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // résolution y écrit le plus souvent (marqueurs, bonus…) et relit ensuite la même référence.
   const card = (i: number) => (legal[i] && targets[i]?.kind === "card" && g.cards[targets[i]!.id] ? editCard(g, targets[i]!.id) : undefined);
   const player = (i: number) => (legal[i] && targets[i]?.kind === "player" ? g.players[targets[i]!.id] : undefined);
-  const destroy = (c: CardInstance): boolean => {
+  const destroy = (stale: CardInstance): boolean => {
+    // Effet « tous » : la liste est faite avant la boucle ; un objet déjà parti (jeton Aura tombé avec son hôte, 704.5m / 111.7) est sauté.
+    const c = g.cards[stale.instanceId];
+    if (!c || c.zone !== "battlefield") return false;
     if (hasKeyword(g, c, "Indestructible")) {
       log(g, null, `${cardName(g, c)} est indestructible.`);
       return false;
