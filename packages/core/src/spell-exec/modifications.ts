@@ -1,3 +1,4 @@
+import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
@@ -85,7 +86,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "animate": {
       const cards = effect.self ? [self] : effect.target !== undefined ? (effect.each ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]) : allMatching(effect.filter!);
-      for (const c of cards) {
+      for (let c of cards) {
         if (!c || c.zone !== "battlefield" || c.faceDown) continue;
         const vehicle = /\bVehicle\b/.test(currentTypeLine(g, c));
         const fixed = effect.ptMv ? (c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : effect.ptX ? (effect.ptFrom !== undefined ? amountOf(effect.ptFrom) : x) : undefined;
@@ -101,6 +102,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.name ? { name: effect.name } : {}),
           ...(effect.legendary ? { legendary: true } : {}),
         };
+        c = editCardOf(g, c);
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
         if (effect.forever) {
           if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
@@ -141,8 +143,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (list.length > 0) log(g, null, `La force et l'endurance de ${list.map((c) => cardName(g, c)).join(", ")} sont échangées jusqu'à la fin du tour.`);
         break;
       }
-      const c = effect.target !== undefined ? card(effect.target) : undefined;
+      let c = effect.target !== undefined ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;
+      c = editCardOf(g, c);
       c.ptSwitches = (c.ptSwitches ?? 0) + 1;
       log(g, null, `La force et l'endurance de ${cardName(g, c)} sont échangées jusqu'à la fin du tour.`);
       break;
@@ -150,9 +153,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "pumpAttached": {
       const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (!host || host.zone !== "battlefield") break;
-      addPtBoost(host, effect.power, effect.toughness);
+      addPtBoost(g, host, effect.power, effect.toughness);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-      log(g, null, `${cardName(g, host)} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
+      log(g, null, `${cardName(g, liveCard(g, host))} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
       break;
     }
     case "untapAttached": {
@@ -242,7 +245,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const id of ability?.batch ?? []) {
         const c = g.cards[id];
         if (!c || c.zone !== "battlefield") continue;
-        if (effect.power || effect.toughness) addPtBoost(c, effect.power, effect.toughness);
+        if (effect.power || effect.toughness) addPtBoost(g, c, effect.power, effect.toughness);
         if (effect.keywords.length) grantKeywords(g, c, effect.keywords);
         log(g, null, `${cardName(g, c)} gagne ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")} jusqu'à la fin du tour.`);
       }
@@ -256,13 +259,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const xv = effect.x ? amountOf(effect.x.amount) : 0;
       const dPower = effect.power + (effect.x?.power ? xv : 0);
       const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
-      addPtBoost(pumped, dPower, dToughness);
+      addPtBoost(g, pumped, dPower, dToughness);
       if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
       if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
       const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
-      log(g, null, `${cardName(g, pumped)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du tour.`);
+      log(g, null, `${cardName(g, liveCard(g, pumped))} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du tour.`);
       break;
     }
     case "rampage": {
@@ -272,7 +275,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const blockers = Object.entries(g.combat.blockers).filter(([b, a]) => a === src.instanceId && g.cards[b]?.zone === "battlefield").length;
       const k = Math.max(0, blockers - 1) * effect.n;
       if (k === 0) break;
-      addPtBoost(src, k, k);
+      addPtBoost(g, src, k, k);
       log(g, null, `${cardName(g, src)} gagne +${k}/+${k} jusqu'à la fin du tour (rampage).`);
       break;
     }
@@ -290,7 +293,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       src.counters[effect.kind] = (src.counters[effect.kind] ?? 0) - 1;
       if (!src.counters[effect.kind]) delete src.counters[effect.kind];
       addCounters(g, to, effect.kind, 1);
-      log(g, null, `${cardName(g, src)} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, to)}${effect.kind === "+1/+1" ? " (greffe)" : ""}.`);
+      log(g, null, `${cardName(g, liveCard(g, src))} déplace un marqueur ${counterLabel(effect.kind)} sur ${cardName(g, liveCard(g, to))}${effect.kind === "+1/+1" ? " (greffe)" : ""}.`);
       break;
     }
     case "pumpTarget": {
@@ -303,7 +306,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const power = effect.power + (effect.x?.power ? x : 0);
         const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
         if (power || toughness) {
-          addPtBoost(c, power, toughness);
+          addPtBoost(g, c, power, toughness);
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
         grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined);
@@ -336,7 +339,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {
         if (power || toughness) {
-          addPtBoost(c, power, toughness);
+          addPtBoost(g, c, power, toughness);
         }
         grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
@@ -396,8 +399,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
       const equipment = allMatching({ types: [], notTypes: [], controller: "you", subtype: "Equipment" }).filter((e) => e.instanceId !== c.instanceId);
-      for (const e of equipment) {
+      for (let e of equipment) {
         const before = e.attachedTo;
+        e = editCardOf(g, e);
         e.attachedTo = c.instanceId;
         emitUnattached(g, e, before);
         e.timestamp = nextTimestamp(g);
@@ -436,7 +440,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "takeControlChosen": {
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
-          const c = g.cards[id];
+          const c = (g.cards[id] && editCard(g, id));
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id || !isCreature(g, c)) continue;
           giveControl(g, c, caster.id, { type: "endOfTurn" });
           if (!effect.attacking || c.controllerId !== caster.id) continue;
@@ -559,7 +563,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "revealFaceDown": {
       const t = card(effect.target);
       if (!t || t.zone !== "battlefield" || !t.faceDown) break;
-      addRevealed(t, g.turnOrder);
+      addRevealed(g, t, g.turnOrder);
       const name = cardName(g, t);
       log(g, null, `${caster.name} révèle ${name} (face cachée).`);
       if (!effect.mayTurnUpIfCreature || !/\bCreature\b/.test(faceTypeLine(g, t, 0))) break;

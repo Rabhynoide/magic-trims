@@ -1,3 +1,4 @@
+import { editCard, editCardOf } from "./etat-copie.js";
 import { type ManaSource } from "./actions.js";
 import { counterLabel } from "./counters.js";
 import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
@@ -41,7 +42,7 @@ export function activateAbility(
   payWith?: ManaSource[],
   xPaid = 0,
 ): void {
-  const card = getCard(g, cardId);
+  let card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
   if (!ability) throw new ActionError("Capacité inconnue.");
   // 702.61a seconde scindée : pas de capacité activée autre qu'une capacité de mana tant que le sort est sur la pile.
@@ -272,6 +273,7 @@ export function activateAbility(
     const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
     actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
   }
+  card = editCard(g, cardId);
   if (cost.tap) tapCard(g, card);
   // Arena of Glory : la source épuisée ne se dégage pas à la prochaine étape de dégagement de son contrôleur.
   if (cost.exert) card.skipUntap = { player: actor.id, steps: (card.skipUntap?.player === actor.id ? card.skipUntap.steps : 0) + 1 };
@@ -280,7 +282,7 @@ export function activateAbility(
   spendEnergy(g, actor, energyCost);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) {
-    setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + (cost.loyaltyX ? -xPaid : cost.loyalty));
+    setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + (cost.loyaltyX ? -xPaid : cost.loyalty));
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
@@ -327,11 +329,12 @@ export function activateAbility(
   };
   if (sacrificed) {
     const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
-    for (const c of [sacrificed, ...alsoSacrificed]) {
+    for (let c of [sacrificed, ...alsoSacrificed]) {
       if (cost.sacrificeReturn) {
         moveCardTo(g, c.instanceId, "hand", "top");
       } else if (cost.sacrificeExile) {
         moveCardTo(g, c.instanceId, "exile", "top");
+        c = editCardOf(g, c);
         c.exiledWith = card.instanceId;
       } else sacrificePermanent(g, c);
     }

@@ -1,3 +1,4 @@
+import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, turnDriverId } from "./modes.js";
@@ -10,7 +11,7 @@ import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
 import { type CardInstanceId } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
-import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo } from "./reducer-zones.js";
+import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { addRevealed, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
@@ -29,26 +30,27 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   adjustMana(g, actor, { mana, delta }) {
     if (!isManaType(mana)) throw new ActionError("Type de mana inconnu.");
     if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100) throw new ActionError("Quantité invalide.");
-    const value = actor.manaPool[mana] + delta;
+    let value = actor.manaPool[mana] + delta;
     if (value < 0) throw new ActionError(`Tu n'as pas assez de mana ${MANA_LABELS[mana]}.`);
     actor.manaPool[mana] = value;
     log(g, actor.id, `${actor.name} ${delta > 0 ? "ajoute" : "dépense"} ${formatMana(Array(Math.abs(delta)).fill(mana))}.`);
   },
 
   adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
     if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
     // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
     const kind = counterKey(typed);
     const value = Math.max(0, (card.counters[kind] ?? 0) + delta);
+    card = editCardOf(g, card);
     if (value === 0) delete card.counters[kind];
     else card.counters[kind] = value;
     log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${counterLabel(kind)}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
   },
 
   attach(g, actor, { cardId, targetId }) {
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     assertCanHandle(g, actor, card);
     const previousHost = card.attachedTo;
     if (targetId === null) {
@@ -62,6 +64,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
     if (card.zone !== "battlefield" || target.zone !== "battlefield") {
       throw new ActionError("Les deux cartes doivent être sur le champ de bataille.");
     }
+    card = editCardOf(g, card);
     card.attachedTo = targetId;
     card.timestamp = nextTimestamp(g);
     log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
@@ -76,7 +79,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
     for (const id of cardIds) {
       const card = getCard(g, id);
       if (!canSee(g, card, actor.id)) throw new ActionError("Tu ne peux révéler qu'une carte que tu vois.");
-      addRevealed(card, targets);
+      addRevealed(g, card, targets);
       names.push(cardName(g, card));
     }
     const audience = to === "all" ? "à tous" : `à ${targets.map((id) => g.players[id]!.name).join(", ")}`;
@@ -166,14 +169,14 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
     const t = (creatureType ?? "").trim();
     if (!n) throw new ActionError("Choisis un nom de carte de créature.");
     if (!/^[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?$/.test(t) || !isCreatureSubtype(t)) throw new ActionError("Choisis un type de créature (un mot, en anglais : Human, Elf…).");
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     card.chosenNameType = { name: n, type: t };
     delete g.nameTypeChoice;
     log(g, actor.id, `${actor.name} choisit le nom « ${n} » et le type de créature ${t} pour ${cardName(g, card)}.`);
   },
 
   stayTapped(g, actor, { cardId, keep }) {
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur du permanent choisit de le dégager ou non.");
     if (!mayStayTapped(g, card)) throw new ActionError(`${cardName(g, card)} n'a pas « You may choose not to untap ».`);
     if (keep) card.stayTapped = true;
@@ -189,9 +192,9 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   },
 
   chooseTargets(g, actor, { cardId, targets }) {
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     if (card.newTargets && (!card.ability || card.retargetBy !== undefined)) return chooseCopyTargets(g, actor, card, targets);
-    const ability = card.ability;
+    let ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
     const raw = abilityEffects(g, card);
@@ -223,8 +226,8 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   },
 
   decideOptional(g, actor, { cardId, accept, choice, x, faceDown }) {
-    const card = getCard(g, cardId);
-    const ability = card.ability;
+    const card = getCardToEdit(g, cardId);
+    let ability = card.ability;
     if (!ability?.awaitingDecision || card.zone !== "stack") throw new ActionError("Cette capacité n'attend pas de réponse.");
     const decider = ability.decider ?? card.controllerId;
     if (decider !== actor.id) throw new ActionError(`C'est à ${g.players[decider]!.name} de décider.`);
@@ -251,7 +254,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
           log(g, actor.id, `${actor.name} défausse ${name}.`);
         }
         // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
-        const src = g.cards[ability.sourceId];
+        const src = (g.cards[ability.sourceId] && editCard(g, ability.sourceId));
         if (u.permanent) {
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, u.permanent.filter, actor.id) || (u.permanent.another && chosen.instanceId === ability.sourceId)) {
@@ -293,7 +296,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
         log(g, actor.id, `${actor.name} ne paie pas pour « ${ability.text} ».`);
       }
       ability.unlessPaid = accept;
-      if (u.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
+      if (u.echo && g.cards[ability.sourceId]) delete editCard(g, ability.sourceId).echoDue;
       delete ability.awaitingDecision;
       delete ability.decider;
       resolveAbility(g, card);
@@ -329,7 +332,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   },
 
   chooseCards(g, actor, { cardId, cardIds }) {
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     const pending = card.cardChoice;
     if (!pending || card.zone !== "stack") throw new ActionError("Aucun choix de cartes n'est en attente.");
     const chooser = pending.playerId ?? card.controllerId;
@@ -373,8 +376,9 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
     const pending = g.pendingCast;
     if (!pending || pending.cardId !== cardId) throw new ActionError("Aucun lancer gratuit n'est en attente pour cette carte.");
     if (pending.playerId !== actor.id) throw new ActionError("Seul le joueur qui peut lancer cette carte y renonce.");
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     delete g.pendingCast;
+    card = editCardOf(g, card);
     delete card.castPermission;
     log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
     if (pending.declined === "bottom") {
@@ -401,14 +405,15 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   commanderZone(g, actor, { cardId, accept }) {
     const index = g.commanderChoices?.findIndex((c) => c.cardId === cardId) ?? -1;
     if (index < 0) throw new ActionError("Ce commandant n'attend aucun choix.");
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     if (card.ownerId !== actor.id) throw new ActionError("Seul le propriétaire d'un commandant choisit sa zone.");
     g.commanderChoices!.splice(index, 1);
     if (g.commanderChoices!.length === 0) delete g.commanderChoices;
     if (accept) {
       moveCardTo(g, cardId, "command", "top");
-      log(g, actor.id, `${actor.name} met ${cardName(g, card)} dans la zone de commandement.`);
+      log(g, actor.id, `${actor.name} met ${cardName(g, liveCard(g, card))} dans la zone de commandement.`);
     } else {
+      card = editCardOf(g, card);
       card.commanderDeclined = true;
       log(g, actor.id, `${actor.name} laisse ${cardName(g, card)} ${zoneTo(card.zone)}.`);
     }
@@ -470,7 +475,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   },
 
   chooseModes(g, actor, { cardId, modes }) {
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     if (!card.modes || card.modes.chosen || card.zone !== "stack") throw new ActionError("Aucun choix de modes n'est en attente.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul son contrôleur choisit les modes.");
     const effects = card.ability ? abilityEffects(g, card) : spellEffectsOf(g, card);
@@ -484,17 +489,19 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
       if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
     }
     if (spec.exclusive && card.ability) {
-      const source = g.cards[card.ability.sourceId];
+      let source = g.cards[card.ability.sourceId];
       if (source && chosen.some((i) => modesAlreadyChosen(g, source, spec).includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
       if (source?.zone === "battlefield") {
+        source = editCardOf(g, source);
         source.modesChosen = [...modesAlreadyChosen(g, source, spec), ...chosen];
         source.modesChosenTurn = g.turn.number;
       }
     }
-    card.modes.chosen = chosen;
+    card = editCardOf(g, card);
+    card.modes!.chosen = chosen;
     log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
     // 700.2b : capacité déclenchée : les modes sont choisis en la mettant sur la pile, puis ses cibles (Titan of Industry) ; elle se résout plus tard.
-    if (card.ability && (card.modes.atStack || modesTargeted(effects))) {
+    if (card.ability && (card.modes!.atStack || modesTargeted(effects))) {
       const targets = abilityEffects(g, card)!.targets;
       if (targets.length > 0) assignAbilityTargets(g, card, targets);
       return;
@@ -504,7 +511,7 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
   },
 
   scry(g, actor, { cardId, top, bottom, shuffle }) {
-    const card = getCard(g, cardId);
+    let card = getCardToEdit(g, cardId);
     if (!card.scry || card.scry.done || card.zone !== "stack") throw new ActionError("Aucun regard n'est en attente pour ce sort.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul son contrôleur range les cartes du regard.");
     const library = actor.zones.library;
@@ -520,7 +527,8 @@ export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attac
       // Surveillance (701.25a) : les cartes écartées vont au cimetière, le reste au-dessus dans l'ordre choisi.
       library.splice(0, looked.length, ...top);
       for (const id of bottom) moveCardTo(g, id, "graveyard", "top");
-      card.scry.done = true;
+      card = editCardOf(g, card);
+      card.scry!.done = true;
       log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au cimetière.`);
       noteSurveil(g, actor);
     } else {

@@ -1,3 +1,4 @@
+import { editCardOf, liveCard } from "./etat-copie.js";
 import { classLevelText } from "./text.js";
 import { type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
@@ -40,12 +41,13 @@ export function checkStateBasedActionsInner(g: GameState): void {
       if (card.zone === "battlefield" && g.players[to] && !g.players[to]!.hasConceded) giveControl(g, card, to);
     }
     // Zygon Infiltrator : la copie prend fin quand la créature copiée n'est plus engagée (ou plus sur le champ de bataille).
-    for (const card of Object.values(g.cards)) {
+    for (let card of Object.values(g.cards)) {
       const w = card.copyWhileTapped;
       if (!w || card.zone !== "battlefield") continue;
       const of = g.cards[w.of];
       if (of && of.zone === "battlefield" && of.tapped) continue;
       const before = cardName(g, card);
+      card = editCardOf(g, card);
       card.cardId = w.revert;
       delete card.copyWhileTapped;
       if (card.copyBaseId === card.cardId) delete card.copyBaseId;
@@ -110,8 +112,10 @@ export function checkStateBasedActionsInner(g: GameState): void {
 
 /** Met des marqueurs sur un permanent (rien si Solemnity l'interdit) ; rend le nombre de marqueurs mis. */
 export function addCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+  card = liveCard(g, card);
   if (n <= 0 || countersForbiddenOn(g, card)) return 0;
   if (card.zone === "battlefield") n = counterCount(g, card, kind, n);
+  card = editCardOf(g, card);
   const before = card.counters[kind] ?? 0;
   card.counters[kind] = before + n;
   if (card.zone === "battlefield") {
@@ -128,10 +132,12 @@ export function addCounters(g: GameState, card: CardInstance, kind: string, n: n
  * de temps, `lastTimeCounter` (702.62a, 702.63a).
  */
 export function removeCounters(g: GameState, card: CardInstance, kind: string, n: number): number {
+  card = liveCard(g, card);
   const had = card.counters[kind] ?? 0;
   const k = Math.min(had, Math.max(0, n));
   if (k === 0) return 0;
-  setCounter(card, kind, had - k);
+  card = editCardOf(g, card);
+  setCounter(g, card, kind, had - k);
   if (card.zone === "battlefield" || card.zone === "exile") emit(g, { type: "countersRemoved", cardId: card.instanceId, kind, amount: k, zone: card.zone });
   if (kind === "time" && had - k === 0) emit(g, { type: "lastTimeCounter", cardId: card.instanceId });
   return k;
@@ -187,7 +193,8 @@ export function addPoison(g: GameState, players: PlayerState[], n: number): void
 }
 
 
-export function setCounter(card: CardInstance, kind: string, value: number): void {
+export function setCounter(g: GameState, card: CardInstance, kind: string, value: number): void {
+  card = editCardOf(g, card);
   if (value > 0) card.counters[kind] = value;
   else delete card.counters[kind];
 }
@@ -267,6 +274,7 @@ export function setClassLevel(g: GameState, card: CardInstance, level: number): 
   const id = `${baseId}#niveau:${level}`;
   g.cardData[id] ??= { ...base, id, oracleText: classLevelText(base.oracleText, level) };
   card.copyBaseId ??= card.cardId;
+  card = editCardOf(g, card);
   card.cardId = id;
   card.counters["niveau"] = level;
 }

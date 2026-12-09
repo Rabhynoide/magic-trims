@@ -1,0 +1,8 @@
+// Copie à l'écriture des cartes (#469) : MAGIC_PARTAGE=1 l'active pour toute la suite, en mode strict (une écriture
+// oubliée sur une carte partagée fait échouer le test au lieu d'être rejouée avec une copie complète).
+import { cardSharing } from "../src/etat-copie.js";
+
+if (process.env.MAGIC_PARTAGE === "1") {
+  cardSharing.enabled = true;
+  cardSharing.strict = true;
+}

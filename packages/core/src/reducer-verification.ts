@@ -1,3 +1,4 @@
+import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
@@ -51,8 +52,8 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
         const c = g.cards[id]!;
         const n = Math.min(c.counters["+1/+1"] ?? 0, c.counters["-1/-1"] ?? 0);
         if (n <= 0) return;
-        setCounter(c, "+1/+1", (c.counters["+1/+1"] ?? 0) - n);
-        setCounter(c, "-1/-1", (c.counters["-1/-1"] ?? 0) - n);
+        setCounter(g, c, "+1/+1", (c.counters["+1/+1"] ?? 0) - n);
+        setCounter(g, c, "-1/-1", (c.counters["-1/-1"] ?? 0) - n);
       });
     }
     // 704.5i : planeswalker sans loyauté.
@@ -231,7 +232,7 @@ export function illegalAttachmentActions(g: GameState, actions: (() => void)[]):
       if (!legalHost || protectedFromObject(g, host, card)) {
         actions.push(() => {
           if (!unchanged()) return;
-          delete g.cards[id]!.attachedTo;
+          delete editCard(g, id).attachedTo;
           emitUnattached(g, g.cards[id]!, hostId);
           log(g, null, `${name} n'est plus attaché à un permanent légal : il se détache.`);
         });

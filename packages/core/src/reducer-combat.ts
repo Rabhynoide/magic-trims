@@ -1,3 +1,4 @@
+import { editCard, editCardOf } from "./etat-copie.js";
 import { lifeSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
@@ -303,9 +304,11 @@ export function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId
   const excess = struck && isCreature(g, struck) ? Math.max(0, hit.amount - (hasKeyword(g, source, "Deathtouch") ? Math.min(1, Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0))) : Math.max(0, creatureStats(g, struck).toughness - (struck.damage ?? 0)))) : 0;
   emit(g, { type: "damageDealt", cardId: source.instanceId, controllerId: source.controllerId, amount: hit.amount, combat: true, ...(excess > 0 ? { excess } : {}), ...(hit.card ? { targetId: hit.card } : { playerId: hit.player! }), ...(!source.faceDown ? { was: { dataId: source.cardId, faceIndex: source.faceIndex } } : {}), ...attachmentsOf(g, source) });
   if (hit.card) {
-    const target = g.cards[hit.card]!;
+    let target = editCard(g, hit.card);
     // Planeswalker : les blessures retirent des marqueurs de loyauté ; bataille : des marqueurs de défense.
+    target = editCardOf(g, target);
     if (target.hasLoyalty) target.counters["loyalty"] = Math.max(0, (target.counters["loyalty"] ?? 0) - hit.amount);
+    target = editCardOf(g, target);
     if (target.hasDefense) target.counters["défense"] = Math.max(0, (target.counters["défense"] ?? 0) - hit.amount);
     if (isCreature(g, target) || (!target.hasLoyalty && !target.hasDefense)) {
       if (infect || hasKeyword(g, source, "Wither")) {

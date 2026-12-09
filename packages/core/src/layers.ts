@@ -1,3 +1,4 @@
+import { editCardOf, liveCard } from "./etat-copie.js";
 /**
  * Couches (règle 613) : les caractéristiques d'un permanent sont calculées par le moteur de couches générique
  * (`layer-engine.ts`) à partir de ce que dit la carte (613.1), puis de tous les effets continus, couche par couche :
@@ -880,8 +881,10 @@ export function withEffectSource<T>(name: string | undefined, fn: () => T): T {
 }
 
 /** Ajoute un bonus de force et d'endurance jusqu'à la fin du tour (+3/+3 d'une Croissance gigantesque…), en retenant sa source. */
-export function addPtBoost(card: CardInstance, power: number, toughness: number): void {
+export function addPtBoost(g: GameState, card: CardInstance, power: number, toughness: number): void {
+  card = liveCard(g, card);
   const boost = card.ptBoost ?? { power: 0, toughness: 0 };
+  card = editCardOf(g, card);
   card.ptBoost = { power: boost.power + power, toughness: boost.toughness + toughness };
   if (effectSourceName) card.ptBoostFrom = [...(card.ptBoostFrom ?? []), effectSourceName];
 }

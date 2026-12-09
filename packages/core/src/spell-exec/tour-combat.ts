@@ -1,3 +1,4 @@
+import { editCardOf, editCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
@@ -117,7 +118,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       }
       const names = holder?.chosenNames ?? (said ? [said] : []);
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
-        const c = g.cards[id]!;
+        const c = editCard(g, id);
         if (c.faceDown || !isCreature(g, c) || !names.includes(cardName(g, c))) continue;
         c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
         log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
@@ -153,9 +154,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       // « goad each creature that had a double strike counter put on it this way » (Spectacular Showdown, Agitator Ant).
       if (effect.thisWayCounter) each.push(...(state.counteredThisWay ?? []).filter((r) => effect.thisWayCounter === "*" || r.kind === effect.thisWayCounter).map((r) => g.cards[r.id]!).filter((c) => c && c.zone === "battlefield" && !each.includes(c)));
       const listed = effect.fromIndex ? targets.map((_, i) => (i >= effect.targets[0]! ? card(i) : undefined)) : effect.targets.map((i) => card(i));
-      for (const c of [...each, ...listed]) {
+      for (let c of [...each, ...listed]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
         if (!c || c.zone !== "battlefield") continue;
+        c = editCardOf(g, c);
         c.goadedBy = [...new Set([...(c.goadedBy ?? []), caster.id])];
         power += Math.max(0, creatureStats(g, c).power);
         log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name}.`);
@@ -241,8 +243,9 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       break;
     }
     case "forceBlock": {
-      const c = card(effect.target);
+      let c = card(effect.target);
       if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+      c = editCardOf(g, c);
       (c.blockRequirements ??= []).push({ attackerId: self.instanceId, turn: g.turn.number });
       log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, self)} ce tour-ci si elle le peut.`);
       break;
@@ -285,9 +288,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "craftReturn": {
       // Fabrication : la carte exilée pour le coût revient transformée sous le contrôle de son propriétaire.
-      const src = ability ? g.cards[ability.sourceId] : undefined;
+      let src = ability ? g.cards[ability.sourceId] : undefined;
       if (!src || src.zone !== "exile") break;
       const faces = g.cardData[src.cardId]?.faces;
+      src = editCardOf(g, src);
       if (faces?.length === 2) src.faceIndex = 1;
       const back = moveCardTo(g, src.instanceId, "battlefield", "top", { controllerId: src.ownerId });
       log(g, null, `${cardName(g, back)} revient sur le champ de bataille${faces?.length === 2 ? " transformée" : ""}.`);

@@ -1,3 +1,4 @@
+import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
@@ -192,7 +193,9 @@ export function unlessX(g: GameState, sourceId: CardInstanceId): number {
 /** Dégage un permanent ; « Whenever ~ becomes untapped » (Daring Thief) se déclenche s'il était engagé. */
 /** Engage un permanent et signale qu'il « devient engagé » (emblème de Tezzeret). */
 export function tapCard(g: GameState, card: CardInstance, forMana = false): void {
+  card = liveCard(g, card);
   if (card.tapped) return;
+  card = editCardOf(g, card);
   card.tapped = true;
   emit(g, { type: "tapped", cardId: card.instanceId, controllerId: card.controllerId, ...(forMana ? { forMana: true } : {}) });
 }
@@ -204,8 +207,11 @@ export function tapCard(g: GameState, card: CardInstance, forMana = false): void
  */
 /** « …doesn't untap for as long as you control ~ / ~ remains tapped » : la source tient encore le permanent (les retenues périmées sont retirées). */
 export function untapHeld(g: GameState, card: CardInstance): boolean {
-  if (!card.untapHold) return false;
-  card.untapHold = card.untapHold.filter((h) => {
+  card = liveCard(g, card);
+  const holds = card.untapHold;
+  if (!holds) return false;
+  card = editCardOf(g, card);
+  card.untapHold = holds.filter((h) => {
     const src = g.cards[h.source];
     return src?.zone === "battlefield" && (h.mode === "control" ? src.controllerId === h.controllerId : src.tapped);
   });
@@ -218,6 +224,7 @@ export function untapHeld(g: GameState, card: CardInstance): boolean {
 
 
 export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?: boolean }): void {
+  card = liveCard(g, card);
   if (!card.tapped) return;
   if (!options?.ignoreStun && (card.counters.stun ?? 0) > 0) {
     // 122.1d : l'action de dégager est remplacée par le retrait d'un marqueur ; s'il ne peut pas être retiré (Fear of Sleep Paralysis), le permanent reste engagé.
@@ -225,11 +232,13 @@ export function untap(g: GameState, card: CardInstance, options?: { ignoreStun?:
       log(g, null, `${cardName(g, card)} reste engagé : ses marqueurs d'étourdissement ne peuvent pas être retirés.`);
       return;
     }
+    card = editCardOf(g, card);
     if (card.counters.stun! > 1) card.counters.stun!--;
     else delete card.counters.stun;
     log(g, null, `${cardName(g, card)} reste engagé : un marqueur d'étourdissement est retiré.`);
     return;
   }
+  card = editCardOf(g, card);
   card.tapped = false;
   // The Pandorica : le permanent hors phase revient quand elle se dégage.
   releasePhased(g, card);
@@ -261,6 +270,7 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
   const out = (c: CardInstance, indirect: boolean) => {
     if (c.zone !== "battlefield") return;
     removeFromZone(g, c);
+    c = editCardOf(g, c);
     c.zone = "phasedOut";
     g.players[c.controllerId]!.zones.phasedOut.push(c.instanceId);
     if (indirect) c.phasedOutIndirectly = true;
@@ -290,6 +300,7 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
   const back: CardInstance[] = [];
   const bring = (c: CardInstance) => {
     if (c.zone !== "phasedOut") return;
+    c = editCardOf(g, c);
     removeFromZone(g, c);
     c.zone = "battlefield";
     g.players[c.controllerId]!.zones.battlefield.push(c.instanceId);
@@ -303,8 +314,8 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
   };
   for (const p of players) {
     for (const id of [...p.zones.phasedOut]) {
-      const c = g.cards[id]!;
-      if (c.phasedOutIndirectly || (only ? !only.includes(c) : phaseHeld(g, c))) continue;
+      const c = editCard(g, id);
+      if (c.phasedOutIndirectly || (only ? !only.some((o) => o.instanceId === c.instanceId) : phaseHeld(g, c))) continue;
       delete c.phasedUntil;
       bring(c);
     }

@@ -1,3 +1,4 @@
+import { editCard } from "../etat-copie.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
@@ -259,10 +260,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
     return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
   });
-  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id));
+  const controlledMatching = (filter: PermanentFilter) => caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, caster.id)).map((c) => editCard(g, c.instanceId));
   // Contrôleurs des cibles au début de la résolution (« its controller » après « destroy target creature »).
   const controllers = targets.map((t) => (t.kind === "card" ? g.cards[t.id]?.controllerId : undefined));
-  const self = ability ? g.cards[ability.sourceId] : undefined;
+  // La source de la capacité (« ~ ») : modifiable d'emblée (copie à l'écriture), la résolution y écrit souvent (marqueurs, monstruosité…).
+  const self = ability && g.cards[ability.sourceId] ? editCard(g, ability.sourceId) : undefined;
   // 101.4 : plusieurs joueurs concernés par un même effet sont pris dans l'ordre APNAP (joueur actif d'abord, puis sens du tour).
   const apnap = (players: PlayerState[]): PlayerState[] => {
     const n = g.turnOrder.length;
@@ -304,7 +306,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const p = player(who.target);
     return p ? [p] : [];
   };
-  const card = (i: number) => (legal[i] && targets[i]?.kind === "card" ? g.cards[targets[i]!.id] : undefined);
+  // Copie à l'écriture : les cartes rendues aux effets (cibles, permanents concernés) sont modifiables d'emblée, la
+  // résolution y écrit le plus souvent (marqueurs, bonus…) et relit ensuite la même référence.
+  const card = (i: number) => (legal[i] && targets[i]?.kind === "card" && g.cards[targets[i]!.id] ? editCard(g, targets[i]!.id) : undefined);
   const player = (i: number) => (legal[i] && targets[i]?.kind === "player" ? g.players[targets[i]!.id] : undefined);
   const destroy = (c: CardInstance): boolean => {
     if (hasKeyword(g, c, "Indestructible")) {
@@ -335,7 +339,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const chosen = source.chosenType;
         const has = !!chosen && hasCreatureType(g, c, chosen);
         return filter.chosenType === "is" ? has : !has;
-      });
+      })
+      .map((c) => editCard(g, c.instanceId));
 
   const created = new Set<CardInstanceId>();
   /** Note un objet touché par l'effet en cours (jeton créé, carte exilée) : l'effet suivant peut le retarder (603.7). */

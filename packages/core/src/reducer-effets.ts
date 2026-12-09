@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
@@ -280,8 +281,9 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
     }
     return false;
   }
+  card = editCardOf(g, card);
   card.scry = { count, ...(first.keepOne ? { keepOne: true } : {}), ...(first.topOnly ? { topOnly: true } : {}), ...(first.mayShuffle ? { mayShuffle: true } : {}), ...(first.surveil ? { surveil: true } : {}) };
-  for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
+  for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
   log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque${first.topOnly ? "" : first.surveil ? ` (surveillance ${first.count})` : ` (regard ${first.count})`}.`);
   return true;
 }
@@ -300,7 +302,7 @@ export function startLateSurveil(g: GameState, card: CardInstance, player: Playe
     return;
   }
   card.scry = { count, ...(surveil ? { surveil: true } : {}), after: true };
-  for (const id of player.zones.library.slice(0, count)) addRevealed(g.cards[id]!, [player.id]);
+  for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
   log(g, null, `${player.name} regarde les ${plural(count, "carte")} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
 }
 

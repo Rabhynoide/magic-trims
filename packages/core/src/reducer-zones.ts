@@ -1,4 +1,5 @@
 import { counterKey } from "./counters.js";
+import { editCard, editCardOf } from "./etat-copie.js";
 import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
@@ -34,6 +35,13 @@ export function getCard(g: GameState, id: CardInstanceId): CardInstance {
   const card = g.cards[id];
   if (!card) throw new ActionError("Carte introuvable.");
   return card;
+}
+
+
+/** Comme `getCard`, mais la carte est modifiable (`editCard` : copiée d'abord si elle est partagée avec d'autres états). */
+export function getCardToEdit(g: GameState, id: CardInstanceId): CardInstance {
+  getCard(g, id);
+  return editCard(g, id);
 }
 
 
@@ -172,7 +180,7 @@ export function moveCardTo(
   position: "top" | "bottom" | number,
   options: { controllerId?: PlayerId | undefined; tapped?: boolean | undefined; faceDown?: boolean | undefined; /** « They're 2/2 Cyberman artifact creatures » : ses caractéristiques face cachée (708.2a). */ faceDownAs?: FaceDownAs | undefined; untapChoice?: boolean | undefined; copyDataId?: string | undefined; /** Capacités déclenchées données en arrivant (évocation) : couche 6, 613.1f. */ grantAbilities?: string[] | undefined } = {},
 ): CardInstance {
-  const card = getCard(g, cardId);
+  const card = getCardToEdit(g, cardId);
   const from = card.zone;
   // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
   if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
@@ -570,8 +578,9 @@ export function moveCardTo(
     if (leftHost) emit(g, { type: "unattached", cardId: card.instanceId, hostId: leftHost, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
     delete card.attachedPlayer;
     delete card.chosenType;
-    for (const other of Object.values(g.cards)) {
+    for (let other of Object.values(g.cards)) {
       if (other.attachedTo !== card.instanceId) continue;
+      other = editCardOf(g, other);
       delete other.attachedTo;
       emitUnattached(g, other, card.instanceId);
       // Grâce (702.103f) : l'Aura n'est plus attachée et redevient une créature.
@@ -635,9 +644,10 @@ export function moveCardTo(
     delete card.goadedWhileSource;
     delete card.secretPlayer;
     delete card.secretRevealed;
-    for (const other of Object.values(g.cards)) {
+    for (let other of Object.values(g.cards)) {
       if (other.goadedWhileSource?.some((r) => r.source === card.instanceId)) {
-        other.goadedWhileSource = other.goadedWhileSource.filter((r) => r.source !== card.instanceId);
+        other = editCardOf(g, other);
+        other.goadedWhileSource = other.goadedWhileSource!.filter((r) => r.source !== card.instanceId);
         if (other.goadedWhileSource.length === 0) delete other.goadedWhileSource;
       }
     }
@@ -669,7 +679,7 @@ export function moveCardTo(
   // Âme liée (702.95b) : l'appariement cesse quand l'une des deux quitte le champ de bataille.
   if (from === "battlefield" && to !== "battlefield" && card.pairedWith) {
     const other = g.cards[card.pairedWith];
-    if (other?.pairedWith === card.instanceId) delete other.pairedWith;
+    if (other?.pairedWith === card.instanceId) delete editCardOf(g, other).pairedWith;
     delete card.pairedWith;
   }
   if (from === "battlefield" && to !== "battlefield") {

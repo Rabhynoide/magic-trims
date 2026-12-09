@@ -12,7 +12,7 @@
  * Commander sont souvent connus (préconstruits) ; les cartes face cachée sur le champ de bataille ou en exil ne
  * sont pas échangées.
  */
-import { cloneState } from "../etat-copie.js";
+import { cloneState, editCard } from "../etat-copie.js";
 import { canSee } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import type { GameState, PlayerId } from "../types.js";
@@ -37,7 +37,7 @@ export function determinize(g: GameState, viewerId: PlayerId, seed: number): Gam
     slots.forEach((slot, i) => {
       const id = hidden[i]!;
       p.zones[slot.zone][slot.index] = id;
-      copy.cards[id]!.zone = slot.zone;
+      editCard(copy, id).zone = slot.zone;
     });
   }
   // Le hasard à venir (mélanges, pièces, dés) n'est pas connu du joueur.

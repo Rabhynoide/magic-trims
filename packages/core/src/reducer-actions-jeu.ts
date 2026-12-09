@@ -1,10 +1,11 @@
+import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
 import { cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
-import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
+import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
 import { cardName, log, plural, usePlayPermission } from "./reducer-divers.js";
@@ -16,7 +17,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
 
 
   playLand(g, actor, { cardId, face, chosenType, untap }) {
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     // Kethis : un terrain qu'on peut jouer depuis son cimetière ce tour-ci.
     // Conduit of Worlds : tous ses terrains du cimetière.
     const fromGraveyard =
@@ -38,6 +39,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (cantPlayLands(g, actor.id)) throw new ActionError("Un de tes permanents t'empêche de jouer des terrains.");
     const what = chooseTypeOf(g.cardData[card.cardId], faceIndex);
     const chosen = what ? checkChosenType(what, chosenType, chooseOptionsOf(g.cardData[card.cardId], faceIndex)) : undefined;
+    card = editCardOf(g, card);
     if (chosen) card.chosenType = chosen;
     if (untap) {
       const offer = entersUntappedChoice(g, actor.id, card, faceIndex);
@@ -69,7 +71,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
 
   revealMiracle(g, actor, { cardId }) {
     const offer = actor.miracleOffer;
-    const card = getCard(g, cardId);
+    const card = getCardToEdit(g, cardId);
     if (!offer || offer.cardId !== cardId || offer.turn !== g.turn.number || card.zone !== "hand" || card.ownerId !== actor.id) {
       throw new ActionError("Miracle : seule la première carte piochée ce tour se révèle, au moment de la pioche.");
     }
@@ -153,7 +155,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
   },
 
   turnFaceUp(g, actor, { cardId, payWith, choice }) {
-    const card = getCard(g, cardId);
+    let card = getCard(g, cardId);
     if (card.zone !== "battlefield" || !card.faceDown || card.controllerId !== actor.id) throw new ActionError("Choisis une de tes créatures face cachée.");
     // Manifestée ou masquée (701.40a, 701.58a) : une carte de créature se retourne pour son coût de mana (sinon son coût de morph, s'il en a un).
     const info = faceUpCost(g.cardData[card.cardId], card);
@@ -175,9 +177,10 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       discardCard(g, chosen.instanceId);
       log(g, actor.id, `${actor.name} défausse ${n}.`);
     } else if (chosen) {
-      addRevealed(chosen, g.turnOrder);
+      addRevealed(g, chosen, g.turnOrder);
       log(g, actor.id, `${actor.name} révèle ${cardName(g, chosen)}.`);
     }
+    card = editCardOf(g, card);
     card.faceDown = false;
     delete card.faceDownAs;
     delete card.manifested;

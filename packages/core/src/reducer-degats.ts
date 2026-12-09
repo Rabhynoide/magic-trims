@@ -1,3 +1,4 @@
+import { editCard, editCardOf } from "./etat-copie.js";
 import { CANT_BE_REGENERATED } from "./text.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { type Effect, type Target } from "./effects.js";
@@ -75,6 +76,7 @@ export function routeDamage(g: GameState, sourceName: string, from: DamageSource
 /** Otherworldly Escort, Steel Hellkite : les joueurs blessés par cette source ce tour (`combat` : par des blessures de combat). */
 export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: PlayerId, combat: boolean): void {
   const prev = source.damagedPlayers?.turn === g.turn.number ? source.damagedPlayers : { turn: g.turn.number, players: [], combat: [] };
+  source = editCardOf(g, source);
   source.damagedPlayers = { turn: g.turn.number, players: [...new Set([...prev.players, playerId])], combat: combat ? [...new Set([...prev.combat, playerId])] : prev.combat };
 }
 
@@ -99,10 +101,11 @@ export function dealRoutedDamage(g: GameState, sourceName: string, t: Target, ra
     emit(g, { type: "damageDealt", cardId: from.sourceId, controllerId: from.controllerId, amount, combat: from.combat, ...(t.kind === "player" ? { playerId: t.id } : { targetId: t.id }), ...(src.zone === "battlefield" && !src.faceDown ? { was: { dataId: src.cardId, faceIndex: src.faceIndex }, ...attachmentsOf(g, src) } : {}) });
   }
   // Infection et flétrissure (120.3) valent aussi hors combat : marqueurs poison pour un joueur, marqueurs -1/-1 pour une créature.
-  const dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
+  let dealer = from.sourceId ? g.cards[from.sourceId] : undefined;
   if (dealer) {
     const prev = dealer.damageDealtTurn;
     const same = prev && prev.turn === g.turn.number && prev.moves === (dealer.moves ?? 0);
+    dealer = editCardOf(g, dealer);
     dealer.damageDealtTurn = { turn: g.turn.number, moves: dealer.moves ?? 0, amount: (same ? prev.amount : 0) + amount };
   }
   const onBattlefield = dealer?.zone === "battlefield" && !dealer.faceDown;
@@ -135,7 +138,7 @@ export function dealRoutedDamage(g: GameState, sourceName: string, t: Target, ra
     emit(g, { type: "playerDamaged", playerId: t.id, amount });
     return amount;
   }
-  const card = g.cards[t.id];
+  const card = (g.cards[t.id] && editCard(g, t.id));
   if (!card || card.zone !== "battlefield") return 0;
   if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
@@ -193,6 +196,7 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
       applies: (e) => e.destroyed,
       apply: () => ({ destroyed: false }),
       commit: () => {
+        card = editCardOf(g, card);
         if (shields > 1) card.counters.shield = shields - 1;
         else delete card.counters.shield;
         log(g, null, `${cardName(g, card)} perd un marqueur bouclier à la place.`);
@@ -206,6 +210,7 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
       applies: (e) => e.destroyed,
       apply: () => ({ destroyed: false }),
       commit: () => {
+        card = editCardOf(g, card);
         delete card.regenerationShield;
         delete card.damage;
         delete card.deathtouched;
@@ -226,6 +231,7 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
       applies: (e) => e.destroyed,
       apply: () => ({ destroyed: false }),
       commit: () => {
+        card = editCardOf(g, card);
         delete card.damage;
         delete card.deathtouched;
         log(g, null, `${cardName(g, card)} n'est pas détruit(e) : ses blessures sont retirées et ${cardName(g, aura)} est détruite à la place (armure d'ombre).`);

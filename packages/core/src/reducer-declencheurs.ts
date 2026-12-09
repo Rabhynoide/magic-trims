@@ -1,3 +1,4 @@
+import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
@@ -259,9 +260,10 @@ export function flushTriggers(g: GameState): boolean {
           const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone"));
           if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
           if (trigger.oncePerTurn) {
-            const live = g.cards[card.instanceId];
+            let live = g.cards[card.instanceId];
             const used = live?.usedAbilities?.turn === g.turn.number ? live.usedAbilities.indices : [];
             if (used.includes(TRIGGER_KEY + index)) return;
+            if (live) live = editCardOf(g, live);
             if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
           }
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
