@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { dungeonRooms, counterLabel, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
+import { dungeonRooms, counterLabel, targetGroup, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
 import { abilitySourceName } from "../../cards";
@@ -66,7 +66,7 @@ export function CardPicker(props: {
       )}
       <div className="row">
         <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
-          {max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : "Valider"}
+          {max === 0 ? "Continuer" : picked.length === 0 && min === 0 ? "Ne rien prendre" : max > 1 ? `Valider (${picked.length}/${max})` : "Valider"}
         </button>
         {props.onCancel && <button onClick={props.onCancel}>Annuler</button>}
       </div>
@@ -410,16 +410,32 @@ export function GraveyardTargetPicker(props: { view: GameView }) {
   if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent)) return null;
   // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles ; Time Reaper : une carte en exil.
   const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : spec.exiledOfEvent ? ["exile"] : ["graveyard"];
-  const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && canTargetCard(view, spec, c, targeting.sourceId));
+  const index = targeting.chosen.length;
+  // 115.3 : un objet déjà choisi pour un même mot « target » (ou un même coût) ne peut pas l'être de nouveau.
+  const taken = new Set(spec.distinct ? targeting.chosen.map((t) => t.id) : []);
+  const options = [...visibleCards(view).values()].filter((c) => zones.includes(c.zone) && !taken.has(c.instanceId!) && canTargetCard(view, spec, c, targeting.sourceId));
+  // Plusieurs emplacements identiques (« up to six target cards », six cartes à exiler) : un seul passage, un seul Valider.
+  const group = targetGroup(targeting.specs, index);
+  const max = group?.count ?? 1;
+  const min = Math.min(group ? group.min : 1, max);
+  const what = spec.choice ? spec.label : `cible : ${spec.label}`;
+  const total = targeting.specs.length;
+  const where = total > 1 && max < total ? ` (${index + 1}${max > 1 ? `–${index + max}` : ""}/${total})` : "";
+  const hint =
+    options.length === 0
+      ? `Aucune ${spec.label} : impossible de ${spec.choice ? "choisir" : "cibler"}.`
+      : max > 1
+        ? `Choisis ${min === max ? max : min === 0 ? `jusqu'à ${max}` : `de ${min} à ${max}`} ${spec.choice ? `× ${spec.label}` : `cibles différentes (${spec.label})`}${where}. Clique pour sélectionner ou désélectionner, puis valide.`
+        : `Choisis une ${what}${where}.`;
   return (
     <CardPicker
       view={view}
       title={targeting.sourceName}
-      hint={options.length > 0 ? `Choisis une cible : ${spec.label}.` : `Aucune ${spec.label} : impossible de cibler.`}
+      hint={hint}
       options={options}
-      min={1}
-      max={1}
-      onConfirm={(ids) => ui.pickTarget({ kind: "card", id: ids[0]! })}
+      min={min}
+      max={max}
+      onConfirm={(ids) => ui.pickTargets(ids.map((id) => ({ kind: "card" as const, id })), ids.length < max)}
       onCancel={() => ui.cancelTargeting()}
     />
   );

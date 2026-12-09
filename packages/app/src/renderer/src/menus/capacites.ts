@@ -41,24 +41,21 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
       let sacrifice: string | undefined;
       const sacrifices: string[] = [];
       if (ability.cost.sacrifice) {
-        const chosen = await chooseSacrifice(name, id, ability.cost.sacrifice, ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier");
+        const verb = ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier";
+        // Metalwork Colossus : « Sacrifice two artifacts », choisis d'un coup.
+        const count = ability.cost.sacrificeCount ?? 1;
+        const chosen = count > 1 ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}`, permanent: ability.cost.sacrifice, choice: true }, count, count) : await chooseSacrifice(name, id, ability.cost.sacrifice, verb).then((c) => (c ? [c] : null));
         if (!chosen) return;
-        sacrifice = chosen;
-        // Metalwork Colossus : « Sacrifice two artifacts », un par un.
-        while (sacrifices.length + 1 < (ability.cost.sacrificeCount ?? 1)) {
-          const more = await chooseSacrifice(name, id, ability.cost.sacrifice, ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier");
-          if (!more) return;
-          if (more !== sacrifice && !sacrifices.includes(more)) sacrifices.push(more);
-        }
+        sacrifice = chosen[0];
+        sacrifices.push(...chosen.slice(1));
       }
-      // Kethis : les cartes du cimetière à exiler, une par une.
+      // Kethis : les cartes du cimetière à exiler, cochées dans une seule fenêtre.
       let exile: string[] | undefined;
       if (ability.cost.exileFromGraveyard) {
         const { count, filter } = ability.cost.exileFromGraveyard;
-        const specs = Array.from({ length: count }, (_, i) => ({ label: `${graveyardLabel(filter)} à exiler (${i + 1}/${count})`, graveyard: filter, choice: true }));
-        const chosen = await ui.chooseTargets(name, id, specs);
+        const chosen = await ui.chooseCards(name, id, { label: `${graveyardLabel(filter)} à exiler`, graveyard: filter, choice: true }, count, count);
         if (!chosen) return;
-        exile = chosen.map((t) => t.id);
+        exile = chosen;
       }
       // Fabrication : les matériaux, parmi mes autres permanents et les cartes de mon cimetière.
       if (ability.cost.craft) {
@@ -77,23 +74,21 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!picked) return;
         exile = picked.map((i) => options[i]!.instanceId);
       }
-      // Trading Post : les cartes de la main à défausser, une par une.
+      // Trading Post : les cartes de la main à défausser.
       let discard: string[] | undefined;
       if (ability.cost.discardCards && !ability.cost.discardRandom) {
         const n = ability.cost.discardCards;
-        const specs = Array.from({ length: n }, (_, i) => ({ label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ""} de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
-        const chosen = await ui.chooseTargets(name, id, specs);
+        const chosen = await ui.chooseCards(name, id, { label: `carte${ability.cost.discardSubtype ? ` ${ability.cost.discardSubtype}` : ability.cost.discardType ? ` ${DISCARD_TYPES_FR[ability.cost.discardType] ?? ability.cost.discardType}` : ability.cost.discardFilter ? ` ${permanentLabel(ability.cost.discardFilter)}` : ""} de ta main à défausser`, hand: true, choice: true }, n, n);
         if (!chosen) return;
-        discard = chosen.map((t) => t.id);
+        discard = chosen;
       }
-      // Nullmage Shepherd, Voice of the Woods : les permanents dégagés à engager, un par un.
+      // Nullmage Shepherd, Voice of the Woods : les permanents dégagés à engager.
       let tap: string[] | undefined;
       if (ability.cost.tapOthers) {
         const { count, filter } = ability.cost.tapOthers;
-        const specs = Array.from({ length: count }, (_, i) => ({ label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à engager (${i + 1}/${count})`, permanent: filter, choice: true, allowSource: !ability.cost.tap }));
-        const chosen = await ui.chooseTargets(name, id, specs);
+        const chosen = await ui.chooseCards(name, id, { label: `${permanentLabel(filter).replace(/ que tu contrôles$/, "")} à engager`, permanent: filter, choice: true, allowSource: !ability.cost.tap }, count, count);
         if (!chosen) return;
-        tap = chosen.map((t) => t.id);
+        tap = chosen;
       }
       // Gix : « Discard X cards » : on choisit combien, puis lesquelles.
       if (ability.cost.discardX) {
@@ -101,10 +96,9 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const n = await ui.askNumber(`Combien de cartes défausser (X, de 0 à ${hand}) ?`, 1);
         if (n === null || n === undefined || n < 0 || n > hand) return;
         if (n > 0) {
-          const specs = Array.from({ length: n }, (_, i) => ({ label: `carte de ta main à défausser (${i + 1}/${n})`, hand: true, choice: true }));
-          const chosen = await ui.chooseTargets(name, id, specs);
+          const chosen = await ui.chooseCards(name, id, { label: "carte de ta main à défausser", hand: true, choice: true }, n, n);
           if (!chosen) return;
-          discard = chosen.map((t) => t.id);
+          discard = chosen;
         } else discard = [];
       }
       // Fountain of Cho : « Remove any number of storage counters » : on choisit combien (X de la capacité).

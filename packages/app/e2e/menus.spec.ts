@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { aventureExilee, badges, cadeau, dissimule, citadelle, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -111,4 +111,29 @@ test("menu « Lancer Beanstalk Giant (aventure) » depuis l'exil, sans relancer 
   expect(entrees.some((e) => /Lancer Beanstalk Giant .*\(aventure\)/.test(e))).toBe(true);
   expect(entrees.some((e) => /Fertile Footsteps/.test(e))).toBe(false);
   await appli.page.screenshot({ path: "e2e-captures/menu-aventure.png" });
+});
+
+test("plusieurs cartes du cimetière choisies dans une seule fenêtre, un seul Valider (coût « Exile three cards »)", async () => {
+  appli = await lancer(exilCimetiere());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.oculus!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  const fenetre = page.locator(".modal");
+  await expect(fenetre).toContainText("Choisis 3 × carte de ton cimetière à exiler");
+  const valider = fenetre.getByRole("button", { name: /^Valider/ });
+  const cartes = fenetre.locator(".zone-grid [data-testid=carte]");
+  await expect(cartes).toHaveCount(4);
+  await cartes.nth(0).click();
+  await cartes.nth(1).click();
+  await expect(valider).toHaveText("Valider (2/3)");
+  await expect(valider).toBeDisabled();
+  // Bascule : un second clic désélectionne.
+  await cartes.nth(1).click();
+  await expect(valider).toHaveText("Valider (1/3)");
+  await cartes.nth(1).click();
+  await cartes.nth(2).click();
+  await expect(valider).toHaveText("Valider (3/3)");
+  await page.screenshot({ path: "e2e-captures/selection-multiple-cimetiere.png" });
+  await valider.click();
+  await expect(fenetre).toHaveCount(0);
 });

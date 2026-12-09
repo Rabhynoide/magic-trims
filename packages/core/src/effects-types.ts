@@ -98,6 +98,33 @@ export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlo
   );
 }
 
+/**
+ * Choix groupé de plusieurs cibles (ou cartes à payer) dans une même liste : à partir de la cible n° `i`,
+ * les emplacements consécutifs identiques (au « up to » près) et marqués `distinct` viennent d'un même
+ * mot « target » ou d'un même coût (« up to six target cards », « exile six cards from your graveyard ») :
+ * le joueur les choisit d'un coup, des objets tous différents (115.3), entre `min` et `count`.
+ * Les emplacements facultatifs doivent finir le groupe, et un groupe incomplet n'est permis que s'il finit
+ * la liste (les emplacements suivants gardent leur rang). `null` : un seul emplacement à choisir.
+ */
+export function targetGroup(specs: TargetSpec[], i: number): { count: number; min: number } | null {
+  const first = specs[i];
+  if (!first?.distinct) return null;
+  const key = (s: TargetSpec) => JSON.stringify({ ...s, upTo: undefined });
+  let end = i + 1;
+  while (end < specs.length && key(specs[end]!) === key(first)) end++;
+  const run = specs.slice(i, end);
+  const min = run.findIndex((s) => s.upTo);
+  const required = min === -1 ? run.length : min;
+  if (run.slice(required).some((s) => !s.upTo)) return null;
+  if (required < run.length && end < specs.length) return null;
+  return run.length > 1 ? { count: run.length, min: required } : null;
+}
+
+/** Les emplacements d'un choix de `min` à `max` objets différents de même nature (coûts : fouille, cartes à exiler…). */
+export function multiTargetSpecs(spec: TargetSpec, min: number, max: number): TargetSpec[] {
+  return Array.from({ length: max }, (_, i) => ({ ...spec, distinct: true, ...(i >= min ? { upTo: true } : {}) }));
+}
+
 /** La spécification de la cible n° `i` : la dernière « pour chaque adversaire » vaut pour toutes les suivantes. */
 export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
   const last = specs[specs.length - 1];
