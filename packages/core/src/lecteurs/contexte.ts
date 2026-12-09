@@ -1,0 +1,426 @@
+/**
+ * Contexte de lecture d'un sort (`parseSpellEffects`) : le résultat en cours, les aides qui créent des cibles,
+ * et l'état porté d'une phrase à l'autre (conditions en attente « If you do, … », « If ~ was kicked, … », table de dé…).
+ * Les lecteurs (`lecteurs/*.ts`) reçoivent ce contexte `c` et lisent la phrase `c.s`.
+ * Déplacement pur du code de `effects.ts` (issue #465) : aucun changement de lecture.
+ */
+import { chosenSourceOf } from "../damage-redirect.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { damageTarget } from "../effects-helpers.js";
+import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { selfToTilde } from "../text.js";
+import { parsePermanentAbilities } from "../triggers.js";
+import { splitSentencesOutsideQuotes, villainSplit } from "./outils.js";
+
+/** Le destinataire d'un morceau de « deals N damage to … and N damage to … » ; `null` si un morceau n'est pas compris. */
+export type DamageRecipient = { spec?: TargetSpec; you?: boolean; controllerOfPrev?: boolean };
+// Phrase non reconnue : elle est relue découpée en propositions (effects-clauses.ts), à la suite et dans le même contexte
+// (cibles, condition de tête portée par toutes les propositions). Si l'une n'est pas lue, l'état d'avant la phrase est rétabli
+// et la phrase entière reste « non reconnue » : jamais d'effet ni de cible partiels. L'état est copié, car une proposition peut
+// compléter un effet déjà lu (« untap it » après « gain control of target creature »).
+export type Snapshot = { index: number; sentence: string; effects: Effect[]; targets: TargetSpec[]; unknown: number; followUps: RegExp[] };
+
+/** État mutable de la lecture, partagé par tous les lecteurs. */
+export interface EtatLecture {
+  roleH: Extract<Effect, { type: "roleToken" }>["host"] | null;
+  mm2: RegExpExecArray | null;
+  wheel: "event" | "all" | null;
+  revealing: Extract<Effect, { type: "shuffleIntoLibrary" }> | null;
+  approach: boolean;
+  keepOne: boolean;
+  keepAll: boolean;
+  repeatProcessX: boolean;
+  pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null;
+  pendingGraveyard: { from: number; cond: NonNullable<Effect["ifGraveyard"]> } | null;
+  pendingMainPhase: number | null;
+  pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null;
+  pendingKicked: number | null;
+  pendingKickedWith: { with?: string; times?: number };
+  pendingGift: { from: number; not: boolean } | null;
+  pendingPaid: number | null;
+  pendingFromHand: number | null;
+  pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" } | null;
+  pendingFlip: { from: number; result: "win" | "lose" } | null;
+  pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null;
+  pendingClash: { from: number; result: "win" | "lose" } | null;
+  pendingVote: { from: number; option: string; tie: boolean } | null;
+  pendingMostLife: boolean;
+  chosenGroup: number[];
+  pendingPerVote: { from: number; option: string; sentence: string } | null;
+  rollRow: { from: number; min: number; max: number } | null;
+  pendingNoCounters: { from: number; kind: string } | null;
+  pendingSelfCounters: { from: number; kind: string; atLeast: number } | null;
+  pendingXAtLeast: { from: number; n: number } | null;
+  pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null;
+  pendingThisWay: { from: number; way: ThisWay } | null;
+  sentenceStart: number;
+  previousStart: number;
+  beforePreviousStart: number;
+  current: Snapshot | null;
+  group: (Snapshot & { end: number }) | null;
+  readAfterOther: boolean;
+  /** Phrase en cours (après retrait du point final et du mot de capacité), relue par les lecteurs ; un lecteur qui la réécrit met aussi à jour `c.s`. */
+  s: string;
+  /** Phrase en cours, telle que découpée (pour `result.unknown`). */
+  sentence: string;
+  /** Rang de la phrase en cours dans `sentences`. */
+  index: number;
+  pumpSelfX: { amount: Amount; power: boolean; toughness: boolean } | null;
+  pumpX: { amount: Amount; power: boolean; toughness: boolean } | null;
+  prev: Effect | undefined;
+}
+
+export type Lecture = ReturnType<typeof nouvelleLecture>;
+/** Un lecteur : vrai si la phrase en cours est lue (ou signalée non reconnue) et que la suivante peut commencer. */
+export type Lecteur = (c: Lecture) => boolean;
+
+export function nouvelleLecture(oracleText: string, cardName: string, options: { alternative?: boolean }) {
+  const c: EtatLecture = {
+    roleH: null,
+    mm2: null,
+    wheel: null,
+    revealing: null,
+    approach: false,
+    keepOne: false,
+    keepAll: false,
+    repeatProcessX: false,
+    pendingIf: null,
+    pendingGraveyard: null,
+    pendingMainPhase: null,
+    pendingDesignation: null,
+    pendingKicked: null,
+    pendingKickedWith: {},
+    pendingGift: null,
+    pendingPaid: null,
+    pendingFromHand: null,
+    pendingCastAlt: null,
+    pendingFlip: null,
+    pendingPrevented: null,
+    pendingClash: null,
+    pendingVote: null,
+    pendingMostLife: false,
+    chosenGroup: [],
+    pendingPerVote: null,
+    rollRow: null,
+    pendingNoCounters: null,
+    pendingSelfCounters: null,
+    pendingXAtLeast: null,
+    pendingTargetIs: null,
+    pendingThisWay: null,
+    sentenceStart: 0,
+    previousStart: 0,
+    beforePreviousStart: 0,
+    current: null,
+    group: null,
+    readAfterOther: false,
+    s: "",
+    sentence: "",
+    index: 0,
+    pumpSelfX: null,
+    pumpX: null,
+    prev: undefined,
+  };
+  const result: SpellEffects = { targets: [], effects: [], unknown: [] };
+  const target = (spec: TargetSpec) => result.targets.push(spec) - 1;
+  /** L'hôte d'un jeton Rôle : « it / that creature » (la dernière cible de permanent, sinon la créature de l'événement ou la source), « [up to one] [another] target creature [you control] », « that creature » dans un « for each ». */
+  const roleHost = (text: string): Extract<Effect, { type: "roleToken" }>["host"] | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^(?:it|that creature)$/i.test(t)) {
+      const last = result.targets.at(-1);
+      if (!last) return "it";
+      return last.permanent && !last.graveyard && !last.spell && !last.player ? { target: result.targets.length - 1 } : null;
+    }
+    if ((mm = /^(up to one )?(other |another )?target (creature(?: you control| an opponent controls)?)$/i.exec(t))) {
+      const filter = parsePermanentFilter(mm[3]!);
+      if (!filter) return null;
+      return { target: target({ label: permanentLabel(filter), permanent: filter, ...(mm[1] ? { upTo: true } : {}), ...(mm[2] ? { another: true } : {}) }) };
+    }
+    return null;
+  };
+  /** Le destinataire d'une prévention (« you », « creatures you control », « target creature », « this creature ») : `null` si non compris. Ne crée aucune cible. */
+  const preventRecipient = (text: string): { to: PreventTo; spec?: TargetSpec } | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^you$/i.test(t)) return { to: { you: true } };
+    if (/^you and planeswalkers you control$/i.test(t)) return { to: { you: true, planeswalkers: true } };
+    if (/^players$/i.test(t)) return { to: { players: true } };
+    if (/^(?:~|it)$/i.test(t)) return { to: { self: true } };
+    // Maze of Ith : « that creature » : la dernière cible lue.
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
+    if ((mm = /^you and(?:\/or)? (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };
+    if (/^(?:any target|target .+)$/i.test(t)) {
+      const spec = damageTarget(t);
+      return spec ? { to: { target: -1 }, spec } : null;
+    }
+    // « creatures », « creatures you control », « Spirits you control », « attacking creatures you control ».
+    const filter = /^other /i.test(t) ? null : parsePermanentFilter(t);
+    return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
+  };
+  /** 609.7 : « a source of your choice », « a red source of your choice », « a black or red source… », « an artifact source… », « a creature of your choice ». */
+  const chosenSource = chosenSourceOf;
+  const preventSource = (text: string): { by: PreventBy; spec?: TargetSpec } | null => {
+    const t = text.trim();
+    let mm: RegExpExecArray | null;
+    if (/^(?:~|it)$/i.test(t)) return { by: { self: true } };
+    if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { by: { target: result.targets.length - 1 } };
+    if (/^target .+$/i.test(t)) {
+      const spec = damageTarget(t);
+      return spec ? { by: { target: -1 }, spec } : null;
+    }
+    if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
+    // Comeuppance : « by sources you don't control ».
+    if (/^sources you don't control$/i.test(t)) return { by: { notYours: true } };
+    const chosen = chosenSource(t);
+    if (chosen) return { by: { chosen } };
+    if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
+    if (/^creatures your opponents control$/i.test(t)) return { by: { creatures: { opponents: true } } };
+    const filter = parsePermanentFilter(t);
+    return filter && filter.types.includes("creature") ? { by: { creatures: { filter } } } : null;
+  };
+  const parsePrevention = (what: string, nextWord: string | undefined, kind: string | undefined, tailRaw: string): Extract<Effect, { type: "preventDamage" }> | null => {
+    const tail = tailRaw.replace(/\bthis turn\b/gi, "").replace(/\s+/g, " ").trim();
+    if (!/\bthis turn\b/i.test(tailRaw)) return null;
+    const next = /^the next/i.test(what) ? amount(nextWord ?? "") : undefined;
+    if (/^the next/i.test(what) && typeof next !== "number" && next !== "X") return null;
+    let to: ReturnType<typeof preventRecipient> | undefined;
+    let by: ReturnType<typeof preventSource> | undefined;
+    let both = false;
+    let mm: RegExpExecArray | null;
+    if ((mm = /^to and dealt by (.+)$/i.exec(tail))) {
+      // Maze of Ith, Soratami Cloud Chariot : « to and dealt by target creature » : deux préventions (la cible reçoit ou inflige).
+      to = preventRecipient(mm[1]!);
+      by = preventSource(mm[1]!);
+      both = true;
+      if (!to || !by) return null;
+    } else if ((mm = /^(?:to (.+?))?(?: ?by (.+))?$/i.exec(tail)) && (mm[1] || mm[2] || tail === "")) {
+      if (mm[1]) to = preventRecipient(mm[1]);
+      if (mm[2]) by = preventSource(mm[2]);
+      if ((mm[1] && !to) || (mm[2] && !by)) return null;
+    } else return null;
+    // « the next N » sans destinataire : sans sens (la prévention s'épuiserait sur n'importe quelle blessure).
+    const spec = to?.spec ?? by?.spec;
+    const eff: Extract<Effect, { type: "preventDamage" }> = {
+      type: "preventDamage",
+      ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}),
+      ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}),
+      ...(typeof next === "number" || next === "X" ? { next } : {}),
+      ...(both ? { both: true } : {}),
+      ...(to ? { to: to.to } : {}),
+      ...(by ? { by: by.by } : {}),
+    };
+    if (spec) {
+      const idx = target(spec);
+      if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
+      if (eff.by?.target === -1) eff.by = { ...eff.by, target: idx };
+    }
+    return eff;
+  };
+  /** « Prevent all combat damage target creature would deal this turn » (Restrain : « that would be dealt by target attacking creature » passe par `parsePrevention`). */
+  const parsePreventionByTarget = (specText: string, kind: string | undefined): Extract<Effect, { type: "preventDamage" }> | null => {
+    const src = preventSource(specText);
+    if (!src?.spec) return null;
+    const idx = target(src.spec);
+    return { type: "preventDamage", ...(/^combat/i.test(kind ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(kind ?? "") ? { noncombat: true } : {}), by: { target: idx } };
+  };
+  const damageRecipient = (text: string, second: boolean): DamageRecipient | null => {
+    const t = text.trim();
+    if (/^you$/i.test(t)) return { you: true };
+    if (second && /^(?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact)'s controller$/i.test(t)) return { controllerOfPrev: true };
+    const up = /^up to one (target .+)$/i.exec(t);
+    const other = /^any other target$/i.test(t);
+    const spec = damageTarget(other ? "any target" : up ? up[1]! : t);
+    return spec ? { spec: { ...spec, ...(up ? { upTo: true } : {}), ...(other || second ? { distinct: true } : {}) } } : null;
+  };
+  const damageRecipients = (a: string, b: string): [DamageRecipient, DamageRecipient] | null => {
+    const first = damageRecipient(a, false);
+    const second = damageRecipient(b, true);
+    if (!first || !second || first.you || (second.controllerOfPrev && !first.spec)) return null;
+    // Les deux cibles « any target » / « any other target » doivent être distinctes (115.3) : la première l'est aussi.
+    if (first.spec && second.spec && /any other target/i.test(b)) first.spec.distinct = true;
+    return [first, second];
+  };
+  /** « each of up to three target creatures » / « each of two targets » : le filtre commun et le nombre de cibles. */
+  const eachOfTargets = (word: string, rest: string): { spec: TargetSpec; count: number } | null => {
+    const count = typeof amount(word) === "number" ? (amount(word) as number) : 0;
+    if (count < 1 || count > 5) return null;
+    const spec = /^targets$/i.test(rest) ? damageTarget("any target") : damageTarget(rest.replace(/^target (.+?)s?$/i, "target $1"));
+    return spec ? { spec, count } : null;
+  };
+  // « divided as you choose among any number of target creatures » (X ou N blessures), « among one, two, or three targets » (N = le maximum de cibles).
+  const dividedTargets = (total: Amount, what: string): { spec: TargetSpec; slots: number; anyNumber: boolean } | null => {
+    const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
+    const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
+    let m: RegExpExecArray | null;
+    if ((m = /^any number of (targets|target .+)$/i.exec(what))) {
+      const sp = spec(m[1]!);
+      return sp ? { spec: sp, slots: 1, anyNumber: true } : null;
+    }
+    // Blaster Hulk : « 8 damage divided as you choose among up to eight targets ».
+    if ((m = new RegExp(`^up to ${NUM} (targets|target .+)$`, "i").exec(what))) {
+      const max = amount(m[1]!);
+      const sp = spec(m[2]!);
+      return sp && typeof max === "number" && max === total && max >= 1 && max <= 10 ? { spec: { ...sp, upTo: true, repeatable: true }, slots: max, anyNumber: false } : null;
+    }
+    if ((m = new RegExp(`^(?:${NUM}, )*${NUM},? or ${NUM} (targets|target .+)$`, "i").exec(what))) {
+      const words = what.split(/ (?:targets|target )/i)[0]!.split(/,? or |, /);
+      const max = amount(words.at(-1)!);
+      const sp = spec(m.at(-1)!);
+      return sp && typeof max === "number" && max === total && max >= 2 && max <= 5 ? { spec: sp, slots: max, anyNumber: false } : null;
+    }
+    return null;
+  };
+  // Texte de rappel entre parenthèses, nom de la carte remplacé par « ~ ».
+  // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
+  // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
+  // Tempête (702.40) : « Storm » est la capacité déclenchée du sort, lue par triggers.ts.
+  const isCastTrigger = (line: string) =>
+    /^storm$/i.test(line.trim()) ||
+    /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
+  const text = selfToTilde(oracleText, cardName)
+    .split("\n")
+    .filter((line) => !isCastTrigger(line))
+    .join("\n");
+  const sentences = text
+    .split("\n")
+    .flatMap((line) => splitSentencesOutsideQuotes(line))
+    // « Scry 2, then draw two cards. »
+    // La fusion (« exile them, then meld them into … ») reste une seule phrase.
+    // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
+    .flatMap((s) => {
+      const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
+      return u ? [u[1]!, u[2]!.charAt(0).toUpperCase() + u[2]!.slice(1)] : [s];
+    })
+    // Lightning Runner : « untap all creatures you control, and after this phase, there is an additional combat phase » : deux phrases.
+    .flatMap((s) => s.split(/, and (?=after this phase, there is )/i).map((p, i) => (i > 0 ? p.charAt(0).toUpperCase() + p.slice(1) : p)))
+    // Hercules : « put a +1/+1 counter on him. He gains indestructible until end of turn. » : « him » et « he » sont la source.
+    // « He gains … » ne vise la source que juste après une phrase sur « him / her » (seule, la phrase reste inconnue).
+    .map((s, i, all) => {
+      const fixed = s.replace(/^(put .+? counters? on) (?:him|her)(\.?)$/i, "$1 ~$2");
+      const afterHim = i > 0 && /^put .+? counters? on (?:him|her)\.?$/i.test(all[i - 1]!);
+      return afterHim ? fixed.replace(/^(?:he|she) (gains|gets|has|can) /i, "~ $1 ") : fixed;
+    })
+    .map((s) => s.trim())
+    .filter(Boolean);
+  // La cible précédente d'un « it fights … » : la dernière cible de créature.
+  const lastFightable = () => result.targets.length - 1;
+  // Torment of Hailfire : la phrase « Repeat the following process X times » s'applique à la suivante.
+  // Les phrases qui complètent un effet déjà lu (Living Death, Cavalier of Thorns, Tyrant of Discord).
+  const followUps: RegExp[] = [];
+  // Cadeau (702.174) : « If the gift was promised, … » (`not` : « If the gift wasn't promised, … »).
+  // « If you do, … » après « you may pay … {E} ».
+  // 615.5 : la suite d'une prévention (« If damage is prevented this way, ~ deals that much damage to any target ») : les effets lus à partir de `from` passent dans `prevention.then`.
+  // Hunted by The Family : les cibles de « Choose up to four target creatures … » (« For each of them, … »).
+  // Dilemme du conseil : « … for each sprout vote » : les quantités lues sont multipliées par le nombre de votes.
+  // Table de dé : la ligne en cours s'applique à toutes les phrases suivantes jusqu'à la ligne suivante.
+  // « If a land card was milled this way, … » : les cartes déplacées par un effet précédent.
+  const flushIf = () => {
+    if (c.pendingPrevented) {
+      const moved = result.effects.splice(c.pendingPrevented.from);
+      if (moved.length > 0) {
+        c.pendingPrevented.prevention.then = [...(c.pendingPrevented.prevention.then ?? []), ...moved];
+        if (c.pendingPrevented.from_) c.pendingPrevented.prevention.thenFrom = c.pendingPrevented.from_;
+      }
+    }
+    c.pendingPrevented = null;
+    if (c.pendingThisWay) for (const e of result.effects.slice(c.pendingThisWay.from)) e.ifThisWay = c.pendingThisWay.way;
+    c.pendingThisWay = null;
+    if (c.pendingTargetIs) for (const e of result.effects.slice(c.pendingTargetIs.from)) e.ifTargetIs = c.pendingTargetIs.cond;
+    c.pendingTargetIs = null;
+    if (c.pendingIf) for (const e of result.effects.slice(c.pendingIf.from)) e.ifControls = c.pendingIf.cond;
+    if (c.pendingGraveyard) for (const e of result.effects.slice(c.pendingGraveyard.from)) e.ifGraveyard = c.pendingGraveyard.cond;
+    c.pendingGraveyard = null;
+    if (c.pendingMainPhase !== null) for (const e of result.effects.slice(c.pendingMainPhase)) e.ifMainPhase = true;
+    if (c.pendingNoCounters) for (const e of result.effects.slice(c.pendingNoCounters.from)) e.ifSelfNoCounters = c.pendingNoCounters.kind;
+    c.pendingNoCounters = null;
+    if (c.pendingSelfCounters) for (const e of result.effects.slice(c.pendingSelfCounters.from)) e.ifSelfCounters = { kind: c.pendingSelfCounters.kind, atLeast: c.pendingSelfCounters.atLeast };
+    c.pendingSelfCounters = null;
+    if (c.pendingXAtLeast) for (const e of result.effects.slice(c.pendingXAtLeast.from)) e.ifXAtLeast = c.pendingXAtLeast.n;
+    c.pendingXAtLeast = null;
+    c.pendingIf = null;
+    c.pendingMainPhase = null;
+    if (c.pendingDesignation) for (const e of result.effects.slice(c.pendingDesignation.from)) e.ifDesignation = c.pendingDesignation.cond;
+    c.pendingDesignation = null;
+    if (c.pendingKicked !== null)
+      for (const e of result.effects.slice(c.pendingKicked)) {
+        e.ifKicked = true;
+        if (c.pendingKickedWith.with) e.ifKickedWith = c.pendingKickedWith.with;
+        if (c.pendingKickedWith.times) e.ifKickedTimes = c.pendingKickedWith.times;
+      }
+    c.pendingKicked = null;
+    c.pendingKickedWith = {};
+    if (c.pendingGift) for (const e of result.effects.slice(c.pendingGift.from)) e[c.pendingGift.not ? "ifNotGift" : "ifGift"] = true;
+    c.pendingGift = null;
+    if (c.pendingPaid !== null) for (const e of result.effects.slice(c.pendingPaid)) e.ifPaid = true;
+    c.pendingPaid = null;
+    if (c.pendingFromHand !== null) for (const e of result.effects.slice(c.pendingFromHand)) e.ifCastFromHand = true;
+    c.pendingFromHand = null;
+    if (c.pendingCastAlt) for (const e of result.effects.slice(c.pendingCastAlt.from)) e.ifCastAlt = c.pendingCastAlt.kind;
+    c.pendingCastAlt = null;
+    if (c.pendingFlip) for (const e of result.effects.slice(c.pendingFlip.from)) e.ifFlip = c.pendingFlip.result;
+    c.pendingFlip = null;
+    if (c.pendingClash) for (const e of result.effects.slice(c.pendingClash.from)) e.ifClash = c.pendingClash.result;
+    c.pendingClash = null;
+    if (c.pendingVote) for (const e of result.effects.slice(c.pendingVote.from)) e.ifVote = { option: c.pendingVote.option, ...(c.pendingVote.tie ? { tie: true } : {}) };
+    c.pendingVote = null;
+    if (c.pendingPerVote) {
+      const added = result.effects.slice(c.pendingPerVote.from);
+      const q = { votes: c.pendingPerVote.option };
+      const scale = (n: unknown) => (typeof n === "number" && n > 0 ? { q, times: n } : null);
+      const ok =
+        added.length > 0 &&
+        added.every((e) => {
+          if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill") && scale(e.count)) return (e.count = scale(e.count)!), true;
+          if ((e.type === "life" || e.type === "damageEach") && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
+          if (e.type === "counterSelf" && e.times === undefined) return (e.times = { q }), true;
+          return false;
+        });
+      if (!ok) {
+        // Une phrase intérieure non reconnue est déjà signalée.
+        if (added.length > 0) result.effects.splice(c.pendingPerVote.from);
+        if (!result.unknown.includes(c.pendingPerVote.sentence)) result.unknown.push(c.pendingPerVote.sentence);
+      }
+    }
+    c.pendingPerVote = null;
+    if (c.rollRow) for (const e of result.effects.slice(c.rollRow.from)) e.ifRoll = { min: c.rollRow.min, max: c.rollRow.max };
+  };
+  // Début des effets de la phrase courante et de la précédente (« If ~ was kicked, … instead » remplace la phrase d'avant).
+  const snapshot = (index: number, sentence: string): Snapshot => ({
+    index,
+    sentence,
+    effects: structuredClone(result.effects),
+    targets: structuredClone(result.targets),
+    unknown: result.unknown.length,
+    followUps: [...followUps],
+  });
+  /** Indices des premières cibles de « one or two target … » (rendues obligatoires à la fin de la lecture). */
+  const oneOrTwo: number[] = [];
+  const restore = (snap: Snapshot) => {
+    result.effects.splice(0, result.effects.length, ...structuredClone(snap.effects));
+    result.targets.splice(0, result.targets.length, ...structuredClone(snap.targets));
+    followUps.splice(0, followUps.length, ...snap.followUps);
+    result.unknown.length = snap.unknown;
+    c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
+    c.pendingPrevented = null;
+    c.pendingMainPhase = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
+    c.pendingKickedWith = {};
+  };
+  // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).
+  // `readAfterOther` : la phrase n'est pas la première du texte.
+  const readAlone = (inner: string) => {
+    const read = parseSpellEffects(`${inner.charAt(0).toUpperCase()}${inner.slice(1)}.`, cardName);
+    const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
+    if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
+    // Seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
+    if (result.targets.length > 0) return null;
+    // Après une autre phrase, un pronom renvoie à ce qu'elle a désigné (« Destroy all creatures target player controls. For each
+    // creature that died this way, that player creates … ») : relue seule, la phrase le lirait autrement.
+    // « then it deals X damage » (Rolling Hamsphere) garde sa lecture : les blessures viennent de la source de la capacité.
+    if (c.readAfterOther && /\b(?:that player|that creature|that card|those|they|them|their|its controller|its owner|it)\b/i.test(inner.replace(/^it deals\b/i, ""))) return null;
+    return { effects: read.effects, targets: read.targets };
+  };
+  return Object.assign(c, { oracleText, cardName, options, result, target, roleHost, preventRecipient, chosenSource, preventSource, parsePrevention, parsePreventionByTarget, damageRecipient, damageRecipients, eachOfTargets, dividedTargets, isCastTrigger, text, sentences, lastFightable, followUps, flushIf, snapshot, oneOrTwo, restore, readAlone });
+}

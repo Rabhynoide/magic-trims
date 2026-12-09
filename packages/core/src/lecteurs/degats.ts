@@ -1,0 +1,170 @@
+/**
+ * Blessures
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
+ * Effets produits : `damageCreaturesOf`, `damageGroup`, `damageEach`, `damage`, `damageSelf`, `damageEventController`, `damageControllerOf`, `countersDivided`, `damageDivided`, `life`.
+ */
+import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
+import type { Effect } from "../effects-types.js";
+import { NUMBER_WORDS } from "../text.js";
+import type { DamageRecipient, Lecture } from "./contexte.js";
+
+/** Blessures : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité. */
+export function lireDegats(c: Lecture): boolean {
+  const { result, target, damageRecipients, eachOfTargets, dividedTargets } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
+    result.effects.push({ type: "damageCreaturesOf", target: target({ label: "joueur", player: true }), amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?)$`, "i").exec(s)) && parseDamageGroup(m[2]!)) {
+    // Blessures de zone (120.2 : infligées en même temps). « … and you gain 2 life » : découpage en propositions.
+    const group = parseDamageGroup(m[2]!)!;
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), ...group });
+    return true;
+  }
+  if ((m = new RegExp(`^~ deals ${NUM} damage to each (opponent|player|creature)$`, "i").exec(s))) {
+    const who = ({ opponent: "opponents", player: "players", creature: "creatures" } as const)[
+      m[2]!.toLowerCase() as "opponent" | "player" | "creature"
+    ];
+    result.effects.push({ type: "damageEach", who, amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = /^(?:~|it) deals that much damage to target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Questing Beast : « it deals that much damage to target planeswalker that player controls » (le joueur blessé, autant que les blessures de l'événement).
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, eventPlayer: true }), amount: "event" });
+    return true;
+  }
+  if (/^target creature deals damage to itself equal to its power$/i.test(s)) {
+    // Repentance, Justice Strike : la créature ciblée est la source de ses propres blessures.
+    result.effects.push({ type: "damageSelf", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) });
+    return true;
+  }
+  if ((m = /^each ((?:tapped |untapped )?creature) deals damage to itself equal to its power$/i.exec(s))) {
+    // Solar Blaze, Wave of Reckoning, The Akroan War : toutes en même temps (120.2).
+    result.effects.push({ type: "damageSelf", each: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  if (((c.pendingKicked !== null && c.pendingKicked === result.effects.length) || (c.pendingDesignation && c.pendingDesignation.from === result.effects.length)) &&
+    (m = new RegExp(`^(?:~|it|this \\w+) deals ${NUM} damage(?: to that (?:creature|permanent|player))?$`, "i").exec(s)) &&
+    result.effects.slice(c.previousStart, c.sentenceStart).some((e) => e.type === "damage" && (typeof e.target === "number" || e.target === "you"))) {
+    // Burst Lightning, Roil Eruption : « If ~ was kicked, it deals 4 damage instead » : mêmes victimes que la phrase remplacée.
+    const old = result.effects.slice(c.previousStart, c.sentenceStart).find((e) => e.type === "damage")! as Extract<Effect, { type: "damage" }>;
+    result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^it deals ${NUM} damage to its controller$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
+    // Vengeful Ancestor : « Whenever a goaded creature attacks, it deals 1 damage to its controller » : la créature de l'événement blesse son contrôleur.
+    result.effects.push({ type: "damageEventController", amount: amount(m[1]!), fromEvent: true });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
+    // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
+    result.effects.push({ type: "damageEventController", amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = /^(?:~|it) deals damage to (target (?:player|opponent)) equal to the number of cards in (?:that player's|their) hand$/i.exec(s))) {
+    // Runeflare Trap, Sudden Impact, Gaze of Adamaro : les cartes de la main du joueur visé, comptées à la résolution.
+    const idx = target(damageTarget(m[1]!)!);
+    result.effects.push({ type: "damage", target: idx, amount: { q: { handOf: idx } } });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.length === 0) {
+    // Somberwald Vigilante, Inferno Elemental : « ~ deals 1 damage to that creature » (la créature de l'événement).
+    result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:then )?~ deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.at(-1)?.permanent && result.effects.length > 0) {
+    // Embrose, Dean of Shadow : « Put a +1/+1 counter on another target creature, then Embrose deals 2 damage to that creature » (la dernière cible).
+    result.effects.push({ type: "damage", target: result.targets.length - 1, amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
+    // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
+    result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?) and ${NUM} damage to (.+)$`, "i").exec(s)) && damageRecipients(m[2]!, m[4]!)) {
+    // Lunge : « ~ deals 2 damage to target creature and 2 damage to target player or planeswalker. », Chandra's Outrage : « … and 2 damage to that creature's controller. »,
+    // Psionic Blast : « … to any target and 2 damage to you. », Boulder Dash : « … to any target and 2 damage to any other target. »
+    const parts = damageRecipients(m[2]!, m[4]!)!;
+    let first = -1;
+    ([[m[1]!, parts[0]], [m[3]!, parts[1]]] as [string, DamageRecipient][]).forEach(([n, r], i) => {
+      const amt = amount(n);
+      if (r.you) result.effects.push({ type: "damage", target: "you", amount: amt });
+      else if (r.controllerOfPrev) result.effects.push({ type: "damageControllerOf", target: first, amount: amt });
+      else {
+        const idx = target(r.spec!);
+        if (i === 0) first = idx;
+        result.effects.push({ type: "damage", target: idx, amount: amt });
+      }
+    });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
+    // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
+    result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^distribute ${NUM} (\\+1/\\+1|-1/-1) counters among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[3]!)) {
+    // Grove's Bounty : « Distribute X +1/+1 counters among any number of target creatures you control. » (601.2d, un emplacement par marqueur ; au plus X).
+    const d = dividedTargets(amount(m[1]!), m[3]!)!;
+    const from = result.targets.length;
+    const isX = amount(m[1]!) === "X";
+    for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true, ...(isX ? { maxX: true } : {}) } : d.spec);
+    result.effects.push({ type: "countersDivided", from, amount: amount(m[1]!), kind: m[2]! });
+    return true;
+  }
+  if ((m = /^(?:~|it) deals X damage divided as you choose among up to (two|three) (target .+)$/i.exec(s)) &&
+    damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))) {
+    // Shatterskull Smashing : X blessures réparties entre au plus deux objets ; « If X is 6 or more, ~ deals twice X damage divided … instead ».
+    const spec = damageTarget(m[2]!.replace(/ and\/or /g, " or ").replace(/\b(creature|planeswalker|player|permanent)s\b/g, "$1"))!;
+    const from = result.targets.length;
+    target({ ...spec, anyNumber: true, repeatable: true, maxX: true, maxDistinct: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 2 });
+    result.effects.push({ type: "damageDivided", from, amount: "X" });
+    return true;
+  }
+  if (/^if X is (\w+) or more, ~ deals twice X damage divided as you choose among them instead$/i.test(s) && result.effects.at(-1)?.type === "damageDivided") {
+    const n = amount(/^if X is (\w+)/i.exec(s)![1]!);
+    if (typeof n === "number") (result.effects.at(-1) as Extract<Effect, { type: "damageDivided" }>).doubleIfXAtLeast = n;
+    else result.unknown.push(sentence);
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage divided as you choose among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[2]!)) {
+    // Fire Covenant, Electrolyze, Arc Lightning : blessures réparties (601.2d), un emplacement de cible par blessure.
+    const d = dividedTargets(amount(m[1]!), m[2]!)!;
+    const from = result.targets.length;
+    for (let i = 0; i < d.slots; i++) target(d.anyNumber ? { ...d.spec, anyNumber: true, repeatable: true } : d.spec);
+    result.effects.push({ type: "damageDivided", from, amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
+    // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
+    const specs = eachOfTargets(m[3]!, m[5]!)!;
+    for (let i = 0; i < specs.count; i++) {
+      result.effects.push({ type: "damage", target: target({ ...specs.spec, distinct: true, ...(m[2] ? { upTo: true } : {}) }), amount: amount(m[1]!) });
+    }
+    return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?)$`, "i").exec(s))) {
+    // Eiganjo (canalisation) : « It deals 4 damage to target attacking or blocking creature » (« it » : la carte défaussée).
+    const spec = damageTarget(m[2]!);
+    if (!spec) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    // Dread Presence : « ~ deals 2 damage to any target and you gain 2 life » : découpage en propositions.
+    result.effects.push({ type: "damage", target: target(spec), amount: amount(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:you )?lose ${NUM} life$`, "i").exec(s))) {
+    const n = amount(m[1]!);
+    result.effects.push({ type: "life", who: "you", amount: n === "X" ? "-X" : -(n as number) });
+    return true;
+  }
+  return false;
+}

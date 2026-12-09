@@ -1,0 +1,300 @@
+/**
+ * Bibliothèque, prévention, effets retardés de fin de tour, choix de chaque joueur
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : mettre dans la bibliothèque, prévention des blessures, réanimation temporaire, « at the beginning of the next end step », interdictions d'attaque, sacrifices au choix de chaque joueur.
+ * Effets produits : `permanentToLibrary`, `shuffleIntoLibrary`, `approach`, `redirectDamage`, `preventDamage`, `sacrificeSharedReturn`, `returnSelfToBattlefield`, `delayedAtEnd`, `exileTargets`, `eachPutCounter`, `drawUpTo`, `banAttackThisWay`, `cantAttackYouWhileCounter`, `attackerDoesSame`, `sacrificeKeep`, `forceAttackSelf`, `extraLoyaltyEach`, `searchEachExile`, `keepOnePerPlayer`, `counterSelf`.
+ */
+import { counterLabel } from "../counters.js";
+import { parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "../damage-redirect.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { counterKind, damageTarget } from "../effects-helpers.js";
+import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { NUMBER_WORDS } from "../text.js";
+import type { Lecture } from "./contexte.js";
+import { parseKeepGroups } from "./outils.js";
+
+/** Bibliothèque, prévention, effets retardés de fin de tour, choix de chaque joueur : mettre dans la bibliothèque, prévention des blessures, réanimation temporaire, « at the beginning of the next end step », interdictions d'attaque, sacrifices au choix de chaque joueur. */
+export function lirePreventionFinTour(c: Lecture): boolean {
+  const { result, target, preventRecipient, preventSource, parsePrevention, parsePreventionByTarget, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence, prev } = c;
+  let m: RegExpExecArray | null;
+  // Condemn : « Put target attacking creature on the bottom of its owner's library. » ; Griptide : « Put target creature on top of its owner's library. »
+  if ((m = /^put (up to one )?target (.+?) on (?:the )?(top|bottom) of its owner's library$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      result.effects.push({ type: "permanentToLibrary", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }), position: m[3]!.toLowerCase() as "top" | "bottom" });
+      return true;
+    }
+  }
+  // Chaos Warp.
+  // Ominous Cemetery : « Target creature's owner shuffles it into their library. » ; « Shuffle target creature into its owner's library. »
+  if ((m = /^(?:the owner of target (.+?) shuffles it into their library|target (.+?)'s owner shuffles it into their library|shuffle target (.+?) into its owner's library)$/i.exec(s))) {
+    m[1] = m[1] ?? m[2] ?? m[3]!;
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "shuffleIntoLibrary", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      return true;
+    }
+  }
+  if (/^reveals the top card of their library$/i.test(s) && prev?.type === "shuffleIntoLibrary" && !prev.revealPermanent) {
+    c.revealing = prev;
+    return true;
+  }
+  if (/^if it's a permanent card, they put it onto the battlefield$/i.test(s) && c.revealing) {
+    c.revealing.revealPermanent = true;
+    c.revealing = null;
+    return true;
+  }
+  // Approach of the Second Sun.
+  if (/^if ~ was cast from your hand and you've cast another spell named ~ this game, you win the game$/i.test(s)) {
+    c.approach = true;
+    return true;
+  }
+  if (c.approach && (m = new RegExp(`^otherwise, put ~ into its owner's library seventh from the top and you gain ${NUM} life$`, "i").exec(s))) {
+    result.effects.push({ type: "approach", position: 7, life: amount(m[1]!) as number });
+    c.approach = false;
+    return true;
+  }
+  // The Eternal Wanderer : « Return that card to the battlefield under its owner's control at the beginning of that player's next end step. »
+  if (/^return that card to the battlefield under its owner's control at the beginning of that player's next end step$/i.test(s) && prev?.type === "exile" && !prev.returnAtEnd) {
+    prev.returnAtEnd = true;
+    return true;
+  }
+  // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. », « Prevent the next 1 damage that would be dealt to any target this turn. »,
+  // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
+  // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).
+  if (/^prevent all damage that would be dealt to (?:him|her) this turn$/i.test(s) && prev?.type === "animate" && prev.self) s = c.s = "Prevent all damage that would be dealt to ~ this turn";
+  if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
+    const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
+    const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
+    if (parsed) {
+      result.effects.push(parsed);
+      return true;
+    }
+  }
+  // 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Mirror Strike, Beacon of Destiny, Harm's Way, Saving Grace…).
+  if (/\bdamage\b.*\binstead$/i.test(s)) {
+    const rd = parseDamageRedirect(s, { filter: parsePermanentFilter, target: damageTarget });
+    if (rd?.turn) {
+      const ids = rd.targets.map((spec) => target(spec));
+      const remap = <T extends RedirectVictims | RedirectBy | RedirectDest | undefined>(o: T): T => (o && o.target !== undefined ? { ...o, target: ids[o.target]! } : o);
+      const { to, by, dest, ...rest } = rd.spec;
+      result.effects.push({ type: "redirectDamage", spec: { ...rest, ...(to ? { to: remap(to) } : {}), ...(by ? { by: remap(by) } : {}), dest: remap(dest) } });
+      return true;
+    }
+  }
+  // 615.8 : « The next time a source of your choice would deal damage to you this turn, prevent that damage. » (Circle of Protection: Red),
+  // « The next time target creature would deal damage this turn, prevent that damage. » (Awe Strike) ; 609.7 : « Prevent all damage a source of your choice would deal [to you] this turn. »
+  if ((m = /^the next time (.+?) would deal (combat )?damage(?: to (.+?))? this turn, prevent that damage$/i.exec(s)) || (m = /^prevent all (combat )?damage (an? .+? of your choice) would deal(?: to (.+?))? this turn$/i.exec(s))) {
+    const once = /^the next time/i.test(s);
+    const [srcText, kind, toText] = once ? [m[1]!, m[2], m[3]] : [m[2]!, m[1], m[3]];
+    const src = preventSource(srcText.replace(/^this creature$/i, "~"));
+    const to = toText ? preventRecipient(toText) : undefined;
+    if (src && (!toText || to) && !(src.spec && to?.spec)) {
+      const eff: Extract<Effect, { type: "preventDamage" }> = { type: "preventDamage", ...(kind ? { combat: true } : {}), ...(once ? { once: true } : {}), by: src.by, ...(to ? { to: to.to } : {}) };
+      const spec = src.spec ?? to?.spec;
+      if (spec) {
+        const idx = target(spec);
+        if (eff.by?.target === -1) eff.by = { ...eff.by, target: idx };
+        if (eff.to?.target === -1) eff.to = { ...eff.to, target: idx };
+      }
+      result.effects.push(eff);
+      return true;
+    }
+  }
+  // Spirit-Sister's Call : la carte visée revient si l'on sacrifie un permanent qui partage un type de carte avec elle.
+  if (
+    (m = /^choose target (.+? card) in your graveyard$/i.exec(s)) &&
+    parseGraveyardTarget(`target ${m[1]!} from your graveyard`) &&
+    /^you may sacrifice a permanent that shares a card type with the chosen card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+  ) {
+    const then = /^if you do, return the chosen card from your graveyard to the battlefield( and it gains "if (?:this permanent|~|it) would leave the battlefield, exile it instead of putting it anywhere else\.?")?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
+    if (then) {
+      const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!;
+      result.effects.push({ type: "sacrificeSharedReturn", target: target({ label: graveyardLabel(filter), graveyard: filter }), exileIfLeaves: !!then[1] });
+      followUps.push(/^you may sacrifice a permanent that shares a card type with the chosen card$/i, /^if you do, return the chosen card from your graveyard to the battlefield.*$/i);
+      return true;
+    }
+  }
+  // Unearth (702.84a), réanimation temporaire : « It gains haste. », « If it would leave the battlefield, exile it instead of putting it anywhere else. »
+  const reanimated = prev && (prev.type === "returnSelfToBattlefield" || (prev.type === "fromGraveyard" && prev.to === "battlefield")) ? prev : null;
+  if (reanimated && /^it gains haste$/i.test(s)) {
+    reanimated.haste = true;
+    return true;
+  }
+  // Nahiri, the Harbinger : la carte cherchée et mise sur le champ de bataille (puis mélange) « gains haste ».
+  if (/^it gains haste$/i.test(s)) {
+    const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
+    if (found?.type === "search" && found.to === "battlefield") {
+      found.haste = true;
+      return true;
+    }
+  }
+  if (/^if it would leave the battlefield, exile it instead of putting it anywhere else$/i.test(s) && (reanimated || result.effects.at(-2)?.type === "returnSelfToBattlefield" || result.effects.at(-2)?.type === "fromGraveyard")) {
+    const r = reanimated ?? (result.effects.at(-2) as Extract<Effect, { type: "returnSelfToBattlefield" | "fromGraveyard" }>);
+    r.exileIfLeaves = true;
+    return true;
+  }
+  // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
+  // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
+  if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of (?:the next end step|your next upkeep)))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
+    const atUpkeep = /upkeep/i.test(m[6] ?? "");
+    const verb = m[2]!.toLowerCase();
+    const destination = m[4]?.toLowerCase() ?? "";
+    const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
+    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
+    // Nahiri, the Harbinger : « Return it to your hand at the beginning of the next end step » (la carte cherchée, mise sur le champ de bataille).
+    const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
+    if (action === "returnHand" && found?.type === "search" && found.to === "battlefield") {
+      result.effects.push({ type: "delayedAtEnd", action });
+      return true;
+    }
+    if (action && prev && from.includes(prev.type)) {
+      result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}), ...(atUpkeep ? { atUpkeep: true } : {}) });
+      return true;
+    }
+  }
+  // Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. »
+  if (/^each of them enters with an additional \+1\/\+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker$/i.test(s) && prev?.type === "delayedAtEnd" && prev.action === "returnBattlefield") {
+    prev.extraCounters = true;
+    return true;
+  }
+  // Semester's End : « Exile any number of target creatures and/or planeswalkers you control. »
+  if ((m = /^exile any number of target (.+?)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "exileTargets", first: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), draw: false });
+    return true;
+  }
+  // Vronos, Masked Inquisitor : « Up to two other target planeswalkers you control phase out at the beginning of the next end step. »
+  if ((m = /^up to (two|three|four) (other )?target (.+?) phase out at the beginning of the next end step$/i.exec(s)) && parsePermanentFilter(m[3]!.replace(/s( you control)?$/i, "$1"))) {
+    const filter = parsePermanentFilter(m[3]!.replace(/s( you control)?$/i, "$1"))!;
+    const first = target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, max: NUMBER_WORDS[m[1]!.toLowerCase()]!, distinct: true, ...(m[2] ? { another: true } : {}) });
+    result.effects.push({ type: "delayedAtEnd", action: "phaseOut", of: { targetsFrom: first } });
+    return true;
+  }
+  // « It gains haste. Sacrifice it at the beginning of the next end step. » : « it » est le jeton créé juste avant (la pompe n'a pas d'objets propres).
+  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget" && ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"].includes(result.effects.at(-2)?.type ?? "")) {
+    result.effects.push({ type: "delayedAtEnd", action: "sacrifice" });
+    return true;
+  }
+  // Deathknell Kami : « ~ gets +1/+1 until end of turn. Sacrifice it at the beginning of the next end step. » (la source).
+  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpSelf") {
+    result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: "self" });
+    return true;
+  }
+  // Slave of Bolas, Krovikan Elementalist : « Gain control of target creature. It gains haste. Sacrifice it at the beginning of the next end step. » (la cible).
+  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget") {
+    const ctl = result.effects.at(-2);
+    const target = ctl?.type === "takeControl" && ctl.target !== undefined ? ctl.target : prev.target;
+    result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: { target } });
+    return true;
+  }
+  // Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty : « … and sacrifices the rest ».
+  if ((m = new RegExp(`^(each player|each opponent) (may put|puts) ${NUM} ([a-z+/0-9-]+) counters? on a creature they control( and sacrifices the rest)?$`, "i").exec(s))) {
+    const n = amount(m[3]!);
+    if (typeof n === "number") {
+      result.effects.push({ type: "eachPutCounter", who: /player/i.test(m[1]!) ? "all" : "opponents", kind: m[4]!.toLowerCase(), count: n, optional: /may/i.test(m[2]!), ...(m[5] ? { sacrificeRest: true } : {}) });
+      return true;
+    }
+  }
+  // The Second Doctor : « each player may draw a card. Each opponent who does can't attack you or permanents you control during their next turn. »
+  // Approximation : l'interdiction dure jusqu'au prochain tour du contrôleur (le prochain tour de l'adversaire vient avant, sauf tour supplémentaire).
+  if (/^each player may draw a card$/i.test(s)) {
+    result.effects.push({ type: "drawUpTo", who: "all", max: 1 });
+    return true;
+  }
+  if (/^each opponent who does can't attack you or permanents you control during their next turn$/i.test(s) && result.effects.at(-1)?.type === "drawUpTo") {
+    result.effects.push({ type: "banAttackThisWay", fromDrew: true });
+    return true;
+  }
+  if (/^if a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn$/i.test(s) && result.effects.some((e) => e.type === "eachPutCounter")) {
+    result.effects.push({ type: "banAttackThisWay" });
+    return true;
+  }
+  // Immortal Obligation : « For as long as that creature has a duty counter on it, it is goaded, can't attack you or a permanent you control, and can't block creatures you control. »
+  if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can't attack you or (?:a permanent|planeswalkers) you control, and can't block creatures you control$/i.exec(s)) && result.effects.some((e) => e.type === "fromGraveyard" && e.counters)) {
+    result.effects.push({ type: "cantAttackYouWhileCounter", kind: m[1]!.toLowerCase(), goaded: true, cantBlockYours: true });
+    return true;
+  }
+  if ((m = /^each of those creatures can't attack you or planeswalkers you control for as long as it has an? ([a-z]+) counter on it$/i.exec(s)) && result.effects.some((e) => e.type === "eachPutCounter")) {
+    result.effects.push({ type: "cantAttackYouWhileCounter", kind: m[1]!.toLowerCase() });
+    return true;
+  }
+  // Curse of Opulence, Curse of Verbosity : « Each opponent attacking that player does the same. »
+  if (/^each opponent attacking that player does the same$/i.test(s) && result.effects.length > 0 && result.targets.length === 0 && !result.effects.some((e) => e.type === "attackerDoesSame")) {
+    result.effects.push({ type: "attackerDoesSame", effects: structuredClone(result.effects) });
+    return true;
+  }
+  // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
+  if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
+    const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);
+    if (keep) {
+      result.effects.push({ type: "sacrificeKeep", who: /^each player/i.test(m[1]!) ? "all" : /^each opponent/i.test(m[1]!) ? "opponents" : "event", ...keep });
+      return true;
+    }
+  }
+  if ((m = /^during (target opponent|target player)'s next turn, creatures that player controls attack ~ if able$/i.exec(s))) {
+    result.effects.push({ type: "forceAttackSelf", target: target(playerTarget(m[1]!)) });
+    return true;
+  }
+  if ((m = /^(up to one )?target (creature(?: an opponent controls)?) attacks ~ during its controller's next turn if able$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      result.effects.push({ type: "forceAttackSelf", creature: true, target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+      return true;
+    }
+  }
+  if (/^for each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none of its loyalty abilities have been activated this turn$/i.test(s)) {
+    result.effects.push({ type: "extraLoyaltyEach" });
+    return true;
+  }
+  // Jace, Architect of Thought −8.
+  if ((m = /^for each player, search that player's library for an? (nonland|creature|artifact|instant|sorcery|enchantment|planeswalker) card and exile it(, then that player shuffles)?$/i.exec(s))) {
+    result.effects.push({ type: "searchEachExile", types: [m[1]!.toLowerCase()] });
+    if (!m[2]) followUps.push(/^(?:then )?that player shuffles$/i);
+    return true;
+  }
+  if (/^you may cast those cards without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "searchEachExile") {
+    (result.effects.at(-1) as Extract<Effect, { type: "searchEachExile" }>).castFree = true;
+    return true;
+  }
+  if (/^for each player, choose a creature that player controls$/i.test(s)) {
+    c.keepOne = true;
+    return true;
+  }
+  // Tragic Arrogance : un artefact, une créature, un enchantement et un planeswalker par joueur, choisis par le lanceur ; les autres permanents non-terrain sont sacrifiés.
+  if (/^for each player, you choose from among the permanents that player controls an artifact, a creature, an enchantment, and a planeswalker$/i.test(s)) {
+    c.keepAll = true;
+    return true;
+  }
+  if (c.keepAll && /^then each player sacrifices all other nonland permanents they control$/i.test(s)) {
+    result.effects.push({ type: "keepOnePerPlayer", types: ["artifact", "creature", "enchantment", "planeswalker"], allNonland: true });
+    c.keepAll = false;
+    return true;
+  }
+  if (c.keepOne && /^each player sacrifices all creatures they control not chosen this way$/i.test(s)) {
+    result.effects.push({ type: "keepOnePerPlayer" });
+    c.keepOne = false;
+    return true;
+  }
+  // Bronze Bombshell : « If the player does, ~ deals 7 damage to the player. »
+  if ((m = /^if the player does, ~ deals (\d+) damage to the player$/i.exec(s)) && prev?.type === "sacrificeSelf" && !prev.thenDamage) {
+    prev.thenDamage = parseInt(m[1]!, 10);
+    return true;
+  }
+  // Jinxed Choker : « Put a charge counter on ~ or remove one from it. »
+  if ((m = /^put an? (\w+) counter on ~ or remove one from it$/i.exec(s)) && result.effects.length === 0 && !result.modes) {
+    const kind = counterKind(m[1]!);
+    result.modes = {
+      min: 1,
+      max: 1,
+      list: [
+        { label: `Ajouter un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: 1 }] },
+        { label: `Retirer un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: -1 }] },
+      ],
+    };
+    return true;
+  }
+  return false;
+}

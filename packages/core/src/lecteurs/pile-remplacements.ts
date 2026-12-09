@@ -1,0 +1,181 @@
+/**
+ * Animation ciblée, sorts sur la pile, remplacements du tour
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « becomes a N/N », copier ou changer les cibles d'un sort, exil au lieu du cimetière, remplacements « this turn », gagner la partie.
+ * Effets produits : `animate`, `copySaddler`, `changeTargets`, `copyStackSpell`, `copyForEachOtherTarget`, `pumpTarget`, `grantTrigger`, `exileUntilTotalMv`, `castAmongExiled`, `castCopyEventCard`, `exileIfDies`, `damageModifyTurn`, `drawShield`, `enterControlTurn`, `graveyardReplaceTurn`, `exileGraveyardCard`, `winIf`, `exiledWithToBottom`.
+ */
+import { parseDamageModify } from "../damage-modify.js";
+import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import type { Effect } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { parseGraveyardReplace } from "../statics.js";
+import { keywordList } from "../text.js";
+import type { Lecture } from "./contexte.js";
+import { DRAW_SHIELD_SAFE, drawShieldLabel, stackObjectSpec } from "./outils.js";
+
+/** Animation ciblée, sorts sur la pile, remplacements du tour : « becomes a N/N », copier ou changer les cibles d'un sort, exil au lieu du cimetière, remplacements « this turn », gagner la partie. */
+export function lirePileRemplacements(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // The Curse of Fenric : « Target nontoken creature becomes a 6/6 legendary Horror creature named Fenric and loses all abilities. » (pour toujours, 611.2).
+  if ((m = /^target (.+?) becomes an? (\d+)\/(\d+) (legendary )?([A-Z][a-z]+) creature named ([A-Z][\w' -]*) and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const t = target({ label: permanentLabel(filter), permanent: filter });
+    result.effects.push({ type: "animate", target: t, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[5]!], keywords: [], forever: true, setTypes: true, loseAbilities: true, name: m[6]!, ...(m[4] ? { legendary: true } : {}) });
+    return true;
+  }
+  // Hunted by The Family : « Target creature becomes a 1/1 white Human creature and loses all abilities » (sans durée : pour toujours, 611.2).
+  if ((m = /^target creature becomes an? (\d+)\/(\d+) (white|blue|black|red|green) ([A-Z][a-z]+) creature and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+    const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
+    result.effects.push({ type: "animate", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), colors: [letters[m[3]!]!], subtypes: [m[4]!], keywords: [], forever: true, setTypes: true, loseAbilities: true });
+    return true;
+  }
+  // Calamity, Galloping Inferno : « choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it.
+  // Sacrifice that token at the beginning of the next end step. Repeat this process once. »
+  if (/^choose a nonlegendary creature that saddled (?:it|~) this turn and create a tapped and attacking token that's a copy of it$/i.test(s) && /^sacrifice that token at the beginning of the next end step\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    const repeat = /^repeat this process once\.?$/i.test(sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "");
+    result.effects.push({ type: "copySaddler", times: repeat ? 2 : 1 });
+    followUps.push(/^sacrifice that token at the beginning of the next end step$/i);
+    if (repeat) followUps.push(/^repeat this process once$/i);
+    return true;
+  }
+  // Wyll's Reversal : « Choose target spell or ability with one or more targets » ; Radiant Performer : « … that targets only a single permanent or player ».
+  if ((m = /^choose target (.+? (?:spell|ability)) (with one or more targets|that targets only a single permanent or player)$/i.exec(s)) && stackObjectSpec(m[1]!)) {
+    const spec = stackObjectSpec(m[1]!)!;
+    target({ ...spec, ...(/^with/i.test(m[2]!) ? { withTargets: true } : { onlyPermanentOrPlayer: true }) });
+    return true;
+  }
+  // Wyll's Reversal : « You may choose new targets for that spell or ability » (la cible de la phrase « Choose target … », 115.7).
+  if (/^you may choose new targets for that spell or ability$/i.test(s) && result.targets.at(-1)?.stackAbility) {
+    result.effects.push({ type: "changeTargets", target: result.targets.length - 1 });
+    return true;
+  }
+  // Wyll's Reversal : « Then copy it. You may choose new targets for the copy. » (l'objet dont les cibles viennent de changer).
+  if (/^(?:then )?copy it$/i.test(s) && result.effects.at(-1)?.type === "changeTargets") {
+    result.effects.push({ type: "copyStackSpell", target: (result.effects.at(-1) as Extract<Effect, { type: "changeTargets" }>).target, times: 1 });
+    return true;
+  }
+  // Radiant Performer : « Copy that spell or ability for each other permanent or player the spell or ability could target.
+  // Each copy targets a different one of those permanents and players. »
+  if (/^copy that spell or ability for each other permanent or player the spell or ability could target$/i.test(s) && result.targets.at(-1)?.onlyPermanentOrPlayer) {
+    result.effects.push({ type: "copyForEachOtherTarget", target: result.targets.length - 1 });
+    followUps.push(/^each copy targets a different one of those permanents and players$/i);
+    return true;
+  }
+  if ((m = /^choose target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      target({ label: permanentLabel(filter), permanent: filter });
+      return true;
+    }
+  }
+  // Subterfuge : « target creature gains flying and "Whenever this creature deals combat damage…" until end of turn ».
+  if ((m = /^target creature gains ([a-z ]+?) and "((?:When|Whenever) .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+    const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
+    result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
+    return true;
+  }
+  // Improvisation Capstone.
+  if ((m = /^exile cards from the top of your library until you exile cards with total mana value (\d+) or greater$/i.exec(s))) {
+    result.effects.push({ type: "exileUntilTotalMv", mv: parseInt(m[1]!, 10) });
+    return true;
+  }
+  if (/^you may cast any number of spells from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileUntilTotalMv") {
+    result.effects.push({ type: "castAmongExiled" });
+    return true;
+  }
+  // Paradigme : « Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile … » (texte de rappel retiré).
+  if (/^paradigm$/i.test(s)) {
+    result.paradigm = true;
+    result.exileSelf = true;
+    return true;
+  }
+  if (/^(?:you may )?cast a copy of that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+    result.effects.push({ type: "castCopyEventCard" });
+    return true;
+  }
+  // Dissipate : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard. » ; Hinder : « …put it on top of its owner's library instead of into that player's graveyard. »
+  if ((m = /^if that spell is countered this way, (exile it instead of putting it into its owner's graveyard|put it (?:on top of its owner's library|into its owner's library on top) instead of (?:putting it )?into (?:its owner's|that player's) graveyard)$/i.exec(s))) {
+    const last = result.effects.at(-1);
+    if (last?.type === "counter") {
+      last.instead = /^exile/i.test(m[1]!) ? "exile" : "libraryTop";
+      return true;
+    }
+  }
+  // Fiery Temper-like, Kolaghan's Command-like : « If that creature would die this turn, exile it instead. » (la cible de l'effet précédent, 614.1a).
+  if (/^if (?:that|target) (?:creature|creature or planeswalker|permanent|planeswalker) would die this turn, exile it instead$|^if a (?:creature|permanent) dealt damage (?:this way|by ~) would die this turn, exile it instead$/i.test(s)) {
+    const last = result.effects.at(-1);
+    // Anger of the Gods, Underworld Fires : chaque créature blessée par les blessures de groupe qui précèdent.
+    if (last?.type === "damageGroup" && /dealt damage/i.test(s)) {
+      last.exileIfDies = true;
+      return true;
+    }
+    // « dealt damage this way » : chaque cible blessée par les effets qui précèdent (Serpentine Spike, Torch the Tower).
+    if (/dealt damage/i.test(s)) {
+      const hurt = [...new Set(result.effects.flatMap((e) => (e.type === "damage" && typeof e.target === "number" ? [e.target] : [])))];
+      if (hurt.length > 0) {
+        for (const target of hurt) result.effects.push({ type: "exileIfDies", target, ifDealt: true });
+        return true;
+      }
+    }
+    // « that creature » : la cible du plus récent effet ciblé (Narset's Rebuke : « Add {U}{R}{W} » entre les deux).
+    const aimed = [...result.effects].reverse().find((e) => "target" in e && typeof e.target === "number");
+    if (!/dealt damage/i.test(s) && aimed && "target" in aimed && typeof aimed.target === "number") {
+      result.effects.push({ type: "exileIfDies", target: aimed.target });
+      return true;
+    }
+  }
+  // 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III).
+  {
+    const dm = /^if /i.test(s) ? parseDamageModify(s) : null;
+    if (dm?.turn && !dm.mod.source.self && !dm.mod.source.attached && !dm.mod.to?.card?.self && !dm.mod.to?.card?.attached && dm.mod.to?.player !== "enchanted") {
+      result.effects.push({ type: "damageModifyTurn", mod: dm.mod });
+      return true;
+    }
+  }
+  // 614.11 « The next time you would draw a card this turn, you gain 5 life / create a 2/2 green Bear creature token instead » (Words of
+  // Worship, Words of Wilding) : seulement des effets sans cible ni choix (exécutés pendant la pioche, 614.11a).
+  if ((m = /^the next time you would draw a card this turn, (?:instead (.+)|(.+) instead)$/i.exec(s))) {
+    const inner = parseSpellEffects(`${m[1] ?? m[2]}.`, cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0 && inner.effects.every((e) => DRAW_SHIELD_SAFE.has(e.type))) {
+      result.effects.push({ type: "drawShield", effects: inner.effects, label: drawShieldLabel(inner.effects) });
+      return true;
+    }
+  }
+  // Gather Specimens : remplacement d'arrivée jusqu'à la fin du tour, appliqué par `entryReplacement` (616.1b).
+  if (/^if a creature would enter the battlefield under an opponent's control this turn, it enters under your control instead$/i.test(s)) {
+    result.effects.push({ type: "enterControlTurn" });
+    return true;
+  }
+  // « If a creature an opponent controls would die this turn, exile it instead » (Malicious Eclipse) ; Nexus of Fate : « If ~ would be put
+  // into a graveyard from anywhere, reveal ~ and shuffle it into its owner's library instead » (remplacement de soi-même lu par `moveCardTo`).
+  {
+    const gr = /^if /i.test(s) ? parseGraveyardReplace(s) : null;
+    if (gr?.turn && !gr.rep.self && !gr.rep.damagedBy) {
+      result.effects.push({ type: "graveyardReplaceTurn", rep: gr.rep });
+      return true;
+    }
+    if (gr && !gr.turn && gr.rep.self && gr.rep.anywhere) return true;
+  }
+  // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
+  if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {
+    const types = m[1]!.toLowerCase().split(" or ");
+    const t = target({ label: `carte ${types.map((x) => (x === "instant" ? "d'éphémère" : "de rituel")).join(" ou ")} de ton cimetière (au hasard)`, graveyard: { types, whose: "you" }, random: true });
+    result.effects.push({ type: "exileGraveyardCard", target: t });
+    return true;
+  }
+  // Gallifrey Stands : « Then if you control thirteen or more Doctors, you win the game. » (la condition « if you control … » est lue plus haut, `ifControls`).
+  if (/^you win the game$/i.test(s) && c.pendingIf && c.pendingIf.from === result.effects.length) {
+    result.effects.push({ type: "winIf", always: true });
+    return true;
+  }
+  // Trial of a Time Lord : « If guilty gets more votes, the owner of each card exiled with this Saga puts that card on the bottom of their library. » (après le vote, `ifVote`).
+  if (/^the owner of each card exiled with (?:~|this saga|this enchantment|this artifact|this creature) puts that card on the bottom of their library$/i.test(s)) {
+    result.effects.push({ type: "exiledWithToBottom" });
+    return true;
+  }
+  return false;
+}

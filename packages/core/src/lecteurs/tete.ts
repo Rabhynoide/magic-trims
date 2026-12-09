@@ -1,0 +1,268 @@
+/**
+ * Phrases reformulées et conditions de tête
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues.
+ * Effets produits : `token`, `discardChoose`, `copySelfOrLandType`, `villainousChoice`, `exileTop`, `takeControlChosen`, `shuffleOwnCreature`, `faceDownBattlefield`, `turnFaceDown`, `exileGraveyard`, `mill`, `goadChosenName`, `chaosEnsues`, `preventDamage`, `counterTarget`, `reflectPrevented`, `damage`.
+ */
+import { amount, HARMLESS, NUM, parseDigPicks, playerTarget } from "../effects-filters.js";
+import { parseToken } from "../effects-helpers.js";
+import { parsePumpSentence } from "../effects-pump.js";
+import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { parseStaticLine } from "../statics.js";
+import type { Lecture } from "./contexte.js";
+import { villainFacing, villainOptions } from "./outils.js";
+
+/** Phrases reformulées et conditions de tête : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues. */
+export function lireTete(c: Lecture): boolean {
+  const { cardName, result, target, chosenSource, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence } = c;
+  // Jolrael : « Until end of turn, creatures you control have base power and toughness X/X, where X is … » : l'ordre habituel.
+  {
+    const jm = /^until end of turn, ((?:target )?[a-z ]+?) (have|has) base power and toughness (\d+|X)\/(\d+|X)(, where X is .+)?$/i.exec(s);
+    if (jm) s = c.s = `${jm[1]!} ${jm[2]!} base power and toughness ${jm[3]!}/${jm[4]!} until end of turn${jm[5] ?? ""}`;
+  }
+  // Lisette, Dean of the Root : « put a +1/+1 counter on each creature you control and those creatures gain trample until end of turn » : deux effets
+  // sur le même groupe (fixé à la résolution, 611.2c).
+  {
+    const lm = /^((?:if you do, )?put an? (?:\+1\/\+1|[a-z]+) counter on each (.+?)) and (?:those creatures|they) gain ([a-z ,]+?) until end of turn$/i.exec(s);
+    if (lm && /creatures?/i.test(lm[2]!)) {
+      const kw = lm[3]!;
+      const group = lm[2]!.replace(/^creature\b/i, "creatures");
+      const sub = parseSpellEffects(`${lm[1]!.replace(/^if you do, /i, "")}. ${group.charAt(0).toUpperCase()}${group.slice(1)} gain ${kw} until end of turn.`, cardName);
+      if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length === 2) {
+        const ifPaid = /^if you do, /i.test(lm[1]!) && result.effects.some((e) => e.type === "payEnergy");
+        for (const e of sub.effects) result.effects.push(ifPaid ? { ...e, ifPaid: true } : e);
+        return true;
+      }
+    }
+  }
+  // Entrapment Maneuver : « Target player sacrifices an attacking creature of their choice. You create X 1/1 white Soldier creature tokens, where X is that creature's toughness. »
+  {
+    const em = /^(?:you )?create X (.+? tokens?), where X is that creature's (power|toughness)$/i.exec(s);
+    const prevSac = result.effects.at(-1);
+    if (em && prevSac?.type === "sacrificeMany" && prevSac.count === 1 && parseToken(em[1]!)) {
+      result.effects.push({ type: "token", count: { q: { sacrificed: em[2]!.toLowerCase() as "power" | "toughness" } }, token: parseToken(em[1]!)!, tapped: false });
+      return true;
+    }
+  }
+  // Aradesh, the Founder : « If that creature's power is 4 or greater, draw a card. » (la créature de l'événement, sans cible).
+  {
+    const ep = /^if that creature's power is (\d+) or greater, (.+)$/i.exec(s);
+    if (ep && result.targets.length === 0) {
+      const sub = parseSpellEffects(`${ep[2]!.charAt(0).toUpperCase()}${ep[2]!.slice(1)}.`, cardName);
+      if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {
+        for (const e of sub.effects) result.effects.push({ ...e, ifEventPower: parseInt(ep[1]!, 10) });
+        return true;
+      }
+    }
+  }
+  // Lukka, Wayward Bonder : « If a creature card was discarded this way, draw two cards instead. »
+  const lukka = new RegExp(`^if an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|nonland) card was discarded this way, draw ${NUM} cards instead$`, "i").exec(s);
+  if (lukka && result.effects.at(-1)?.type === "discardChoose" && (result.effects.at(-1) as Extract<Effect, { type: "discardChoose" }>).thenDraw) {
+    (result.effects.at(-1) as Extract<Effect, { type: "discardChoose" }>).thenDrawIfType = { type: lukka[1]!.toLowerCase(), count: amount(lukka[2]!) as number };
+    return true;
+  }
+  // Lightning Runner : « If you pay, untap …, and after this phase, there is an additional combat phase » : la seconde moitié dépend aussi du paiement.
+  if (/^after this phase, there is /i.test(s) && result.effects.at(-1)?.ifPaid && !c.group) c.pendingPaid = result.effects.length;
+  // The Flood of Mars : « If it's a creature, it becomes a copy of this creature. If it's a land, it becomes an Island in addition to its other types. »
+  if (/^if it's a creature, it becomes a copy of ~$/i.test(s) && result.targets.at(-1)?.permanent && /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition to its other types\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    const sub = /^if it's a land, it becomes an? ([A-Z][a-z]+) in addition/i.exec(sentences[sentences.indexOf(sentence) + 1]!.trim())![1]!;
+    result.effects.push({ type: "copySelfOrLandType", target: result.targets.length - 1, landSubtype: sub });
+    followUps.push(/^if it's a land, it becomes an? [a-z]+ in addition to its other types$/i);
+    return true;
+  }
+  // Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B. » Chaque option est lue seule ; ses effets portent `villain`.
+  {
+    // « Each opponent faces a villainous choice — Each artifact creature … » : pas un mot de capacité (retiré à tort par `stripAbilityWord`).
+    const v = /^(?:then )?(.*?)\s*\bfaces? a villainous choice — (.+)$/i.exec(/\bvillainous choice — /i.test(s) ? s : sentence.replace(/\.$/, ""));
+    const facing = v ? villainFacing(v[1]!) : null;
+    if (v && facing) {
+      const options = villainOptions(v[2]!, cardName);
+      if (options) {
+        const index = result.effects.length;
+        const f: VillainFacing = facing === "previousOwner" ? { ownerOf: result.targets.length - 1 } : facing === "target" ? { target: target(playerTarget(v[1]!.replace(/^then /i, "")) as TargetSpec) } : facing === "mostLife" ? (c.pendingMostLife ? "mostLife" : "event") : facing;
+        if (facing !== "previousOwner" || result.targets.length > 0) {
+          c.pendingMostLife = false;
+          result.effects.push({ type: "villainousChoice", facing: f, labels: [options[0].text, options[1].text] });
+          for (const [k, o] of options.entries())
+            for (const e of o.effects) {
+              const w = e as { who?: unknown };
+              if (w.who === "event") w.who = { villain: index, option: k };
+              else e.villain = { index, option: k };
+              result.effects.push(e);
+            }
+          return true;
+        }
+      }
+    }
+    const mx = new RegExp(`^(?:that player|they) exiles? the top ${NUM} cards of their library$`, "i").exec(s);
+    if (mx && typeof amount(mx[1]!) === "number") {
+      result.effects.push({ type: "exileTop", who: "event", count: amount(mx[1]!) as number });
+      return true;
+    }
+    if (/^gain control of a creature of your choice that player controls until end of turn$/i.test(s.replace(/^you /i, ""))) {
+      result.effects.push({ type: "takeControlChosen", who: "event" });
+      return true;
+    }
+    if (/^if you gain control of a creature this way, tap it, and it's attacking that player$/i.test(s) && result.effects.at(-1)?.type === "takeControlChosen") {
+      (result.effects.at(-1) as Extract<Effect, { type: "takeControlChosen" }>).attacking = true;
+      return true;
+    }
+    if (/^(?:they|that player) shuffles? another creature they own into their library$/i.test(s)) {
+      result.effects.push({ type: "shuffleOwnCreature", who: "event" });
+      return true;
+    }
+    let mf: RegExpExecArray | null;
+    // Face cachée (708) : Missy, The Cyber-Controller, Cybership, Death in Heaven, Cyber Conversion.
+    if ((mf = /^return it to the battlefield under your control face down( and tapped)?$/i.exec(s))) {
+      result.effects.push({ type: "faceDownBattlefield", from: "event", ...(mf[1] ? { tapped: true } : {}) });
+      return true;
+    }
+    if (/^put all creature cards milled this way onto the battlefield face down under your control$/i.test(s) && result.effects.at(-1)?.type === "mill") {
+      result.effects.push({ type: "faceDownBattlefield", from: "milledThisWay" });
+      return true;
+    }
+    if (/^put all creature cards exiled with (?:~|this (?:enchantment|saga|artifact|creature)) onto the battlefield face down under your control$/i.test(s)) {
+      result.effects.push({ type: "faceDownBattlefield", from: "exiledWith" });
+      return true;
+    }
+    if ((mf = new RegExp(`^put the top ${NUM} cards? of that player's library onto the battlefield face down under your control$`, "i").exec(s)) && typeof amount(mf[1]!) === "number") {
+      result.effects.push({ type: "faceDownBattlefield", from: { top: amount(mf[1]!) as number } });
+      return true;
+    }
+    if (/^turn target creature face down$/i.test(s)) {
+      result.effects.push({ type: "turnFaceDown", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }) });
+      return true;
+    }
+    // « It's a 2/2 Cyberman artifact creature. » / « They're 2/2 Cyberman artifact creatures. » après une mise face cachée.
+    {
+      const last = result.effects.at(-1);
+      const fd = /^(?:it's an?|they're) (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)(artifact )?creatures?$/.exec(s.charAt(0).toLowerCase() + s.slice(1));
+      if (fd && (last?.type === "faceDownBattlefield" || last?.type === "turnFaceDown")) {
+        last.as = { types: fd[4] ? ["Artifact"] : [], subtypes: fd[3]!.trim().split(/\s+/).filter(Boolean), power: parseInt(fd[1]!, 10), toughness: parseInt(fd[2]!, 10) };
+        return true;
+      }
+    }
+    // Death in Heaven : « Target player mills two cards, then exiles their graveyard » : le même joueur.
+    if (/^exiles their graveyard$/i.test(s) && result.effects.at(-1)?.type === "mill") {
+      result.effects.push({ type: "exileGraveyard", who: (result.effects.at(-1) as Extract<Effect, { type: "mill" }>).who });
+      return true;
+    }
+    if (/^choose a creature card name$/i.test(s) && /^goad all creatures with a name chosen for (?:~|this enchantment|this saga)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "goadChosenName" });
+      followUps.push(/^goad all creatures with a name chosen for (?:~|this enchantment|this saga)$/i);
+      return true;
+    }
+    if (/^chaos ensues$/i.test(s)) {
+      result.effects.push({ type: "chaosEnsues" });
+      return true;
+    }
+    // The Master, Gallifrey's End : « choose an opponent with the most life among your opponents. That player faces a villainous choice … ».
+    if (/^choose an opponent with the most life among your opponents$/i.test(s)) {
+      c.pendingMostLife = true;
+      return true;
+    }
+  }
+  // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
+  const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
+  if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
+    c.pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
+    s = c.s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);
+  }
+  // Affrontement : « If you win, … » / « Otherwise, … » (l'affrontement précède dans le même texte).
+  const clashIf = /^(?:if you win|(otherwise)), (.+)$/i.exec(s);
+  if (clashIf && result.effects.some((e) => e.type === "clash")) {
+    c.pendingClash = { from: result.effects.length, result: clashIf[1] ? "lose" : "win" };
+    s = c.s = clashIf[2]!.charAt(0).toUpperCase() + clashIf[2]!.slice(1);
+  }
+  // Run for Your Life : « One or two target creatures each gain haste … They can't be blocked this turn except by creatures with haste » :
+  // « They » reprend les cibles (créatures) de la phrase d'avant ; un bonus par cible.
+  {
+    const they = /^they (get [+-]\d+\/[+-]\d+.*|gain .+ until end of turn|can't be blocked this turn except by creatures with .+|can't block this turn)$/i.exec(s);
+    const prevTargets = they && !c.group ? [...new Set(result.effects.slice(c.previousStart, c.sentenceStart).map((e) => (e as { target?: unknown }).target).filter((t): t is number => typeof t === "number"))] : [];
+    if (they && prevTargets.length > 1 && prevTargets.every((t) => result.targets[t]?.permanent?.types.includes("creature"))) {
+      const one = `Target creature ${they[1]!.replace(/^get /i, "gets ").replace(/^gain /i, "gains ")}`;
+      const per = prevTargets.map((t) => parsePumpSentence(one, () => t, () => t));
+      if (per.every((e) => e && e.length > 0)) {
+        for (const e of per) result.effects.push(...e!);
+        return true;
+      }
+    }
+  }
+  // 615.5 : suite d'une prévention lue à la phrase d'avant (« You gain life equal to the damage prevented this way », « For each 1 damage
+  // prevented this way, put a +1/+1 counter on that creature », « If damage [from a red source] is prevented this way, ~ deals that much damage to … »).
+  {
+    const prevention = result.effects.at(-1)?.type === "preventDamage" && c.sentenceStart === result.effects.length ? (result.effects.at(-1) as Extract<Effect, { type: "preventDamage" }>) : null;
+    let mm: RegExpExecArray | null;
+    if (prevention && !c.group) {
+      if (/^you gain life equal to the damage prevented this way$/i.test(s)) {
+        c.pendingPrevented = { from: result.effects.length, prevention };
+        s = c.s = "You gain that much life";
+      } else if ((mm = /^for each 1 damage prevented this way, put an? (\S+) counter on that (?:creature|permanent)$/i.exec(s)) && prevention.to?.target !== undefined) {
+        prevention.then = [...(prevention.then ?? []), { type: "counterTarget", target: prevention.to.target, kind: mm[1]!, count: 1, x: "event" }];
+        return true;
+      } else if ((mm = /^if damage from an? (creature|noncreature) source is prevented this way, ~ deals that much damage to (that creature|the source's controller)$/i.exec(s)) && (mm[1]!.toLowerCase() === "creature") === /^that creature$/i.test(mm[2]!)) {
+        // Comeuppance : la source créature reçoit les blessures prévenues ; une autre source : son contrôleur.
+        const prev = prevention.then?.find((e) => e.type === "reflectPrevented") as Extract<Effect, { type: "reflectPrevented" }> | undefined;
+        const key = mm[1]!.toLowerCase() === "creature" ? "toCreature" : "toController";
+        if (prev) prev[key] = true;
+        else prevention.then = [...(prevention.then ?? []), { type: "reflectPrevented", [key]: true }];
+        return true;
+      } else if ((mm = /^if damage(?: from an? (.+?) source)? is prevented this way, (.+)$/i.exec(s))) {
+        const from_ = mm[1] ? chosenSource(`a ${mm[1]} source of your choice`) : undefined;
+        if (from_ !== null) {
+          const body = mm[2]!;
+          if (/^(?:~|this creature) deals that much damage to (?:that|the) source's controller$/i.test(body)) {
+            prevention.then = [...(prevention.then ?? []), { type: "damage", target: "event", amount: "event" }];
+            if (from_) prevention.thenFrom = from_;
+            return true;
+          }
+          c.pendingPrevented = { from: result.effects.length, prevention, ...(from_ ? { from_ } : {}) };
+          s = c.s = body.charAt(0).toUpperCase() + body.slice(1);
+        }
+      }
+    }
+  }
+  // Vote : « If grace gets more votes, … », « If condemnation gets more votes or the vote is tied, … », « For each sprout vote, … ».
+  if (result.effects.some((e) => e.type === "vote")) {
+    const options = result.effects.flatMap((e) => (e.type === "vote" ? e.options : []));
+    const voteIf = /^if (.+?) gets more votes( or the vote is tied)?, (.+)$/i.exec(s);
+    const before = /^for each (.+?) vote, (.+)$/i.exec(s);
+    const after = /^(.+) for each (.+?) vote$/i.exec(s);
+    const each = before ? { option: before[1]!, inner: before[2]! } : after ? { option: after[2]!, inner: after[1]! } : null;
+    if (voteIf && options.includes(voteIf[1]!.toLowerCase())) {
+      c.pendingVote = { from: result.effects.length, option: voteIf[1]!.toLowerCase(), tie: !!voteIf[2] };
+      s = c.s = voteIf[3]!.charAt(0).toUpperCase() + voteIf[3]!.slice(1);
+    } else if (each) {
+      const { option, inner } = each;
+      if (options.includes(option.toLowerCase())) {
+        c.pendingPerVote = { from: result.effects.length, option: option.toLowerCase(), sentence };
+        s = c.s = inner.charAt(0).toUpperCase() + inner.slice(1);
+      }
+    }
+  }
+  // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
+  // « 15+ | … » (706.3a) : le résultat N ou plus.
+  const row = /^(\d+)(?:\s*[—–-]\s*(\d+)|(\+))? \| (.+)$/.exec(s);
+  if (row && result.effects.some((e) => e.type === "rollDie")) {
+    c.rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: row[3] ? Number.MAX_SAFE_INTEGER : parseInt(row[2] ?? row[1]!, 10) };
+    s = c.s = row[4]!;
+  } else if (c.rollRow) c.rollRow.from = result.effects.length;
+  if (HARMLESS.some((re) => re.test(sentence))) return true;
+  // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
+  {
+    const k = parseStaticLine(sentence)?.kind;
+    if (k === "selfCost" || k === "striveCost" || k === "selfFlash" || k === "castWhen") return true;
+  }
+  const followUp = followUps.findIndex((re) => re.test(s));
+  if (followUp >= 0) {
+    followUps.splice(followUp, 1);
+    return true;
+  }
+  let m: RegExpExecArray | null;
+  let dig: RegExpExecArray | null;
+  let picked: ReturnType<typeof parseDigPicks>;
+  return false;
+}

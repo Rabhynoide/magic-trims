@@ -1,0 +1,98 @@
+/**
+ * Changer les cibles, contresorts, dernier recours
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : changer la cible d'un sort, « counter target spell / ability », puis le dernier recours : sujet joueur normalisé et quantité en facteur, sinon phrase non reconnue.
+ * Effets produits : `changeTargets`, `counter`.
+ */
+import { parseGroupSentence } from "../effects-group.js";
+import { parseSpellFilter, spellLabel } from "../effects-match.js";
+import { parsePumpSentence } from "../effects-pump.js";
+import { parseFactoredQuantity } from "../effects-quantities.js";
+import { parseElidedVerb, parsePlayerSentence } from "../effects-subject.js";
+import type { Amount } from "../effects-types.js";
+import { quantityOf } from "../effects-variable.js";
+import type { Lecture } from "./contexte.js";
+import { payPer } from "./outils.js";
+
+/** Changer les cibles, contresorts, dernier recours : changer la cible d'un sort, « counter target spell / ability », puis le dernier recours : sujet joueur normalisé et quantité en facteur, sinon phrase non reconnue. */
+export function lireContresortsDernierRecours(c: Lecture): boolean {
+  const { result, target, readAlone } = c;
+  const { s } = c;
+  const { sentence, index } = c;
+  let m: RegExpExecArray | null;
+  if ((m = /^(change the target of|you may choose new targets for|change a target of) target (?:(.+?) )?spell( or ability)?( with a single target)?( to ~)?$/i.exec(s)) && (!m[5] || /^change a target/i.test(m[1]!))) {
+    // Redirect, Misdirection, Deflecting Swat (115.7) : les nouvelles cibles sont choisies par le lanceur ;
+    // Spellskite : « change a target of target spell or ability to this creature » (la source devient une des cibles).
+    const spell = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
+    if (!spell) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const label = `${spellLabel(spell)}${m[3] ? " ou capacité" : ""}${m[4] ? " à cible unique" : ""}`;
+    const spec = { label, spell, ...(m[3] ? { stackAbility: { activated: true, triggered: true } } : {}), ...(m[4] ? { singleTarget: true } : {}) };
+    result.effects.push({ type: "changeTargets", target: target(spec), ...(m[5] ? { toSelf: true } : {}), ...(/^change the target/i.test(m[1]!) ? { mustChange: true } : {}) });
+    return true;
+  }
+  if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
+    // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
+    const stackAbility: { activated?: boolean; triggered?: boolean } = {};
+    let spell: ReturnType<typeof parseSpellFilter> | undefined;
+    let ok = true;
+    for (const part of m[1]!.replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
+      if (/^activated ability$/i.test(part)) stackAbility.activated = true;
+      else if (/^triggered ability$/i.test(part)) stackAbility.triggered = true;
+      else if (/^activated$/i.test(part)) stackAbility.activated = true;
+      else if (/^spell$/i.test(part)) spell = { types: [], notTypes: [] };
+      else if (/ spell$/i.test(part)) {
+        spell = parseSpellFilter(part.replace(/ spell$/i, "")) ?? undefined;
+        if (!spell) ok = false;
+      }
+      else ok = false;
+    }
+    if (!ok) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
+    result.effects.push({ type: "counter", target: target({ label, stackAbility, ...(spell ? { spell } : {}) }) });
+    return true;
+  }
+  if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
+    const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
+    if (!spec) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    const t = target({ label: spellLabel(spec), spell: spec });
+    // Montant variable (Oppressive Will, Spell Rupture) : « {1} for each card in your hand », « {X}, where X is the greatest power among creatures you control ».
+    const per: { amount: Amount; each: number } | null | undefined = m[4]
+      ? payPer(m[4], parseInt(m[3]!, 10))
+      : m[6]
+        ? payPer(m[6], parseInt(m[5]!, 10))
+        : m[7]
+          ? ((a) => (a ? { amount: a, each: 1 } : null))(quantityOf(m[7], t))
+          : undefined;
+    if (per === null) {
+      result.targets.pop();
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "counter", target: t, ...(m[2] ? { unlessPay: m[2] } : {}), ...(per ? { unlessPayPer: per } : {}) });
+    return true;
+  }
+  // Dernier recours : sujet joueur normalisé (« each player gains 3 life », « target opponent draws two cards »…).
+  const lastPlayer = () => {
+    for (let i = result.targets.length - 1; i >= 0; i--) if (result.targets[i]!.player && !result.targets[i]!.permanent) return i;
+    return -1;
+  };
+  const player = parsePlayerSentence(s, target, () => result.targets.length - 1, lastPlayer) ?? parseElidedVerb(s, result.effects.at(-1), () => result.targets.length - 1) ?? parseGroupSentence(s) ?? parsePumpSentence(s, target, () => result.targets.length - 1);
+  // Quantité en facteur (effects-quantities.ts) : « … for each … », « …, where X is … » : la phrase relue sans sa quantité.
+  c.readAfterOther = index > 0;
+  const factored = player ? null : parseFactoredQuantity(s, readAlone);
+  if (player) result.effects.push(...player);
+  else if (factored) {
+    result.targets.push(...factored.targets);
+    result.effects.push(...factored.effects);
+  } else result.unknown.push(sentence);
+  return true;
+}

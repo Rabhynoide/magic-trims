@@ -1,0 +1,377 @@
+/**
+ * Recherche dans la bibliothèque et mélange
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement.
+ * Effets produits : `discardHandDraw`, `search`, `shuffle`, `playExiledThisTurn`, `playExiledFree`, `putExiledLand`, `castExiledPerType`, `turnFaceUpChoose`, `revealFaceDown`, `skipNextUntap`, `noActivationsTurn`, `returnEventCard`, `landToken`, `selfToLibrary`, `searchEachBasic`, `coinFlipDamage`, `life`.
+ */
+import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, NUM, playerTarget } from "../effects-filters.js";
+import type { Effect, PermanentFilter, Who } from "../effects-types.js";
+import { quantityOf } from "../effects-variable.js";
+import { parseSpellEffects } from "../effects.js";
+import { isCreatureSubtype } from "../statics.js";
+import type { Lecture } from "./contexte.js";
+
+/** Recherche dans la bibliothèque et mélange : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement. */
+export function lireRecherche(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
+  // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
+  if ((m = /^(each player|that opponent|that player) discards all the cards in their hand$/i.exec(s)) && /^draws that many cards minus one\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "discardHandDraw", who: /^each/i.test(m[1]!) ? "all" : "event", minus: 1 });
+    followUps.push(/^draws that many cards minus one$/i);
+    return true;
+  }
+  // Vampiric Tutor, Imperial Seal : « Search your library for a card, then shuffle and put that card on top. »
+  // Worldly Tutor : « Search your library for a creature card, reveal it, then shuffle and put the card on top. »
+  // Elvish Harbinger : « you may search your library for an Elf card, reveal it, then shuffle and put that card on top » (sous-type).
+  if (
+    (m = /^search your library for an? ((?!(?:basic|nonland|nonbasic|legendary|nonlegendary)\b)[a-z]+ (?:or [a-z]+ )?)?card(, reveal it)?$/i.exec(s)) &&
+    /^shuffle and put (?:that|the) card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+  ) {
+    // Enlightened Tutor, Mystical Tutor : « an artifact or enchantment card » / « an instant or sorcery card » (l'un ou l'autre type).
+    result.effects.push({ type: "search", types: m[1] ? m[1].trim().toLowerCase().split(" or ") : [], to: "libraryTop", reveal: !!m[2] });
+    followUps.push(/^shuffle and put (?:that|the) card on top$/i);
+    return true;
+  }
+  // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
+  if (/^search your library for a card, put that card into your graveyard$/i.test(s)) {
+    result.effects.push({ type: "search", types: [], to: "graveyard", reveal: false });
+    return true;
+  }
+  // Beseech the Mirror : « Search your library for a card, exile it face down, then shuffle. »
+  if (/^search your library for a card, exile it face down$/i.test(s)) {
+    result.effects.push({ type: "search", types: [], to: "exile", reveal: false });
+    return true;
+  }
+  // Praetor's Grasp : « Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled. »
+  if (/^search target opponent's library for a card and exile it face down$/i.test(s)) {
+    const t = target(playerTarget("target opponent"));
+    result.effects.push({ type: "search", types: [], to: "exile", libraryOf: t, reveal: false });
+    return true;
+  }
+  if (/^then that player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
+    result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
+    return true;
+  }
+  // Unstable Amulet : « Exile the top card of your library. You may play it until you exile another card with this artifact. »
+  // Parapet Thrasher : « Exile the top card of your library. You may play it this turn. »
+  if (/^you may play it this turn$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "playExiledThisTurn" });
+    return true;
+  }
+  if (/^you may play (?:it|that card) until you exile another card with ~$/i.test(s) && result.effects.some((e) => e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown)) {
+    result.effects.push({ type: "playExiledFree", lands: true, paid: true, untilNextExile: true });
+    return true;
+  }
+  // Rassilon, the War President : « exile the top card of your library. You may play that card for as long as it remains exiled. »
+  if (/^you may play that card for as long as it remains exiled$/i.test(s) && result.effects.some((e) => (e.type === "search" && e.to === "exile") || (e.type === "exileTop" && e.who === "you" && e.count === 1 && !e.faceDown))) {
+    result.effects.push({ type: "playExiledFree", lands: true, paid: true });
+    return true;
+  }
+  // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
+  if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });
+    return true;
+  }
+  // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
+  if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+    // Nahiri, the Harbinger : « an artifact or creature card » (l'un ou l'autre type).
+    const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(/ or | /).filter(Boolean);
+    result.effects.push({
+      type: "search",
+      types,
+      to: /hand/i.test(m[4]!) ? "hand" : "battlefield",
+      reveal: !!m[3],
+      ...(/^basic /i.test(m[2] ?? "") ? { basic: true } : {}),
+      ...(m[1] ? { colors: [COLORS[m[1].toLowerCase()]!] } : {}),
+    });
+    return true;
+  }
+  // Transmutation : « Search your library for a card with the same mana value as this card, reveal it, put it into your hand, then shuffle. »
+  if (/^search your library for a card with the same mana value as ~, reveal it, put it into your hand$/i.test(s)) {
+    result.effects.push({ type: "search", types: [], to: "hand", reveal: true, mv: { cmp: "eq", amount: 0, ofSource: true } });
+    return true;
+  }
+  // Eldritch Evolution : « Search your library for a creature card with mana value X or less, where X is 2 plus the sacrificed creature's mana value. Put that card onto the battlefield, then shuffle. »
+  if (
+    (m = /^search your library for an? (creature|artifact|enchantment|permanent) card with mana value X or less, where X is (.+)$/i.exec(s)) &&
+    /^put that card (onto the battlefield|into your hand)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+  ) {
+    const q = quantityOf(m[2]!, -1);
+    if (q && typeof q === "object") {
+      const to = /hand/i.test(sentences[sentences.indexOf(sentence) + 1]!) ? "hand" : "battlefield";
+      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to, reveal: to === "hand", mv: { cmp: "le", amount: q } });
+      followUps.push(/^put that card (?:onto the battlefield|into your hand)$/i);
+      return true;
+    }
+  }
+  // Finale of Devastation : « Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. »
+  if ((m = /^search your library and\/or graveyard for an? (creature|artifact|enchantment|permanent) card with mana value (\w+) or less and put it (onto the battlefield|into your hand)$/i.exec(s))) {
+    const q = amount(m[2]!);
+    if (!(typeof q === "number" && Number.isNaN(q))) {
+      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, alsoGraveyard: true, mv: { cmp: "le", amount: q } });
+      return true;
+    }
+  }
+  // Ashiok's Forerunner, Dragonstorm Forecaster : « Search your library [and/or graveyard] for a card named X [or Y], reveal it, [and] put it into your hand ».
+  if ((m = /^search your library( and\/or graveyard)? for a card named (.+?), (?:reveal it, )?(?:and )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+    const names = m[2]!.split(/ or /);
+    result.effects.push({ type: "search", types: [], names, to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, ...(m[1] ? { alsoGraveyard: true } : {}) });
+    return true;
+  }
+  // The Five Doctors : « Search your library and/or graveyard for up to five Doctor cards, reveal them, and put them into your hand. »
+  if ((m = new RegExp(`^search your library( and\\/or graveyard)? for up to ${NUM} ((?:creature|artifact|enchantment|land|[A-Z][a-z]+(?: [A-Z][a-z]+)?)) cards, reveal them, (?:and )?put them (into your hand|onto the battlefield)$`).exec(s.charAt(0).toLowerCase() + s.slice(1))) && typeof amount(m[2]!) === "number" && !/^(Artifact|Creature|Land|Enchantment|Legendary|Basic)$/.test(m[3]!)) {
+    result.effects.push({ type: "search", types: [m[3]!.toLowerCase()], to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: true, count: amount(m[2]!) as number, ...(m[1] ? { alsoGraveyard: true } : {}) });
+    return true;
+  }
+  // The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » (après le préfixe kicker).
+  if (c.pendingKicked !== null && /^put (?:those cards|them|that card|it) onto the battlefield instead of putting (?:them|it) into your hand$/i.test(s)) {
+    const search = [...result.effects].reverse().find((e) => e.type === "search");
+    if (search?.type === "search" && search.to === "hand") {
+      search.kickedTo = "battlefield";
+      return true;
+    }
+  }
+  if (/^if you search your library this way, shuffle$/i.test(s) && result.effects.at(-1)?.type === "search") {
+    result.effects.push({ type: "shuffle", ifLibrarySearched: true });
+    return true;
+  }
+  // Aminatou's Augury : après « Exile the top eight cards of your library ».
+  if ((m = new RegExp(`^you may put an? (${CARD_TYPE_LIST}) card from among them onto the battlefield$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "putExiledLand", types: cardTypeList(m[1]!) });
+    return true;
+  }
+  if (/^until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost$/i.test(s) && result.effects.some((e) => e.type === "exileTop")) {
+    result.effects.push({ type: "castExiledPerType" });
+    return true;
+  }
+  // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
+  if ((m = /^(.+?) if this is the first time this ability has resolved this turn$/i.exec(s))) {
+    const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+    if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
+      for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: true });
+      return true;
+    }
+  }
+  if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.at(-1)?.ifFirstResolution) {
+    const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+    if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
+      for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: false });
+      return true;
+    }
+  }
+  if ((m = /^(you may )?turn a permanent you control face up$/i.exec(s))) {
+    result.effects.push({ type: "turnFaceUpChoose", optional: !!m[1] });
+    return true;
+  }
+  // Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. »
+  if (/^reveal target face-down permanent$/i.test(s) && /^if it's a creature card, you may turn it face up\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter: PermanentFilter = { types: [], notTypes: [], faceDown: true };
+    result.effects.push({ type: "revealFaceDown", target: target({ label: "permanent face cachée", permanent: filter }), mayTurnUpIfCreature: true });
+    followUps.push(/^if it's a creature card, you may turn it face up$/i);
+    return true;
+  }
+  // Brine Elemental : « each opponent skips their next untap step ».
+  if ((m = /^(each opponent|target player|target opponent|you) skips? (?:their|your) next untap step$/i.exec(s))) {
+    const w = m[1]!.toLowerCase();
+    result.effects.push({ type: "skipNextUntap", who: w === "each opponent" ? "opponents" : w === "you" ? "you" : { target: target({ label: w === "target opponent" ? "adversaire" : "joueur", player: true, ...(w === "target opponent" ? { opponent: true } : {}) }) } });
+    return true;
+  }
+  // Koma, Cosmos Serpent : « Tap target permanent. Its activated abilities can't be activated this turn. » (la cible du plus récent effet ciblé).
+  if (/^its activated abilities can't be activated this turn$/i.test(s) && result.targets.length > 0 && result.effects.length > 0) {
+    result.effects.push({ type: "noActivationsTurn", target: result.targets.length - 1 });
+    return true;
+  }
+  // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).
+  if ((m = /^it's an (enchantment|artifact|land)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard") {
+    const prev = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
+    prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
+    return true;
+  }
+  // Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ».
+  if ((m = /^create an? (tapped )?colorless land token named ([A-Z][\w' -]*?) that is every basic land type$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+    result.effects.push({ type: "landToken", name: m[2]!, subtypes: ["Plains", "Island", "Swamp", "Mountain", "Forest"], tapped: !!m[1], count: 1 });
+    return true;
+  }
+  // Yedora, Grave Gardener : « … return it to the battlefield face down … It's a Forest land. » (708.2a : ses caractéristiques face cachée).
+  if ((m = /^it's an? (Plains|Island|Swamp|Mountain|Forest) land$/.exec(s.replace(/^It/, "it"))) && result.effects.at(-1)?.type === "returnEventCard" && (result.effects.at(-1) as { faceDown?: boolean }).faceDown) {
+    (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).faceDownAs = { types: ["Land"], subtypes: [m[1]!], power: 0, toughness: 0, notCreature: true };
+    return true;
+  }
+  // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
+  if ((m = /^it's an? ((?:[A-Z][a-z]+ ?)+)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
+    (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).setCreatureTypes = m[1]!.trim().split(" ");
+    return true;
+  }
+  // Sensei's Divining Top : « Draw a card, then put this artifact on top of its owner's library. » (le permanent source de la capacité).
+  if ((m = /^put ~ on (top|the bottom) of its owner's library$/i.exec(s))) {
+    result.effects.push({ type: "selfToLibrary", position: /top/i.test(m[1]!) ? "top" : "bottom" });
+    return true;
+  }
+  // Green Sun's Zenith : « Shuffle ~ into its owner's library. »
+  if (/^shuffle ~ into its owner's library$/i.test(s) && result.effects.length > 0) {
+    result.shuffleSelf = true;
+    return true;
+  }
+  // Tuteurs filtrés : « Search your library for a legendary permanent card with mana value less than ~'s power, put that card onto the battlefield » (Sisay).
+  if (
+    (m = /^search your library for an? (legendary )?(?:(white|blue|black|red|green) )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
+  ) {
+    const le = !!m[6] || /or equal to/i.test(m[4]!);
+    const q = m[6] ? amount(m[6]) : (/^\w+$/.test(m[5]!) ? amount(m[5]!) : quantityOf(m[5]!, -1));
+    const types = m[3]!.toLowerCase().split(/ or | /).filter(Boolean);
+    if (q !== null && !(typeof q === "number" && Number.isNaN(q))) {
+      result.effects.push({
+        type: "search",
+        types,
+        to: /hand/i.test(m[8]!) ? "hand" : "battlefield",
+        reveal: !!m[7],
+        ...(m[1] ? { legendary: true } : {}),
+        ...(m[2] ? { colors: [COLORS[m[2].toLowerCase()]!] } : {}),
+        mv: { cmp: le ? "le" : "lt", amount: q },
+      });
+      return true;
+    }
+  }
+  // Imperial Recruiter : « Search your library for a creature card with power 2 or less, reveal it, put it into your hand » (force imprimée).
+  if ((m = /^search your library for an? (creature) card with (power|toughness) (\d+) or (less|greater),? (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+    result.effects.push({
+      type: "search",
+      types: [m[1]!.toLowerCase()],
+      to: /hand/i.test(m[6]!) ? "hand" : "battlefield",
+      reveal: !!m[5],
+      stat: { stat: m[2]!.toLowerCase() as "power" | "toughness", cmp: m[4]!.toLowerCase() === "less" ? "le" : "ge", n: parseInt(m[3]!, 10) },
+    });
+    return true;
+  }
+  // Fetchlands, Farseek, Rampant Growth, Cultivate, Land Tax : terrains par type ou sous-type.
+  const LAND_WORDS = "(?:basic land|land|(?:basic )?(?:plains|island|swamp|mountain|forest))";
+  if (
+    (m = new RegExp(
+      `^search your library for (an?|up to (?:one|two|three)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?( that share a land type)?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
+      "i",
+    ).exec(s))
+  ) {
+    const words = m[2]!.toLowerCase().split(/,? or |, /).map((w) => w.trim()).filter(Boolean);
+    const basic = words.every((w) => w.startsWith("basic "));
+    const types = words.every((w) => w === "basic land") ? ["land"] : words.map((w) => w.replace(/^basic /, ""));
+    const n = /^up to/i.test(m[1]!) ? (amount(m[1]!.split(" ").at(-1)!) as number) : 1;
+    result.effects.push({
+      type: "search",
+      types,
+      to: /hand/i.test(m[5]!) ? "hand" : "battlefield",
+      reveal: !!m[4],
+      ...(m[6] ? { tapped: true } : {}),
+      ...(m[3] ? { sameLandType: true } : {}),
+      ...(basic ? { basic: true } : {}),
+      ...(n > 1 ? { count: n } : {}),
+    });
+    return true;
+  }
+  // The World Tree : « Search your library for any number of God cards, put them onto the battlefield, then shuffle. »
+  if ((m = /^search your library for any number of (creature|artifact|enchantment|planeswalker|[A-Z][a-z]+) cards, put them (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[2]!) ? "hand" : "battlefield", reveal: false, anyNumber: true });
+    return true;
+  }
+  // Oreskos Explorer : « Search your library for up to X Plains cards, where X is the number of players who control more lands than you.
+  // Reveal those cards, put them into your hand, then shuffle. »
+  if ((m = /^search your library for up to X ((?:basic )?(?:land|plains|island|swamp|mountain|forest)) cards, where X is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[2]!, -1);
+    const next = /^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (into your hand|onto the battlefield( tapped)?)(?:, then shuffle)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    if (q && next) {
+      const word = m[1]!.toLowerCase();
+      result.effects.push({ type: "search", types: [word.replace(/^basic /, "")], to: /hand/i.test(next[1]!) ? "hand" : "battlefield", reveal: true, countAmount: q, ...(/^basic /.test(word) ? { basic: true } : {}), ...(next[2] ? { tapped: true } : {}) });
+      followUps.push(/^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (?:into your hand|onto the battlefield(?: tapped)?)$/i);
+      return true;
+    }
+  }
+  // Circuitous Route : « Search your library for up to two basic land cards and/or Gate cards, put them onto the battlefield tapped ».
+  if ((m = /^search your library for up to (two|three) basic land cards and\/or ([A-Z][a-z]+) cards, put them onto the battlefield( tapped)?$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
+    result.effects.push({ type: "search", types: ["land"], basic: true, orTypes: [m[2]!.toLowerCase()], to: "battlefield", reveal: false, count: amount(m[1]!) as number, ...(m[3] ? { tapped: true } : {}) });
+    return true;
+  }
+  // Krosan Verge : « Search your library for a Forest card and a Plains card, put them onto the battlefield tapped » (une recherche par carte).
+  if ((m = /^search your library for an? (plains|island|swamp|mountain|forest) card and an? (plains|island|swamp|mountain|forest) card, put them onto the battlefield( tapped)?$/i.exec(s))) {
+    for (const t of [m[1]!, m[2]!]) result.effects.push({ type: "search", types: [t.toLowerCase()], to: "battlefield", reveal: false, ...(m[3] ? { tapped: true } : {}) });
+    return true;
+  }
+  // Archdruid's Charm : « Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card.
+  // Otherwise, put it into your hand. »
+  if (
+    (m = /^search your library for an? ([a-z]+(?: or [a-z]+)*) card and reveal it$/i.exec(s)) &&
+    /^put it onto the battlefield tapped if it's a land card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^otherwise, put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+  ) {
+    const types = m[1]!.toLowerCase().split(" or ");
+    if (types.includes("land") && types.every((t) => ["artifact", "creature", "enchantment", "land", "planeswalker", "instant", "sorcery", "battle"].includes(t))) {
+      result.effects.push({ type: "search", types, to: "hand", reveal: true, landToBattlefieldTapped: true });
+      followUps.push(/^put it onto the battlefield tapped if it's a land card$/i, /^otherwise, put it into your hand$/i);
+      return true;
+    }
+  }
+  // Field of Ruin : « Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles. »
+  if ((m = /^each player searches their library for a basic land card, puts it onto the battlefield( tapped)?$/i.exec(s))) {
+    result.effects.push({ type: "searchEachBasic", ...(m[1] ? { tapped: true } : {}) });
+    if (/^(?:then )?shuffles\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^(?:then )?shuffles$/i);
+    return true;
+  }
+  // Fertilid : « Target player searches their library for a basic land card, puts it onto the battlefield tapped, then shuffles. »
+  if ((m = /^target player searches their library for (a|up to two|up to three) basic land cards?, puts? (?:it|them) onto the battlefield( tapped)?$/i.exec(s))) {
+    const t = target({ label: "joueur", player: true });
+    const n = /two/i.test(m[1]!) ? 2 : /three/i.test(m[1]!) ? 3 : 1;
+    result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", reveal: false, who: { target: t }, ...(n > 1 ? { count: n } : {}), ...(m[2] ? { tapped: true } : {}) });
+    if (/^(?:then )?shuffles\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      result.effects.push({ type: "shuffle", who: { target: t } });
+      followUps.push(/^(?:then )?shuffles$/i);
+    }
+    return true;
+  }
+  // Harvest Season : « Search your library for up to X basic land cards, where X is the number of tapped creatures you control, put those cards onto the battlefield tapped ».
+  if ((m = /^search your library for up to X basic land cards, where X is (.+?),? put those cards onto the battlefield( tapped)?$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    if (q && typeof q === "object") {
+      result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", reveal: true, countAmount: q, ...(m[2] ? { tapped: true } : {}) });
+      return true;
+    }
+  }
+  if ((m = /^search your library for up to (two|three) basic land cards, reveal those cards, put one onto the battlefield tapped and the others? into your hand$/i.exec(s))) {
+    result.effects.push({ type: "search", types: ["land"], basic: true, to: "battlefield", tapped: true, reveal: true, count: amount(m[1]!) as number, split: true });
+    return true;
+  }
+  // Mogg Fanatic… : « Flip a coin. If you lose the flip, ~ deals 1 damage to you. » est lu d'un bloc (`coinFlipDamage`).
+  if (/^flip a coin$/i.test(s) && /^if you lose the flip, ~ deals \d+ damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) return true;
+  if ((m = /^if you lose the flip, ~ deals (\d+) damage to you$/i.exec(s))) {
+    result.effects.push({ type: "coinFlipDamage", amount: parseInt(m[1]!, 10) });
+    return true;
+  }
+  // Path to Exile : « Its controller may search their library for a basic land card, put that card onto the battlefield tapped ».
+  // Demolition Field : « That land's controller may search … ».
+  if ((m = /^(?:its|that (?:land|creature|permanent)'s) controller may search their library for an? (basic land|land) card, put (?:it|that card) onto the battlefield( tapped)?$/i.exec(s)) && result.targets.length > 0) {
+    result.effects.push({ type: "search", types: ["land"], to: "battlefield", reveal: true, who: { controllerOf: result.targets.length - 1 }, ...(/^basic/i.test(m[1]!) ? { basic: true } : {}), ...(m[2] ? { tapped: true } : {}) });
+    return true;
+  }
+  // Demolition Field : « You may search your library for a basic land card, put it onto the battlefield, then shuffle. » (701.23b : chercher
+  // peut ne rien trouver ; seul le mélange a lieu même si le joueur ne prend rien).
+  if ((m = /^you may (search your library for .+)$/i.exec(s))) {
+    const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+    if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0 && r.effects.every((e) => e.type === "search")) {
+      result.effects.push(...r.effects);
+      return true;
+    }
+  }
+  if (/^shuffle$/i.test(s)) {
+    const last = result.effects.at(-1);
+    result.effects.push({ type: "shuffle", ...(last?.type === "search" && last.who ? { who: last.who } : {}), ...(last?.type === "search" && last.ifPaid ? { ifPaid: true } : {}) });
+    return true;
+  }
+  // Brokers Hideout et les terrains du même cycle : « …, then shuffle and you gain 1 life. »
+  if ((m = /^shuffle and you gain (\d+) life$/i.exec(s)) && result.effects.at(-1)?.type === "search") {
+    const last = result.effects.at(-1) as { who?: Who };
+    result.effects.push({ type: "shuffle", ...(last.who ? { who: last.who } : {}) }, { type: "life", who: "you", amount: parseInt(m[1]!, 10) });
+    return true;
+  }
+  return false;
+}

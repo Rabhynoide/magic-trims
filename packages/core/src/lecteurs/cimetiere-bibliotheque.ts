@@ -1,0 +1,207 @@
+/**
+ * Cimetière et dessus de la bibliothèque
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder.
+ * Effets produits : `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `tokenForController`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`.
+ */
+import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { parseToken } from "../effects-helpers.js";
+import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { parseFlashClasses } from "../statics.js";
+import { OPPONENT_UNTARGETABLE } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Cimetière et dessus de la bibliothèque : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder. */
+export function lireCimetiereBibliotheque(c: Lecture): boolean {
+  const { result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  let dig: RegExpExecArray | null;
+  let picked: ReturnType<typeof parseDigPicks>;
+  if ((m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
+    parseGraveyardTarget(m[1]!) &&
+    /^if you haven't cast a spell this turn, you may cast that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^if you do, you can't cast additional spells this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+    // Conduit of Worlds : la carte se lance (en payant son coût) si aucun sort n'a été lancé ce tour, et ce sera le seul.
+    const filter = parseGraveyardTarget(m[1]!)!;
+    result.effects.push({ type: "castFromGraveyardAlone", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+    followUps.push(/^if you haven't cast a spell this turn, you may cast that card$/i, /^if you do, you can't cast additional spells this turn$/i);
+    return true;
+  }
+  if ((m = /^choose (target .+ card in your graveyard that was put there from anywhere this turn)$/i.exec(s)) &&
+    parseGraveyardTarget(m[1]!) &&
+    /^return it to your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    result.effects.push({ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to: "hand" });
+    followUps.push(/^return it to your hand$/i);
+    return true;
+  }
+  if ((m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
+    parseGraveyardTarget(m[1]!) &&
+    /^you may cast that card this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    result.effects.push({ type: "castFromGraveyardTurn", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+    followUps.push(/^you may cast that card this turn$/i);
+    return true;
+  }
+  if ((m = /^you may play (target \w+ card from your graveyard) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    result.effects.push({ type: "playFromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+    return true;
+  }
+  if ((m = /^until end of turn, each (legendary )?((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?card in your graveyard gains "you may (play|cast) ~ from your graveyard\.?"$/i.exec(s))) {
+    const filter: GraveyardFilter = { types: m[2] ? [m[2].trim().toLowerCase()] : [], whose: "you", ...(m[1] ? { legendary: true } : {}) };
+    result.effects.push({ type: "graveyardPlayable", filter, lands: m[3]!.toLowerCase() === "play" });
+    return true;
+  }
+  if (/^put a \+1\/\+1 counter on ~ for each permanent destroyed this way$/i.test(s) && result.effects.at(-1)?.type === "destroyAll") {
+    (result.effects.at(-1) as Extract<Effect, { type: "destroyAll" }>).countersOnSelf = true;
+    return true;
+  }
+  if (/^you may sacrifice a creature$/i.test(s) &&
+    (m = new RegExp(`^if you do, return that card to the battlefield under its owner's control with ${NUM} \\+1/\\+1 counters on it( and you become the monarch)?\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    result.effects.push({ type: "sacrificeReturn", counters: amount(m[1]!) as number, monarch: !!m[2] });
+    followUps.push(/^if you do, return that card to the battlefield under its owner's control with .+$/i);
+    return true;
+  }
+  if (/^search your library for a creature card that shares a creature type with the sacrificed creature and has mana value equal to 1 plus that creature's mana value$/i.test(s)) {
+    result.effects.push({ type: "searchSharingType", mvPlus: 1 });
+    followUps.push(/^put that card onto the battlefield$/i, /^shuffle$/i);
+    return true;
+  }
+  if (/^choose a creature type$/i.test(s) && sentences.indexOf(sentence) === 0) {
+    // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`).
+    return true;
+  }
+  if ((m = new RegExp(`^return (up to )?${NUM} creature cards of that type from your graveyard to the battlefield$`, "i").exec(s))) {
+    result.effects.push({ type: "returnCards", count: amount(m[2]!) as number, chosenType: true });
+    if (/^if (?:this spell|~) was foretold, return all creature cards of that type from your graveyard to the battlefield instead\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+      (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).allIfForetold = true;
+      followUps.push(/^if (?:this spell|~) was foretold, return all creature cards of that type from your graveyard to the battlefield instead$/i);
+    }
+    return true;
+  }
+  if (/^target player draws X cards and loses X life, where X is the number of creatures they control of the chosen type$/i.test(s)) {
+    // Pact of the Serpent : le type est choisi en lançant le sort.
+    const t = target({ label: "joueur", player: true });
+    const x = { q: { chosenTypeOf: t } } as const;
+    result.effects.push({ type: "draw", who: { target: t }, count: x }, { type: "life", who: { target: t }, amount: { ...x, negative: true } });
+    return true;
+  }
+  if ((m = /^you may cast (.+?) this turn as though they had flash$/i.exec(s)) && parseFlashClasses(m[1]!)) {
+    // Alchemist's Refuge, Winding Canyons, Complete the Circuit : tous les sorts (ou ceux de cette catégorie) ce tour.
+    result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1]!)!, next: false });
+    return true;
+  }
+  if ((m = /^the next (?:(.+?) )?spell you cast this turn can be cast as though it had flash$/i.exec(s)) && parseFlashClasses(m[1] ?? "")) {
+    // Savage Summoning : le prochain sort de cette catégorie seulement.
+    result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1] ?? "")!, next: true });
+    return true;
+  }
+  if (/^at the beginning of the next end step, destroy that creature if it attacked this turn$/i.test(s) && result.targets.length > 0) {
+    result.effects.push({ type: "delayedDestroyTarget", target: result.targets.length - 1, ifAttacked: true });
+    return true;
+  }
+  if ((m = /^(?:that creature|it) can't be the target of spells or abilities your opponents control this turn$/i.exec(s)) && result.targets.length > 0) {
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [OPPONENT_UNTARGETABLE] });
+    return true;
+  }
+  if ((m = /^target (.+?) can't be the target of spells or abilities your opponents control this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    // Vines of Vastwood : seuls le lanceur et ses coéquipiers peuvent encore la cibler (« your opponents » : ceux du lanceur).
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "pumpTarget", target: target({ label: permanentLabel(filter), permanent: filter }), power: 0, toughness: 0, keywords: [OPPONENT_UNTARGETABLE] });
+    return true;
+  }
+  if (/^return up to X target artifact and\/or non-Aura enchantment cards each with mana value X or less from your graveyard to the battlefield$/i.test(s)) {
+    // Dance of the Manse : les cartes sont choisies à la résolution.
+    result.effects.push({ type: "returnCards", count: "X", permanents: true, upTo: true });
+    return true;
+  }
+  if (/^if X is 6 or more, those permanents are 4\/4 creatures in addition to their other types$/i.test(s) && result.effects.at(-1)?.type === "returnCards") {
+    (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).bigX = true;
+    return true;
+  }
+  if (/^return X target creature cards from your graveyard to the battlefield$/i.test(s)) {
+    // Wake the Dead : les X cartes sont choisies à la résolution.
+    result.effects.push({ type: "returnCards", count: "X" });
+    return true;
+  }
+  if (/^sacrifice those creatures at the beginning of the next end step$/i.test(s) && result.effects.at(-1)?.type === "returnCards") {
+    (result.effects.at(-1) as Extract<Effect, { type: "returnCards" }>).sacrificeAtEnd = true;
+    return true;
+  }
+  if (/^each player exiles all creature cards from their graveyard$/i.test(s)) {
+    result.effects.push({ type: "livingDeath" });
+    followUps.push(/^sacrifices all creatures they control$/i, /^puts all cards they exiled this way onto the battlefield$/i);
+    return true;
+  }
+  if ((m = /^(up to one )?target player puts all the cards from their graveyard on the bottom of their library in a random order$/i.exec(s))) {
+    result.effects.push({ type: "graveyardToBottom", who: { target: target({ label: "joueur", player: true, ...(m[1] ? { upTo: true } : {}) }) } });
+    return true;
+  }
+  if ((m = /^its controller creates (.+)$/i.exec(s)) && parseToken(m[1]!.replace(/^an? /i, "")) && result.targets.length > 0) {
+    result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
+    return true;
+  }
+  if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
+    (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
+    (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
+    // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
+    // Wilfred Mott : « look at the top X cards of your library, where X is the number of time counters on ~ ».
+    const digX = amount(m[2]!) === "X" && !m[3];
+    result.effects.push({ type: "digPicks", count: m[3] || digX ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), ...(digX ? { countX: true } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+    for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
+      followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
+    }
+    return true;
+  }
+  if ((m = new RegExp(`^you may put an? ${CARD_TYPE_LIST} card from among the milled cards into your hand$`, "i").exec(s)) &&
+    result.effects.at(-1)?.type === "mill") {
+    // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».
+    result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
+    return true;
+  }
+  if ((m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
+    (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    // Stock Up, Dihada −3 : regarder les N cartes du dessus, en prendre quelques-unes, le reste dessous ou au cimetière.
+    const count = amount(m[2]!);
+    const take = /^any number$/i.test(dig[1]!) ? "any" : amount(dig[1]!);
+    if (typeof count !== "number" || (take !== "any" && typeof take !== "number")) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    // (NUM a sa propre parenthèse : dig[2])
+    const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : /^on top/i.test(dig[4]!) ? "top" : "bottom";
+    result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
+    followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)$/i);
+    return true;
+  }
+  if ((m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&
+    /^put one of them into your hand, put one of them on the bottom of your library, and exile one of them\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    // Expressive Iteration : une carte en main, une dessous, une exilée.
+    result.effects.push({ type: "lookSplit", count: amount(m[1]!) as number });
+    followUps.push(/^put one of them into your hand, put one of them on the bottom of your library, and exile one of them$/i);
+    return true;
+  }
+  if ((m = /^if there is an? (instant|sorcery|creature|land|artifact|enchantment) card and an? (instant|sorcery|creature|land|artifact|enchantment) card in your graveyard, instead put two of them into your hand and the rest on the bottom of your library in any order$/i.exec(s)) &&
+    result.effects.at(-1)?.type === "digTop") {
+    (result.effects.at(-1) as Extract<Effect, { type: "digTop" }>).takeIf = { types: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], take: 2 };
+    return true;
+  }
+  if (/^create a treasure token for each card put into your graveyard this way$/i.test(s) && result.effects.at(-1)?.type === "digTop") {
+    (result.effects.at(-1) as Extract<Effect, { type: "digTop" }>).treasurePerRest = true;
+    return true;
+  }
+  if ((m = new RegExp(`^reveal the top ${NUM} cards of your library$`, "i").exec(s)) && /^put a land card from among them onto the battlefield and the rest into your graveyard\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "revealLandRestGraveyard", count: amount(m[1]!) as number });
+    followUps.push(/^put a land card from among them onto the battlefield and the rest into your graveyard$/i);
+    return true;
+  }
+  if (/^target opponent chooses a permanent they control at random and sacrifices it$/i.test(s)) {
+    result.effects.push({ type: "randomSacrificeLoop", player: target({ label: "adversaire", player: true, opponent: true }) });
+    followUps.push(/^if a nonland permanent is sacrificed this way, repeat this process$/i);
+    return true;
+  }
+  return false;
+}

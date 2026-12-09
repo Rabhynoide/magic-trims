@@ -1,0 +1,240 @@
+/**
+ * Défausse, piles, mise hors phase, destructions par valeur de mana
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « discard … », « if you do, draw that many », deux piles, rotation, mise hors phase, cascade, suspension, révélation répétée.
+ * Effets produits : `discardPlayers`, `discardChoose`, `manaBonus`, `twoPiles`, `rotateControl`, `chooseKeepExileOthers`, `counterTweak`, `damageSharedType`, `phaseOut`, `phaseOutAll`, `destroyAll`, `nextSpellCascade`, `exileChosenOwn`, `token`, `exileAll`, `playersTurnShield`, `castFromHandFree`, `removeTimeSuspended`, `exileAllButBottom`, `revealTopSort`, `revealTopLoseLifeRepeat`, `lifeUnlessSacrificeOrDiscard`.
+ */
+import { amount, escapeRe, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { NUMBER_WORDS } from "../text.js";
+import type { Lecture } from "./contexte.js";
+
+/** Défausse, piles, mise hors phase, destructions par valeur de mana : « discard … », « if you do, draw that many », deux piles, rotation, mise hors phase, cascade, suspension, révélation répétée. */
+export function lireDefausseDivers(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // Artist's Talent : « You may discard a card. If you do, draw a card. » (la pioche n'a lieu que si une carte a été défaussée).
+  if ((m = /^if you do, (?:you )?draw (a|one|two|three) cards?$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+    (result.effects.at(-1) as { thenDraw?: number }).thenDraw = { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!;
+    return true;
+  }
+  // Hanabi Blast, Kindle the Carnage : « Discard a card at random. » (le lanceur défausse, au hasard, sans choix).
+  if ((m = /^(?:then )?discard (a|one|two|three|four) cards? at random$/i.exec(s))) {
+    result.effects.push({ type: "discardPlayers", who: "you", count: { a: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, random: true });
+    return true;
+  }
+  // Vengeful Possession, Pursue the Past : « You may discard a card. If you do, draw two cards. » (sorts : le choix de défausser porte sur l'effet).
+  // Fable of the Mirror-Breaker : « You may discard up to two cards. If you do, draw that many cards. » (autant de cartes que défaussées).
+  if ((m = /^you may discard up to (one|two|three|four) cards?$/i.exec(s))) {
+    result.effects.push({ type: "discardChoose", count: { one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, optional: true });
+    return true;
+  }
+  if (/^if you do, draw that many cards$/i.test(s) && result.effects.at(-1)?.type === "discardChoose") {
+    (result.effects.at(-1) as { thenDrawThatMany?: boolean }).thenDrawThatMany = true;
+    return true;
+  }
+  if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
+    result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
+    return true;
+  }
+  if ((m = /^until end of turn, whenever a player taps an? (Plains|Island|Swamp|Mountain|Forest) for mana, that player adds an additional \{([WUBRG])\}$/i.exec(s))) {
+    result.effects.push({ type: "manaBonus", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]!.toUpperCase() });
+    return true;
+  }
+  // Fact or Fiction : « Reveal the top five cards of your library. An opponent separates those cards into two piles. Put one pile into your hand and the other into your graveyard. »
+  // Steam Augury : « Reveal the top five cards of your library and separate them into two piles. An opponent chooses one of those piles. Put that pile into your hand and the other into your graveyard. »
+  {
+    const piles = new RegExp(`^reveal the top ${NUM} cards of your library( and separate them into two piles)?$`, "i").exec(s);
+    const next = sentences[sentences.indexOf(sentence) + 1] ?? "";
+    const last = sentences[sentences.indexOf(sentence) + 2] ?? "";
+    const byOpponent = !piles?.[2] && /^an opponent separates those cards into two piles\.?$/i.test(next) && /^put one pile into your hand and the other /i.test(last);
+    const byYou = !!piles?.[2] && /^an opponent chooses one of those piles\.?$/i.test(next) && /^put that pile into your hand and the other /i.test(last);
+    const rest = /the other into your graveyard\.?$/i.test(last) ? "graveyard" : /the other on the bottom of your library in any order\.?$/i.test(last) ? "bottom" : null;
+    const count = piles ? amount(piles[1]!) : null;
+    if (piles && (byOpponent || byYou) && rest && count !== null) {
+      result.effects.push({ type: "twoPiles", count, separator: byOpponent ? "opponent" : "you", rest });
+      followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(last.replace(/\.$/, ""))}$`, "i"));
+      return true;
+    }
+  }
+  // Aminatou, the Fateshifter −6 : « Choose left or right. Each player gains control of all nonland permanents other than ~ controlled by the next player in the chosen direction. »
+  if (/^choose left or right$/i.test(s)) {
+    const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "");
+    const rot = /^each player gains control of all (.+?)( other than ~)? controlled by the next player in the chosen direction$/i.exec(next);
+    const filter = rot ? parsePermanentFilter(rot[1]!) : null;
+    if (rot && filter) {
+      result.effects.push({ type: "rotateControl", filter, ...(rot[2] ? { exceptSelf: true } : {}) });
+      followUps.push(new RegExp(`^${escapeRe(next)}$`, "i"));
+      return true;
+    }
+  }
+  // The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
+  if (
+    (m = /^choose up to (one|two|three|four|five) ([A-Z][a-z]+)s$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
+    /^you may exile all other creatures\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^if you do, (?:~|this saga) deals (\d+) damage to you\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+  ) {
+    const dmg = parseInt(/(\d+) damage/.exec(sentences[sentences.indexOf(sentence) + 2]!)![1]!, 10);
+    result.effects.push({ type: "chooseKeepExileOthers", subtype: m[2]!, max: NUMBER_WORDS[m[1]!]!, damage: dmg });
+    followUps.push(/^you may exile all other creatures$/i, /^if you do, (?:~|this saga) deals \d+ damage to you$/i);
+    return true;
+  }
+  // Clockspinning : un marqueur choisi sur un permanent ou une carte suspendue, retiré ou doublé d'un autre.
+  if (/^choose a counter on target permanent or suspended card$/i.test(s) && /^remove that counter from that permanent or card or put another of those counters on it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "counterTweak", target: target({ label: "permanent ou carte suspendue", permanent: { types: [], notTypes: [] }, suspended: true }) });
+    followUps.push(/^remove that counter from that permanent or card or put another of those counters on it$/i);
+    return true;
+  }
+  // Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it ».
+  if ((m = /^~ deals (\w+) damage to target creature and each other creature that shares a creature type with it$/i.exec(s)) && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "damageSharedType", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }), amount: amount(m[1]!) });
+    return true;
+  }
+  {
+    const last = result.effects.at(-1);
+    // The Moment : « Untap target creature you control. It phases out until ~ leaves the battlefield. »
+    // The Pandorica : « Untap another target nonland permanent, then it phases out. It can't phase in for as long as ~ remains tapped.
+    // When ~ becomes untapped or leaves the battlefield, that permanent phases in. »
+    if ((m = /^(?:then )?it phases out( until ~ leaves the battlefield)?$/i.exec(s)) && last?.type === "untapTarget") {
+      const held = !m[1] && /^it can't phase in for as long as ~ remains tapped\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && /^when ~ becomes untapped or leaves the battlefield, that permanent phases in\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
+      if (m[1] || held) {
+        result.effects.push({ type: "phaseOut", target: last.target, until: m[1] ? "leaves" : "tapped" });
+        if (held) followUps.push(/^it can't phase in for as long as ~ remains tapped$/i, /^when ~ becomes untapped or leaves the battlefield, that permanent phases in$/i);
+        return true;
+      }
+    }
+    // Out of Time : « untap all creatures, then those creatures phase out until this enchantment leaves the battlefield. Put a time counter on
+    // this enchantment for each creature that phased out this way. »
+    if (/^(?:then )?those creatures phase out until ~ leaves the battlefield$/i.test(s) && last?.type === "untapAll") {
+      result.effects.push({ type: "phaseOutAll", filter: last.filter, until: "leaves" });
+      return true;
+    }
+    if ((m = /^put an? (\w+) counter on ~ for each creature that phased out this way$/i.exec(s)) && last?.type === "phaseOutAll") {
+      last.countersPerPhased = m[1]!.toLowerCase();
+      return true;
+    }
+  }
+  // The Moment : « Destroy each nonland permanent with mana value less than or equal to the number of time counters on ~. »
+  if ((m = /^destroy (?:each|all) (.+?) with mana value less than or equal to the number of (\w+) counters on ~$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+    if (filter) {
+      result.effects.push({ type: "destroyAll", filter, maxMvCounters: m[2]!.toLowerCase() });
+      return true;
+    }
+  }
+  // Steel Hellkite : « Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. »
+  if ((m = /^destroy (?:each|all) (.+?) with mana value x(?: whose controller was dealt (combat )?damage by ~ this turn)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+    if (filter) {
+      result.effects.push({ type: "destroyAll", filter, manaValueX: true, ...(/whose controller/i.test(s) ? { controllerDamagedBySelf: m[2] ? "combat" as const : "any" as const } : {}) });
+      return true;
+    }
+  }
+  // TARDIS : « the next spell you cast this turn has cascade and you may planeswalk » ; sans partie de Planechase, on ne change pas de
+  // plan (701.31a) : cette partie ne fait rien.
+  if (/^the next spell you cast this turn has cascade(?: and you may planeswalk)?$/i.test(s)) {
+    result.effects.push({ type: "nextSpellCascade" });
+    return true;
+  }
+  // Idris (Empreinte) : « Exile another artifact you control until ~ leaves the battlefield » : le permanent est choisi à la résolution.
+  if ((m = /^exile (an?|another) (.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter && filter.controller === "you") {
+      result.effects.push({ type: "exileChosenOwn", filter, ...(/another/i.test(m[1]!) ? { another: true } : {}), ...(m[3] ? { untilLeaves: true } : {}) });
+      return true;
+    }
+  }
+  // Adipose Offspring : « … instead create X of those tokens, where X is the sacrificed creature's toughness » (le jeton de la phrase d'avant).
+  if ((m = /^create (\w+) of those tokens(?:, where x is (.+))?$/i.exec(s))) {
+    const last = [...result.effects].reverse().find((e) => e.type === "token") as Extract<Effect, { type: "token" }> | undefined;
+    const count = m[2] ? (parseSpellEffects(`Create X 1/1 white Spirit creature tokens, where X is ${m[2]}.`, cardName).effects[0] as Extract<Effect, { type: "token" }> | undefined)?.count : amount(m[1]!);
+    if (last && count !== undefined && (typeof count !== "number" || !Number.isNaN(count)) && (m[2] ? /^x$/i.test(m[1]!) : true)) {
+      result.effects.push({ ...last, count, ifNotCastAlt: undefined } as Effect);
+      delete (result.effects.at(-1) as { ifNotCastAlt?: string }).ifNotCastAlt;
+      return true;
+    }
+  }
+  // Everything Comes to Dust : « Exile all creatures except those that share a creature type with a creature that convoked ~, all artifacts, and all enchantments. »
+  if ((m = /^exile all creatures except those that share a creature type with a creature that convoked ~((?:, all [a-z]+)*,? and all [a-z]+)?$/i.exec(s))) {
+    const also = m[1] ? [...m[1].matchAll(/all ([a-z]+)/gi)].map((x) => parsePermanentFilter(x[1]!.replace(/s$/i, ""))) : [];
+    if (also.every((f) => !!f)) {
+      result.effects.push({ type: "exileAll", filter: { types: ["creature"], notTypes: [] }, exceptConvokedTypes: true, ...(also.length > 0 ? { also: also as PermanentFilter[] } : {}) });
+      return true;
+    }
+  }
+  // Everybody Lives! : protections de tous les joueurs jusqu'à la fin du tour.
+  if (/^(?:players|each player) /i.test(s)) {
+    const parts = s.split(/,? and (?=players |each player )/i);
+    const shield: Extract<Effect, { type: "playersTurnShield" }> = { type: "playersTurnShield" };
+    const ok = parts.every((part) => {
+      const body = part.replace(/^(?:players|each player) /i, "");
+      if (/^gains? hexproof until end of turn$/i.test(body)) return (shield.hexproof = true);
+      if (/^can't lose life this turn$/i.test(body)) return (shield.cantLoseLife = true);
+      const game = /^can't (lose the game|win the game|lose the game or win the game|win the game or lose the game) this turn$/i.exec(body);
+      if (!game) return false;
+      if (/lose/i.test(game[1]!)) shield.cantLoseGame = true;
+      if (/win/i.test(game[1]!)) shield.cantWinGame = true;
+      return true;
+    });
+    if (ok) {
+      result.effects.push(shield);
+      return true;
+    }
+  }
+  // The Face of Boe : « You may cast a spell with suspend from your hand. If you do, pay its suspend cost rather than its mana cost. »
+  if (/^you may cast a spell with suspend from your hand$/i.test(s) && /^if you do, pay its suspend cost rather than its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "castFromHandFree", suspendCost: true });
+    followUps.push(/^if you do, pay its suspend cost rather than its mana cost$/i);
+    return true;
+  }
+  // Amy Pond : « choose a suspended card you own and remove that many time counters from it ».
+  if ((m = /^choose a suspended card you own and remove (that many|\w+) time counters? from it$/i.exec(s))) {
+    const a: Amount = /that many/i.test(m[1]!) ? "event" : amount(m[1]!);
+    if (a === "event" || typeof a === "number") {
+      result.effects.push({ type: "removeTimeSuspended", amount: a });
+      return true;
+    }
+  }
+  // Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. »
+  if ((m = /^exile all but the bottom card of (target player|target opponent)'s library$/i.exec(s))) {
+    result.effects.push({ type: "exileAllButBottom", target: target(playerTarget(m[1]!)) });
+    return true;
+  }
+  // Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. »
+  if (/^reveal the top card of your library$/i.test(s)) {
+    const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+    const after = sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "";
+    const zoneOf = (z: string): "battlefield" | "hand" | "graveyard" | "libraryTop" => (/battlefield/i.test(z) ? "battlefield" : /hand/i.test(z) ? "hand" : /graveyard/i.test(z) ? "graveyard" : "libraryTop");
+    const mm = /^if it's an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card, put it (onto the battlefield|into your hand|into your graveyard)\.?$/i.exec(next);
+    const mo = /^otherwise, put it (onto the battlefield|into your hand|into your graveyard|back on top of your library)\.?$/i.exec(after);
+    if (mm && mo) {
+      result.effects.push({ type: "revealTopSort", types: [mm[1]!.toLowerCase()], match: zoneOf(mm[2]!) as "battlefield" | "hand" | "graveyard", otherwise: zoneOf(mo[1]!) });
+      followUps.push(/^if it's an? [a-z]+ card, put it (onto the battlefield|into your hand|into your graveyard)$/i, /^otherwise, put it (onto the battlefield|into your hand|into your graveyard|back on top of your library)$/i);
+      return true;
+    }
+  }
+  // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
+  if (
+    /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
+    /^you lose life equal to its mana value\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^you may repeat this process any number of times\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")
+  ) {
+    result.effects.push({ type: "revealTopLoseLifeRepeat" });
+    followUps.push(/^you lose life equal to its mana value$/i, /^you may repeat this process any number of times$/i);
+    return true;
+  }
+  // Torment of Hailfire : « Repeat the following process X times. »
+  if (/^repeat the following process X times$/i.test(s) && /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    c.repeatProcessX = true;
+    return true;
+  }
+  if ((m = /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card$/i.exec(s))) {
+    result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[1]!, 10), repeatX: c.repeatProcessX });
+    c.repeatProcessX = false;
+    return true;
+  }
+  return false;
+}

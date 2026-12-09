@@ -1,0 +1,323 @@
+/**
+ * Conditions en tête de phrase
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}.
+ * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
+ */
+import { amount, COLORS, NUM, parsePermanentFilter } from "../effects-filters.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { quantityOf, thisWayOf } from "../effects-variable.js";
+import { keywordList, NUMBER_WORDS } from "../text.js";
+import type { Lecture } from "./contexte.js";
+import { giftEffect } from "./outils.js";
+
+/** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
+export function lireConditions(c: Lecture): boolean {
+  const { options, result, target, sentences, followUps } = c;
+  let { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
+  if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
+    const last = [...result.effects].reverse().find((e) => e.type === "search");
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()];
+    if (last && last.type === "search" && last.to === "battlefield" && n !== undefined) {
+      last.untapIfLands = n;
+      return true;
+    }
+  }
+  // W'Kabi : « if you control an artifact with mana value 4 or greater, create … ».
+  // Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay ~'s mana cost. »
+  if ((m = /^if you control an? (.+?), you may pay (\d+) life rather than pay ~'s mana cost$/i.exec(s))) {
+    const filter = parsePermanentFilter(`${m[1]!} you control`);
+    if (filter) {
+      result.alternativeCost = "{0}";
+      result.alternativeLife = parseInt(m[2]!, 10);
+      result.alternativeIfControls = { ...filter, controller: "you" };
+      return true;
+    }
+  }
+  // Invigorate : « If you control a Forest, rather than pay ~'s mana cost, you may have an opponent gain 3 life. »
+  if ((m = /^if you control an? (.+?), rather than pay ~'s mana cost, you may have an opponent gain (\d+) life$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+    result.alternativeCost = "{0}";
+    result.alternativeOpponentLife = parseInt(m[2]!, 10);
+    result.alternativeIfControls = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+    return true;
+  }
+  // Force of Will : « You may pay 1 life and exile a blue card from your hand rather than pay ~'s mana cost. » (les deux à la fois, 118.9).
+  if ((m = /^you may pay (\d+) life and exile an? (white|blue|black|red|green) card from your hand rather than pay ~'s mana cost$/i.exec(s))) {
+    result.alternativeCost = "{0}";
+    result.alternativeLife = parseInt(m[1]!, 10);
+    result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
+    return true;
+  }
+  // Force of Vigor : « If it's not your turn, you may exile a green card from your hand rather than pay ~'s mana cost. »
+  if ((m = /^(if it's not your turn, )?you may exile an? (white|blue|black|red|green) card from your hand rather than pay ~'s mana cost$/i.exec(s))) {
+    result.alternativeCost = "{0}";
+    result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
+    if (m[1]) result.alternativeNotYourTurn = true;
+    return true;
+  }
+  // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
+  if ((m = /^if (?:a|an|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
+    const way = thisWayOf(`${m[1]!} ${m[2]!}${m[3] ?? ""} this way`);
+    if (way) {
+      c.pendingThisWay = { from: result.effects.length, way };
+      s = c.s = m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1);
+    }
+  }
+  // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
+  if ((m = /^if you control (an?|another) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[2]!)) {
+    const base = parsePermanentFilter(m[2]!);
+    const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
+    if (filter) {
+      const cond = { filter, atLeast: 1, ...(/^another$/i.test(m[1]!) ? { another: true } : {}) };
+      c.pendingIf = { from: result.effects.length, cond };
+      s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+      // Entish Restoration : « If you control a creature with power 4 or greater, instead … » : la phrase précédente n'a lieu que sans ce permanent (608.2e).
+      const instead = /^instead,? (.+)$/i.exec(s);
+      if (instead) {
+        s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+        // « …, then shuffle » est lu comme une phrase à part : la phrase remplacée commence alors une phrase plus tôt.
+        const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
+        for (const e of result.effects.slice(from, c.sentenceStart)) if (!e.ifControls) e.ifControls = { ...cond, not: true };
+      }
+    }
+  }
+  // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
+  // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
+  s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");
+  // Search for Azcanta : « Then if you have seven or more cards in your graveyard, … ».
+  s = c.s = s.replace(/^(?:then )?if you have (\w+) or more cards in your graveyard, /i, "If there are $1 or more cards in your graveyard, ");
+  if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
+    const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
+    const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };
+    c.pendingGraveyard = { from: result.effects.length, cond };
+    s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+    const instead = /^instead,? (.+)$/i.exec(s);
+    if (instead) {
+      s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+      const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
+      for (const e of result.effects.slice(from, c.sentenceStart)) if (!e.ifGraveyard) e.ifGraveyard = { ...cond, not: true };
+    }
+  }
+  // « If you control eight or more lands, draw a card. »
+  if ((m = /^if you control (\w+) or more (.+?), (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(`${m[2]!} you control`);
+    const n = amount(m[1]!);
+    if (filter && typeof n === "number" && Number.isInteger(n)) {
+      const cond = { filter, atLeast: n };
+      c.pendingIf = { from: result.effects.length, cond };
+      s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+      // Zimone, Quandrix Prodigy : « Draw a card. If you control eight or more lands, draw two cards instead. » : la phrase d'avant n'a lieu que sinon (608.2e).
+      if (/ instead$/i.test(s) && c.previousStart < c.sentenceStart) {
+        s = c.s = s.replace(/ instead$/i, "");
+        for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) if (!e.ifControls) e.ifControls = { ...cond, not: true };
+      }
+    }
+  }
+  // 615.12 : « The damage can't be prevented. » (Combust, Pinpoint Avalanche) porte sur les blessures de la phrase d'avant ;
+  // « Damage can't be prevented this turn. » (Flaring Pain, Unstable Footing) vaut pour toutes les blessures du tour.
+  if (/^(?:the|that) damage can't be prevented$/i.test(s) && result.effects.at(-1)?.type === "damage") {
+    (result.effects.at(-1) as Extract<Effect, { type: "damage" }>).unpreventable = true;
+    return true;
+  }
+  if (/^damage can't be prevented this turn$/i.test(s)) {
+    result.effects.push({ type: "damageUnpreventableTurn" });
+    return true;
+  }
+  if (/^if you control a commander, you may cast ~ without paying its mana cost$/i.test(s)) {
+    result.alternativeCost = "{0}";
+    result.alternativeIf = "commander";
+    return true;
+  }
+  // Déferlement, spectacle : « If ~'s surge cost was paid, … » ; « … instead … » : la phrase précédente n'a lieu que sans ce coût.
+  if ((m = /^if (?:~'s|this spell's|this creature's|its) (surge|spectacle|blitz|dash|prowl|emerge) cost was paid, (.+)$/i.exec(s))) {
+    const kind = m[1]!.toLowerCase() as "surge";
+    c.pendingCastAlt = { from: result.effects.length, kind };
+    s = c.s = m[2]!;
+    const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
+    if (instead) {
+      s = c.s = instead[1]!;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifNotCastAlt = kind;
+    }
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  // Cadeau (702.174a, d-i) : « Gift a card », « Gift a tapped Fish »… : le joueur choisi en lançant le sort reçoit le cadeau, avant les autres effets (702.174j).
+  if ((m = /^gift (a card|a tapped fish|a food|a treasure|an extra turn|an octopus)$/i.exec(s))) {
+    result.gift = true;
+    result.effects.push({ ...giftEffect(m[1]!.toLowerCase()), ifGift: true });
+    return true;
+  }
+  // Énergie (107.14) : « you may pay {E}{E} », « you may pay eight {E} », « you may pay an amount of {E} equal to that permanent's mana value », « you may pay one or more {E} ».
+  if ((m = new RegExp(`^(?:then )?you may pay (?:((?:\\{E\\})+)|${NUM} \\{E\\}|an amount of \\{E\\} equal to (.+)|(one or more) \\{E\\})$`, "i").exec(s))) {
+    const n = m[1] ? m[1].length / 3 : m[2] ? amount(m[2]) : m[3] ? quantityOf(m[3], result.targets.length - 1) : "any";
+    if (n !== null && n !== "X") {
+      result.effects.push({ type: "payEnergy", amount: m[4] ? "any" : n });
+      return true;
+    }
+  }
+  // Jolted Awake : « Choose up to one target artifact or creature card in your graveyard. »
+  if ((m = /^choose (up to one )target (.+? cards?) in your graveyard$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} from your graveyard`);
+    if (filter) {
+      target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) });
+      return true;
+    }
+  }
+  // Desdemona : « target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end
+  // of turn. The escape cost is equal to its mana cost plus exile two other cards from your graveyard. »
+  if ((m = /^target (.+? card) in your graveyard(?: that's an? ([a-z]+) or that has mana value (\d+) or less)? gains escape until end of turn$/i.exec(s))) {
+    const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+    const cost = new RegExp(`^the escape cost is equal to its mana cost plus exile (\\w+) other cards from your graveyard\\.?$`, "i").exec(next);
+    const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);
+    const n = cost ? (NUMBER_WORDS[cost[1]!.toLowerCase()] ?? null) : null;
+    if (filter && n !== null) {
+      if (m[2]) filter.typeOrMaxMv = { type: m[2]!.toLowerCase(), maxManaValue: parseInt(m[3]!, 10) };
+      result.effects.push({ type: "grantEscape", target: target({ label: graveyardLabel(filter), graveyard: filter }), exile: n });
+      followUps.push(/^the escape cost is equal to its mana cost plus exile \w+ other cards from your graveyard$/i);
+      return true;
+    }
+  }
+  // Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn ».
+  if ((m = /^target (.+? card) in your graveyard gains jump-start until end of turn$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);
+    if (filter) {
+      result.effects.push({ type: "grantJumpStart", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      return true;
+    }
+  }
+  // Augusta, Dean of Order : « then tap any number of (untapped) creatures you control » (même choix que Myr Battlesphere, sans suite « If you do »).
+  if ((m = /^(?:then )?tap any number of (?:untapped )?(.+?) you control$/i.exec(s))) {
+    const filter = parsePermanentFilter(`untapped ${m[1]!} you control`);
+    if (filter) {
+      result.effects.push({ type: "tapUntappedX", filter });
+      return true;
+    }
+  }
+  // Myr Battlesphere : « you may tap X untapped Myr you control ».
+  if ((m = /^you may tap X untapped (.+?) you control$/i.exec(s))) {
+    const filter = parsePermanentFilter(`untapped ${m[1]!} you control`);
+    if (filter) {
+      result.effects.push({ type: "tapUntappedX", filter });
+      return true;
+    }
+  }
+  // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
+  // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
+  // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+    c.pendingPaid = result.effects.length;
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Après « you may pay … {E} » : « gain control of it » (Confiscation Coup), « return it from your graveyard to the battlefield » (Jolted Awake) : la dernière cible.
+  if (c.pendingPaid !== null && /^gain control of (?:it|that permanent)$/i.test(s) && result.targets.at(-1)?.permanent) {
+    result.effects.push({ type: "takeControl", target: result.targets.length - 1 });
+    return true;
+  }
+  if (c.pendingPaid !== null && /^return it from your graveyard to the battlefield$/i.test(s) && result.targets.at(-1)?.graveyard) {
+    result.effects.push({ type: "fromGraveyard", target: result.targets.length - 1, to: "battlefield" });
+    return true;
+  }
+  // Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way gains indestructible until end of turn ».
+  if ((m = /^each creature you control with power equal to (.+?) gains ([a-z ]+) until end of turn$/i.exec(s))) {
+    const q = quantityOf(m[1]!, result.targets.length - 1);
+    const keywords = keywordList(m[2]!);
+    if (q !== null && keywords.length > 0) {
+      result.effects.push({ type: "grantAll", filter: { types: ["creature"], notTypes: [], controller: "you" }, keywords, powerEquals: q });
+      return true;
+    }
+  }
+  // « If the gift was promised, … » (702.174k) ; « … instead » : la phrase précédente n'a lieu que sans cadeau. « If the gift wasn't promised, … ».
+  if ((m = /^if the gift (was|wasn't|was not) promised, (.+)$/i.exec(s))) {
+    const not = m[1]!.toLowerCase() !== "was";
+    c.pendingGift = { from: result.effects.length, not };
+    s = c.s = m[2]!;
+    const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
+    if (instead && !not) {
+      s = c.s = instead[1]!;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifNotGift = true;
+    }
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  // Vines of Vastwood : « If ~ was kicked, that creature gets +4/+4 until end of turn. »
+  // Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » (Illuminate) ; « … kicked twice, … ».
+  if ((m = /^if (?:~|this spell|it) was kicked(?: with its ((?:\{[^}]+\})+) kicker| (twice))?, (.+)$/i.exec(s))) {
+    c.pendingKicked = result.effects.length;
+    c.pendingKickedWith = { ...(m[1] ? { with: m[1].toUpperCase() } : {}), ...(m[2] ? { times: 2 } : {}) };
+    s = c.s = m[3]!;
+    // « … instead » (702.33, 608.2e) : la phrase précédente n'a lieu que sans kicker (Primal Growth).
+    const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
+    if (instead) {
+      s = c.s = instead[1]!;
+      // « …, then shuffle. » forme sa propre phrase : remonter à la phrase d'avant (Grow from the Ashes).
+      const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
+      for (const e of result.effects.slice(from, c.sentenceStart)) e.ifNotKicked = true;
+    }
+    s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  // Grow from the Ashes : « search your library for two basic land cards, put them onto the battlefield » : 701.23b, rien n'oblige à trouver
+  // une carte dans une zone cachée : « two » se lit comme « up to two ».
+  if ((m = /^search your library for (two|three) (basic land cards, put them onto the battlefield(?: tapped)?)$/i.exec(s))) s = c.s = `Search your library for up to ${m[1]!.toLowerCase()} ${m[2]!}`;
+  // Monarque (724), initiative (725), donjon terminé (309.7) : « If you're the monarch, … », « Then if you have the initiative, … instead ».
+  if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
+    const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
+    const not = !!m[1];
+    let body = m[2]!;
+    const instead = /^instead,? (.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
+    if (instead) {
+      body = instead[1]!;
+      if (!not) for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifDesignation = { which, not: true };
+    }
+    c.pendingDesignation = { from: result.effects.length, cond: { which, ...(not ? { not: true } : {}) } };
+    s = c.s = body.charAt(0).toUpperCase() + body.slice(1);
+  }
+  // Suffixe : « Draw another card if you've completed a dungeon », « … if you're the monarch ».
+  if ((m = /^(.+?),? if you(?:'ve| have) completed a dungeon$/i.exec(s)) || (m = /^(.+?),? if you(?:'re| are) the monarch$/i.exec(s))) {
+    c.pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
+  if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
+    c.pendingFromHand = result.effects.length;
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Addendum : « If you cast this spell during your main phase, … » (Unbreakable Formation).
+  if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
+    c.pendingMainPhase = result.effects.length;
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // « … put a +1/+1 counter on each of those creatures and they gain vigilance until end of turn » : les créatures de l'effet précédent.
+  const previous = result.effects.at(-1);
+  if (
+    previous?.type === "grantAll" &&
+    (m = /^put a \+1\/\+1 counter on each of those (?:creatures|permanents)(?: and they gain (.+?) until end of turn)?$/i.exec(s)) &&
+    keywordList(m[1] ?? "").every((k) => KEYWORD_HELP[k])
+  ) {
+    result.effects.push({ type: "counterAll", filter: previous.filter, kind: "+1/+1", count: 1 });
+    if (m[1]) result.effects.push({ type: "grantAll", filter: previous.filter, keywords: keywordList(m[1]) });
+    return true;
+  }
+  if ((m = /^you may pay ((?:\{[^}]+\})+) rather than pay ~'s mana cost$/i.exec(s))) {
+    result.alternativeCost = m[1]!;
+    return true;
+  }
+  // « If the {1}{B} cost was paid, an opponent draws a card. » : seulement quand le coût alternatif est payé.
+  if ((m = /^if the ((?:\{[^}]+\})+) cost was paid, (.+)$/i.exec(s))) {
+    if (!options.alternative) return true;
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  if ((m = /^if that creature is an? ([A-Z][a-z]+), it deals damage equal to its power to each opponent$/i.exec(s)) && result.effects.at(-1)?.type === "revealUntil") {
+    result.effects.push({ type: "revealedDamagesOpponents", subtype: m[1]! });
+    return true;
+  }
+  // Springbloom Druid : « You may sacrifice a land. If you do, search … » (le « may » est porté par la capacité).
+  // Ingenious Prodigy : « you may remove a +1/+1 counter from it. If you do, draw a card. » (la condition « if ~ has one or more +1/+1 counters »
+  // du déclencheur, revérifiée à la résolution, garantit le retrait).
+  const prevEffect = result.effects.at(-1);
+  if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrifice" || (prevEffect?.type === "counterSelf" && prevEffect.count < 0))) {
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  return false;
+}

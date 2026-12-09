@@ -1,0 +1,282 @@
+/**
+ * Déclencheurs retardés et lancer depuis une autre zone
+ *
+ * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « when/whenever … this turn », « at the beginning of your next … », lancer depuis le cimetière ou l'exil, capacités déclenchées accordées.
+ * Effets produits : `delayedTrigger`, `reanimateAttach`, `sacrificeReanimated`, `delayedManaNextMain`, `delayedNextUpkeep`, `delayedCastExiled`, `exileGraveyardCard`, `castFromGraveyardTurn`, `castGraveyardFree`, `castThatExiledFree`, `castEventCardFree`, `grantTriggerSelf`, `castTriggerThisTurn`, `grantTrigger`, `pumpTarget`, `exiledToBottom`, `donateSelfGoaded`, `grantTriggerAll`, `guessHandCard`, `draw`.
+ */
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
+import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
+import { parseSpellEffects } from "../effects.js";
+import { keywordList, selfToTilde } from "../text.js";
+import { parsePermanentAbilities } from "../triggers.js";
+import type { Lecture } from "./contexte.js";
+
+/** Déclencheurs retardés et lancer depuis une autre zone : « when/whenever … this turn », « at the beginning of your next … », lancer depuis le cimetière ou l'exil, capacités déclenchées accordées. */
+export function lireRetardesLancer(c: Lecture): boolean {
+  const { cardName, result, target, sentences, followUps } = c;
+  const { s } = c;
+  const { sentence } = c;
+  let m: RegExpExecArray | null;
+  // The Sea Devils : « Until end of turn, whenever a Salamander deals combat damage to a player, it deals that much damage to target creature that player controls. »
+  // (capacité déclenchée retardée valable ce tour, 603.7c ; ses cibles sont choisies quand elle se déclenche).
+  if ((m = /^until end of turn, (whenever .+?), (.+)$/i.exec(s)) && !/\b(?:~|he|she|you activate|a player taps)\b/i.test(m[1]!)) {
+    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: false });
+      return true;
+    }
+  }
+  // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
+  if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
+    const that = /^that creature$/i.test(m[2]!);
+    const targetIndex = result.targets.length - 1;
+    const spec = result.targets[targetIndex];
+    const text = `Whenever ${that ? "a creature" : m[2]!.replace(/^A/, "a")} dies, ${m[3]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if ((!that || spec?.permanent) && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.condition.on === "dies") {
+      result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when", ...(that ? { target: targetIndex } : {}) });
+      return true;
+    }
+  }
+  // Great Train Heist : « Choose target opponent. Whenever a creature you control deals combat damage to that player this turn, create a tapped Treasure token. »
+  if (/^choose target opponent$/i.test(s)) {
+    const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim();
+    const dm = /^(Whenever) (a creature you control) deals combat damage to that player this turn, (.+?)\.?$/i.exec(next);
+    if (dm) {
+      const text = `Whenever ${dm[2]!} deals combat damage to a player, ${dm[3]!}.`;
+      const ability = parsePermanentAbilities(text, cardName);
+      if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+        const t = target(playerTarget("target opponent"));
+        result.effects.push({ type: "delayedTrigger", text, once: false, targetPlayer: t });
+        followUps.push(/^whenever a creature you control deals combat damage to that player this turn, .+$/i);
+        return true;
+      }
+    }
+  }
+  // 603.7c, forme générale : « Whenever a creature you control deals combat damage to a player this turn, time travel » (The Girl in the Fireplace).
+  if ((m = /^(When|Whenever) ((?:an?|one or more) [^,]+?) this turn, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its)\b/i.test(m[2]!)) {
+    const text = `${m[1]!} ${m[2]!}, ${m[3]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: m[1]!.toLowerCase() === "when" });
+      return true;
+    }
+  }
+  // Animate Dead : « it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with ~."
+  // Return enchanted creature card to the battlefield under your control and attach ~ to it. »
+  // Necromancy : « it becomes an Aura with "enchant creature put onto the battlefield with ~." Put target creature card from a graveyard
+  // onto the battlefield under your control and attach ~ to it. »
+  {
+    // (la phrase citée garde son point : les deux phrases arrivent ensemble, ou séparées selon le découpage)
+    const joined = /^it (loses "enchant creature card in a graveyard" and gains|becomes an Aura with) "enchant creature put onto the battlefield with ~\.?"\.?(?: (.+))?$/i.exec(s);
+    const restText = joined ? (joined[2] ?? sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/^"\s*/, "").replace(/\.$/, "") : "";
+    const becomeAura = !!joined && /^becomes/i.test(joined[1]!);
+    let mm: RegExpExecArray | null;
+    if (joined && !becomeAura && /^return enchanted creature card to the battlefield under your control and attach ~ to it$/i.test(restText)) {
+      result.effects.push({ type: "reanimateAttach" });
+      if (!joined[2]) followUps.push(/^"?\s*return enchanted creature card to the battlefield under your control and attach ~ to it$/i);
+      return true;
+    }
+    const gy = joined && becomeAura && (mm = /^put (target .+? card from a graveyard) onto the battlefield under your control and attach ~ to it$/i.exec(restText)) ? parseGraveyardTarget(mm[1]!) : null;
+    if (gy) {
+      const t = target({ label: graveyardLabel(gy), graveyard: gy });
+      result.effects.push({ type: "reanimateAttach", target: t, becomeAura: true });
+      if (!joined![2]) followUps.push(/^"?\s*put target .+? card from a graveyard onto the battlefield under your control and attach ~ to it$/i);
+      return true;
+    }
+  }
+  if (/^the controller of the creature put onto the battlefield with ~ sacrifices it$/i.test(s)) {
+    result.effects.push({ type: "sacrificeReanimated" });
+    return true;
+  }
+  // Mana Drain : « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value. » (capacité retardée, 603.7 ;
+  // la valeur de mana du sort ciblé est lue au début de la résolution, X compris, 202.3e).
+  if ((m = /^at the beginning of your next main phase, add an amount of \{([WUBRGC])\} equal to that spell's mana value$/i.exec(s)) && result.targets.at(-1)?.spell) {
+    result.effects.push({ type: "delayedManaNextMain", mana: m[1]!.toUpperCase(), amount: { q: { manaValueOf: result.targets.length - 1 } } });
+    return true;
+  }
+  // Archangel Avacyn : « transform ~ at the beginning of the next upkeep » (capacité retardée, 603.7 : au prochain entretien, quel qu'en soit le joueur actif).
+  if (/^transform ~ at the beginning of the next upkeep$/i.test(s)) {
+    result.effects.push({ type: "delayedNextUpkeep", who: "you", body: "transform ~" });
+    return true;
+  }
+  // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
+  if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
+    const you = /^you$/i.test(m[1]!);
+    // « may draw up to N » : « up to » laisse déjà le choix de 0 carte.
+    const body = `${you ? "you" : "that player"} ${m[2]!.replace(/^may draw up to /i, you ? "draw up to " : "draws up to ")}`;
+    const ability = parsePermanentAbilities(`At the beginning of your upkeep, ${body}.`, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "delayedNextUpkeep", who: you ? "you" : { controllerOf: result.targets.length - 1 }, body });
+      return true;
+    }
+  }
+  if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
+    result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
+    return true;
+  }
+  // Jace, Telepath Unbound : « You may cast target instant or sorcery card from your graveyard this turn. »
+  if ((m = /^you may cast (target .+? card) from your graveyard this turn$/i.exec(s)) && parseGraveyardTarget(`${m[1]!} from your graveyard`)) {
+    const filter = parseGraveyardTarget(`${m[1]!} from your graveyard`)!;
+    result.effects.push({ type: "castFromGraveyardTurn", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+    return true;
+  }
+  // Diluvian Primordial : « for each opponent, you may cast up to one target instant or sorcery card from that player's graveyard without paying its mana cost ».
+  if ((m = /^for each opponent, you may cast up to one target (.+? card) from that player's graveyard without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`)) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`)!;
+    result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), each: true });
+    return true;
+  }
+  // Torrential Gearhulk : « You may cast target instant card from your graveyard without paying its mana cost. » (lancé pendant la résolution).
+  if ((m = /^(?:you may )?cast (target .+) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    if (!filter.types.includes("land") || filter.types.length > 1) {
+      result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      return true;
+    }
+  }
+  if (/^if (?:that spell|a spell cast this way) would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree" || last?.type === "castGraveyardFree" || last?.type === "castFromGraveyardTurn") {
+      last.exileInstead = true;
+      return true;
+    }
+  }
+  // Chandra, Torch of Defiance : « Exile the top card of your library. You may cast that card. If you don't, Chandra deals 2 damage to each opponent. »
+  // Lancée pendant la résolution (608.2g, en payant ses coûts) ; la phrase suivante s'applique si le joueur y renonce.
+  if (/^you may cast that card$/i.test(s) && result.effects.at(-1)?.type === "exileTop" && /^if you don't, (.+)$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "")) {
+    const rest = /^if you don't, (.+)$/i.exec(sentences[sentences.indexOf(sentence) + 1]!.trim().replace(/\.$/, ""))![1]!;
+    const alt = parseSpellEffects(`${rest.charAt(0).toUpperCase()}${rest.slice(1)}.`, "~");
+    if (alt.unknown.length === 0 && alt.targets.length === 0 && alt.effects.length > 0) {
+      result.effects.push({ type: "castThatExiledFree", paying: true, ifNotCast: alt.effects });
+      followUps.push(/^if you don't, .+$/i);
+      return true;
+    }
+  }
+  if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile") {
+    result.effects.push({ type: "castThatExiledFree" });
+    return true;
+  }
+  // Amped Raptor : « You may cast that card by paying an amount of {E} equal to its mana value rather than paying its mana cost. » (coût alternatif, 118.9).
+  if (/^(?:you may )?cast that card by paying an amount of \{E\} equal to its mana value rather than paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile") {
+    result.effects.push({ type: "castThatExiledFree", energyForMv: true });
+    return true;
+  }
+  if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
+    result.effects.push({ type: "castEventCardFree" });
+    return true;
+  }
+  // Human Torch : « until end of turn, whenever he deals combat damage to an opponent, he deals that much damage to each other opponent ».
+  if (/^until end of turn, whenever (?:he|she|it|~) deals combat damage to an opponent, (?:he|she|it|~) deals that much damage to each other opponent$/i.test(s)) {
+    result.effects.push({ type: "grantTriggerSelf", text: "Whenever ~ deals combat damage to an opponent, ~ deals that much damage to each other opponent." });
+    return true;
+  }
+  // Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card. »
+  if ((m = /^whenever you cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn, (.+)$/i.exec(s))) {
+    const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
+    if (body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {
+      result.effects.push({ type: "castTriggerThisTurn", types: [m[1]!.toLowerCase()], text: `Whenever you cast ${/^[aeiou]/i.test(m[1]!) ? "an" : "a"} ${m[1]!.toLowerCase()} spell, ${m[2]!}.` });
+      return true;
+    }
+  }
+  // Okoye : « Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn. »
+  if ((m = /^whenever that creature attacks the monarch this turn, (?:it|that creature) (.+)$/i.exec(s)) && result.targets.length > 0) {
+    result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `Whenever ~ attacks the monarch, ~ ${m[1]!}.` });
+    return true;
+  }
+  // Strength of Will, Supernatural Stamina : « Until end of turn, target creature [you control] gets +2/+0 and gains deathtouch and "When ~ dies, return it to the battlefield…" »
+  // (bonus numérique et mots-clés facultatifs, puis une capacité déclenchée donnée entre guillemets, ou seulement des mots-clés).
+  if ((m = /^until end of turn, target creature( you control)? (.+?)(?: and)?(?: "((?:When|Whenever) [^"]+?)\.?")?\.?$/i.exec(sentence.trim())) && (m[3] || /^gets /i.test(m[2]!))) {
+    const mod = /^(?:gets ([+-]\d+)\/([+-]\d+))?(?:,? and |, )?(?:gains (.+))?$/i.exec(m[2]!.replace(/(?: and)? gains$/i, "").trim());
+    const kws = mod?.[3] ? keywordList(mod[3]) : [];
+    const plainKeywords = kws.every((k) => /^[a-z]+(?: strike)?$/.test(k) && !/^(?:all|the|its|your)$/.test(k));
+    if (mod && (mod[1] || kws.length > 0 || m[3]) && plainKeywords) {
+      const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [], ...(m[1] ? { controller: "you" as const } : {}) } });
+      result.effects.push({ type: "pumpTarget", target: t, power: mod[1] ? parseInt(mod[1], 10) : 0, toughness: mod[2] ? parseInt(mod[2], 10) : 0, keywords: kws });
+      if (m[3]) result.effects.push({ type: "grantTrigger", target: t, text: `${m[3]}.` });
+      return true;
+    }
+  }
+  // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
+  if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
+    const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
+    result.effects.push({ type: "exiledToBottom", target: target({ label: "carte face visible en exil de ce joueur", exiledOfEvent: true }), ...(gain ? { gainLife: parseInt(gain[1]!, 10) } : {}) });
+    if (gain) followUps.push(/^if you do, you gain \d+ life$/i);
+    return true;
+  }
+  // Vislor Turlough : « You may have an opponent gain control of it. If you do, it's goaded for as long as they control it. » (701.15 :
+  // provoquée par son ancien contrôleur tant que l'adversaire choisi la contrôle).
+  if (/^(?:you may )?have an opponent gain control of (?:it|~)$/i.test(s) && /^if you do, (?:it's|~ is) goaded for as long as they control (?:it|~)\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "donateSelfGoaded" });
+    followUps.push(/^if you do, (?:it's|~ is) goaded for as long as they control /i);
+    return true;
+  }
+  // Lavaclaw Reaches : « Until end of turn, ~ becomes a 2/2 black and red Elemental creature with "{X}: This creature gets +X/+0 until end of turn."
+  // It's still a land. » : l'animation, puis la capacité entre guillemets donnée jusqu'à la fin du tour (couche 6).
+  if ((m = /^(until end of turn, ~ becomes an? .+? creature) with "([^"]+?)\.?"\s*(it's still a land\.?)?$/i.exec(sentence.trim()))) {
+    const base = parseSpellEffects(`${m[1]!}.${m[3] ? " It's still a land." : ""}`, cardName);
+    const text = `${m[2]!.replace(/(^|: )~/g, "$1This creature").replace(/~/g, "this creature")}.`;
+    const granted = parsePermanentAbilities(text, cardName);
+    const one = granted.unknown.length === 0 && granted.statics.length === 0 && granted.triggers.length + granted.activated.length === 1 && [...granted.triggers, ...granted.activated].every((a) => a.effects.unknown.length === 0);
+    if (one && base.unknown.length === 0 && base.targets.length === 0 && base.effects.length === 1 && base.effects[0]!.type === "animate") {
+      result.effects.push(base.effects[0]!, { type: "grantTriggerSelf", text });
+      return true;
+    }
+  }
+  // Summon: Primal Odin : « This creature gains "Whenever this creature deals combat damage to a player, that player loses the game." » (sans durée).
+  if ((m = /^~ gains "((?:When(?:ever)?|At) .+?)\.?"\.?$/i.exec(sentence.trim()))) {
+    const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
+    if (granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "grantTriggerSelf", text: `${m[1]!}.`, forever: true });
+      return true;
+    }
+  }
+  if ((m = /^until end of turn, (.+? you control) gain "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(.+? you control) gain "(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const text = selfToTilde(`${m[2]!}.`, cardName);
+    const granted = parsePermanentAbilities(text, cardName);
+    if (filter && granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "grantTriggerAll", filter, text });
+      return true;
+    }
+  }
+  // Time Lord Regeneration : « Until end of turn, target Time Lord you control gains "When ~ dies, …" » (filtre quelconque, durée avant ou après).
+  if ((m = /^until end of turn, (that creature|target [^"]+?) gains "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(target [^"]+?) gains "(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+    const tf = /^target (.+)$/i.exec(m[1]!);
+    const filter = tf ? (/^creature$/i.test(tf[1]!) ? { types: ["creature"], notTypes: [] } : parsePermanentFilter(tf[1]!)) : undefined;
+    const t = tf ? (filter ? target({ label: permanentLabel(filter), permanent: filter }) : -1) : result.targets.length - 1;
+    if (t >= 0) {
+      result.effects.push({ type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      return true;
+    }
+  }
+  // The Seventh Doctor : « choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number of
+  // artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, investigate. »
+  if (/^choose a card in your hand$/i.test(s)) {
+    const i = sentences.indexOf(sentence);
+    const guess = /^defending player guesses whether that card's mana value is greater than the number of (.+?)\.?$/i.exec(sentences[i + 1]?.trim() ?? "");
+    const wrong = /^if they guessed wrong, you may cast it without paying its mana cost\.?$/i.test(sentences[i + 2]?.trim() ?? "");
+    const els = /^if you don't cast a spell this way, (.+?)\.?$/i.exec(sentences[i + 3]?.trim() ?? "");
+    const filter = guess ? parsePermanentFilter(guess[1]!) : null;
+    const rest = els ? parseSpellEffects(`${els[1]!.charAt(0).toUpperCase()}${els[1]!.slice(1)}.`, cardName) : null;
+    if (filter && wrong && rest && rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      result.effects.push({ type: "guessHandCard", count: filter, ifNotCast: rest.effects });
+      followUps.push(/^defending player guesses whether that card's mana value is greater than the number of .+$/i, /^if they guessed wrong, you may cast it without paying its mana cost$/i, /^if you don't cast a spell this way, .+$/i);
+      return true;
+    }
+  }
+  // Sandstone Oracle : « choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference. »
+  if (/^choose an opponent$/i.test(s) && /^if that player has more cards in hand than you, draw cards equal to the difference\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const t = target({ label: "adversaire", player: true, opponent: true, choice: true });
+    result.effects.push({ type: "draw", who: "you", count: { q: { handDifference: t } } });
+    followUps.push(/^if that player has more cards in hand than you, draw cards equal to the difference$/i);
+    return true;
+  }
+  if ((m = new RegExp(`^an opponent draws ${NUM} cards?$`, "i").exec(s))) {
+    const who = { target: target({ label: "adversaire qui pioche", player: true, opponent: true, choice: true }) };
+    result.effects.push({ type: "draw", who, count: amount(m[1]!) });
+    return true;
+  }
+  return false;
+}
