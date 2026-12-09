@@ -9,6 +9,7 @@ import {
   type CentralDiscordAuth,
   CentralError,
   fetchArchidektDeck,
+  createCardVerifier,
   isIssueUrl,
   parseDeckList,
   resolveDeck,
@@ -80,6 +81,13 @@ function createWindow(): void {
     if (url.startsWith("https://")) void shell.openExternal(url);
     return { action: "deny" };
   });
+  // La fenêtre ne quitte jamais l'appli : toute navigation vers une autre page est refusée.
+  win.webContents.on("will-navigate", (event, url) => {
+    const base = process.env.ELECTRON_RENDERER_URL;
+    if (base ? url.startsWith(base) : url.startsWith("file://")) return;
+    event.preventDefault();
+    if (url.startsWith("https://")) void shell.openExternal(url);
+  });
   if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
   else void win.loadFile(join(import.meta.dirname, "../renderer/index.html"));
 }
@@ -90,6 +98,8 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
   server = await startHostServer({
     savePath,
     botThinker: (botPool ??= createBotPool()).think,
+    // Le texte des cartes des autres joueurs est comparé à Scryfall (cache disque de l'hôte d'abord).
+    cardVerifier: createCardVerifier(scryfall),
     onBotGame: (report: GameReport) => void saveBotGameLog(report).catch((err: unknown) => console.warn("Journal de partie contre des bots :", err)),
     app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}), engine: ENGINE_VERSION },
     // Historique du groupe : seulement si l'hôte est connecté au serveur central.

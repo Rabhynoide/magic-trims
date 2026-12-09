@@ -7,6 +7,14 @@ import type { CentralStore, DiscordIdentity } from "./store.js";
  * dans le petit serveur Node d'essai local.
  */
 
+/** Comparaison de secrets sans fuite par le temps de réponse (pas de `node:crypto` : tourne aussi sur Cloudflare). */
+export function constantTimeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
 export interface HandlerOptions {
   /** Clé d'administration (création de groupes à distance). Sans clé, ces routes sont fermées. */
   adminKey?: string | undefined;
@@ -299,7 +307,7 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
 
   function requireAdmin(request: Request): void {
     const header = request.headers.get("Authorization") ?? "";
-    if (!options.adminKey || header !== `Bearer ${options.adminKey}`) {
+    if (!options.adminKey || !constantTimeEqual(header, `Bearer ${options.adminKey}`)) {
       throw new HttpError(403, "Clé d'administration absente ou fausse.");
     }
   }
