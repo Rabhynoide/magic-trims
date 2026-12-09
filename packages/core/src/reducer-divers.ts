@@ -1,0 +1,671 @@
+import { areTeammates, teamOf } from "./modes.js";
+import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
+import { staticConditionHolds, drawsLimitedToOne, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
+import { characteristicsBeforePT } from "./layers.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
+import { creatureStats, isCreature } from "./combat.js";
+import { type CardData, type CardInstance, type CardInstanceId, type GameState, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
+import { activePlayers } from "./reducer-verification.js";
+import { addRevealed, emit, newInstance } from "./reducer-instances.js";
+import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
+import { moveCardTo, removeFromZone } from "./reducer-zones.js";
+import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
+import { applySpellEffects } from "./reducer-effets.js";
+import { gameLosers, leaveGame } from "./reducer-joueurs.js";
+import { ActionError } from "./reducer-types.js";
+import { currentTypeLine } from "./reducer-mana.js";
+
+/**
+ * Cartes que le joueur doit encore défausser à l'étape de nettoyage pour
+ * revenir à la taille maximale de main (règle 514.1). Le tour ne passe pas
+ * avant. Sans « actions du tour automatiques », rien n'est imposé ; défausser
+ * à la main (glisser au cimetière) compte aussi.
+ */
+export function handSizeDiscards(g: GameState, playerId: PlayerId): number {
+  if (!g.settings.autoTurnActions || g.turn.step !== "cleanup") return 0;
+  const player = activePlayers(g).find((p) => p.id === playerId);
+  if (!player || player.lostReason || hasNoMaxHandSize(g, playerId)) return 0;
+  return Math.max(0, player.zones.hand.length - maxHandSizeOf(g, playerId));
+}
+
+
+/**
+ * Le premier joueur ne pioche pas à son premier tour dans une partie à deux
+ * (règle 103.8a), ni l'équipe qui commence en Géant à deux têtes (103.8b).
+ * En multijoueur, tout le monde pioche.
+ */
+export function skipsFirstDraw(g: GameState): boolean {
+  if (g.turn.number !== 1) return false;
+  return g.turnOrder.length === 2 || g.settings.mode === "twoHeadedGiant";
+}
+
+
+/**
+ * Un joueur devient le monarque (règle 724). Les cartes exilées par Palace Jailer
+ * reviennent quand un adversaire de celui qui les a exilées le devient.
+ */
+/** Le donjon en cours du joueur est-il sur sa dernière salle ? */
+export function atBottomRoom(player: PlayerState): boolean {
+  const d = player.dungeon;
+  return !!d && (dungeonRooms(d.name).find((r) => r.name === d.room)?.leadsTo.length ?? 0) === 0;
+}
+
+
+/**
+ * Ce que le joueur choisit en s'aventurant (701.49) : le donjon où entrer (s'il n'est dans aucun, ou s'il est sur la
+ * dernière salle : le donjon est alors terminé d'abord), sinon la salle suivante.
+ */
+export function ventureOptions(g: GameState, player: PlayerState, undercity?: boolean): string[] {
+  if (!player.dungeon || atBottomRoom(player)) return undercity ? ["Undercity"] : VENTURE_DUNGEONS;
+  return dungeonRooms(player.dungeon.name).find((r) => r.name === player.dungeon!.room)?.leadsTo ?? [];
+}
+
+
+/** Retire le donjon terminé (309.7, 704.5t). */
+export function completeDungeon(g: GameState, player: PlayerState): void {
+  const d = player.dungeon;
+  if (!d) return;
+  delete g.cards[d.cardId];
+  delete player.dungeon;
+  (player.completedDungeons ??= []).push(d.name);
+  log(g, null, `${player.name} termine le donjon ${d.name}.`);
+  emit(g, { type: "dungeonCompleted", playerId: player.id, name: d.name });
+}
+
+
+/** S'aventurer (701.49) : entrer dans un donjon ou avancer d'une salle ; la capacité de la salle se déclenche. */
+export function ventureInto(g: GameState, player: PlayerState, chosen: string | undefined, undercity?: boolean): void {
+  if (player.dungeon && atBottomRoom(player)) completeDungeon(g, player);
+  const options = ventureOptions(g, player, undercity);
+  const pick = chosen && options.includes(chosen) ? chosen : options[0];
+  if (!pick) return;
+  if (!player.dungeon) {
+    const dataId = `dungeon:${pick}`;
+    g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: pick, manaCost: "", manaValue: 0, typeLine: "Dungeon", oracleText: DUNGEON_TEXTS[pick] ?? "", colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+    const card = newInstance(g, dataId, player.id, "command");
+    const first = dungeonRooms(pick)[0]!;
+    player.dungeon = { cardId: card.instanceId, name: pick, room: first.name };
+    log(g, null, `${player.name} entre dans le donjon ${pick} : ${first.name}.`);
+  } else {
+    player.dungeon.room = pick;
+    log(g, null, `${player.name} avance dans ${player.dungeon.name} : ${pick}.`);
+  }
+  emit(g, { type: "roomEntered", playerId: player.id, cardId: player.dungeon.cardId, room: player.dungeon.room });
+}
+
+
+export const RADIATION_TEXT = "At the beginning of your precombat main phase, you resolve radiation.";
+
+export const SPEED_TEXT = "Whenever an opponent loses life during your turn, increase your speed by 1.";
+
+
+/** Une désignation d'un joueur (« Radiation », « Vitesse ») : source de ses capacités déclenchées, créée à la demande. */
+export function designationCard(g: GameState, kind: "radiation" | "speed", playerId: PlayerId): CardInstance {
+  const existing = g.designationCardIds?.[`${kind}:${playerId}`];
+  if (existing && g.cards[existing]) return g.cards[existing]!;
+  const dataId = `designation:${kind}`;
+  g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: kind === "radiation" ? "Radiation" : "Speed", manaCost: "", manaValue: 0, typeLine: "Card", oracleText: kind === "radiation" ? RADIATION_TEXT : SPEED_TEXT, colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+  const card = newInstance(g, dataId, playerId, "command");
+  (g.designationCardIds ??= {})[`${kind}:${playerId}`] = card.instanceId;
+  return card;
+}
+
+
+/** Prendre l'initiative (725.2) : ses capacités se déclenchent (« Whenever you take the initiative, venture into Undercity »). */
+export function takeInitiative(g: GameState, playerId: PlayerId): void {
+  g.initiative = playerId;
+  if (!g.initiativeCardId || !g.cards[g.initiativeCardId]) {
+    const dataId = "designation:initiative";
+    g.cardData[dataId] ??= { id: dataId, oracleId: dataId, name: "The Initiative", manaCost: "", manaValue: 0, typeLine: "Card", oracleText: INITIATIVE_TEXT, colors: [], colorIdentity: [], keywords: [] } as unknown as CardData;
+    g.initiativeCardId = newInstance(g, dataId, playerId, "command").instanceId;
+  }
+  const card = g.cards[g.initiativeCardId]!;
+  card.ownerId = playerId;
+  card.controllerId = playerId;
+  log(g, null, `${g.players[playerId]!.name} prend l'initiative.`);
+  emit(g, { type: "tookInitiative", playerId });
+}
+
+
+/** Le mot-clé jour/nuit d'une face (« Daybound », « Nightbound », 702.145). */
+export function dayNightBound(g: GameState, card: CardInstance, faceIndex = card.faceIndex): "day" | "night" | undefined {
+  const data = g.cardData[card.cardId];
+  const text = data?.faces?.[faceIndex]?.oracleText ?? (faceIndex === 0 ? data?.oracleText : undefined) ?? "";
+  return /^Daybound\b/m.test(text) ? "day" : /^Nightbound\b/m.test(text) ? "night" : undefined;
+}
+
+
+/**
+ * Transforme un permanent (701.28) : seulement une carte double à transformer (sa face arrière n'a pas de coût de mana, 701.28c :
+ * pas une carte modale). `dayNight` : la transformation vient du jour ou de la nuit (702.145 : seule à pouvoir transformer un
+ * permanent « daybound » ou « nightbound »). Rend vrai si le permanent s'est transformé.
+ */
+export function transformPermanent(g: GameState, card: CardInstance, dayNight = false): boolean {
+  const faces = g.cardData[card.cardId]?.faces;
+  if (card.zone !== "battlefield" || card.faceDown || !faces || faces.length !== 2 || faces[1]!.manaCost !== "") return false;
+  if (!dayNight && dayNightBound(g, card)) return false;
+  const before = cardName(g, card);
+  card.faceIndex = card.faceIndex === 0 ? 1 : 0;
+  log(g, null, `${before} se transforme en ${cardName(g, card)}.`);
+  // Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c).
+  const asCopy = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "transformCopyExiled");
+  if (asCopy?.kind === "transformCopyExiled") {
+    const faceName = cardName(g, card);
+    const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === card.instanceId && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""));
+    const pickId = exiled.length <= 1 ? exiled[0]?.instanceId : askReplacementChoice(card.controllerId, `${faceName} : de quelle carte exilée devenir une copie ?`, exiled.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), exiled[0]!.instanceId);
+    const pick = pickId ? g.cards[pickId] : undefined;
+    if (pick) {
+      const except = { ...asCopy.except, ...(asCopy.except.name === "~" ? { name: faceName } : {}) };
+      const copyId = copyDataWith(g, pick.cardId, 0, except);
+      card.copyBaseId ??= card.cardId;
+      card.cardId = copyId;
+      card.faceIndex = 0;
+      log(g, null, `${faceName} devient une copie de ${cardName(g, pick)} (${except.name ?? faceName}).`);
+    }
+    if (asCopy.counters && exiled.length > 0) addCounters(g, card, asCopy.counters, exiled.length);
+  }
+  emit(g, { type: "transformed", cardId: card.instanceId, controllerId: card.controllerId });
+  return true;
+}
+
+
+/** Le jour ou la nuit commence (726.2) : les permanents « daybound » ou « nightbound » de l'autre côté se transforment (702.145). */
+export function setDayNight(g: GameState, to: "day" | "night"): void {
+  if (g.dayNight === to) return;
+  const was = g.dayNight;
+  g.dayNight = to;
+  log(g, null, to === "day" ? "Il fait jour." : "La nuit tombe.");
+  for (const pid of g.turnOrder) {
+    for (const id of [...g.players[pid]!.zones.battlefield]) {
+      const c = g.cards[id]!;
+      const bound = dayNightBound(g, c);
+      if (bound && bound !== to) transformPermanent(g, c, true);
+    }
+  }
+  if (was) emit(g, { type: "dayNightChanged", to });
+}
+
+
+export function setMonarch(g: GameState, playerId: PlayerId): void {
+  const p = g.players[playerId];
+  if (!p || p.hasConceded) return;
+  if (g.monarch !== playerId) {
+    g.monarch = playerId;
+    log(g, null, `${p.name} devient le monarque.`);
+  }
+  for (const card of Object.values(g.cards)) {
+    const jailer = card.exiledUntilMonarch;
+    if (!jailer || card.zone !== "exile" || jailer === playerId || areTeammates(g, jailer, playerId)) continue;
+    const back = moveCardTo(g, card.instanceId, "battlefield", "top", { controllerId: card.ownerId });
+    log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+  }
+}
+
+
+/** Ce que devient une pioche : `replaced` = remplacée par `then` (614.11, exécuté avant de reprendre la suite des pioches, 614.11a). */
+export type DrawEvent = {
+  result: "draw" | "win" | "skip" | "replaced";
+  thief?: PlayerId;
+  via?: string;
+  /** Sans l'identifiant ni le nom de la source : deux effets identiques (deux Thought Reflection) ne posent pas de question d'ordre inutile. */
+  then?: { draw?: number; loseLife?: number; counter?: { cardId: string; kind: string }; shield?: DrawShield; /** Abundance : révéler jusqu'à une carte de ce genre. */ reveal?: "land" | "nonland" };
+  /** L'effet qui a remplacé la pioche et le nom de sa source (rempli après la résolution). */
+  rid?: string;
+  sourceName?: string;
+};
+
+
+/**
+ * Laboratory Maniac, Notion Thief, Thought Reflection, Words of Worship : ce que devient une pioche (614, 616 ; chaque carte piochée est un événement, 121.2).
+ * `stolen` : les remplacements déjà appliqués dans cette chaîne de pioches (614.5 : une pioche née d'un remplacement n'est pas remplacée à nouveau par le même effet).
+ */
+export function drawReplacement(g: GameState, player: PlayerState, stolen: Set<string>): DrawEvent {
+  const effects: Replacement<DrawEvent>[] = [];
+  const firstInDrawStep = g.turn.step === "draw" && g.turn.activePlayerId === player.id && !(player.drawStepDraws?.turn === g.turn.number && player.drawStepDraws.count > 0);
+  const usedThisTurn = player.drawReplacedOnce?.turn === g.turn.number ? player.drawReplacedOnce.ids : [];
+  const sourceNames = new Map<string, string>();
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id]!;
+      staticsOf(g, source).forEach((s, i) => {
+        const rid = `${s.kind}:${id}:${i}`;
+        if (s.kind === "drawEmptyWins" && p.id === player.id) {
+          effects.push({ id: rid, label: `${cardName(g, source)} : gagner la partie`, applies: (e) => e.result === "draw" && player.zones.library.length === 0, apply: () => ({ result: "win", via: cardName(g, source) }) });
+        }
+        if (s.kind === "stealDraws" && p.id !== player.id && !areTeammates(g, p.id, player.id) && !firstInDrawStep && !stolen.has(rid)) {
+          effects.push({ id: rid, label: `${cardName(g, source)} : ${p.name} pioche à la place`, applies: (e) => e.result === "draw", apply: () => ({ result: "skip", thief: p.id, via: rid }) });
+        }
+        if (s.kind === "drawReplace") {
+          const r = s.rep;
+          if (stolen.has(rid) || !replaceWhoMatches(g, r.who, p.id, player.id) || (r.exceptFirst && firstInDrawStep) || (r.firstEachTurn && usedThisTurn.includes(rid))) return;
+          if (r.libraryEmpty && player.zones.library.length > 0) return;
+          if (s.when && !staticConditionHolds(g, s.when, source)) return;
+          const name = cardName(g, source);
+          sourceNames.set(rid, name);
+          const label = r.draw ? `${name} : piocher ${r.draw} cartes à la place` : r.skip ? `${name} : ne pas piocher` : r.revealKind ? `${name} : révéler jusqu'à un terrain ou un non-terrain à la place` : `${name} : marqueur ${r.counter} à la place`;
+          // Abundance : le joueur choisit d'appliquer ou non le remplacement, et le genre de carte (terrain ou non-terrain).
+          let kind: "land" | "nonland" | undefined;
+          if (r.revealKind) {
+            const answer = askReplacementChoice(player.id, `${name} : au lieu de piocher, révéler jusqu'à quel genre de carte ?`, [{ id: "no", label: "Piocher normalement" }, { id: "land", label: "Un terrain" }, { id: "nonland", label: "Un non-terrain" }], "no");
+            if (answer === "no") return;
+            kind = answer as "land" | "nonland";
+          }
+          // Remplacement facultatif (« you may … instead ») : le joueur concerné décide de l'appliquer ou non.
+          if (r.may && !r.revealKind && askReplacementChoice(player.id, `${name} : ${label.slice(name.length + 3)} ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non" }], r.skip && player.zones.library.length === 0 ? "yes" : "no") !== "yes") return;
+          effects.push({
+            id: rid,
+            label,
+            applies: (e) => e.result === "draw",
+            apply: () =>
+              r.skip && !r.counter && !r.draw
+                ? { result: "skip", via: name }
+                : { result: "replaced", then: { ...(r.draw ? { draw: r.draw } : {}), ...(r.loseLife ? { loseLife: r.loseLife } : {}), ...(r.counter ? { counter: { cardId: id, kind: r.counter } } : {}), ...(kind ? { reveal: kind } : {}) } },
+            ...(r.firstEachTurn ? { commit: () => void (player.drawReplacedOnce = { turn: g.turn.number, ids: [...usedThisTurn, rid] }) } : {}),
+          });
+        }
+      });
+    }
+  }
+  // « The next time you would draw a card this turn, … instead » (Words of Worship, Words of Wilding) : consommé par la pioche qu'il remplace.
+  for (const shield of g.drawShields ?? []) {
+    if (shield.playerId !== player.id) continue;
+    const rid = `drawShield:${shield.id}`;
+    sourceNames.set(rid, shield.sourceName);
+    effects.push({
+      id: rid,
+      label: `${shield.sourceName} : ${shield.label}`,
+      applies: (e) => e.result === "draw",
+      apply: () => ({ result: "replaced", then: { shield } }),
+      commit: () => void g.drawShields?.splice(g.drawShields.indexOf(shield), 1),
+    });
+  }
+  if (effects.length === 0) return { result: "draw" };
+  const rank = { win: -2, replaced: -1, draw: 0, skip: 1 };
+  const out = resolveReplacements<DrawEvent>({ result: "draw" }, effects, { score: (e) => rank[e.result], chooser: { playerId: player.id, what: `Pioche de ${player.name}` } });
+  const rid = out.applied.at(-1);
+  return out.event.result === "replaced" && rid ? { ...out.event, rid, sourceName: sourceNames.get(rid) ?? "" } : out.event;
+}
+
+
+/**
+ * 401.4 hors de la pile (pendant un remplacement) : le joueur range des cartes une place après l'autre, de la plus haute à la plus basse.
+ * Des cartes toutes du même nom n'appellent pas de question.
+ */
+export function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInstanceId[], what: string): CardInstanceId[] {
+  const left = [...ids];
+  const out: CardInstanceId[] = [];
+  while (left.length > 1 && new Set(left.map((id) => cardName(g, g.cards[id]!))).size > 1) {
+    const options = left.map((id) => ({ id, label: cardName(g, g.cards[id]!) }));
+    const pick = askReplacementChoice(playerId, `${what} : choisis la carte la plus haute parmi celles qui restent (place ${out.length + 1} sur ${ids.length})`, options, left[0]!);
+    out.push(pick);
+    left.splice(left.indexOf(pick), 1);
+  }
+  return [...out, ...left];
+}
+
+
+/** 614.11a : le remplacement d'une pioche est exécuté entièrement avant de reprendre la suite des pioches. */
+export function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
+  const then = { ...rep.then!, rid: rep.rid!, sourceName: rep.sourceName! };
+  if (then.shield) {
+    log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, ${then.shield.label} à la place.`);
+    const base = g.cards[then.shield.source.instanceId] ?? then.shield.source;
+    applySpellEffects(g, { ...base, controllerId: then.shield.controllerId }, then.shield.effects, [], []);
+    return;
+  }
+  if (then.draw) {
+    log(g, null, `${then.sourceName} : ${player.name} pioche ${plural(then.draw, "carte")} à la place.`);
+    drawCards(g, player, then.draw, new Set([...stolen, then.rid]));
+  }
+  if (then.loseLife) changeLife(g, player.id, -then.loseLife);
+  if (then.reveal) {
+    // Abundance : on révèle jusqu'à une carte du genre choisi ; elle va en main (ce n'est pas une pioche), les autres au-dessous de la bibliothèque.
+    // « in any order » (401.4) : le joueur range les cartes révélées, une question par place (de la plus haute à la plus basse).
+    const revealed: string[] = [];
+    let found: string | undefined;
+    for (const id of [...player.zones.library]) {
+      const c = g.cards[id]!;
+      addRevealed(c, g.turnOrder);
+      const typeLine = g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+      if (/\bLand\b/.test(typeLine) === (then.reveal === "land")) {
+        found = id;
+        break;
+      }
+      revealed.push(id);
+    }
+    const names = revealed.map((id) => cardName(g, g.cards[id]!));
+    if (found) moveCardTo(g, found, "hand", "top");
+    for (const id of askOrderByChoice(g, player.id, revealed, `${then.sourceName} : cartes révélées au-dessous de la bibliothèque`)) moveCardTo(g, id, "library", "bottom");
+    log(g, null, `${then.sourceName} : au lieu de piocher, ${player.name} révèle ${[...names, ...(found ? [cardName(g, g.cards[found]!)] : [])].join(", ") || "aucune carte"}${found ? ` et met ${cardName(g, g.cards[found]!)} dans sa main` : ""} (${then.reveal === "land" ? "terrain" : "non-terrain"} choisi)${revealed.length > 0 ? ", les autres vont au-dessous de sa bibliothèque" : ""}.`);
+  }
+  if (then.counter) {
+    const c = g.cards[then.counter.cardId];
+    log(g, null, `${then.sourceName} : ${player.name} ne pioche pas.`);
+    if (c && c.zone === "battlefield") addCounters(g, c, then.counter.kind, 1);
+  }
+}
+
+
+export function drawCards(g: GameState, player: PlayerState, count: number, stolen: Set<string> = new Set()): void {
+  const library = player.zones.library;
+  let drawn = 0;
+  let empty = false;
+  for (let i = 0; i < count; i++) {
+    if (player.hasConceded) break;
+    // Narset, Parter of Veils : au-delà de la première carte du tour, la pioche n'a pas lieu (et ne peut donc pas être remplacée).
+    if ((player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0) >= 1 && drawsLimitedToOne(g, player.id)) {
+      log(g, null, `${player.name} ne peut pas piocher plus d'une carte ce tour.`);
+      break;
+    }
+    const rep = drawReplacement(g, player, stolen);
+    if (rep.result === "win") {
+      const losers = gameLosers(g, opponentsOf(g, player.id), player);
+      if (losers.length === 0) continue;
+      for (const p of losers) p.lostReason = `${player.name} gagne avec ${rep.via}`;
+      log(g, null, `${player.name} gagne la partie grâce à ${rep.via} !`);
+      leaveGame(g, losers);
+      break;
+    }
+    if (rep.result === "replaced") {
+      runDrawReplacement(g, player, rep, stolen);
+      continue;
+    }
+    if (rep.result === "skip" && !rep.thief) {
+      log(g, null, `${rep.via} : ${player.name} passe une pioche.`);
+      continue;
+    }
+    if (rep.result === "skip" && rep.thief) {
+      log(g, null, `${player.name} ne pioche pas : ${g.players[rep.thief]!.name} pioche à sa place.`);
+      drawCards(g, g.players[rep.thief]!, 1, new Set([...stolen, rep.via!]));
+      continue;
+    }
+    if (library.length === 0) {
+      empty = true;
+      continue;
+    }
+    drawn++;
+    const drawnId = library[0]!;
+    moveCardTo(g, drawnId, "hand", "top");
+    const before = player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0;
+    player.drawsThisTurn = { turn: g.turn.number, count: before + 1 };
+    player.drawnThisTurn = { turn: g.turn.number, ids: [...(player.drawnThisTurn?.turn === g.turn.number ? player.drawnThisTurn.ids : []), drawnId] };
+    // Orcish Bowmasters : combientième carte piochée pendant l'étape de pioche de ce tour.
+    const inStep = g.turn.step === "draw" ? (player.drawStepDraws?.turn === g.turn.number ? player.drawStepDraws.count : 0) + 1 : 0;
+    if (inStep > 0) player.drawStepDraws = { turn: g.turn.number, count: inStep };
+    emit(g, { type: "draw", playerId: player.id, nth: before + 1, ...(inStep > 0 ? { drawStepNth: inStep } : {}) });
+    // Miracle (702.94a) : la première carte piochée du tour peut être révélée (choix caché du joueur, action « revealMiracle »).
+    if (before === 0 && miracleCostFor(g, g.cards[drawnId]!)) player.miracleOffer = { cardId: drawnId, turn: g.turn.number };
+  }
+  // « pioche X cartes » avec X = 0 (Zedruu sans permanent donné) : « ne pioche aucune carte » plutôt que « pioche 0 carte ».
+  if (drawn > 0 || empty || count === 0) log(g, player.id, drawn === 0 ? `${player.name} ne pioche aucune carte.` : `${player.name} pioche ${plural(drawn, "carte")}.`);
+  if (empty) {
+    player.drewFromEmpty = true;
+    log(g, player.id, `${player.name} tente de piocher dans une bibliothèque vide.`);
+  }
+}
+
+
+export function activeNames(g: GameState): string {
+  const active = g.settings.sharedTurns ? teamOf(g, g.turn.activePlayerId) : [g.turn.activePlayerId];
+  return names(active.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
+}
+
+
+/** Le plan actif retourne au-dessous de la pioche de plans, et on révèle le suivant. */
+export function planeswalk(g: GameState, actor: PlayerState): void {
+  if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
+  // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.
+  const susan = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOf(g, c).some((s) => s.kind === "planeswalkLook"));
+  if (susan && g.planarDeck.length >= 2) {
+    const [a, b] = [g.planarDeck[0]!, g.planarDeck[1]!];
+    const keep = askReplacementChoice(actor.id, `${cardName(g, susan)} : quel plan mets-tu sur le dessus de la pioche de plans (l'autre va dessous) ?`, [a, b].map((id) => ({ id, label: cardName(g, g.cards[id]!) })), a, true);
+    const bottom = keep === a ? b : a;
+    g.planarDeck = [keep, ...g.planarDeck.filter((id) => id !== a && id !== b), bottom];
+    log(g, actor.id, `${cardName(g, susan)} : ${actor.name} regarde les deux plans du dessus de la pioche de plans, en met un dessous et l'autre dessus.`);
+  }
+  for (const id of [...g.plane]) moveCardTo(g, id, "planarDeck", "bottom");
+  // Le dessus a pu changer si la pioche ne contenait qu'un plan.
+  const plane = moveCardTo(g, g.planarDeck[0]!, "plane", "top");
+  log(g, actor.id, `${actor.name} se rend sur le plan ${cardName(g, plane)}.`);
+}
+
+
+export function names(players: PlayerState[]): string {
+  const list = players.map((p) => p.name);
+  return list.length <= 1 ? (list[0] ?? "") : `${list.slice(0, -1).join(", ")} et ${list.at(-1)}`;
+}
+
+
+export function cardName(g: GameState, card: CardInstance): string {
+  const data: CardData | undefined = g.cardData[card.cardId];
+  if (!data) return "une carte";
+  // Un effet qui donne un nom (Witness Protection) joue dans les couches.
+  if (card.zone === "battlefield" && !card.faceDown) {
+    const named = characteristicsBeforePT(g, card).name;
+    if (named) return named;
+  }
+  return data.faces?.[card.faceIndex]?.name ?? data.name;
+}
+
+
+export function log(g: GameState, actorId: PlayerId | null, message: string): void {
+  const seq = (g.log[g.log.length - 1]?.seq ?? 0) + 1;
+  g.log.push({ seq, actorId, message });
+}
+
+
+export function assertCount(count: number): void {
+  if (!Number.isInteger(count) || count < 1 || count > 200) {
+    throw new ActionError("Nombre de cartes invalide.");
+  }
+}
+
+
+/** « de Bruno », « d'Alice ». */
+export function deName(name: string): string {
+  return /^[aeiouyhàâéèêëîïôöûüæœ]/i.test(name) ? `d'${name}` : `de ${name}`;
+}
+
+
+export function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${n} ${n > 1 ? pluralForm : singular}`;
+}
+
+
+export const ZONE_NAMES: Record<Zone, { from: string; to: string }> = {
+  library: { from: "de la bibliothèque", to: "dans la bibliothèque" },
+  hand: { from: "de la main", to: "en main" },
+  battlefield: { from: "du champ de bataille", to: "sur le champ de bataille" },
+  graveyard: { from: "du cimetière", to: "au cimetière" },
+  exile: { from: "de l'exil", to: "en exil" },
+  command: { from: "de la zone de commandement", to: "dans la zone de commandement" },
+  stack: { from: "de la pile", to: "sur la pile" },
+  schemes: { from: "de la pioche de machinations", to: "dans la pioche de machinations" },
+  planarDeck: { from: "de la pioche de plans", to: "dans la pioche de plans" },
+  plane: { from: "du plan actif", to: "sur le plan actif" },
+  phasedOut: { from: "de la zone hors phase", to: "hors phase" },
+};
+
+
+export function zoneFrom(zone: Zone): string {
+  return ZONE_NAMES[zone].from;
+}
+
+
+export function zoneTo(zone: Zone): string {
+  return ZONE_NAMES[zone].to;
+}
+
+
+/**
+ * « Defending player » d'une capacité : celui qu'attaque la source, sinon celui
+ * d'un autre attaquant du joueur, sinon son seul adversaire. `undefined` hors combat.
+ */
+export function defendingPlayerOf(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId): PlayerId | undefined {
+  if (!g.combat) return undefined;
+  const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
+  if (bySource) return bySource;
+  const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
+  if (other) return other;
+  const opponents = opponentsOf(g, playerId);
+  return opponents.length === 1 ? opponents[0]!.id : undefined;
+}
+
+
+/**
+ * Joueur attaqué par une créature qui arrive « tapped and attacking » (508.4) :
+ * son contrôleur choisit parmi les joueurs qu'il peut attaquer ; proposé par
+ * défaut : celui qu'attaque la source (Kari Zev, Shadowfax), sinon celui d'un
+ * autre attaquant du joueur. Seul adversaire : pas de question. `undefined`
+ * hors combat. Approximation : les planeswalkers et batailles ne sont pas proposés.
+ */
+export function attackDefender(g: GameState, sourceId: CardInstanceId | undefined, playerId: PlayerId, name?: string): PlayerId | undefined {
+  if (!g.combat) return undefined;
+  const opponents = opponentsOf(g, playerId).map((p) => p.id);
+  if (opponents.length <= 1) return opponents[0];
+  const bySource = sourceId ? g.combat.attackers[sourceId] : undefined;
+  const other = Object.entries(g.combat.attackers).find(([id]) => g.cards[id]?.controllerId === playerId)?.[1];
+  const recommended = [bySource, other].find((p) => p && opponents.includes(p)) ?? opponents[0]!;
+  return askReplacementChoice(
+    playerId,
+    `${name ?? "Créature arrivant attaquante"} : quel joueur attaque-t-elle ?`,
+    opponents.map((pid) => ({ id: pid, label: g.players[pid]!.name })),
+    recommended,
+  );
+}
+
+
+/** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
+export function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
+  // Chaque effet « that many … are created instead » est un remplacement ; il ne s'applique qu'une fois (614.5).
+  const effects: Replacement<{ token: TokenSpec | undefined }>[] = [];
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    staticsOf(g, g.cards[id]!).forEach((s, i) => {
+      if (s.kind !== "tokenReplace") return;
+      const t = parseToken(s.token);
+      if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: (e) => e.token === undefined, apply: () => ({ token: t }) });
+    });
+  }
+  return resolveReplacements<{ token: TokenSpec | undefined }>({ token: undefined }, effects, { chooser: { playerId, what: "Création de jetons" } }).event.token;
+}
+
+
+/** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
+/** Oreskos Explorer : le nombre de joueurs qui contrôlent plus de terrains que ce joueur. */
+export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
+  const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length;
+  const mine = lands(playerId);
+  return g.turnOrder.filter((id) => id !== playerId && !g.players[id]!.hasConceded && lands(id) > mine).length;
+}
+
+
+export function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }, source?: CardInstance): number {
+  const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
+  return resolveAmount(count, x, 0, {
+    count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
+    // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur).
+    quantity: (q) => ("count" in q && source ? countValue(g, q.count, source) : "playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),
+  });
+}
+
+
+/** Une créature meurt : le tour de la dernière mort (« if a creature died this turn ») et la liste des morts de ce tour. */
+export function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[], power: number): void {
+  g.creatureDiedTurn = g.turn.number;
+  const list = g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : [];
+  g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes, power }] };
+}
+
+
+/** 722.2 : la face « sort préparé » d'une carte de préparation (un permanent avec un éphémère ou un rituel incrusté, ni aventure ni présage). */
+export function prepareSpellFace(data: CardData | undefined): number | null {
+  const faces = data?.faces;
+  if (!faces || faces.length !== 2) return null;
+  if (/\b(?:Instant|Sorcery)\b/.test(faces[0]!.typeLine) || !/^(?:Instant|Sorcery)$/.test(faces[1]!.typeLine.trim())) return null;
+  return 1;
+}
+
+
+/** 722.3a, 722.3c : le permanent devient préparé et son contrôleur crée en exil une copie du sort préparé, qu'il peut lancer. */
+export function prepare(g: GameState, card: CardInstance): boolean {
+  const face = prepareSpellFace(g.cardData[card.cardId]);
+  if (face === null || card.prepared || card.zone !== "battlefield") return false;
+  const copy = newInstance(g, card.cardId, card.controllerId, "exile");
+  copy.faceIndex = face;
+  copy.isToken = true;
+  copy.spellCopy = true;
+  copy.prepareCopyOf = card.instanceId;
+  copy.castPermission = { free: false, turn: g.turn.number, lasting: true, whileOnBattlefield: card.instanceId, castFace: face, reason: `${cardName(g, card)} préparé`, caster: card.controllerId };
+  g.players[card.controllerId]!.zones.exile.push(copy.instanceId);
+  card.prepared = copy.instanceId;
+  log(g, null, `${cardName(g, card)} devient préparé : ${g.cardData[card.cardId]!.faces![face]!.name} peut être lancé.`);
+  return true;
+}
+
+
+/** 722.3b : le permanent perd la désignation « préparé » ; la copie restée en exil cesse d'exister. */
+export function unprepare(g: GameState, card: CardInstance): void {
+  const copy = card.prepared ? g.cards[card.prepared] : undefined;
+  delete card.prepared;
+  if (!copy || copy.zone !== "exile") return;
+  removeFromZone(g, copy);
+  delete g.cards[copy.instanceId];
+}
+
+
+/**
+ * Opal Palace, Study Hall : le mana dépensé pour lancer le commandant portait un effet.
+ * « it enters with additional +1/+1 counters » : remplacement à son arrivée (614.1c) ; « When you spend this mana … scry X » :
+ * capacité déclenchée, mise sur la pile au-dessus du sort (603.3). X : les lancements depuis la zone de commandement, celui-ci compris.
+ */
+/**
+ * The Fourth Doctor, The Eighth Doctor : une permission « une fois par tour » de jouer depuis le dessus de la bibliothèque ou le cimetière
+ * est consommée ; « When you do, create a Food token » (603.12, capacité réflexe mise sur la pile) ; « it gains "If this permanent would
+ * leave the battlefield, exile it instead…" » (sur le sort, puis sur le permanent qu'il devient).
+ */
+export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
+  const sourceId = top?.onceSource ?? gy?.sourceId;
+  const source = sourceId ? g.cards[sourceId] : undefined;
+  if (!source) return;
+  source.altGrantTurn = g.turn.number;
+  const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
+  log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
+  if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
+  if (top?.whenYouDo) {
+    const parsed = parseSpellEffects(top.whenYouDo, cardName(g, source));
+    const trigger = newInstance(g, source.cardId, actor.id, "stack");
+    trigger.faceIndex = source.faceIndex;
+    trigger.ownerId = actor.id;
+    trigger.revealedTo = [...g.turnOrder];
+    trigger.ability = { sourceId: source.instanceId, sourceName: cardName(g, source), text: `When you do, ${top.whenYouDo.charAt(0).toLowerCase()}${top.whenYouDo.slice(1)}`, index: -1, faceIndex: source.faceIndex, reflexive: parsed };
+    g.stack.push(trigger.instanceId);
+    log(g, actor.id, `${cardName(g, source)} se déclenche.`);
+  }
+}
+
+
+export function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
+  const casts = actor.commanderCasts[cast.instanceId] ?? 0;
+  for (const r of riders) {
+    if (r.rider === "creatureHaste") {
+      cast.enterHaste = true;
+      log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} aura la célérité jusqu'à la fin du tour à son arrivée.`);
+      continue;
+    }
+    if (r.rider === "commanderCounters") {
+      if (casts > 0) cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: casts }];
+      log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} arrivera avec ${casts} marqueur${casts > 1 ? "s" : ""} +1/+1 de plus.`);
+      continue;
+    }
+    const source = g.cards[r.sourceId] ?? cast;
+    const trigger = newInstance(g, source.cardId, actor.id, "stack");
+    trigger.faceIndex = source.faceIndex;
+    trigger.ownerId = actor.id;
+    trigger.revealedTo = [...g.turnOrder];
+    trigger.ability = { sourceId: r.sourceId, sourceName: r.sourceName, text: "When you spend this mana to cast your commander, scry X.", index: -1, faceIndex: source.faceIndex, reflexive: { targets: [], effects: [{ type: "scry", count: casts }], unknown: [] } };
+    g.stack.push(trigger.instanceId);
+    log(g, actor.id, `${r.sourceName} se déclenche : ${actor.name} regarde les ${casts} cartes du dessus de sa bibliothèque (regard ${casts}) à sa résolution.`);
+  }
+}

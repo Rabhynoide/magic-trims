@@ -1,0 +1,479 @@
+import { isActivePlayer } from "./modes.js";
+import { matchesPermanent } from "./effects.js";
+import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, lostPrintedAbilities } from "./statics.js";
+import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
+import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
+import { DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
+import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-divers.js";
+import { opponentsOf } from "./reducer-degats.js";
+import { modalAtStack } from "./reducer-sorts.js";
+import { assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
+
+export function flushTriggers(g: GameState): boolean {
+  const events = g.events ?? [];
+  delete g.events;
+  if (events.length === 0) return false;
+  type Pending = {
+    source: CardInstance;
+    dataId: string;
+    faceIndex: number;
+    index: number;
+    controllerId: PlayerId;
+    event: TriggerEvent;
+    trigger: TriggeredAbility;
+    grantedText?: string;
+    batch?: CardInstanceId[];
+    /** Capacité retardée (603.7) : la carte dont elle parle. */
+    delayedCardId?: CardInstanceId;
+    /** « that player » d'une capacité retardée (Arcane Denial). */
+    delayedPlayerId?: PlayerId;
+    delayedZone?: Zone;
+    /** Blessures simultanées regroupées (603.2c) : la clé du regroupement. */
+    damageKey?: string;
+  };
+  const pending: Pending[] = [];
+  const permanents = g.turnOrder
+    .flatMap((id) => [
+      ...g.players[id]!.zones.battlefield,
+      ...g.players[id]!.zones.command.filter((c) => g.cardData[g.cards[c]!.cardId]?.typeLine === "Emblem"),
+      ...g.players[id]!.zones.exile.filter((c) => g.cards[c]!.voyage !== undefined),
+    ])
+    .map((id) => g.cards[id]!)
+    .filter((c) => !c.faceDown);
+  // Repérer les capacités déclenchées ne modifie pas la partie (sauf l'usage « once each turn », hors des couches) : une seule évaluation des couches par permanent.
+  withLayerScope(g, () => {
+    for (const event of events) {
+      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean };
+      const sources: Source[] = permanents.map((c) => ({
+        card: c,
+        dataId: c.cardId,
+        faceIndex: c.faceIndex,
+        ...(() => {
+          const st = characteristics(g, c);
+          const lines = layeredAbilityLines(st);
+          return lines.length > 0 || st.keywords.includes("myriad") ? { granted: [...lines, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
+        })(),
+      }));
+      // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
+      if (event.type === "dies" || event.type === "leaves") {
+        const dead = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
+        sources.push({
+          card: { ...dead, controllerId: event.controllerId },
+          dataId: event.dataId,
+          faceIndex: event.faceIndex,
+          ...(event.granted ? { granted: event.granted } : {}),
+        });
+        // 603.10a : les capacités de départ regardent en arrière ; un permanent parti en même temps que celui-ci
+        // voit aussi ce départ (Sally Sparrow détruite avec les autres créatures : « one or more other creatures … leave »).
+        for (const other of events) {
+          if (other.type !== "leaves" || other.cardId === event.cardId || sources.some((s) => s.card.instanceId === other.cardId)) continue;
+          // 603.10a : seulement les départs simultanés (même effet, même passage d'actions d'état), pas ceux d'étapes successives d'une résolution.
+          if (event.type === "leaves" && other.batch !== event.batch) continue;
+          const gone = g.cards[other.cardId] ?? ({ instanceId: other.cardId, controllerId: other.controllerId } as CardInstance);
+          if (gone.zone === "battlefield") continue;
+          sources.push({ card: { ...gone, controllerId: other.controllerId }, dataId: other.dataId, faceIndex: other.faceIndex, ...(other.granted ? { granted: other.granted } : {}) });
+        }
+      }
+      // Blessures simultanées (603.2) : la capacité se déclenche quand l'événement a lieu, même si le permanent meurt ensuite de ces blessures
+      // (Mourning Thrull bloqué par plus gros, Wall of Essence) : la source (ou le permanent blessé) parti regarde en arrière.
+      if ((event.type === "damageDealt" || event.type === "damaged") && event.was && g.cards[event.cardId]?.zone !== "battlefield") {
+        const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId } as CardInstance);
+        const controllerId = event.type === "damaged" ? event.was.controllerId : event.controllerId;
+        sources.push({ card: { ...gone, zone: "battlefield", controllerId }, dataId: event.was.dataId, faceIndex: event.was.faceIndex });
+      }
+      // Armadillo Cloak : l'Aura mise au cimetière avec la créature regarde aussi en arrière.
+      if (event.type === "damageDealt") {
+        for (const a of event.attachments ?? []) {
+          if (g.cards[a.cardId]?.zone === "battlefield") continue;
+          const gone = g.cards[a.cardId] ?? ({ instanceId: a.cardId } as CardInstance);
+          sources.push({ card: { ...gone, zone: "battlefield", controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
+        }
+      }
+      // Déguisement (702.168a) : la créature face cachée a la garde {2} (sa seule capacité).
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
+        const hidden = g.cards[id]!;
+        if (hidden.faceDown && (hidden.manifested === "cloak" || morphInfo(g.cardData[hidden.cardId], hidden.faceIndex)?.disguise)) sources.push({ card: hidden, dataId: hidden.cardId, faceIndex: hidden.faceIndex, granted: [DISGUISE_WARD], suspendOnly: true });
+      }
+      // « When you lose control of ~ » (Khârn) : la capacité regarde en arrière, contrôlée par le joueur qui a perdu le contrôle.
+      if (event.type === "controlChanged" && event.previousControllerId) {
+        const moved = g.cards[event.cardId];
+        if (moved?.zone === "battlefield" && !moved.faceDown) sources.push({ card: { ...moved, controllerId: event.previousControllerId }, dataId: moved.cardId, faceIndex: moved.faceIndex, lostControl: true });
+      }
+      // Grafted Exoskeleton : l'Équipement qui a quitté le champ de bataille regarde en arrière (603.10a).
+      if (event.type === "unattached" && g.cards[event.cardId]?.zone !== "battlefield") {
+        const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
+        sources.push({ card: { ...gone, controllerId: event.controllerId }, dataId: event.dataId, faceIndex: event.faceIndex });
+      }
+      // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
+      if (event.type === "cycled") {
+        const cycled = g.cards[event.cardId];
+        if (cycled) sources.push({ card: cycled, dataId: cycled.cardId, faceIndex: cycled.faceIndex });
+      }
+      // Suspension (702.62a) : les cartes suspendues ont deux capacités déclenchées, qui fonctionnent depuis l'exil.
+      if (event.type === "step" && event.step === "upkeep") {
+        for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile)) {
+          const sus = g.cards[id]!;
+          if (isSuspended(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_TICK], suspendOnly: true });
+        }
+      }
+      // Dinosaurs on a Spaceship : « Whenever a time counter is removed from this card while it's exiled » (capacité qui fonctionne en exil).
+      if (event.type === "countersRemoved" && event.zone === "exile") {
+        const ex = g.cards[event.cardId];
+        if (ex?.zone === "exile") sources.push({ card: ex, dataId: ex.cardId, faceIndex: ex.faceIndex });
+      }
+      if (event.type === "lastTimeCounter") {
+        const sus = g.cards[event.cardId];
+        if (sus?.zone === "exile" && hasSuspend(g, sus)) sources.push({ card: sus, dataId: sus.cardId, faceIndex: 0, granted: [SUSPEND_CAST], suspendOnly: true });
+      }
+      // Salle de donjon (309.4c) : sa capacité se déclenche quand le marqueur y entre.
+      if (event.type === "roomEntered") {
+        const dungeon = g.cards[event.cardId];
+        const owner = g.players[event.playerId];
+        const room = owner?.dungeon ? dungeonRooms(owner.dungeon.name).find((r) => r.name === event.room) : undefined;
+        if (dungeon && room) sources.push({ card: dungeon, dataId: dungeon.cardId, faceIndex: 0, granted: [roomTriggerText(room)], suspendOnly: true });
+      }
+      // Initiative (725.2) : « Whenever you take the initiative and at the beginning of your upkeep, venture into Undercity. »
+      const initiative = g.initiativeCardId ? g.cards[g.initiativeCardId] : undefined;
+      if (initiative && g.initiative && (event.type === "tookInitiative" || (event.type === "step" && event.step === "upkeep" && event.playerId === g.initiative && isActivePlayer(g, g.initiative)))) {
+        sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: [event.type === "tookInitiative" ? "Whenever you take the initiative, venture into Undercity." : INITIATIVE_TEXT], suspendOnly: true });
+      }
+      if (event.type === "initiativeHit" && initiative && g.initiative === event.holderId) {
+        sources.push({ card: initiative, dataId: initiative.cardId, faceIndex: 0, granted: ["Whenever one or more creatures a player controls deal combat damage to you, that player takes the initiative."], suspendOnly: true });
+      }
+      // Radiation : « At the beginning of your precombat main phase, … » : désignation par joueur ayant des marqueurs rad.
+      if (event.type === "step" && event.step === "main1" && (g.players[event.playerId]?.counters.rad ?? 0) > 0) {
+        const rad = designationCard(g, "radiation", event.playerId);
+        sources.push({ card: rad, dataId: rad.cardId, faceIndex: 0, granted: [RADIATION_TEXT], suspendOnly: true });
+      }
+      if (event.type === "speedTrigger") {
+        const sp = designationCard(g, "speed", event.playerId);
+        sources.push({ card: sp, dataId: sp.cardId, faceIndex: 0, granted: [SPEED_TEXT], suspendOnly: true });
+      }
+      if (event.type === "miracleRevealed") {
+        const mir = g.cards[event.cardId];
+        if (mir?.zone === "hand") sources.push({ card: mir, dataId: mir.cardId, faceIndex: mir.faceIndex, granted: [MIRACLE_CAST], suspendOnly: true });
+      }
+      if (event.type === "madnessExiled") {
+        const mad = g.cards[event.cardId];
+        if (mad?.zone === "exile") sources.push({ card: mad, dataId: mad.cardId, faceIndex: mad.faceIndex, granted: [MADNESS_CAST], suspendOnly: true });
+      }
+      // Deathmist Raptor : une capacité qui fonctionne depuis le cimetière (113.6).
+      for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
+        const gy = g.cards[id]!;
+        const text = g.cardData[gy.cardId]?.oracleText ?? "";
+        if (/from your graveyard to the battlefield|if this card is in your graveyard/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      }
+      // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
+      if (event.type === "toGraveyard") {
+        const gy = g.cards[event.cardId];
+        if (gy?.zone === "graveyard" && !sources.some((s) => s.card.instanceId === gy.instanceId && s.graveyard)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      }
+      // « When you cast this spell » : le sort lui-même, sur la pile.
+      if (event.type === "cast") {
+        const spell = g.cards[event.cardId];
+        if (spell?.zone === "stack" && !spell.faceDown) sources.push({ card: spell, dataId: spell.cardId, faceIndex: spell.faceIndex, spell: true, ...(spell.spellGrants ? { granted: spell.spellGrants } : {}) });
+      }
+      // Les auras attachées au permanent parti regardent en arrière aussi (Kaya's Ghostform).
+      if (event.type === "leaves") {
+        for (const a of event.auras ?? []) {
+          if (sources.some((s) => s.card.instanceId === a.cardId)) continue;
+          const aura = g.cards[a.cardId] ?? ({ instanceId: a.cardId } as CardInstance);
+          sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
+        }
+      }
+      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl } of sources) {
+        // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
+        const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
+        const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
+        const given = (granted ?? []).flatMap((text, i) => {
+          const trigger = parsePermanentAbilities(text, sourceName).triggers[0];
+          return trigger ? [{ trigger, index: GRANTED_KEY + i, grantedText: text }] : [];
+        });
+        [...own, ...given].forEach(({ trigger, index, grantedText }) => {
+          if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
+          if (!!lostControl !== (trigger.condition.on === "lostControl")) return;
+          // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
+          if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && card.zone !== "graveyard") return;
+          if (!conditionMatches(g, trigger.condition, event, card)) return;
+          if (trigger.ifUntapped && card.tapped) return;
+          if (trigger.ifTapped && !card.tapped) return;
+          if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined, "playerId" in event ? event.playerId : undefined)) return;
+          // 603.4 / 603.10a : une source partie avec l'événement est lue telle qu'elle était sur le champ de bataille.
+          const lookback = card.zone !== "battlefield" && (event.type === "dies" || event.type === "leaves" || event.type === "unattached") && card.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
+          if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
+          // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
+          if (trigger.ifHadCounters && (event.type !== "dies" || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
+          if (trigger.ifDiedNotSubtype && (event.type !== "dies" || (event.subtypes ?? []).includes(trigger.ifDiedNotSubtype))) return;
+          if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
+          if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
+          if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
+          if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
+          if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
+          // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
+          if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
+          // « One or more … » et « only once each turn » : une seule fois pour cette action (et ce tour).
+          // « One or more creatures you control deal combat damage » : une seule fois, avec toutes les créatures.
+          // Frontier Warmonger : une capacité par adversaire attaqué, avec les créatures qui l'attaquent (lui ou ses planeswalkers).
+          if (trigger.condition.on === "attack" && trigger.condition.perOpponentDefender && event.type === "attackDeclared") {
+            const defenders = [...new Set(Object.values(event.attackers))].filter((d) => opponentsOf(g, card.controllerId).some((p) => p.id === d));
+            for (const d of defenders) {
+              const batch = Object.entries(event.attackers).filter(([, who]) => who === d).map(([id]) => id);
+              pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch, delayedPlayerId: d });
+            }
+            return;
+          }
+          // Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects, … each of them » : les attaquants qui correspondent forment le lot.
+          if (trigger.condition.on === "attack" && trigger.condition.attackersWith && event.type === "attackDeclared") {
+            const f = trigger.condition.attackersWith;
+            const batch = Object.keys(event.attackers).filter((id) => g.cards[id]?.controllerId === card.controllerId && matchesPermanent(g, g.cards[id]!, f, card.controllerId));
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+            for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch] });
+            return;
+          }
+          if (trigger.condition.on === "combatDamage" && trigger.condition.batched && event.type === "combatDamage") {
+            const perController = trigger.condition.perController;
+            // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
+            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.event.type === "combatDamage" && (perController ? p.event.controllerId === event.controllerId : p.event.playerId === event.playerId));
+            if (already.length > 0) {
+              for (const p of already) {
+                if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
+                if (p.event.type === "combatDamage") p.event = { ...p.event, amount: p.event.amount + event.amount };
+              }
+              return;
+            }
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+            for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [event.cardId] });
+            return;
+          }
+          // Blessures infligées en même temps (603.2c) : une seule capacité par source (ou par destinataire), avec le total des blessures.
+          const damageKey = damageBatchKey(trigger.condition, event);
+          if (damageKey !== undefined) {
+            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.damageKey === damageKey);
+            if (already.length > 0) {
+              for (const p of already) if ("amount" in p.event && "amount" in event) p.event = { ...p.event, amount: (p.event.amount ?? 0) + (event.amount ?? 0) } as TriggerEvent;
+              return;
+            }
+          }
+          const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone"));
+          if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
+          if (trigger.oncePerTurn) {
+            const live = g.cards[card.instanceId];
+            const used = live?.usedAbilities?.turn === g.turn.number ? live.usedAbilities.indices : [];
+            if (used.includes(TRIGGER_KEY + index)) return;
+            if (live) live.usedAbilities = { turn: g.turn.number, indices: [...used, TRIGGER_KEY + index] };
+          }
+          // « Whenever a time counter is removed » : une fois par marqueur retiré.
+          const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
+          const copies = perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event));
+          for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}) });
+        });
+      }
+    }
+  });
+  // Capacités déclenchées retardées (603.7) : « At the beginning of your next end step, … » (Necropotence) : elles existent sans leur source.
+  if (g.delayedTriggers?.length) {
+    const fired = new Set<number>();
+    // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
+    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number);
+    g.delayedTriggers.forEach((d, i) => {
+      // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
+      if (d.step === "event") {
+        const src = g.cards[d.sourceId];
+        const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
+        if (!src || !trigger) return;
+        const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
+        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && e.cardId === d.cardId)) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
+        if (hits.length === 0) return;
+        if (!d.repeat) fired.add(i);
+        for (const e of d.repeat ? hits : hits.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: e, trigger, grantedText: d.text });
+        return;
+      }
+      if (d.step === "cast") {
+        const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))));
+        const src = g.cards[d.sourceId];
+        const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
+        if (casts.length === 0) return;
+        // Glimpse of Nature : « Whenever you cast … this turn » se répète jusqu'à la fin du tour ; Galvanic Iteration ne sert qu'une fois.
+        if (!d.repeat) fired.add(i);
+        if (!src || !trigger) return;
+        for (const cast of d.repeat ? casts : casts.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: cast, trigger, grantedText: d.text });
+        return;
+      }
+      // Mana Drain : « your next main phase » (première ou seconde, 505.1).
+      const stepEvent = events.find((e) => e.type === "step" && (e.step === d.step || (d.step === "main" && (e.step === "main1" || e.step === "main2"))) && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
+      if (!stepEvent) return;
+      const src = g.cards[d.sourceId];
+      const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
+      // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
+      if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
+      if (!src || !trigger) return;
+      pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: stepEvent, trigger, grantedText: d.text, delayedCardId: d.cardId, ...(d.cardIds ? { batch: [...d.cardIds] } : {}), ...(d.zone ? { delayedZone: d.zone } : {}), ...(d.eventPlayerId ? { delayedPlayerId: d.eventPlayerId } : {}) });
+    });
+    // Repeated Reverberation : la première capacité liée qui se déclenche retire les autres de son groupe.
+    const firedGroups = new Set([...fired].map((i) => g.delayedTriggers![i]?.group).filter((x): x is string => !!x));
+    g.delayedTriggers = g.delayedTriggers.filter((d, i) => !fired.has(i) && !(d.group && firedGroups.has(d.group)));
+    if (g.delayedTriggers.length === 0) delete g.delayedTriggers;
+  }
+  if (pending.length === 0) return false;
+  const order = priorityUnits(g).flat();
+  pending.sort((a, b) => order.indexOf(a.controllerId) - order.indexOf(b.controllerId));
+  let added = 0;
+  // Ce qui est mis sur la pile ce coup-ci, par joueur, avec de quoi reconnaître deux capacités identiques.
+  const putOn: { id: CardInstanceId; controllerId: PlayerId }[] = [];
+  const pushTrigger = (instance: CardInstance) => {
+    g.stack.push(instance.instanceId);
+    putOn.push({ id: instance.instanceId, controllerId: instance.controllerId });
+  };
+  for (const p of pending) {
+    if (g.players[p.controllerId]?.hasConceded) continue;
+    if (added >= MAX_TRIGGERS_PER_ACTION) {
+      log(g, null, `Trop de capacités déclenchées d'un coup : les suivantes sont ignorées (à gérer à la main).`);
+      break;
+    }
+    const trigger = p.trigger;
+    const sourceName = g.cardData[p.dataId]?.faces?.[p.faceIndex]?.name ?? g.cardData[p.dataId]?.name ?? "?";
+    const instance = newInstance(g, p.dataId, p.controllerId, "stack");
+    instance.faceIndex = p.faceIndex;
+    instance.ownerId = p.controllerId;
+    instance.revealedTo = [...g.turnOrder];
+    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex };
+    if (p.grantedText) instance.ability.grantedText = p.grantedText;
+    const ev = p.event;
+    // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).
+    {
+      const src = g.cards[p.source.instanceId];
+      if (src?.zone === "battlefield") instance.ability.sourceMoves = src.moves ?? 0;
+      else if (src?.lastKnown && (src.moves ?? 0) === src.lastKnown.moves + 1 && (ev.type === "dies" || ev.type === "leaves" || ev.type === "sacrificed")) instance.ability.sourceMoves = src.lastKnown.moves;
+    }
+    if (ev.type === "dies" || ev.type === "leaves") {
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = ev.type === "dies" ? "graveyard" : ev.to;
+      if (ev.type === "leaves" && ev.exileLink) instance.ability.exileLink = ev.exileLink;
+      // Ce qu'était la créature (Ratadrabik copie aussi un jeton ou une copie disparus).
+      if (ev.type === "dies") {
+        instance.ability.eventDataId = ev.dataId;
+        instance.ability.eventFaceIndex = ev.faceIndex;
+      }
+    } else if (ev.type === "discarded" || ev.type === "toGraveyard") {
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
+    } else if (ev.type === "cycled") {
+      // Le X du coût de recyclage (702.29d : « X in a cycling trigger is the value paid »).
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
+      instance.xValue = ev.x;
+    } else if (ev.type === "attacks" || ev.type === "blocked" || ev.type === "enters" || ev.type === "combatDamage" || ev.type === "playerDamage" || ev.type === "cast") {
+      instance.ability.eventCardId = ev.cardId;
+      // « that player » d'une attaque : le joueur attaqué (The Spear of Bashenga).
+      const attacked = ev.type === "attacks" ? g.combat?.attackers[ev.cardId] : undefined;
+      if (attacked) instance.ability.eventPlayerId = attacked;
+      // 107.3m : la capacité d'arrivée du permanent lui-même reprend le X du sort (Verdeloth : « Kicker {X} … create X tokens »).
+      if (ev.type === "enters" && ev.x !== undefined && ev.cardId === p.source.instanceId && instance.xValue === undefined) instance.xValue = ev.x;
+      // Hydroid Krasis : « When you cast this spell, … half X … » : le X du sort lancé.
+      if (ev.type === "cast" && ev.cardId === p.source.instanceId && instance.xValue === undefined && g.cards[ev.cardId]?.xValue !== undefined) instance.xValue = g.cards[ev.cardId]!.xValue;
+    } else if (ev.type === "attackDeclared") {
+      // Exalted : « that creature » est l'unique attaquant.
+      const only = Object.keys(ev.attackers);
+      if (only.length === 1) instance.ability.eventCardId = only[0];
+    } else if (ev.type === "unattached") {
+      // « that permanent » : celui dont l'Équipement s'est détaché.
+      instance.ability.eventCardId = ev.hostId;
+      instance.ability.eventZone = "battlefield";
+    } else if (ev.type === "blockedBy") {
+      // « that creature » : le bloqueur.
+      instance.ability.eventCardId = ev.blockerId;
+    } else if (ev.type === "targeted") {
+      // Garde : « counter that spell or ability » ; conditions en pièces (« Whenever a creature becomes the target… ») : « that creature » est le permanent visé.
+      instance.ability.eventCardId = trigger.condition.filter && !/\bthat (?:spell|ability)\b/i.test(trigger.text) ? ev.cardId : ev.spellId;
+    } else if (ev.type === "tapped" || ev.type === "blocks") {
+      // « When enchanted land becomes tapped, destroy it », « Whenever a creature you control blocks » : le permanent de l'événement.
+      instance.ability.eventCardId = ev.cardId;
+      // Inferno Elemental : « blocks or becomes blocked by a creature, ~ deals 3 damage to that creature » : l'attaquant bloqué.
+      if (ev.type === "blocks" && trigger.condition.on === "combat" && trigger.condition.orBecomesBlockedBy) instance.ability.eventCardId = g.combat?.blockers[ev.cardId];
+    } else if (ev.type === "unblocked") {
+      // « Whenever ~ attacks and isn't blocked, defending player … » : le joueur attaqué ; « that creature » s'il n'y en a qu'une.
+      if (ev.cardIds.length === 1) instance.ability.eventCardId = ev.cardIds[0];
+    } else if (ev.type === "activated") {
+      // « copy that ability » : la capacité activée sur la pile.
+      instance.ability.eventCardId = ev.cardId;
+    } else if (ev.type === "manifestedDread") {
+      // Paranormal Analyst : « a card you put into your graveyard this way » (restée au cimetière, 400.7).
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventZone = "graveyard";
+    } else if (ev.type === "sacrificed") {
+      instance.ability.eventCardId = ev.cardId;
+      instance.ability.eventDataId = ev.dataId;
+      instance.ability.eventFaceIndex = ev.faceIndex;
+    }
+    if (p.batch) instance.ability.batch = [...p.batch];
+    if (p.delayedCardId) {
+      instance.ability.eventCardId = p.delayedCardId;
+      instance.ability.eventZone = p.delayedZone ?? "exile";
+    }
+    if (ev.type === "dies" || ev.type === "leaves") instance.ability.eventControllerId = ev.controllerId;
+    // « that creature's controller » (Burning Sands, Genesis Chamber) : le contrôleur de la créature disparue ou arrivée est « le joueur de l'événement ».
+    if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\bthat (?:creature|permanent|artifact|land|planeswalker)'s controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
+    if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
+    if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
+    if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && trigger.condition.perController) instance.ability.eventPlayerId = ev.controllerId;
+    if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
+    // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
+    if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && trigger.condition.to === "creature" && ev.targetId ? ev.targetId : ev.cardId;
+    // Unstable Mutation : « the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature » : le permanent enchanté.
+    if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
+    // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
+    if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
+    if ((ev.type === "dies" || ev.type === "leaves") && ev.counters) instance.ability.eventCounters = { ...ev.counters };
+    if (ev.type === "countersPut") {
+      instance.ability.eventCounters = { [ev.kind]: ev.amount };
+      instance.ability.eventCardId = ev.cardId;
+    }
+    if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
+    // 700.2b : les modes d'une capacité déclenchée se choisissent en la mettant sur la pile (Titan of Industry : puis ses cibles).
+    if (modalAtStack(g, instance, trigger.effects)) {
+      instance.modes = { atStack: true };
+      instance.targets = [];
+      // 603.3c / 700.2b : un mode sans cible légale ne peut pas être choisi ; sans assez de modes possibles, la capacité est retirée.
+      const spec = trigger.effects.modes!;
+      if (!spec.countX && legalModes(g, instance).length < modesMin(spec)) {
+        delete g.cards[instance.instanceId];
+        log(g, null, `La capacité de ${sourceName} n'a aucun mode possible (pas de cible légale) : elle est retirée.`);
+        continue;
+      }
+      pushTrigger(instance);
+      added++;
+      log(g, null, `Capacité de ${sourceName} : « ${trigger.text} » (${g.players[p.controllerId]!.name} choisit les modes).`);
+      continue;
+    }
+    // Cibles : choisies d'office quand il n'y a qu'un choix possible.
+    if (!assignAbilityTargets(g, instance, trigger.effects.targets, trigger.effects)) {
+      log(g, null, `La capacité de ${sourceName} n'a pas de cible valide.`);
+      continue;
+    }
+    pushTrigger(instance);
+    added++;
+    const aimed = (instance.targets ?? []).length > 0 ? ` (cible : ${instance.targets!.map((t) => targetName(g, t)).join(", ")})` : "";
+    log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`);
+  }
+  // Règle 603.3b : chaque joueur qui contrôle plusieurs capacités différentes en choisit l'ordre.
+  // Des capacités identiques (même source, même capacité, mêmes cibles) ne demandent aucun choix.
+  for (const controllerId of g.turnOrder) {
+    const ids = putOn.filter((x) => x.controllerId === controllerId).map((x) => x.id);
+    if (new Set(ids.map((id) => triggerIdentity(g.cards[id]!))).size < 2) continue;
+    const resolution = [...ids].reverse();
+    g.triggerOrder ??= [];
+    const existing = g.triggerOrder.find((o) => o.playerId === controllerId);
+    if (existing) existing.ids = [...resolution, ...existing.ids];
+    else g.triggerOrder.push({ playerId: controllerId, ids: resolution });
+  }
+  // Dans l'ordre APNAP.
+  if (g.triggerOrder) {
+    const apnap = priorityUnits(g).flat();
+    g.triggerOrder.sort((a, b) => apnap.indexOf(a.playerId) - apnap.indexOf(b.playerId));
+  }
+  // Les capacités mises sur la pile ont pu viser un permanent avec la garde.
+  if ((g.events as TriggerEvent[] | undefined)?.length) flushTriggers(g);
+  return added > 0;
+}

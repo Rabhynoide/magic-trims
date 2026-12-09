@@ -94,7 +94,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 
 ## Optimiser les tokens (pour toute IA)
 
-- Ne jamais lire en entier `reducer.ts` (~11 500 lignes) ni un lecteur entier sans besoin (`lecteurs/*.ts`, 100 à 400 lignes : la table des familles est dans `reference.md`), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Ne jamais lire en entier un module `reducer-*.ts` (`reducer-choix-cartes.ts` 1 700 lignes, `reducer-zones.ts` 800 ; carte dans `reference.md`) ni un lecteur entier sans besoin (`lecteurs/*.ts`, 100 à 400 lignes : la table des familles est dans `reference.md`), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
 - Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
 - Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
 - Avant de toucher une section du moteur, lire sa ligne dans le fichier de la section (`docs/regles.md` = index court, une section par fichier dans `docs/regles/`), et la mettre à jour dans la même PR.

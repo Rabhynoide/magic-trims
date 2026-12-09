@@ -1,0 +1,473 @@
+import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
+import { nextRandom } from "./rng.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
+import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
+import { withLayerScope } from "./layers.js";
+import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
+import { opponentsOf } from "./reducer-degats.js";
+import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
+import { exchangeRelationHolds, requiredTargets } from "./reducer-permanents.js";
+import { moveCardTo } from "./reducer-zones.js";
+import { cardName, log } from "./reducer-divers.js";
+import { addCounters } from "./reducer-marqueurs.js";
+import { applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
+import { startCardChoice } from "./reducer-choix-cartes.js";
+import { ActionError } from "./reducer-types.js";
+import { defendingSide } from "./reducer-combat.js";
+
+/** Spellskite (115.7c) : les emplacements de cible d'un sort ou d'une capacité sur la pile qui peuvent devenir `self` (cible légale). */
+export function retargetSlotsToSelf(g: GameState, spell: CardInstance, self: CardInstance): number[] {
+  const specs = stackTargetSpecs(g, spell);
+  const slots: number[] = [];
+  (spell.targets ?? []).forEach((t, k) => {
+    if (t.kind === "card" && t.id === self.instanceId) return;
+    if (specs[k] && isLegalTarget(g, specs[k]!, { kind: "card", id: self.instanceId }, spell.controllerId, spell.instanceId)) slots.push(k);
+  });
+  return slots;
+}
+
+
+/** Toutes les cibles valables pour une spécification. */
+export function legalTargets(g: GameState, spec: Parameters<typeof isLegalTarget>[1], casterId: PlayerId, sourceId: string): Target[] {
+  const candidates: Target[] = [
+    ...g.turnOrder.map((id) => ({ kind: "player", id }) as Target),
+    ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
+    ...g.stack.map((id) => ({ kind: "card", id }) as Target),
+    ...(spec.graveyard ? g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard).map((id) => ({ kind: "card", id }) as Target) : []),
+  ];
+  return candidates.filter((t) => isLegalTarget(g, spec, t, casterId, sourceId));
+}
+
+
+/**
+ * 700.2b / 603.3c : les modes d'une capacité déclenchée sur la pile qui peuvent être choisis : ceux dont chaque cible
+ * obligatoire a au moins un choix légal (« Goad target creature that player controls » sans créature : impossible), hors
+ * ceux déjà pris (« choose one that hasn't been chosen »). Sert au moteur (refus d'un mode illégal, retrait de la capacité
+ * quand aucun mode n'est possible) et aux bots.
+ */
+export function legalModes(g: GameState, card: CardInstance): number[] {
+  const ability = card.ability;
+  if (!ability) return [];
+  const base = stackAbilityEffects(g.cardData[card.cardId], ability);
+  const spec = base?.modes;
+  if (!base || !spec) return [];
+  const taken = spec.exclusive ? modesAlreadyChosen(g, g.cards[ability.sourceId], spec) : [];
+  const opponents = opponentsOf(g, card.controllerId).length;
+  return spec.list.flatMap((mode, i) => {
+    if (taken.includes(i)) return [];
+    const specs = expandTargetSpecs(mode.targets ?? [], opponents, anyNumberSlots(g));
+    const required = requiredTargets(specs);
+    const ok = specs.slice(0, required).every((t) => legalTargets(g, t, card.controllerId, card.instanceId).length > 0);
+    return ok ? [i] : [];
+  });
+}
+
+
+/** Le nombre minimal de modes à choisir pour cette capacité (« Choose two — » : 2). */
+export function modesMin(spec: NonNullable<SpellEffects["modes"]>): number {
+  return Math.max(1, spec.min);
+}
+
+
+/** Effets de la capacité déclenchée sur la pile, relus depuis le texte de sa source. */
+export function abilityEffects(g: GameState, card: CardInstance): SpellEffects | undefined {
+  const ability = card.ability;
+  if (!ability) return undefined;
+  const effects = stackAbilityEffects(g.cardData[card.cardId], ability);
+  return effects && flattenModes(effects, card.modes?.chosen);
+}
+
+
+export function resolveAbility(g: GameState, card: CardInstance): void {
+  const ability = card.ability!;
+  // Surveillance faite à la fin : les autres effets sont déjà appliqués.
+  if (card.scry?.after && card.scry.done) {
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  const effects = abilityEffects(g, card);
+  const targets = card.targets ?? [];
+  if (!effects) {
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  const trigger = stackTrigger(g.cardData[card.cardId], ability);
+  // Bloodchief Ascension : condition d'état revérifiée à la résolution (603.4).
+  // Écho : la condition a été vérifiée avant la réponse du joueur (le drapeau est retiré à sa réponse).
+  if (trigger?.ifState && !(trigger.unless?.echo && ability.unlessPaid !== undefined) && !ifStateHolds(g, trigger.ifState, card.controllerId, ability.sourceId ?? card.instanceId, ability.eventCardId, sourceLastKnown(g, card))) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  // « if an opponent controls more lands than you » : revérifié à la résolution (règle 603.4).
+  if (trigger?.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, ability.eventCardId, ability.eventPlayerId)) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : sa condition n'est plus remplie.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  // « … unless that player pays » : le payeur répond d'abord (entretien cumulatif : un marqueur d'âge avant).
+  if (trigger?.unless && ability.unlessPaid === undefined) {
+    const source = g.cards[ability.sourceId];
+    if (trigger.unless.perAge && !ability.aged && source?.zone === "battlefield") {
+      addCounters(g, source, "age", 1);
+      ability.aged = true;
+    }
+    const payerId = trigger.unless.payer === "event" ? ability.eventPlayerId : trigger.unless.payer === "eventController" ? (ability.eventCardId ? g.cards[ability.eventCardId]?.controllerId : undefined) : card.controllerId;
+    if (payerId && !g.players[payerId]!.hasConceded) {
+      ability.awaitingDecision = true;
+      if (payerId !== card.controllerId) ability.decider = payerId;
+      log(g, null, `${g.players[payerId]!.name} choisit s'il paie pour la capacité de ${ability.sourceName}.`);
+      return;
+    }
+    ability.unlessPaid = false;
+    if (trigger.unless.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
+  }
+  if (ability.unlessPaid) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien (le coût a été payé).`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  // « Do this only once each turn » (Terrasymbiosis) : déjà fait ce tour, la capacité ne fait rien.
+  const onceSource = trigger?.onceIfDone ? g.cards[ability.sourceId] : undefined;
+  const onceUsed = onceSource?.usedAbilities?.turn === g.turn.number ? onceSource.usedAbilities.indices : [];
+  if (trigger?.onceIfDone && onceUsed.includes(TRIGGER_KEY + ability.index)) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien : son effet a déjà eu lieu ce tour.`);
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  // « You may » : le contrôleur répond d'abord (la capacité reste sur la pile en attendant).
+  if (trigger?.optional && ability.accepted === undefined) {
+    ability.awaitingDecision = true;
+    log(g, null, `${g.players[card.controllerId]!.name} choisit s'il applique la capacité de ${ability.sourceName}.`);
+    return;
+  }
+  if (ability.accepted === false && !trigger?.effects.effects.some((e) => e.type === "fabricate" || e.type === "voyage")) {
+    moveCardTo(g, card.instanceId, "graveyard", "top");
+    return;
+  }
+  if (onceSource) onceSource.usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
+  const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
+  if (targets.length > 0 && legal.every((ok) => !ok)) {
+    log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
+  } else {
+    if (startModes(g, card, effects) || startScry(g, card, effects) || startCardChoice(g, card, withModes(effects, card), targets, legal)) return;
+    if (!card.resolveAnnounced) log(g, null, `La capacité de ${ability.sourceName} se résout.`);
+    delete card.resolveAnnounced;
+    applySpellEffects(g, card, withModes(effects, card), targets, legal);
+    if (effects.unknown.length > 0) log(g, null, `À appliquer à la main pour ${ability.sourceName} : « ${effects.unknown.join(" ")} »`);
+    if (lateSurveilPending(g.cards[card.instanceId])) return;
+  }
+  if (g.cards[card.instanceId]) moveCardTo(g, card.instanceId, "graveyard", "top");
+}
+
+
+/** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
+export function sameTarget(a: Target, b: Target): boolean {
+  return a.kind === b.kind && a.id === b.id;
+}
+
+
+/** Les cibles prévues par un sort ou une capacité de la pile. */
+export function stackTargetSpecs(g: GameState, card: CardInstance): TargetSpec[] {
+  return (card.ability ? abilityEffects(g, card) : spellEffectsOf(g, card))?.targets ?? [];
+}
+
+
+export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardInstance, targets: Target[]): void {
+  if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
+  if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
+  const fresh = !!card.freshTargets;
+  const specs = fresh ? expandTargetSpecs(stackTargetSpecs(g, card), opponentsOf(g, actor.id).length, anyNumberSlots(g)) : stackTargetSpecs(g, card);
+  if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
+  if (fresh) {
+    const dup = targetSetError(g, stackTargetSpecs(g, card), targets);
+    if (dup) throw new ActionError(dup);
+  }
+  // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).
+  const viewer = card.retargetBy !== undefined ? card.controllerId : actor.id;
+  targets.forEach((t, i) => {
+    if (!isLegalTarget(g, specs[i]!, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+  });
+  // Misdirection (115.7a) : « change the target » : une autre cible légale doit être choisie s'il en existe une.
+  if (card.mustChange && targets.length === 1 && sameTarget(targets[0]!, card.targets![0]!)) {
+    const spec = specs[0]!;
+    const others: Target[] = [...g.turnOrder.map((id) => ({ kind: "player" as const, id })), ...Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack" || c.zone === "graveyard").map((c) => ({ kind: "card" as const, id: c.instanceId }))];
+    if (others.some((t) => !sameTarget(t, card.targets![0]!) && t.id !== card.instanceId && isLegalTarget(g, spec, t, viewer, card.instanceId))) {
+      throw new ActionError("Il faut changer la cible : une autre cible légale existe (115.7a).");
+    }
+  }
+  delete card.mustChange;
+  card.targets = targets.map((t) => ({ ...t }));
+  delete card.newTargets;
+  delete card.freshTargets;
+  const redirected = card.retargetBy !== undefined;
+  delete card.retargetBy;
+  emitTargeted(g, card);
+  log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec ${redirected ? "" : "la copie de "}${cardName(g, card)}.`);
+}
+
+
+/**
+ * Les cibles d'une capacité déclenchée : choisies d'office quand il n'y a qu'un choix possible,
+ * sinon le contrôleur les choisit (`needsTargets`). `false` (et la capacité retirée) s'il n'y en a aucune.
+ */
+/**
+ * Échange de contrôle avec une relation (« with an equal or lesser mana value », « that share a card type »…) : la relation fait partie
+ * de la restriction de ciblage. Renvoie faux s'il n'existe aucune paire de cibles légales (603.3d : la capacité ne va alors pas sur la pile).
+ */
+export function exchangePairLegal(g: GameState, effects: SpellEffects | undefined, pick: (i: number) => Target[]): boolean {
+  for (const e of effects?.effects ?? []) {
+    if (e.type !== "exchangeControl" || !e.relation) continue;
+    const pairs = pick(e.a).flatMap((x) => pick(e.b).map((y) => [x, y] as const));
+    const ok = pairs.some(([x, y]) => {
+      const a = x.kind === "card" ? g.cards[x.id] : undefined;
+      const b = y.kind === "card" ? g.cards[y.id] : undefined;
+      return !!a && !!b && a.instanceId !== b.instanceId && exchangeRelationHolds(g, a, b, e.relation!);
+    });
+    if (!ok) return false;
+  }
+  return true;
+}
+
+
+/** 702.61a : le nom d'un sort à seconde scindée (« Split second ») sur la pile, s'il y en a un. */
+export function splitSecondSpell(g: GameState): string | undefined {
+  for (const id of g.stack) {
+    const c = g.cards[id];
+    if (!c || c.ability) continue;
+    const data = g.cardData[c.cardId];
+    const text = data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+    if (/^Split second\b/im.test(text)) return cardName(g, c);
+  }
+  return undefined;
+}
+
+
+/** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
+export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[]): TargetSpec[] {
+  if (!specs.some((s) => s.maxKicks)) return specs;
+  const src = g.cards[sourceId];
+  const kicks = src?.kickCount ?? (src?.kicked ? 1 : 0);
+  return kicks > 0 ? specs.map((s) => (s.maxKicks ? { ...s, max: kicks } : s)) : specs.filter((s) => !s.maxKicks);
+}
+
+
+export function assignAbilityTargets(g: GameState, instance: CardInstance, specs: TargetSpec[], effects?: SpellEffects): boolean {
+  const ability = instance.ability!;
+  if (specs.length === 0) {
+    instance.targets = [];
+    return true;
+  }
+  // Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked » (X fixé maintenant ; 0 : aucune cible).
+  if (specs.some((s) => s.maxKicks)) {
+    specs = kickedTargetSpecs(g, ability.sourceId, specs);
+    if (specs.length === 0) {
+      instance.targets = [];
+      return true;
+    }
+  }
+  specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
+  const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
+  // « Chosen at random » (Power Pack) : le moteur tire la cible, le joueur ne choisit pas.
+  for (const [i, spec] of specs.entries()) {
+    if (!spec.random || choices[i]!.length <= 1) continue;
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    choices[i] = [choices[i]![Math.floor(r.value * choices[i]!.length)]!];
+  }
+  const required = requiredTargets(specs);
+  if (choices.slice(0, required).some((c) => c.length === 0) || !exchangePairLegal(g, effects, (i) => choices[i] ?? [])) {
+    g.stack = g.stack.filter((id) => id !== instance.instanceId);
+    delete g.cards[instance.instanceId];
+    return false;
+  }
+  // « up to one target » sans aucune cible possible : on s'arrête aux cibles obligatoires.
+  if (required < specs.length && choices.slice(required).every((c) => c.length === 0)) {
+    instance.targets = choices.slice(0, required).length === required && choices.slice(0, required).every((c) => c.length === 1) ? choices.slice(0, required).map((c) => c[0]!) : [];
+    if (instance.targets.length < required) ability.needsTargets = true;
+  } else if (required === specs.length && choices.every((c) => c.length === 1)) instance.targets = choices.map((c) => c[0]!);
+  else {
+    instance.targets = [];
+    ability.needsTargets = true;
+  }
+  emitTargeted(g, instance);
+  return true;
+}
+
+
+/** Garde (ward) : chaque permanent visé par ce sort ou cette capacité « devient la cible » (règle 702.21). */
+export function emitTargeted(g: GameState, instance: CardInstance): void {
+  const seen = new Set<string>();
+  for (const t of instance.targets ?? []) {
+    if (t.kind !== "card" || seen.has(t.id) || g.cards[t.id]?.zone !== "battlefield") continue;
+    seen.add(t.id);
+    emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId });
+  }
+}
+
+
+export function targetName(g: GameState, t: Target): string {
+  if (t.kind === "player") return g.players[t.id]?.name ?? "?";
+  const card = g.cards[t.id];
+  return card ? cardName(g, card) : "?";
+}
+
+
+/** Inflige des blessures non liées au combat à un joueur ou à un permanent. */
+/** Une exigence de blocage en cours : cette créature doit bloquer cet attaquant si elle le peut (509.1c). */
+/**
+ * Une exigence de blocage (509.1c) : une paire (« Target creature blocks ~ this turn if able », une créature qui doit bloquer
+ * Lure), un bloqueur seul (« blocks each combat if able ») ou un attaquant seul (« must be blocked if able »).
+ */
+export interface BlockRequirement {
+  blockerId?: CardInstanceId;
+  attackerId?: CardInstanceId;
+  /** Ace's Baseball Bat : « must be blocked by a Dalek if able » : au moins un bloqueur de ce type de créature. */
+  bySubtype?: string;
+}
+
+
+/** La déclaration respecte-t-elle cette exigence ? */
+export function requirementObeyed(g: GameState, blockers: Record<CardInstanceId, CardInstanceId>, r: BlockRequirement): boolean {
+  if (r.bySubtype) return Object.entries(blockers).some(([b, a]) => a === r.attackerId && !!g.cards[b] && hasCreatureType(g, g.cards[b]!, r.bySubtype!));
+  if (r.blockerId && r.attackerId) return blockers[r.blockerId] === r.attackerId;
+  if (r.blockerId) return blockers[r.blockerId] !== undefined;
+  return Object.values(blockers).includes(r.attackerId!);
+}
+
+
+/**
+ * Les exigences de blocage qui pèsent sur ce joueur pour ce combat (sans doublon) : celles posées sur ses créatures (Tangle
+ * Angler, « blocks each combat if able »), celles des attaquants (« All creatures able to block ~ do so » comme Lure,
+ * « must be blocked if able »). Une exigence qui ne peut pas être respectée sans enfreindre une restriction n'existe pas (« if able »).
+ */
+export function blockRequirementsOf(g: GameState, playerId: PlayerId): BlockRequirement[] {
+  // Lecture seule : chaque paire bloqueur / attaquant relit les mêmes caractéristiques, calculées une fois dans la portée.
+  return withLayerScope(g, () => blockRequirementsIn(g, playerId));
+}
+
+
+export function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement[] {
+  const combat = g.combat;
+  if (!combat) return [];
+  const out: BlockRequirement[] = [];
+  const add = (r: BlockRequirement) => {
+    if (!out.some((o) => o.blockerId === r.blockerId && o.attackerId === r.attackerId && o.bySubtype === r.bySubtype)) out.push(r);
+  };
+  const candidates = g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c) && !c.tapped && !cantBlock(g, c));
+  const attackers = Object.entries(combat.attackers)
+    .filter(([id, defender]) => g.cards[id]?.zone === "battlefield" && defendingSide(g, defender).includes(playerId))
+    .map(([id]) => g.cards[id]!);
+  for (const c of candidates) {
+    for (const r of c.blockRequirements ?? []) {
+      const att = g.cards[r.attackerId];
+      if (r.turn !== g.turn.number || !att || !attackers.includes(att) || blockRestriction(g, c, att)) continue;
+      add({ blockerId: c.instanceId, attackerId: r.attackerId });
+    }
+    if (combatDuties(g, c).has(BLOCKS_EACH_COMBAT) && attackers.some((a) => !blockRestriction(g, c, a))) add({ blockerId: c.instanceId });
+  }
+  for (const a of attackers) {
+    const duties = combatDuties(g, a);
+    const able = candidates.filter((c) => !blockRestriction(g, c, a));
+    if (duties.has(ALL_MUST_BLOCK)) for (const c of able) add({ blockerId: c.instanceId, attackerId: a.instanceId });
+    if (duties.has(MUST_BE_BLOCKED) && able.length > 0) add({ attackerId: a.instanceId });
+    for (const d of duties) {
+      const sub = mustBeBlockedBySubtype(d);
+      if (sub && able.some((c) => hasCreatureType(g, c, sub))) add({ attackerId: a.instanceId, bySubtype: sub });
+    }
+  }
+  return out;
+}
+
+
+/**
+ * Le nombre maximal d'exigences de blocage qu'une déclaration légale peut respecter (509.1c), et une déclaration qui l'atteint.
+ * Une déclaration est légale si chaque bloqueur peut bloquer son attaquant, si un attaquant avec la menace a zéro ou au moins
+ * deux bloqueurs, et (`oneOnly`) si une seule créature bloque. Les créatures sans exigence complètent un blocage de menace ou
+ * couvrent un « must be blocked ». Recherche exhaustive sur les créatures qui ont une exigence (peu nombreuses), puis recherche
+ * d'affectation pour les autres.
+ */
+export function planBlockRequirements(g: GameState, playerId: PlayerId, requirements: BlockRequirement[], oneOnly: boolean): { best: number; blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] } {
+  const combat = g.combat!;
+  const bearers = [...new Set(requirements.flatMap((r) => (r.blockerId ? [r.blockerId] : [])))];
+  const attackers = Object.entries(combat.attackers)
+    .filter(([id, defender]) => g.cards[id]?.zone === "battlefield" && defendingSide(g, defender).includes(playerId))
+    .map(([id]) => g.cards[id]!);
+  const free = g.players[playerId]!.zones.battlefield
+    .map((id) => g.cards[id]!)
+    .filter((c) => !bearers.includes(c.instanceId) && isCreature(g, c) && !c.tapped && !cantBlock(g, c));
+  const options = bearers.map((id) => attackers.filter((a) => !blockRestriction(g, g.cards[id]!, a)));
+  const minOf = (a: CardInstance) => minBlockersOf(g, a);
+  /** Affecte un bloqueur libre distinct à chaque emplacement (un attaquant à bloquer). */
+  const assign = (slots: { a: CardInstance; sub?: string }[], used: CardInstance[] = []): CardInstance[] | null => {
+    if (slots.length === 0) return [];
+    const [first, ...rest] = slots;
+    for (const c of free) {
+      if (used.includes(c) || blockRestriction(g, c, first!.a) || (first!.sub && !hasCreatureType(g, c, first!.sub))) continue;
+      const tail = assign(rest, [...used, c]);
+      if (tail) return [c, ...tail];
+    }
+    return null;
+  };
+  let best = -1;
+  let bestBlocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[] = [];
+  const choice: (CardInstance | null)[] = [];
+  const walk = (i: number): void => {
+    if (i < bearers.length) {
+      for (const pick of [null, ...options[i]!]) {
+        choice[i] = pick;
+        walk(i + 1);
+      }
+      return;
+    }
+    const picked = bearers.flatMap((id, k) => (choice[k] ? [{ cardId: id, attackerId: choice[k]!.instanceId }] : []));
+    if (oneOnly && picked.length > 1) return;
+    const count = (a: CardInstance) => picked.filter((p) => p.attackerId === a.instanceId).length;
+    const needy = attackers.flatMap((a) => (count(a) > 0 && count(a) < minOf(a) ? Array<CardInstance>(minOf(a) - count(a)).fill(a) : []));
+    if (oneOnly && needy.length > 0) return;
+    const bearerObeyed = requirements.filter((r) => r.blockerId).filter((r) => (r.attackerId ? choice[bearers.indexOf(r.blockerId!)]?.instanceId === r.attackerId : choice[bearers.indexOf(r.blockerId!)] !== null)).length;
+    const mustBeBlocked = (a: CardInstance) => requirements.filter((r) => !r.blockerId && !r.bySubtype && r.attackerId === a.instanceId).length;
+    // Ace's Baseball Bat : « must be blocked by a Dalek if able » : couverte seulement par un bloqueur de ce type.
+    const bySub = (a: CardInstance) => requirements.filter((r) => r.bySubtype && r.attackerId === a.instanceId).map((r) => r.bySubtype!);
+    const pickedSub = (a: CardInstance, sub: string) => picked.some((p) => p.attackerId === a.instanceId && hasCreatureType(g, g.cards[p.cardId]!, sub));
+    const covered = attackers.filter((a) => count(a) > 0).reduce((n, a) => n + mustBeBlocked(a), 0) + attackers.reduce((n, a) => n + bySub(a).filter((sub) => pickedSub(a, sub)).length, 0);
+    // Les attaquants à bloquer qui n'ont encore aucun bloqueur : un bloqueur libre (deux avec la menace) les couvre.
+    type Need = { a: CardInstance; sub?: string; gain: number };
+    const optional: Need[] = [
+      ...attackers.filter((a) => count(a) === 0 && mustBeBlocked(a) > 0).map((a) => ({ a, gain: mustBeBlocked(a) })),
+      ...attackers.flatMap((a) => bySub(a).filter((sub) => !pickedSub(a, sub)).map((sub) => ({ a, sub, gain: 1 }))),
+    ];
+    for (let mask = 0; mask < 1 << optional.length; mask++) {
+      const chosen = optional.filter((_, k) => mask & (1 << k));
+      const slotNeeds: { a: CardInstance; sub?: string }[] = [...needy.map((a) => ({ a })), ...chosen.flatMap((n) => [{ a: n.a, ...(n.sub ? { sub: n.sub } : {}) }, ...Array.from({ length: Math.max(1, minOf(n.a)) - 1 - (count(n.a) > 0 ? Math.max(1, minOf(n.a)) - 1 : 0) }, () => ({ a: n.a }))])];
+      if (oneOnly && picked.length + slotNeeds.length > 1) continue;
+      const gain = chosen.reduce((n, c) => n + c.gain, 0);
+      if (bearerObeyed + covered + gain <= best) continue;
+      const who = assign(slotNeeds);
+      if (!who) continue;
+      best = bearerObeyed + covered + gain;
+      bestBlocks = [...picked, ...who.map((c, k) => ({ cardId: c.instanceId, attackerId: slotNeeds[k]!.a.instanceId }))];
+    }
+  };
+  walk(0);
+  return { best: Math.max(best, 0), blocks: bestBlocks };
+}
+
+
+/**
+ * Pour le bot : les blocages qui respectent le maximum d'exigences (509.1c) et les créatures dont l'exigence fixe le blocage
+ * (elles ne bloquent rien d'autre).
+ */
+export function requiredBlocks(g: GameState, playerId: PlayerId): { blocks: { cardId: CardInstanceId; attackerId: CardInstanceId }[]; locked: CardInstanceId[] } {
+  const requirements = blockRequirementsOf(g, playerId);
+  if (requirements.length === 0) return { blocks: [], locked: [] };
+  const { blocks } = planBlockRequirements(g, playerId, requirements, maxOneCreature(g, false));
+  return { blocks, locked: [...new Set(requirements.flatMap((r) => (r.blockerId ? [r.blockerId] : [])))] };
+}
+
+
+/** Préfixe des joueurs proposés dans le choix d'une prolifération (les autres choix sont des identifiants de cartes). */
+export const PROLIFERATE_PLAYER = "joueur:";

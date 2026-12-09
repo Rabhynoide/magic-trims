@@ -1,0 +1,507 @@
+import { nextRandom, shuffleInPlace } from "./rng.js";
+import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
+import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
+import { maxHandSizeOf, staticsOf, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
+import { resolveReplacements, type Replacement } from "./replacement.js";
+import { isCreature } from "./combat.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
+import { removeFromZone, zoneList } from "./reducer-zones.js";
+import { activePlayers } from "./reducer-verification.js";
+import { cardName, handSizeDiscards, log, names } from "./reducer-divers.js";
+import { ActionError } from "./reducer-types.js";
+import { speedUp } from "./reducer-joueurs.js";
+import { subtypesOf } from "./reducer-sorts.js";
+import { currentTypeLine } from "./reducer-mana.js";
+import { removeAttacker } from "./reducer-combat.js";
+import { copiable, enterCopyData } from "./reducer-marqueurs.js";
+
+export function shuffleLibrary(g: GameState, player: PlayerState): void {
+  shuffleZone(g, player.zones.library);
+}
+
+
+/** Mélange une pioche cachée (bibliothèque, machinations, plans). */
+export function shuffleZone(g: GameState, library: CardInstanceId[]): void {
+  g.rngState = shuffleInPlace(library, g.rngState);
+  // Après un mélange, plus personne ne sait où sont les cartes : on leur
+  // donne de nouveaux identifiants pour qu'on ne puisse pas les suivre.
+  for (let i = 0; i < library.length; i++) {
+    const card = g.cards[library[i]!]!;
+    card.revealedTo = [];
+    library[i] = renameInstance(g, card.instanceId, false);
+  }
+}
+
+
+/** Crée une nouvelle instance de carte (non placée dans une zone). */
+export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zone: Zone): CardInstance {
+  const instance: CardInstance = {
+    instanceId: newInstanceId(g),
+    cardId,
+    ownerId,
+    controllerId: ownerId,
+    zone,
+    tapped: false,
+    faceDown: false,
+    faceIndex: 0,
+    counters: {},
+    isToken: false,
+    isCommander: false,
+    revealedTo: [],
+  };
+  if (zone === "battlefield") {
+    instance.summoningSick = true;
+    instance.enteredTurn = g.turn.number;
+    // 306.5b : un planeswalker (jeton copie compris, Jace, Mirror Mage) arrive avec autant de marqueurs de loyauté que sa loyauté imprimée.
+    const data = g.cardData[cardId];
+    const loyalty = parseInt(data?.faces?.[0]?.loyalty ?? data?.loyalty ?? "", 10);
+    if (Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) {
+      instance.counters["loyalty"] = loyalty;
+      instance.hasLoyalty = true;
+    }
+  }
+  g.cards[instance.instanceId] = instance;
+  return instance;
+}
+
+
+export function newInstanceId(g: GameState): string {
+  // Identifiant aléatoire : il ne révèle rien sur l'ordre ou le contenu du deck.
+  let id: string;
+  do {
+    id = "c";
+    for (let i = 0; i < 2; i++) {
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      id += Math.floor(r.value * 2 ** 32).toString(36).padStart(7, "0");
+    }
+  } while (g.cards[id]);
+  return id;
+}
+
+
+/**
+ * Donne un nouvel identifiant à une carte et met à jour toutes les
+ * références (blessures et taxe de commandant comprises, car un commandant
+ * reste le même commandant d'une zone à l'autre).
+ */
+export function renameInstance(g: GameState, oldId: CardInstanceId, updateZone = true): CardInstanceId {
+  const card = g.cards[oldId]!;
+  const newId = newInstanceId(g);
+  delete g.cards[oldId];
+  card.instanceId = newId;
+  g.cards[newId] = card;
+  if (updateZone) {
+    const list = zoneList(g, card);
+    const index = list.indexOf(oldId);
+    if (index >= 0) list[index] = newId;
+  }
+  for (const other of Object.values(g.cards)) {
+    if (other.attachedTo === oldId) other.attachedTo = newId;
+  }
+  if (card.isCommander) {
+    for (const player of Object.values(g.players)) {
+      renameKey(player.commanderDamage, oldId, newId);
+      renameKey(player.commanderCasts, oldId, newId);
+    }
+    for (const choice of g.commanderChoices ?? []) if (choice.cardId === oldId) choice.cardId = newId;
+  }
+  return newId;
+}
+
+
+export function renameKey(record: Record<string, number>, oldKey: string, newKey: string): void {
+  if (oldKey in record) {
+    record[newKey] = record[oldKey]!;
+    delete record[oldKey];
+  }
+}
+
+
+export function addRevealed(card: CardInstance, players: PlayerId[]): void {
+  for (const id of players) if (!card.revealedTo.includes(id)) card.revealedTo.push(id);
+}
+
+
+/**
+ * Prochain joueur actif dans l'ordre du tour. En tours partagés, on saute les
+ * coéquipiers du joueur actuel : c'est l'équipe suivante qui joue.
+ */
+export function nextActivePlayer(g: GameState, from: PlayerId): PlayerId | null {
+  const start = g.turnOrder.indexOf(from);
+  const skip = g.settings.sharedTurns ? teamOf(g, from) : [from];
+  for (let i = 1; i <= g.turnOrder.length; i++) {
+    const candidate = g.turnOrder[(start + i) % g.turnOrder.length]!;
+    if (skip.includes(candidate) && candidate !== from) continue;
+    if (!g.players[candidate]!.hasConceded) return candidate;
+  }
+  return null;
+}
+
+
+/** Au nettoyage, le tour ne passe pas tant que le joueur actif a trop de cartes en main. */
+export function assertHandSizeRespected(g: GameState): void {
+  const waiting = activePlayers(g).filter((p) => handSizeDiscards(g, p.id) > 0);
+  if (waiting.length === 0) return;
+  throw new ActionError(
+    `${names(waiting)} ${waiting.length > 1 ? "doivent" : "doit"} d'abord défausser jusqu'à ${[...new Set(waiting.map((p) => maxHandSizeOf(g, p.id)))].join(" / ")} cartes en main.`,
+  );
+}
+
+
+/** Tant qu'un joueur n'a pas fini son mulligan, la partie n'avance pas. */
+export function assertMulligansDone(g: GameState): void {
+  const waiting = Object.values(g.players).filter((p) => !p.hasConceded && p.mulliganBottom > 0);
+  if (waiting.length === 0) return;
+  throw new ActionError(
+    `${names(waiting)} ${waiting.length > 1 ? "doivent" : "doit"} d'abord mettre des cartes au-dessous de ${waiting.length > 1 ? "leur" : "sa"} bibliothèque (mulligan).`,
+  );
+}
+
+
+export function assertStackEmpty(g: GameState): void {
+  if (g.stack.length > 0) throw new ActionError("La pile n'est pas vide : elle doit d'abord se résoudre.");
+}
+
+
+/**
+ * Ceux qui reçoivent la priorité, dans l'ordre du tour à partir du joueur
+ * actif. En tours partagés, une équipe la reçoit en bloc.
+ */
+export function priorityUnits(g: GameState): PlayerId[][] {
+  const start = g.turnOrder.indexOf(g.turn.activePlayerId);
+  const units: PlayerId[][] = [];
+  for (let i = 0; i < g.turnOrder.length; i++) {
+    const id = g.turnOrder[(start + i) % g.turnOrder.length]!;
+    if (g.players[id]!.hasConceded || units.some((u) => u.includes(id))) continue;
+    const unit = g.settings.sharedTurns ? teamOf(g, id).filter((m) => !g.players[m]!.hasConceded) : [id];
+    units.push(unit);
+  }
+  return units;
+}
+
+
+export function samePriorityUnit(g: GameState, a: PlayerId, b: PlayerId): boolean {
+  return a === b || (g.settings.sharedTurns && areTeammates(g, a, b));
+}
+
+
+/**
+ * Tient la priorité à jour après une action (hors « passer ») : quand un
+ * joueur met un objet sur la pile, il reçoit la priorité et les passes
+ * repartent de zéro ; si la pile change autrement, c'est au joueur actif.
+ */
+export function updatePriority(before: GameState, g: GameState, actor: PlayerState): void {
+  if (g.stack.length === 0) {
+    // Une fenêtre de réponse (pile vide) reste ouverte tant que le tour n'a pas changé.
+    const keep =
+      g.priority?.pending &&
+      g.turn.number === before.turn.number &&
+      g.turn.activePlayerId === before.turn.activePlayerId &&
+      !g.players[g.priority.playerId]!.hasConceded;
+    if (!keep) g.priority = null;
+    return;
+  }
+  const addedIds = g.stack.filter((id) => !before.stack.includes(id));
+  // Un sort lancé : son lanceur reçoit la priorité ; seulement des capacités déclenchées : le joueur actif.
+  const added = addedIds.some((id) => !g.cards[id]?.ability || g.cards[id]!.ability!.activated);
+  if (!added && addedIds.length > 0) {
+    g.priority = { playerId: turnDriverId(g), passed: [] };
+    return;
+  }
+  const changed = g.stack.length !== before.stack.length || g.stack.some((id, i) => before.stack[i] !== id);
+  if (added) g.priority = { playerId: actor.id, passed: [] };
+  else if (changed || !g.priority) g.priority = { playerId: turnDriverId(g), passed: [] };
+  // Un joueur qui abandonne en tenant la priorité la laisse au suivant.
+  if (g.players[g.priority.playerId]!.hasConceded) {
+    const from = g.turnOrder.indexOf(g.priority.playerId);
+    const next = g.turnOrder.map((_, i) => g.turnOrder[(from + 1 + i) % g.turnOrder.length]!).find((id) => !g.players[id]!.hasConceded);
+    g.priority.playerId = next ?? turnDriverId(g);
+  }
+}
+
+
+/**
+ * Résout l'objet du dessus de la pile. Le moteur ne connaît pas encore les
+ * effets des cartes : il range la carte (champ de bataille pour un permanent,
+ * cimetière pour un éphémère ou un rituel) et les joueurs appliquent l'effet.
+ */
+/** Note un événement qui peut déclencher des capacités (seulement quand l'hôte fait respecter les règles). */
+/** Note les points de vie perdus ce tour (Wound Reflection). */
+export function noteLifeLost(g: GameState, playerId: PlayerId, amount: number): void {
+  for (const p of lifeSharers(g, playerId)) {
+    const before = p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0;
+    p.lifeLost = { turn: g.turn.number, amount: before + amount };
+  }
+}
+
+
+/** Grafted Exoskeleton : `card` vient de se détacher de `hostId` (« becomes unattached from a permanent »). */
+export function emitUnattached(g: GameState, card: CardInstance, hostId: CardInstanceId | undefined): void {
+  if (!hostId || card.attachedTo === hostId) return;
+  emit(g, { type: "unattached", cardId: card.instanceId, hostId, controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex });
+}
+
+
+export function emit(g: GameState, event: TriggerEvent): void {
+  if ((event.type === "lifeGain" || event.type === "lifeLoss") && event.amount > 0 && g.players[event.playerId]) {
+    const p = g.players[event.playerId]!;
+    const seen = p.lifeEvents?.turn === g.turn.number ? p.lifeEvents : { turn: g.turn.number, gains: 0, losses: 0 };
+    p.lifeEvents = event.type === "lifeGain" ? { ...seen, gains: seen.gains + 1 } : { ...seen, losses: seen.losses + 1 };
+    event = { ...event, nth: event.type === "lifeGain" ? p.lifeEvents.gains : p.lifeEvents.losses };
+  }
+  if (event.type === "lifeLoss") noteLifeLost(g, event.playerId, event.amount);
+  if (event.type === "lifeLoss" && event.amount > 0) speedUp(g, event.playerId);
+  // Soif de sang (702.54) : un joueur a reçu des blessures ce tour.
+  if (event.type === "playerDamaged" && event.amount > 0 && g.players[event.playerId]) {
+    const hit = g.players[event.playerId]!;
+    hit.damagedTurn = g.turn.number;
+    hit.damageTakenThisTurn = { turn: g.turn.number, total: (hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn.total : 0) + event.amount };
+  }
+  if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
+  (g.events ??= []).push(event);
+}
+
+
+/** Retient les types de créature d'une créature qui attaque ou arrive ce tour (« if you attacked with a Hero this turn »). */
+export function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "entered"): void {
+  const p = g.players[card.controllerId];
+  if (!p || card.faceDown || !isCreature(g, card)) return;
+  const seen = p.turnSeen?.turn === g.turn.number ? p.turnSeen : { turn: g.turn.number, attacked: [], entered: [] };
+  const types = isChangeling(g, card) ? ["*"] : subtypesOf(currentTypeLine(g, card));
+  seen[key] = [...new Set([...seen[key], ...types])];
+  p.turnSeen = seen;
+}
+
+
+export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: number, fromMove = false): void {
+  // 800.4b, 800.4d : un jeton qui serait créé sous le contrôle (ou avec pour propriétaire) un joueur qui a quitté la partie n'est pas créé.
+  if (!fromMove && card.isToken && card.zone === "battlefield" && (g.players[card.controllerId]?.hasConceded || g.players[card.ownerId]?.hasConceded)) {
+    removeFromZone(g, card);
+    if (g.combat) removeAttacker(g.combat, card.instanceId);
+    delete g.cards[card.instanceId];
+    log(g, null, `Aucun jeton ${cardName(g, card)} n'est créé : ${g.players[card.controllerId]!.name} a quitté la partie (800.4b).`);
+    return;
+  }
+  // Un jeton créé directement sur le champ de bataille (111.1) : les remplacements d'arrivée s'appliquent aussi (614.1c, 616.1b-c).
+  if (!fromMove && card.isToken && card.zone === "battlefield" && !card.faceDown) {
+    const e = entryReplacement(g, card, card.controllerId, card.cardId, card.faceIndex);
+    if (e.dataId !== card.cardId) {
+      card.copyBaseId = card.cardId;
+      card.cardId = e.dataId;
+      card.faceIndex = 0;
+    }
+    if (e.controllerId !== card.controllerId) {
+      removeFromZone(g, card);
+      card.controllerId = e.controllerId;
+      card.baseControllerId = e.controllerId;
+      g.players[e.controllerId]!.zones.battlefield.push(card.instanceId);
+    }
+  }
+  emit(g, {
+    type: "enters",
+    cardId: card.instanceId,
+    controllerId: card.controllerId,
+    creature: !card.faceDown && isCreature(g, card),
+    ...(cast ? { cast } : {}),
+    ...(x !== undefined ? { x } : {}),
+    ...(!card.faceDown && /\bLand\b/.test(currentTypeLine(g, card)) ? { land: true } : {}),
+  });
+}
+
+
+export type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
+
+
+/**
+ * Remplacements de l'arrivée sur le champ de bataille qui changent le contrôleur (Gather Specimens, 616.1b) ou font arriver
+ * l'objet en copie (Essence of the Wild, Infinite Reflection, 616.1c). Ils passent avant les autres remplacements d'arrivée
+ * (arrive engagé, avec des marqueurs, Mox Diamond…), qui sont ensuite lus sur l'objet tel qu'il arrive (614.12). Quand l'ordre
+ * change le résultat (deux Essence, deux Gather Specimens), c'est le joueur sous le contrôle duquel l'objet arriverait qui choisit (616.1).
+ */
+export function entryReplacement(g: GameState, card: CardInstance, controllerId: PlayerId, dataId: string, faceIndex: number): EntryEvent {
+  const start: EntryEvent = { controllerId, dataId, faceIndex };
+  const effects = entryEffects(g, card);
+  if (effects.length === 0) return start;
+  const out = resolveReplacements<EntryEvent>(start, effects, {
+    score: (e) => (e.controllerId === controllerId ? 0 : 1),
+    chooser: { playerId: controllerId, what: `Arrivée de ${cardName(g, card)} sur le champ de bataille` },
+  }).event;
+  if (out.controllerId !== controllerId) log(g, null, `${cardName(g, card)} arrive sous le contrôle de ${g.players[out.controllerId]!.name} à la place.`);
+  if (out.dataId !== dataId) log(g, null, `${cardName(g, card)} arrive en copie de ${g.cardData[out.dataId]?.name ?? "?"}.`);
+  return out;
+}
+
+
+/** Les remplacements d'arrivée 616.1b-c qui pourraient s'appliquer à `card`. */
+export function entryEffects(g: GameState, card: CardInstance): Replacement<EntryEvent>[] {
+  if (card.faceDown) return [];
+  const isCreatureData = (e: EntryEvent) => {
+    const d = g.cardData[e.dataId];
+    return /\bCreature\b/.test(d?.faces?.[e.faceIndex]?.typeLine ?? d?.typeLine ?? "");
+  };
+  const effects: Replacement<EntryEvent>[] = [];
+  (g.enterControls ?? []).forEach((r, i) => {
+    const taker = g.players[r.controllerId];
+    if (!taker || taker.hasConceded) return;
+    effects.push({
+      id: `enterControl:${i}`,
+      label: `${r.sourceName} : sous le contrôle de ${taker.name}`,
+      tier: "control",
+      applies: (e) => isCreatureData(e) && e.controllerId !== r.controllerId && !areTeammates(g, e.controllerId, r.controllerId),
+      apply: (e) => ({ ...e, controllerId: r.controllerId }),
+    });
+  });
+  for (const p of Object.values(g.players)) {
+    if (p.hasConceded) continue;
+    for (const id of p.zones.battlefield) {
+      const source = g.cards[id];
+      if (!source || id === card.instanceId) continue;
+      // `staticsOf` ne garde que des statiques imprimés : sans « othersEnterAsCopy » imprimé, inutile de chercher plus loin.
+      if (!rawStaticsOf(g, source).some((s) => s.kind === "othersEnterAsCopy")) continue;
+      staticsOf(g, source).forEach((s, i) => {
+        if (s.kind !== "othersEnterAsCopy" || (s.nontoken && card.isToken)) return;
+        const model = s.of === "self" ? source : source.attachedTo ? g.cards[source.attachedTo] : undefined;
+        if (!model || model.zone !== "battlefield") return;
+        const values = copiable(g, model);
+        const copyId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, false);
+        effects.push({
+          id: `enterCopy:${id}:${i}`,
+          label: `${cardName(g, source)} : en copie de ${cardName(g, model)}`,
+          tier: "copy",
+          applies: (e) => e.controllerId === p.id && isCreatureData(e),
+          apply: (e) => ({ ...e, dataId: copyId, faceIndex: 0 }),
+        });
+      });
+    }
+  }
+  return effects;
+}
+
+
+/** Les capacités déclenchées « une fois par tour » sont notées dans `usedAbilities` à partir de cet index. */
+export const TRIGGER_KEY = 1000;
+
+
+/** Texte des jetons prédéfinis (règle 111.10). */
+export const NAMED_TOKENS: Record<string, string> = {
+  Treasure: "{T}, Sacrifice this artifact: Add one mana of any color.",
+  Food: "{2}, {T}, Sacrifice this artifact: You gain 3 life.",
+  Clue: "{2}, Sacrifice this artifact: Draw a card.",
+  Blood: "{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card.",
+  // Marvel (Wakanda Forever) : artefact indestructible dont le mana ne sert qu'aux sorts d'artefact (et aux capacités).
+  Vibranium: "Indestructible\n{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.",
+  // 111.10c, h, s, t, u, v, e : les autres jetons prédéfinis (« this token » du texte officiel devient « this artifact » comme pour Treasure).
+  Gold: "Sacrifice this artifact: Add one mana of any color.",
+  Powerstone: "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.",
+  Map: "{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.",
+  Junk: "{T}, Sacrifice this artifact: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.",
+  Lander: "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+  Mutagen: "{1}, {T}, Sacrifice this artifact: Put a +1/+1 counter on target creature. Activate only as a sorcery.",
+  Shard: "{2}, Sacrifice this enchantment: Scry 1, then draw a card.",
+};
+
+
+/** Index des capacités déclenchées données (Malakir Rebirth), pour les distinguer de celles de la carte. */
+export const GRANTED_KEY = 2000;
+
+/** Les deux capacités déclenchées d'une carte suspendue (702.62a), lues comme des capacités données. */
+/** Déguisement (702.168a) : la capacité de la créature face cachée. */
+export const DISGUISE_WARD = "Ward {2}";
+
+export const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter from ~.";
+
+export const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";
+
+/** Folie (702.35a) : la capacité déclenchée que donne le mot-clé à la carte défaussée en exil. */
+export const MADNESS_CAST = "When you discard ~ this way, cast ~ by paying its madness cost.";
+
+export const MIRACLE_CAST = "When you reveal ~ this way, you may cast ~ by paying its miracle cost.";
+
+
+/** Au plus autant de capacités déclenchées par action : garde-fou contre les boucles sans fin. */
+export const MAX_TRIGGERS_PER_ACTION = 50;
+
+
+/**
+ * Met sur la pile les capacités déclenchées par les événements notés, dans
+ * l'ordre du tour à partir du joueur actif (règle 603.3b). Retourne vrai si
+ * au moins une capacité a été ajoutée.
+ */
+/** Yarok, Twinflame Travelers : combien de fois de plus la capacité se déclenche. */
+export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent): number {
+  let extra = 0;
+  for (const doubler of permanents) {
+    if (doubler.controllerId !== source.controllerId) continue;
+    for (const st of staticsOf(g, doubler)) {
+      if (st.kind !== "triggerDoubler") continue;
+      if (st.entering && event.type === "enters") {
+        const entered = g.cards[event.cardId];
+        const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
+        if ((!st.enteringTypes || st.enteringTypes.some((t) => new RegExp(`\\b${t}\\b`).test(tl))) && (!st.enteringYours || entered?.controllerId === doubler.controllerId)) extra++;
+      }
+      // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
+      const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
+      if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
+      if (st.subtypes) {
+        const data = g.cardData[dataId];
+        const face = data?.faces?.[faceIndex];
+        const has = (sub: string) => typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", sub);
+        // Une seule fois de plus, même si le permanent est à la fois Shaman et Wizard.
+        if (st.subtypes.some((x) => has(x.subtype) && (!x.other || doubler.instanceId !== source.instanceId))) extra++;
+      }
+      if (st.subtype && doubler.instanceId !== source.instanceId) {
+        const data = g.cardData[dataId];
+        const face = data?.faces?.[faceIndex];
+        if (typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", st.subtype)) extra++;
+      }
+    }
+  }
+  return extra;
+}
+
+
+/** Deux capacités déclenchées ont la même identité quand elles ont même source, même capacité et mêmes effets choisis. */
+export function triggerIdentity(card: CardInstance): string {
+  const a = card.ability;
+  // La carte à l'origine de l'événement ne compte que si le texte s'y réfère (« that creature », « it »…) :
+  // deux Fynn déclenchés par deux créatures différentes font la même chose (« that player gets two poison counters »).
+  const refersToEventCard = /\b(that (creature|permanent|card|spell|land|artifact|enchantment|token|planeswalker)|it|its|them|their)\b/i.test(
+    (a?.text ?? "").replace(/\bthat player(?:'s)?\b/gi, ""),
+  );
+  return JSON.stringify([
+    a?.sourceId, a?.text, refersToEventCard ? a?.eventCardId : undefined, a?.eventPlayerId, a?.eventAmount, refersToEventCard ? a?.batch : undefined, card.targets, card.modes,
+  ]);
+}
+
+
+/** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
+export function anyNumberSlots(g: GameState): number {
+  return Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length;
+}
+
+
+/**
+ * Clé de regroupement des blessures infligées en même temps (603.2c) : « Whenever ~ deals damage » une fois par source,
+ * « deals combat damage to a creature » une fois par créature blessée, « an opponent is dealt damage » une fois par adversaire,
+ * « ~ is dealt damage » une fois par permanent blessé. `undefined` : pas de regroupement.
+ */
+/** Les Auras et Équipements attachés à un permanent, retenus avec l'événement de blessures (« enchanted creature deals damage »). */
+export function attachmentsOf(g: GameState, card: CardInstance): { attachments?: Extract<TriggerEvent, { type: "damageDealt" }>["attachments"] } {
+  const list = Object.values(g.cards)
+    .filter((a) => a.zone === "battlefield" && a.attachedTo === card.instanceId && !a.faceDown)
+    .map((a) => ({ cardId: a.instanceId, controllerId: a.controllerId, dataId: a.cardId, faceIndex: a.faceIndex }));
+  return list.length > 0 ? { attachments: list } : {};
+}
+
+
+export function damageBatchKey(c: TriggerCondition, event: TriggerEvent): string | undefined {
+  if (c.on === "damaged" && event.type === "damaged") return event.cardId;
+  // Darien : « Whenever you're dealt damage » : une fois par événement de blessures (603.2c), avec le total.
+  if (c.on === "youDealt" && event.type === "playerDamaged") return `joueur:${event.playerId}`;
+  if (c.on !== "dealsDamage" || event.type !== "damageDealt") return undefined;
+  if (c.by === "any") return event.playerId ?? event.targetId;
+  if (c.to === "creature") return `${event.cardId}>${event.targetId}`;
+  if (c.to === "opponent") return `${event.cardId}>${event.playerId}`;
+  return event.cardId;
+}

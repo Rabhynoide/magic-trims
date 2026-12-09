@@ -1,0 +1,650 @@
+import { counterKey, counterLabel } from "./counters.js";
+import { nextRandom, shuffleInPlace } from "./rng.js";
+import { lifeSharers, turnDriverId } from "./modes.js";
+import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
+import { stackTrigger } from "./triggers.js";
+import { mayStayTapped, isCreatureSubtype } from "./statics.js";
+import { nextTimestamp } from "./layers.js";
+import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
+import { type CardInstanceId } from "./types.js";
+import { ActionError, type Handler } from "./reducer-types.js";
+import { cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
+import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo } from "./reducer-zones.js";
+import { addRevealed, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
+import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
+import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
+import { advanceTurn, extraPhaseNext, followingStep, passTurn } from "./reducer-tour.js";
+import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTargets, emitTargeted, exchangePairLegal, kickedTargetSpecs, legalModes, resolveAbility, targetName } from "./reducer-cibles.js";
+import { opponentsOf } from "./reducer-degats.js";
+import { activateAbility } from "./reducer-activation.js";
+import { payMana, resolveTop } from "./reducer-pile.js";
+import { applySpellEffects, copyPerCreatureOptions, noteSurveil } from "./reducer-effets.js";
+import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
+import { leaveGame } from "./reducer-joueurs.js";
+
+export const actions_divers: { [T in "adjustMana" | "adjustCardCounter" | "attach" | "revealCards" | "adjustLife" | "setMonarch" | "adjustPoison" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+
+
+  adjustMana(g, actor, { mana, delta }) {
+    if (!isManaType(mana)) throw new ActionError("Type de mana inconnu.");
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100) throw new ActionError("Quantité invalide.");
+    const value = actor.manaPool[mana] + delta;
+    if (value < 0) throw new ActionError(`Tu n'as pas assez de mana ${MANA_LABELS[mana]}.`);
+    actor.manaPool[mana] = value;
+    log(g, actor.id, `${actor.name} ${delta > 0 ? "ajoute" : "dépense"} ${formatMana(Array(Math.abs(delta)).fill(mana))}.`);
+  },
+
+  adjustCardCounter(g, actor, { cardId, kind: typed, delta }) {
+    const card = getCard(g, cardId);
+    assertCanHandle(g, actor, card);
+    if (!typed.trim()) throw new ActionError("Type de marqueur vide.");
+    // Un nom saisi en français ou en anglais (« étourdissement », « stun ») désigne le même marqueur (counters.ts).
+    const kind = counterKey(typed);
+    const value = Math.max(0, (card.counters[kind] ?? 0) + delta);
+    if (value === 0) delete card.counters[kind];
+    else card.counters[kind] = value;
+    log(g, actor.id, `${actor.name} ${delta >= 0 ? "ajoute" : "retire"} ${plural(Math.abs(delta), `marqueur ${counterLabel(kind)}`)} ${delta >= 0 ? "sur" : "de"} ${cardName(g, card)}.`);
+  },
+
+  attach(g, actor, { cardId, targetId }) {
+    const card = getCard(g, cardId);
+    assertCanHandle(g, actor, card);
+    const previousHost = card.attachedTo;
+    if (targetId === null) {
+      delete card.attachedTo;
+      log(g, actor.id, `${actor.name} détache ${cardName(g, card)}.`);
+      emitUnattached(g, card, previousHost);
+      return;
+    }
+    if (targetId === cardId) throw new ActionError("Une carte ne peut pas s'attacher à elle-même.");
+    const target = getCard(g, targetId);
+    if (card.zone !== "battlefield" || target.zone !== "battlefield") {
+      throw new ActionError("Les deux cartes doivent être sur le champ de bataille.");
+    }
+    card.attachedTo = targetId;
+    card.timestamp = nextTimestamp(g);
+    log(g, actor.id, `${actor.name} attache ${cardName(g, card)} à ${cardName(g, target)}.`);
+    emitUnattached(g, card, previousHost);
+    noteAttached(g, card);
+  },
+
+  revealCards(g, actor, { cardIds, to }) {
+    const targets = to === "all" ? g.turnOrder : to;
+    for (const id of targets) getPlayer(g, id);
+    const names: string[] = [];
+    for (const id of cardIds) {
+      const card = getCard(g, id);
+      if (!canSee(g, card, actor.id)) throw new ActionError("Tu ne peux révéler qu'une carte que tu vois.");
+      addRevealed(card, targets);
+      names.push(cardName(g, card));
+    }
+    const audience = to === "all" ? "à tous" : `à ${targets.map((id) => g.players[id]!.name).join(", ")}`;
+    // Le journal est public : on ne nomme les cartes que si elles sont révélées à tous.
+    const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
+    log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
+  },
+
+  adjustLife(g, actor, { playerId, delta }) {
+    getPlayer(g, playerId);
+    const sharers = lifeSharers(g, playerId);
+    for (const p of sharers) p.life += delta;
+    if (delta < 0) noteLifeLost(g, playerId, -delta);
+    const who = names(sharers);
+    const verb = sharers.length > 1 ? (delta >= 0 ? "gagnent" : "perdent") : delta >= 0 ? "gagne" : "perd";
+    log(g, actor.id, `${who} ${verb} ${Math.abs(delta)} PV (${sharers[0]!.life}).`);
+  },
+
+  setMonarch(g, actor, { playerId }) {
+    if (playerId === null) {
+      delete g.monarch;
+      log(g, actor.id, "Il n'y a plus de monarque.");
+      return;
+    }
+    getPlayer(g, playerId);
+    setMonarch(g, playerId);
+  },
+
+  adjustPoison(g, actor, { playerId, delta }) {
+    getPlayer(g, playerId);
+    const sharers = lifeSharers(g, playerId);
+    for (const p of sharers) p.poison = Math.max(0, p.poison + delta);
+    const total = sharers[0]!.poison;
+    log(g, actor.id, `${names(sharers)} ${sharers.length > 1 ? "ont" : "a"} ${plural(total, "marqueur poison", "marqueurs poison")}.`);
+  },
+
+  adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {
+    getPlayer(g, playerId);
+    const commander = getCard(g, commanderId);
+    if (!commander.isCommander) throw new ActionError("Cette carte n'est pas un commandant.");
+    const sharers = lifeSharers(g, playerId);
+    const total = Math.max(0, (sharers[0]!.commanderDamage[commanderId] ?? 0) + delta);
+    for (const p of sharers) {
+      p.commanderDamage[commanderId] = total;
+      if (affectLife ?? true) p.life -= delta;
+    }
+    const verb = sharers.length > 1 ? (delta >= 0 ? "subissent" : "retirent") : delta >= 0 ? "subit" : "retire";
+    log(
+      g,
+      actor.id,
+      `${names(sharers)} ${verb} ${Math.abs(delta)} blessures de ${cardName(g, commander)} (total ${total}/${g.settings.commanderDamageLimit}).`,
+    );
+  },
+
+  nextStep(g, actor, { to }) {
+    assertTurnDriver(g, actor);
+    assertStackEmpty(g);
+    assertMulligansDone(g);
+    assertNoResponseWindow(g);
+    assertHandSizeRespected(g);
+    if (to === undefined && g.turn.step === "cleanup") return advanceTurn(g, actor, { type: "passTurn" });
+    if (to !== undefined && !isTurnStep(to)) throw new ActionError("Étape inconnue.");
+    // Phases supplémentaires (500.8) : la suite peut être une étape plus « tôt » dans la liste (second combat).
+    const following = followingStep(g);
+    const target = to ?? (stepIndex(following) < stepIndex(g.turn.step) ? following : TURN_STEPS[stepIndex(g.turn.step) + 1]!);
+    if (stepIndex(target) <= stepIndex(g.turn.step) && !(target === following && extraPhaseNext(g))) {
+      throw new ActionError("On ne revient pas en arrière dans le tour.");
+    }
+    advanceTurn(g, actor, { type: "nextStep", to: target });
+  },
+
+  passTurn(g, actor) {
+    assertTurnDriver(g, actor);
+    assertStackEmpty(g);
+    assertMulligansDone(g);
+    assertNoResponseWindow(g);
+    assertHandSizeRespected(g);
+    if (nextActivePlayer(g, g.turn.activePlayerId) === null) throw new ActionError("Plus aucun joueur en lice.");
+    advanceTurn(g, actor, { type: "passTurn" });
+  },
+
+  chooseNameType(g, actor, { cardId, name, creatureType }) {
+    const pending = g.nameTypeChoice;
+    if (!pending || pending.cardId !== cardId) throw new ActionError("Aucun choix de nom n'est en attente pour cette carte.");
+    if (pending.playerId !== actor.id) throw new ActionError("Seul le contrôleur de l'Équipement choisit.");
+    const n = (name ?? "").trim();
+    const t = (creatureType ?? "").trim();
+    if (!n) throw new ActionError("Choisis un nom de carte de créature.");
+    if (!/^[A-Z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)?$/.test(t) || !isCreatureSubtype(t)) throw new ActionError("Choisis un type de créature (un mot, en anglais : Human, Elf…).");
+    const card = getCard(g, cardId);
+    card.chosenNameType = { name: n, type: t };
+    delete g.nameTypeChoice;
+    log(g, actor.id, `${actor.name} choisit le nom « ${n} » et le type de créature ${t} pour ${cardName(g, card)}.`);
+  },
+
+  stayTapped(g, actor, { cardId, keep }) {
+    const card = getCard(g, cardId);
+    if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur du permanent choisit de le dégager ou non.");
+    if (!mayStayTapped(g, card)) throw new ActionError(`${cardName(g, card)} n'a pas « You may choose not to untap ».`);
+    if (keep) card.stayTapped = true;
+    else delete card.stayTapped;
+    log(g, actor.id, keep ? `${actor.name} ne dégagera pas ${cardName(g, card)} à son étape de dégagement.` : `${actor.name} dégagera ${cardName(g, card)} à son étape de dégagement.`);
+  },
+
+  setPriorityStops(g, actor, { stops }) {
+    if (!Array.isArray(stops) || !stops.every((s) => RESPONSE_STEPS.has(s))) {
+      throw new ActionError("On ne peut s'arrêter qu'aux étapes clés.");
+    }
+    actor.priorityStops = TURN_STEPS.filter((s) => stops.includes(s));
+  },
+
+  chooseTargets(g, actor, { cardId, targets }) {
+    const card = getCard(g, cardId);
+    if (card.newTargets && (!card.ability || card.retargetBy !== undefined)) return chooseCopyTargets(g, actor, card, targets);
+    const ability = card.ability;
+    if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
+    if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
+    const raw = abilityEffects(g, card);
+    const effects = raw && raw.targets.some((s) => s.maxKicks) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets) } : raw;
+    const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
+    if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
+    // « Pour chaque adversaire » : une cible au plus par adversaire.
+    if (effects.targets.some((s) => s.perOpponent || s.perPlayer)) {
+      const owners = targets.filter((t) => t.kind === "card").map((t) => (g.cards[t.id]?.zone === "graveyard" ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId));
+      if (new Set(owners).size !== owners.length) throw new ActionError(effects.targets.some((s) => s.perPlayer) ? "Une seule cible par joueur." : "Une seule cible par adversaire.");
+      const missing = missingPerPlayerTarget(g, effects.targets, targets, actor.id, card.instanceId);
+      if (missing) throw new ActionError(`Choisis aussi une cible contrôlée par ${missing}.`);
+    }
+    targets.forEach((t, i) => {
+      const spec = specAt(effects.targets, i)!;
+      if (!isLegalTarget(g, spec, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
+    });
+    const dup = targetSetError(g, effects.targets, targets);
+    if (dup) throw new ActionError(dup);
+    if (!exchangePairLegal(g, effects, (i) => (targets[i] ? [targets[i]!] : []))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
+    card.targets = targets.map((t) => ({ ...t }));
+    delete ability.needsTargets;
+    emitTargeted(g, card);
+    log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
+  },
+
+  activateAbility(g, actor, { cardId, index, targets, sacrifice, sacrifices, color, exile, crew, discard, tap, payWith, x }) {
+    activateAbility(g, actor, cardId, index, targets ?? [], sacrifice, color, exile, crew, sacrifices, discard, tap, payWith, x ?? 0);
+  },
+
+  decideOptional(g, actor, { cardId, accept, choice, x, faceDown }) {
+    const card = getCard(g, cardId);
+    const ability = card.ability;
+    if (!ability?.awaitingDecision || card.zone !== "stack") throw new ActionError("Cette capacité n'attend pas de réponse.");
+    const decider = ability.decider ?? card.controllerId;
+    if (decider !== actor.id) throw new ActionError(`C'est à ${g.players[decider]!.name} de décider.`);
+    const trigger = stackTrigger(g.cardData[card.cardId], ability);
+    // « … unless that player pays {1} » : payer empêche l'effet.
+    if (ability.decider !== undefined || (trigger?.unless && ability.unlessPaid === undefined)) {
+      const u = trigger!.unless!;
+      const age = u.perAge ? Math.max(1, g.cards[ability.sourceId]?.counters["age"] ?? 1) : 1;
+      if (accept) {
+        if (u.discard && u.discardRandom) {
+          if (actor.zones.hand.length === 0) throw new ActionError("Ta main est vide : tu ne peux pas défausser.");
+          const hand = [...actor.zones.hand];
+          g.rngState = shuffleInPlace(hand, g.rngState);
+          const picked = getCard(g, hand[0]!);
+          const name = cardName(g, picked);
+          discardCard(g, picked.instanceId);
+          log(g, actor.id, `${actor.name} défausse ${name} (au hasard).`);
+        } else if (u.discard) {
+          const chosen = choice ? g.cards[choice] : undefined;
+          if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError("Choisis une carte de ta main à défausser.");
+          if (u.discardType && !new RegExp(`\\b${u.discardType}\\b`, "i").test(g.cardData[chosen.cardId]?.faces?.[0]?.typeLine ?? g.cardData[chosen.cardId]?.typeLine ?? "")) throw new ActionError(`Il faut défausser une carte de type ${u.discardType}.`);
+          const name = cardName(g, chosen);
+          discardCard(g, chosen.instanceId);
+          log(g, actor.id, `${actor.name} défausse ${name}.`);
+        }
+        // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
+        const src = g.cards[ability.sourceId];
+        if (u.permanent) {
+          const chosen = choice ? g.cards[choice] : undefined;
+          if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, u.permanent.filter, actor.id) || (u.permanent.another && chosen.instanceId === ability.sourceId)) {
+            throw new ActionError(`Choisis un(e) ${permanentLabel(u.permanent.filter)} que tu contrôles.`);
+          }
+          const name = cardName(g, chosen);
+          if (u.permanent.action === "sacrifice") {
+            sacrificePermanent(g, chosen);
+            log(g, actor.id, `${actor.name} sacrifie ${name}.`);
+          } else {
+            moveCardTo(g, chosen.instanceId, "hand", "top");
+            log(g, actor.id, `${actor.name} remet ${name} dans sa main.`);
+          }
+        }
+        if (u.exileGraveyard) {
+          const gy = actor.zones.graveyard.map((id) => g.cards[id]!).filter((c) => !u.exileGraveyard!.type || new RegExp(`\\b${u.exileGraveyard!.type}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""));
+          const chosen = u.exileGraveyard.top ? gy.at(-1) : choice ? g.cards[choice] : undefined;
+          if (!chosen || chosen.zone !== "graveyard" || chosen.ownerId !== actor.id) throw new ActionError(u.exileGraveyard.top ? `Tu n'as aucune carte ${u.exileGraveyard.type ?? ""} dans ton cimetière.` : "Choisis une carte de ton cimetière à exiler.");
+          const name = cardName(g, chosen);
+          moveCardTo(g, chosen.instanceId, "exile", "top");
+          log(g, actor.id, `${actor.name} exile ${name} de son cimetière.`);
+        }
+        if (u.removeCounter) {
+          if (!src || src.zone !== "battlefield" || (src.counters[u.removeCounter] ?? 0) <= 0) throw new ActionError(`Il n'y a aucun marqueur ${u.removeCounter} à retirer.`);
+          src.counters[u.removeCounter] = src.counters[u.removeCounter]! - 1;
+          log(g, actor.id, `${actor.name} retire un marqueur ${u.removeCounter} de ${cardName(g, src)}.`);
+        }
+        if (u.life) {
+          if (actor.life < u.life * age) throw new ActionError("Tu n'as pas assez de points de vie.");
+          payLife(g, actor, u.life * age);
+        }
+        if (u.mana) {
+          const x = u.xPower ? unlessX(g, ability.sourceId) : 0;
+          const paid = payMana(g, actor, u.mana.repeat(age), x, 0, undefined, "payer ce coût");
+          log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+        }
+        if (u.life) log(g, actor.id, `${actor.name} paie ${u.life * age} PV.`);
+      } else {
+        log(g, actor.id, `${actor.name} ne paie pas pour « ${ability.text} ».`);
+      }
+      ability.unlessPaid = accept;
+      if (u.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
+      delete ability.awaitingDecision;
+      delete ability.decider;
+      resolveAbility(g, card);
+      return;
+    }
+    if (accept && trigger) {
+      const sac = trigger.effects.effects.find((e) => e.type === "sacrifice");
+      if (sac && sac.type === "sacrifice") {
+        const chosen = choice ? g.cards[choice] : undefined;
+        if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, sac.filter, actor.id)) {
+          throw new ActionError(`Choisis un(e) ${permanentLabel(sac.filter)} à sacrifier.`);
+        }
+        ability.choice = chosen.instanceId;
+      }
+      if (trigger.payLife) payLife(g, actor, trigger.payLife);
+      if (trigger.payMana) {
+        let xValue = 0;
+        if (/\{X\}/i.test(trigger.payMana)) {
+          xValue = x ?? 0;
+          const max = trigger.effects.effects.some((e) => e.type === "copyEventSpellPerCreature") ? copyPerCreatureOptions(g, card).length : (ability.eventAmount ?? 100);
+          if (!Number.isInteger(xValue) || xValue < 0 || xValue > max) throw new ActionError(`X doit être entre 0 et ${max}.`);
+          card.xValue = xValue;
+        }
+        const paid = payMana(g, actor, trigger.payMana, xValue, 0, undefined, "payer ce coût");
+        log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+      }
+    }
+    delete ability.awaitingDecision;
+    ability.accepted = accept;
+    if (accept && faceDown) ability.faceDown = true;
+    log(g, actor.id, `${actor.name} ${accept ? "accepte" : "refuse"} : « ${ability.text} ».`);
+    resolveAbility(g, card);
+  },
+
+  chooseCards(g, actor, { cardId, cardIds }) {
+    const card = getCard(g, cardId);
+    const pending = card.cardChoice;
+    if (!pending || card.zone !== "stack") throw new ActionError("Aucun choix de cartes n'est en attente.");
+    const chooser = pending.playerId ?? card.controllerId;
+    if (chooser !== actor.id) throw new ActionError(`C'est à ${g.players[chooser]!.name} de choisir.`);
+    const chosen = [...new Set(cardIds)];
+    // 800.4g : le contrôleur de l'objet a désigné le joueur qui fait le choix à la place du joueur parti.
+    if (pending.reassign) {
+      const pick = chosen.length === 1 && pending.options.includes(chosen[0]!) ? chosen[0]!.slice(PROLIFERATE_PLAYER.length) : undefined;
+      if (!pick) throw new ActionError("Choisis un joueur.");
+      card.cardChoice = { ...pending.reassign, playerId: pick };
+      log(g, actor.id, `${actor.name} désigne ${g.players[pick]!.name} pour faire ce choix (800.4g).`);
+      return;
+    }
+    if (chosen.length < pending.min || chosen.length > pending.max || chosen.some((id) => !pending.options.includes(id))) {
+      throw new ActionError(pending.min === pending.max ? `Choisis ${plural(pending.max, "carte")} parmi celles proposées.` : `Choisis au plus ${plural(pending.max, "carte")} parmi celles proposées.`);
+    }
+    if (pending.lessIfType && chosen.length < pending.max) {
+      const only = chosen.length === 1 && new RegExp(`\\b${pending.lessIfType}\\b`, "i").test(g.cardData[g.cards[chosen[0]!]!.cardId]?.typeLine ?? "");
+      if (!only) throw new ActionError(`Défausse ${plural(pending.max, "carte")}, ou une seule carte de type ${pending.lessIfType}.`);
+    }
+    // Myriad Landscape : « two basic land cards that share a land type ».
+    if (pending.sameLandType && chosen.length > 1) {
+      const types = (id: CardInstanceId) => ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("—")[1] ?? ""));
+      if (!types(chosen[0]!).some((t) => chosen.every((id) => types(id).includes(t)))) throw new ActionError("Les terrains choisis doivent partager un type de terrain.");
+    }
+    if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
+      throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
+    }
+    // « … unless its controller pays {3} » : répondre « oui » paie (un paiement impossible est refusé, la réponse reste à donner).
+    if (pending.payMana && chosen.length > 0) {
+      const paid = payMana(g, actor, pending.payMana, 0, 0, undefined, "payer ce coût");
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
+    }
+    card.choices = { ...(card.choices ?? {}), [pending.index]: chosen };
+    delete card.cardChoice;
+    if (card.ability) resolveAbility(g, card);
+    else resolveTop(g, card.instanceId);
+  },
+
+  declineCast(g, actor, { cardId }) {
+    const pending = g.pendingCast;
+    if (!pending || pending.cardId !== cardId) throw new ActionError("Aucun lancer gratuit n'est en attente pour cette carte.");
+    if (pending.playerId !== actor.id) throw new ActionError("Seul le joueur qui peut lancer cette carte y renonce.");
+    const card = getCard(g, cardId);
+    delete g.pendingCast;
+    delete card.castPermission;
+    log(g, actor.id, `${actor.name} ne lance pas ${cardName(g, card)}.`);
+    if (pending.declined === "bottom") {
+      const moved = moveCardTo(g, cardId, "library", "bottom");
+      // 702.85a, « in a random order » : mêlée au hasard aux cartes mises dessous par le même effet.
+      const library = g.players[moved.ownerId]!.zones.library;
+      const group = [...(pending.randomBottom ?? []).filter((id) => library.includes(id)), moved.instanceId];
+      if (moved.zone === "library" && group.length > 1) {
+        const rest = library.filter((id) => !group.includes(id));
+        g.rngState = shuffleInPlace(group, g.rngState);
+        library.splice(0, library.length, ...rest, ...group);
+      }
+    }
+    // Découvrir (701.57a) : la carte non lancée va dans la main.
+    if (pending.declined === "hand") moveCardTo(g, cardId, "hand", "top");
+    // Folie (702.35a) : la carte non lancée va au cimetière.
+    if (pending.declined === "graveyard") moveCardTo(g, cardId, "graveyard", "top");
+    // Chandra, Torch of Defiance : « If you don't, Chandra deals 2 damage to each opponent » (fin de la même résolution).
+    const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
+    if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
+    promoteCastQueue(g, pending.playerId, pending.queue);
+  },
+
+  commanderZone(g, actor, { cardId, accept }) {
+    const index = g.commanderChoices?.findIndex((c) => c.cardId === cardId) ?? -1;
+    if (index < 0) throw new ActionError("Ce commandant n'attend aucun choix.");
+    const card = getCard(g, cardId);
+    if (card.ownerId !== actor.id) throw new ActionError("Seul le propriétaire d'un commandant choisit sa zone.");
+    g.commanderChoices!.splice(index, 1);
+    if (g.commanderChoices!.length === 0) delete g.commanderChoices;
+    if (accept) {
+      moveCardTo(g, cardId, "command", "top");
+      log(g, actor.id, `${actor.name} met ${cardName(g, card)} dans la zone de commandement.`);
+    } else {
+      card.commanderDeclined = true;
+      log(g, actor.id, `${actor.name} laisse ${cardName(g, card)} ${zoneTo(card.zone)}.`);
+    }
+  },
+
+  orderTriggers(g, actor, { ids }) {
+    const index = g.triggerOrder?.findIndex((o) => o.playerId === actor.id) ?? -1;
+    if (index < 0) throw new ActionError("Aucune de tes capacités déclenchées n'attend son ordre.");
+    const group = g.triggerOrder![index]!;
+    if (ids.length !== group.ids.length || !group.ids.every((id) => ids.includes(id)) || new Set(ids).size !== ids.length) {
+      throw new ActionError("L'ordre doit reprendre exactement les capacités déclenchées à ordonner.");
+    }
+    // Sur la pile, la dernière mise se résout en premier : on remplit les mêmes places, du dessous vers le dessus.
+    const slots = group.ids.map((id) => g.stack.indexOf(id)).sort((a, b) => a - b);
+    [...ids].reverse().forEach((id, i) => {
+      g.stack[slots[i]!] = id;
+    });
+    g.triggerOrder!.splice(index, 1);
+    if (g.triggerOrder!.length === 0) delete g.triggerOrder;
+    const label = (id: CardInstanceId) => g.cards[id]?.ability?.sourceName ?? "?";
+    log(g, actor.id, `${actor.name} ordonne ses capacités déclenchées : ${ids.map(label).join(", puis ")} (la première se résout en premier).`);
+  },
+
+  chooseReplacement() {
+    // Traité par `applyAction` : la réponse relance l'action qui a posé la question.
+    throw new ActionError("Aucun choix d'effet de remplacement n'est en attente.");
+  },
+
+  chooseMana(g, actor, { mana }) {
+    const pending = g.pendingMana;
+    if (!pending || pending.playerId !== actor.id) throw new ActionError("Aucun choix de mana n'est en attente.");
+    if (mana.length !== pending.count) throw new ActionError(`Choisis exactement ${pending.count} mana.`);
+    if (mana.some((m) => !pending.allowed.includes(m))) throw new ActionError(`Couleurs permises : ${formatMana(pending.allowed)}.`);
+    if (pending.sameColor && new Set(mana).size > 1) throw new ActionError("Tout le mana doit être de la même couleur.");
+    if (pending.distinct && new Set(mana).size < mana.length) throw new ActionError("Le mana doit être de couleurs différentes.");
+    if (pending.restrict) {
+      for (const m of mana) (actor.restrictedMana ??= []).push({ mana: m, subtype: pending.restrict, abilities: false });
+      log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName} ; réservé aux sorts : ${pending.restrict.toLowerCase()}).`);
+      delete g.pendingMana;
+      return;
+    }
+    for (const m of mana) actor.manaPool[m] += 1;
+    if (pending.persist) {
+      const keep = actor.manaPersist?.turn === g.turn.number ? actor.manaPersist.mana : emptyPool();
+      for (const m of mana) keep[m] += 1;
+      actor.manaPersist = { turn: g.turn.number, mana: keep };
+    }
+    log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName})${pending.persist ? " ; il reste jusqu'à la fin du tour" : ""}.`);
+    delete g.pendingMana;
+  },
+
+  keepLegend(g, actor, { cardId }) {
+    const choice = g.legendChoices?.find((c) => c.playerId === actor.id && c.ids.includes(cardId));
+    if (!choice) throw new ActionError("Ce permanent n'est pas à choisir pour la règle des légendes.");
+    // Les autres partent avec les autres actions d'état du passage, quand chacun a choisi (704.3, 704.5j : `scanStateBasedActions`).
+    (g.legendKept ??= []).push(cardId);
+    g.legendChoices = g.legendChoices!.filter((c) => c !== choice);
+    if (g.legendChoices.length === 0) delete g.legendChoices;
+  },
+
+  chooseModes(g, actor, { cardId, modes }) {
+    const card = getCard(g, cardId);
+    if (!card.modes || card.modes.chosen || card.zone !== "stack") throw new ActionError("Aucun choix de modes n'est en attente.");
+    if (card.controllerId !== actor.id) throw new ActionError("Seul son contrôleur choisit les modes.");
+    const effects = card.ability ? abilityEffects(g, card) : spellEffectsOf(g, card);
+    const spec = effects?.modes;
+    if (!spec) throw new ActionError("Ce sort n'a pas de modes.");
+    // Akroma's Will : « if you control a commander as you cast this spell » (noté en lançant le sort).
+    const chosen = checkModes(spec, modes, card.ability ? controlsCommander(g, actor.id) : !!card.castWithCommander, card.xValue ?? 0);
+    // 700.2b : un mode dont une cible obligatoire n'a aucun choix légal ne peut pas être choisi.
+    if (card.ability && card.modes.atStack) {
+      const possible = legalModes(g, card);
+      if (chosen.some((i) => !possible.includes(i) && !modesAlreadyChosen(g, g.cards[card.ability!.sourceId], spec).includes(i))) throw new ActionError("Ce mode n'a aucune cible légale : il ne peut pas être choisi.");
+    }
+    if (spec.exclusive && card.ability) {
+      const source = g.cards[card.ability.sourceId];
+      if (source && chosen.some((i) => modesAlreadyChosen(g, source, spec).includes(i))) throw new ActionError("Ce mode a déjà été choisi.");
+      if (source?.zone === "battlefield") {
+        source.modesChosen = [...modesAlreadyChosen(g, source, spec), ...chosen];
+        source.modesChosenTurn = g.turn.number;
+      }
+    }
+    card.modes.chosen = chosen;
+    log(g, actor.id, `${actor.name} choisit : ${chosen.map((i) => `« ${spec.list[i]!.label} »`).join(", ")}.`);
+    // 700.2b : capacité déclenchée : les modes sont choisis en la mettant sur la pile, puis ses cibles (Titan of Industry) ; elle se résout plus tard.
+    if (card.ability && (card.modes.atStack || modesTargeted(effects))) {
+      const targets = abilityEffects(g, card)!.targets;
+      if (targets.length > 0) assignAbilityTargets(g, card, targets);
+      return;
+    }
+    if (card.ability) resolveAbility(g, card);
+    else resolveTop(g, card.instanceId);
+  },
+
+  scry(g, actor, { cardId, top, bottom, shuffle }) {
+    const card = getCard(g, cardId);
+    if (!card.scry || card.scry.done || card.zone !== "stack") throw new ActionError("Aucun regard n'est en attente pour ce sort.");
+    if (card.controllerId !== actor.id) throw new ActionError("Seul son contrôleur range les cartes du regard.");
+    const library = actor.zones.library;
+    const looked = library.slice(0, card.scry.count);
+    const chosen = [...top, ...bottom];
+    if (chosen.length !== looked.length || new Set(chosen).size !== chosen.length || chosen.some((id) => !looked.includes(id))) {
+      throw new ActionError(`Range exactement les ${plural(looked.length, "carte")} du dessus de ta bibliothèque.`);
+    }
+    if (card.scry.topOnly && bottom.length > 0) throw new ActionError("Les cartes regardées retournent toutes au-dessus de ta bibliothèque.");
+    if (card.scry.keepOne && top.length > 1) throw new ActionError("Une seule carte au plus reste au-dessus de ta bibliothèque.");
+    if (shuffle && !card.scry.mayShuffle) throw new ActionError("Ce sort ne permet pas de mélanger.");
+    if (card.scry.surveil) {
+      // Surveillance (701.25a) : les cartes écartées vont au cimetière, le reste au-dessus dans l'ordre choisi.
+      library.splice(0, looked.length, ...top);
+      for (const id of bottom) moveCardTo(g, id, "graveyard", "top");
+      card.scry.done = true;
+      log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au cimetière.`);
+      noteSurveil(g, actor);
+    } else {
+      library.splice(0, looked.length);
+      library.unshift(...top);
+      // Thassa's Oracle : « the rest on the bottom of your library in a random order ».
+      const under = [...bottom];
+      if (card.scry.keepOne) g.rngState = shuffleInPlace(under, g.rngState);
+      library.push(...under);
+      card.scry.done = true;
+      if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
+      else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+    }
+    if (shuffle) {
+      shuffleLibrary(g, actor);
+      log(g, actor.id, `${actor.name} mélange sa bibliothèque.`);
+    }
+    if (card.ability) resolveAbility(g, card);
+    else resolveTop(g, card.instanceId);
+  },
+
+  passPriority(g, actor) {
+    const priority = g.priority;
+    if (!priority) throw new ActionError("La pile est vide : personne n'a la priorité.");
+    const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    if (picking) throw new ActionError(`${g.players[picking.cardChoice!.playerId ?? picking.controllerId]!.name} doit d'abord choisir une carte pour ${cardName(g, picking)}.`);
+    const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen);
+    if (choosing) throw new ActionError(`${g.players[choosing.controllerId]!.name} doit d'abord choisir les modes de ${cardName(g, choosing)}.`);
+    const scrying = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done);
+    if (scrying) throw new ActionError(`${g.players[scrying.controllerId]!.name} doit d'abord ranger les cartes de son regard.`);
+    const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (deciding) {
+      throw new ActionError(`${g.players[deciding.ability!.decider ?? deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
+    }
+    const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+    if (copying) throw new ActionError(`${g.players[copying.retargetBy ?? copying.controllerId]!.name} doit d'abord choisir les cibles de ${copying.retargetBy ? "" : "la copie de "}${cardName(g, copying)}.`);
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (waiting) {
+      throw new ActionError(
+        `${g.players[waiting.controllerId]!.name} doit d'abord choisir les cibles de la capacité de ${waiting.ability!.sourceName}.`,
+      );
+    }
+    if (!samePriorityUnit(g, priority.playerId, actor.id)) {
+      throw new ActionError(`C'est à ${g.players[priority.playerId]!.name} d'agir.`);
+    }
+    const units = priorityUnits(g);
+    const unit = units.find((u) => u.includes(actor.id))!;
+    priority.passed = [...new Set([...priority.passed, ...unit])];
+    log(g, actor.id, `${names(unit.map((id) => g.players[id]!))} ${unit.length > 1 ? "passent" : "passe"}.`);
+    if (priority.pending && g.stack.length === 0) {
+      // Pile vide : on cherche le prochain qui veut répondre, sinon le tour avance.
+      const from = units.indexOf(unit);
+      const next = units
+        .slice(from + 1)
+        .find((u) => !u.some((id) => priority.passed.includes(id)) && unitWantsToRespond(g, u, g.turn.step));
+      if (next) {
+        priority.playerId = next[0]!;
+        return;
+      }
+      const pending = priority.pending;
+      g.priority = null;
+      advanceTurn(g, g.players[turnDriverId(g)]!, pending, true);
+      return;
+    }
+    if (units.every((u) => u.some((id) => priority.passed.includes(id)))) {
+      resolveTop(g);
+      g.priority = g.stack.length > 0 ? { playerId: turnDriverId(g), passed: [] } : null;
+      return;
+    }
+    const next = units[(units.indexOf(unit) + 1) % units.length]!;
+    priority.playerId = next[0]!;
+  },
+
+  setSchemeInMotion(g, actor) {
+    if (g.archenemyId !== actor.id) throw new ActionError("Seul l'archenemy met des machinations en marche.");
+    const top = actor.zones.schemes[0];
+    if (!top) throw new ActionError("Ta pioche de machinations est vide.");
+    const scheme = moveCardTo(g, top, "command", "top");
+    log(g, actor.id, `${actor.name} met en marche la machination ${cardName(g, scheme)}.`);
+  },
+
+  planeswalk(g, actor) {
+    if (!g.settings.planechase) throw new ActionError("La variante Planechase n'est pas activée.");
+    planeswalk(g, actor);
+  },
+
+  rollPlanarDie(g, actor) {
+    if (!g.settings.planechase) throw new ActionError("La variante Planechase n'est pas activée.");
+    const cost = g.turn.planarDieRolls;
+    g.turn.planarDieRolls += 1;
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    // Dé planaire : une face planeswalk, une face chaos, quatre faces vierges.
+    const face = Math.floor(r.value * 6);
+    // 706.7 : « whenever a player rolls one or more dice » se déclenche aussi (les effets qui lisent un nombre, comme « ignore the lowest roll », l'ignorent).
+    emit(g, { type: "diceRolled", playerId: actor.id });
+    const costText = cost > 0 ? ` (coût : {${cost}})` : "";
+    if (face === 0) {
+      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : planeswalk !`);
+      planeswalk(g, actor);
+    } else if (face === 1) {
+      const plane = g.plane[0];
+      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : chaos${plane ? ` (${cardName(g, g.cards[plane]!)})` : ""} !`);
+    } else {
+      log(g, actor.id, `${actor.name} lance le dé planaire${costText} : rien.`);
+    }
+  },
+
+  rollDie(g, actor, { sides }) {
+    if (!Number.isInteger(sides) || sides < 2 || sides > 1000) {
+      throw new ActionError("Nombre de faces invalide.");
+    }
+    const r = nextRandom(g.rngState);
+    g.rngState = r.state;
+    const result = 1 + Math.floor(r.value * sides);
+    log(g, actor.id, `${actor.name} lance un dé à ${sides} faces : ${result}.`);
+  },
+
+  concede(g, actor) {
+    if (actor.hasConceded) throw new ActionError("Tu as déjà abandonné.");
+    // Quand les points de vie sont partagés, l'équipe perd ensemble.
+    const leaving = g.settings.sharedTeamLife ? lifeSharers(g, actor.id) : [actor];
+    log(g, actor.id, `${names(leaving)} ${leaving.length > 1 ? "abandonnent" : "abandonne"} la partie.`);
+    leaveGame(g, leaving);
+  }
+};
+

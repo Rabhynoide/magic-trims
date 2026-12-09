@@ -1,0 +1,404 @@
+import { type ManaSource } from "./actions.js";
+import { counterLabel } from "./counters.js";
+import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
+import { shuffleInPlace } from "./rng.js";
+import { reduceGenericCost, subtractManaCost } from "./activated.js";
+import { isActivePlayer } from "./modes.js";
+import { formatMana, isManaType, type ManaType } from "./mana.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
+import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
+import { staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
+import { textBoxOf } from "./layers.js";
+import { creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
+import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
+import { ActionError } from "./reducer-types.js";
+import { emitTargeted, splitSecondSpell, targetName } from "./reducer-cibles.js";
+import { cardName, log, names, plural } from "./reducer-divers.js";
+import { COMBAT_STEPS, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
+import { commanderColorCount, commanderColors, controlsCommander } from "./reducer-sorts.js";
+import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
+import { anyNumberSlots, emit, newInstance, samePriorityUnit } from "./reducer-instances.js";
+import { opponentsOf } from "./reducer-degats.js";
+import { V } from "./reducer-variables.js";
+import { payMana } from "./reducer-pile.js";
+import { removeCounters, setCounter } from "./reducer-marqueurs.js";
+import { applySpellEffects } from "./reducer-effets.js";
+
+export function activateAbility(
+  g: GameState,
+  actor: PlayerState,
+  cardId: CardInstanceId,
+  index: number,
+  targets: Target[],
+  sacrificeId: CardInstanceId | undefined,
+  color: ManaType | undefined,
+  exileIds: CardInstanceId[] = [],
+  crewIds: CardInstanceId[] = [],
+  moreSacrificeIds: CardInstanceId[] = [],
+  discardIds: CardInstanceId[] = [],
+  tapIds: CardInstanceId[] = [],
+  payWith?: ManaSource[],
+  xPaid = 0,
+): void {
+  const card = getCard(g, cardId);
+  const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
+  if (!ability) throw new ActionError("Capacité inconnue.");
+  // 702.61a seconde scindée : pas de capacité activée autre qu'une capacité de mana tant que le sort est sur la pile.
+  const split = ability.mana ? undefined : splitSecondSpell(g);
+  if (split) throw new ActionError(`Seconde scindée : tant que ${split} est sur la pile, aucune capacité autre que de mana ne peut être activée.`);
+  // Au-delà des capacités imprimées : une capacité activée gagnée (couche 6), dont le texte suit la capacité sur la pile.
+  const grantedActivation = index >= abilitiesOf(g.cardData[card.cardId], card.faceIndex).activated.length || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? ability.text : undefined;
+  const name = cardName(g, card);
+  if (ability.zone === "battlefield") {
+    if (card.zone !== "battlefield" || card.controllerId !== actor.id) throw new ActionError(`Tu ne contrôles pas ${name}.`);
+    const mute = grantedTo(g, card).keywords;
+    if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE) || mute.includes(CANT_ACTIVATE_NONMANA)) throw new ActionError(`${name} ne peut pas activer de capacité : ses capacités activées ne peuvent pas être activées.`);
+  } else if ((card.zone !== ability.zone && !(ability.commandZone && card.zone === "command" && card.isCommander)) || card.ownerId !== actor.id) {
+    throw new ActionError(ability.zone === "hand" ? "Cette capacité s'active depuis ta main." : `Cette capacité s'active depuis ton cimetière.`);
+  }
+  // Moment : vitesse de rituel, ou dès qu'on a la priorité (les capacités de mana, à tout moment).
+  if (ability.ownTurn && !isActivePlayer(g, actor.id)) throw new ActionError("Cette capacité ne s'active que pendant ton tour.");
+  if (ability.notInCombat && COMBAT_STEPS.includes(g.turn.step)) throw new ActionError("Cette capacité ne s'active pas pendant le combat.");
+  if (ability.beforeAttackers && !["untap", "upkeep", "draw", "main1", "beginCombat"].includes(g.turn.step)) {
+    throw new ActionError("Cette capacité ne s'active que pendant ton tour, avant la déclaration des attaquants.");
+  }
+  if (ability.onlyUpkeep && g.turn.step !== "upkeep") throw new ActionError("Cette capacité ne s'active que pendant ton entretien.");
+  if (ability.ifCommander && !controlsCommander(g, actor.id)) throw new ActionError("Il faut contrôler ton commandant pour activer cette capacité.");
+  if (ability.ifAttached && !(card.attachedTo && g.cards[card.attachedTo]?.zone === "battlefield")) throw new ActionError(`${name} n'est attaché à aucune créature.`);
+  if (ability.ifBlessing && !actor.citysBlessing) throw new ActionError("Il faut avoir la bénédiction de la cité pour activer cette capacité.");
+  if (ability.maxSpeed && (actor.speed ?? 0) < 4) throw new ActionError("Vitesse maximale : il faut que ta vitesse soit de 4 pour activer cette capacité.");
+  if (ability.activateIf && !staticConditionHolds(g, ability.activateIf, card)) throw new ActionError("La condition d'activation n'est pas remplie.");
+  if (ability.ifControls) {
+    const need = ability.ifControls;
+    const have = actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...need.filter, controller: "you" }, actor.id)).length;
+    if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
+  }
+  if (!ability.mana) {
+    if (ability.sorcery) assertSorceryTiming(g, actor, "activer cette capacité");
+    else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
+      throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
+    }
+  }
+  const { cost } = ability;
+  const loyaltyAbility = cost.loyalty !== undefined;
+  const usedKey = loyaltyAbility ? -1 : index;
+  const used = card.usedAbilities?.turn === g.turn.number ? card.usedAbilities.indices : [];
+  if (loyaltyAbility ? used.filter((i) => i === usedKey).length >= loyaltyActivationsAllowed(g, card) : ability.oncePerTurn && used.includes(usedKey)) {
+    throw new ActionError(loyaltyAbility ? `${name} a déjà activé ${loyaltyActivationsAllowed(g, card) > 1 ? "toutes ses capacités de loyauté permises" : "une capacité de loyauté"} ce tour.` : "Cette capacité s'active une seule fois par tour.");
+  }
+  if (ability.maxPerTurn && used.filter((i) => i === usedKey).length >= ability.maxPerTurn) throw new ActionError(`Cette capacité ne s'active pas plus de ${ability.maxPerTurn === 1 ? "une fois" : `${ability.maxPerTurn} fois`} par tour.`);
+  if (cost.tap) {
+    if (card.tapped) throw new ActionError(`${name} est déjà engagé.`);
+    if (card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId)) {
+      throw new ActionError(`${name} vient d'arriver : mal d'invocation.`);
+    }
+  }
+  // Umbral Mantle : {Q} dégage la créature équipée, qui doit donc être engagée (et ne plus avoir le mal d'invocation, 302.6).
+  const untapHost = cost.untapAttached && card.attachedTo ? g.cards[card.attachedTo] : undefined;
+  if (cost.untapAttached) {
+    if (!untapHost || untapHost.zone !== "battlefield") throw new ActionError(`${name} n'est attaché à aucune créature.`);
+    if (!untapHost.tapped) throw new ActionError(`${cardName(g, untapHost)} n'est pas engagé(e) : {Q} impossible.`);
+    if (untapHost.summoningSick && isCreature(g, untapHost) && !hasKeyword(g, untapHost, "Haste") && !abilitiesAsThoughHaste(g, untapHost.controllerId)) {
+      throw new ActionError(`${cardName(g, untapHost)} vient d'arriver : mal d'invocation.`);
+    }
+  }
+  if (cost.loyaltyX && (card.counters["loyalty"] ?? 0) < xPaid) throw new ActionError(`${name} n'a pas assez de loyauté pour retirer ${xPaid} marqueurs.`);
+  if (cost.loyalty !== undefined && cost.loyalty < 0 && (card.counters["loyalty"] ?? 0) < -cost.loyalty) {
+    throw new ActionError(`${name} n'a pas assez de loyauté.`);
+  }
+  // War Room : autant de PV que de couleurs dans l'identité de couleur de ses commandants.
+  const lifeCost = cost.lifeCommanderColors ? commanderColorCount(g, actor.id) : cost.life;
+  if (lifeCost > 0 && actor.life < lifeCost) throw new ActionError(`Tu n'as pas assez de points de vie.`);
+  const energyCost = cost.energyX ? xPaid : (cost.energy ?? 0);
+  if (energyCost && (actor.counters.energy ?? 0) < energyCost) throw new ActionError(`Tu n'as pas assez de marqueurs d'énergie (${energyCost} requis).`);
+  let sacrificed: CardInstance | undefined;
+  let alsoSacrificed: CardInstance[] = [];
+  if (cost.sacrifice) {
+    const count = cost.sacrificeCount ?? 1;
+    const label = permanentLabel(cost.sacrifice);
+    if (!sacrificeId) throw new ActionError(count > 1 ? `Choisis ${count} permanents (${label}) à sacrifier.` : `Choisis un(e) ${label} à sacrifier.`);
+    // Metalwork Colossus : plusieurs permanents, tous différents.
+    const ids = [...new Set([sacrificeId, ...moreSacrificeIds])];
+    if (ids.length !== count || moreSacrificeIds.length !== count - 1) throw new ActionError(`Choisis ${count} permanents différents (${label}) à sacrifier.`);
+    const chosen = ids.map((id) => getCard(g, id));
+    // 118 / 602.2 : sauf « another » ou « other », la source peut être l'un des permanents sacrifiés (Bolas's Citadel, Phyrexian Ghoul).
+    for (const c of chosen) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || (c.instanceId === card.instanceId && (cost.sacrificeOther || cost.sacrificeSelf || cost.exileSelf)) || !matchesPermanent(g, c, cost.sacrifice, actor.id)) {
+        throw new ActionError(`Il faut sacrifier ${count > 1 ? `${count} permanents (${label})` : `un(e) ${label}`} que tu contrôles.`);
+      }
+    }
+    [sacrificed, ...alsoSacrificed] = chosen;
+  }
+  // Kethis : les cartes du cimetière à exiler, toutes différentes et autres que la source.
+  let toExile: CardInstance[] = [];
+  if (cost.xMin !== undefined && xPaid < cost.xMin) throw new ActionError(`X ne peut pas être inférieur à ${cost.xMin}.`);
+  if (cost.exileFromGraveyard) {
+    const { filter } = cost.exileFromGraveyard;
+    const count = cost.exileFromGraveyard.countX ? xPaid : cost.exileFromGraveyard.count;
+    const label = graveyardLabel(filter).replace(/^carte/, "cartes").replace(/ légendaire/, " légendaires");
+    const spec = { label, graveyard: filter };
+    const ids = [...new Set(exileIds)];
+    if (ids.length !== count || ids.length !== exileIds.length) throw new ActionError(`Choisis ${count} ${count > 1 ? label : graveyardLabel(filter)} à exiler.`);
+    toExile = ids.map((id) => getCard(g, id));
+    if (toExile.some((c) => c.instanceId === card.instanceId || !isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, actor.id))) {
+      throw new ActionError(`Il faut exiler ${count} ${count > 1 ? label : graveyardLabel(filter)}.`);
+    }
+  }
+  // Fabrication (702.167a) : les matériaux, parmi ses autres permanents et les cartes de son cimetière.
+  let materials: CardInstance[] = [];
+  if (cost.craft) {
+    const need = cost.craft;
+    const ids = [...new Set(exileIds)];
+    if (ids.length !== exileIds.length || ids.length < need.count || (need.exact && ids.length !== need.count)) throw new ActionError(`Fabrication : choisis ${need.label} à exiler.`);
+    materials = ids.map((id) => getCard(g, id));
+    for (const c of materials) {
+      const where = c.zone === "battlefield" ? c.controllerId === actor.id : c.zone === "graveyard" && c.ownerId === actor.id;
+      const typeLine = c.zone === "battlefield" ? currentTypeLine(g, c) : (g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+      const fits = need.subtype ? new RegExp(`\\b${need.subtype}\\b`).test(typeLine.split("—")[1] ?? "") : need.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine.split("—")[0]!));
+      if (c.instanceId === card.instanceId || !where || c.faceDown || !fits) throw new ActionError(`${cardName(g, c)} ne peut pas servir à fabriquer ${name} (${need.label}).`);
+    }
+  }
+  // Trading Post : les cartes de la main à défausser pour le coût.
+  let toDiscard: CardInstance[] = [];
+  // « Discard your hand » (Null Brooch) : toute la main ; « Discard a card at random » (Ogre Shaman) : tirée au hasard, sans choix.
+  if (cost.discardHand) toDiscard = actor.zones.hand.map((id) => getCard(g, id));
+  else if (cost.discardCards && cost.discardRandom) {
+    if (actor.zones.hand.length < cost.discardCards) throw new ActionError(`Il faut ${plural(cost.discardCards, "carte")} en main à défausser au hasard.`);
+    const hand = [...actor.zones.hand];
+    g.rngState = shuffleInPlace(hand, g.rngState);
+    toDiscard = hand.slice(0, cost.discardCards).map((id) => getCard(g, id));
+  } else if (cost.discardCards) {
+    const ids = [...new Set(discardIds)];
+    if (ids.length !== cost.discardCards || ids.length !== discardIds.length) throw new ActionError(`Choisis ${plural(cost.discardCards, "carte")} de ta main à défausser.`);
+    toDiscard = ids.map((id) => getCard(g, id));
+    if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+    // Fauna Shaman : « Discard a creature card ».
+    if (cost.discardType && toDiscard.some((c) => !new RegExp(`\\b${cost.discardType}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? ""))) {
+      throw new ActionError(`Il faut défausser une carte ${{ creature: "créature", land: "terrain", artifact: "artefact", enchantment: "enchantement", instant: "éphémère", sorcery: "rituel", planeswalker: "planeswalker" }[cost.discardType]!}.`);
+    }
+    // Krovikan Sorcerer, Sanctum Spirit : « Discard a nonblack / historic card ».
+    if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
+      throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(/ que tu contrôles$/, "")}.`);
+    }
+    // Lys Alana Scarblade : « Discard an Elf card ».
+    if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
+      throw new ActionError(`Il faut défausser une carte ${cost.discardSubtype}.`);
+    }
+  }
+  // Gix : « Discard X cards » : X est le nombre de cartes défaussées.
+  if (cost.discardX) {
+    const ids = [...new Set(discardIds)];
+    if (ids.length !== discardIds.length) throw new ActionError("Choisis des cartes différentes à défausser.");
+    toDiscard = ids.map((id) => getCard(g, id));
+    if (toDiscard.some((c) => c.zone !== "hand" || c.ownerId !== actor.id)) throw new ActionError("Choisis des cartes de ta main.");
+  }
+  // Nullmage Shepherd, Voice of the Woods : des permanents dégagés qu'on contrôle, engagés pour le coût.
+  let tapped: CardInstance[] = [];
+  if (cost.tapOthers) {
+    const { count, filter } = cost.tapOthers;
+    const label = permanentLabel(filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "");
+    const ids = [...new Set(tapIds)];
+    if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
+    tapped = ids.map((id) => getCard(g, id));
+    for (const c of tapped) {
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Il faut engager des ${label} dégagé(e)s que tu contrôles.`);
+      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+      if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
+    }
+  }
+  // Équipage : d'autres créatures dégagées qu'on contrôle, de force totale au moins N (le mal d'invocation n'empêche pas de piloter).
+  let crew: CardInstance[] = [];
+  if (cost.crew !== undefined) {
+    const ids = [...new Set(crewIds)];
+    if (ids.length !== crewIds.length) throw new ActionError("Chaque créature ne pilote qu'une fois.");
+    if (cost.station && ids.length !== 1) throw new ActionError("Station : engage une autre créature que tu contrôles.");
+    crew = ids.map((id) => getCard(g, id));
+    for (const c of crew) {
+      if (c.instanceId === card.instanceId || c.zone !== "battlefield" || c.controllerId !== actor.id || !isCreature(g, c)) {
+        throw new ActionError(`${cardName(g, c)} ne peut pas piloter ${name} : il faut d'autres créatures que tu contrôles.`);
+      }
+      if (c.tapped) throw new ActionError(`${cardName(g, c)} est déjà engagé.`);
+    }
+    const power = crew.reduce((n, c) => n + crewPower(g, c, creatureStats(g, c).power), 0);
+    const needed = crewCost(g, card, cost.crew);
+    if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
+  }
+  if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < (cost.removeCounter.any ? xPaid : cost.removeCounter.count)) {
+    throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
+  }
+  // « Exile up to three target cards from a single graveyard » : un nombre libre de cibles, comme pour un sort (601.2c).
+  // Vronos : « For each opponent, … up to one target … » : un emplacement par adversaire.
+  const specs = ability.effects.targets.some((t) => t.anyNumber || t.perOpponent || t.perPlayer) ? expandTargetSpecs(ability.effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)) : ability.effects.targets;
+  if (targets.length !== specs.length && !(targets.length >= requiredTargets(specs) && targets.length < specs.length)) {
+    throw new ActionError(`Choisis ${specs.map((t) => `une cible (${t.label})`).join(", puis ")}.`);
+  }
+  targets.forEach((t, i) => {
+    if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+  });
+  const duplicate = targetSetError(g, specs, targets);
+  if (duplicate) throw new ActionError(duplicate);
+  const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
+  if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
+  // Opal Palace : une couleur de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
+  if (ability.effects.effects.some((e) => e.type === "manaAny" && e.identity) && color && !commanderColors(g, actor.id).includes(color)) {
+    throw new ActionError("Cette couleur n'est pas dans l'identité de couleur de ton commandant.");
+  }
+
+  // Paiement : mana d'abord (sans engager la source si elle s'engage pour le coût), puis le reste.
+  const sourceData = g.cardData[card.cardId];
+  const asSpell = { typeLine: currentTypeLine(g, card), oracleText: sourceData?.faces?.[card.faceIndex]?.oracleText ?? sourceData?.oracleText ?? "", ability: true };
+  // Otawara : moins cher pour chaque permanent du filtre qu'on contrôle.
+  // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
+  const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
+  const reducedMana = cost.reduction
+    ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
+    : cost.mana;
+  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(reducedMana, abilityReduction) : reducedMana;
+  // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
+  if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
+  if (ability.exhaust && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité d'épuisement ne s'active qu'une seule fois.");
+  if (ability.onlyOnce && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité ne s'active qu'une seule fois.");
+  if (cost.revealSecretPlayer && (!card.secretPlayer || card.secretRevealed)) throw new ActionError("Aucun joueur choisi en secret à révéler.");
+  const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
+  const hasX = /\{X\}/.test(manaCost);
+  if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
+  V.treasureManaTapped = 0;
+  const paid = manaCost ? payMana(g, actor, manaCost, hasX ? xPaid : 0, 0, cost.tap ? card.instanceId : undefined, `activer ${name}`, asSpell, payWith) : null;
+  const treasureMana = V.treasureManaTapped;
+  {
+    // Les types de permanents dont ce joueur a activé une capacité ce tour (« the first … each turn »).
+    const seen = actor.activatedTypes?.turn === g.turn.number ? actor.activatedTypes.types : [];
+    const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
+    actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
+  }
+  if (cost.tap) tapCard(g, card);
+  // Arena of Glory : la source épuisée ne se dégage pas à la prochaine étape de dégagement de son contrôleur.
+  if (cost.exert) card.skipUntap = { player: actor.id, steps: (card.skipUntap?.player === actor.id ? card.skipUntap.steps : 0) + 1 };
+  for (const c of crew) tapCard(g, c);
+  for (const c of tapped) tapCard(g, c);
+  spendEnergy(g, actor, energyCost);
+  if (lifeCost > 0) payLife(g, actor, lifeCost);
+  if (cost.loyalty !== undefined) {
+    setCounter(card, "loyalty", (card.counters["loyalty"] ?? 0) + (cost.loyaltyX ? -xPaid : cost.loyalty));
+    actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
+  }
+  if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
+  if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
+  if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
+  if (cost.revealSecretPlayer && card.secretPlayer) {
+    card.secretRevealed = true;
+    log(g, actor.id, `${actor.name} révèle le joueur choisi en secret pour ${cardName(g, card)} : ${g.players[card.secretPlayer]!.name}.`);
+  }
+  const costParts = [
+    paid && paid.spent.length > 0 ? formatMana(paid.spent) : "",
+    cost.tap ? "en l'engageant" : "",
+    lifeCost > 0 ? `${lifeCost} PV` : "",
+    energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
+    cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
+    cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
+    crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
+    tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
+  ].filter(Boolean);
+  const sourceName = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? name;
+  const stackAbility = {
+    sourceId: card.instanceId,
+    sourceName,
+    text: ability.text,
+    index,
+    faceIndex: card.faceIndex,
+    activated: true,
+    // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
+    ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),
+    ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
+    ...(anyColor ? { color: color! } : {}),
+    // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
+    ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
+    // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
+    ...(sacrificed ? { sacrificedStats: { ...(isCreature(g, sacrificed) ? creatureStats(g, sacrificed) : { power: 0, toughness: 0 }), manaValue: sacrificed.faceDown || sacrificed.isToken ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } } : {}),
+    // La source sacrifiée pour le coût : sa dernière information connue (608.2h).
+    ...(cost.sacrificeSelf ? { sourceCounters: { ...card.counters }, ...(isCreature(g, card) ? { sourceStats: creatureStats(g, card) } : {}) } : {}),
+    ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
+    // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
+    ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),
+    ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power) } : {}),
+    // Mr. House : « for each mana from Treasures spent to activate this ability ».
+    ...(treasureMana > 0 ? { treasureMana } : {}),
+  };
+  if (sacrificed) {
+    const sacNames = [sacrificed, ...alsoSacrificed].map((c) => cardName(g, c));
+    for (const c of [sacrificed, ...alsoSacrificed]) {
+      if (cost.sacrificeReturn) {
+        moveCardTo(g, c.instanceId, "hand", "top");
+      } else if (cost.sacrificeExile) {
+        moveCardTo(g, c.instanceId, "exile", "top");
+        c.exiledWith = card.instanceId;
+      } else sacrificePermanent(g, c);
+    }
+    costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
+  }
+  if (untapHost) {
+    untap(g, untapHost);
+    costParts.push(`en dégageant ${cardName(g, untapHost)}`);
+  }
+  if (ability.mana && cost.exileSelf && card.zone === "hand") costParts.push("en l'exilant de sa main");
+  const how = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
+  if (ability.mana) {
+    // Capacité de mana : pas de pile.
+    log(g, actor.id, `${actor.name} active ${name}${how}.`);
+    const source = { ...card, controllerId: actor.id, ability: stackAbility, ...(cost.removeCounter?.any || hasX ? { xValue: xPaid } : {}) } as CardInstance;
+    if (cost.sacrificeSelf) sacrificePermanent(g, card);
+    // Elvish Spirit Guide : la carte est exilée de la main pour payer le coût.
+    if (cost.exileSelf && card.zone === "hand") moveCardTo(g, card.instanceId, "exile", "top");
+    applySpellEffects(g, source, ability.effects.effects, [], []);
+    return;
+  }
+  if (cost.sacrificeSelf) {
+    sacrificePermanent(g, card);
+    costParts.push("en le sacrifiant");
+  }
+  if (cost.discardSelf) {
+    discardCard(g, card.instanceId);
+    costParts.push("en le défaussant");
+    // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
+    if (/^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
+  }
+  if (toDiscard.length > 0) {
+    const names = toDiscard.map((c) => cardName(g, c));
+    for (const c of toDiscard) discardCard(g, c.instanceId);
+    costParts.push(`en défaussant ${names.join(" et ")}`);
+  }
+  if (toExile.length > 0) {
+    const names = toExile.map((c) => cardName(g, c));
+    for (const c of toExile) {
+      const moved = moveCardTo(g, c.instanceId, "exile", "top");
+      // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
+      if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
+    }
+    costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
+  }
+  if (materials.length > 0) {
+    const names = materials.map((c) => cardName(g, c));
+    for (const c of materials) moveCardTo(g, c.instanceId, "exile", "top");
+    costParts.push(`en exilant ${names.join(", ")} (fabrication)`);
+  }
+  if (cost.exileSelf) {
+    const fromGraveyard = card.zone === "graveyard";
+    moveCardTo(g, card.instanceId, "exile", "top");
+    costParts.push(fromGraveyard ? "en l'exilant de son cimetière" : "en l'exilant");
+  }
+  const instance = newInstance(g, card.cardId, actor.id, "stack");
+  instance.faceIndex = card.faceIndex;
+  instance.revealedTo = [...g.turnOrder];
+  instance.ability = stackAbility;
+  if (cost.discardX) instance.xValue = toDiscard.length;
+  if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
+  instance.targets = targets.map((t) => ({ ...t }));
+  g.stack.push(instance.instanceId);
+  emitTargeted(g, instance);
+  const aimed = instance.targets.length > 0 ? ` sur ${instance.targets.map((t) => targetName(g, t)).join(", ")}` : "";
+  const how2 = costParts.length > 0 ? ` (${costParts.join(", ")})` : "";
+  log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
+  // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
+  emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}) });
+}

@@ -1,0 +1,387 @@
+import { isActivePlayer } from "./modes.js";
+import { emptyPool, type ManaType } from "./mana.js";
+import { sagaChapters } from "./triggers.js";
+import { doesntUntap, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, typeLineHasCreatureType } from "./statics.js";
+import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
+import { canAttack, canBlock } from "./combat.js";
+import { type TurnStep } from "./turn.js";
+import { type GameState, type PlayerId } from "./types.js";
+import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
+import { activePlayers } from "./reducer-verification.js";
+import { PHASE_END_STEPS } from "./reducer-tour.js";
+import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
+import { moveCardTo } from "./reducer-zones.js";
+import { addRevealed, emit } from "./reducer-instances.js";
+import { offerRebound } from "./reducer-joueurs.js";
+import { addCounters } from "./reducer-marqueurs.js";
+import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
+import { syncControl } from "./reducer-pile.js";
+
+/**
+ * Début d'un tour : l'étape de dégagement n'a pas de priorité (règle 502.4),
+ * on enchaîne donc directement sur l'entretien.
+ */
+export function startTurn(g: GameState, playerId: PlayerId, extra = false): void {
+  // Sorts lancés pendant le tour qui se termine (726.3a, loups-garous d'Innistrad).
+  const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
+  const previousActive = g.turn.activePlayerId;
+  g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
+  // 800.4m : les effets « jusqu'au prochain tour » d'un joueur parti durent jusqu'au moment où son tour aurait commencé.
+  if (!extra) {
+    const order = g.turnOrder;
+    const from = order.indexOf(g.turn.baseActiveId ?? previousActive);
+    for (let i = 1; from >= 0 && i < order.length; i++) {
+      const id = order[(from + i) % order.length]!;
+      if (id === playerId) break;
+      if (!g.players[id]!.hasConceded) continue;
+      const before = g.continuousEffects?.length ?? 0;
+      endEffectsUntilTurnOf(g, id);
+      if ((g.continuousEffects?.length ?? 0) < before) log(g, null, `Les effets « jusqu'au prochain tour de ${g.players[id]!.name} » prennent fin : son tour aurait commencé (800.4m).`);
+    }
+  }
+  g.turn.number += 1;
+  g.turn.activePlayerId = playerId;
+  // Gideon Jura : « during target opponent's next turn » : ce tour-ci est le sien ; une obligation d'un tour passé prend fin.
+  if (g.forcedAttacks) {
+    g.forcedAttacks = g.forcedAttacks.filter((f) => f.turn === undefined || f.turn === g.turn.number);
+    for (const f of g.forcedAttacks) if (f.turn === undefined && f.playerId === playerId) f.turn = g.turn.number;
+    if (g.forcedAttacks.length === 0) delete g.forcedAttacks;
+  }
+  // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
+  if (!extra) g.turn.baseActiveId = playerId;
+  delete g.turn.extraPhases;
+  delete g.turn.resumeStep;
+  delete g.turn.cleanupAgain;
+  g.turn.planarDieRolls = 0;
+  // 722 : le contrôle d'un tour finit avec lui ; un nouvel effet prend le relais si le joueur qui commence son tour en subit un (le dernier résolu l'emporte).
+  delete g.turnControl;
+  const taken = (g.turnControlPending ?? []).filter((c) => c.controlledId === playerId);
+  if (g.turnControlPending) {
+    g.turnControlPending = g.turnControlPending.filter((c) => c.controlledId !== playerId);
+    if (g.turnControlPending.length === 0) delete g.turnControlPending;
+  }
+  const control = taken.reverse().find((c) => !g.players[c.controllerId]?.hasConceded);
+  if (control) {
+    g.turnControl = control;
+    // Emrakul, the Promised End : le tour supplémentaire suit le tour contrôlé (il n'est pas contrôlé, 500.7).
+    if (control.extraTurnAfter) (g.extraTurns ??= []).push(playerId);
+    log(g, null, `${g.players[control.controllerId]!.name} contrôle le tour de ${g.players[playerId]!.name} : il prend toutes ses décisions.`);
+  }
+  delete g.turn.extraUpkeeps;
+  delete g.turn.upkeeps;
+  for (const p of Object.values(g.players)) p.landsPlayed = 0;
+  g.combat = null;
+  // Les permanents des joueurs actifs ne sont plus « malades » (règle 302.6).
+  for (const p of activePlayers(g)) {
+    for (const id of p.zones.battlefield) delete g.cards[id]!.summoningSick;
+  }
+  log(g, null, `Tour ${g.turn.number}${extra ? " (supplémentaire)" : ""} : c'est à ${activeNames(g)}.`);
+  enterStep(g, "untap");
+  enterStep(g, "upkeep");
+}
+
+
+/** Entre dans une étape et fait ses actions obligatoires (actions de tour). */
+export function enterStep(g: GameState, step: TurnStep): void {
+  // Phases supplémentaires (500.8) : on consomme celle qui commence, ou le retour à la suite normale du tour.
+  if (PHASE_END_STEPS.includes(g.turn.step)) {
+    const queue = g.turn.extraPhases ?? [];
+    if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2")) {
+      const kind = queue.shift();
+      if (queue.length === 0) delete g.turn.extraPhases;
+      if (kind === "beginning") g.turn.extraBeginning = true;
+      else delete g.turn.extraBeginning;
+      log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : kind === "beginning" ? "Phase de début supplémentaire." : "Phase principale supplémentaire.");
+    } else if (queue.length === 0 && g.turn.resumeStep === step) {
+      delete g.turn.resumeStep;
+      delete g.turn.extraBeginning;
+    }
+  }
+  if (step === "upkeep") {
+    if (g.turn.step === "upkeep") {
+      g.turn.extraUpkeeps = Math.max(0, (g.turn.extraUpkeeps ?? 0) - 1);
+      log(g, null, "Étape d'entretien supplémentaire.");
+    }
+    g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
+  }
+  g.turn.step = step;
+  // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
+  if (step === "untap") phaseIn(g, activePlayers(g));
+  // Jour et nuit (726.3a) : le joueur actif du tour précédent n'a lancé aucun sort → la nuit ; deux ou plus → le jour.
+  // Une phase de début supplémentaire (Sphinx of the Second Sun) n'est pas le début d'un tour : ni jour / nuit, ni fin des effets « until your next turn ».
+  const turnStart = step === "untap" && !g.turn.extraBeginning;
+  if (turnStart && g.dayNight && g.lastTurnSpells?.turn === g.turn.number - 1) {
+    if (g.dayNight === "day" && g.lastTurnSpells.byActive === 0) setDayNight(g, "night");
+    else if (g.dayNight === "night" && g.lastTurnSpells.byActive >= 2) setDayNight(g, "day");
+  }
+  // Provocation : elle dure jusqu'au prochain tour du joueur qui a provoqué.
+  if (turnStart) {
+    const active = activePlayers(g).map((p) => p.id);
+    if (g.attackBans) {
+      g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
+      if (g.attackBans.length === 0) delete g.attackBans;
+    }
+    if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
+    for (const pid of g.turnOrder) {
+      for (const id of g.players[pid]!.zones.battlefield) {
+        const c = g.cards[id]!;
+        if (!c.goadedBy) continue;
+        c.goadedBy = c.goadedBy.filter((by) => !active.includes(by));
+        if (c.goadedBy.length === 0) delete c.goadedBy;
+      }
+    }
+  }
+  // L'Anneau (niveau 3) : les bloqueurs du porteur sont sacrifiés à la fin du combat.
+  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatSacrifice?.length) {
+    for (const id of g.endOfCombatSacrifice) {
+      const c = g.cards[id];
+      if (c?.zone !== "battlefield") continue;
+      const name = cardName(g, c);
+      sacrificePermanent(g, c);
+      log(g, null, `${g.players[c.controllerId]?.name ?? ""} sacrifie ${name} (fin du combat).`);
+    }
+    delete g.endOfCombatSacrifice;
+  }
+  // Myriade : les jetons sont exilés à la fin du combat.
+  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {
+    for (const id of g.endOfCombatExile) {
+      const c = g.cards[id];
+      if (c?.zone === "battlefield") moveCardTo(g, id, "exile", "top");
+    }
+    delete g.endOfCombatExile;
+  }
+  // Actions retardées (603.7) : au début de la prochaine étape de fin (The Eternal Wanderer, Flickerwisp, Chandra…).
+  if (step === "upkeep" || step === "draw" || step === "main1" || step === "main2" || step === "beginCombat" || step === "endCombat" || step === "end") {
+    // 800.4j : le tour d'un joueur parti continue ; ses étapes déclenchent encore les capacités « each … step » des autres.
+    const stepPlayers = activePlayers(g);
+    for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
+  }
+  // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
+  if (step === "end" && g.monarch) {
+    const monarch = activePlayers(g).find((p) => p.id === g.monarch);
+    if (monarch) {
+      log(g, null, `${monarch.name} est le monarque.`);
+      drawCards(g, monarch, 1);
+    }
+  }
+  // Rebond (702.88a) : au début de l'entretien, chaque sort exilé se relance gratuitement ou jamais.
+  if (step === "upkeep" && (g.turn.upkeeps ?? 1) <= 1) offerRebound(g);
+  // Herald's Horn : la carte du dessus va en main si c'est une créature du type choisi.
+  if (step === "upkeep") {
+    for (const p of activePlayers(g)) {
+      for (const id of p.zones.battlefield) {
+        const horn = g.cards[id]!;
+        if (!horn.chosenType || !staticsOf(g, horn).some((st) => st.kind === "heraldsHorn")) continue;
+        const topId = p.zones.library[0];
+        const top = topId ? g.cards[topId] : undefined;
+        if (!top) continue;
+        const data = g.cardData[top.cardId];
+        const typeLine = data?.typeLine ?? "";
+        if (/\bCreature\b/.test(typeLine) && typeLineHasCreatureType(typeLine, data?.oracleText ?? "", horn.chosenType)) {
+          addRevealed(top, g.turnOrder);
+          moveCardTo(g, top.instanceId, "hand", "top");
+          log(g, null, `${p.name} révèle ${cardName(g, top)} avec ${cardName(g, horn)} et le met dans sa main.`);
+        } else {
+          log(g, null, `${p.name} regarde la carte du dessus de sa bibliothèque (${cardName(g, horn)}).`);
+        }
+      }
+    }
+  }
+  // Au début de la première phase principale, un marqueur de savoir sur chaque saga (règle 714.3b).
+  if (step === "main1") {
+    for (const p of activePlayers(g)) {
+      for (const id of p.zones.battlefield) {
+        const card = g.cards[id]!;
+        if (card.faceDown || sagaChapters(g.cardData[card.cardId], card.faceIndex) === 0) continue;
+        const from = card.counters["lore"] ?? 0;
+        if (addCounters(g, card, "lore", 1) === 0) continue;
+        log(g, null, `${cardName(g, card)} reçoit un marqueur de savoir (${from + 1}).`);
+        emit(g, { type: "lore", cardId: id, from, to: from + 1 });
+      }
+    }
+  }
+  // « Until your next turn » : les effets du joueur actif prennent fin au début de son tour.
+  if (turnStart) {
+    const active = new Set(activePlayers(g).map((p) => p.id));
+    for (const id of active) endEffectsUntilTurnOf(g, id);
+    // Jace, Architect of Thought : les capacités « until your next turn » (objets de la zone de commandement) prennent fin.
+    for (const p of Object.values(g.players)) {
+      for (const cid of [...p.zones.command]) {
+        const c = g.cards[cid]!;
+        if (!c.expiresTurnOf || !active.has(c.expiresTurnOf)) continue;
+        p.zones.command = p.zones.command.filter((x) => x !== cid);
+        delete g.cards[cid];
+        log(g, null, `« ${g.cardData[c.cardId]?.oracleText ?? ""} » prend fin.`);
+      }
+    }
+    for (const id of active) {
+      const p = g.players[id]!;
+      if (!p.untilNextTurn) continue;
+      delete p.untilNextTurn;
+      log(g, null, `Les effets « jusqu'à son prochain tour » sur ${p.name} prennent fin.`);
+    }
+  }
+  // Le mana inutilisé disparaît entre deux étapes (règle 500.4).
+  for (const p of Object.values(g.players)) {
+    // Colossal Plow : le mana « gardé » survit aux changements d'étape jusqu'à la fin du tour.
+    const kept = emptyPool();
+    if (p.manaPersist?.turn === g.turn.number) {
+      for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.min(p.manaPool[k], p.manaPersist.mana[k]);
+      p.manaPersist = { turn: g.turn.number, mana: { ...kept } };
+    } else delete p.manaPersist;
+    p.manaPool = kept;
+    delete p.restrictedMana;
+    delete p.manaRiders;
+  }
+  switch (step) {
+    case "beginCombat":
+      g.combat = newCombat();
+      break;
+    case "declareAttackers": {
+      // Aucune créature ne peut attaquer : la déclaration (vide) se fait d'office.
+      const combat = g.combat;
+      if (!combat) break;
+      const players = activePlayers(g);
+      const able = players.some((p) => p.zones.battlefield.some((id) => canAttack(g, g.cards[id]!)));
+      const foes = g.turnOrder.some((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+      if (!able || !foes) {
+        combat.attackersDeclared = true;
+        if (players.length === 0) log(g, null, "Personne n'attaque : le joueur actif a quitté la partie (800.4j).");
+        else log(g, null, `${names(players)} n'${players.length > 1 ? "ont" : "a"} aucune créature pouvant attaquer.`);
+      }
+      break;
+    }
+    case "declareBlockers": {
+      // Ceux qui n'ont aucune créature capable de bloquer un attaquant n'ont rien à déclarer.
+      const combat = g.combat;
+      if (!combat) break;
+      for (const p of pendingBlockers(g)) {
+        const attackers = Object.entries(combat.attackers)
+          .filter(([, d]) => defendingSide(g, d).includes(p.id))
+          .map(([id]) => g.cards[id]!)
+          .filter((c) => c?.zone === "battlefield");
+        const able = p.zones.battlefield.some((id) => attackers.some((a) => canBlock(g, g.cards[id]!, a)));
+        if (!able) {
+          markBlocksDeclared(g, p.id);
+          log(g, null, `${p.name} n'a aucune créature pouvant bloquer.`);
+        }
+      }
+      break;
+    }
+    case "combatDamage":
+      dealCombatDamage(g);
+      break;
+    case "main2":
+      g.combat = null;
+      break;
+    case "cleanup":
+      // Spider Climb, Lightning Reflexes : lancé hors vitesse de rituel, le permanent est sacrifié au prochain nettoyage.
+      for (const card of Object.values(g.cards)) {
+        if (!card.sacrificeAtCleanup) continue;
+        delete card.sacrificeAtCleanup;
+        if (card.zone === "battlefield") {
+          log(g, null, `${cardName(g, card)} est sacrifié (lancé avec le flash hors vitesse de rituel).`);
+          sacrificePermanent(g, card);
+        }
+      }
+      // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
+      for (const card of Object.values(g.cards)) {
+        delete card.damage;
+        delete card.deathtouched;
+        delete card.damagedBy;
+        delete card.blockRequirements;
+        delete card.regenerationShield;
+        { delete card.ptBoost; delete card.ptBoostFrom; }
+        delete card.ptSwitches;
+        delete card.crewed;
+        delete card.crewedBy;
+        delete card.saddled;
+        delete card.saddledBy;
+        if (card.tempCopyRevert) {
+          card.cardId = card.tempCopyRevert;
+          delete card.tempCopyRevert;
+          if (card.copyBaseId === card.cardId) delete card.copyBaseId;
+        }
+        if (card.animated && !card.animated.forever) delete card.animated;
+      }
+      delete g.damagePreventions;
+      delete g.damageModifiers;
+      delete g.graveyardReplaces;
+      delete g.enterControls;
+      delete g.drawShields;
+      delete g.damageUnpreventableTurn;
+      delete g.damageRedirects;
+      // Fin des effets « jusqu'à la fin du tour » (514.2), contrôle compris (Dihada −11) : le contrôleur est recalculé.
+      endTurnEffects(g);
+      syncControl(g);
+      delete g.manaBonuses;
+      break;
+  }
+  if (!g.settings.autoTurnActions) return;
+  const players = activePlayers(g);
+  switch (step) {
+    case "untap":
+      // Brine Elemental : « skips their next untap step » : rien ne se dégage pour ce joueur à cette étape (500.11).
+      for (const p of players.filter((x) => (x.skipUntapSteps ?? 0) > 0)) {
+        if (--p.skipUntapSteps! <= 0) delete p.skipUntapSteps;
+        log(g, null, `${p.name} passe son étape de dégagement.`);
+        players.splice(players.indexOf(p), 1);
+      }
+      // « doesn't untap during its controller's next untap step » : l'étape de ces joueurs est consommée, même pour un permanent déjà dégagé.
+      const skippedNow = new Set<string>();
+      for (const other of Object.values(g.cards)) {
+        if (other.zone !== "battlefield" || !other.skipUntap || !players.some((p) => p.id === other.skipUntap!.player)) continue;
+        skippedNow.add(other.instanceId);
+        if (other.skipUntap.steps > 1) other.skipUntap.steps--;
+        else delete other.skipUntap;
+      }
+      for (const p of players) {
+        for (const id of p.zones.battlefield) {
+          const c = g.cards[id]!;
+          // « doesn't untap during your untap step » (Traxos, Claustrophobia), « …next untap step » (Ojutai's Breath).
+          if (c.tapped && (doesntUntap(g, c) || skippedNow.has(id) || untapHeld(g, c))) {
+            log(g, null, `${cardName(g, c)} ne se dégage pas.`);
+            continue;
+          }
+          // 502.3 : le contrôleur a choisi de le laisser engagé (The Pandorica).
+          if (c.tapped && c.stayTapped && mayStayTapped(g, c)) {
+            log(g, null, `${p.name} choisit de ne pas dégager ${cardName(g, c)}.`);
+            continue;
+          }
+          untap(g, c);
+        }
+      }
+      if (players.length > 0) log(g, null, `${names(players)} ${players.length > 1 ? "dégagent leurs" : "dégage ses"} permanents.`);
+      // Drumbellower, Unwinding Clock : les autres joueurs dégagent aussi ces permanents.
+      for (const id of g.turnOrder) {
+        const other = g.players[id]!;
+        if (other.hasConceded || players.some((p) => p.id === id)) continue;
+        const list = untapDuringOthers(g, id);
+        for (const c of list) {
+          if (doesntUntap(g, c)) continue;
+          untap(g, c);
+        }
+        if (list.length > 0) log(g, null, `${other.name} dégage ${list.map((c) => cardName(g, c)).join(", ")} pendant l'étape de dégagement de ${names(players)}.`);
+      }
+      break;
+    case "draw":
+      if (skipsFirstDraw(g)) {
+        log(g, null, `${names(players)} ne ${players.length > 1 ? "piochent" : "pioche"} pas au premier tour.`);
+      } else {
+        for (const p of players) {
+          // Solitary Confinement : « Skip your draw step ».
+          if (skipsDrawStep(g, p.id)) log(g, null, `${p.name} passe son étape de pioche.`);
+          else drawCards(g, p, 1);
+        }
+      }
+      break;
+    case "cleanup":
+      for (const p of players) {
+        const excess = p.zones.hand.length - maxHandSizeOf(g, p.id);
+        if (excess > 0 && !hasNoMaxHandSize(g, p.id)) {
+          log(g, null, `${p.name} a ${p.zones.hand.length} cartes en main et doit en défausser ${excess} (maximum ${maxHandSizeOf(g, p.id)}).`);
+        }
+      }
+      break;
+  }
+}
