@@ -2,7 +2,7 @@
 // Source : Scryfall oracle_cards du 2026-12-01, moteur à 6f108ac (#269) ; méthode : /mnt/project-files/etudes/inventaire-effets.md.
 // Sert au « Prompt moteur » à dire quels manques sont répandus (à traiter d abord) ou rares. Relancer le script de l inventaire pour mettre à jour.
 export const COMMANDER_INVENTORY_DATE = "2026-12-01";
-export interface FamilyInventory {
+interface FamilyInventory {
   /** Cartes Commander ayant au moins une phrase de cette famille non lue. */
   cards: number;
   /** Cartes dont la seule phrase non lue est dans cette famille (gain direct). */

@@ -32,7 +32,7 @@ export interface VisibleCardView extends CardInstance {
 }
 
 /** Une carte dont le joueur ne connaît pas l'identité. */
-export interface HiddenCardView {
+interface HiddenCardView {
   hidden: true;
   /** `null` dans une bibliothèque : on ne doit pas pouvoir suivre une carte cachée. */
   instanceId: CardInstanceId | null;

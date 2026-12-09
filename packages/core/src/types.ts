@@ -142,14 +142,14 @@ export const PLAYER_ZONES = [
 export type PlayerZone = (typeof PLAYER_ZONES)[number];
 
 /** Zones partagées par toute la table. */
-export const SHARED_ZONES = [
+const SHARED_ZONES = [
   "stack",
   /** Pioche de plans (variante Planechase). */
   "planarDeck",
   /** Plan(s) actif(s) (variante Planechase). */
   "plane",
 ] as const;
-export type SharedZone = (typeof SHARED_ZONES)[number];
+type SharedZone = (typeof SHARED_ZONES)[number];
 
 export type Zone = PlayerZone | SharedZone;
 
@@ -186,7 +186,7 @@ export type EffectDuration =
   | { type: "sourceControlled"; playerId: PlayerId };
 
 /** Ce que fait un effet continu stocké. */
-export type EffectMod =
+type EffectMod =
   /** Couche 2 : le joueur prend le contrôle (613.1b). */
   | { kind: "control"; playerId: PlayerId }
   /** Couche 6 : gagne ces mots-clés (en minuscules : « haste », « flying »…), 613.1f. */
@@ -922,7 +922,7 @@ export interface DamageRedirect {
   dest: { card?: CardInstanceId; player?: PlayerId; sourceController?: true; victimController?: true; source?: true };
 }
 
-export interface PreventionFollowUp {
+interface PreventionFollowUp {
   source: CardInstance;
   effects: Effect[];
   targets: Target[];
@@ -966,7 +966,7 @@ export interface GameSettings {
   autoTurnActions: boolean;
 }
 
-export interface PriorityState {
+interface PriorityState {
   /** Le joueur qui a la priorité (en tours partagés : un membre de l'équipe, qui la tient pour tous). */
   playerId: PlayerId;
   /** Joueurs ayant passé la priorité d'affilée depuis le dernier changement de la pile. */

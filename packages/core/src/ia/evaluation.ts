@@ -88,7 +88,7 @@ const KEYWORD_VALUE: Partial<Record<CombatKeyword, (power: number) => number>> =
 };
 
 /** Le détail de la force d'un joueur (utile pour régler les poids et pour les tests). */
-export interface PlayerAssessment {
+interface PlayerAssessment {
   playerId: PlayerId;
   alive: boolean;
   /** Points de vie utiles : le plus petit des seuils (vie, poison, blessures de commandant), ramenés à des PV. */

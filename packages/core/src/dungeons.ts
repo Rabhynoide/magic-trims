@@ -41,7 +41,7 @@ Throne of the Dead Three — Reveal the top ten cards of your library. Put a cre
 /** « Venture into the dungeon » : on ne peut pas entrer dans Undercity ainsi (725.2 / 309.4a). */
 export const VENTURE_DUNGEONS = ["Lost Mine of Phandelver", "Dungeon of the Mad Mage", "Tomb of Annihilation"];
 
-export interface DungeonRoom {
+interface DungeonRoom {
   name: string;
   /** L'effet de la capacité de salle (« When you move your venture marker into this room, … »). */
   effect: string;

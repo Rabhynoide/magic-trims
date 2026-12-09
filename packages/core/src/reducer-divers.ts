@@ -206,7 +206,7 @@ export function setMonarch(g: GameState, playerId: PlayerId): void {
 
 
 /** Ce que devient une pioche : `replaced` = remplacée par `then` (614.11, exécuté avant de reprendre la suite des pioches, 614.11a). */
-export type DrawEvent = {
+type DrawEvent = {
   result: "draw" | "win" | "skip" | "replaced";
   thief?: PlayerId;
   via?: string;
@@ -309,7 +309,7 @@ export function askOrderByChoice(g: GameState, playerId: PlayerId, ids: CardInst
 
 
 /** 614.11a : le remplacement d'une pioche est exécuté entièrement avant de reprendre la suite des pioches. */
-export function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
+function runDrawReplacement(g: GameState, player: PlayerState, rep: DrawEvent, stolen: Set<string>): void {
   const then = { ...rep.then!, rid: rep.rid!, sourceName: rep.sourceName! };
   if (then.shield) {
     log(g, null, `${then.sourceName} : ${player.name} ne pioche pas, ${then.shield.label} à la place.`);
@@ -476,7 +476,7 @@ export function plural(n: number, singular: string, pluralForm = `${singular}s`)
 }
 
 
-export const ZONE_NAMES: Record<Zone, { from: string; to: string }> = {
+const ZONE_NAMES: Record<Zone, { from: string; to: string }> = {
   library: { from: "de la bibliothèque", to: "dans la bibliothèque" },
   hand: { from: "de la main", to: "en main" },
   battlefield: { from: "du champ de bataille", to: "sur le champ de bataille" },

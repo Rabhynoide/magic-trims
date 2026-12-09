@@ -133,14 +133,14 @@ export interface GapCard {
   unknown: string[];
 }
 
-export interface GapFamily {
+interface GapFamily {
   family: Family;
   /** Cartes concernées par cette famille, avec leurs phrases manquantes. */
   cards: { card: GapCard; lines: string[] }[];
 }
 
 /** Cartes non entièrement gérées d'une liste, regroupées par famille d'effet (les plus fréquentes d'abord). */
-export function engineGaps(
+function engineGaps(
   entries: { card: SupportCardData; quantity: number }[],
 ): { total: number; full: number; gaps: GapCard[]; families: GapFamily[] } {
   const support = cardsSupport(entries);
@@ -237,7 +237,7 @@ function inventoryCount(slug: string, line: string, cardName: string): number | 
   return COMMANDER_INVENTORY[slug]?.patterns.find(([p]) => p === norm)?.[1];
 }
 
-export interface EnginePromptInput {
+interface EnginePromptInput {
   name: string;
   commanders: string;
   entries: { card: SupportCardData; quantity: number }[];

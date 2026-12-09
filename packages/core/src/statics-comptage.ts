@@ -22,7 +22,7 @@ export function cardTypeLine(g: GameState, card: CardInstance): string {
 }
 
 
-export function sameStrings(a: string[], b: string[]): boolean {
+function sameStrings(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
@@ -58,10 +58,10 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
 }
 
 
-export const wordRes = new Map<string, RegExp>();
+const wordRes = new Map<string, RegExp>();
 
 /** `\\bmot\\b`, insensible à la casse, compilé une seule fois (appelé pour chaque permanent compté). */
-export function wordRe(t: string): RegExp {
+function wordRe(t: string): RegExp {
   let re = wordRes.get(t);
   if (!re) wordRes.set(t, (re = new RegExp(`\\b${t}\\b`, "i")));
   return re;
@@ -121,7 +121,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
  * `grantedTo`, que la lecture d'un filtre ne doit pas rappeler (boucle) ; l'ordre des couches n'est donc pas celui de 613.8 pour
  * un mot-clé donné par un autre seigneur (approximation connue).
  */
-export function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
+function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
   if (st.keywords.includes(keyword)) return true;
   if (st.noPrinted || st.lost?.includes(keyword) || card.faceDown) return false;
   const data = g.cardData[card.cardId];
@@ -142,7 +142,7 @@ export function stateHasCreatureType(st: CardState, subtype: string): boolean {
 
 
 /** Les permanents qui correspondent au filtre, vus depuis la source. */
-export function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstance): CardInstance[] {
+function permanentsMatching(g: GameState, filter: PermFilter, source: CardInstance): CardInstance[] {
   return battlefield(g).filter((c) => matchesFilter(g, c, filter, source));
 }
 

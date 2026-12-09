@@ -15,7 +15,7 @@
 /** Évènements d'un déclencheur « When X <évènement> or <évènement>, … » (603.2 : chaque évènement déclenche la capacité séparément). */
 const EVENT = "enters|dies|attacks|blocks|leaves the battlefield|becomes tapped|becomes blocked|is put into a graveyard from the battlefield|is turned face up|becomes the target of a spell or ability|becomes the target of a spell";
 
-export interface Synonym {
+interface Synonym {
   id: string;
   /** Carte d'exemple (Oracle exact de la ligne ou de la phrase). */
   example: string;

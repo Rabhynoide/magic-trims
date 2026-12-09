@@ -59,7 +59,7 @@ export function squadCost(text: string): KickerInfo | null {
 }
 
 
-export function wordCount(w: string): number {
+function wordCount(w: string): number {
   const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
   return words[w.toLowerCase()] ?? parseInt(w, 10);
 }

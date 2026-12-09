@@ -60,7 +60,7 @@ export interface DamageRedirectSpec {
   dest: RedirectDest;
 }
 
-export interface RedirectDeps {
+interface RedirectDeps {
   filter: (text: string) => PermanentFilter | null;
   /** Spécification d'une cible (« target creature you control », « any target ») ; `null` : les cibles ne sont pas permises (statiques). */
   target: ((text: string) => TargetSpec | null) | null;

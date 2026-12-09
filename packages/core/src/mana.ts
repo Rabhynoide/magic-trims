@@ -155,7 +155,7 @@ const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 
  * "{T}: Add one mana of any color." » (Chromatic Lantern), « Enchanted land
  * has "…" » (Abundant Growth), « Creatures you control have "…" ».
  */
-export interface GrantedManaAbility {
+interface GrantedManaAbility {
   /** « enchanted » : le permanent enchanté ; sinon un type de carte (Land, Creature…) parmi les permanents du contrôleur. */
   to: "enchanted" | "Land" | "Creature" | "Artifact" | "permanent";
   /** La capacité donnée, telle quelle (« {T}: Add one mana of any color. »). */
@@ -273,7 +273,7 @@ export function parseManaCost(cost: string): CostSymbol[] {
 /** Ce qui manque pour payer : une couleur précise, l'une de plusieurs, ou du mana quelconque. */
 export type ManaNeed = { kind: "color"; options: ManaType[] } | { kind: "any" };
 
-export type PaymentResult =
+type PaymentResult =
   | { ok: true; pool: ManaPool; spent: ManaType[]; life: number }
   | { ok: false; need: ManaNeed };
 

@@ -8,7 +8,7 @@ import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmong
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
-export interface EffectState {
+interface EffectState {
   dealt: number;
   /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
   playersDealt?: PlayerId[];

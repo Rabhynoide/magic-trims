@@ -169,7 +169,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
 
 
 /** « You may choose new targets for the copy » : le contrôleur garde ou change les cibles de la copie. */
-export function sameTarget(a: Target, b: Target): boolean {
+function sameTarget(a: Target, b: Target): boolean {
   return a.kind === b.kind && a.id === b.id;
 }
 
@@ -327,7 +327,7 @@ export function targetName(g: GameState, t: Target): string {
  * Une exigence de blocage (509.1c) : une paire (« Target creature blocks ~ this turn if able », une créature qui doit bloquer
  * Lure), un bloqueur seul (« blocks each combat if able ») ou un attaquant seul (« must be blocked if able »).
  */
-export interface BlockRequirement {
+interface BlockRequirement {
   blockerId?: CardInstanceId;
   attackerId?: CardInstanceId;
   /** Ace's Baseball Bat : « must be blocked by a Dalek if able » : au moins un bloqueur de ce type de créature. */
@@ -355,7 +355,7 @@ export function blockRequirementsOf(g: GameState, playerId: PlayerId): BlockRequ
 }
 
 
-export function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement[] {
+function blockRequirementsIn(g: GameState, playerId: PlayerId): BlockRequirement[] {
   const combat = g.combat;
   if (!combat) return [];
   const out: BlockRequirement[] = [];

@@ -92,7 +92,7 @@ export const CARD_TYPE_GROUPS = [
   { id: "other", label: "Autres" },
 ] as const;
 
-export type CardTypeGroup = (typeof CARD_TYPE_GROUPS)[number]["id"];
+type CardTypeGroup = (typeof CARD_TYPE_GROUPS)[number]["id"];
 
 /**
  * Catégorie d'une carte dans la liste d'un deck, d'après sa ligne de types

@@ -6,7 +6,7 @@ const COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red:
 const CARD_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle", "instant", "sorcery", "kindred"];
 
 /** Une forme de source : toutes les conditions doivent tenir (couleur parmi `colors`, un type parmi `types`, aucun de `notTypes`). */
-export interface DamageSourceAlt {
+interface DamageSourceAlt {
   colors?: string[];
   types?: string[];
   notTypes?: string[];

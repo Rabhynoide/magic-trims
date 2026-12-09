@@ -10,7 +10,7 @@ import { chooseSearchAction } from "./recherche.js";
 
 export type BotLevel = "facile" | "moyen" | "difficile" | "expert";
 
-export interface BotLevelInfo {
+interface BotLevelInfo {
   label: string;
   /** Le bot : règles fixes, recherche à un coup, ou manches jouées quelques tours plus loin. */
   kind: "simple" | "evalue" | "recherche";

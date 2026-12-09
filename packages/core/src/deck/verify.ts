@@ -14,7 +14,7 @@ import type { ScryfallClient } from "./scryfall.js";
 export type CardVerifier = (cards: CardData[]) => Promise<string | null>;
 
 /** Plus de cartes distinctes que cela : refusé sans interroger Scryfall. */
-export const MAX_VERIFIED_CARDS = 400;
+const MAX_VERIFIED_CARDS = 400;
 
 function sameList(a: string[] | undefined, b: string[] | undefined): boolean {
   const x = [...(a ?? [])].sort();
@@ -36,7 +36,7 @@ function sameFace(a: CardFace, b: CardFace): boolean {
 }
 
 /** Vrai si tout ce que le moteur lit de la carte est identique (images, nom imprimé, traduction ignorés). */
-export function sameRules(card: CardData, trusted: CardData): boolean {
+function sameRules(card: CardData, trusted: CardData): boolean {
   if (
     card.oracleId !== trusted.oracleId ||
     card.name !== trusted.name ||

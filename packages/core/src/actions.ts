@@ -257,4 +257,3 @@ export interface ActionEnvelope {
   action: GameAction;
 }
 
-export type ActionType = GameAction["type"];

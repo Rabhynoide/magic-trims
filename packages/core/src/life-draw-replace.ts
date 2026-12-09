@@ -10,7 +10,7 @@ import { NUMBER_WORDS } from "./text.js";
 export type ReplaceWho = "you" | "opponent" | "player";
 
 /** Ce que devient un gain de vie. */
-export type LifeGainOp = { kind: "plus"; n: number } | { kind: "times"; n: number } | { kind: "none" } | { kind: "lose" } | { kind: "draw" };
+type LifeGainOp = { kind: "plus"; n: number } | { kind: "times"; n: number } | { kind: "none" } | { kind: "lose" } | { kind: "draw" };
 
 export interface LifeGainReplace {
   who: ReplaceWho;

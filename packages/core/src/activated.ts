@@ -142,7 +142,7 @@ export interface ActivatedAbility {
 }
 
 /** Lit un coût (« {2}, {T}, Sacrifice ~ », « Pay 1 life », « −2 ») ; `null` s'il n'est pas compris. */
-export function parseActivationCost(text: string): ActivationCost | null {
+function parseActivationCost(text: string): ActivationCost | null {
   const cost: ActivationCost = { mana: "", tap: false, life: 0, sacrificeSelf: false };
   if (/^[−-]X$/.test(text.trim())) return { ...cost, loyalty: 0, loyaltyX: true };
   const loyalty = /^([+−-])?(\d+)$/.exec(text.trim());

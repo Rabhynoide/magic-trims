@@ -14,8 +14,8 @@ import { handSizeDiscards } from "./reducer.js";
 import type { GameState, PlayerId } from "./types.js";
 
 /** Valeurs acceptées pour le chrono, en secondes (0 : pas de chrono). */
-export const MIN_TURN_TIMER_SECONDS = 10;
-export const MAX_TURN_TIMER_SECONDS = 600;
+const MIN_TURN_TIMER_SECONDS = 10;
+const MAX_TURN_TIMER_SECONDS = 600;
 /** Le chrono prévient les joueurs quand il reste ce temps (secondes). */
 export const TURN_TIMER_WARNING_SECONDS = 10;
 

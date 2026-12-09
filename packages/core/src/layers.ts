@@ -753,7 +753,7 @@ function layerActive(w: LayerWorld, card: CardInstance): boolean {
  * Les caractéristiques d'un permanent après toutes les couches. Hors du champ de bataille, ce sont les valeurs
  * imprimées. Fonction pure.
  */
-export function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upToAbilities = false): CardState {
+function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upToAbilities = false): CardState {
   const inScope = scope !== null && scope.g === g;
   const cache = inScope ? null : readOnlyFor(g);
   const base = printed ?? (inScope ? printedIn(scope!, card) : cache && evaluating.size === 0 ? printedIn((cache.base ??= buildWorld(g, false)), card) : printedState(g, card));
@@ -946,7 +946,7 @@ export function forgetEffectsOn(g: GameState, cardId: string): void {
 }
 
 /** Les effets de couche 2 : stockés (sorts et capacités résolus) et statiques (« You control enchanted creature »). */
-export function controlLayerEffects(g: GameState): LayerEffect<string>[] {
+function controlLayerEffects(g: GameState): LayerEffect<string>[] {
   const out: LayerEffect<string>[] = [];
   for (const e of g.continuousEffects ?? []) {
     if (e.mod.kind !== "control") continue;

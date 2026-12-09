@@ -129,7 +129,7 @@ export function energySpentThisTurn(g: GameState, player: PlayerState | undefine
 }
 
 
-export function setPlayerCounter(player: PlayerState, kind: string, value: number): void {
+function setPlayerCounter(player: PlayerState, kind: string, value: number): void {
   if (value > 0) player.counters[kind] = value;
   else delete player.counters[kind];
 }
@@ -325,7 +325,7 @@ export function phaseIn(g: GameState, players: PlayerState[], only?: CardInstanc
 
 
 /** Hors phase tenu par sa source (Out of Time, The Moment, The Pandorica) : la durée n'est pas finie. */
-export function phaseHeld(g: GameState, c: CardInstance): boolean {
+function phaseHeld(g: GameState, c: CardInstance): boolean {
   const src = c.phasedUntil ? g.cards[c.phasedUntil.sourceId] : undefined;
   return !!src && src.zone === "battlefield" && (!c.phasedUntil!.whileTapped || !!src.tapped);
 }
@@ -374,7 +374,7 @@ export function checkChosenType(what: "creature" | "card" | "color" | "option", 
 }
 
 
-export const COLOR_LETTERS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G", blanc: "W", bleu: "U", noir: "B", rouge: "R", vert: "G" };
+const COLOR_LETTERS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G", blanc: "W", bleu: "U", noir: "B", rouge: "R", vert: "G" };
 
 
 export const COMBAT_STEPS: TurnStep[] = ["beginCombat", "declareAttackers", "declareBlockers", "combatDamage", "endCombat"];

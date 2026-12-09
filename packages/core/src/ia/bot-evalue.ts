@@ -19,7 +19,7 @@ import { legalActions } from "./coups.js";
 import { determinize } from "./determinisation.js";
 import { DEFAULT_WEIGHTS, evaluatePosition, type EvalWeights } from "./evaluation.js";
 
-export interface EvalBotOptions {
+interface EvalBotOptions {
   weights?: EvalWeights;
   /** Nombre maximal de coups examinés par décision (défaut : 24). */
   maxCandidates?: number;
@@ -83,7 +83,7 @@ export function rootCandidates(g: GameState, world: GameState, botId: PlayerId, 
 }
 
 /** Avancer le tour (la décision d'attaquer se prend plus tard). */
-export const isAdvance = (a: GameAction): boolean => a.type === "nextStep" || a.type === "passTurn";
+const isAdvance = (a: GameAction): boolean => a.type === "nextStep" || a.type === "passTurn";
 
 /** La note d'un coup à un coup d'horizon : le coup, sa suite immédiate jouée par le bot simple, puis la note ; `null` si refusé. */
 export function onePlyValue(world: GameState, botId: PlayerId, action: GameAction, settleActions: number, weights: EvalWeights): number | null {

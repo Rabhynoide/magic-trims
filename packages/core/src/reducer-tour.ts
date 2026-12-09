@@ -208,7 +208,7 @@ export function passTurn(g: GameState, actor: PlayerState): void {
  * bloqueurs tant que des joueurs attaqués n'ont pas déclaré leurs bloqueurs.
  * Retourne l'étape atteinte.
  */
-export function advanceTo(g: GameState, target: TurnStep): TurnStep {
+function advanceTo(g: GameState, target: TurnStep): TurnStep {
   const start = g.turn.step;
   while (g.turn.step !== target) {
     if (g.turn.step === "declareBlockers" && pendingBlockers(g).length > 0) {
@@ -259,11 +259,11 @@ export function extraPhaseNext(g: GameState): boolean {
 
 
 /** Les attaquants sont déclarés, et il n'y en a aucun. */
-export function noAttack(g: GameState): boolean {
+function noAttack(g: GameState): boolean {
   return !!g.combat?.attackersDeclared && Object.keys(g.combat.attackers).length === 0;
 }
 
 
-export function logWaitingBlockers(g: GameState): void {
+function logWaitingBlockers(g: GameState): void {
   log(g, null, `En attente des bloqueurs de ${names(pendingBlockers(g))}.`);
 }

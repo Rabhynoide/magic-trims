@@ -8,13 +8,13 @@ import type { CardData, CardFace, CardImages, LocalizedCard } from "../types.js"
  * on garde tout en cache pour ne pas redemander une carte déjà connue.
  */
 
-export const SCRYFALL_API = "https://api.scryfall.com";
+const SCRYFALL_API = "https://api.scryfall.com";
 const COLLECTION_BATCH = 75;
 const MIN_DELAY_MS = 110;
 /** Cartes par recherche de traduction (la requête reste sous ~1 000 caractères). */
 const LOCALIZE_BATCH = 15;
 
-export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Cache de cartes. L'appli fournira une version sur disque. */
 export interface CardCache {
@@ -37,7 +37,7 @@ export type CardIdentifier =
   | { name: string; set: string }
   | { set: string; collector_number: string };
 
-export interface ScryfallClientOptions {
+interface ScryfallClientOptions {
   fetch?: FetchLike;
   cache?: CardCache;
   userAgent?: string;
@@ -249,7 +249,7 @@ export class ScryfallClient {
   }
 }
 
-export class ScryfallError extends Error {
+class ScryfallError extends Error {
   constructor(
     readonly status: number,
     message: string,
@@ -394,7 +394,7 @@ function oracleIdOf(raw: ScryfallCard): string | undefined {
 }
 
 /** Texte et images traduits d'une carte Scryfall (anglais à défaut). */
-export function toLocalizedCard(raw: ScryfallCard, lang: string): LocalizedCard {
+function toLocalizedCard(raw: ScryfallCard, lang: string): LocalizedCard {
   const firstFace = raw.card_faces?.[0];
   const localized: LocalizedCard = {
     lang,

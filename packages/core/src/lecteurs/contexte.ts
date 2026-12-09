@@ -19,10 +19,10 @@ export type DamageRecipient = { spec?: TargetSpec; you?: boolean; controllerOfPr
 // (cibles, condition de tête portée par toutes les propositions). Si l'une n'est pas lue, l'état d'avant la phrase est rétabli
 // et la phrase entière reste « non reconnue » : jamais d'effet ni de cible partiels. L'état est copié, car une proposition peut
 // compléter un effet déjà lu (« untap it » après « gain control of target creature »).
-export type Snapshot = { index: number; sentence: string; effects: Effect[]; targets: TargetSpec[]; unknown: number; followUps: RegExp[] };
+type Snapshot = { index: number; sentence: string; effects: Effect[]; targets: TargetSpec[]; unknown: number; followUps: RegExp[] };
 
 /** État mutable de la lecture, partagé par tous les lecteurs. */
-export interface EtatLecture {
+interface EtatLecture {
   roleH: Extract<Effect, { type: "roleToken" }>["host"] | null;
   mm2: RegExpExecArray | null;
   wheel: "event" | "all" | null;

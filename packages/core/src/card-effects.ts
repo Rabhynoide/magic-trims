@@ -56,7 +56,7 @@ const KEYWORDS_FR: Record<string, string> = {
 };
 
 /** Libellé français d'un mot-clé, y compris les mots-clés internes (« can't block #… »). */
-export function keywordLabelFr(keyword: string): string {
+function keywordLabelFr(keyword: string): string {
   const k = keyword.toLowerCase();
   if (KEYWORDS_FR[k]) return KEYWORDS_FR[k]!;
   if (k.startsWith(GOADED_BY)) return "Provoquée";

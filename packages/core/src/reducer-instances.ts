@@ -67,7 +67,7 @@ export function newInstance(g: GameState, cardId: string, ownerId: PlayerId, zon
 }
 
 
-export function newInstanceId(g: GameState): string {
+function newInstanceId(g: GameState): string {
   // Identifiant aléatoire : il ne révèle rien sur l'ordre ou le contenu du deck.
   let id: string;
   do {
@@ -112,7 +112,7 @@ export function renameInstance(g: GameState, oldId: CardInstanceId, updateZone =
 }
 
 
-export function renameKey(record: Record<string, number>, oldKey: string, newKey: string): void {
+function renameKey(record: Record<string, number>, oldKey: string, newKey: string): void {
   if (oldKey in record) {
     record[newKey] = record[oldKey]!;
     delete record[oldKey];
@@ -268,7 +268,7 @@ export function emit(g: GameState, event: TriggerEvent): void {
 
 
 /** Retient les types de créature d'une créature qui attaque ou arrive ce tour (« if you attacked with a Hero this turn »). */
-export function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "entered"): void {
+function noteTurnSeen(g: GameState, card: CardInstance, key: "attacked" | "entered"): void {
   const p = g.players[card.controllerId];
   if (!p || card.faceDown || !isCreature(g, card)) return;
   const seen = p.turnSeen?.turn === g.turn.number ? p.turnSeen : { turn: g.turn.number, attacked: [], entered: [] };
@@ -314,7 +314,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
 }
 
 
-export type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
+type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
 
 
 /**

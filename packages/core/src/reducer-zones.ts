@@ -144,7 +144,7 @@ export function discardCard(g: GameState, cardId: CardInstanceId): void {
  * « If this would enter, you may discard a land card instead » / « sacrifice a Swamp instead » : le joueur paie (il choisit la carte, ou refuse quand c'est facultatif).
  * Retourne vrai si le coût est payé : la carte arrive alors sur le champ de bataille. Sans coût payé, elle va au cimetière de son propriétaire.
  */
-export function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullable<ReturnType<typeof entersInstead>>, playerId: PlayerId): boolean {
+function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullable<ReturnType<typeof entersInstead>>, playerId: PlayerId): boolean {
   const player = g.players[playerId]!;
   const name = cardName(g, card);
   const discard = "discard" in instead.pay ? instead.pay.discard : undefined;
