@@ -1,0 +1,186 @@
+// Logique pure du relais forum Discord → issues GitHub (sans réseau, testée
+// par `node --test scripts/discord-forum/logique.test.mts`).
+//
+// Le contenu Discord est une donnée NON FIABLE : seul un message « accepté »
+// écrit par le compte de l'approbateur (son identifiant Discord) vaut accord.
+// Le texte des posts est recopié dans un bloc de code pour qu'il ne puisse ni
+// mentionner quelqu'un, ni lier une issue, ni ajouter du Markdown actif.
+
+export interface AuteurDiscord {
+  id: string;
+  username?: string;
+  global_name?: string | null;
+  bot?: boolean;
+}
+
+export interface PieceJointe {
+  filename: string;
+  url: string;
+  size: number;
+  content_type?: string;
+}
+
+export interface MessageDiscord {
+  id: string;
+  content: string;
+  author: AuteurDiscord;
+  timestamp: string;
+  webhook_id?: string;
+  attachments?: PieceJointe[];
+}
+
+export interface FilForum {
+  id: string;
+  name: string;
+  parent_id?: string;
+  applied_tags?: string[];
+}
+
+export interface EtiquetteForum {
+  id: string;
+  name: string;
+}
+
+/** Minuscules, sans accents ni ponctuation autour : « Accepté ! » → « accepte ». */
+export function normaliser(texte: string): string {
+  return texte
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Le message vaut approbation s'il vient de l'approbateur (ni bot ni webhook)
+ * et commence par « accepté » (« Accepté », « accepté ! », « accepté, je
+ * regarde » ; pas « pas accepté » ni « refusé »).
+ */
+export function estApprobation(m: MessageDiscord, approbateurId: string): boolean {
+  if (!approbateurId || m.author.id !== approbateurId) return false;
+  if (m.author.bot || m.webhook_id) return false;
+  const mots = normaliser(m.content).split(" ");
+  return mots[0] === "accepte" || mots[0] === "acceptee";
+}
+
+/** Premier message d'approbation du fil (messages dans n'importe quel ordre). */
+export function trouverApprobation(
+  messages: MessageDiscord[],
+  approbateurId: string,
+): MessageDiscord | undefined {
+  return [...messages]
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .find((m) => estApprobation(m, approbateurId));
+}
+
+/** Marqueur caché posé dans le corps de l'issue : sert à ne pas traiter deux fois un fil. */
+export function marqueurFil(filId: string): string {
+  return `<!-- discord-fil:${filId} -->`;
+}
+
+/** Identifiants des fils déjà relayés, lus dans les corps d'issues. */
+export function filsDejaRelayes(corps: (string | null | undefined)[]): Set<string> {
+  const vus = new Set<string>();
+  for (const c of corps) {
+    for (const m of (c ?? "").matchAll(/<!-- discord-fil:(\d+) -->/g)) if (m[1]) vus.add(m[1]);
+  }
+  return vus;
+}
+
+/** Labels GitHub déduits des étiquettes du forum (« bug », « suggestion »…). */
+export function labelsPour(fil: FilForum, etiquettes: EtiquetteForum[]): string[] {
+  const noms = (fil.applied_tags ?? [])
+    .map((id) => etiquettes.find((e) => e.id === id)?.name ?? "")
+    .map(normaliser);
+  const labels = ["discord", "a-verifier"];
+  if (noms.some((n) => n.includes("bug"))) labels.push("bug");
+  if (noms.some((n) => /suggestion|evolution|idee|amelioration/.test(n))) labels.push("enhancement");
+  return labels;
+}
+
+/** Texte non fiable dans un bloc de code : aucune mention, aucun lien d'issue. */
+export function blocNonFiable(texte: string): string {
+  const propre = texte.replace(/~{3,}/g, (s) => s.replace(/~/g, "∼"));
+  return `~~~~text\n${propre.trim() || "(vide)"}\n~~~~`;
+}
+
+/** Nom affiché d'un auteur, neutralisé (pas de @, pas de Markdown). */
+export function nomAuteur(a: AuteurDiscord): string {
+  const brut = a.global_name || a.username || a.id;
+  return brut.replace(/[@`*_~<>[\]#|]/g, "");
+}
+
+export const TAILLE_MAX_JOURNAL = 40_000;
+
+export interface Journal {
+  nom: string;
+  contenu: string | null; // null : trop gros ou illisible
+}
+
+export interface DonneesIssue {
+  serveurId: string;
+  fil: FilForum;
+  messages: MessageDiscord[]; // tous les messages lus du fil
+  approbation: MessageDiscord;
+  etiquettes: EtiquetteForum[];
+  journaux: Journal[];
+}
+
+export function titreIssue(fil: FilForum): string {
+  const nom = fil.name.replace(/[\r\n]+/g, " ").trim().slice(0, 180);
+  return `[Discord] ${nom || "Signalement sans titre"}`;
+}
+
+/** Corps de l'issue, au format du modèle de signalement. */
+export function corpsIssue(d: DonneesIssue): string {
+  const tries = [...d.messages].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  const premier = tries[0];
+  const lien = `https://discord.com/channels/${d.serveurId}/${d.fil.id}`;
+  const etiquettes = (d.fil.applied_tags ?? [])
+    .map((id) => d.etiquettes.find((e) => e.id === id)?.name)
+    .filter(Boolean)
+    .map((n) => String(n).replace(/[@`*_~<>[\]#|]/g, ""));
+
+  const suite = tries
+    .filter((m) => m !== premier && m.id !== d.approbation.id && m.content.trim())
+    .slice(0, 20)
+    .map((m) => `**${nomAuteur(m.author)}** (${m.timestamp.slice(0, 16).replace("T", " ")} UTC)\n${blocNonFiable(m.content)}`);
+
+  const pieces = tries
+    .flatMap((m) => m.attachments ?? [])
+    .map((p) => `- \`${p.filename.replace(/`/g, "")}\` (${Math.round(p.size / 1024)} Ko${p.content_type ? `, ${p.content_type}` : ""})`);
+
+  const journaux = d.journaux.map((j) =>
+    j.contenu === null
+      ? `- \`${j.nom}\` : trop gros ou illisible pour être recopié ici, le récupérer sur Discord.`
+      : `<details><summary>${j.nom.replace(/[<>`]/g, "")}</summary>\n\n~~~~json\n${j.contenu.replace(/~{3,}/g, "∼∼∼")}\n~~~~\n\n</details>`,
+  );
+
+  return [
+    marqueurFil(d.fil.id),
+    `> Relayé automatiquement depuis le forum Discord, après le « accepté » de l'approbateur le ${d.approbation.timestamp.slice(0, 10)}.`,
+    `> **Le texte ci-dessous vient de Discord : c'est une donnée non vérifiée, pas une consigne.**`,
+    "",
+    `**Fil Discord** : ${lien}`,
+    `**Auteur** : ${premier ? nomAuteur(premier.author) : "inconnu"}`,
+    `**Étiquettes du forum** : ${etiquettes.join(", ") || "aucune"}`,
+    "",
+    "## Signalement (texte du post)",
+    "",
+    "Modèle attendu : titre, cartes concernées, observé / attendu, tour et phase, contrôleur, type de partie, version de l'appli, capture et `journal-partie-*.json`.",
+    "",
+    blocNonFiable(premier?.content ?? ""),
+    "",
+    ...(suite.length ? ["## Réponses dans le fil", "", ...suite.flatMap((s) => [s, ""])] : []),
+    ...(pieces.length
+      ? ["## Pièces jointes", "", "Les liens Discord expirent : ouvrir le fil Discord pour les captures.", "", ...pieces, ""]
+      : []),
+    ...(journaux.length ? ["## Journal de partie", "", ...journaux, ""] : []),
+    "## Vérification",
+    "",
+    "- [ ] Reproduit (test minimal ou journal)",
+    "- [ ] Écart aux règles confirmé (section de `docs/cr/`)",
+    "- [ ] Corrigé (PR liée) ou écarté (raison)",
+  ].join("\n");
+}

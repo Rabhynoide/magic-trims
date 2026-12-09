@@ -1,0 +1,194 @@
+// Relais forum Discord → issues GitHub. Lancé toutes les heures par
+// `.github/workflows/discord-forum.yml` (aucun serveur à héberger : le bot n'a
+// pas besoin d'être « en ligne », on lit seulement l'API REST de Discord).
+//
+// Pour chaque fil du forum ayant un message « accepté » de l'approbateur et pas
+// encore relayé, crée une issue GitHub (labels `discord`, `a-verifier`, plus
+// `bug` / `enhancement` selon l'étiquette du forum). Docs : docs/discord-forum.md.
+//
+// Variables : DISCORD_TOKEN (secret), DISCORD_GUILD_ID, DISCORD_FORUM_ID,
+// DISCORD_APPROBATEUR_ID, GITHUB_TOKEN, GITHUB_REPOSITORY (« owner/depot »).
+// Option : DISCORD_REPONDRE=1 répond « Pris en compte : issue #N » dans le fil
+// (il faut alors donner au bot le droit d'envoyer des messages dans les fils).
+// SIMULATION=1 : n'écrit rien (ni issue ni réponse), affiche ce qui serait fait.
+
+import {
+  corpsIssue,
+  filsDejaRelayes,
+  labelsPour,
+  titreIssue,
+  trouverApprobation,
+  TAILLE_MAX_JOURNAL,
+  type EtiquetteForum,
+  type FilForum,
+  type Journal,
+  type MessageDiscord,
+} from "./logique.mts";
+
+const env = (nom: string): string => {
+  const v = process.env[nom]?.trim();
+  if (!v) throw new Error(`Variable manquante : ${nom} (voir docs/discord-forum.md)`);
+  return v;
+};
+
+const DISCORD = "https://discord.com/api/v10";
+const jeton = env("DISCORD_TOKEN");
+const serveurId = env("DISCORD_GUILD_ID");
+const forumId = env("DISCORD_FORUM_ID");
+const approbateurId = env("DISCORD_APPROBATEUR_ID");
+const depot = env("GITHUB_REPOSITORY");
+const jetonGitHub = env("GITHUB_TOKEN");
+const simulation = process.env.SIMULATION === "1";
+const repondre = process.env.DISCORD_REPONDRE === "1";
+
+async function discord<T>(chemin: string, init: RequestInit = {}): Promise<T> {
+  for (let essai = 0; essai < 5; essai++) {
+    const r = await fetch(DISCORD + chemin, {
+      ...init,
+      headers: {
+        Authorization: `Bot ${jeton}`,
+        "Content-Type": "application/json",
+        "User-Agent": "DiscordBot (https://github.com/Rabhynoide/magic-trims, 1)",
+        ...(init.headers ?? {}),
+      },
+    });
+    if (r.status === 429) {
+      const corps = (await r.json().catch(() => ({}))) as { retry_after?: number };
+      const attente = Number(corps.retry_after ?? 1);
+      await new Promise((ok) => setTimeout(ok, Math.ceil(attente * 1000) + 100));
+      continue;
+    }
+    if (!r.ok) throw new Error(`Discord ${init.method ?? "GET"} ${chemin} : ${r.status} ${await r.text()}`);
+    return (await r.json()) as T;
+  }
+  throw new Error(`Discord ${chemin} : trop de limitations de débit`);
+}
+
+async function github<T>(chemin: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(`https://api.github.com${chemin}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${jetonGitHub}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(init.headers ?? {}),
+    },
+  });
+  if (!r.ok) throw new Error(`GitHub ${init.method ?? "GET"} ${chemin} : ${r.status} ${await r.text()}`);
+  return (await r.json()) as T;
+}
+
+/** Fils actifs du forum + fils archivés récents (un fil inactif s'archive seul). */
+async function filsDuForum(): Promise<FilForum[]> {
+  const actifs = await discord<{ threads: FilForum[] }>(`/guilds/${serveurId}/threads/active`);
+  const archives = await discord<{ threads: FilForum[] }>(
+    `/channels/${forumId}/threads/archived/public?limit=100`,
+  );
+  const tous = [...actifs.threads.filter((f) => f.parent_id === forumId), ...archives.threads];
+  return [...new Map(tous.map((f) => [f.id, f])).values()];
+}
+
+async function messagesDuFil(filId: string): Promise<MessageDiscord[]> {
+  const tous: MessageDiscord[] = [];
+  let avant = "";
+  for (let page = 0; page < 5; page++) {
+    const lot = await discord<MessageDiscord[]>(
+      `/channels/${filId}/messages?limit=100${avant ? `&before=${avant}` : ""}`,
+    );
+    tous.push(...lot);
+    if (lot.length < 100) break;
+    avant = lot[lot.length - 1]?.id ?? "";
+    if (!avant) break;
+  }
+  return tous;
+}
+
+/** Journaux `journal-partie-*.json` joints au fil, recopiés s'ils sont assez petits. */
+async function journauxDu(messages: MessageDiscord[]): Promise<Journal[]> {
+  const journaux: Journal[] = [];
+  for (const p of messages.flatMap((m) => m.attachments ?? [])) {
+    if (!/\.json$/i.test(p.filename)) continue;
+    if (p.size > TAILLE_MAX_JOURNAL) {
+      journaux.push({ nom: p.filename, contenu: null });
+      continue;
+    }
+    try {
+      const r = await fetch(p.url);
+      const texte = r.ok ? await r.text() : null;
+      // Recopié seulement si c'est bien du JSON (rien d'autre n'entre dans l'issue).
+      journaux.push({ nom: p.filename, contenu: texte !== null && JSON.parse(texte) ? texte : null });
+    } catch {
+      journaux.push({ nom: p.filename, contenu: null });
+    }
+  }
+  return journaux;
+}
+
+async function issuesDejaCreees(): Promise<Set<string>> {
+  const corps: string[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const lot = await github<{ body: string | null }[]>(
+      `/repos/${depot}/issues?labels=discord&state=all&per_page=100&page=${page}`,
+    );
+    corps.push(...lot.map((i) => i.body ?? ""));
+    if (lot.length < 100) break;
+  }
+  return filsDejaRelayes(corps);
+}
+
+async function principal(): Promise<void> {
+  const forum = await discord<{ available_tags?: EtiquetteForum[]; type: number }>(`/channels/${forumId}`);
+  if (forum.type !== 15) console.warn(`Attention : le salon ${forumId} n'est pas un forum (type ${forum.type}).`);
+  const etiquettes = forum.available_tags ?? [];
+  const dejaFaits = await issuesDejaCreees();
+  const fils = await filsDuForum();
+  console.log(`${fils.length} fils lus, ${dejaFaits.size} déjà relayés.`);
+
+  let crees = 0;
+  for (const fil of fils) {
+    if (dejaFaits.has(fil.id)) continue;
+    const messages = await messagesDuFil(fil.id);
+    const approbation = trouverApprobation(messages, approbateurId);
+    if (!approbation) continue;
+
+    const corps = corpsIssue({
+      serveurId,
+      fil,
+      messages,
+      approbation,
+      etiquettes,
+      journaux: await journauxDu(messages),
+    });
+    // Limite GitHub : 65 536 caractères ; sinon on retire les journaux recopiés.
+    const corpsFinal =
+      corps.length < 65_000
+        ? corps
+        : corpsIssue({ serveurId, fil, messages, approbation, etiquettes, journaux: [] }).slice(0, 65_000);
+    const titre = titreIssue(fil);
+    const labels = labelsPour(fil, etiquettes);
+
+    if (simulation) {
+      console.log(`[simulation] issue « ${titre} » (${labels.join(", ")}), ${corpsFinal.length} caractères`);
+      continue;
+    }
+    const issue = await github<{ number: number; html_url: string }>(`/repos/${depot}/issues`, {
+      method: "POST",
+      body: JSON.stringify({ title: titre, body: corpsFinal, labels }),
+    });
+    crees++;
+    console.log(`Issue #${issue.number} créée pour le fil ${fil.id} : ${issue.html_url}`);
+
+    if (repondre) {
+      await discord(`/channels/${fil.id}/messages`, {
+        method: "POST",
+        body: JSON.stringify({
+          content: `Pris en compte : ${issue.html_url}`,
+          allowed_mentions: { parse: [] },
+        }),
+      }).catch((e) => console.warn(`Réponse Discord impossible : ${e}`));
+    }
+  }
+  console.log(`${crees} issue(s) créée(s).`);
+}
+
+await principal();
