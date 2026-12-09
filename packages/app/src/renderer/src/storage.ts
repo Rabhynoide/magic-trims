@@ -30,6 +30,23 @@ export interface CentralSettings {
   group: CentralGroup;
 }
 
+/** Préfixe d'un jeton chiffré par `safeStorage` (voir `secrets` dans le préchargement). */
+const CHIFFRE = "enc:";
+
+/** Jeton prêt à être écrit : chiffré si possible, sinon en clair (hors Electron ou chiffrement indisponible). */
+function sceller(token: string): string {
+  const chiffre = window.magic?.secrets?.encrypt(token);
+  return chiffre ? CHIFFRE + chiffre : token;
+}
+
+/** Jeton en clair ; `null` si un jeton chiffré ne peut plus être déchiffré (autre session Windows, clé perdue) : l'utilisateur devra se reconnecter au groupe. */
+const dechiffres = new Map<string, string | null>();
+function desceller(token: string): string | null {
+  if (!token.startsWith(CHIFFRE)) return token;
+  if (!dechiffres.has(token)) dechiffres.set(token, window.magic?.secrets?.decrypt(token.slice(CHIFFRE.length)) ?? null);
+  return dechiffres.get(token) ?? null;
+}
+
 const KEYS = {
   name: "magic-trims.name",
   decks: "magic-trims.decks",
@@ -86,7 +103,7 @@ export function mirrorForCampaign(): void {
   if (!window.magic?.writeCampaignMirror) return;
   clearTimeout(miroirTimer);
   miroirTimer = setTimeout(() => {
-    const central = read<CentralSettings | null>(KEYS.central, null);
+    const central = storage.getCentral();
     const contenu = JSON.stringify({
       version: 1,
       decks: read<SavedDeck[]>(KEYS.decks, []),
@@ -145,9 +162,20 @@ export const storage = {
   /** Ouvrir ses salles d'attente au groupe (liste des parties ouvertes + Discord). Désactivé par défaut : une partie solo contre des bots n'est jamais annoncée. */
   getOpenRoom: () => read<boolean>(KEYS.openRoom, false),
   setOpenRoom: (on: boolean) => write(KEYS.openRoom, on),
-  getCentral: () => read<CentralSettings | null>(KEYS.central, null),
+  /** Connexion au groupe, jeton déchiffré. Un ancien jeton en clair est chiffré au passage. */
+  getCentral: (): CentralSettings | null => {
+    const brut = read<CentralSettings | null>(KEYS.central, null);
+    if (!brut) return null;
+    const token = desceller(brut.token);
+    if (token === null) return null;
+    if (!brut.token.startsWith(CHIFFRE)) {
+      const scelle = sceller(token);
+      if (scelle !== token) write(KEYS.central, { ...brut, token: scelle });
+    }
+    return { ...brut, token };
+  },
   setCentral: (central: CentralSettings | null) => {
-    write(KEYS.central, central);
+    write(KEYS.central, central ? { ...central, token: sceller(central.token) } : null);
     mirrorForCampaign();
   },
 };

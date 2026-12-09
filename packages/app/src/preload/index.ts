@@ -9,6 +9,10 @@ const api: MagicApi = {
     return () => ipcRenderer.off("history:reported", handler);
   },
   writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
+  secrets: {
+    encrypt: (clair) => ipcRenderer.sendSync("secrets:encrypt", clair) as string | null,
+    decrypt: (chiffre) => ipcRenderer.sendSync("secrets:decrypt", chiffre) as string | null,
+  },
   openBotLogsFolder: () => ipcRenderer.invoke("logs:openBotFolder"),
   stopHost: () => ipcRenderer.invoke("host:stop"),
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),
