@@ -99,7 +99,7 @@ button.link.danger {
   color: var(--danger);
 }
 button.small {
-  font-size: 12px;
+  font-size: 13px;
 }
 .icon-button {
   background: none;
@@ -141,7 +141,7 @@ textarea:focus {
   gap: 4px;
   margin: 10px 0;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 .field input,
 .field select {
@@ -165,7 +165,7 @@ textarea:focus {
 }
 .hint {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
   margin: 4px 0;
 }
 .spacer {
@@ -188,7 +188,7 @@ textarea:focus {
 
 .badge {
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   padding: 1px 7px;
   border-radius: 10px;
   background: var(--border);
@@ -218,7 +218,7 @@ textarea:focus {
   border-radius: 6px;
   padding: 6px 10px;
   margin: 6px 0;
-  font-size: 13px;
+  font-size: 14px;
   list-style: none;
 }
 .issue-error {
@@ -254,7 +254,7 @@ textarea:focus {
   margin: 0;
 }
 .app-version {
-  font-size: 12px;
+  font-size: 13px;
 }
 .home-grid {
   display: grid;
@@ -293,7 +293,7 @@ textarea:focus {
 }
 .deck-list-text span {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -302,7 +302,7 @@ textarea:focus {
   width: 100%;
   height: 240px;
   font-family: Consolas, monospace;
-  font-size: 13px;
+  font-size: 14px;
   resize: vertical;
 }
 
@@ -351,7 +351,7 @@ textarea:focus {
   gap: 8px;
   align-items: center;
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 .chat-panel {
   display: flex;
@@ -368,7 +368,7 @@ textarea:focus {
 .chat-lines {
   flex: 1;
   overflow: auto;
-  font-size: 13px;
+  font-size: 14px;
   min-height: 60px;
 }
 .chat-line {
@@ -572,7 +572,7 @@ textarea:focus {
     linear-gradient(135deg, #3b2a1a, #1e140c);
   border: 2px solid #0c0906;
   color: var(--text);
-  font-size: 10px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -596,7 +596,7 @@ textarea:focus {
   background: rgb(10 12 16 / 0.88);
   border: 1px solid var(--accent);
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 14px;
   min-width: 18px;
@@ -623,7 +623,7 @@ textarea:focus {
   border-color: var(--active);
 }
 .card-tiny .counter {
-  font-size: 9px;
+  font-size: 10px;
   line-height: 12px;
   min-width: 14px;
   padding: 0 2px;
@@ -632,7 +632,7 @@ textarea:focus {
   position: absolute;
   top: 2px;
   left: 2px;
-  font-size: 9px;
+  font-size: 10px;
   background: rgb(0 0 0 / 0.75);
   border-radius: 4px;
   padding: 0 3px;
@@ -642,7 +642,7 @@ textarea:focus {
   position: absolute;
   top: 2px;
   right: 2px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 14px;
   min-width: 14px;
@@ -722,7 +722,7 @@ textarea:focus {
   gap: 1px;
 }
 .card-attachment {
-  font-size: 9px;
+  font-size: 10px;
   background: rgb(30 40 60 / 0.9);
   border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 4px;
@@ -765,7 +765,7 @@ textarea:focus {
   right: 0;
   z-index: 30;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 13px;
   border-radius: 6px 0 0 6px;
   border: 1px solid var(--border);
   border-right: none;
@@ -877,7 +877,7 @@ textarea:focus {
 .stepper-value small {
   color: var(--text-dim);
   font-weight: 400;
-  font-size: 10px;
+  font-size: 11px;
 }
 .stepper.life .stepper-value {
   font-size: 18px;
@@ -896,7 +896,7 @@ textarea:focus {
 .hand-count small {
   color: var(--text-dim);
   font-weight: 400;
-  font-size: 10px;
+  font-size: 11px;
 }
 .hand-count-icon {
   align-self: center;
@@ -914,7 +914,7 @@ textarea:focus {
   margin: 4px 0;
 }
 .cmd-chip {
-  font-size: 11px;
+  font-size: 12px;
   background: var(--bg-sunken);
   border-radius: 10px;
   padding: 0 2px;
@@ -939,7 +939,7 @@ textarea:focus {
   /* Les piles se dimensionnent sur la hauteur disponible (unités cqh). */
   container-type: size;
 }
-/* Bibliothèque | Commandement, Cimetière | Exil : grille 2 × 2 de cases au format d'une carte (63 × 88 mm),
+/* Colonne 1 : Bibliothèque, Cimetière, Exil ; colonne 2 : Commandement, centré verticalement : 2 colonnes de cases au format d'une carte (63 × 88 mm),
    aussi grandes que la hauteur de la zone du joueur le permet (unités cqh de .player-body). */
 .side-zones {
   --rows: 2;
@@ -949,9 +949,15 @@ textarea:focus {
   grid-template-columns: repeat(2, var(--pile-w));
   grid-auto-rows: var(--pile-h);
   gap: 6px;
-  align-content: start;
+  align-content: center;
+  align-self: center;
   flex: none;
   min-height: 0;
+}
+.side-zones > .command-zone {
+  grid-column: 2;
+  grid-row: 1 / span var(--rows);
+  align-self: center;
 }
 .pile {
   position: relative;
@@ -966,7 +972,7 @@ textarea:focus {
   left: 50%;
   translate: -50% 0;
   padding: 0 4px;
-  font-size: 9px;
+  font-size: 10px;
   white-space: nowrap;
   border-radius: 3px;
   background: rgb(0 0 0 / 0.75);
@@ -986,7 +992,7 @@ textarea:focus {
   top: 2px;
   left: 2px;
   padding: 0 4px;
-  font-size: 9px;
+  font-size: 10px;
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.7);
   color: #fff;
@@ -1000,7 +1006,7 @@ textarea:focus {
   bottom: -2px;
   left: 0;
   right: 0;
-  font-size: clamp(8px, calc(var(--pile-w, 80px) * 0.12), 10px);
+  font-size: clamp(9px, calc(var(--pile-w, 80px) * 0.13), 11px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1032,7 +1038,7 @@ textarea:focus {
   bottom: 0;
   left: 0;
   right: 0;
-  font-size: clamp(8px, calc(var(--pile-w, 80px) * 0.12), 10px);
+  font-size: clamp(9px, calc(var(--pile-w, 80px) * 0.13), 11px);
   text-align: center;
   color: var(--text);
   background: rgb(0 0 0 / 0.75);
@@ -1040,7 +1046,7 @@ textarea:focus {
   pointer-events: none;
 }
 .zone-label {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1088,9 +1094,9 @@ textarea:focus {
   border-radius: var(--radius);
   padding: 4px 8px;
 }
-/* Cartes en main : hauteur relative à la fenêtre (18 % de sa hauteur, entre 110 et 240 px). */
+/* Cartes en main : hauteur relative à la fenêtre (13,5 % de sa hauteur, entre 82 et 180 px). */
 .hand-cards {
-  --hand-card-h: clamp(110px, 18vh, 240px);
+  --hand-card-h: clamp(82px, 13.5vh, 180px);
   display: flex;
   gap: 6px;
   overflow-x: auto;
@@ -1141,7 +1147,7 @@ textarea:focus {
 }
 .stops-list p {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 
@@ -1177,7 +1183,7 @@ textarea:focus {
   min-height: 40px;
 }
 .stack-hint {
-  font-size: 11px;
+  font-size: 12px;
 }
 /* La pile au centre de la table : le dernier objet lancé est au premier plan. */
 .center-stack {
@@ -1211,7 +1217,7 @@ textarea:focus {
   opacity: 0.25;
 }
 .center-stack-title {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .center-stack-cards {
@@ -1252,7 +1258,7 @@ textarea:focus {
   }
 }
 .center-stack-caption {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   max-width: 260px;
   text-align: center;
@@ -1263,13 +1269,13 @@ textarea:focus {
   border-radius: var(--radius);
   border: 1px solid var(--accent, var(--border));
   background: color-mix(in srgb, var(--bg) 70%, transparent);
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 .center-stack-effect-title {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   text-transform: uppercase;
 }
@@ -1295,7 +1301,7 @@ textarea:focus {
   min-height: 0;
   overflow: auto;
   padding: 6px 8px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.45;
   color: #c9c6bf;
 }
@@ -1315,7 +1321,7 @@ textarea:focus {
 .log-line.step {
   color: var(--text-dim);
   font-style: italic;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .log-card {
   color: #f0c46a;
@@ -1385,7 +1391,7 @@ textarea:focus {
   z-index: 40;
 }
 .preview-text {
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px;
 }
 .preview-text p {
@@ -1394,7 +1400,7 @@ textarea:focus {
 }
 
 .card-lang {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-dim);
   margin: 6px 0;
 }
@@ -1461,7 +1467,7 @@ textarea:focus {
   align-items: center;
   gap: 2px;
   padding: 1px 4px;
-  font-size: 11px;
+  font-size: 12px;
   border-radius: 8px;
 }
 .mana-pool .mana-life img {
@@ -1487,7 +1493,7 @@ textarea:focus {
   border-radius: 7px;
   background: var(--accent);
   color: #1a1408;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
@@ -1503,7 +1509,7 @@ textarea:focus {
   border: 1px solid rgb(255 255 255 / 0.25);
   background: rgba(10, 12, 16, 0.92);
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   line-height: 17px;
   cursor: help;
@@ -1513,7 +1519,7 @@ textarea:focus {
   line-height: 19px;
 }
 .card-tiny .card-pt {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 14px;
   padding: 0 3px;
 }
@@ -1542,7 +1548,7 @@ textarea:focus {
   right: 3px;
   padding: 0 4px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 15px;
   color: #fff;
   white-space: nowrap;
@@ -1576,7 +1582,7 @@ textarea:focus {
   gap: 4px;
 }
 .combat-panel .assignment {
-  font-size: 12px;
+  font-size: 13px;
   padding: 1px 6px;
   border-radius: 10px;
   background: var(--bg-sunken);
@@ -1598,7 +1604,7 @@ textarea:focus {
   font-weight: 600;
 }
 .combat-panel .attack-target-count {
-  font-size: 11px;
+  font-size: 12px;
   min-width: 16px;
   padding: 0 5px;
   border-radius: 8px;
@@ -1607,11 +1613,11 @@ textarea:focus {
 }
 .combat-panel .hint {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .sound-settings {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-dim);
   gap: 6px;
 }
@@ -1623,7 +1629,7 @@ textarea:focus {
 }
 .deck-support {
   margin: 6px 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .deck-support summary {
   cursor: pointer;
@@ -1638,7 +1644,7 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .ability-panel.zoom-abilities {
   position: fixed;
@@ -1679,7 +1685,7 @@ textarea:focus {
 }
 .ability-status {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-dim);
@@ -1764,7 +1770,7 @@ textarea:focus {
 }
 .deck-tab-count,
 .deck-tab-soon {
-  font-size: 11px;
+  font-size: 12px;
   padding: 0 6px;
   border-radius: 8px;
   background: var(--border);
@@ -1816,7 +1822,7 @@ textarea:focus {
 .deck-name span {
   display: block;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 13px;
 }
 .deck-colors {
   white-space: nowrap;
@@ -1837,7 +1843,7 @@ textarea:focus {
   white-space: normal;
   line-height: 1.2;
   min-width: 42px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .deck-table td.deck-mode-col {
@@ -1854,7 +1860,7 @@ textarea:focus {
   white-space: nowrap;
 }
 .deck-table th.deck-auto-col {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .deck-table th.sortable {
@@ -1868,7 +1874,7 @@ textarea:focus {
   display: inline-block;
   width: 14px;
   margin-left: 2px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .deck-table .deck-prompt-col {
   text-align: center;
@@ -1876,7 +1882,7 @@ textarea:focus {
   width: 1%;
 }
 .deck-table th.deck-prompt-col {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .prompt-btn {
@@ -1888,7 +1894,7 @@ textarea:focus {
   min-width: 44px;
   padding: 2px 6px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: help;
 }
@@ -1934,7 +1940,7 @@ textarea:focus {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: help;
 }
@@ -2071,7 +2077,7 @@ textarea:focus {
 }
 
 .update-check-result {
-  font-size: 12px;
+  font-size: 13px;
 }
 .update-check-error {
   color: #e57373;
@@ -2121,7 +2127,7 @@ textarea:focus {
   background: rgba(20, 20, 24, 0.9);
   border: 1px solid var(--border, #444);
   pointer-events: none;
-  font-size: 13px;
+  font-size: 14px;
 }
 .turn-clock-time {
   font-variant-numeric: tabular-nums;
@@ -2165,7 +2171,7 @@ textarea:focus {
   align-items: center;
   gap: 8px 16px;
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .deck-cards-bar button {
   margin-left: auto;
@@ -2199,7 +2205,7 @@ textarea:focus {
 }
 .deck-card-text {
   padding: 8px;
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -2213,7 +2219,7 @@ textarea:focus {
   top: 4px;
   padding: 1px 6px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: bold;
   background: rgb(0 0 0 / 0.75);
   color: #fff;
@@ -2283,7 +2289,7 @@ textarea:focus {
   border-top: 1px solid #3a3326;
   border-bottom: 1px solid #3a3326;
   background: linear-gradient(180deg, #1a1712 0%, #0c0b09 100%);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-dim);
 }
 .turn-band.mine {
@@ -2297,11 +2303,11 @@ textarea:focus {
   min-width: 56px;
 }
 .turn-band-owner strong {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text);
 }
 .turn-band-owner small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -2320,7 +2326,7 @@ textarea:focus {
   background: none;
   color: #b9ad97;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -2488,7 +2494,7 @@ textarea:focus {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
   background: var(--bg-sunken);
   color: var(--text);
@@ -2530,7 +2536,7 @@ textarea:focus {
   border: 1px solid #5aa9ff;
   border-radius: 8px;
   padding: 0 4px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 13px;
   color: #bfe0ff;
   white-space: nowrap;

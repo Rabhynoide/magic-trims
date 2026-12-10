@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { MANA_LABELS, MANA_TYPES, STEP_LABELS, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
@@ -114,7 +114,6 @@ export function PlayerArea(props: {
             Cibler
           </button>
         )}
-        {active && <span className="badge badge-turn">son tour · {STEP_LABELS[view.turn.step]}</span>}
         {priority && <span className="badge badge-priority">priorité</span>}
         {view.turnControl?.controlledId === playerId && (
           <span className="badge badge-warn" title="Un effet comme Mindslaver : le contrôleur prend toutes les décisions de ce joueur pendant ce tour, avec ses cartes et ses ressources.">
@@ -206,8 +205,8 @@ export function PlayerArea(props: {
       <CommanderDamage view={view} playerId={playerId} />
 
       <div className="player-body">
-        {/* Grille 2 × 2 au format carte (demande du user) : Bibliothèque | Commandement, Cimetière | Exil. */}
-        <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 3 : 2 } as React.CSSProperties}>
+        {/* 2 colonnes au format carte (demande du user) : Bibliothèque, Cimetière, Exil empilés à gauche, Commandement à droite, le tout centré verticalement. */}
+        <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 4 : 3 } as React.CSSProperties}>
           <div
             className={`pile ${libraryDrop.className}`}
             {...libraryDrop.handlers}
