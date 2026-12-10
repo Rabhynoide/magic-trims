@@ -497,7 +497,8 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     oncePerTurn = true;
     body = body.replace(/\s*Activate only as a sorcery and only once each turn\.?$/i, "");
   }
-  if (/\s*X can't be 0\.(?=\s*Activate only as a sorcery\.?$)/i.test(body)) {
+  // Lair of the Hydra : « X can't be 0. » aussi en fin de capacité.
+  if (/\s*X can't be 0\.(?=\s*(?:Activate only as a sorcery\.?)?$)/i.test(body)) {
     cost.xMin = 1;
     body = body.replace(/\s*X can't be 0\./i, "");
   }

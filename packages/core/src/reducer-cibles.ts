@@ -143,7 +143,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     return;
   }
   // « You may » : le contrôleur répond d'abord (la capacité reste sur la pile en attendant).
-  if (trigger?.optional && ability.accepted === undefined) {
+  if ((trigger?.optional || ability.reflexiveOptional) && ability.accepted === undefined) {
     ability.awaitingDecision = true;
     log(g, null, `${g.players[card.controllerId]!.name} choisit s'il applique la capacité de ${ability.sourceName}.`);
     return;

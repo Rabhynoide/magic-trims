@@ -369,6 +369,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
   }
+  // Dream Eater : « surveil 4. When you do, you may return target … » : le « may » est celui de la capacité réflexe (`reflexive.optional`, 603.12).
+  if (/\. When you do, you may /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    const last = parsed.effects.at(-1);
+    if (parsed.unknown.length === 0 && last?.type === "reflexive" && last.optional) return { effects: parsed, optional: false };
+  }
   // Spirit-Sister's Call : le « may » porte sur le sacrifice (choix facultatif de `sacrificeSharedReturn`).
   if (/^choose target .+? card in your graveyard\. You may sacrifice a permanent that shares a card type with the chosen card\. If you do, /i.test(text)) {
     const parsed = parseSpellEffects(cap(text), "~");

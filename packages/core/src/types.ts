@@ -666,6 +666,8 @@ export interface StackAbility {
   eventDataId?: string;
   /** Force et endurance de la créature sacrifiée pour le coût, telles qu'elles étaient (Greater Good). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  /** Wonderscape Sage : le terrain sacrifié ou renvoyé pour le coût avait un type de terrain non de base (dernière information connue, 608.2h). */
+  sacrificedNonbasicLandType?: boolean;
   /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
   sourceCounters?: Record<string, number>;
   sourceStats?: { power: number; toughness: number };
@@ -694,6 +696,8 @@ export interface StackAbility {
   needsTargets?: boolean;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
   reflexive?: SpellEffects;
+  /** Dream Eater : « When you do, you may return target… » : la capacité réflexe est facultative (oui ou non à la résolution, comme un déclencheur « you may »). */
+  reflexiveOptional?: boolean;
   /** Capacité activée (et non déclenchée) : `index` désigne alors une capacité activée de la source. */
   activated?: boolean;
   /** Capacité facultative (« you may ») : le contrôleur doit dire oui ou non avant qu'elle se résolve. */

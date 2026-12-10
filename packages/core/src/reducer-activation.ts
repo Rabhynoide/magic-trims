@@ -321,6 +321,8 @@ export function activateAbility(
     ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
     // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
     ...(sacrificed ? { sacrificedStats: { ...(isCreature(g, sacrificed) ? creatureStats(g, sacrificed) : { power: 0, toughness: 0 }), manaValue: sacrificed.faceDown || sacrificed.isToken ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } } : {}),
+    // Wonderscape Sage : « unless that land had a nonbasic land type » (types de terrain hors Plains, Island, Swamp, Mountain, Forest : 205.3i).
+    ...(sacrificed && hasNonbasicLandType(currentTypeLine(g, sacrificed)) ? { sacrificedNonbasicLandType: true } : {}),
     // La source sacrifiée pour le coût : sa dernière information connue (608.2h).
     ...(cost.sacrificeSelf ? { sourceCounters: { ...card.counters }, ...(isCreature(g, card) ? { sourceStats: creatureStats(g, card) } : {}) } : {}),
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
@@ -407,4 +409,11 @@ export function activateAbility(
   log(g, actor.id, `${actor.name} active ${name}${aimed}${how2} : « ${ability.text} ».`);
   // Rings of Brighthearth : « Whenever you activate an ability » (602.2 : la capacité est activée une fois mise sur la pile et payée).
   emit(g, { type: "activated", playerId: actor.id, cardId: instance.instanceId, sourceId: card.instanceId, typeLine: currentTypeLine(g, card), ...(cost.loyalty !== undefined ? { loyalty: true } : {}), ...(/\{X\}/.test(ability.costText) ? { hasX: true } : {}) });
+}
+
+
+/** Le terrain a-t-il un type de terrain non de base (Desert, Gate, Locus, Urza's… : 205.3i) ? */
+function hasNonbasicLandType(typeLine: string): boolean {
+  if (!/\bLand\b/.test(typeLine)) return false;
+  return (typeLine.split("—")[1] ?? "").trim().split(/\s+/).filter((w) => w && !/^(?:Plains|Island|Swamp|Mountain|Forest)$/.test(w)).length > 0;
 }

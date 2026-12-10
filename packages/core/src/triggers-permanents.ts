@@ -583,7 +583,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // « Whenever ~ attacks, put a +1/+1 counter on it » : « it » est la source elle-même.
       // Heroic : « Whenever you cast a spell that targets ~, put a +1/+1 counter on it » : « it » est encore la source.
-      if (/^~ /.test(m[2]!) || /\bthat targets ~$/.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
+      // Apex Altisaur : « Whenever ~ is dealt damage, it fights up to one target creature you don't control » : la source se bat.
+      if (/^~ /.test(m[2]!) || /\bthat targets ~$/.test(m[2]!)) body = body.replace(/^put (an? [^ ]+ counter) on it\b/i, "put $1 on ~").replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals").replace(/^it fights\b/i, "~ fights").replace(/\bIt can't be blocked this turn/, "~ can't be blocked this turn");
       // Aradesh, the Founder : « if it enlisted a creature this combat, the creature that attacked gains … ».
       const enlistedIf = /^if it enlisted a creature this combat, (.+)$/i.exec(body);
       if (enlistedIf && condition?.on === "combat" && condition.attacks) {
@@ -652,6 +653,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.triggers.push({ ...sub.triggers[0]!, text: line });
         continue;
       }
+    }
+    // Valley Rannet : « Mountaincycling {2}, forestcycling {2} » : plusieurs recyclages sur une ligne, une capacité chacun (702.29e).
+    const cyclings = /^(?:(?:Basic land|[A-Za-z]+)cycling (?:\{[^}]+\})+, )+(?:Basic land|[A-Za-z]+)cycling (?:\{[^}]+\})+$/i.test(tilde) ? tilde.split(", ").map((p) => parseActivatedLine(p.charAt(0).toUpperCase() + p.slice(1), false)) : [];
+    if (cyclings.length > 0 && cyclings.every((a) => a)) {
+      for (const a of cyclings) result.activated.push({ ...a!, text: line });
+      continue;
     }
     // Un « : » entre guillemets (Imprisoned in the Moon : « … land with "{T}: Add {C}" … ») n'est pas le coût d'une capacité activée.
     const quote = tilde.indexOf('"');

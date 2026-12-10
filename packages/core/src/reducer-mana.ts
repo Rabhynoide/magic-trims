@@ -265,6 +265,11 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
     const colors = imprinted ? (g.cardData[imprinted.cardId]?.colors ?? []).filter((c): c is ManaType => ["W", "U", "B", "R", "G"].includes(c)) : [];
     for (const c of colors) options.push({ mana: [c] });
   }
+  // Coldsteel Heart, Mirage Mesa, Thriving Bluff : « Add one mana of the chosen color » / « Add {R} or one mana of the chosen color » : la couleur choisie en arrivant.
+  const chosen = card.chosenType;
+  if (/^\{T\}: Add (?:\{[WUBRGC]\} or )?one mana of the chosen color\.?$/m.test(oracleText) && chosen && isManaType(chosen) && !options.some((o) => o.mana.length === 1 && o.mana[0] === chosen && !o.only)) {
+    options.push({ mana: [chosen] });
+  }
   // Reflecting Pool : « one mana of any type that a land you control could produce » (106.7 : ce que ces terrains pourraient produire maintenant).
   // Gond Gate : « that a Gate you control could produce », les seules Portes du joueur.
   const could = /^\{T\}: Add one mana of any (type|color) that a (land|Gate) (you control|an opponent controls) could produce\.?$/im.exec(oracleText);

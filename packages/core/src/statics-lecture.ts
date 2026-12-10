@@ -97,6 +97,8 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     if (st?.kind === "anthem") return [{ ...st, fromGraveyard: true }];
   }
   // Terrains « Thriving » : « This land enters tapped. As it enters, choose a color other than red. »
+  // Mirage Mesa, Big Apple, 3 a.m. : « This land enters tapped. As it enters, choose a color. »
+  if (/^~ enters tapped\. as it enters, choose a color$/i.test(l)) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color" }];
   if ((m = /^~ enters tapped\. as it enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) }];
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
@@ -341,6 +343,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = NUMBER_WORDS[m[1]!.toLowerCase()];
     if (n !== undefined) return { kind: "entersTapped", unlessOthersOfType: { type: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), atLeast: n } };
   }
+  // Den of the Bugbear : « If you control two or more other lands, this land enters tapped. » = détapé si on en contrôle au plus un autre.
+  if ((m = /^if you control (\w+) or more other lands, ~ enters tapped$/i.exec(l))) {
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+    if (Number.isInteger(n) && n > 0) return { kind: "entersTapped", unlessLandsAtMost: n - 1 };
+  }
   if ((m = /^~ enters tapped unless you control (\w+) or (fewer|more) other lands$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return m[2]!.toLowerCase() === "fewer" ? { kind: "entersTapped", unlessLandsAtMost: n } : { kind: "entersTapped", unlessLandsAtLeast: n };
@@ -364,6 +371,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return { kind: "entersTapped", unlessOpponentLands: n };
   }
+  // Temple of the Dragon Queen : « As this land enters, you may reveal a Dragon card from your hand. This land enters tapped unless you revealed
+  // a Dragon card this way or you control a Dragon. » : dégagé si l'on contrôle un Dragon, sinon si l'on en révèle un.
+  if ((m = /^as ~ enters, you may reveal an? (\w+) card from your hand\. ~ enters tapped unless you revealed an? (\w+) card this way or you control an? (\w+)$/i.exec(l)) && m[1]!.toLowerCase() === m[2]!.toLowerCase() && m[1]!.toLowerCase() === m[3]!.toLowerCase()) {
+    const t = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+    return { kind: "entersTapped", unlessReveal: t, unlessControl: [t] };
+  }
   if ((m = /^as ~ enters, you may reveal an? (\w+) card from your hand\. if you don't, (?:~|it) enters tapped$/i.exec(l))) {
     return { kind: "entersTapped", unlessReveal: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
   }
@@ -371,6 +384,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "entersTapped", unlessLife: parseInt(m[1]!, 10) };
   }
   if (/^you can't play lands$/i.test(l)) return { kind: "cantPlayLands" };
+  // Enhanced Surveillance : « You may look at an additional two cards each time you surveil. » (701.25a : la surveillance regarde N + 2 cartes).
+  if ((m = /^you may look at an additional (\w+) cards? each time you surveil$/i.exec(l))) {
+    const n = m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()];
+    if (n) return { kind: "surveilExtra", count: n };
+  }
   if (/^you may play lands from your graveyard$/i.test(l)) return { kind: "landsFromGraveyard" };
   if ((m = /^you may cast (historic|artifact|creature|enchantment|noncreature|sorcery|planeswalker|legendary) spells as though they had flash$/i.exec(l))) {
     const w = m[1]!.toLowerCase();

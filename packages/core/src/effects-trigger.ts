@@ -353,6 +353,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];
+  // Wonderscape Sage : « Then discard a card unless that land had a nonbasic land type. » (le terrain renvoyé pour le coût).
+  if ((m = new RegExp(`^(?:then )?discard ${NUM} cards? unless that land had a nonbasic land type$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessCostNonbasicLand: true }];
   // Azor's Gateway : « Draw a card, then exile a card from your hand. » (la carte est exilée « avec » la source, 607.2a).
   if (/^exile a card from your hand$/i.test(s)) return [{ type: "discardChoose", count: 1, exileLinked: true }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];

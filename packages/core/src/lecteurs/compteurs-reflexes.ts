@@ -75,10 +75,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
-    const body = parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+    // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
+    const may = /^you may (.+)$/i.exec(m[1]!);
+    const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;
+    const optional = !!mayBody && mayBody.unknown.length === 0 && mayBody.effects.length > 0;
+    const body = optional ? mayBody! : parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" ? { afterCost: true } : {}) });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }

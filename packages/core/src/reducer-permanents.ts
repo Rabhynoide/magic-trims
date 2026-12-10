@@ -36,7 +36,9 @@ export function entersUntapped(g: GameState, card: CardInstance, choice: boolean
   }
   if (s.unlessControl) {
     const types = s.unlessControl;
-    return player.zones.battlefield.some((id) => id !== card.instanceId && types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
+    const controls = player.zones.battlefield.some((id) => id !== card.instanceId && types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));
+    // Temple of the Dragon Queen : sans Dragon contrôlé, il reste la révélation (`unlessReveal`, plus bas).
+    if (controls || !s.unlessReveal) return controls;
   }
   if (s.unlessOthersOfType) {
     const { type, atLeast } = s.unlessOthersOfType;
