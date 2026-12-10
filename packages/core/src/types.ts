@@ -548,7 +548,7 @@ export interface CardInstance {
   /** Chrome Mox : la carte exilée avec l'empreinte (ses couleurs donnent le mana). */
   imprinted?: CardInstanceId;
   /** Effet qui se joue en plusieurs questions pendant la résolution (Ad Nauseam, Torment of Hailfire) : où il en est. */
-  loopState?: { index: number; done: number; player: number };
+  loopState?: { index: number; done: number; player: number; /** Joueurs concernés, figés au début de la boucle (Torment of Hailfire). */ players?: PlayerId[] };
   /** Rebond : exilée en se résolvant, lançable gratuitement à l'entretien suivant de ce joueur. */
   /** Ojer Pakpatiq : ce sort sur la pile a gagné le rebond (« it gains rebound »). */
   gainsRebound?: boolean;
