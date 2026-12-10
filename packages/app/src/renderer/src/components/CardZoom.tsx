@@ -3,7 +3,8 @@ import { cardData, cardImage, cardName, cardText } from "../cards";
 import { useUi } from "../ui-store";
 import { AbilityPanel } from "./AbilityPanel";
 
-export const ZOOM_WIDTH = 300;
+/** Largeur de la carte agrandie au survol (300 × 1,25, demande du user). */
+export const ZOOM_WIDTH = 375;
 export const ZOOM_HEIGHT = Math.round((ZOOM_WIDTH * 680) / 488);
 const GAP = 12;
 export const ZOOM_PANEL = 250;

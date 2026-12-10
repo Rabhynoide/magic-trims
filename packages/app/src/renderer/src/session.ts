@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
   chooseBotAction,
+  mergeLog,
   GameClient,
   type ClockState,
   type DisconnectChoice,
@@ -177,7 +178,8 @@ class Session {
       this.set({ lobby, screen: lobby.started ? (this.state.view ? "game" : this.state.screen) : "lobby" });
     });
     client.on("state", (view) => {
-      this.rawView = view;
+      // L'hôte n'envoie que la fin du journal : on garde le début reçu avant, pour remonter jusqu'au début de la partie.
+      this.rawView = { ...view, log: mergeLog(this.rawView?.log ?? [], view.log) };
       this.set({ view: localizer.apply(view), screen: "game" });
     });
     client.on("clock", (clock) => this.set({ clock }));

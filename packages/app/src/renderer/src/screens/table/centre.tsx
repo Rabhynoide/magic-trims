@@ -122,14 +122,23 @@ export function StackEffect(props: { view: GameView; item: CardView }) {
 export function Log(props: { view: GameView }) {
   const end = useRef<HTMLDivElement>(null);
   const last = props.view.log.at(-1)?.seq;
+  // Suit les nouvelles lignes seulement si on est déjà en bas : on peut remonter lire le début de la partie.
+  const atBottom = useRef(true);
   useEffect(() => {
-    void end.current?.scrollIntoView({ block: "end" });
+    if (atBottom.current) void end.current?.scrollIntoView({ block: "end" });
   }, [last]);
   const names = useMemo(() => logCardNames(props.view), [props.view.cardData, localizer.version]);
   const playerNames = props.view.turnOrder.map((id) => props.view.players[id]?.name ?? "").filter(Boolean);
   const playerIndex = new Map(playerNames.map((n, i) => [n, i]));
   return (
-    <div className="log" data-testid="journal">
+    <div
+      className="log"
+      data-testid="journal"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+    >
       {props.view.log.map((e) => {
         const text = localizeLogMessage(props.view, e.message);
         return (

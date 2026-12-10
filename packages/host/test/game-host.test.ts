@@ -270,6 +270,20 @@ describe("partie", () => {
     expect(conns[0]!.last("state").view.cardData).toEqual({});
   });
 
+  it("envoie tout le journal à la (re)connexion, puis seulement sa fin", () => {
+    const { host, conns, welcomes } = started();
+    const active = welcomes.findIndex((w) => w.playerId === host.state!.turn.activePlayerId);
+    for (let i = 0; i < 200; i++) conns[active]!.send({ type: "action", action: { type: "rollDie", sides: 6 } });
+    const total = host.state!.log.length;
+    expect(total).toBeGreaterThan(150);
+    expect(conns[0]!.last("state").view.log.length).toBe(150);
+    host.disconnect("c1");
+    const back = new Conn(host, "back");
+    back.hello("Bruno", { token: welcomes[1]!.token });
+    expect(back.last("state").view.log.length).toBeGreaterThanOrEqual(total);
+    expect(back.last("state").view.log[0]!.seq).toBe(host.state!.log[0]!.seq);
+  });
+
   it("refuse les nouveaux venus mais laisse revenir un joueur avec son jeton", () => {
     const { host, conns, welcomes } = started();
     const late = new Conn(host, "late");
