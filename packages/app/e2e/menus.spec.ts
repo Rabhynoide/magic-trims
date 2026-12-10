@@ -198,9 +198,17 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   // Les étapes ne bougent pas quand l'étape en cours change (cases de largeur égale).
   const positions = () => frise.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   const avant = await positions();
-  // Le joueur actif clique sur une étape plus loin pour y aller.
-  await frise.getByRole("button", { name: /Principale 2/ }).click();
-  await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
+  // Un clic sur une étape où l'on peut répondre pose puis retire l'arrêt (plus de saut d'étape).
+  const entretien = frise.getByTestId("frise-upkeep");
+  const etat = (await entretien.getAttribute("aria-pressed")) === "true";
+  await entretien.click();
+  await expect(entretien).toHaveAttribute("aria-pressed", String(!etat));
+  await entretien.click();
+  await expect(entretien).toHaveAttribute("aria-pressed", String(etat));
+  await expect(frise.getByTestId("frise-main2")).toBeDisabled();
+  // La touche 1 (bouton « OK / Passer ») avance à l'étape suivante.
+  await appli.page.getByTestId("touche-1").click();
+  await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /combat/i);
   expect(await positions()).toEqual(avant);
 });
 
