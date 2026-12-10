@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GAME_MODES, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameAction, type GameView } from "@magic-trims/core";
+import { GAME_MODES, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameAction, type GameView, type TurnStep } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { session } from "../../session";
@@ -32,74 +32,40 @@ export function useTableEvent(view: GameView): (TableEvent & { key: number }) | 
   return event;
 }
 
+/** Libellés courts de la frise (le libellé complet est dans l'infobulle). */
+const FRISE_LABELS: Record<TurnStep, string> = {
+  untap: "Dégagement",
+  upkeep: "Entretien",
+  draw: "Pioche",
+  main1: "Principale",
+  beginCombat: "Combat",
+  declareAttackers: "Attaque",
+  declareBlockers: "Blocage",
+  combatDamage: "Blessures",
+  endCombat: "Fin combat",
+  main2: "Principale",
+  end: "Fin",
+  cleanup: "Nettoyage",
+};
+
 /**
- * Bande centrale, entre les adversaires et soi : à qui est le tour, l'étape en
- * cours et la phase (pastilles), et qui a la priorité. Information publique :
- * rien ici ne dépend de la main d'un joueur.
+ * Frise du tour, entre les adversaires et soi : numéro du tour et à qui il est,
+ * toutes les étapes du tour (l'étape en cours dans un cadre doré), et qui a la
+ * priorité. Le joueur actif clique sur une étape plus loin pour y aller
+ * directement (les étapes traversées ont lieu quand même). Information
+ * publique : rien ici ne dépend de la main d'un joueur.
  */
-export function TurnBand(props: { view: GameView }) {
-  const { view } = props;
+export function TurnBand(props: { view: GameView; isActive: boolean }) {
+  const { view, isActive } = props;
   const active = view.players[view.turn.activePlayerId];
   const mine = view.turn.activePlayerId === view.viewerId;
   const holder = view.priority && !view.outcome.winners ? view.players[view.priority.playerId] : undefined;
-  const currentPhase = TURN_PHASES.find((p) => p.steps.includes(view.turn.step));
-  const phaseIndex = TURN_PHASES.findIndex((p) => p === currentPhase);
   const event = useTableEvent(view);
-  return (
-    <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours">
-      <span className="turn-band-owner">
-        {mine ? "Ton tour" : `Tour de ${active?.name ?? "?"}`}
-        <small> · n°{view.turn.number}</small>
-        {view.dayNight && (
-          <small
-            className="dayNight-chip"
-            title={
-              view.dayNight === "day"
-                ? "Jour (règle 726). Au début de l'étape de relevage, il devient nuit si le joueur actif précédent n'a lancé aucun sort pendant son propre tour."
-                : "Nuit (règle 726). Au début de l'étape de relevage, il devient jour si le joueur actif précédent a lancé au moins deux sorts pendant son propre tour."
-            }
-          >
-            {" "}
-            · {view.dayNight === "day" ? "☀ jour" : "☾ nuit"}
-          </small>
-        )}
-      </span>
-      <span className="turn-band-center">
-        <span className="turn-band-step">{STEP_LABELS[view.turn.step]}</span>
-        <span className="turn-band-dots" aria-hidden="true">
-        {TURN_PHASES.map((phase, i) => (
-          <span key={phase.label} className={`turn-band-dot ${i < phaseIndex ? "past" : i === phaseIndex ? "current" : ""}`} title={phase.label} />
-        ))}
-        </span>
-      </span>
-      <span className="turn-band-priority">
-        {holder ? (holder.id === view.viewerId ? "Tu as la priorité" : `Priorité : ${holder.name}`) : ""}
-      </span>
-      {event && (
-        <span className="turn-band-event" key={event.key} role="status">
-          {event.kind === "coin" && <span className="coin">🪙 </span>}
-          {event.kind === "die" && "🎲 "}
-          {event.kind === "vote" && "🗳 "}
-          {event.text}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/**
- * Les phases et étapes du tour. Le joueur actif clique sur une étape plus loin
- * pour y aller directement (les étapes traversées ont lieu quand même).
- */
-export function PhaseBar(props: { view: GameView; isActive: boolean }) {
-  const { view, isActive } = props;
-  const current = view.turn.step;
   const order = TURN_PHASES.flatMap((p) => p.steps);
-  const currentIndex = order.indexOf(current);
-  const stackEmpty = view.stack.length === 0;
+  const currentIndex = order.indexOf(view.turn.step);
   const myPriority = hasPriority(view, view.viewerId);
   // Personne n'attend de réponse : le joueur actif peut avancer.
-  const free = stackEmpty && view.priority === null;
+  const free = view.stack.length === 0 && view.priority === null;
 
   // Entrée : passer la priorité quand on l'a, sinon étape suivante.
   useEffect(() => {
@@ -120,31 +86,59 @@ export function PhaseBar(props: { view: GameView; isActive: boolean }) {
   }, [isActive, free, myPriority]);
 
   return (
-    <div className="phase-bar" aria-label="Étapes du tour">
-      {TURN_PHASES.map((phase) => (
-        <div key={phase.label} className="phase">
-          {phase.steps.length > 1 && <span className="phase-label">{phase.label}</span>}
-          <div className="phase-steps">
-            {phase.steps.map((step) => {
-              const index = order.indexOf(step);
-              const state = index < currentIndex ? "past" : index === currentIndex ? "current" : "future";
-              // Pas de priorité pendant le dégagement : on ne peut pas s'y arrêter.
-              const reachable = isActive && free && state === "future" && step !== "untap";
-              return (
-                <button
-                  key={step}
-                  className={`phase-step ${state}`}
-                  disabled={!reachable}
-                  title={reachable ? `Aller à : ${STEP_LABELS[step]}` : undefined}
-                  onClick={() => void act({ type: "nextStep", to: step })}
-                >
-                  {STEP_LABELS[step]}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+    <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours" data-testid="turn-band">
+      <span className="turn-band-owner">
+        <strong>Tour {view.turn.number}</strong>
+        <small>
+          {mine ? "À toi" : (active?.name ?? "?")}
+          {view.dayNight && (
+            <span
+              className="dayNight-chip"
+              title={
+                view.dayNight === "day"
+                  ? "Jour (règle 726). Au début de l'étape de dégagement, il devient nuit si le joueur actif précédent n'a lancé aucun sort pendant son propre tour."
+                  : "Nuit (règle 726). Au début de l'étape de dégagement, il devient jour si le joueur actif précédent a lancé au moins deux sorts pendant son propre tour."
+              }
+            >
+              {view.dayNight === "day" ? " · ☀ jour" : " · ☾ nuit"}
+            </span>
+          )}
+        </small>
+      </span>
+      <span className="turn-band-steps" aria-label="Étapes du tour">
+        {TURN_PHASES.map((phase) =>
+          phase.steps.map((step, i) => {
+            const index = order.indexOf(step);
+            const state = index < currentIndex ? "past" : index === currentIndex ? "current" : "future";
+            // Pas de priorité pendant le dégagement : on ne peut pas s'y arrêter.
+            const reachable = isActive && free && state === "future" && step !== "untap";
+            return (
+              <button
+                key={step}
+                className={`turn-step ${state} ${i === 0 ? "phase-start" : ""}`}
+                disabled={!reachable}
+                aria-label={STEP_LABELS[step]}
+                aria-current={state === "current" ? "step" : undefined}
+                title={reachable ? `${phase.label} · aller à : ${STEP_LABELS[step]}` : `${phase.label} · ${STEP_LABELS[step]}`}
+                onClick={() => void act({ type: "nextStep", to: step })}
+              >
+                {FRISE_LABELS[step]}
+              </button>
+            );
+          }),
+        )}
+      </span>
+      <span className="turn-band-priority">
+        {holder ? (holder.id === view.viewerId ? "Tu as la priorité" : `Priorité : ${holder.name}`) : ""}
+      </span>
+      {event && (
+        <span className="turn-band-event" key={event.key} role="status">
+          {event.kind === "coin" && <span className="coin">🪙 </span>}
+          {event.kind === "die" && "🎲 "}
+          {event.kind === "vote" && "🗳 "}
+          {event.text}
+        </span>
+      )}
     </div>
   );
 }

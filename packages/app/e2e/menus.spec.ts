@@ -177,3 +177,16 @@ test("bouton « Signaler un bug » en partie : capture, contexte et rapport enre
   expect(rapport).toMatchObject({ titre: "Wear Down ne détruit rien", mode: "solo", contexte: { ecran: "partie" } });
   expect(rapport.contexte.tour).toBeGreaterThan(0);
 });
+
+test("frise du tour entre les boards : étape en cours, saut d'étape, plus de barre en bas", async () => {
+  appli = await lancer(eveil());
+  const frise = appli.page.getByTestId("turn-band");
+  await expect(frise).toContainText("Tour 1");
+  await expect(frise.getByRole("button")).toHaveCount(12);
+  await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
+  await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
+  await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
+  // Le joueur actif clique sur une étape plus loin pour y aller.
+  await frise.getByRole("button", { name: /Principale 2/ }).click();
+  await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
+});
