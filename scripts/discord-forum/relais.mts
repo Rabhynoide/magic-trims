@@ -23,6 +23,10 @@ import {
   BRANCHE_RAPPORTS,
   TAILLE_MAX_ARCHIVE,
   cheminArchive,
+  cheminCapture,
+  estImage,
+  TAILLE_MAX_CAPTURE,
+  type Capture,
   type EtiquetteForum,
   type FilForum,
   type Journal,
@@ -155,6 +159,41 @@ async function archiver(filId: string, nom: string, url: string, taille: number)
   }
 }
 
+/**
+ * Captures d'écran jointes au fil : copiées sur la branche des rapports, car les liens Discord expirent et une
+ * session Claude n'atteint pas le CDN de Discord. Seulement de vraies images, au nom sûr.
+ */
+async function capturesDu(filId: string, messages: MessageDiscord[]): Promise<Capture[]> {
+  const captures: Capture[] = [];
+  for (const p of messages.flatMap((m) => m.attachments ?? [])) {
+    const chemin = cheminCapture(filId, p.filename);
+    if (!chemin || p.size > TAILLE_MAX_CAPTURE) continue;
+    try {
+      const r = await fetch(p.url);
+      if (!r.ok) continue;
+      const octets = new Uint8Array(await r.arrayBuffer());
+      if (!estImage(octets)) continue;
+      if (simulation) {
+        console.log(`[simulation] capture ${p.filename} serait rangée sur ${BRANCHE_RAPPORTS}:${chemin}`);
+      } else {
+        await brancheRapports();
+        await github(`/repos/${depot}/contents/${chemin}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            message: `Capture Discord : ${p.filename} (fil ${filId})`,
+            content: Buffer.from(octets).toString("base64"),
+            branch: BRANCHE_RAPPORTS,
+          }),
+        });
+      }
+      captures.push({ nom: p.filename, chemin });
+    } catch (e) {
+      console.warn(`Capture ${p.filename} non rangée : ${e}`);
+    }
+  }
+  return captures;
+}
+
 /** Journaux `*.json` joints au fil : recopiés s'ils sont assez petits, rangés sur une branche sinon. */
 async function journauxDu(filId: string, messages: MessageDiscord[]): Promise<Journal[]> {
   const journaux: Journal[] = [];
@@ -206,6 +245,7 @@ async function principal(): Promise<void> {
       continue;
     }
 
+    const captures = await capturesDu(fil.id, messages);
     const corps = corpsIssue({
       serveurId,
       fil,
@@ -213,12 +253,14 @@ async function principal(): Promise<void> {
       approbation,
       etiquettes,
       journaux: await journauxDu(fil.id, messages),
+      captures,
+      depot,
     });
     // Limite GitHub : 65 536 caractères ; sinon on retire les journaux recopiés.
     const corpsFinal =
       corps.length < 65_000
         ? corps
-        : corpsIssue({ serveurId, fil, messages, approbation, etiquettes, journaux: [] }).slice(0, 65_000);
+        : corpsIssue({ serveurId, fil, messages, approbation, etiquettes, journaux: [], captures, depot }).slice(0, 65_000);
     const titre = titreIssue(fil);
     const labels = labelsPour(fil, etiquettes);
 

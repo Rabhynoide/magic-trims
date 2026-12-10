@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   blocNonFiable,
   cheminArchive,
+  cheminCapture,
   corpsIssue,
+  estImage,
   diagnosticSansApprobation,
   estApprobation,
   filsDejaRelayes,
@@ -101,4 +103,24 @@ test("diagnostic d'un fil sans accord, sans recopier de texte", () => {
   const d = diagnosticSansApprobation([msg("1", MOI, "plus tard secret")], MOI);
   assert.match(d, /ne commencent pas/);
   assert.ok(!d.includes("secret"));
+});
+
+test("captures : nom sûr, vraie image, affichée depuis la branche des rapports", () => {
+  assert.equal(cheminCapture("55", "capture.png"), "fils/55/capture.png");
+  assert.equal(cheminCapture("55", "../x.png"), null);
+  assert.equal(cheminCapture("55", "x.exe"), null);
+  assert.ok(estImage(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d])));
+  assert.ok(estImage(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])));
+  assert.ok(!estImage(new TextEncoder().encode("<html>")));
+  const corps = corpsIssue({
+    serveurId: "9",
+    fil: { id: "55", name: "Bug" },
+    messages: [msg("1", "222", "voir capture"), msg("2", MOI, "accepté")],
+    approbation: msg("2", MOI, "accepté"),
+    etiquettes: [],
+    journaux: [],
+    captures: [{ nom: "capture.png", chemin: "fils/55/capture.png" }],
+    depot: "o/d",
+  });
+  assert.ok(corps.includes("![capture.png](https://github.com/o/d/raw/rapports-discord/fils/55/capture.png)"));
 });
