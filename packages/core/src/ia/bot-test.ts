@@ -30,12 +30,20 @@ function hasard(g: GameState, botId: PlayerId, salt: number): number {
 
 export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
   const base = chooseBotAction(g, botId);
-  if (g.priority || g.turn.step !== "main1" && g.turn.step !== "main2") return base;
-  if (!isActivePlayer(g, botId) || activeTurnControl(g)?.controlledId === botId) return base;
-  // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
-  if (base?.type === "playLand") return base;
-  const passe = base?.type === "nextStep";
-  if (!passe && hasard(g, botId, 1) < 0.5) return base;
+  if (g.priority) return base;
+  // Pendant un combat (attaquants déclarés, étape des attaquants ou des blockers), à son tour comme à celui d'un autre :
+  // les éphémères de combat (« cast this spell only during combat », « attacking creature ») n'ont pas d'autre moment.
+  const enCombat = (g.turn.step === "declareAttackers" || g.turn.step === "declareBlockers") && !!g.combat && Object.keys(g.combat.attackers).length > 0;
+  if (enCombat) {
+    if (hasard(g, botId, 4) < 0.5) return base;
+  } else {
+    if (g.turn.step !== "main1" && g.turn.step !== "main2") return base;
+    if (!isActivePlayer(g, botId) || activeTurnControl(g)?.controlledId === botId) return base;
+    // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
+    if (base?.type === "playLand") return base;
+    const passe = base?.type === "nextStep";
+    if (!passe && hasard(g, botId, 1) < 0.5) return base;
+  }
   const b = budget.get(g.id) ?? { turn: -1, used: 0 };
   if (b.turn !== g.turn.number) { b.turn = g.turn.number; b.used = 0; }
   budget.set(g.id, b);

@@ -111,4 +111,34 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
     const { spells } = testBotExtras(g, "p1");
     expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && a.face === 1)).toBe(true);
   });
+
+  it("choisit les cartes d'un coût supplémentaire (exiler une carte de son cimetière)", () => {
+    const sort = fakeCard("Rituel", { typeLine: "Sorcery", manaCost: "{G}", oracleText: "As an additional cost to cast this spell, exile a creature card from your graveyard.\nYou gain 3 life." });
+    let [g, id] = avecCarte(sort);
+    const mort = g.players.p1!.zones.hand.find((c) => c !== id)!;
+    g.cardData[g.cards[mort]!.cardId] = { ...fakeCard("Défunt", { typeLine: "Creature — Bear", manaCost: "{1}", oracleText: "" }), id: g.cards[mort]!.cardId };
+    g = act(g, "p1", { type: "moveCard", cardId: mort, to: "graveyard", force: true });
+    const { spells } = testBotExtras(g, "p1");
+    expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && (a.extraCosts?.[0]?.cards ?? []).includes(mort))).toBe(true);
+  });
+
+  it("propose pendant le combat un éphémère sur un attaquant (Condemn)", () => {
+    const condemn = fakeCard("Condemn", { typeLine: "Instant", manaCost: "{G}", oracleText: "Put target attacking creature on the bottom of its owner's library. Its controller gains life equal to its toughness." });
+    let [g, id] = avecCarte(condemn);
+    const ours = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[ours]!.cardId] = { ...fakeCard("Attaquant", { typeLine: "Creature — Bear", manaCost: "{1}", oracleText: "" }), id: g.cards[ours]!.cardId };
+    g = act(g, "p2", { type: "moveCard", cardId: ours, to: "battlefield", force: true });
+    g.id = "partie-combat"; // le budget par tour est indexé par la partie
+    g.turn.step = "declareBlockers";
+    g.combat = { attackersDeclared: true, attackers: { [ours]: "p1" }, attackTargets: {}, blockers: {}, blocked: [], blocksDeclared: [] } as never;
+    expect(testBotExtras(g, "p1").spells.some((a) => a.type === "castSpell" && a.cardId === id)).toBe(true);
+    const lances = new Set<string>();
+    for (let version = 0; version < 40; version++) {
+      const h = structuredClone(g);
+      h.version = version;
+      const a = chooseTestAction(h, "p1");
+      if (a?.type === "castSpell" && a.cardId === id) lances.add(JSON.stringify(a));
+    }
+    expect(lances.size).toBeGreaterThan(0);
+  });
 });
