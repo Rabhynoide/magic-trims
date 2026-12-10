@@ -24,7 +24,7 @@ Lire le diff fichier par fichier (`--jq '.[] | select(.filename=="…") | .patch
 3. **Règles officielles** : comportement conforme aux CR (section utile dans `docs/cr/`) ; aucun automatisme qui remplace un choix du joueur ; aucune révélation de la main ni passage de priorité automatique. Approximations dites dans la PR, `docs/regles.md` et l'issue #231.
 4. **Lecture Oracle** : nouveau motif placé au bon rang, brique réutilisée plutôt que regex ad hoc, test sur l'Oracle **exact**, `case` d'exécution présent pour chaque type lu.
 5. **Mesure** : chiffres « Commander full A → B, 0 baisse » présents. En cas de doute, refaire `node scripts/photo-moteur/mesure.mjs` sur la branche.
-6. **Docs** : `CHANGELOG.md` (ligne avec numéro de PR), `docs/connaissances/` (état chiffré), `docs/regles.md` si une section du moteur change. Français partout.
+6. **Docs** : note `changelog.d/<N>.md` (ligne avec numéro de PR ; la PR ne doit pas modifier `CHANGELOG.md`), `docs/connaissances/` (état chiffré), `docs/regles.md` si une section du moteur change. Français partout.
 7. **Hors champ** : pas de modification de `.github/workflows/`, des versions, des fichiers générés ; pas d'issue `proposal` implémentée sans accord ; interface : hauteur des lignes de `DeckBrowser` inchangée, textes de carte via `localization.ts`.
 
 ## Conclure

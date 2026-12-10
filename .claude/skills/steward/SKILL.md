@@ -26,7 +26,7 @@ Ces conventions précisent celles de la plateforme sans les élargir : pas de fo
 ## Conflit avec `main`
 
 `git fetch origin main && git merge --no-edit origin/main` (jamais de rebase sur une branche poussée). Conflits habituels :
-- `CHANGELOG.md` : garder les deux lignes, la sienne à sa place sous « Non publié ».
+- `CHANGELOG.md` : ne devrait plus arriver (notes dans `changelog.d/<N>.md`, rassemblées par la CI). Sur une ancienne PR qui modifiait encore `CHANGELOG.md` : reprendre la version de `main` (`git checkout origin/main -- CHANGELOG.md`) et déplacer sa ligne dans `changelog.d/<N>.md`.
 - `docs/connaissances/etat-chantiers.md` : garder les deux sections et **recalculer le total « Commander full »**.
 - PR du moteur et `main` a bougé côté moteur (`git diff --stat HEAD@{1} -- packages/core/src`) : refaire `node scripts/photo-moteur/mesure.mjs` (0 baisse) et mettre les chiffres à jour dans la description et les docs.
 

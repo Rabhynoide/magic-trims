@@ -2,7 +2,7 @@
 
 Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une version `0.1.<n>` (installateur Windows, mises à jour automatiques) ; le numéro `<n>` est celui de l'exécution de la CI, donc ce journal est classé par date et par numéro de PR plutôt que par version. Les dernières versions sont sur la page [Releases](https://github.com/Rabhynoide/magic-trims/releases).
 
-Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
+Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
 - **Nouveau : l'appli suit la version du serveur du groupe** : quand le serveur des parties en ligne répond, la mise à jour proposée est exactement la version qu'il fait tourner (même plus ancienne), et plus la dernière publiée ; tout le monde reste au même niveau que lui. Toujours au clic du joueur. Moteur inchangé (PR 542).

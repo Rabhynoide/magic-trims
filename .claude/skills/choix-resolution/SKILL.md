@@ -34,4 +34,4 @@ Exemples à copier : `spell-exec/jetons-marqueurs.ts` (explorer, manifest dread)
 
 ## Fin de lot
 
-Écart retiré de `docs/connaissances/ecarts.md` et de `docs/regles.md`, case cochée dans #231, ligne CHANGELOG (compétence **preparer-pr**).
+Écart retiré de `docs/connaissances/ecarts.md` et de `docs/regles.md`, case cochée dans #231, note `changelog.d/<N>.md` (compétence **preparer-pr**).
