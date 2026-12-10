@@ -1048,6 +1048,8 @@ textarea:focus {
   flex: 1;
   min-width: 0;
   overflow: auto;
+  /* Largeur stable que la barre de défilement apparaisse ou non : pas d'oscillation de la taille des cartes. */
+  scrollbar-gutter: stable both-edges;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
