@@ -11,6 +11,7 @@ import {
   type ServerMessage,
 } from "./protocol.js";
 import type { CardData, PlayerId } from "./types.js";
+import { chunkTranslations, type SharedTranslations } from "./translations.js";
 import type { GameView } from "./view.js";
 
 /** Le strict nécessaire d'un WebSocket (celui du navigateur ou de Node 22+). */
@@ -51,6 +52,8 @@ interface ClientEvents {
   clock: (ClockState & { receivedAt: number }) | null;
   chat: { fromId: PlayerId; fromName: string; text: string; at: number };
   error: { message: string; fatal: boolean };
+  /** Traductions de cartes partagées par les autres joueurs. */
+  translations: { lang: string; cards: SharedTranslations };
   disconnected: { willReconnect: boolean };
 }
 
@@ -127,6 +130,11 @@ export class GameClient {
 
   setDeck(deck: ResolvedDeck, schemes?: CardData[]): void {
     this.send(schemes ? { type: "setDeck", deck, schemes } : { type: "setDeck", deck });
+  }
+
+  /** Partage des traductions trouvées avec les autres joueurs (par lots). */
+  shareTranslations(lang: string, cards: SharedTranslations): void {
+    for (const chunk of chunkTranslations(cards)) this.send({ type: "translations", lang, cards: chunk });
   }
 
   configure(config: LobbyConfig, planarDeck?: CardData[]): void {
@@ -253,6 +261,9 @@ export class GameClient {
       case "error":
         if (msg.fatal) this.fatal = true;
         this.emit("error", { message: msg.message, fatal: msg.fatal ?? false });
+        break;
+      case "translations":
+        this.emit("translations", { lang: msg.lang, cards: msg.cards });
         break;
       case "pong":
         break;

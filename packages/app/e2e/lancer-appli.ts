@@ -16,7 +16,7 @@ export interface AppliLancee {
  * dossier de données vide contenant la sauvegarde du scénario, puis reprend
  * la partie : la page retournée affiche la table.
  */
-export async function lancer(scenario: Scenario): Promise<AppliLancee> {
+export async function lancer(scenario: Scenario, surAccueil?: (page: Page) => Promise<void>): Promise<AppliLancee> {
   const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-"));
   await mkdir(dossier, { recursive: true });
   await writeFile(join(dossier, "partie-en-cours.json"), JSON.stringify(snapshotOf(scenario)));
@@ -26,6 +26,7 @@ export async function lancer(scenario: Scenario): Promise<AppliLancee> {
   });
   const page = await app.firstWindow();
   await page.getByTestId("nom-joueur").fill("Alice");
+  await surAccueil?.(page);
   await page.getByTestId("reprendre-partie").click();
   await expect(page.getByTestId("table")).toBeVisible({ timeout: 20_000 });
   return {

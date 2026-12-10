@@ -140,6 +140,11 @@ class Session {
       this.set({ view: localizer.apply(view), screen: "game" });
     });
     client.on("clock", (clock) => this.set({ clock }));
+    // Traductions des cartes : partagées avec les autres joueurs par l'hôte.
+    client.on("translations", ({ lang, cards }) => localizer.receive(lang, cards));
+    localizer.setSharer((lang, cards) => {
+      if (this.client === client) client.shareTranslations(lang, cards);
+    });
     client.on("chat", (c) => this.set({ chat: [...this.state.chat.slice(-199), c] }));
     client.on("error", (e) => {
       this.toast(e.message);
@@ -176,6 +181,7 @@ class Session {
   leave() {
     this.client?.close();
     this.client = null;
+    localizer.setSharer(null);
     if (this.state.isHost) void window.magic?.stopHost();
     this.rawView = null;
     this.set({ ...initial, toasts: this.state.toasts });

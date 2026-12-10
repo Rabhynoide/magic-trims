@@ -42,6 +42,9 @@ import {
   type PlayerId,
   type ResolvedDeck,
   type ServerMessage,
+  chunkTranslations,
+  cleanTranslations,
+  TranslationPool,
 } from "@magic-trims/core";
 
 /** Nombre d'entrées du journal envoyées à chaque mise à jour. */
@@ -166,6 +169,8 @@ export class GameHost {
   private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null }>();
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
+  /** Traductions de cartes partagées par les joueurs (en mémoire, pour toute la session). */
+  private readonly translations = new TranslationPool();
   /** Numéro de la dernière vérification de deck lancée, par joueur. */
   private readonly deckTickets = new Map<PlayerId, number>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
@@ -269,6 +274,8 @@ export class GameHost {
           return this.chat(player, msg.text);
         case "action":
           return this.action(player, msg.action, msg.requestId);
+        case "translations":
+          return this.shareTranslations(player, msg.lang, msg.cards);
       }
     } catch (err) {
       const message = err instanceof HostError ? err.message : "Message invalide.";
@@ -330,6 +337,9 @@ export class GameHost {
     this.broadcastLobby();
     if (this.game) this.sendState(player);
     if (this.deadline !== null) this.sendTo(player, { type: "clock", clock: this.clockState() });
+    for (const [lang, cards] of this.translations.byLang()) {
+      for (const chunk of chunkTranslations(cards)) this.sendTo(player, { type: "translations", lang, cards: chunk });
+    }
     this.changed();
   }
 
@@ -645,6 +655,17 @@ export class GameHost {
     const clean = String(text).trim().slice(0, MAX_CHAT_LENGTH);
     if (!clean) return;
     this.broadcast({ type: "chat", fromId: player.id, fromName: player.name, text: clean, at: Date.now() });
+  }
+
+  /** Garde les traductions reçues et transmet les nouvelles aux autres joueurs. */
+  private shareTranslations(player: HostedPlayer, lang: unknown, cards: unknown): void {
+    const clean = cleanTranslations(lang, cards);
+    if (!clean) throw new HostError("Traductions invalides.");
+    const added = this.translations.add(clean.lang, clean.cards);
+    if (Object.keys(added).length === 0) return;
+    for (const other of this.players) {
+      if (other.id !== player.id) this.sendTo(other, { type: "translations", lang: clean.lang, cards: added });
+    }
   }
 
   private action(player: HostedPlayer, action: unknown, requestId: string | undefined): void {
@@ -1006,7 +1027,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "ping"];
+  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

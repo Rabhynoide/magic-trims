@@ -621,3 +621,31 @@ describe("vérification des cartes des autres joueurs", () => {
     expect(alice.last("lobby").lobby.players.filter((p) => p.name !== "Bruno").every((p) => p.deck !== null)).toBe(true);
   });
 });
+
+describe("traductions partagées", () => {
+  const nom = { lang: "fr", name: "Anneau solaire" };
+
+  it("transmet aux autres joueurs les traductions nouvelles, et toutes à l'arrivée", () => {
+    const { conns } = setup(2);
+    const [a, b] = conns as [Conn, Conn];
+    a.send({ type: "translations", lang: "fr", cards: { "id-1": nom, "id-2": null } });
+    expect(b.last("translations")).toEqual({ type: "translations", lang: "fr", cards: { "id-1": nom, "id-2": null } });
+    expect(a.received.some((m) => m.type === "translations")).toBe(false);
+
+    // Déjà connues : rien n'est renvoyé.
+    const before = b.received.length;
+    a.send({ type: "translations", lang: "fr", cards: { "id-1": nom } });
+    expect(b.received.length).toBe(before);
+
+    const host = conns[0]!.host;
+    const c = new Conn(host, "c3");
+    c.hello("Chloé");
+    expect(c.last("translations")).toEqual({ type: "translations", lang: "fr", cards: { "id-1": nom, "id-2": null } });
+  });
+
+  it("refuse un lot invalide", () => {
+    const { conns } = setup(2);
+    conns[0]!.send({ type: "translations", lang: "<b>", cards: {} } as never);
+    expect(conns[0]!.last("error").message).toBe("Traductions invalides.");
+  });
+});

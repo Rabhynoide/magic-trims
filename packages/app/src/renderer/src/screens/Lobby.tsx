@@ -15,6 +15,7 @@ import {
 } from "@magic-trims/core";
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
+import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
 import { DeckImport } from "./DeckImport";
@@ -80,6 +81,7 @@ export function Lobby() {
     setSelected(id);
     storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
+    localizer.shareDeck(deck.deck);
   };
 
   // Renvoie automatiquement le dernier deck choisi en arrivant dans le salon.

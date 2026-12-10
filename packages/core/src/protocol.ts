@@ -5,12 +5,14 @@ import type { DeckIssue } from "./deck/validate.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
 import type { CardData, GameModeType, GameSettings, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
+import type { SharedTranslations } from "./translations.js";
 
 /**
  * Messages échangés entre l'appli de chaque joueur et l'hôte de la partie,
  * en JSON sur une connexion WebSocket.
  */
-export const PROTOCOL_VERSION = 1;
+/** 2 : partage des traductions de cartes entre joueurs (messages `translations`). */
+export const PROTOCOL_VERSION = 2;
 
 /** Port utilisé par défaut pour héberger une partie. */
 export const DEFAULT_PORT = 47474;
@@ -119,6 +121,8 @@ export type ClientMessage =
   | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
   | { type: "action"; action: GameAction; requestId?: string }
   | { type: "chat"; text: string }
+  /** Traductions trouvées par ce joueur (au plus `TRANSLATIONS_PER_MESSAGE` cartes), transmises aux autres par l'hôte. */
+  | { type: "translations"; lang: string; cards: SharedTranslations }
   | { type: "ping" };
 
 export type ServerMessage =
@@ -136,6 +140,8 @@ export type ServerMessage =
   | { type: "chat"; fromId: PlayerId; fromName: string; text: string; at: number }
   /** `fatal` : la connexion va être fermée (refus, exclusion…). */
   | { type: "error"; message: string; fatal?: boolean }
+  /** Traductions partagées par les autres joueurs (toutes à l'arrivée, puis les nouvelles). */
+  | { type: "translations"; lang: string; cards: SharedTranslations }
   | { type: "pong" };
 
 // ---------------------------------------------------------------------------
