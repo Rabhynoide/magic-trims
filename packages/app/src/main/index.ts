@@ -41,7 +41,8 @@ const userData = app.getPath("userData");
 const savePath = join(userData, "partie-en-cours.json");
 const cardCache = new FileCardCache(join(userData, "cache-scryfall.json"));
 /** Traductions déjà cherchées (`null` : pas imprimée dans cette langue). */
-const localizedCache = new FileCache<LocalizedCard | null>(join(userData, "cache-traductions.json"));
+// « -v2 » : les traductions gardées avant #32 pouvaient venir d'une impression sans texte imprimé.
+const localizedCache = new FileCache<LocalizedCard | null>(join(userData, "cache-traductions-v2.json"));
 const scryfall = new ScryfallClient({ cache: cardCache, userAgent: `MagicTrims/${app.getVersion()}` });
 
 /** Parties terminées pas encore reçues par le serveur central. */

@@ -83,6 +83,91 @@ describe("cartes traduites", () => {
     expect(queries[0]).toContain("lang:fr");
   });
 
+  it("écarte une impression traduite sans texte imprimé (#32)", async () => {
+    const artist = (id: string, set: string, cn: string, printedText?: string): ScryfallCard => ({
+      id,
+      oracle_id: "o-artist",
+      lang: "fr",
+      name: "Blood Artist",
+      printed_name: "Artiste de sang",
+      type_line: "Creature — Vampire",
+      oracle_text: "Whenever Blood Artist or another creature dies, target player loses 1 life and you gain 1 life.",
+      ...(printedText ? { printed_text: printedText } : {}),
+      set,
+      collector_number: cn,
+    });
+    const horn = (id: string, set: string, cn: string): ScryfallCard => ({
+      id,
+      oracle_id: "o-horn",
+      lang: "fr",
+      name: "Horn of Greed",
+      printed_name: "Corne de la cupidité",
+      type_line: "Artifact",
+      oracle_text: "Whenever a player plays a land, that player draws a card.",
+      set,
+      collector_number: cn,
+    });
+    const forest: ScryfallCard = {
+      id: "forest-fr",
+      oracle_id: "o-forest",
+      lang: "fr",
+      name: "Forest",
+      printed_name: "Forêt",
+      type_line: "Basic Land — Forest",
+      oracle_text: "({T}: Add {G}.)",
+      set: "m10",
+      collector_number: "246",
+    };
+    // L'impression exacte (avr) et celle que Scryfall retient par carte
+    // (c13) n'ont pas de texte ; seule une autre (2x2) est complète.
+    const prints = [
+      artist("artist-avr", "avr", "86"),
+      artist("artist-c13", "c13", "1"),
+      artist("artist-2x2", "2x2", "70", "Chaque fois que l'Artiste de sang ou une autre créature meurt…"),
+      horn("horn-ath", "ath", "72"),
+      horn("horn-str", "str", "301"),
+      forest,
+    ];
+    const queries: string[] = [];
+    const fetch = async (url: string) => {
+      const q = decodeURIComponent(/q=([^&]*)/.exec(url)![1]!);
+      queries.push(q);
+      let data: ScryfallCard[];
+      if (q.includes(" set:")) {
+        data = prints.filter((c) => q.includes(`oracleid:${c.oracle_id} set:${c.set} cn:${c.collector_number})`));
+      } else {
+        const matching = prints.filter((c) => q.includes(`oracleid:${c.oracle_id}`));
+        // unique=cards : une seule impression par carte, la dernière ici.
+        data = url.includes("unique=cards")
+          ? matching.filter((c) => c === matching.filter((m) => m.oracle_id === c.oracle_id).at(-1))
+          : matching;
+      }
+      return data.length
+        ? new Response(JSON.stringify({ data }))
+        : new Response(JSON.stringify({ details: "aucune carte" }), { status: 404 });
+    };
+    const client = new ScryfallClient({ fetch, delayMs: 0 });
+    const result = await client.localize(
+      [
+        { id: "artist-en", oracleId: "o-artist", set: "avr", collectorNumber: "86" },
+        { id: "horn-en", oracleId: "o-horn", set: "ath", collectorNumber: "72" },
+        { id: "forest-en", oracleId: "o-forest", set: "m10", collectorNumber: "246" },
+      ],
+      "fr",
+    );
+
+    // Une autre impression française complète.
+    expect(result.get("artist-en")).toMatchObject({
+      name: "Artiste de sang",
+      oracleText: "Chaque fois que l'Artiste de sang ou une autre créature meurt…",
+    });
+    // Aucune impression française complète : on garde l'anglais.
+    expect(result.get("horn-en")).toBeNull();
+    // Un terrain de base sans texte de rappel imprimé reste traduit.
+    expect(result.get("forest-en")).toMatchObject({ name: "Forêt" });
+    expect(queries).toHaveLength(3);
+  });
+
   it("ajoute la traduction sans toucher aux champs anglais", () => {
     const card = toCardData(solRingEn);
     const localized = applyLocalization(card, { lang: "fr", name: "Anneau solaire", typeLine: "Artefact" });
