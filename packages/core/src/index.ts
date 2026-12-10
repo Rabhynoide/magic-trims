@@ -47,6 +47,7 @@ export * from "./deck/issue.js";
 export * from "./engine-version.js";
 export * from "./protocol.js";
 export * from "./client.js";
+export * from "./translations.js";
 export * from "./central.js";
 export * from "./central-sync.js";
 export * from "./history.js";

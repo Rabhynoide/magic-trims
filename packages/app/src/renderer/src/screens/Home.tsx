@@ -3,7 +3,7 @@ import { formatAppVersion, type SharedDeck } from "@magic-trims/core";
 import { session, useSession } from "../session";
 import { DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { useDeckSync } from "../deckSync";
-import { CardLanguageSelect } from "../components/CardLanguage";
+import { CardLanguageSelect, DeckTranslationsButton } from "../components/CardLanguage";
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { OpenRooms } from "../components/OpenRooms";
@@ -110,7 +110,10 @@ export function Home() {
             />
           </label>
           {discordName !== null && <p className="hint">Nom de ton compte Discord, repris automatiquement.</p>}
-          <CardLanguageSelect label="Langue des cartes" />
+          <div className="row">
+            <CardLanguageSelect label="Langue des cartes" />
+            {inApp && <DeckTranslationsButton decks={decks.map((d) => d.deck)} />}
+          </div>
 
           <div className="play-block">
             <h3>Héberger</h3>

@@ -19,6 +19,7 @@ const api: MagicApi = {
   importDeck: (text) => ipcRenderer.invoke("deck:import", text),
   searchCards: (query) => ipcRenderer.invoke("cards:search", query),
   localizeCards: (cards, lang) => ipcRenderer.invoke("cards:localize", cards, lang),
+  storeLocalizedCards: (lang, cards) => ipcRenderer.invoke("cards:storeLocalized", lang, cards),
   resolveCards: (lines) => ipcRenderer.invoke("cards:resolve", lines),
   central: {
     discordStart: (url) => ipcRenderer.invoke("central:discordStart", url),

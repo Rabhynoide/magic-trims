@@ -15,6 +15,7 @@ import {
   resolveDeck,
   ScryfallClient,
   validateCommanderDeck,
+  cleanTranslations,
   type CardData,
   type CentralConnection,
   type DeckEntry,
@@ -208,6 +209,18 @@ ipcMain.handle("cards:localize", (_e, cards: CardToLocalize[], lang: string) => 
   const run = localizeQueue.then(() => localizeCards(cards, lang));
   localizeQueue = run.catch(() => undefined);
   return run;
+});
+
+/** Traductions reçues des autres joueurs de la partie : gardées dans le cache comme si elles venaient de Scryfall. */
+ipcMain.handle("cards:storeLocalized", async (_e, lang: unknown, cards: unknown) => {
+  const clean = cleanTranslations(lang, cards);
+  if (!clean) return;
+  for (const [id, value] of Object.entries(clean.cards)) {
+    const key = `${clean.lang}:${id}`;
+    // Une traduction connue n'est jamais remplacée par « pas de traduction ».
+    if (value === null && (await localizedCache.get(key))) continue;
+    await localizedCache.set(key, value);
+  }
 });
 
 async function localizeCards(cards: CardToLocalize[], lang: string): Promise<Record<string, LocalizedCard | null>> {

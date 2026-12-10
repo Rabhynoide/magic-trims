@@ -1,10 +1,19 @@
-import { applyLocalization, type CardData, type GameView, type LocalizedCard } from "@magic-trims/core";
+import {
+  applyLocalization,
+  type CardData,
+  type GameView,
+  type LocalizedCard,
+  type ResolvedDeck,
+  type SharedTranslations,
+} from "@magic-trims/core";
 import { storage } from "./storage";
 
 /**
  * Langue des cartes, propre à chaque joueur : l'hôte envoie les cartes en
  * anglais, et chaque appli va chercher sur Scryfall leur version imprimée
  * dans la langue choisie (en gardant l'anglais quand elle n'existe pas).
+ * Pendant une partie, les traductions trouvées sont partagées avec les autres
+ * joueurs (par l'hôte), et celles des autres sont gardées comme les siennes.
  */
 class Localizer {
   lang: string = storage.getCardLang();
@@ -16,6 +25,82 @@ class Localizer {
   /** Change à chaque traduction reçue ou changement de langue (pour useSyncExternalStore). */
   version = 0;
   private cache: { view: GameView; size: number; version: number; result: GameView } | null = null;
+  /** Envoi aux autres joueurs de la partie (absent hors partie). */
+  private sharer: ((lang: string, cards: SharedTranslations) => void) | null = null;
+
+  setSharer(sharer: ((lang: string, cards: SharedTranslations) => void) | null) {
+    this.sharer = sharer;
+  }
+
+  /** Traductions partagées par un autre joueur : gardées sur ce PC, et utilisées tout de suite si c'est notre langue. */
+  receive(lang: string, cards: SharedTranslations) {
+    void window.magic?.storeLocalizedCards(lang, cards).catch(() => undefined);
+    if (lang !== this.lang) return;
+    let changed = false;
+    for (const [id, value] of Object.entries(cards)) {
+      const known = this.found.get(id);
+      if (known !== undefined && (known !== null || value === null)) continue;
+      this.found.set(id, value);
+      this.asked.add(id);
+      this.queued.delete(id);
+      changed = true;
+    }
+    if (changed) this.notify();
+  }
+
+  /** Partage les traductions d'un deck (celles qu'on connaît tout de suite, les autres dès qu'elles arrivent). */
+  shareDeck(deck: ResolvedDeck) {
+    if (this.lang === "en" || !window.magic) return;
+    const known: SharedTranslations = {};
+    for (const card of deckCards(deck)) {
+      const localized = this.found.get(card.id);
+      if (localized !== undefined) known[card.id] = localized;
+      else if (!this.asked.has(card.id)) this.queue(card);
+    }
+    if (Object.keys(known).length > 0) this.sharer?.(this.lang, known);
+  }
+
+  /**
+   * Cherche à l'avance les traductions de toutes les cartes de ces decks
+   * (gardées sur ce PC pour les parties suivantes). `missing` : cartes sans
+   * réponse de Scryfall, à redemander plus tard.
+   */
+  async cacheDecks(
+    decks: ResolvedDeck[],
+    onProgress: (done: number, total: number) => void,
+  ): Promise<{ total: number; translated: number; english: number; missing: number }> {
+    const lang = this.lang;
+    const unique = new Map<string, CardData>();
+    for (const deck of decks) for (const card of deckCards(deck)) unique.set(card.id, card);
+    const cards = [...unique.values()];
+    const summary = { total: cards.length, translated: 0, english: 0, missing: 0 };
+    if (lang === "en" || !window.magic) return summary;
+    for (let i = 0; i < cards.length; i += Localizer.CHUNK) {
+      if (lang !== this.lang) break;
+      const chunk = cards.slice(i, i + Localizer.CHUNK);
+      let result: Record<string, LocalizedCard | null> = {};
+      try {
+        result = await window.magic.localizeCards(chunk.map(toLocalize), lang);
+      } catch (err) {
+        console.warn("Traduction des cartes impossible", err);
+      }
+      for (const card of chunk) {
+        if (!(card.id in result)) summary.missing++;
+        else {
+          const value = result[card.id] ?? null;
+          if (value) summary.translated++;
+          else summary.english++;
+          if (lang === this.lang) {
+            this.found.set(card.id, value);
+            this.asked.add(card.id);
+          }
+        }
+      }
+      onProgress(Math.min(i + chunk.length, cards.length), cards.length);
+    }
+    if (lang === this.lang) this.notify();
+    return summary;
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -96,12 +181,7 @@ class Localizer {
   private async fetch() {
     this.timer = null;
     const lang = this.lang;
-    const cards = [...this.queued.values()].map(({ id, oracleId, set, collectorNumber }) => ({
-      id,
-      oracleId,
-      set,
-      collectorNumber,
-    }));
+    const cards = [...this.queued.values()].map(toLocalize);
     this.queued.clear();
     if (cards.length === 0 || !window.magic) return;
     for (let i = 0; i < cards.length; i += Localizer.CHUNK) {
@@ -116,16 +196,30 @@ class Localizer {
       }
       if (lang !== this.lang) return;
       const missing: string[] = [];
+      const shared: SharedTranslations = {};
       for (const card of chunk) {
         // Absente de la réponse = pas de réponse (à redemander) ; `null` = pas de traduction dans cette langue.
-        if (card.id in result) this.found.set(card.id, result[card.id] ?? null);
-        else missing.push(card.id);
+        if (card.id in result) {
+          const value = result[card.id] ?? null;
+          // Une traduction reçue d'un autre joueur entre-temps n'est pas effacée par « pas de traduction ».
+          if (value !== null || !this.found.get(card.id)) this.found.set(card.id, value);
+          shared[card.id] = value;
+        } else missing.push(card.id);
       }
+      if (Object.keys(shared).length > 0) this.sharer?.(lang, shared);
       if (missing.length < chunk.length) this.failures = 0;
       if (missing.length > 0) this.retryLater(missing, lang);
       this.notify();
     }
   }
+}
+
+function toLocalize({ id, oracleId, set, collectorNumber }: CardData) {
+  return { id, oracleId, set, collectorNumber };
+}
+
+function deckCards(deck: ResolvedDeck): CardData[] {
+  return [...deck.commanders, ...deck.cards.map((e) => e.card)];
 }
 
 export const localizer = new Localizer();

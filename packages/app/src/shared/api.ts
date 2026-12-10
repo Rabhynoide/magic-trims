@@ -114,6 +114,8 @@ export interface MagicApi {
   searchCards(query: string): Promise<CardData[]>;
   /** Cherche les cartes imprimées dans une langue (`null` : on garde l'anglais). */
   localizeCards(cards: CardToLocalize[], lang: string): Promise<Record<string, LocalizedCard | null>>;
+  /** Garde dans le cache des traductions celles reçues des autres joueurs (au plus 50 cartes par appel). */
+  storeLocalizedCards(lang: string, cards: Record<string, LocalizedCard | null>): Promise<void>;
   /**
    * Cartes de lignes de deck (« 1 Sol Ring (c21) 263 »), dans le même ordre
    * (`null` : introuvable). Sert aux commandants des préconstruits.

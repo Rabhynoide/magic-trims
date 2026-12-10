@@ -137,3 +137,12 @@ test("plusieurs cartes du cimetière choisies dans une seule fenêtre, un seul V
   await valider.click();
   await expect(fenetre).toHaveCount(0);
 });
+
+test("bouton « Traduire mes decks à l'avance » sur l'accueil", async () => {
+  appli = await lancer(cadeau(), async (page) => {
+    const bouton = page.getByTestId("traduire-decks");
+    await expect(bouton).toBeVisible();
+    // Dossier de données vide : aucun deck à traduire.
+    await expect(bouton).toBeDisabled();
+  });
+});
