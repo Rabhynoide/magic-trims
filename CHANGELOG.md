@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Jeu en ligne : documentation du serveur maison et du signalement des bugs condensée ; retirés des restes inutilisés (envoi d'une partie à l'historique par l'appli, parties en attente de l'ancien serveur). Moteur inchangé (PR 558).
 - **Forum Discord : les captures d'un post accepté sont copiées sur GitHub et affichées dans l'issue**, pour être vues même après l'expiration des liens Discord (PR 557).
 - **Forum Discord : l'action dit pourquoi un post n'est pas relayé** (texte illisible faute de « Message Content Intent », identifiant de l'approbateur introuvable, pas de « accepté »), sans recopier le texte du post (PR 554).
 - Nouveau bouton « 🐞 Signaler un bug » (accueil, salon et partie) : il ouvre un post dans le forum des bugs du Discord, avec ta description, une capture et le journal complet de la partie. Sans serveur, le rapport s'enregistre sur ton PC. (PR 553)
