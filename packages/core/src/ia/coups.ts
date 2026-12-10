@@ -26,7 +26,7 @@ import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
-import { abilityEffects, controlsCommander, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
+import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { crewCost, crewPower, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
@@ -370,9 +370,9 @@ function stackChoices(ctx: Ctx): boolean {
   if (copy) {
     // Mysterious Stranger : une copie lancée sans cibles doit en choisir.
     if ((copy.targets ?? []).length > 0) offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
-    const effects = spellEffectsOf(g, copy);
-    if (effects) {
-      for (const targets of targetSequences(ctx, expand(g, effects.targets, playerId), playerId, copy.instanceId)) {
+    const specs = stackTargetSpecs(g, copy);
+    if (specs.length > 0) {
+      for (const targets of targetSequences(ctx, expand(g, specs, playerId), playerId, copy.instanceId)) {
         offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets });
       }
     }
