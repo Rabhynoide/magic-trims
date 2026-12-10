@@ -154,10 +154,11 @@ export interface MagicApi {
   resolveCards(lines: string[]): Promise<(CardData | null)[]>;
   /** Écrit `miroir-campagne.json` dans le dossier de données de l'appli (lu par la campagne de bugs en ligne de commande). */
   writeCampaignMirror(contenu: string): Promise<void>;
-  /** Chiffrement local (`safeStorage` d'Electron : DPAPI sous Windows) des secrets gardés dans le stockage de l'interface. Renvoie `null` si le chiffrement n'est pas disponible. Synchrone : le stockage est lu de façon synchrone. */
+  /** Chiffrement local (`safeStorage` d'Electron : DPAPI sous Windows) des secrets gardés dans le stockage de l'interface. Renvoie `null` si le chiffrement n'est pas disponible. Asynchrone : l'interface charge les secrets au démarrage (`storage.init`). */
   secrets: {
-    encrypt(clair: string): string | null;
-    decrypt(chiffre: string): string | null;
+    encrypt(clair: string): Promise<string | null>;
+    /** `rechiffrer` : la clé a changé, il faut réécrire le secret chiffré. `null` : déchiffrement impossible. */
+    decrypt(chiffre: string): Promise<{ clair: string; rechiffrer: boolean } | null>;
   };
   /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
   openBotLogsFolder(): Promise<void>;
