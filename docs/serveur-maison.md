@@ -78,6 +78,7 @@ Réglages du service (interface web de BunkerWeb, ou variables préfixées par l
 | `REVERSE_PROXY_URL` | `/` | Tout le domaine va au serveur (API et tables). |
 | `REVERSE_PROXY_HOST` | `http://magic-trims:47475` (ou `http://<IP de la VM>:47475`) | |
 | **`REVERSE_PROXY_WS`** | **`yes`** | Indispensable : sans lui, les tables (`wss://…/tables/…`) ne s'ouvrent pas. |
+| **`REVERSE_PROXY_INTERCEPT_ERRORS`** | **`no`** | Indispensable : par défaut, BunkerWeb remplace les réponses d'erreur du serveur (401, 404, 409, 503…) par sa propre page HTML, et l'appli perd le message JSON (« connexion expirée », « tables occupées »). Les refus de BunkerWeb lui-même gardent sa page. |
 | `REVERSE_PROXY_READ_TIMEOUT`, `REVERSE_PROXY_SEND_TIMEOUT` | `300s` | Valeur conseillée par BunkerWeb pour le WebSocket. Le serveur envoie un ping toutes les 15 s, donc une partie calme n'est pas coupée. |
 | **`ALLOWED_METHODS`** | **`GET\|POST\|HEAD\|PUT\|DELETE`** | L'API des decks utilise `PUT` et `DELETE` ; le défaut de BunkerWeb les refuse (405). |
 | `MAX_CLIENT_SIZE` | `10m` (défaut) ou plus | Le journal d'une partie envoyé à l'historique peut peser 8 Mo. |
