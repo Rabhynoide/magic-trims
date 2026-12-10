@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
+import { auraTarget, isLegalTarget, targetSetError, expandTargetSpecs, specAt, spellEffectsOf, flattenModes, type SpellEffects, type Target, type TargetSpec } from "./effects.js";
 import { triggerConditionHolds, ifStateHolds, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "./statics.js";
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
@@ -180,7 +180,13 @@ function sameTarget(a: Target, b: Target): boolean {
 
 /** Les cibles prévues par un sort ou une capacité de la pile. */
 export function stackTargetSpecs(g: GameState, card: CardInstance): TargetSpec[] {
-  return (card.ability ? abilityEffects(g, card) : spellEffectsOf(g, card))?.targets ?? [];
+  if (card.ability) return abilityEffects(g, card)?.targets ?? [];
+  const effects = spellEffectsOf(g, card);
+  if (effects) return effects.targets;
+  // Un sort d'Aura vise ce qu'il enchantera (303.4a) : Perplexing Chimera qui échange une Aura, copie d'une Aura.
+  const data = g.cardData[card.cardId];
+  const aura = data ? auraTarget(data.typeLine, data.oracleText) : null;
+  return aura?.permanent || aura?.player || aura?.graveyard ? [aura] : [];
 }
 
 
@@ -197,7 +203,9 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).
   const viewer = card.retargetBy !== undefined ? card.controllerId : actor.id;
   targets.forEach((t, i) => {
-    if (!isLegalTarget(g, specs[i]!, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
+    // 115.7a / 115.7d : une cible laissée inchangée reste, même devenue illégale (sort passé sous le contrôle d'un autre joueur, Perplexing Chimera).
+    const kept = !fresh && card.targets?.[i] !== undefined && sameTarget(t, card.targets[i]!);
+    if (!kept && !isLegalTarget(g, specs[i]!, t, viewer, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
   });
   // Misdirection (115.7a) : « change the target » : une autre cible légale doit être choisie s'il en existe une.
   if (card.mustChange && targets.length === 1 && sameTarget(targets[0]!, card.targets![0]!)) {
@@ -212,7 +220,8 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   card.targets = targets.map((t) => ({ ...t }));
   delete card.newTargets;
   delete card.freshTargets;
-  const redirected = card.retargetBy !== undefined;
+  // Un sort échangé (Perplexing Chimera) ou redirigé n'est pas une copie.
+  const redirected = card.retargetBy !== undefined || !(card.spellCopy || card.ability);
   delete card.retargetBy;
   emitTargeted(g, card);
   log(g, actor.id, `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec ${redirected ? "" : "la copie de "}${cardName(g, card)}.`);

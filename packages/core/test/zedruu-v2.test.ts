@@ -4,6 +4,7 @@ import type { GameAction } from "./preparation.js";
 import { hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import { cardManaOptions } from "../src/reducer.js";
+import { stackDecision } from "../src/bot.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, endTurn, keepTriggerOrder } from "./helpers.js";
@@ -348,5 +349,51 @@ describe("Deck Zedruu v2 : contrôle et déguisement", () => {
     g = resolveAll(g);
     expect(g.cards[theirs]!.zone).toBe("graveyard");
     expect(g.cards[mine]!.zone).toBe("battlefield");
+  });
+
+  // #574 : le sort échangé garde ses cibles si son nouveau contrôleur ne les change pas (115.7d), même devenues illégales pour lui.
+  const exchangeWith = (spellCard: CardData, targetOf: "p1" | "p2") => {
+    let g = toMain(newTestGame(2));
+    let chimera: string, mine: string, theirs: string, spell: string;
+    [g, chimera] = put(g, "p1", real("Perplexing Chimera"));
+    [g, mine] = put(g, "p1", creature("Mon ours"), 1);
+    [g, theirs] = put(g, "p2", creature("Son ours"), 0);
+    [g, spell] = inHand(g, "p2", spellCard, 1);
+    g = mana(g, "p2", "G");
+    if (g.priority?.playerId === "p1") g = act(g, "p1", { type: "passPriority" });
+    g = act(g, "p2", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: targetOf === "p1" ? mine : theirs }] });
+    g = keepTriggerOrder(g);
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability)!;
+    for (let i = 0; i < 5 && !g.cards[trigger.instanceId]?.ability?.awaitingDecision && g.stack.includes(trigger.instanceId); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger.instanceId, accept: true });
+    for (let i = 0; i < 5 && g.stack.includes(trigger.instanceId); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.cards[chimera]!.controllerId).toBe("p2");
+    expect(g.cards[spell]!.controllerId).toBe("p1");
+    expect(g.cards[spell]!.newTargets).toBe(true);
+    return { g, spell, mine, theirs };
+  };
+
+  it("Perplexing Chimera : le nouveau contrôleur peut garder une cible devenue illégale pour lui (115.7d, #574)", () => {
+    const pump = fakeCard("Croissance", { typeLine: "Instant", manaCost: "{G}", oracleText: "Put a +1/+1 counter on target creature you control." });
+    let { g, spell, theirs } = exchangeWith(pump, "p2");
+    // « creature you control » : Son ours n'est plus une cible légale pour p1, mais il la garde.
+    const kept = stackDecision(g, "p1");
+    expect(kept).toEqual({ type: "chooseTargets", cardId: spell, targets: [{ kind: "card", id: theirs }] });
+    g = act(g, "p1", kept!);
+    expect(g.cards[spell]!.newTargets).toBeUndefined();
+    g = resolveAll(g);
+    // Cible illégale à la résolution : le sort ne fait rien (608.2b).
+    expect(g.cards[theirs]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Perplexing Chimera : un sort d'Aura échangé garde ou change ce qu'il enchantera (#574)", () => {
+    const aura = fakeCard("Bénédiction", { typeLine: "Enchantment — Aura", manaCost: "{G}", keywords: ["Flash"], oracleText: "Flash\nEnchant creature\nEnchanted creature gets +2/+2." });
+    let { g, spell, mine } = exchangeWith(aura, "p2");
+    // Une nouvelle cible légale est acceptée (avant : « Nombre de cibles invalide », l'Aura n'avait aucune cible prévue).
+    g = act(g, "p1", { type: "chooseTargets", cardId: spell, targets: [{ kind: "card", id: mine }] });
+    g = resolveAll(g);
+    expect(g.cards[spell]!.zone).toBe("battlefield");
+    expect(g.cards[spell]!.controllerId).toBe("p1");
+    expect(g.cards[spell]!.attachedTo).toBe(mine);
   });
 });
