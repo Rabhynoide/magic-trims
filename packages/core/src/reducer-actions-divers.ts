@@ -8,7 +8,9 @@ import { stackTrigger } from "./triggers.js";
 import { mayStayTapped, isCreatureSubtype } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
 import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
-import { type CardInstanceId } from "./types.js";
+import { type AutoPassMode, type CardInstanceId } from "./types.js";
+
+const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
 import { cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
@@ -24,7 +26,7 @@ import { applySpellEffects, copyPerCreatureOptions, noteSurveil } from "./reduce
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
 
   revealCards(g, actor, { cardIds, to }) {
@@ -116,6 +118,17 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       throw new ActionError("On ne peut s'arrêter qu'aux étapes clés.");
     }
     actor.priorityStops = TURN_STEPS.filter((s) => stops.includes(s));
+  },
+
+  // Réglage privé : rien au journal (les passages faits ensuite pour le joueur y figurent comme les siens).
+  setAutoPass(g, actor, { mode }) {
+    if (mode === null) {
+      delete actor.autoPass;
+      return;
+    }
+    if (!AUTO_PASS_MODES.includes(mode)) throw new ActionError("Passage automatique inconnu.");
+    const holding = !!g.priority && samePriorityUnit(g, g.priority.playerId, actor.id);
+    actor.autoPass = { mode, turn: g.turn.number, known: [...g.stack], ...(holding ? { passNow: true as const } : {}) };
   },
 
   chooseTargets(g, actor, { cardId, targets }) {
@@ -504,6 +517,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const units = priorityUnits(g);
     const unit = units.find((u) => u.includes(actor.id))!;
     priority.passed = [...new Set([...priority.passed, ...unit])];
+    for (const id of unit) if (g.players[id]!.autoPass?.passNow) delete g.players[id]!.autoPass!.passNow;
     log(g, actor.id, `${names(unit.map((id) => g.players[id]!))} ${unit.length > 1 ? "passent" : "passe"}.`);
     if (priority.pending && g.stack.length === 0) {
       // Pile vide : on cherche le prochain qui veut répondre, sinon le tour avance.

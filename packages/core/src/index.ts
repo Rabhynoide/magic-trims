@@ -31,6 +31,7 @@ export * from "./simulation.js";
 export * from "./invariants.js";
 export * from "./clock.js";
 export * from "./view.js";
+export { autoPassBanner } from "./auto-passage.js";
 export * from "./card-effects.js";
 export * from "./rng.js";
 export * from "./deck/parse.js";

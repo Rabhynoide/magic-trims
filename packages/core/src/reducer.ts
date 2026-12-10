@@ -19,6 +19,7 @@ import { actions_combat } from "./reducer-actions-combat.js";
 import { actions_jeu } from "./reducer-actions-jeu.js";
 import { actions_lancer } from "./reducer-actions-lancer.js";
 import { actions_divers } from "./reducer-actions-divers.js";
+import { AUTO_PASS_LIMIT, nextAutoStep, progressKey } from "./auto-passage.js";
 export { type ActionResult, ActionError } from "./reducer-types.js";
 export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, moveCardTo } from "./reducer-zones.js";
 export { shuffleLibrary, shuffleZone, newInstance, addRevealed, emitUnattached, emit, emitEnters, entryReplacement } from "./reducer-instances.js";
@@ -36,7 +37,7 @@ export { addCounters, removeCounters, tokenCount, setCounter, copyDataWith, setC
 export { handSizeDiscards, ventureOptions, ventureInto, takeInitiative, dayNightBound, transformPermanent, setDayNight, setMonarch, askOrderByChoice, drawCards, names, cardName, trueCardName, log, plural, defendingPlayerOf, attackDefender, tokenReplacement, playersWithMoreLands, prepareSpellFace, prepare, unprepare } from "./reducer-divers.js";
 
 /** Actions qui restent celles de leur auteur pendant un tour contrôlé : abandonner (le contrôleur ne peut pas faire abandonner le joueur contrôlé) et ses propres arrêts. */
-const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops", "stayTapped"]);
+const PERSONAL_ACTIONS = new Set<GameAction["type"]>(["concede", "setPriorityStops", "setAutoPass", "stayTapped"]);
 
 
 /**
@@ -103,6 +104,38 @@ function handlerFor(type: string, extra?: ExtraHandlers) {
 }
 
 export function applyActionWith(state: GameState, original: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
+  const result = applyActionShared(state, original, extra);
+  if (!result.ok || V.dryState !== null) return result;
+  return runAutoPasses(result.state, extra);
+}
+
+
+/**
+ * Passages automatiques des joueurs qui en ont demandé un (`auto-passage.ts`), faits aussitôt après l'action. Un passage refusé
+ * (un choix est en attente) attend l'action suivante ; une avancée du joueur actif refusée ou sans effet (attaquants à déclarer,
+ * cartes à défausser) met fin à son automatisme : il reprend la main.
+ */
+function runAutoPasses(state: GameState, extra?: ExtraHandlers): ActionResult {
+  for (let i = 0; i < AUTO_PASS_LIMIT; i++) {
+    const step = nextAutoStep(state);
+    if (!step) break;
+    const before = progressKey(state);
+    const result = applyActionShared(state, step, extra);
+    const advance = step.action.type === "passTurn" || step.action.type === "nextStep";
+    if (result.ok && !(advance && progressKey(result.state) === before)) {
+      state = result.state;
+      continue;
+    }
+    if (!advance) break;
+    const stop = applyActionShared(state, { actorId: step.actorId, action: { type: "setAutoPass", mode: null } }, extra);
+    if (!stop.ok) break;
+    state = stop.state;
+  }
+  return { ok: true, state };
+}
+
+
+function applyActionShared(state: GameState, original: ActionEnvelope, extra?: ExtraHandlers): ActionResult {
   if (!cardSharing.enabled || V.dryState !== null) return applyActionOnce(state, original, extra);
   if (cardSharing.strict) {
     // Les tests modifient les états qu'ils tiennent (celui d'avant un refus compris) : on leur rend des cartes modifiables.
@@ -294,19 +327,19 @@ const OPENING_HAND_ACTIONS = new Set<GameAction["type"]>([
 
 
 /** Les actions permises tant que des capacités déclenchées attendent leur ordre (règle 603.3b). */
-const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "rollDie"]);
+const TRIGGER_ORDER_ACTIONS = new Set<GameAction["type"]>(["orderTriggers", "commanderZone", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineCast", "concede", "setPriorityStops", "rollDie"]);
+const PENDING_CAST_ACTIONS = new Set<GameAction["type"]>(["castSpell", "declineCast", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "rollDie"]);
+const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplacement", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "keepLegend", "concede", "setPriorityStops", "rollDie"]);
+const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "keepLegend", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "rollDie"]);
+const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "chooseNameType", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
+const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "chooseNameType", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "rollDie"]);
+const COMMANDER_CHOICE_ACTIONS = new Set<GameAction["type"]>(["commanderZone", "orderTriggers", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
 export const handlers: { [T in GameAction["type"]]: Handler<T> } = {
   ...actions_partie,
