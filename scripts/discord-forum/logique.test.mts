@@ -5,6 +5,7 @@ import {
   blocNonFiable,
   cheminArchive,
   corpsIssue,
+  diagnosticSansApprobation,
   estApprobation,
   filsDejaRelayes,
   labelsPour,
@@ -91,4 +92,13 @@ test("un gros journal (bouton « Signaler un bug ») est rangé sur la branche d
     journaux: [{ nom: "journal-partie-bug-1.json", contenu: null, archive: "fils/55/journal-partie-bug-1.json" }],
   });
   assert.ok(corps.includes("git show origin/rapports-discord:fils/55/journal-partie-bug-1.json"));
+});
+
+test("diagnostic d'un fil sans accord, sans recopier de texte", () => {
+  const vide = diagnosticSansApprobation([msg("1", "222", ""), msg("2", MOI, "")], MOI);
+  assert.match(vide, /Message Content Intent/);
+  assert.match(diagnosticSansApprobation([msg("1", "222", "secret"), msg("2", "333", "ok")], MOI), /DISCORD_APPROBATEUR_ID/);
+  const d = diagnosticSansApprobation([msg("1", MOI, "plus tard secret")], MOI);
+  assert.match(d, /ne commencent pas/);
+  assert.ok(!d.includes("secret"));
 });

@@ -14,6 +14,7 @@
 
 import {
   corpsIssue,
+  diagnosticSansApprobation,
   filsDejaRelayes,
   labelsPour,
   titreIssue,
@@ -200,7 +201,10 @@ async function principal(): Promise<void> {
     if (dejaFaits.has(fil.id)) continue;
     const messages = await messagesDuFil(fil.id);
     const approbation = trouverApprobation(messages, approbateurId);
-    if (!approbation) continue;
+    if (!approbation) {
+      console.log(`Fil ${fil.id} non relayé : ${diagnosticSansApprobation(messages, approbateurId)}.`);
+      continue;
+    }
 
     const corps = corpsIssue({
       serveurId,

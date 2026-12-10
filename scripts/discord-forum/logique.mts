@@ -64,6 +64,22 @@ export function estApprobation(m: MessageDiscord, approbateurId: string): boolea
   return mots[0] === "accepte" || mots[0] === "acceptee";
 }
 
+/**
+ * Pourquoi un fil n'a pas d'approbation, sans recopier aucun texte (les
+ * journaux de l'action sont publics) : seulement des nombres et des causes.
+ */
+export function diagnosticSansApprobation(messages: MessageDiscord[], approbateurId: string): string {
+  const sansTexte = messages.filter((m) => !m.content.trim() && !(m.attachments ?? []).length).length;
+  const deLui = messages.filter((m) => m.author.id === approbateurId);
+  const causes: string[] = [];
+  if (messages.length && sansTexte === messages.length)
+    causes.push("aucun texte lisible : activer « Message Content Intent » (onglet Bot du portail Discord)");
+  if (!deLui.length) causes.push("aucun message de DISCORD_APPROBATEUR_ID : vérifier l'identifiant (clic droit sur son nom > Copier l'identifiant de l'utilisateur)");
+  else if (deLui.every((m) => !m.content.trim())) causes.push("ses messages n'ont pas de texte lisible (Message Content Intent ?)");
+  else causes.push("ses messages ne commencent pas par « accepté »");
+  return `${messages.length} messages (${sansTexte} sans texte lisible), ${deLui.length} de l'approbateur : ${causes.join(" ; ")}`;
+}
+
 /** Premier message d'approbation du fil (messages dans n'importe quel ordre). */
 export function trouverApprobation(
   messages: MessageDiscord[],
