@@ -3,7 +3,7 @@ import type { GameAction } from "./actions.js";
 import type { ClockState } from "./clock.js";
 import type { DeckIssue } from "./deck/validate.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
-import type { CardData, GameModeType, GameSettings, PlayerId } from "./types.js";
+import type { CardData, GameModeType, GameSettings, GameState, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
 import type { SharedTranslations } from "./translations.js";
 
@@ -11,8 +11,11 @@ import type { SharedTranslations } from "./translations.js";
  * Messages échangés entre l'appli de chaque joueur et l'hôte de la partie,
  * en JSON sur une connexion WebSocket.
  */
-/** 2 : partage des traductions de cartes entre joueurs (messages `translations`). */
-export const PROTOCOL_VERSION = 2;
+/**
+ * 2 : partage des traductions de cartes entre joueurs (messages `translations`).
+ * 3 : bots des tables en ligne pilotés par l'appli d'un joueur (messages `botTurn` et `botAction`).
+ */
+export const PROTOCOL_VERSION = 3;
 
 /** Port utilisé par défaut pour héberger une partie. */
 export const DEFAULT_PORT = 47474;
@@ -70,6 +73,8 @@ export interface LobbyPlayer {
   schemeCount: number;
   /** Version de son appli (absente pour un bot ou une appli trop ancienne). */
   app?: AppVersion;
+  /** Bot d'une table en ligne : le joueur dont l'appli le fait jouer en ce moment (absent : personne de connecté). */
+  pilotId?: PlayerId;
 }
 
 /** Réglages de la partie choisis par l'hôte dans le salon. */
@@ -130,6 +135,11 @@ export type ClientMessage =
   | { type: "translations"; lang: string; cards: SharedTranslations }
   /** Vote ouvert quand un joueur est déconnecté (tables du serveur en ligne). */
   | { type: "vote"; choice: DisconnectChoice }
+  /**
+   * Tables en ligne : le coup choisi par l'appli qui pilote ce bot, en réponse à `botTurn` (même `version`).
+   * `null` : le bot n'a rien à faire (le serveur applique alors l'action par défaut, comme à la fin du chrono).
+   */
+  | { type: "botAction"; botId: PlayerId; version: number; action: GameAction | null }
   | { type: "ping" };
 
 export type ServerMessage =
@@ -154,6 +164,12 @@ export type ServerMessage =
    * nul quand il n'y en a pas (ou plus). `decided` : décision qui vient de clore le vote.
    */
   | { type: "vote"; vote: DisconnectVote | null; decided?: DisconnectChoice }
+  /**
+   * Tables en ligne : c'est au bot `botId` de jouer, et l'appli qui reçoit ce message le pilote. `state` : la partie
+   * telle que le bot la voit (`botStateFor` : cartes cachées sans données, bibliothèques renommées, graine neuve),
+   * jamais l'état complet. Réponse attendue : `botAction` avec la même `version`.
+   */
+  | { type: "botTurn"; botId: PlayerId; level: BotLevel; version: number; state: GameState }
   | { type: "pong" };
 
 /** Réponse au vote d'un joueur déconnecté. */

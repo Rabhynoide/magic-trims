@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { CentralClient, ENGINE_VERSION, GameClient, type LobbyState } from "@magic-trims/core";
+import { CentralClient, chooseBotAction, ENGINE_VERSION, GameClient, type LobbyState, type ServerMessage } from "@magic-trims/core";
 import { fakeDeck } from "../../host/test/helpers.js";
 import { ConfigError, configFromEnv } from "../src/config.js";
 import { journalConsole } from "../src/journal.js";
@@ -187,7 +187,7 @@ describe("serveur unique", () => {
     expect(webhooks).toHaveLength(2);
   });
 
-  it("ne fait entrer à la table que les membres de son groupe, sous leur nom du groupe, et refuse les bots", async () => {
+  it("ne fait entrer à la table que les membres de son groupe, sous leur nom du groupe", async () => {
     const { serveur, url, ws } = await start();
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
     const autreGroupe = serveur.store.createGroup("Les autres", { guildId: "G1" });
@@ -211,10 +211,6 @@ describe("serveur unique", () => {
     const lobby = await both;
     expect(lobby.players.map((p) => p.name)).toEqual(["Joueur 1", "Joueur 2"]);
 
-    const refus = new Promise<string>((resolve) => alice.on("error", (e) => resolve(e.message)));
-    alice.addBot(fakeDeck("Bot"));
-    expect(await refus).toContain("bots");
-
     // Le client de `ws` propose permessage-deflate : le serveur l'accepte.
     const brut = new WebSocket(`${ws}/tables/${id}`);
     await new Promise((resolve) => brut.once("open", resolve));
@@ -223,6 +219,41 @@ describe("serveur unique", () => {
 
     expect(serveur.tables.list()[0]).toMatchObject({ id, started: false, creatorName: "Joueur 1" });
     expect(serveur.tables.list()[0]!.players).toHaveLength(2);
+  });
+
+  it("fait piloter les bots par l'appli du créateur, avec la seule vue du bot", async () => {
+    const { serveur, url, ws } = await start();
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton1 = await membre(url, group.id, "1");
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
+    const alice = joueur(ws, id, "Alice", { auth: jeton1 });
+    const bruno = joueur(ws, id, "Bruno", { auth: await membre(url, group.id, "2") });
+    const { playerId: aliceId } = await alice.connect();
+    await bruno.connect();
+    const brunoTurns: unknown[] = [];
+    bruno.on("botTurn", (t) => brunoTurns.push(t));
+    const salon = next<LobbyState>(alice, "lobby", (l) => l.players.length === 3 && l.players.every((p) => p.deck && p.ready));
+    alice.setDeck(fakeDeck("Alice"));
+    bruno.setDeck(fakeDeck("Bruno"));
+    bruno.setReady(true);
+    alice.addBot(fakeDeck("Bot"), "facile");
+    const lobby = await salon;
+    const bot = lobby.players.find((p) => p.isBot)!;
+    expect(bot.pilotId).toBe(aliceId);
+    const tour = new Promise<Extract<ServerMessage, { type: "botTurn" }>>((resolve) => alice.on("botTurn", resolve));
+    alice.start();
+    const t = await tour;
+    expect(t.botId).toBe(bot.id);
+    // Ni la main d'Alice ni celle de Bruno dans ce que reçoit l'appli qui pilote.
+    expect(JSON.stringify(t.state)).not.toMatch(/Alice Card|Bruno Card/);
+    alice.sendBotAction(t.botId, t.version, chooseBotAction(t.state, t.botId));
+    await vi.waitFor(() => expect(alice.view?.players[bot.id]?.handKept).toBe(true));
+    expect(brunoTurns).toHaveLength(0);
+    // Partie finie avec un bot : la table est finie, rien dans l'historique.
+    expect((await alice.act({ type: "concede" })).ok).toBe(true);
+    expect((await bruno.act({ type: "concede" })).ok).toBe(true);
+    await vi.waitFor(() => expect(serveur.tables.list()[0]).toMatchObject({ finished: true }));
+    expect(serveur.store.listGames(group.id)).toHaveLength(0);
   });
 
   it("enregistre le résultat dans l'historique du groupe et l'annonce sur Discord", async () => {

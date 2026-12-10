@@ -61,6 +61,8 @@ interface ClientEvents {
   disconnected: { willReconnect: boolean };
   /** Vote « attendre / mettre fin » quand un joueur est déconnecté (tables en ligne). */
   vote: { vote: DisconnectVote | null; decided?: DisconnectChoice };
+  /** Tables en ligne : c'est à un bot que cette appli pilote de jouer (répondre par `sendBotAction`). */
+  botTurn: Extract<ServerMessage, { type: "botTurn" }>;
 }
 
 type Listener<T> = (payload: T) => void;
@@ -174,6 +176,11 @@ export class GameClient {
     this.send({ type: "vote", choice });
   }
 
+  /** Tables en ligne : le coup choisi pour un bot que cette appli pilote (réponse à `botTurn`, même `version`). */
+  sendBotAction(botId: PlayerId, version: number, action: GameAction | null): boolean {
+    return this.send({ type: "botAction", botId, version, action });
+  }
+
   /** Envoie une action et attend la réponse de l'hôte (acceptée ou refusée). */
   act(action: GameAction): Promise<{ ok: boolean; error?: string }> {
     const requestId = `r${++this.requestSeq}`;
@@ -281,6 +288,9 @@ export class GameClient {
       case "vote":
         this.vote = msg.vote;
         this.emit("vote", msg.decided ? { vote: msg.vote, decided: msg.decided } : { vote: msg.vote });
+        break;
+      case "botTurn":
+        this.emit("botTurn", msg);
         break;
       case "pong":
         break;

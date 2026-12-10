@@ -255,7 +255,8 @@ export class TableManager {
     };
     const hostOptions = {
       hostKey: snapshot?.hostKey ?? randomBytes(16).toString("hex"),
-      allowBots: false,
+      // Les bots ne réfléchissent pas sur le serveur : l'appli d'un joueur les pilote (lot 3).
+      remoteBots: {},
       hostAccount: creator.id,
       verifyHostDeck: true,
       ...(this.options.app ? { app: this.options.app } : {}),
@@ -272,6 +273,12 @@ export class TableManager {
         } catch (err) {
           this.options.log("erreur", "Résultat de partie non enregistré", { table: id, erreur: (err as Error).message });
         }
+      },
+      // Partie avec des bots : jamais dans l'historique du groupe (comme dans l'appli), mais la table est finie.
+      onBotGame: (report: GameReport) => {
+        if (!report.log.finished) return;
+        table.finishedAt = this.now();
+        this.options.log("info", "Partie avec des bots terminée", { table: id });
       },
       disconnectVote: {
         ...this.options.disconnectVote,

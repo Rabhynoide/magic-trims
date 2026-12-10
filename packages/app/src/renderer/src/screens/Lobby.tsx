@@ -209,6 +209,14 @@ export function Lobby() {
                       {p.botLevel ? `bot ${BOT_LEVELS[p.botLevel].label.toLowerCase()}` : "bot"}
                     </span>
                   )}
+                  {p.isBot && p.pilotId && (
+                    <span
+                      className="badge"
+                      title="Table en ligne : le serveur ne fait pas réfléchir les bots. L'appli de ce joueur les fait jouer, avec seulement ce que le bot voit."
+                    >
+                      {p.pilotId === s.playerId ? "joué par ton appli" : `joué par l'appli de ${lobby.players.find((o) => o.id === p.pilotId)?.name ?? "?"}`}
+                    </span>
+                  )}
                   {p.id === s.playerId && <span className="badge badge-me">toi</span>}
                   {!p.isHost && !p.isBot && (
                     <span

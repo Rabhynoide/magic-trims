@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from "@magic-trims/core";
+import { chooseBotAction, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
 import { GameHost, type ConnectionIdentity, type GameHostOptions, type GameReport, type HostSnapshot } from "../src/game-host.js";
 import { packGameLog, unpackGameLog } from "../src/game-log.js";
 import { fakeDeck } from "./helpers.js";
@@ -792,5 +792,136 @@ describe("tables du serveur en ligne : vote quand un joueur est déconnecté", (
     local.host.disconnect("c1");
     vi.advanceTimersByTime(60_000);
     expect(votes(local.conns[0]!)).toEqual([]);
+  });
+});
+
+describe("tables du serveur en ligne : bots pilotés par l'appli d'un joueur", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** Alice (créatrice de la table) et Bruno, plus un bot ; partie lancée. */
+  function partie(extra: Partial<GameHostOptions> = {}) {
+    vi.useFakeTimers();
+    const host = new GameHost({ hostKey: "secret", hostAccount: "m0", seed: 5, botDelayMs: 10, remoteBots: { replyMs: 5_000 }, ...extra });
+    const a = new Conn(host, "a", { account: "m0", name: "Alice" });
+    const b = new Conn(host, "b", { account: "m1", name: "Bruno" });
+    a.hello("Alice");
+    b.hello("Bruno");
+    a.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    b.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    a.send({ type: "addBot", deck: fakeDeck("Bot"), level: "facile" });
+    a.send({ type: "start" });
+    const players = a.last("lobby").lobby.players;
+    const botId = players.find((p) => p.isBot)!.id;
+    return { host, a, b, botId, aliceId: players[0]!.id, brunoId: players[1]!.id };
+  }
+  const turns = (c: Conn) => c.received.filter((m): m is Extract<ServerMessage, { type: "botTurn" }> => m.type === "botTurn");
+
+  it("le créateur reçoit la partie vue par le bot, sans les mains des autres, et seul son coup compte", async () => {
+    const { host, a, b, botId, aliceId, brunoId } = partie();
+    expect(a.last("lobby").lobby.players.find((p) => p.isBot)!.pilotId).toBe(aliceId);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(turns(b)).toHaveLength(0);
+    const [turn] = turns(a);
+    expect(turn).toMatchObject({ botId, level: "facile", version: host.state!.version });
+    const real = host.state!;
+    for (const id of real.players[aliceId]!.zones.hand) expect(turn!.state.cards[id]!.cardId).toBe("carte-cachee");
+    for (const id of real.players[brunoId]!.zones.hand) expect(turn!.state.cards[id]!.cardId).toBe("carte-cachee");
+    for (const id of real.players[botId]!.zones.hand) expect(turn!.state.cards[id]!.cardId).toBe(real.cards[id]!.cardId);
+    expect(JSON.stringify(turn!.state)).not.toContain("Alice Card");
+    // Bruno ne pilote pas : ignoré. Une version périmée : ignorée.
+    b.send({ type: "botAction", botId, version: turn!.version, action: { type: "keepHand" } });
+    a.send({ type: "botAction", botId, version: turn!.version - 1, action: { type: "keepHand" } });
+    expect(host.state!.players[botId]!.handKept).toBe(false);
+    a.send({ type: "botAction", botId, version: turn!.version, action: { type: "keepHand" } });
+    expect(host.state!.players[botId]!.handKept).toBe(true);
+    host.stopBots();
+  });
+
+  it("le pilote passe au joueur suivant quand le créateur se déconnecte, et revient au créateur", async () => {
+    const { host, a, b, botId, brunoId } = partie();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(turns(a)).toHaveLength(1);
+    host.disconnect("a");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(turns(b)).toHaveLength(1);
+    expect(b.last("lobby").lobby.players.find((p) => p.isBot)!.pilotId).toBe(brunoId);
+    // La réponse tardive de l'ancien pilote ne compte plus ; celle du nouveau, si.
+    const a2 = new Conn(host, "a2", { account: "m0", name: "Alice" });
+    a2.hello("Alice");
+    await vi.advanceTimersByTimeAsync(20);
+    b.send({ type: "botAction", botId, version: turns(b)[0]!.version, action: { type: "keepHand" } });
+    expect(host.state!.players[botId]!.handKept).toBe(false);
+    const turn = turns(a2)[0]!;
+    a2.send({ type: "botAction", botId, version: turn.version, action: { type: "keepHand" } });
+    expect(host.state!.players[botId]!.handKept).toBe(true);
+    host.stopBots();
+  });
+
+  it("coup refusé ou rien à proposer : l'action par défaut, dite dans le journal", async () => {
+    const { host, a, botId } = partie({ remoteBots: { replyMs: 5_000 } });
+    await vi.advanceTimersByTimeAsync(20);
+    // Coup refusé (le bot ne peut pas passer la priorité pendant les mulligans) : il garde sa main par défaut.
+    a.send({ type: "botAction", botId, version: turns(a)[0]!.version, action: { type: "passTurn" } });
+    expect(host.state!.players[botId]!.handKept).toBe(true);
+    expect(host.state!.log.at(-1)!.message).toMatch(/Bot : action par défaut \(coup refusé\)/);
+    host.stopBots();
+  });
+
+  it("sans réponse du pilote dans le délai : l'action par défaut", async () => {
+    const { host, botId } = partie();
+    await vi.advanceTimersByTimeAsync(20);
+    expect(host.state!.players[botId]!.handKept).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(host.state!.players[botId]!.handKept).toBe(true);
+    expect(host.state!.log.at(-1)!.message).toMatch(/Bot : action par défaut \(son pilote n'a pas répondu à temps\)/);
+    host.stopBots();
+  });
+
+  it("rien à proposer (null) : l'action par défaut, sans ligne de journal", async () => {
+    const { host, a, botId } = partie();
+    await vi.advanceTimersByTimeAsync(20);
+    const lines = host.state!.log.length;
+    a.send({ type: "botAction", botId, version: turns(a)[0]!.version, action: null });
+    expect(host.state!.players[botId]!.handKept).toBe(true);
+    expect(host.state!.log.slice(lines).some((e) => /action par défaut/.test(e.message))).toBe(false);
+    host.stopBots();
+  });
+
+  it("une partie se joue avec le bot piloté sur son seul état", async () => {
+    vi.useFakeTimers();
+    const host = new GameHost({ hostKey: "secret", hostAccount: "m0", seed: 9, botDelayMs: 1, remoteBots: {} });
+    const a = new Conn(host, "a", { account: "m0", name: "Alice" });
+    const { playerId: aliceId } = a.hello("Alice");
+    a.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    a.send({ type: "addBot", deck: fakeDeck("Bot"), level: "facile" });
+    a.send({ type: "start" });
+    let answered = 0;
+    for (let i = 0; i < 400 && host.state!.turn.number < 6; i++) {
+      await vi.advanceTimersByTimeAsync(2);
+      const turn = turns(a).at(-1);
+      if (turn && turn.version === host.state!.version) {
+        a.send({ type: "botAction", botId: turn.botId, version: turn.version, action: chooseBotAction(turn.state, turn.botId) });
+        answered++;
+        continue;
+      }
+      const mine = timeoutAction(host.state!, aliceId);
+      if (mine) a.send({ type: "action", action: mine });
+    }
+    expect(host.state!.turn.number).toBeGreaterThanOrEqual(6);
+    expect(answered).toBeGreaterThan(10);
+    expect(host.state!.log.some((e) => /action par défaut \(coup refusé\)/.test(e.message))).toBe(false);
+    host.stopBots();
+  });
+
+  it("une partie avec un bot ne va pas dans l'historique mais se termine", async () => {
+    const reports: GameReport[] = [];
+    const botGames: GameReport[] = [];
+    const { host, a, b } = partie({ onGameOver: (r) => reports.push(r), onBotGame: (r) => botGames.push(r) });
+    a.send({ type: "action", action: { type: "concede" } });
+    b.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toHaveLength(0);
+    expect(botGames).toHaveLength(1);
+    expect(botGames[0]!.log.finished).toBe(true);
+    host.stopBots();
   });
 });

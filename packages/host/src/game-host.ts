@@ -5,6 +5,8 @@ import {
   cardSupport,
   applyAction,
   BOT_LEVELS,
+  botStateFor,
+  restoreBotAction,
   chooseBotAction,
   chooseLevelAction,
   DEFAULT_BOT_LEVEL,
@@ -170,10 +172,16 @@ export interface GameHostOptions {
   /** Tables du serveur en ligne : le deck de l'hôte de la table est vérifié comme les autres (personne n'y est l'arbitre). */
   verifyHostDeck?: boolean;
   /**
-   * Faux sur les tables du serveur en ligne : il ne fait pas réfléchir les bots (trop de CPU) ; ils y seront
-   * pilotés par l'appli d'un joueur (lot 3 de docs/etudes/parties-en-ligne.md). Vrai par défaut.
+   * Tables du serveur en ligne : le serveur ne fait pas réfléchir les bots (décision du user, trop de CPU). Chaque
+   * fois que la partie attend un bot, il envoie à l'appli d'un joueur connecté (le pilote : le créateur de la table
+   * s'il est là, sinon le premier joueur connecté) la partie telle que le bot la voit (`botStateFor`, jamais l'état
+   * complet), et applique le coup qu'elle renvoie. Coup refusé, absent ou trop tardif : l'action par défaut du
+   * chrono (`timeoutAction`). Lot 3 de docs/etudes/parties-en-ligne.md. Absent : l'hôte fait réfléchir ses bots.
    */
-  allowBots?: boolean;
+  remoteBots?: {
+    /** Délai de réponse du pilote avant l'action par défaut (45 s par défaut ; le niveau Expert réfléchit 6 s). */
+    replyMs?: number;
+  };
   /**
    * Tables du serveur en ligne : le membre qui a ouvert la table en est l'hôte, depuis n'importe quel
    * appareil (en plus de la clé d'hôte).
@@ -192,6 +200,19 @@ export interface GameHostOptions {
     /** Les joueurs ont voté pour mettre fin à la partie : la table doit être fermée. */
     onEnd: (absentNames: string[]) => void;
   };
+}
+
+/**
+ * Coup demandé au pilote d'un bot (`remoteBots`). `aliases` : vrais identifiants des cartes renommées dans l'état
+ * envoyé (gardés ici, jamais envoyés). `stuck` : même l'action par défaut a été refusée à cette version, on ne
+ * redemande plus tant que la partie ne change pas.
+ */
+interface BotRequest {
+  version: number;
+  pilotConnId: string;
+  aliases: Record<string, string>;
+  timer: ReturnType<typeof setTimeout> | null;
+  stuck?: boolean;
 }
 
 /** Réflexion d'un bot ailleurs que sur le fil principal (voir `GameHostOptions.botThinker`). */
@@ -225,6 +246,8 @@ export class GameHost {
   private botThinking = false;
   /** Incrémenté à l'arrêt des bots : une réflexion en cours à ce moment est oubliée. */
   private botEpoch = 0;
+  /** Bots pilotés à distance (`remoteBots`) : la demande en cours pour chaque bot. */
+  private readonly botRequests = new Map<PlayerId, BotRequest>();
   /** Chrono de réflexion : échéance (heure de l'hôte) et joueurs attendus. */
   private clockTimer: ReturnType<typeof setTimeout> | null = null;
   private deadline: number | null = null;
@@ -315,6 +338,8 @@ export class GameHost {
       player.connId = null;
       this.broadcastLobby();
       this.reviewAbsences();
+      // Bots pilotés à distance : ses demandes en cours passent au joueur suivant.
+      if (this.options.remoteBots) this.scheduleBots();
     }
   }
 
@@ -352,6 +377,8 @@ export class GameHost {
           return this.shareTranslations(player, msg.lang, msg.cards);
         case "vote":
           return this.castVote(player, msg.choice);
+        case "botAction":
+          return this.remoteBotAction(player, msg.botId, msg.version, msg.action);
       }
     } catch (err) {
       const message = err instanceof HostError ? err.message : "Message invalide.";
@@ -432,6 +459,8 @@ export class GameHost {
     this.changed();
     // Un vote en cours est renvoyé à tous (le nouvel arrivant compris, et la liste des votants change).
     this.reviewAbsences();
+    // Bots pilotés à distance : le pilote a peut-être changé (le créateur revient), ou il n'y en avait pas.
+    if (this.options.remoteBots) this.scheduleBots();
   }
 
   private setDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
@@ -553,7 +582,6 @@ export class GameHost {
   private addBot(player: HostedPlayer, deck: ResolvedDeck, level: unknown): void {
     this.assertHost(player);
     this.assertLobby();
-    if (this.options.allowBots === false) throw new HostError("Les bots ne sont pas encore disponibles sur les tables en ligne.");
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
     assertPlayable(deck);
     if (level !== undefined && !isBotLevel(level)) throw new HostError("Niveau de bot inconnu.");
@@ -642,14 +670,124 @@ export class GameHost {
     if (delay === null || this.botTimer || this.botThinking || !this.players.some((p) => p.isBot)) return;
     this.botTimer = setTimeout(() => {
       this.botTimer = null;
-      if (this.options.botThinker) void this.thinkBots();
+      if (this.options.remoteBots) this.dispatchBots();
+      else if (this.options.botThinker) void this.thinkBots();
       else if (this.stepBots()) this.scheduleBots();
     }, delay);
+  }
+
+  // -------------------------------------------------------------------------
+  // Bots pilotés par l'appli d'un joueur (tables du serveur en ligne)
+
+  /** Le joueur dont l'appli fait jouer les bots : le créateur de la table s'il est connecté, sinon le premier joueur connecté. */
+  private botPilot(): HostedPlayer | undefined {
+    const humans = this.players.filter((p) => !p.isBot && p.connId !== null);
+    return humans.find((p) => p.isHost) ?? humans[0];
+  }
+
+  /**
+   * Envoie au pilote chaque bot que la partie attend, avec la partie telle que ce bot la voit. Une demande déjà
+   * envoyée au même pilote pour la même version n'est pas renvoyée ; un changement de pilote la renvoie au nouveau.
+   */
+  private dispatchBots(): void {
+    const game = this.game;
+    const over = !game || this.endedByVote || evaluateOutcome(game).winners !== null;
+    const pilot = over ? undefined : this.botPilot();
+    for (const bot of this.players.filter((p) => p.isBot)) {
+      const current = this.botRequests.get(bot.id);
+      const waited = game !== null && !over && timeoutAction(game, bot.id) !== null;
+      if (!waited || !pilot?.connId) {
+        if (current) this.dropBotRequest(bot.id);
+        continue;
+      }
+      if (current && current.version === game.version && (current.stuck || current.pilotConnId === pilot.connId)) continue;
+      if (current) this.dropBotRequest(bot.id);
+      const { state, aliases } = botStateFor(game, bot.id, randomSeed());
+      const request: BotRequest = { version: game.version, pilotConnId: pilot.connId, aliases, timer: null };
+      request.timer = setTimeout(() => {
+        request.timer = null;
+        if (this.botRequests.get(bot.id) === request && this.game?.version === request.version) this.playBotDefault(bot.id, "son pilote n'a pas répondu à temps");
+      }, this.options.remoteBots?.replyMs ?? 45_000);
+      this.botRequests.set(bot.id, request);
+      this.sendTo(pilot, { type: "botTurn", botId: bot.id, level: bot.botLevel ?? DEFAULT_BOT_LEVEL, version: game.version, state });
+    }
+  }
+
+  private dropBotRequest(botId: PlayerId): void {
+    const request = this.botRequests.get(botId);
+    if (request?.timer) clearTimeout(request.timer);
+    this.botRequests.delete(botId);
+  }
+
+  /**
+   * Coup reçu du pilote. Seul le pilote à qui la demande a été envoyée peut jouer pour ce bot, et seulement pour
+   * la version demandée : une réponse périmée (la partie a changé pendant la réflexion, un autre pilote a pris la
+   * main) est ignorée sans message.
+   */
+  private remoteBotAction(player: HostedPlayer, botId: unknown, version: unknown, action: unknown): void {
+    if (!this.options.remoteBots) throw new HostError("Les bots de cette partie sont joués par l'hôte.");
+    const request = typeof botId === "string" ? this.botRequests.get(botId) : undefined;
+    const game = this.game;
+    if (!request || !game || request.pilotConnId !== player.connId || request.version !== version || game.version !== version || request.stuck) return;
+    const id = botId as PlayerId;
+    this.dropBotRequest(id);
+    if (action === null) return this.playBotDefault(id, null);
+    if (!action || typeof action !== "object" || typeof (action as { type?: unknown }).type !== "string") return this.playBotDefault(id, "coup illisible");
+    const restored = restoreBotAction(action as GameAction, request.aliases);
+    let result;
+    try {
+      result = applyAction(game, { actorId: id, action: restored });
+    } catch (err) {
+      this.recordAction(game.version, id, restored, `exception : ${err instanceof Error ? err.message : String(err)}`);
+      return this.playBotDefault(id, "coup refusé");
+    }
+    if (!result.ok) {
+      this.recordAction(game.version, id, restored, result.error);
+      return this.playBotDefault(id, "coup refusé");
+    }
+    this.game = result.state;
+    this.recordAction(game.version, id, restored);
+    this.afterBotMove(id);
+  }
+
+  /**
+   * Le pilote n'a rien proposé (ou un coup refusé, ou trop tard) : l'action par défaut du chrono. `why` : dit dans
+   * le journal de la partie (rien quand le bot n'avait simplement rien à faire). Refusée elle aussi : on attend
+   * que la partie change.
+   */
+  private playBotDefault(botId: PlayerId, why: string | null): void {
+    const game = this.game;
+    if (!game) return;
+    const action = timeoutAction(game, botId);
+    let result = action ? applyAction(game, { actorId: botId, action }) : null;
+    if (result && !result.ok && action?.type === "passTurn") result = applyAction(game, { actorId: botId, action: { type: "nextStep" } });
+    if (!action || !result?.ok) {
+      this.dropBotRequest(botId);
+      this.botRequests.set(botId, { version: game.version, pilotConnId: "", aliases: {}, timer: null, stuck: true });
+      return;
+    }
+    this.game = result.state;
+    this.recordAction(game.version, botId, action, undefined, "timer");
+    if (why) {
+      const seq = (this.game.log[this.game.log.length - 1]?.seq ?? 0) + 1;
+      this.game.log.push({ seq, actorId: null, message: `${this.player(botId)?.name ?? "Le bot"} : action par défaut (${why}).` });
+    }
+    this.afterBotMove(botId);
+  }
+
+  private afterBotMove(botId: PlayerId): void {
+    this.checkGameOver();
+    this.broadcastState();
+    this.changed();
+    this.updateClock(botId);
+    this.scheduleBots();
+    if (this.vote || this.voteDue !== null) this.reviewAbsences();
   }
 
   /** Arrête les bots, le chrono et le vote (fermeture de la partie). */
   stopBots(): void {
     this.botEpoch++;
+    for (const id of [...this.botRequests.keys()]) this.dropBotRequest(id);
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
     if (this.voteTimer) clearTimeout(this.voteTimer);
@@ -906,6 +1044,7 @@ export class GameHost {
 
   private lobbyState(): LobbyState {
     const format = formatForMode(this.config.mode);
+    const pilotId = this.options.remoteBots ? this.botPilot()?.id : undefined;
     return {
       players: this.players.map((p) => {
         const issues = p.deck ? validateCommanderDeck(p.deck, format) : [];
@@ -914,7 +1053,7 @@ export class GameHost {
           name: p.name,
           isHost: p.isHost,
           connected: p.isBot === true || p.connId !== null,
-          ...(p.isBot ? { isBot: true, botLevel: p.botLevel ?? DEFAULT_BOT_LEVEL } : {}),
+          ...(p.isBot ? { isBot: true, botLevel: p.botLevel ?? DEFAULT_BOT_LEVEL, ...(pilotId ? { pilotId } : {}) } : {}),
           deck: p.deck
             ? {
                 commanders: p.deck.commanders.map((c) => c.name),
@@ -1224,7 +1363,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "ping"];
+  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

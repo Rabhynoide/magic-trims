@@ -13,7 +13,7 @@ Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexi
 | `GET /api/tables`, `POST /api/tables` | Tables du groupe du joueur connecté (créateur, mode, joueurs et connexions, partie commencée ; rien de secret) ; ouverture d'une table, réservée aux membres d'un groupe (jeton d'appareil Discord), avec un message dans le salon du webhook `DISCORD_WEBHOOK_URL`. Une table par membre : s'il en a déjà une en cours, elle lui est rendue. Au plus `MAGIC_TRIMS_MAX_TABLES` tables (2 par défaut) : au-delà, réponse 503 « tables occupées ». |
 | `wss://…/tables/<id>` | Une table de jeu, en WebSocket compressé (`permessage-deflate` : ≈ 9 % du volume, mesure du lot 0). Le premier message de l'appli porte son jeton d'appareil : seul un membre du groupe de la table entre (sinon refus en 10 s au plus), assis sous son nom du groupe ; il retrouve sa place depuis n'importe quel appareil, le créateur est l'hôte. Les decks sont comparés à Scryfall (deck de l'hôte compris). Une partie finie est enregistrée dans l'historique du groupe et annoncée (`DISCORD_RESULTS_WEBHOOK_URL`). Un joueur déconnecté plus de 30 s pendant la partie ouvre un vote parmi les autres : attendre (nouveau vote 5 min plus tard) ou mettre fin à la partie (la table se ferme). |
 
-Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (les tables en ligne les refusent jusqu'au lot 3, où l'appli d'un joueur les pilotera), ni couper une partie pour se mettre à jour (lot 6).
+Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (depuis le lot 3, c'est l'appli du créateur de la table qui les fait jouer, avec seulement ce que le bot voit), ni couper une partie pour se mettre à jour (lot 6).
 
 **Données** (dossier `/data`, à mettre sur un volume) : `central.sqlite` (avec ses fichiers `-wal` et `-shm`), `tables/<id>.json` (une table en cours, réécrite au plus toutes les 500 ms). Au redémarrage, les tables sont reprises et les joueurs se reconnectent à leur place. Une table sauvegardée par une autre version du moteur n'est jamais relue : elle part dans `tables/anciennes/`. Une table se ferme d'elle-même 5 minutes après la fin de la partie quand tout le monde est parti, après 30 minutes de salon vide, ou après 12 heures de partie sans personne de connecté.
 
@@ -114,6 +114,16 @@ node scripts/serveur/verifier-tables.mjs https://mtg.trimards-island.org
 ```
 
 Le script se connecte avec Discord comme l'appli (il affiche un lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle déjà ouverte : un message part alors dans le salon des annonces), vérifie qu'une entrée sans jeton est refusée et qu'avec ton jeton tu es assis sous ton nom du groupe, puis retire du compte l'appareil « Vérification des tables » qu'il a créé. La table vide se ferme seule au bout de 30 minutes. Si l'entrée sans jeton n'est pas refusée, l'image n'est pas à jour.
+
+## Vérifier les bots des tables (lot 3)
+
+Le serveur ne fait pas réfléchir les bots : à chaque décision d'un bot, il envoie à l'appli du créateur de la table (ou, s'il est déconnecté, du premier joueur connecté) la partie telle que le bot la voit, sans les mains des autres joueurs ni l'ordre des bibliothèques, et applique le coup qu'elle renvoie (action par défaut du chrono si le coup est refusé ou n'arrive pas en 45 s). Depuis le dépôt, sur un PC qui a accès au serveur, après une mise à jour de l'image :
+
+```bash
+npx tsx scripts/serveur/verifier-bots.mts https://mtg.trimards-island.org
+```
+
+Le script se connecte avec Discord (lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle qui n'a pas commencé), s'y assied avec Blame Game, ajoute un bot « facile » avec Creative Energy (`--decks "Deck,Deck du bot"` pour en changer ; decks lus dans le bulk Oracle de Scryfall en cache, téléchargé au premier lancement), lance la partie, joue le rôle de ton appli pour 12 décisions du bot (`--coups`), vérifie que ce qui arrive pour le bot ne contient pas ta main et que ses coups sont acceptés, puis concède et retire l'appareil « Vérification des bots ». La partie n'entre pas dans l'historique (il y a un bot) et la table se ferme 5 minutes plus tard. Si la santé annonce un protocole inférieur à 3, l'image n'est pas à jour.
 
 ## Traductions des cartes (lot 5)
 

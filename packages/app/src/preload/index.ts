@@ -9,6 +9,7 @@ const api: MagicApi = {
     return () => ipcRenderer.off("history:reported", handler);
   },
   writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
+  thinkBot: (state, botId, level) => ipcRenderer.invoke("bots:think", state, botId, level),
   secrets: {
     encrypt: (clair) => ipcRenderer.sendSync("secrets:encrypt", clair) as string | null,
     decrypt: (chiffre) => ipcRenderer.sendSync("secrets:decrypt", chiffre) as string | null,

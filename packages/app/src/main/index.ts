@@ -27,6 +27,9 @@ import {
   type SyncLocalDeletion,
   syncAccountDecks,
   ENGINE_VERSION,
+  isBotLevel,
+  type GameAction,
+  type GameState,
 } from "@magic-trims/core";
 import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
@@ -118,6 +121,13 @@ ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: Cen
     ...(options.resume && existsSync(savePath) ? { restore: await loadSnapshot(savePath) } : {}),
   });
   return { port: server.port, hostKey: server.hostKey, addresses: server.addresses, upnp: server.upnp };
+});
+
+// Tables en ligne : l'appli pilote les bots que le serveur lui confie (lot 3 des parties en ligne). Elle ne reçoit
+// que la partie vue par le bot (`botStateFor` côté serveur) et réfléchit sur ses threads, comme pour une partie hébergée.
+ipcMain.handle("bots:think", async (_e, state: GameState, botId: unknown, level: unknown): Promise<GameAction | null> => {
+  if (typeof botId !== "string" || !isBotLevel(level) || !state || typeof state !== "object") return null;
+  return (botPool ??= createBotPool()).think(state, botId, level);
 });
 
 ipcMain.handle("logs:openBotFolder", async () => {
