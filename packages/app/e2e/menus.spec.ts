@@ -152,6 +152,10 @@ test("bouton « Traduire mes decks à l'avance » sur l'accueil", async () => {
 test("bouton « Signaler un bug » en partie : capture, contexte et rapport enregistré sur le PC sans serveur", async () => {
   appli = await lancer(cadeau());
   const page = appli.page;
+  // L'appli ouvre le dossier du rapport : sous Linux (CI), le gestionnaire de fichiers lancé empêchait sa fermeture.
+  await appli.app.evaluate(({ shell }) => {
+    shell.openPath = async () => "";
+  });
   await page.getByTestId("signaler-bug").click();
   await expect(page.getByText("Joindre cette capture")).toBeVisible();
   await expect(page.getByText(/le journal complet de la partie/)).toBeVisible();
