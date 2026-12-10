@@ -191,9 +191,13 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   const depuisLeBas = (hauteur - (boite.y + boite.height / 2)) / hauteur;
   expect(Math.abs(depuisLeBas - 0.6)).toBeLessThan(0.02);
   await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
+  // Les étapes ne bougent pas quand l'étape en cours change (cases de largeur égale).
+  const positions = () => frise.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+  const avant = await positions();
   // Le joueur actif clique sur une étape plus loin pour y aller.
   await frise.getByRole("button", { name: /Principale 2/ }).click();
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
+  expect(await positions()).toEqual(avant);
 });
 
 test("bibliothèque, commandement, cimetière et exil : grille 2 × 2 au format d'une carte (63 × 88)", async () => {
