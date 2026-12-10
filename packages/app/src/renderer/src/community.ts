@@ -136,7 +136,7 @@ export function useCommunity(): Community {
       storage.setCentral(next);
       setSettings(next);
       setDiscord(null);
-      session.toast(`Tu as rejoint le groupe « ${r.value.group.name} ».`, "info");
+      session.toast(`Connecté en tant que ${r.value.member.name}.`, "info");
       return true;
     } finally {
       setBusy(false);

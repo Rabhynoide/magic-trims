@@ -37,7 +37,7 @@ export function HistoryPanel() {
       <section className="panel">
         <h2>Historique des parties</h2>
         <p className="hint">
-          L'historique est partagé par le groupe d'amis : rejoins ton groupe dans l'onglet Jouer (« Groupe d'amis »). Les
+          L'historique est partagé par le groupe d'amis : connecte-toi avec Discord dans l'onglet Jouer (« Compte Discord »). Les
           parties que tu héberges ensuite, entre vrais joueurs, y seront inscrites toutes seules.
         </p>
       </section>

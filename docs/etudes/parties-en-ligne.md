@@ -146,7 +146,7 @@ Limites de la mesure : bots « simple » (des humains font autant d'actions, mai
 ## Lot 7 fait (2026-12-10)
 
 - **Migration** (`packages/central/src/migration.ts`, `migrer.ts`, routes admin `GET /api/admin/export?table&offset` et `POST /api/admin/import`, commande `npm run central -- migrer`) : groupes, membres, decks partagés, decks privés, historique et journaux, par pages, relançable, jamais d'écrasement d'un deck plus récent. Un groupe de la source est reçu dans un groupe existant de la cible (même nom ou `--groupe "A=B"`), un membre est reconnu par son compte Discord (il prend le nom de la source : corrige « TON_NOM_DANS_LE_GROUPE »). `--essai` lit sans écrire. Test `central/test/migration.test.ts` (deux serveurs, groupe existant, journal en plusieurs morceaux, relance).
-- **Appli** : `CENTRAL_DEFAULT_URL` (`https://mtg.trimards-island.org`) préremplie dans « Groupe d'amis » ; un joueur encore sur `*.workers.dev` voit « Le serveur du groupe a déménagé » et passe au nouveau serveur en un clic (déconnexion puis connexion Discord).
+- **Appli** : `CENTRAL_DEFAULT_URL` (`https://mtg.trimards-island.org`) préremplie dans « Compte Discord » ; un joueur encore sur `*.workers.dev` voit « Le serveur du groupe a déménagé » et passe au nouveau serveur en un clic (déconnexion puis connexion Discord).
 - **Restes (chez le user)** : redéployer le Worker avec les routes d'export, lancer l'essai puis la migration, vérifier dans l'appli, puis supprimer le Worker (fait par le user le 2026-12-10, code retiré du dépôt). Les appareils ne sont pas migrés (reconnexion unique). L'appli installée garde l'adresse Cloudflare tant que le joueur ne clique pas.
 
 ## Lots proposés (une PR chacun)

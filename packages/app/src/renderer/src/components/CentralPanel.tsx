@@ -43,12 +43,24 @@ function Devices({ community }: { community: Community }) {
   );
 }
 
-/** Après Discord : choix du groupe (serveur Discord), puis du nom de joueur la première fois. */
+/**
+ * Après Discord : le groupe vient du serveur Discord. Déjà membre d'un seul
+ * groupe : connexion directe, sans clic. Sinon, nom de joueur la première fois
+ * (et choix du groupe seulement si le serveur en héberge plusieurs pour ce compte).
+ */
 function DiscordChoice(props: { community: Community; discordName: string; groups: CentralDiscordGroup[] }) {
   const { community, groups } = props;
   const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
   const group = groups.find((g) => g.id === groupId);
   const [name, setName] = useState("");
+  const only = groups.length === 1 ? groups[0] : undefined;
+  const [failed, setFailed] = useState(false);
+  const automatic = failed ? null : (only?.existing ?? null);
+  useEffect(() => {
+    if (only && automatic) void community.finishDiscord(only.id, automatic).then((ok) => ok || setFailed(true));
+  }, [only?.id, automatic]); // eslint-disable-line react-hooks/exhaustive-deps
+  // En cas d'échec, le formulaire réapparaît (bouton pour réessayer, Annuler).
+  if (automatic) return <p className="hint">Connexion…</p>;
   if (groups.length === 0 || !group) {
     return (
       <>
@@ -91,13 +103,13 @@ function DiscordChoice(props: { community: Community; discordName: string; group
         </p>
       ) : (
         <label className="field">
-          Ton nom dans le groupe
+          Ton nom de joueur
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={group.nick ?? props.discordName} />
         </label>
       )}
       <div className="row">
         <button type="submit" disabled={community.busy}>
-          {community.busy ? "Connexion…" : `Rejoindre « ${group.name} »`}
+          {community.busy ? "Connexion…" : groups.length > 1 ? `Rejoindre « ${group.name} »` : "Valider"}
         </button>
         <button type="button" className="link" onClick={community.cancelDiscord}>
           Annuler
@@ -119,12 +131,12 @@ export function CentralPanel(props: { community: Community }) {
   return (
     <div className="play-block central-panel">
       <h3>
-        Groupe d'amis <span className="badge">facultatif</span>
+        Compte Discord <span className="badge">facultatif</span>
       </h3>
       {settings ? (
         <>
           <p className="hint">
-            Groupe <strong>« {settings.group.name} »</strong>, en tant que <strong>{settings.member.name}</strong>.
+            Connecté en tant que <strong>{settings.member.name}</strong> (« {settings.group.name} »).
             <br />
             Serveur : {settings.url}
             {community.status === "error" && (
@@ -165,7 +177,7 @@ export function CentralPanel(props: { community: Community }) {
           <Devices community={community} />
           <div className="row">
             <button className="link danger" onClick={community.disconnect}>
-              Quitter le groupe
+              Se déconnecter
             </button>
           </div>
         </>
@@ -181,8 +193,8 @@ export function CentralPanel(props: { community: Community }) {
       ) : (
         <>
           <p className="hint">
-            Un serveur central permet de partager vos decks entre amis. Demande l'adresse du serveur à celui qui l'héberge, puis
-            connecte-toi avec Discord : l'accès au groupe vient de ton appartenance à son serveur Discord.
+            Connecte-toi avec Discord pour jouer en ligne, partager tes decks et garder l'historique des parties : il suffit d'être
+            membre du serveur Discord des amis.
           </p>
           <form
             onSubmit={(e) => {
