@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : la bibliothèque, le cimetière et l'exil gardent toujours le format d'une carte et grandissent avec la place disponible (côte à côte quand la zone est basse). Les cartes du champ de bataille sont aussi grandes que la place le permet et rapetissent au fur et à mesure qu'il se remplit. La carte agrandie au survol s'affiche après un quart de seconde au lieu d'une demi-seconde (PR 561).
 - Table : la frise du tour se trouve aux 3/5 de la hauteur de l'écran en partant du bas ; les adversaires au-dessus, ton côté (board, main, boutons) en dessous (PR 560).
 - La table affiche entre ton board et ceux des adversaires une frise du tour : numéro du tour, toutes les étapes, l'étape en cours dans un cadre doré ; un clic sur une étape plus loin y va directement. La barre des étapes en bas de l'écran disparaît (PR 559).
 - Jeu en ligne : documentation du serveur maison et du signalement des bugs condensée ; retirés des restes inutilisés (envoi d'une partie à l'historique par l'appli, parties en attente de l'ancien serveur). Moteur inchangé (PR 558).
