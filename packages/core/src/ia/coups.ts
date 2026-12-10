@@ -21,13 +21,13 @@ import { activeTurnControl } from "../clock.js";
 import { canAttack, canBlock, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
 import { flattenModes, modesAtCast, modesMax } from "../effects-match.js";
-import { expandTargetSpecs, type TargetSpec } from "../effects-types.js";
+import { expandTargetSpecs, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
-import { auraTarget } from "../effects-support.js";
+import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { crewCost, crewPower, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
@@ -681,12 +681,43 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
     for (const tapCost of mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, effects.tapCost!, playerId))) offer(ctx, { ...action, tapCost });
     return;
   }
-  if (effects?.additionalCosts?.length) {
-    // Coûts supplémentaires plus rares (défausse de plusieurs cartes, exil…) : seulement la variante « payer le mana à la place » quand elle existe.
+  const faceData = g.cardData[card.cardId]?.faces?.[action.face ?? card.faceIndex] ?? g.cardData[card.cardId];
+  const additional = effects?.additionalCosts ?? printedAdditionalCost(faceData?.oracleText ?? "")?.additional;
+  if (additional?.length) {
+    // Coûts supplémentaires (défausse, exil, sacrifice de plusieurs permanents, renvoi en main…) : les cartes à choisir
+    // pour chaque coût (la variante « payer le mana à la place » quand elle existe, puis quelques choix de cartes).
     ctx.complete = false;
-    offer(ctx, { ...action, extraCosts: effects.additionalCosts.map(() => ({ mana: true })) });
+    if (additional.some((c) => c.orMana)) offer(ctx, { ...action, extraCosts: additional.map(() => ({ mana: true })) });
+    const choices = additional.map((cost) => additionalCostChoices(ctx, card, cost, mine));
+    // Produit borné (un choix par coût, dans l'ordre).
+    let combos: NonNullable<Cast["extraCosts"]>[] = [[]];
+    for (const options of choices) combos = combos.flatMap((c) => options.map((o) => [...c, o])).slice(0, ctx.limit);
+    for (const extraCosts of combos) offer(ctx, { ...action, extraCosts });
   }
   offer(ctx, action);
+}
+
+/** Les choix de cartes possibles pour un coût supplémentaire (borné par `ctx.limit`) : exiler, défausser, renvoyer, sacrifier, engager, révéler. */
+function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCost, mine: CardInstanceId[]): { cards?: CardInstanceId[]; mana?: boolean }[] {
+  const { g, playerId } = ctx;
+  const me = g.players[playerId]!;
+  const pick = (pool: CardInstanceId[], n: number) => subsets(pool, n, n, ctx.limit, ctx).map((cards) => ({ cards }));
+  switch (cost.kind) {
+    case "exileGraveyard":
+      return pick(me.zones.graveyard.filter((id) => id !== card.instanceId && (!cost.types || cost.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))), cost.count);
+    case "discard":
+      if (cost.random) return [{}];
+      return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), cost.count);
+    case "bounce":
+    case "sacrificeMany":
+      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.kind === "bounce" ? 1 : cost.count);
+    case "tapMany":
+      return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
+    case "reveal":
+      return pick(me.zones.hand.filter((id) => new RegExp(`\\b${cost.subtype}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")), 1);
+    case "payLife":
+      return [{}];
+  }
 }
 
 type Activate = Extract<GameAction, { type: "activateAbility" }>;
