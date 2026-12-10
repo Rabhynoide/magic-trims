@@ -62,6 +62,7 @@ const KEYS = {
   cardLang: "magic-trims.cardLang",
   central: "magic-trims.central",
   manualMana: "magic-trims.manualMana",
+  logOpen: "magic-trims.logOpen",
   deletedDecks: "magic-trims.deletedDecks",
 } as const;
 
@@ -162,6 +163,9 @@ export const storage = {
   /** Choisir soi-même les sources de mana en lançant un sort (activé par défaut). */
   getManualMana: () => read<boolean>(KEYS.manualMana, true),
   setManualMana: (on: boolean) => write(KEYS.manualMana, on),
+  /** Colonne du journal ouverte ou fermée à droite de la table. */
+  getLogOpen: () => read<boolean>(KEYS.logOpen, true),
+  setLogOpen: (on: boolean) => write(KEYS.logOpen, on),
   /**
    * Charge le jeton du groupe (déchiffrement asynchrone) : à attendre une fois au démarrage, avant d'afficher l'interface.
    * Un jeton illisible (autre session Windows, clé perdue) donne « pas de groupe » : l'utilisateur se reconnecte.

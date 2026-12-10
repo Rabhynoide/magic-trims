@@ -237,3 +237,25 @@ test("cartes du champ de bataille : leur taille suit le remplissage", async () =
   const beaucoup = await largeur(12);
   expect(beaucoup).toBeLessThan(peu);
 });
+
+test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / fermer", async () => {
+  appli = await lancer(boardRempli(2));
+  const page = appli.page;
+  const journal = page.getByTestId("journal");
+  await expect(journal).toBeVisible();
+  await expect(page.locator(".preview")).toHaveCount(0);
+  await expect(page.locator(".sidebar .chat, .sidebar-chat")).toHaveCount(0);
+  await expect(journal.locator(".log-player").first()).toBeVisible();
+  const nom = journal.locator(".log-card", { hasText: "Ours" }).first();
+  await expect(nom).toBeVisible();
+  await nom.hover();
+  await expect(page.locator(".card-zoom")).toBeVisible();
+  await page.screenshot({ path: "e2e-captures/journal.png" });
+  // Fermer : la table prend toute la largeur ; rouvrir.
+  const table = (await page.getByTestId("table").boundingBox())!.width;
+  await page.getByTestId("bouton-journal").click();
+  await expect(journal).toHaveCount(0);
+  await expect.poll(async () => (await page.getByTestId("table").boundingBox())!.width).toBeGreaterThan(table + 200);
+  await page.getByTestId("bouton-journal").click();
+  await expect(page.getByTestId("journal")).toBeVisible();
+});
