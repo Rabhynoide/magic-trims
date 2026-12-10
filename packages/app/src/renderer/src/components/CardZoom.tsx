@@ -3,8 +3,13 @@ import { cardData, cardImage, cardName, cardText } from "../cards";
 import { useUi } from "../ui-store";
 import { AbilityPanel } from "./AbilityPanel";
 
-export const ZOOM_WIDTH = 300;
-export const ZOOM_HEIGHT = Math.round((ZOOM_WIDTH * 680) / 488);
+/** Hauteur de la carte agrandie au survol, en part de la hauteur de la fenêtre (≈ 375 px de large en 1080p, demande du user). */
+const ZOOM_SHARE = 0.55;
+/** Taille de la carte agrandie, relative à la fenêtre (format Scryfall 488 × 680). */
+export function zoomSize(): { width: number; height: number } {
+  const height = Math.round(window.innerHeight * ZOOM_SHARE);
+  return { width: Math.round((height * 488) / 680), height };
+}
 const GAP = 12;
 export const ZOOM_PANEL = 250;
 
@@ -18,12 +23,13 @@ export function CardZoom(props: { view: GameView }) {
   if (!img && !data) return null;
 
   const { left, top, panelLeft } = zoomLayout(rect);
+  const { width, height } = zoomSize();
   const text = data ? cardText(data, card.faceIndex) : null;
 
   return (
     <>
       <AbilityPanel view={props.view} card={card} className="zoom-abilities" style={{ left: panelLeft, top, width: ZOOM_PANEL }} />
-      <div className="card-zoom" style={{ left, top, width: ZOOM_WIDTH, height: img ? ZOOM_HEIGHT : "auto" }}>
+      <div className="card-zoom" style={{ left, top, width, height: img ? height : "auto" }}>
         {img ? (
           <img src={img} alt={cardName(props.view, card)} />
         ) : (
@@ -45,8 +51,7 @@ export function CardZoom(props: { view: GameView }) {
  * carte survolée s'il y a la place, sinon à gauche ; toujours dans la fenêtre.
  */
 export function zoomLayout(rect: { left: number; top: number; right: number; bottom: number }) {
-  const WIDTH = ZOOM_WIDTH;
-  const HEIGHT = ZOOM_HEIGHT;
+  const { width: WIDTH, height: HEIGHT } = zoomSize();
   const PANEL = ZOOM_PANEL;
   const vw = window.innerWidth;
   const vh = window.innerHeight;

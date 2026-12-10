@@ -51,7 +51,7 @@ import {
   TranslationPool,
 } from "@magic-trims/core";
 
-/** Nombre d'entrées du journal envoyées à chaque mise à jour. */
+/** Nombre d'entrées du journal envoyées à chaque mise à jour (tout le journal au premier envoi d'une connexion). */
 const LOG_WINDOW = 150;
 const MAX_NAME_LENGTH = 24;
 const MAX_CHAT_LENGTH = 500;
@@ -1089,6 +1089,8 @@ export class GameHost {
     if (!this.game || !player.connId) return;
     const view = viewFor(this.game, player.id);
     let sent = this.sentCards.get(player.id);
+    // Premier envoi depuis la connexion : tout le journal, pour remonter jusqu'au début de la partie ; ensuite, la fin seulement.
+    const firstSend = !sent;
     if (!sent) this.sentCards.set(player.id, (sent = new Set()));
     const fresh: Record<string, CardData> = {};
     for (const [id, data] of Object.entries(view.cardData)) {
@@ -1098,7 +1100,7 @@ export class GameHost {
       }
     }
     view.cardData = fresh;
-    view.log = view.log.slice(-LOG_WINDOW);
+    if (!firstSend) view.log = view.log.slice(-LOG_WINDOW);
     this.sendTo(player, { type: "state", view });
   }
 

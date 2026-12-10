@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { aventureExilee, badges, boardRempli, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -185,6 +185,7 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await expect(frise.getByRole("button")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
+  await expect(frise).not.toContainText("priorité");
   // Barre du bas : plus de « Tour N · mode » ni de boutons de dé.
   await expect(appli.page.locator(".toolbar")).not.toContainText("Dé 6");
   await expect(appli.page.locator(".toolbar")).not.toContainText("Chacun pour soi");
@@ -269,4 +270,31 @@ test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / 
   await expect.poll(async () => (await page.getByTestId("table").boundingBox())!.width).toBeGreaterThan(table + 200);
   await page.getByTestId("bouton-journal").click();
   await expect(page.getByTestId("journal")).toBeVisible();
+  // Largeur à la souris : on tire le bord gauche du journal vers la gauche.
+  const avant = (await page.locator(".sidebar").boundingBox())!;
+  const poignee = (await page.getByTestId("poignee-journal").boundingBox())!;
+  await page.mouse.move(poignee.x + poignee.width / 2, poignee.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(poignee.x - 150, poignee.y + 200, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await page.locator(".sidebar").boundingBox())!.width).toBeGreaterThan(avant.width + 100);
+  // Cartes en main : 18 % de la hauteur de la fenêtre.
+  const hauteur = page.viewportSize()?.height ?? (await page.evaluate("innerHeight") as number);
+  const main = (await page.locator('.hand-cards > [data-testid="carte"]').first().boundingBox())!;
+  expect(Math.abs(main.height - Math.min(Math.max(hauteur * 0.18, 110), 240))).toBeLessThan(2);
+});
+
+test("terrains engagés : aucun chevauchement dans la rangée", async () => {
+  appli = await lancer(terrainsEngages());
+  const cartes = appli.page.locator('.player-area.mine .battlefield-row.lands [data-testid="carte"]');
+  await expect(cartes).toHaveCount(6);
+  await expect(appli.page.locator(".player-area.mine .battlefield-row.lands .card.tapped")).toHaveCount(4);
+  // Boîtes visibles (après rotation), triées de gauche à droite : chacune finit avant la suivante.
+  await expect
+    .poll(async () => {
+      const boites = (await cartes.evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]))).sort((a, b) => a[0]! - b[0]!);
+      return boites.every((b, i) => i === 0 || boites[i - 1]![1]! <= b[0]! + 0.5);
+    })
+    .toBe(true);
+  await appli.page.screenshot({ path: "e2e-captures/terrains-engages.png" });
 });

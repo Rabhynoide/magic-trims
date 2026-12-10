@@ -11,15 +11,13 @@ export const CARD_RATIO = 88 / 63;
 export interface BattlefieldRowCount {
   /** Nombre de cartes de la rangée. */
   count: number;
-  /** Dont engagées (tournées : plus larges à cause de leur marge). */
+  /** Dont engagées (tournées d'un quart de tour : elles occupent leur hauteur en largeur). */
   tapped: number;
 }
 
 export interface BattlefieldLayoutOptions {
   /** Écart entre deux cartes et entre deux rangées (px). */
   gap?: number;
-  /** Marge horizontale de chaque côté d'une carte engagée (px). */
-  tappedMargin?: number;
   /** Hauteur prise par le séparateur entre deux rangées, en plus de l'écart (px). */
   rowSeparator?: number;
   /** Largeur minimale et maximale d'une carte (px). */
@@ -34,14 +32,14 @@ export function battlefieldCardWidth(
   rows: BattlefieldRowCount[],
   options: BattlefieldLayoutOptions = {},
 ): number {
-  const { gap = 6, tappedMargin = 14, rowSeparator = 7, min = 40, max = 160 } = options;
+  const { gap = 6, rowSeparator = 7, min = 40, max = 160 } = options;
   const filled = rows.filter((r) => r.count > 0);
   if (filled.length === 0 || width <= 0 || height <= 0) return max;
   const fits = (w: number): boolean => {
     const h = w * CARD_RATIO;
     const rowsHeight = filled.length * h + (filled.length - 1) * (gap + rowSeparator);
     if (rowsHeight > height) return false;
-    return filled.every((r) => r.count * w + r.tapped * 2 * tappedMargin + (r.count - 1) * gap <= width);
+    return filled.every((r) => (r.count - r.tapped) * w + r.tapped * h + (r.count - 1) * gap <= width);
   };
   for (let w = max; w > min; w--) if (fits(w)) return w;
   return min;

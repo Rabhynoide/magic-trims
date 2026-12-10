@@ -50,8 +50,7 @@ const FRISE_LABELS: Record<TurnStep, string> = {
 
 /**
  * Frise du tour, entre les adversaires et soi : numéro du tour et à qui il est,
- * toutes les étapes du tour (l'étape en cours dans un cadre doré), et qui a la
- * priorité. Le joueur actif clique sur une étape plus loin pour y aller
+ * toutes les étapes du tour (l'étape en cours dans un cadre doré). Le joueur actif clique sur une étape plus loin pour y aller
  * directement (les étapes traversées ont lieu quand même). Information
  * publique : rien ici ne dépend de la main d'un joueur.
  */
@@ -59,7 +58,6 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
   const { view, isActive } = props;
   const active = view.players[view.turn.activePlayerId];
   const mine = view.turn.activePlayerId === view.viewerId;
-  const holder = view.priority && !view.outcome.winners ? view.players[view.priority.playerId] : undefined;
   const event = useTableEvent(view);
   const order = TURN_PHASES.flatMap((p) => p.steps);
   const currentIndex = order.indexOf(view.turn.step);
@@ -127,9 +125,6 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
             );
           }),
         )}
-      </span>
-      <span className="turn-band-priority">
-        {holder ? (holder.id === view.viewerId ? "Tu as la priorité" : `Priorité : ${holder.name}`) : ""}
       </span>
       {event && (
         <span className="turn-band-event" key={event.key} role="status">

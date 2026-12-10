@@ -5,7 +5,7 @@ import { cardText, dataImage } from "../cards";
 import { localizer } from "../localization";
 import { ZOOM_DELAY_MS } from "../ui-store";
 import { CardAbilities } from "./AbilityPanel";
-import { ZOOM_HEIGHT, ZOOM_PANEL, ZOOM_WIDTH, zoomLayout } from "./CardZoom";
+import { ZOOM_PANEL, zoomLayout, zoomSize } from "./CardZoom";
 
 type Rect = { left: number; top: number; right: number; bottom: number };
 
@@ -67,11 +67,12 @@ function ThumbZoom(props: { card: CardData; rect: Rect }) {
   const { card } = props;
   const img = dataImage(card, "normal");
   const { left, top, panelLeft } = zoomLayout(props.rect);
+  const { width, height } = zoomSize();
   const text = cardText(card);
   return (
     <>
       <CardAbilities data={card} className="zoom-abilities" style={{ left: panelLeft, top, width: ZOOM_PANEL }} />
-      <div className="card-zoom" style={{ left, top, width: ZOOM_WIDTH, height: img ? ZOOM_HEIGHT : "auto" }}>
+      <div className="card-zoom" style={{ left, top, width, height: img ? height : "auto" }}>
         {img ? (
           <img src={img} alt={text.name} />
         ) : (

@@ -21,6 +21,8 @@ export function Table() {
   const me = view.viewerId;
   const [zoneViewer, setZoneViewer] = useState<ZoneTarget | null>(null);
   const [logOpen, setLogOpen] = useState(() => storage.getLogOpen());
+  // Largeur du journal : relative à la fenêtre par défaut, ou celle choisie en tirant son bord gauche.
+  const [logWidth, setLogWidth] = useState(() => storage.getLogWidth());
 
   // Les adversaires, dans l'ordre du tour à partir du joueur suivant.
   const myIndex = view.turnOrder.indexOf(me);
@@ -36,7 +38,10 @@ export function Table() {
 
   return (
     <StackTargetsProvider view={view}>
-    <div className={`table ${targeting ? "targeting" : ""} ${logOpen ? "" : "log-closed"}`}>
+    <div
+      className={`table ${targeting ? "targeting" : ""} ${logOpen ? "" : "log-closed"}`}
+      style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
+    >
       <div className="table-main" data-testid="table">
         <VoteBanner view={view} />
         <TargetingBanner />
@@ -100,6 +105,32 @@ export function Table() {
       </button>
       {logOpen && (
         <aside className="sidebar">
+          <div
+            className="sidebar-resize"
+            data-testid="poignee-journal"
+            title="Tirer pour élargir ou réduire le journal (double-clic : largeur par défaut)"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              const handle = e.currentTarget;
+              handle.setPointerCapture(e.pointerId);
+              let width = logWidth;
+              const move = (ev: PointerEvent) => {
+                width = Math.round(Math.min(Math.max(window.innerWidth - ev.clientX, 200), window.innerWidth * 0.6));
+                setLogWidth(width);
+              };
+              const up = () => {
+                handle.removeEventListener("pointermove", move);
+                handle.removeEventListener("pointerup", up);
+                storage.setLogWidth(width);
+              };
+              handle.addEventListener("pointermove", move);
+              handle.addEventListener("pointerup", up);
+            }}
+            onDoubleClick={() => {
+              setLogWidth(null);
+              storage.setLogWidth(null);
+            }}
+          />
           <SharedZones view={view} />
           <Log view={view} />
         </aside>
