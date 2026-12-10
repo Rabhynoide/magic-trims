@@ -105,10 +105,11 @@ export function Home() {
               maxLength={24}
               placeholder="Pseudo"
               readOnly={discordName !== null}
-              {...(discordName !== null ? { title: "Nom de ton compte Discord (connecté au groupe)" } : {})}
+              {...(discordName !== null ? { title: "Nom de ton compte Discord" } : {})}
             />
           </label>
           {discordName !== null && <p className="hint">Nom de ton compte Discord, repris automatiquement.</p>}
+          <CentralPanel community={community} />
           <div className="row">
             <CardLanguageSelect label="Langue des cartes" />
             {inApp && <DeckTranslationsButton decks={decks.map((d) => d.deck)} />}
@@ -145,7 +146,6 @@ export function Home() {
             )}
           </div>
 
-          <CentralPanel community={community} />
         </section>
 
         <section className="panel">

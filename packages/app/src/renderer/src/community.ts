@@ -5,7 +5,7 @@ import { session } from "./session";
 import { storage, type CentralSettings, type SavedDeck } from "./storage";
 
 /**
- * Groupe d'amis sur le serveur central facultatif : connexion et decks
+ * Connexion Discord au serveur central facultatif : connexion et decks
  * partagés. Si le serveur est injoignable, seul l'onglet « Communauté »
  * l'indique ; le reste de l'appli fonctionne comme sans lui.
  */
@@ -136,7 +136,7 @@ export function useCommunity(): Community {
       storage.setCentral(next);
       setSettings(next);
       setDiscord(null);
-      session.toast(`Tu as rejoint le groupe « ${r.value.group.name} ».`, "info");
+      session.toast(`Connecté en tant que ${r.value.member.name}.`, "info");
       return true;
     } finally {
       setBusy(false);

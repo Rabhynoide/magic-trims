@@ -20,7 +20,7 @@ Le serveur central sert à **partager des decks entre amis d'un même groupe** e
 - **Flux** : « Se connecter avec Discord » ouvre le navigateur sur la page d'autorisation Discord. Discord renvoie vers `/api/auth/callback` du serveur central, qui échange le code (le secret de l'application ne quitte jamais Cloudflare), lit l'identité et les serveurs du compte, puis l'appli récupère le résultat en interrogeant `/api/auth/poll` avec un secret qu'elle seule connaît. Aucun port local n'est ouvert.
 - **Groupe = serveur Discord** : un groupe est relié à un serveur Discord (et, en option, à un rôle). Ses membres le rejoignent sans code ; le surnom du serveur est proposé comme nom de joueur la première fois. Quitter le serveur Discord (ou perdre le rôle) empêche de se reconnecter ; les jetons déjà en place restent valables jusqu'à ce que l'appareil soit déconnecté.
 - **Joueur** : un compte Discord = un joueur par groupe (ses decks et parties lui restent rattachés). Le nom est choisi à la première connexion et doit être unique dans le groupe.
-- **Appareils** : chaque connexion crée sa propre session ; se connecter depuis un autre PC ne déconnecte pas le premier. « Mes appareils » (Accueil, Groupe d'amis) permet d'en déconnecter un.
+- **Appareils** : chaque connexion crée sa propre session ; se connecter depuis un autre PC ne déconnecte pas le premier. L'appli n'affiche plus la liste des appareils (choix du user, 2026-12-10) ; l'API `/api/devices` reste disponible.
 - **Sans Discord configuré** : le serveur répond 503 à tout (variables `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` absentes). Il n'y a plus d'ancien mode.
 
 ### Sécurité
@@ -49,7 +49,7 @@ Copie groupes, membres, decks partagés, decks privés synchronisés et historiq
 
 ## Dans l'appli
 
-Accueil → **Groupe d'amis (facultatif)** : adresse du serveur, puis **Se connecter avec Discord**. Le navigateur s'ouvre, tu autorises, et l'appli continue toute seule : choix du groupe s'il y en a plusieurs, puis ton nom de joueur la première fois (le surnom Discord est proposé). L'adresse peut s'écrire sans `https://`. Sans serveur central ou s'il est injoignable, l'appli fonctionne hors ligne comme avant.
+Accueil, onglet Jouer, **sous « Ton nom »** (plus de section « Groupe d'amis ») : adresse du serveur, puis **Se connecter avec Discord**. Le navigateur s'ouvre, tu autorises, et l'appli continue toute seule : un joueur déjà connu est connecté sans aucun clic ; la première fois, seul le nom de joueur est demandé (le surnom Discord est proposé). Le choix du groupe n'apparaît que si le serveur en héberge plusieurs pour ce compte Discord. L'adresse peut s'écrire sans `https://`. Sans serveur central ou s'il est injoignable, l'appli fonctionne hors ligne comme avant.
 
 - **Mes decks importés** → **Partager** envoie le deck au groupe ; **Ne plus partager** le retire. Modifier un deck partagé met aussi à jour la version du groupe.
 - **Nom de joueur** : connecté au groupe, le champ « Ton nom » est figé sur le nom de ton compte (celui proposé par Discord à la première connexion) ; si le serveur ne répond pas, il redevient libre pour pouvoir jouer quand même.
