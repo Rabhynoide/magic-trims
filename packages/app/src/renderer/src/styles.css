@@ -753,7 +753,7 @@ textarea:focus {
   position: relative;
   height: 100%;
   display: grid;
-  grid-template-columns: 1fr 300px;
+  grid-template-columns: 1fr var(--log-w, 300px);
 }
 .table.log-closed {
   grid-template-columns: 1fr;
@@ -773,7 +773,7 @@ textarea:focus {
   color: var(--text-dim);
 }
 .sidebar-toggle.open {
-  right: 300px;
+  right: var(--log-w, 300px);
 }
 .sidebar-toggle:hover {
   color: var(--text);
@@ -1088,12 +1088,18 @@ textarea:focus {
   border-radius: var(--radius);
   padding: 4px 8px;
 }
+/* Cartes en main : hauteur relative à la fenêtre (18 % de sa hauteur, entre 110 et 240 px). */
 .hand-cards {
+  --hand-card-h: clamp(110px, 18vh, 240px);
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  min-height: 170px;
+  min-height: calc(var(--hand-card-h) + 5px);
   padding-bottom: 4px;
+}
+.hand-cards > .card-medium {
+  --card-h: var(--hand-card-h);
+  --card-w: calc(var(--card-h) * 63 / 88);
 }
 .hand-cards .card:hover {
   transform: translateY(-6px);
@@ -1139,7 +1145,22 @@ textarea:focus {
   color: var(--text-dim);
 }
 
+/* Bord gauche du journal : on le tire pour changer sa largeur. */
+.sidebar-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 25;
+}
+.sidebar-resize:hover {
+  background: rgb(200 150 62 / 0.35);
+}
 .sidebar {
+  position: relative;
+  min-width: 0;
   border-left: 1px solid var(--border);
   background: var(--bg-elevated);
   display: flex;
@@ -1160,6 +1181,9 @@ textarea:focus {
 }
 /* La pile au centre de la table : le dernier objet lancé est au premier plan. */
 .center-stack {
+  /* Cartes de la pile : hauteur relative à la fenêtre (20 % de sa hauteur, entre 120 et 280 px). */
+  --stack-card-h: clamp(120px, 20vh, 280px);
+  --stack-card-w: calc(var(--stack-card-h) * 63 / 88);
   position: absolute;
   inset: 0;
   display: flex;
@@ -1193,6 +1217,10 @@ textarea:focus {
 .center-stack-cards {
   position: relative;
   transition: width 0.2s ease, height 0.2s ease;
+}
+.center-stack-item .card {
+  --card-h: var(--stack-card-h);
+  --card-w: var(--stack-card-w);
 }
 .center-stack-item {
   position: absolute;

@@ -63,6 +63,7 @@ const KEYS = {
   central: "magic-trims.central",
   manualMana: "magic-trims.manualMana",
   logOpen: "magic-trims.logOpen",
+  logWidth: "magic-trims.logWidth",
   deletedDecks: "magic-trims.deletedDecks",
 } as const;
 
@@ -166,6 +167,9 @@ export const storage = {
   /** Colonne du journal ouverte ou fermée à droite de la table. */
   getLogOpen: () => read<boolean>(KEYS.logOpen, true),
   setLogOpen: (on: boolean) => write(KEYS.logOpen, on),
+  /** Largeur de la colonne du journal choisie à la souris (px), ou null : largeur relative par défaut. */
+  getLogWidth: () => read<number | null>(KEYS.logWidth, null),
+  setLogWidth: (px: number | null) => write(KEYS.logWidth, px),
   /**
    * Charge le jeton du groupe (déchiffrement asynchrone) : à attendre une fois au démarrage, avant d'afficher l'interface.
    * Un jeton illisible (autre session Windows, clé perdue) donne « pas de groupe » : l'utilisateur se reconnecte.

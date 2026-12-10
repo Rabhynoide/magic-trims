@@ -52,7 +52,10 @@ export function CenterStack(props: { view: GameView }) {
         </div>
         <div
           className="center-stack-cards"
-          style={{ width: 118 + offset * (view.stack.length - 1), height: 165 + offset * (view.stack.length - 1) }}
+          style={{
+            width: `calc(var(--stack-card-w) + ${offset * (view.stack.length - 1)}px)`,
+            height: `calc(var(--stack-card-h) + ${offset * (view.stack.length - 1)}px)`,
+          }}
         >
           {view.stack.map((c, i) => (
             <div
