@@ -1,14 +1,12 @@
 import { GAME_MODES, cleanTranslations, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import type { CentralStore, DiscordIdentity } from "./store.js";
-import { isMigrationTable } from "./migration.js";
 
 /**
  * API du serveur central, écrite avec les objets web standard (Request,
- * Response) : la même logique tourne dans le Durable Object de Cloudflare et
- * dans le petit serveur Node d'essai local.
+ * Response) : branchée sur Node par `server.ts` (serveur maison, essai local, tests).
  */
 
-/** Comparaison de secrets sans fuite par le temps de réponse (pas de `node:crypto` : tourne aussi sur Cloudflare). */
+/** Comparaison de secrets sans fuite par le temps de réponse. */
 export function constantTimeEqual(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
   const n = Math.max(a.length, b.length);
@@ -23,7 +21,7 @@ export interface HandlerOptions {
   discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
   /**
    * Webhook Discord (Paramètres du salon → Intégrations → Webhooks) : à
-   * l'ouverture d'une salle d'attente, un message part dans ce salon. Facultatif.
+   * l'ouverture d'une table en ligne, un message part dans ce salon. Facultatif.
    */
   webhookUrl?: string | undefined;
   /** Webhook du salon des résultats : un message à chaque partie enregistrée dans l'historique. Facultatif. */
@@ -156,22 +154,6 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       return json(200, { token: joined.token, member: joined.member, group: joined.group, deviceId: joined.deviceId });
     }
 
-    // Migration vers un autre serveur (lot 7) : lecture par pages, écriture sans écraser le plus récent.
-    if (path === "/api/admin/export" && method === "GET") {
-      requireAdmin(request);
-      const table = url.searchParams.get("table") ?? "";
-      if (!isMigrationTable(table)) throw new HttpError(400, "Table inconnue.");
-      const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
-      return json(200, store.exportTable(table, offset));
-    }
-    if (path === "/api/admin/import" && method === "POST") {
-      requireAdmin(request);
-      const body = await readJson(request, 8 * 1024 * 1024);
-      const table = typeof body.table === "string" ? body.table : "";
-      if (!isMigrationTable(table) || !Array.isArray(body.rows)) throw new HttpError(400, "Table ou lignes manquantes.");
-      return json(200, store.importTable(table, body.rows));
-    }
-
     if (path === "/api/admin/groups") {
       requireAdmin(request);
       if (method === "GET") return json(200, { groups: store.listGroups() });
@@ -260,29 +242,6 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         if (result === "forbidden") throw new HttpError(403, "Seul le joueur qui a partagé ce deck peut le retirer.");
         return new Response(null, { status: 204 });
       }
-    }
-
-    // Salles d'attente ouvertes du groupe (liste « Parties ouvertes » + message Discord à l'ouverture).
-    if (path === "/api/rooms" && method === "GET") return json(200, { rooms: store.listRooms(auth.group.id) });
-    if (path === "/api/rooms" && method === "PUT") {
-      const body = await readJson(request);
-      const mode = stringField(body, "mode", 40);
-      if (!(mode in GAME_MODES)) throw new HttpError(400, "Mode de jeu inconnu.");
-      const maxPlayers = intField(body, "maxPlayers", 2, 5);
-      const room = {
-        code: stringField(body, "code", 100),
-        kind: stringField(body, "kind", 40),
-        mode,
-        players: intField(body, "players", 1, maxPlayers),
-        maxPlayers,
-      };
-      const announced = store.openRoom(auth.group.id, auth.member, room);
-      if (announced) await announceRoom(options, auth.member.name, auth.group.name, room);
-      return json(200, { announced });
-    }
-    if (path === "/api/rooms" && method === "DELETE") {
-      store.closeRoom(auth.member.id);
-      return new Response(null, { status: 204 });
     }
 
     if (path === "/api/games" && method === "GET") return json(200, { games: store.listGames(auth.group.id) });
@@ -450,12 +409,6 @@ function stringField(body: Record<string, unknown>, key: string, max: number, al
   return value;
 }
 
-function intField(body: Record<string, unknown>, key: string, min: number, max: number): number {
-  const v = body[key];
-  if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max) throw new HttpError(400, `Champ « ${key} » invalide.`);
-  return v;
-}
-
 /**
  * Envoie un message à un webhook Discord (facultatif). Un échec est seulement
  * journalisé : il ne doit jamais empêcher l'action du joueur. Aucune mention
@@ -479,19 +432,6 @@ async function postWebhook(
   } catch (err) {
     console.error("Webhook Discord injoignable :", err);
   }
-}
-
-/** Prévient le salon Discord de l'ouverture d'une salle. */
-async function announceRoom(
-  options: HandlerOptions,
-  hostName: string,
-  groupName: string,
-  room: { mode: string; players: number; maxPlayers: number },
-): Promise<void> {
-  const label = GAME_MODES[room.mode as keyof typeof GAME_MODES].label;
-  await postWebhook(options, options.webhookUrl, {
-    content: `🎴 **${hostName}** ouvre une partie (${label}, ${room.players}/${room.maxPlayers} joueurs). Ouvre Magic Trims, onglet Jouer → « Parties ouvertes » (groupe ${groupName}).`,
-  });
 }
 
 /** Prévient le salon Discord de l'ouverture d'une table sur le serveur en ligne (serveur maison). */

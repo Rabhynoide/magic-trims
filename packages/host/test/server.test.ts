@@ -2,7 +2,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { decodeJoinCode, GameClient, websocketUrl, type GameView, type LobbyState } from "@magic-trims/core";
+import { GameClient, websocketUrl, type GameView, type LobbyState } from "@magic-trims/core";
 import { loadSnapshot } from "../src/persistence.js";
 import { startHostServer, type HostServer } from "../src/server.js";
 import { fakeDeck } from "./helpers.js";
@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 async function start(options: Parameters<typeof startHostServer>[0] = {}) {
-  const server = await startHostServer({ port: 0, upnp: false, seed: 5, ...options });
+  const server = await startHostServer({ port: 0, seed: 5, ...options });
   servers.push(server);
   return server;
 }
@@ -139,13 +139,5 @@ describe("serveur de partie", () => {
     const state = next<GameView>(again, "state", () => true);
     await again.connect();
     expect((await state).players[again.playerId!]!.life).toBe(40);
-  });
-
-  it("donne des codes de connexion qui redonnent l'adresse", async () => {
-    const server = await start();
-    for (const a of server.addresses) {
-      expect(decodeJoinCode(a.code)).toEqual({ host: a.ip, port: server.port });
-    }
-    expect(server.upnp).toEqual({ ok: false, reason: "désactivé" });
   });
 });

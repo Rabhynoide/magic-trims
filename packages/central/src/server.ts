@@ -20,9 +20,9 @@ export interface CentralServerOptions {
   /** Fichier SQLite (`:memory:` pour les tests). */
   dbPath: string;
   adminKey?: string;
-  /** Application Discord (obligatoire, comme sur Cloudflare). */
+  /** Application Discord (obligatoire). */
   discord: HandlerOptions["discord"];
-  /** Webhook Discord prévenu à l'ouverture d'une salle (facultatif). */
+  /** Webhook Discord prévenu à l'ouverture d'une table (facultatif). */
   webhookUrl?: string;
   /** Webhooks facultatifs des salons « résultats » et « decks partagés ». */
   resultsWebhookUrl?: string;

@@ -12,7 +12,7 @@ import type { Sql } from "./store.js";
  * - `card_catalog` : les cartes à traduire (préconstruits, decks importés et partagés), avec ce qu'il faut
  *   pour les chercher chez Scryfall. Rempli par la tâche de fond du serveur.
  *
- * N'utilise que des API web standard : sert aussi bien sous Node que sur Cloudflare.
+ * N'utilise que des API web standard.
  */
 
 const SCHEMA = `

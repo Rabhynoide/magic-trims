@@ -3,18 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Hébergement d'une partie depuis l'appli d'un joueur : salon, serveur WebSocket, sauvegarde, ouverture du port de la box.",
+  "description": "Arbitre des parties (salon, WebSocket, sauvegarde) : tables du serveur maison et partie solo de l'appli.",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -b .",
-    "host": "tsx src/cli.ts"
+    "typecheck": "tsc -b ."
   },
   "dependencies": {
     "@magic-trims/core": "0.1.0",
-    "@runonflux/nat-upnp": "^3.1.1",
     "ws": "^8.18.3"
   },
   "devDependencies": {

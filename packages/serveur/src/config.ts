@@ -2,9 +2,8 @@ import { CARD_LANGUAGES, CENTRAL_DEFAULT_PORT } from "@magic-trims/core";
 
 /**
  * Réglages du serveur, lus dans les variables d'environnement (fichier
- * `docker-compose.yml` ou pile Portainer). Les noms Discord et la clé
- * d'administration sont ceux des secrets Cloudflare, pour faciliter la bascule.
- * Liste et exemples : docs/serveur-maison.md.
+ * `docker-compose.yml` ou pile Portainer). Liste et exemples :
+ * docs/serveur-maison.md.
  */
 export interface ServeurConfig {
   /** Port d'écoute HTTP et WebSocket (47475 par défaut ; 0 = n'importe quel port libre, tests). */

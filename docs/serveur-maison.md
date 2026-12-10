@@ -1,8 +1,8 @@
 # Serveur maison (Docker, derrière BunkerWeb)
 
-Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexion Discord, decks, historique, annonces Discord ; le même code que sur Cloudflare) et les **tables de jeu** (le même arbitre que l'hôte de l'appli), sur un seul port. Plan et décisions : `docs/etudes/parties-en-ligne.md` ; code : `packages/serveur`.
+Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexion Discord, decks, historique, annonces Discord ; `packages/central`) et les **tables de jeu** (le même arbitre que l'hôte de l'appli), sur un seul port. Plan et décisions : `docs/etudes/parties-en-ligne.md` ; code : `packages/serveur`.
 
-**État au lot 7 (2026-12-10)** : serveur, tables, bots pilotés par l'appli, traductions, écran des tables, mises à jour après les parties et migration depuis Cloudflare sont prêts. L'appli propose ce serveur par défaut. Les données de Cloudflare se copient avec `npm run central -- migrer` (`docs/serveur-central.md`, « Migrer vers le serveur maison »).
+**État (2026-12-10)** : serveur, tables, bots pilotés par l'appli, traductions, écran des tables et mises à jour après les parties sont en service ; la migration depuis Cloudflare est faite et son outil (`npm run central -- migrer`) a été retiré du dépôt (historique git). L'appli propose ce serveur par défaut.
 
 ## Ce que fait le serveur
 
@@ -22,8 +22,8 @@ Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (depu
 
 ## Installation (pile Portainer)
 
-1. **Application Discord** : réutiliser celle de Cloudflare (`docs/serveur-central.md`, étape 3). Dans **OAuth2 → Redirects**, **ajouter** (sans retirer celle de Cloudflare) `https://<ton-domaine>/api/auth/callback`, puis **Save Changes**.
-2. **Clé d'administration** : `openssl rand -hex 32` (24 caractères au moins). Garder la même que sur Cloudflare est possible.
+1. **Application Discord** : celle du groupe existe déjà. Pour en créer une : <https://discord.com/developers/applications> → **New Application** (nom : Magic Trims), puis dans **OAuth2** noter le **Client ID** et cliquer **Reset Secret** pour le **Client Secret** (visible une seule fois). Dans **OAuth2 → Redirects**, déclarer `https://<ton-domaine>/api/auth/callback`, puis **Save Changes**.
+2. **Clé d'administration** : `openssl rand -hex 32` (24 caractères au moins).
 3. **Image** : `ghcr.io/rabhynoide/magic-trims-serveur:latest`, publiée par la CI à chaque fusion sur `main` (même numéro `0.1.<n>` que l'appli, aussi en étiquette). Le dépôt étant privé, l'image l'est aussi : dans Portainer, **Registries → Add registry → Custom**, adresse `ghcr.io`, nom d'utilisateur GitHub et un jeton GitHub (classic) avec le seul droit `read:packages`. Autre solution : rendre le paquet public dans GitHub (Packages → magic-trims-serveur → Package settings).
 4. **Pile** (Portainer → Stacks → Add stack) :
 
@@ -80,7 +80,7 @@ volumes:
 Si BunkerWeb est sur le même hôte Docker, mieux vaut retirer `ports:` et mettre les deux conteneurs sur un même réseau Docker (BunkerWeb joint alors `http://magic-trims:47475`). Avec un dossier de l'hôte à la place du volume nommé, il doit appartenir à l'utilisateur 1000 (`chown 1000:1000 dossier`) : le serveur ne tourne pas en root.
 
 5. **Vérifier** : `https://<ton-domaine>/sante` doit répondre `{"ok":true,…}` ; les journaux (Portainer → Containers → magic-trims → Logs) commencent par « Serveur Magic Trims démarré ». Un réglage manquant arrête le conteneur avec la liste de ce qui manque.
-6. **Créer le groupe** (comme sur Cloudflare, depuis le dépôt) : `npm run central -- nouveau-groupe "Les amis" --serveur-discord <ID> --distant https://<ton-domaine> --cle <ADMIN_KEY>`. Les groupes existants de Cloudflare se migrent avec `npm run central -- migrer` (`docs/serveur-central.md`).
+6. **Créer le groupe** (depuis le dépôt) : `npm run central -- nouveau-groupe "Les amis" --serveur-discord <ID> --distant https://<ton-domaine> --cle <ADMIN_KEY>`.
 
 ### Variables d'environnement
 
@@ -164,7 +164,7 @@ Elle montre la version en ligne, la dernière publiée, l'état de la mise à jo
 
 **Versions du moteur** : une appli dont la version des règles (`ENGINE_VERSION`) diffère de celle du serveur ne peut ni créer ni rejoindre de table. Le message dit qui doit se mettre à jour : l'appli (« mets l'appli à jour pour jouer en ligne ») ou le serveur (« il se met à jour après les parties en cours »). Comme la CI publie l'appli et l'image à la même fusion, l'écart dure le temps que la dernière partie se termine.
 
-**Applis au niveau du serveur** : `GET /api/tables` donne aussi la version exacte du serveur (`0.1.<n>`, même numéro que l'appli). Une appli installée qui voit le serveur de son groupe propose cette release-là au lieu de la dernière publiée (bandeau « Le serveur du groupe est en version X : mets l'appli au même niveau pour jouer en ligne »), même si elle est plus ancienne que la sienne. Déjà au même niveau : aucun bandeau, même si une release plus récente existe ; elle sera proposée dès que le serveur l'aura installée. Rien ne se télécharge sans le clic du joueur. Sans serveur de tables (Cloudflare, hors ligne) : dernière release, comme avant. Seule une différence de version des règles empêche de jouer ; une autre version de l'appli avec les mêmes règles peut toujours jouer.
+**Applis au niveau du serveur** : `GET /api/tables` donne aussi la version exacte du serveur (`0.1.<n>`, même numéro que l'appli). Une appli installée qui voit le serveur de son groupe propose cette release-là au lieu de la dernière publiée (bandeau « Le serveur du groupe est en version X : mets l'appli au même niveau pour jouer en ligne »), même si elle est plus ancienne que la sienne. Déjà au même niveau : aucun bandeau, même si une release plus récente existe ; elle sera proposée dès que le serveur l'aura installée. Rien ne se télécharge sans le clic du joueur. Sans serveur de tables (hors ligne) : dernière release, comme avant. Seule une différence de version des règles empêche de jouer ; une autre version de l'appli avec les mêmes règles peut toujours jouer.
 
 **Vérifier** (Node 22 ou plus, sans `npm ci`) :
 

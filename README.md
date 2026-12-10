@@ -7,7 +7,7 @@ Projet privé, entre amis. Les données et images des cartes viennent de [Scryfa
 ## Feuille de route
 
 1. **Fondations et decks** : modèle de partie, système d'actions, import Moxfield + Scryfall. *(fait)*
-2. **Multijoueur** : chaque joueur peut héberger la partie depuis l'appli, sans serveur à payer. *(fait)*
+2. **Multijoueur** : tables en ligne sur le serveur maison du groupe (connexion Discord), solo contre des bots hors ligne. *(fait)*
 3. **Table virtuelle jouable (v1)** : interface, glisser-déposer, installateur Windows. *(fait)*
 4. **Moteur de règles** : tours et phases, mana, pile, puis effets des cartes courantes, petit à petit. *(en cours : tours et phases, priorité et pile, mana, terrains et sorts, combat, bot simple, actions d'état, effets courants des éphémères et rituels, capacités déclenchées, activées et statiques courantes, choix « peut » faits)* Le mode manuel reste toujours disponible pour ce que le moteur ne gère pas.
 
@@ -58,7 +58,7 @@ Windows peut afficher un avertissement SmartScreen à la première installation 
 
 ### Jouer
 
-- **Accueil** : ton pseudo, héberger une partie ou en rejoindre une avec un code, et tes decks.
+- **Accueil** : connexion Discord, tables en ligne du groupe (créer, rejoindre, reprendre sa place), « Solo hors ligne » contre des bots, et tes decks.
 - **Importer un deck** : colle la liste exportée depuis Moxfield (*Export → Copy for Moxfield*) ou deckstats.net (*Exporter → Texte*), ou le lien d'un deck Archidekt. L'appli retrouve les cartes sur Scryfall et signale les problèmes de construction.
 - **Bots** : dans le salon, l'hôte peut ajouter un adversaire joué par l'ordinateur, avec un de ses decks (liste « Ajouter un bot avec le deck… »). Le bot joue un terrain par tour, lance ses permanents les plus chers qu'il peut payer (il n'applique pas encore les effets des cartes), attaque l'adversaire le plus faible quand c'est sans risque, bloque quand c'est rentable ou que les blessures seraient mortelles. Il tourne chez l'hôte ; on le retire avec « Exclure ». Quand il lance un sort, les autres joueurs passent la priorité comme d'habitude.
 - **Salon** : chacun choisit son deck ; l'hôte choisit le mode, les équipes, les points de vie, Planechase, et s'il accepte les decks non légaux pour le mode.
@@ -99,25 +99,21 @@ Windows peut afficher un avertissement SmartScreen à la première installation 
   - **mulligan** : après un mulligan payant, on clique sur les cartes à mettre au-dessous de sa bibliothèque puis sur **Garder cette main** ; la partie n'avance pas tant que ce n'est pas fait.
 - **Langue des cartes** (accueil ou barre du bas de la table) : chaque joueur choisit la sienne (français par défaut). L'appli affiche l'impression Scryfall dans cette langue, de la même édition si elle existe, sinon d'une autre ; une carte jamais imprimée dans cette langue reste en anglais. Les traductions sont gardées en cache sur le PC.
 
-## Héberger une partie
+## Jouer en ligne
 
-N'importe quel joueur peut héberger : l'appli lance un petit serveur sur son PC (port 47474) et affiche des **codes de connexion** à donner aux amis (par exemple `60001-05EBJ`), ou l'adresse en clair.
+Les parties entre amis se jouent aux **tables en ligne** du serveur maison du groupe (un conteneur Docker, `docs/serveur-maison.md`) : on se connecte une fois avec Discord, on ouvre sa table ou on rejoint celle d'un ami, et on reprend sa place même depuis un autre PC. Rien à ouvrir sur la box.
 
-- **Par internet** : l'appli demande à la box d'ouvrir le port (UPnP). Ça marche sur la plupart des box ; sinon, il faut ouvrir le port 47474 à la main dans la box.
-- **Avec un réseau privé virtuel** (Radmin VPN, Tailscale) : tout le monde l'installe et rejoint le même réseau, et ça marche à coup sûr. L'appli affiche alors l'adresse correspondante.
-- Au premier lancement, Windows demande d'autoriser l'appli dans le pare-feu : il faut accepter.
-
-La partie est sauvegardée automatiquement chez l'hôte. S'il se déconnecte, la partie reprend là où elle en était ; les autres joueurs se reconnectent tout seuls.
-
-Pour tester sans interface : `npm run host` (ou `npm run host -- --reprendre` pour reprendre la dernière partie).
+Le **solo hors ligne** contre des bots tourne dans l'appli, sur le PC seulement (aucun port ouvert). La partie est sauvegardée automatiquement et peut être reprise.
 
 ## Organisation du code
 
 ```
 packages/
-  core/   Logique de jeu pure, protocole réseau et client de connexion
-  host/   Serveur de partie intégré à l'appli de l'hôte (Node.js)
-  app/    Appli Windows (Electron + React)
+  core/     Logique de jeu pure, protocole réseau et client de connexion
+  host/     Arbitre des parties : tables du serveur maison et solo de l'appli (Node.js)
+  app/      Appli Windows (Electron + React)
+  central/  Serveur central : comptes Discord, decks partagés, historique (docs/serveur-central.md)
+  serveur/  Serveur maison (Docker) : central + tables de jeu (docs/serveur-maison.md)
 ```
 
 ### `@magic-trims/core`
@@ -129,14 +125,14 @@ packages/
 - `modes.ts` : les modes de jeu, les équipes et la détection des vainqueurs.
 - `view.ts` : `viewFor(état, joueur)` donne ce qu'un joueur a le droit de voir (pas les mains adverses, pas l'ordre des bibliothèques). C'est ce que le serveur enverra à chaque client.
 - `deck/` : lecture d'une liste Moxfield, résolution des cartes sur Scryfall (avec cache), vérification des règles de construction Commander.
-- `protocol.ts` : les messages échangés entre les joueurs et l'hôte, et les codes de connexion.
+- `protocol.ts` : les messages échangés entre les joueurs et l'arbitre.
 - `client.ts` : `GameClient`, la connexion d'un joueur à la partie (reconnexion automatique, cache des cartes).
 
 ### `@magic-trims/host`
 
 - `game-host.ts` : `GameHost`, l'arbitre : salon (decks, mode, équipes), lancement, actions, vue de chaque joueur, reprise d'une sauvegarde.
-- `server.ts` : `startHostServer()`, le serveur WebSocket que l'appli de l'hôte lance, avec sauvegarde automatique.
-- `upnp.ts` : ouverture du port sur la box.
+- `server.ts` : `startHostServer()`, le serveur WebSocket local de la partie solo de l'appli (127.0.0.1), avec sauvegarde automatique.
+- `sockets.ts` : branchement des WebSocket sur l'arbitre, partagé avec les tables du serveur maison.
 
 ## Développement
 

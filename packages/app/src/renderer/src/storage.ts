@@ -57,14 +57,12 @@ function ecrireCentral(central: CentralSettings | null): void {
 const KEYS = {
   name: "magic-trims.name",
   decks: "magic-trims.decks",
-  lastCode: "magic-trims.lastCode",
   session: "magic-trims.session",
   selectedDeck: "magic-trims.selectedDeck",
   cardLang: "magic-trims.cardLang",
   central: "magic-trims.central",
   manualMana: "magic-trims.manualMana",
   deletedDecks: "magic-trims.deletedDecks",
-  openRoom: "magic-trims.openRoom",
 } as const;
 
 function read<T>(key: string, fallback: T): T {
@@ -154,8 +152,6 @@ export const storage = {
     window.dispatchEvent(new Event(DECKS_SYNCED));
     mirrorForCampaign();
   },
-  getLastCode: () => read<string>(KEYS.lastCode, ""),
-  setLastCode: (code: string) => write(KEYS.lastCode, code),
   getSession: () => read<LastSession | null>(KEYS.session, null),
   setSession: (session: LastSession | null) => write(KEYS.session, session),
   getSelectedDeck: () => read<string | null>(KEYS.selectedDeck, null),
@@ -166,9 +162,6 @@ export const storage = {
   /** Choisir soi-même les sources de mana en lançant un sort (activé par défaut). */
   getManualMana: () => read<boolean>(KEYS.manualMana, true),
   setManualMana: (on: boolean) => write(KEYS.manualMana, on),
-  /** Ouvrir ses salles d'attente au groupe (liste des parties ouvertes + Discord). Désactivé par défaut : une partie solo contre des bots n'est jamais annoncée. */
-  getOpenRoom: () => read<boolean>(KEYS.openRoom, false),
-  setOpenRoom: (on: boolean) => write(KEYS.openRoom, on),
   /**
    * Charge le jeton du groupe (déchiffrement asynchrone) : à attendre une fois au démarrage, avant d'afficher l'interface.
    * Un jeton illisible (autre session Windows, clé perdue) donne « pas de groupe » : l'utilisateur se reconnecte.

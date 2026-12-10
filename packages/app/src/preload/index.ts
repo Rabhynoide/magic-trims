@@ -3,11 +3,6 @@ import type { MagicApi, TranslationsProgress, UpdateStatus } from "../shared/api
 
 const api: MagicApi = {
   startHost: (options) => ipcRenderer.invoke("host:start", options),
-  onGameReported: (listener) => {
-    const handler = (_e: unknown, result: { saved: boolean }) => listener(result);
-    ipcRenderer.on("history:reported", handler);
-    return () => ipcRenderer.off("history:reported", handler);
-  },
   writeCampaignMirror: (contenu) => ipcRenderer.invoke("campagne:miroir", contenu),
   thinkBot: (state, botId, level) => ipcRenderer.invoke("bots:think", state, botId, level),
   secrets: {
@@ -26,8 +21,6 @@ const api: MagicApi = {
     discordStart: (url) => ipcRenderer.invoke("central:discordStart", url),
     discordPoll: (url, auth) => ipcRenderer.invoke("central:discordPoll", url, auth),
     discordJoin: (url, auth, groupId, name) => ipcRenderer.invoke("central:discordJoin", url, auth, groupId, name),
-    listDevices: (conn) => ipcRenderer.invoke("central:listDevices", conn),
-    removeDevice: (conn, id) => ipcRenderer.invoke("central:removeDevice", conn, id),
     syncMyDecks: (conn, local) => ipcRenderer.invoke("central:syncMyDecks", conn, local),
     listDecks: (conn) => ipcRenderer.invoke("central:listDecks", conn),
     shareDeck: (conn, deck) => ipcRenderer.invoke("central:shareDeck", conn, deck),
@@ -35,9 +28,6 @@ const api: MagicApi = {
     syncTranslations: (conn, lang) => ipcRenderer.invoke("central:syncTranslations", conn, lang),
     uploadTranslations: (conn, lang, cards) => ipcRenderer.invoke("central:uploadTranslations", conn, lang, cards),
     listGames: (conn) => ipcRenderer.invoke("central:listGames", conn),
-    openRoom: (conn, room) => ipcRenderer.invoke("central:openRoom", conn, room),
-    closeRoom: (conn) => ipcRenderer.invoke("central:closeRoom", conn),
-    listRooms: (conn) => ipcRenderer.invoke("central:listRooms", conn),
     listTables: (conn) => ipcRenderer.invoke("central:listTables", conn),
     createTable: (conn) => ipcRenderer.invoke("central:createTable", conn),
     onTranslationsProgress: (listener) => {

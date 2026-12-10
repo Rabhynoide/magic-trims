@@ -34,22 +34,9 @@ Le serveur central sert à **partager des decks entre amis d'un même groupe** e
 
 Le serveur central tourne dans le **serveur maison** (conteneur Docker, `docs/serveur-maison.md`), qui porte aussi les tables de jeu. Création de l'application Discord, variables, adresse de retour et premier groupe : voir ce document. Les commandes `npm run central -- groupes`, `nouveau-groupe` et `lier-discord` s'utilisent avec `--distant https://mtg.trimards-island.org --cle <ADMIN_KEY>`. L'ancien hébergement Cloudflare Workers a été arrêté le 2026-12-10 (lot 7) ; son code a été retiré du dépôt (voir l'historique git avant la PR de nettoyage pour le retrouver).
 
-## Migrer vers le serveur maison
-
-Copie groupes, membres, decks partagés, decks privés synchronisés et historique des parties (avec leurs journaux) d'un serveur central vers un autre. Les **appareils (jetons) ne sont pas copiés** : chaque joueur se reconnecte une fois avec Discord sur le nouveau serveur (l'appli le lui propose). Les traductions ne sont pas copiées non plus : le serveur maison les retrouve seul.
-
-1. **Mettre à jour l'ancien Worker** (il doit connaître les routes `/api/admin/export` et `/api/admin/import`) : `git pull`, `npm install`, `npm run central:deploy`.
-2. **Essai à blanc** (lit tout, n'écrit rien) :
-   ```sh
-   npm run central -- migrer --depuis https://magic-trims-central.xxx.workers.dev --cle-depuis CLE_CLOUDFLARE --vers https://mtg.trimards-island.org --cle-vers ADMIN_KEY_MAISON --groupe "Nom du groupe Cloudflare=Magic Trims Group" --essai
-   ```
-3. **Migration** : la même commande sans `--essai`. Elle affiche le groupe d'arrivée, les membres renommés (le nom de membre « TON_NOM_DANS_LE_GROUPE » du nouveau serveur prend le nom qu'il avait sur Cloudflare, par identifiant Discord) et les lignes écrites ou ignorées par table. Elle se relance sans risque : rien n'est dupliqué et un deck plus récent n'est jamais écrasé.
-4. Sans `--groupe`, un groupe de même nom est cherché sur le nouveau serveur, sinon il est créé tel quel (même serveur Discord). Plusieurs `--groupe` sont permis.
-5. **Ignorés** : un membre dont le nom est déjà pris par un autre membre du groupe d'arrivée (et ses decks, parties) ; la commande le signale par un nombre de lignes ignorées.
-
 ## Dans l'appli
 
-Accueil, onglet Jouer, **sous « Ton nom »** (plus de section « Groupe d'amis ») : adresse du serveur, puis **Se connecter avec Discord**. Le navigateur s'ouvre, tu autorises, et l'appli continue toute seule : un joueur déjà connu est connecté sans aucun clic ; la première fois, seul le nom de joueur est demandé (le surnom Discord est proposé). Le choix du groupe n'apparaît que si le serveur en héberge plusieurs pour ce compte Discord. L'adresse peut s'écrire sans `https://`. Sans serveur central ou s'il est injoignable, l'appli fonctionne hors ligne comme avant.
+Accueil, onglet Jouer, **sous « Ton nom »** (plus de section « Groupe d'amis ») : adresse du serveur, puis **Se connecter avec Discord**. Le navigateur s'ouvre, tu autorises, et l'appli continue toute seule : un joueur déjà connu est connecté sans aucun clic ; la première fois, seul le nom de joueur est demandé (le surnom Discord est proposé). Le choix du groupe n'apparaît que si le serveur en héberge plusieurs pour ce compte Discord. L'adresse peut s'écrire sans `https://`. Sans serveur central ou s'il est injoignable, seul le solo hors ligne contre des bots reste disponible. Un joueur resté sur l'ancienne adresse (`*.workers.dev`) doit saisir la nouvelle et se reconnecter avec Discord (l'appli ne le propose plus d'elle-même).
 
 - **Mes decks importés** → **Partager** envoie le deck au groupe ; **Ne plus partager** le retire. Modifier un deck partagé met aussi à jour la version du groupe.
 - **Nom de joueur** : connecté au groupe, le champ « Ton nom » est figé sur le nom de ton compte (celui proposé par Discord à la première connexion) ; si le serveur ne répond pas, il redevient libre pour pouvoir jouer quand même.
@@ -61,29 +48,23 @@ Accueil, onglet Jouer, **sous « Ton nom »** (plus de section « Groupe d'amis 
 
 Onglet **Historique** de l'accueil : les parties terminées du groupe, avec date, durée, mode, nombre de tours, vainqueur, joueurs et commandants, et le décompte des victoires par joueur.
 
-- **Qui enregistre** : l'appli de l'hôte, quand elle est connectée au groupe au moment de lancer la partie, et seulement si la partie se termine avec un vainqueur (ou une égalité) et que **tous les joueurs sont de vrais joueurs** (aucun bot). Une partie envoyée deux fois ne crée pas de doublon.
+- **Qui enregistre** : le serveur maison, pour les parties jouées à ses tables en ligne, seulement si la partie se termine avec un vainqueur (ou une égalité) et que **tous les joueurs sont de vrais joueurs** (aucun bot). Une partie enregistrée deux fois ne crée pas de doublon.
 - **Erreurs réseau** : l'appli appelle le serveur avec `net.fetch` d'Electron (proxy et certificats de Windows) ; délai 15 s. Le message d'échec nomme la cause (`describeNetworkError` dans `core/src/central.ts` : délai, DNS, certificat, refus).
-- **Serveur injoignable en fin de partie** : la partie attend dans `historique-en-attente.json` (dossier de données de l'appli) et repart à la prochaine ouverture de l'onglet Historique.
-- **Durée** : temps pendant lequel l'appli de l'hôte a fait tourner la partie (le temps où l'appli était fermée, entre deux reprises, ne compte pas).
+- **Parties en attente d'une ancienne version** : du temps où l'appli hébergeait les parties entre amis, une partie qui n'avait pas pu être envoyée attendait dans `historique-en-attente.json` (dossier de données de l'appli) ; l'appli envoie encore ce reste à l'ouverture de l'onglet Historique.
+- **Durée** : temps pendant lequel l'arbitre a fait tourner la partie (le temps d'arrêt entre deux reprises ne compte pas).
 - **Journal de partie** : chaque partie garde un fichier de journal (bouton **Journal**, enregistré en `.json`) pour analyser un bug : version de l'appli, decks (listes de cartes), réglages et graine des mélanges, **toutes les actions reçues dans l'ordre (y compris les refusées, avec la raison)**, journal de partie complet et état final. Il est compressé (gzip) ; au-delà de 4 Mo compressés, l'état final puis les plus anciennes actions sont retirés (le fichier le dit dans `truncated`).
-- **Parties contre des bots** : jamais envoyées au serveur central ni comptées dans l'historique. L'hôte écrit quand même le même journal, en local, dans `logs-parties-bots/` du dossier de données de l'appli (lien « Ouvrir le dossier des journaux » dans l'onglet Jouer), à la fin de la partie ou à la fermeture de l'hôte (`finished: false`). En plus du journal ci-dessus : `vsBots`, `isBot` par joueur, `timeline` (vie, main, bibliothèque, cimetière, champ de bataille de chaque joueur à chaque tour) et `unsupportedCards` (cartes des decks dont des phrases Oracle ne sont pas reconnues).
-- **Stockage** : tables `games` et `game_logs` du SQLite du serveur, créées toutes seules au premier démarrage. Le journal est découpé en morceaux de 1 Mo (une ligne SQLite de Cloudflare est limitée à 2 Mo). Une partie pèse en général quelques centaines de Ko.
+- **Parties contre des bots** : jamais comptées dans l'historique. En solo hors ligne, l'appli écrit quand même le même journal, en local, dans `logs-parties-bots/` du dossier de données de l'appli (lien « Ouvrir le dossier des journaux » dans l'onglet Jouer), à la fin de la partie ou à sa fermeture (`finished: false`). En plus du journal ci-dessus : `vsBots`, `isBot` par joueur, `timeline` (vie, main, bibliothèque, cimetière, champ de bataille de chaque joueur à chaque tour) et `unsupportedCards` (cartes des decks dont des phrases Oracle ne sont pas reconnues).
+- **Stockage** : tables `games` et `game_logs` du SQLite du serveur, créées toutes seules au premier démarrage. Le journal est découpé en morceaux de 1 Mo (format hérité de l'ancien hébergement). Une partie pèse en général quelques centaines de Ko.
 
-## Parties ouvertes et notification Discord
+## Annonces Discord
 
-Dans le salon d'attente, l'hôte connecté au groupe peut cocher **« Ouvrir cette salle aux membres du groupe »** (décoché par défaut : une partie solo contre des bots n'est jamais annoncée, ni le jeu par code ou en réseau local). Tant que la case est cochée et que la partie n'a pas commencé, l'appli déclare la salle au serveur central (code de connexion, mode, joueurs humains / places) et la renouvelle toutes les 20 s. Les membres la voient dans **Jouer → Parties ouvertes du groupe** avec un bouton **Rejoindre** (le code est utilisé à leur place). La salle disparaît au lancement de la partie, quand l'hôte quitte ou décoche, ou 60 s après sa dernière nouvelle (appli fermée). Les salles ne sont gardées qu'en mémoire du serveur : un redémarrage les efface, le battement suivant les remet. Si le serveur est injoignable, rien ne change pour jouer : le code marche toujours.
+**Ouverture d'une table (facultative)** : quand un membre ouvre une table en ligne, le serveur poste un message dans un salon via un *webhook* (« Rémi ouvre une table en ligne… »), sans pouvoir mentionner personne. Les « parties ouvertes » de l'ancien hébergement par l'appli (salle déclarée au serveur, code de connexion) n'existent plus depuis la bascule.
 
-**Notification Discord (facultative)** : à l'ouverture d'une salle, le serveur central poste un message dans un salon via un *webhook* (« Rémi ouvre une partie (Mêlée générale, 1/4 joueurs)… »), une seule fois par ouverture, sans pouvoir mentionner personne. Pour l'activer, une seule fois :
-
-1. Dans Discord : **Paramètres du salon → Intégrations → Webhooks → Nouveau webhook**, choisis le salon, puis **Copier l'URL du webhook**.
-2. Mets l'URL dans la variable `DISCORD_WEBHOOK_URL` de la pile du conteneur (elle est secrète : quiconque la connaît peut écrire dans le salon).
-3. `npm run central:deploy`. Sans ce secret, la liste des parties marche quand même et aucun message n'est envoyé (en essai local : variable d'environnement `DISCORD_WEBHOOK_URL`).
-
-**Autres annonces Discord (facultatives, un salon par type)** : chacune a son propre webhook ; sans lui, rien n'est envoyé et rien ne casse (un webhook refusé ou injoignable est seulement journalisé). Aucun message ne peut mentionner quelqu'un.
+**Toutes les annonces (facultatives, un salon par type)** : chacune a son propre webhook ; sans lui, rien n'est envoyé et rien ne casse (un webhook refusé ou injoignable est seulement journalisé). Aucun message ne peut mentionner quelqu'un.
 
 | Salon conseillé | Contenu | Où mettre l'URL du webhook |
 |---|---|---|
-| `#parties-ouvertes` | « Rémi ouvre une partie… » | variable du conteneur `DISCORD_WEBHOOK_URL` |
+| `#parties` | « Rémi ouvre une table en ligne… » | variable du conteneur `DISCORD_WEBHOOK_URL` |
 | `#résultats` | vainqueur, joueurs et commandants, tours, durée, à chaque partie enregistrée dans l'historique (une seule fois par partie) | variable du conteneur `DISCORD_RESULTS_WEBHOOK_URL` |
 | `#decks-partagés` | chaque nouveau deck partagé dans l'onglet Communauté (pas les mises à jour), avec l'image du commandant (Scryfall) | variable du conteneur `DISCORD_DECKS_WEBHOOK_URL` |
 | `#annonces-mises-à-jour` | chaque nouvelle version (`0.1.<n>`) avec ses notes de release, envoyée par la CI | secret **GitHub** `DISCORD_RELEASES_WEBHOOK_URL` |
@@ -115,7 +96,7 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET | `/api/auth/callback` | Retour de Discord (page affichée dans le navigateur). |
 | POST | `/api/auth/poll` `{ state, secret }` | `pending`, ou `ready` avec les groupes ouverts à ce compte. |
 | POST | `/api/join` `{ groupId, name, device?, authState, authSecret }` | Rejoint un groupe avec la connexion Discord terminée, renvoie `{ token, member, group, deviceId }`. |
-| GET 🔒 | `/api/devices` | Appareils du compte. |
+| GET 🔒 | `/api/devices` | Appareils du compte (plus affichés dans l'appli ; servent aux scripts `scripts/serveur/`). |
 | DELETE 🔒 | `/api/devices/:id` | Déconnecte un appareil. |
 | GET 🔒 | `/api/me` | Joueur et groupe du jeton. |
 | GET 🔒 | `/api/my-decks` | Decks importés privés du compte (id, nom, date, supprimé ?), sans contenu. |
@@ -125,9 +106,6 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET 🔒 | `/api/decks` | Decks partagés du groupe. |
 | PUT 🔒 | `/api/decks/:id` `{ name, text, deck }` | Partage ou met à jour un de ses decks. |
 | DELETE 🔒 | `/api/decks/:id` | Retire un de ses decks. |
-| GET 🔒 | `/api/rooms` | Salles d'attente ouvertes du groupe : `{ rooms: [{ hostId, hostName, code, kind, mode, players, maxPlayers, openedAt }] }`. |
-| PUT 🔒 | `/api/rooms` `{ code, kind, mode, players, maxPlayers }` | Déclare ou renouvelle la salle de l'hôte (toutes les ~20 s) ; `{ announced: true }` à l'ouverture (message Discord envoyé si le webhook est configuré). |
-| DELETE 🔒 | `/api/rooms` | Retire la salle de l'hôte. |
 | GET 🔒 | `/api/translations?lang=fr&depuis=<ms>` | Traductions de cartes modifiées après `depuis` (0 = toutes), par page de 500 : `{ cards: { <idImpression>: LocalizedCard \| null }, since, more, remaining }`. Redemander avec `depuis = since` tant que `more`. `null` = jamais imprimée dans cette langue. |
 | GET 🔒 | `/api/translations/etat?lang=fr` | Avancement de la recherche du serveur : `{ catalog, translated, none, pending }`. |
 | PUT 🔒 | `/api/translations` `{ lang, cards }` | Un joueur envoie ce qu'il a trouvé (50 cartes au plus) ; le serveur ne garde que ce qui lui manque (jamais de remplacement). |
@@ -141,4 +119,4 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 
 ## Plus tard
 
-Les autres pistes de l'issue #23 s'ajouteront sur la même base : tournois, remontée des cartes non gérées par le moteur. Hébergement des parties en ligne, traductions centralisées et passage de Cloudflare à un serveur Docker du user : plan en lots dans `docs/etudes/parties-en-ligne.md`.
+Les autres pistes de l'issue #23 s'ajouteront sur la même base : tournois, remontée des cartes non gérées par le moteur. Parties en ligne, traductions centralisées et serveur Docker : faits, historique des lots dans `docs/etudes/parties-en-ligne.md`.

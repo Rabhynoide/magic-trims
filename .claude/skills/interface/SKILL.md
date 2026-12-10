@@ -13,6 +13,7 @@ description: Travailler sur l'appli Electron + React de Magic Trims (`packages/a
 - **Rien ne doit révéler la main d'un adversaire** ni l'absence d'éphémère : l'interface n'utilise que la vue filtrée (`core/src/view.ts`, `VisibleCardView`) ; pas de passage de priorité automatique.
 - **Actions légales = moteur** : l'interface ne décide pas qu'une action est légale ; elle affiche ce que le moteur expose (ex. `VisibleCardView.canAttack`, PR 335). Si l'info manque, l'ajouter à la vue côté `core`, avec un test.
 - Préférer un menu déroulant à une saisie libre quand les valeurs sont connues (PR 322).
+- **Jeu en ligne = tables du serveur maison seulement** (connexion Discord, `OnlineTables.tsx`, `session.joinOnlineTable`). Le solo hors ligne contre des bots tourne sur le serveur local de l'appli, qui n'écoute que sur 127.0.0.1 : ne pas réintroduire d'hébergement entre amis (codes de connexion, UPnP, « Rejoindre », parties ouvertes), retirés après la bascule (PR 547, 552).
 
 ## Où sont les choses
 
@@ -24,6 +25,7 @@ description: Travailler sur l'appli Electron + React de Magic Trims (`packages/a
 | Effets temporaires d'une carte | `core/src/card-effects.ts` → `VisibleCardView.effects` → `Card.tsx`, `AbilityPanel.tsx` |
 | Prompt moteur / lien d'issue | `engine-prompt.ts`, `core/test/issue-link.test.ts` |
 | Mises à jour auto | `packages/app/src/main/updater.ts` |
+| Tables en ligne, connexion Discord | `components/OnlineTables.tsx`, `components/CentralPanel.tsx`, `community.ts` ; serveur : `docs/serveur-maison.md` |
 
 Nouveau canal IPC : nom `domaine:action`, handler dans `main/index.ts`, entrée dans `api` du preload, et **validation des arguments côté main** (ex. `isIssueUrl` avant `shell.openExternal`) : le renderer n'est pas de confiance.
 

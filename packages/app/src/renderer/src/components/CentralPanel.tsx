@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CENTRAL_DEFAULT_URL, isLegacyCentralUrl, type CentralDiscordGroup } from "@magic-trims/core";
+import { CENTRAL_DEFAULT_URL, type CentralDiscordGroup } from "@magic-trims/core";
 import type { Community } from "../community";
 
 /**
@@ -116,22 +116,6 @@ export function CentralPanel(props: { community: Community }) {
               </>
             )}
           </p>
-          {isLegacyCentralUrl(settings.url) && (
-            <p className="hint">
-              <strong>Le serveur du groupe a déménagé</strong> : l'ancien serveur (Cloudflare) va fermer. Passe au nouveau serveur : tu te
-              reconnectes une fois avec Discord, tes decks et l'historique du groupe y sont déjà.{" "}
-              <button
-                className="link"
-                disabled={community.busy}
-                onClick={() => {
-                  community.disconnect();
-                  void community.startDiscord(CENTRAL_DEFAULT_URL);
-                }}
-              >
-                Passer au nouveau serveur
-              </button>
-            </p>
-          )}
         </>
       ) : community.discord?.phase === "waiting" ? (
         <>

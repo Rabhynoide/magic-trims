@@ -6,7 +6,6 @@ import type {
   PlayerId,
   CardData,
   CentralConnection,
-  CentralDevice,
   CentralDiscordAuth,
   CentralDiscordGroup,
   CentralJoinResult,
@@ -17,8 +16,6 @@ import type {
   LocalizedCard,
   CreatedTable,
   OnlineTables as OnlineTableList,
-  OpenRoom,
-  OpenRoomInput,
   ResolvedDeck,
   ShareDeckInput,
   SharedDeck,
@@ -29,8 +26,6 @@ import type {
 export interface HostInfo {
   port: number;
   hostKey: string;
-  addresses: { ip: string; kind: string; code: string }[];
-  upnp: { ok: boolean; publicIp?: string; reason?: string };
 }
 
 export interface DeckImportResult {
@@ -57,8 +52,6 @@ export interface CentralApi {
   discordPoll(url: string, auth: CentralDiscordAuth): Promise<CentralResult<{ status: "pending" } | { status: "ready"; name: string; groups: CentralDiscordGroup[] }>>;
   /** Termine la connexion : rejoint le groupe du serveur Discord avec ce compte. */
   discordJoin(url: string, auth: CentralDiscordAuth, groupId: string, name: string): Promise<CentralResult<CentralJoinResult & { url: string }>>;
-  listDevices(conn: CentralConnection): Promise<CentralResult<(CentralDevice & { current: boolean })[]>>;
-  removeDevice(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /** Synchronise les decks importés privés du compte ; renvoie ce qu'il faut écrire ou supprimer ici. */
   syncMyDecks(
     conn: CentralConnection,
@@ -67,7 +60,6 @@ export interface CentralApi {
   listDecks(conn: CentralConnection): Promise<CentralResult<SharedDeck[]>>;
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
-  /** Historique des parties du groupe (renvoie d'abord les parties restées en attente). */
   /**
    * Récupère les traductions du serveur modifiées depuis la dernière fois (gardées sur ce PC comme celles de Scryfall).
    * Renvoie le nombre de cartes reçues, et ce qu'il reste à traduire côté serveur.
@@ -75,11 +67,8 @@ export interface CentralApi {
   syncTranslations(conn: CentralConnection, lang: string): Promise<CentralResult<{ received: number; pending: number }>>;
   /** Envoie au serveur les traductions trouvées (il garde ce qui lui manque ; au plus 50 cartes par appel). */
   uploadTranslations(conn: CentralConnection, lang: string, cards: Record<string, LocalizedCard | null>): Promise<CentralResult<void>>;
+  /** Historique des parties du groupe (renvoie d'abord les parties restées en attente sur ce PC). */
   listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
-  /** Déclare (ou renouvelle) la salle d'attente de l'hôte pour la liste « Parties ouvertes » du groupe. */
-  openRoom(conn: CentralConnection, room: OpenRoomInput): Promise<CentralResult<{ announced: boolean }>>;
-  closeRoom(conn: CentralConnection): Promise<CentralResult<void>>;
-  listRooms(conn: CentralConnection): Promise<CentralResult<OpenRoom[]>>;
   /** Tables du serveur en ligne du groupe (serveur maison) et nombre de tables au plus. */
   listTables(conn: CentralConnection): Promise<CentralResult<OnlineTableList>>;
   /** Ouvre la table du membre (ou rend celle qu'il a déjà) ; on y entre ensuite avec `session.joinOnlineTable`. */
@@ -134,10 +123,8 @@ export interface AppInfo extends AppVersion {
 
 /** Ce que le processus principal d'Electron offre à l'interface (via le preload). */
 export interface MagicApi {
-  /** `central` : connexion au groupe d'amis, pour inscrire la partie dans l'historique. */
-  startHost(options: { resume: boolean; central?: CentralConnection | null }): Promise<HostInfo>;
-  /** Appelé quand la partie hébergée est terminée (`saved` faux : gardée pour un nouvel essai). */
-  onGameReported(listener: (result: { saved: boolean }) => void): () => void;
+  /** Lance la partie solo contre des bots (serveur local de l'appli, sur ce PC seulement). */
+  startHost(options: { resume: boolean }): Promise<HostInfo>;
   stopHost(): Promise<void>;
   hasSavedGame(): Promise<boolean>;
   importDeck(text: string): Promise<DeckImportResult>;
