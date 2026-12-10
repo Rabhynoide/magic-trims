@@ -9,7 +9,7 @@ Jeu Windows de Magic: The Gathering Commander entre amis (2 à 5 joueurs, usage 
 | `core` | Moteur de règles, types, protocole, import/validation des decks. Pas de dépendance à React ni à Node. **C'est là que se fait presque tout le travail moteur.** |
 | `host` | Serveur WebSocket Node (un joueur héberge), UPnP, persistance. |
 | `app` | Appli Electron + React (`renderer/src`), mises à jour auto (`main/updater.ts`). |
-| `central` | Serveur central facultatif (Cloudflare Workers + Durable Objects, partage de decks). Voir `docs/serveur-central.md`. |
+| `central` | Serveur central (comptes Discord, partage de decks, historique) : bibliothèque utilisée par `serveur` (Cloudflare abandonné au lot 7). Voir `docs/serveur-central.md`. |
 | `serveur` | Serveur maison (image Docker) : `central` sous Node + tables de jeu de `host`, un seul port. Voir `docs/serveur-maison.md`. |
 
 Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests (sautés sur une PR de pure doc : seulement `*.md`, `docs/`, `.claude/`), puis publie une release `0.1.<run>` à chaque fusion sur `main`.
