@@ -131,18 +131,15 @@ if (command === "groupes" || command === "nouveau-groupe" || command === "lier-d
 const clientId = process.env.DISCORD_CLIENT_ID;
 const clientSecret = process.env.DISCORD_CLIENT_SECRET;
 if (!clientId || !clientSecret) {
-  console.error("Le serveur central exige une application Discord : définis DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET (voir docs/serveur-central.md).");
+  console.error("Le serveur central exige une application Discord : définis DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET (voir docs/serveur-maison.md).");
   process.exit(1);
 }
 const { startCentralServer } = await local();
 const server = await startCentralServer({ port, dbPath, discord: { clientId, clientSecret }, ...(process.env.DISCORD_WEBHOOK_URL ? { webhookUrl: process.env.DISCORD_WEBHOOK_URL } : {}), ...(process.env.DISCORD_RESULTS_WEBHOOK_URL ? { resultsWebhookUrl: process.env.DISCORD_RESULTS_WEBHOOK_URL } : {}), ...(process.env.DISCORD_DECKS_WEBHOOK_URL ? { decksWebhookUrl: process.env.DISCORD_DECKS_WEBHOOK_URL } : {}) });
 console.log(`Serveur central d'essai lancé : http://localhost:${server.port}`);
 console.log(`Données : ${dbPath}`);
-if (server.store.needsReset) console.log("\nCette base vient de l'ancien système : lance d'abord « npm run central -- reinitialiser --oui ».");
-else {
-  console.log("\nGroupes :");
-  printGroups(server.store.listGroups());
-}
+console.log("\nGroupes :");
+printGroups(server.store.listGroups());
 console.log("Redirect URI à déclarer dans l'application Discord : " + `http://localhost:${server.port}/api/auth/callback`);
 console.log("Ctrl+C pour arrêter.");
 

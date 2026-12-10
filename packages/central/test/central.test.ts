@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type BugReportInput, type GameLogFile, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
-import { CentralStore } from "../src/store.js";
-import { RESET_CONFIRMATION } from "../src/handler.js";
+import { announceGame, RESET_CONFIRMATION } from "../src/handler.js";
 
 const servers: CentralServer[] = [];
 afterEach(async () => {
@@ -301,56 +300,6 @@ describe("administration à distance", () => {
   });
 });
 
-describe("base de l'ancien système", () => {
-  const legacy = `
-    CREATE TABLE groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
-    CREATE TABLE members (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);
-    INSERT INTO groups VALUES ('g', 'Ancien', 'ABCDEFGHIJ', 1);
-  `;
-
-  it("est refusée tant qu'elle n'est pas réinitialisée, puis repart d'un schéma neuf", async () => {
-    const { nodeSql } = await import("../src/server.js");
-    const { mkdtempSync } = await import("node:fs");
-    const { tmpdir } = await import("node:os");
-    const { join: pathJoin } = await import("node:path");
-    const dbPath = pathJoin(mkdtempSync(pathJoin(tmpdir(), "central-")), "central.sqlite");
-    const sql = nodeSql(dbPath);
-    sql.script(legacy);
-    sql.close();
-
-    const server = await startCentralServer({
-      port: 0,
-      hostname: "127.0.0.1",
-      dbPath,
-      adminKey: "cle-admin",
-      discord: { clientId: "cid", clientSecret: "secret", fetch: fakeDiscord },
-    });
-    servers.push(server);
-    const url = `http://127.0.0.1:${server.port}`;
-    expect(server.store.needsReset).toBe(true);
-    const blocked = await fetch(`${url}/api/auth/start`, { method: "POST", body: "{}" });
-    expect(blocked.status).toBe(503);
-    expect(((await blocked.json()) as { error: string }).error).toMatch(/reinitialiser/);
-
-    const reset = await fetch(`${url}/api/admin/reset`, {
-      method: "POST",
-      headers: { Authorization: "Bearer cle-admin", "Content-Type": "application/json" },
-      body: JSON.stringify({ confirm: RESET_CONFIRMATION }),
-    });
-    expect(reset.status).toBe(200);
-    expect(server.store.needsReset).toBe(false);
-    expect(server.store.listGroups()).toEqual([]);
-    const group = server.store.createGroup("Neuf", { guildId: "G1" });
-    const { joined } = await join(url, group.id, "1", "Rémi");
-    expect(joined.group.name).toBe("Neuf");
-  });
-
-  it("une base neuve n'a pas besoin de réinitialisation", () => {
-    const store = new CentralStore({ script: () => {}, all: () => [], run: () => {} });
-    expect(store.needsReset).toBe(false);
-  });
-});
-
 describe("client du serveur central", () => {
   it("complète l'adresse saisie", () => {
     expect(normalizeCentralUrl("mtg.exemple.org")).toBe("https://mtg.exemple.org");
@@ -396,21 +345,19 @@ describe("historique des parties", () => {
     winners: ["Rémi"],
   });
 
+  // Les parties sont enregistrées par les tables du serveur maison, directement dans la base.
   async function members() {
-    const { group, url } = await start();
-    return {
-      url,
-      group,
-      remi: (await join(url, group.id, "1", "Rémi")).client,
-      lea: (await join(url, group.id, "4", "Léa")).client,
-    };
+    const { server, group, url } = await start();
+    const remi = await join(url, group.id, "1", "Rémi");
+    const save = (s: GameSummary, log: string) => server.store.saveGame(group.id, remi.joined.member, s, log);
+    return { url, server, group, save, remi: remi.client, lea: (await join(url, group.id, "4", "Léa")).client };
   }
 
   it("enregistre une partie avec son journal et la montre à tout le groupe", async () => {
-    const { remi, lea } = await members();
+    const { save, lea } = await members();
     const log = Buffer.from("journal de test".repeat(200_000)).toString("base64"); // plusieurs morceaux
-    await remi.reportGame({ summary: summary("g1", 10_000_000), log });
-    await remi.reportGame({ summary: summary("g2", 20_000_000), log: "" });
+    save(summary("g1", 10_000_000), log);
+    save(summary("g2", 20_000_000), "");
     const games = await lea.listGames();
     expect(games.map((g) => g.id)).toEqual(["g2", "g1"]);
     expect(games[1]).toMatchObject({ winners: ["Rémi"], turns: 12, reportedBy: { name: "Rémi" } });
@@ -420,28 +367,26 @@ describe("historique des parties", () => {
     await expect(lea.gameLog("inconnue")).rejects.toMatchObject({ status: 404 });
   });
 
-  it("ignore un envoi répété de la même partie", async () => {
-    const { remi } = await members();
-    await remi.reportGame({ summary: summary("g1", 10_000_000), log: "QQ==" });
-    const again = await remi.reportGame({ summary: { ...summary("g1", 10_000_000), turns: 99 }, log: "Zg==" });
+  it("ignore un enregistrement répété de la même partie", async () => {
+    const { save, remi } = await members();
+    save(summary("g1", 10_000_000), "QQ==");
+    const again = save({ ...summary("g1", 10_000_000), turns: 99 }, "Zg==");
     expect(again.turns).toBe(12);
     expect(await remi.gameLog("g1")).toBe("QQ==");
     expect(await remi.listGames()).toHaveLength(1);
   });
 
-  it("garde les historiques des groupes séparés et refuse les résumés ou journaux invalides", async () => {
-    const { remi, url } = await members();
+  it("garde les historiques des groupes séparés et n'accepte aucune partie envoyée par une appli", async () => {
+    const { save, url, group } = await members();
     const other = await start();
     other.server.store.setGroupDiscord("Les amis", "G2", null);
     const stranger = (await join(other.url, other.group.id, "5", "Zoé")).client;
-    await remi.reportGame({ summary: summary("g1", 10_000_000), log: "QQ==" });
+    save(summary("g1", 10_000_000), "QQ==");
     expect(await stranger.listGames()).toEqual([]);
     await expect(stranger.gameLog("g1")).rejects.toMatchObject({ status: 404 });
-    const bad = (s: unknown, log = "QQ==") =>
-      remi.reportGame({ summary: s as GameSummary, log }).catch((e: unknown) => (e as CentralError).status);
-    expect(await bad({ ...summary("g1", 10_000_000), players: [summary("g1", 10_000_000).players[0]] })).toBe(400);
-    expect(await bad({ ...summary("g1", 10_000_000), mode: "inconnu" })).toBe(400);
-    expect(await bad(summary("g1", 10_000_000), "pas du base64 !")).toBe(400);
+    const { token } = (await join(url, group.id, "6", "Max")).joined;
+    const put = await fetch(`${url}/api/games/g9`, { method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: "{}" });
+    expect(put.status).toBe(404);
     expect(await new CentralClient({ url, token: "faux" }).listGames().catch((e: CentralError) => e.status)).toBe(401);
   });
 });
@@ -457,11 +402,12 @@ describe("annonces Discord des résultats et des decks", () => {
       }
       return fakeDiscord(url, init);
     }) as typeof fetch;
-    const server = await startCentralServer({ port: 0, hostname: "127.0.0.1", dbPath: ":memory:", adminKey: "k", discord: { clientId: "cid", clientSecret: "secret", fetch: call }, ...extra });
+    const options = { port: 0, hostname: "127.0.0.1", dbPath: ":memory:", adminKey: "k", discord: { clientId: "cid", clientSecret: "secret", fetch: call }, ...extra };
+    const server = await startCentralServer(options);
     servers.push(server);
     const group = server.store.createGroup("Les amis", { guildId: "G1" });
     const url = `http://127.0.0.1:${server.port}`;
-    return { hooks, client: (await join(url, group.id, "1", "@everyone Rémi")).client };
+    return { hooks, options, client: (await join(url, group.id, "1", "@everyone Rémi")).client };
   }
   const game = (id: string): GameSummary => ({
     id, mode: "freeForAll", startedAt: 1, endedAt: 4_000_000, durationMs: 3_900_000, turns: 12,
@@ -469,10 +415,9 @@ describe("annonces Discord des résultats et des decks", () => {
     winners: ["Rémi"],
   });
 
-  it("annonce une partie enregistrée une seule fois, sans mention", async () => {
-    const { hooks, client } = await start({ resultsWebhookUrl: hook("r") });
-    await client.reportGame({ summary: game("g1"), log: "QQ==" });
-    await client.reportGame({ summary: game("g1"), log: "QQ==" });
+  it("annonce une partie sans mention", async () => {
+    const { hooks, options } = await start({ resultsWebhookUrl: hook("r") });
+    await announceGame(options, "Les amis", game("g1"));
     expect(hooks).toHaveLength(1);
     expect(hooks[0]!.url).toBe(hook("r"));
     expect(hooks[0]!.body.content).toContain("Rémi");
@@ -499,11 +444,11 @@ describe("annonces Discord des résultats et des decks", () => {
 
   it("n'envoie rien sans webhook et n'échoue pas si Discord refuse", async () => {
     const none = await start({});
-    await none.client.reportGame({ summary: game("g1"), log: "QQ==" });
+    await announceGame(none.options, "Les amis", game("g1"));
     await none.client.shareDeck({ id: "d1", name: "A", text: "", deck: deck("A") });
     expect(none.hooks).toHaveLength(0);
     const refused = await start({ resultsWebhookUrl: hook("r"), decksWebhookUrl: hook("d") }, 500);
-    await refused.client.reportGame({ summary: game("g1"), log: "QQ==" });
+    await announceGame(refused.options, "Les amis", game("g1"));
     await refused.client.shareDeck({ id: "d1", name: "A", text: "", deck: deck("A") });
     expect(refused.hooks).toHaveLength(2);
   });

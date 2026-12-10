@@ -1,6 +1,6 @@
 /**
  * La partie vue par un bot, sous la forme d'un `GameState` sur lequel ses fonctions de choix tournent telles quelles
- * (lot 3 des parties en ligne, docs/etudes/parties-en-ligne.md).
+ * (bots des tables en ligne, docs/serveur-maison.md).
  *
  * Sur une table du serveur en ligne, ce n'est pas le serveur qui fait réfléchir les bots : il envoie cet état à
  * l'appli d'un joueur (le pilote), qui choisit le coup et le renvoie. L'appli ne doit rien apprendre de plus que ce

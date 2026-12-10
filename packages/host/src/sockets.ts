@@ -16,7 +16,7 @@ export const HEARTBEAT_MS = 15_000;
  * Options du `WebSocketServer`. Compression `permessage-deflate` (RFC 7692) :
  * chaque action renvoie la vue complète à chaque joueur (≈ 80 Ko), réduite à
  * ≈ 9 % pour 2 à 4 ms de CPU par action (mesure du lot 0,
- * docs/etudes/parties-en-ligne.md). Sans contexte gardé d'un message à
+ * docs/serveur-maison.md). Sans contexte gardé d'un message à
  * l'autre, comme la mesure : pas de mémoire de compression par connexion.
  * Le client (WebSocket du navigateur, d'Electron ou de Node) la négocie seul ;
  * un client qui ne la propose pas reçoit les messages non compressés.

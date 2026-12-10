@@ -26,7 +26,7 @@ import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOp
  *                             (`hello`) porte le jeton d'appareil (`auth`) : seul un membre du groupe de la
  *                             table entre, sous son nom du groupe, et retrouve sa place depuis tout appareil.
  *
- * Plan du chantier : docs/etudes/parties-en-ligne.md ; installation : docs/serveur-maison.md.
+ * Décisions, installation et pièges : docs/serveur-maison.md.
  */
 
 export interface Serveur {

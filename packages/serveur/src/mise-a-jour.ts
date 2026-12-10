@@ -2,7 +2,7 @@ import type { Journal } from "./journal.js";
 import type { TableInfo } from "./tables.js";
 
 /**
- * Mises à jour du serveur après les parties (lot 6 des parties en ligne, docs/serveur-maison.md).
+ * Mises à jour du serveur après les parties (docs/serveur-maison.md).
  *
  * 1. Le serveur demande régulièrement au registre d'images (GHCR) la plus haute version `0.1.<n>` publiée.
  * 2. Plus récente que la sienne (et mode automatique) : « mise à jour en attente ». Plus de nouvelle table

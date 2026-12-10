@@ -1,7 +1,7 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
 import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
-import type { GameHistoryEntry, ReportGameInput } from "./history.js";
+import type { GameHistoryEntry } from "./history.js";
 import type { BugReportResult, BugReportUpload } from "./bug-report.js";
 
 /**
@@ -14,7 +14,7 @@ import type { BugReportResult, BugReportUpload } from "./bug-report.js";
 /** Port du serveur central d'essai local (celui des parties est 47474). */
 export const CENTRAL_DEFAULT_PORT = 47475;
 
-/** Serveur Magic Trims proposé par défaut (serveur maison, lot 7 de `docs/etudes/parties-en-ligne.md`). */
+/** Serveur Magic Trims proposé par défaut (serveur maison, `docs/serveur-maison.md`). */
 export const CENTRAL_DEFAULT_URL = "https://mtg.trimards-island.org";
 
 export interface CentralMember {
@@ -300,11 +300,6 @@ export class CentralClient {
 
   unshareDeck(id: string): Promise<void> {
     return this.request("DELETE", `/api/decks/${encodeURIComponent(id)}`);
-  }
-
-  /** Enregistre une partie terminée dans l'historique du groupe (sans effet si elle y est déjà). */
-  reportGame(input: ReportGameInput): Promise<GameHistoryEntry> {
-    return this.request("PUT", `/api/games/${encodeURIComponent(input.summary.id)}`, input, 60_000);
   }
 
   /** Bouton « Signaler un bug » : le serveur ouvre un post dans le forum Discord des bugs. */

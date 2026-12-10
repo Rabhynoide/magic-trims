@@ -30,10 +30,6 @@ Tous les réglages (points de vie, poison, partage entre coéquipiers…) resten
 
 `evaluateOutcome()` indique les joueurs éliminés (points de vie, poison, blessures de commandant, abandon) et les vainqueurs selon le mode.
 
-## Serveur central (facultatif)
-
-Un petit serveur commun permet de **partager ses decks avec son groupe d'amis** (onglet « Communauté » de la liste des decks). Il est facultatif : sans lui, le jeu fonctionne exactement pareil. Il tourne dans le serveur maison en Docker (`docs/serveur-maison.md`). Mise en ligne, comptes (code de groupe + pseudo) et essai local : voir [docs/serveur-central.md](docs/serveur-central.md).
-
 ## Lancer l'appli
 
 ```sh
@@ -101,9 +97,9 @@ Windows peut afficher un avertissement SmartScreen à la première installation 
 
 ## Jouer en ligne
 
-Les parties entre amis se jouent aux **tables en ligne** du serveur maison du groupe (un conteneur Docker, `docs/serveur-maison.md`) : on se connecte une fois avec Discord, on ouvre sa table ou on rejoint celle d'un ami, et on reprend sa place même depuis un autre PC. Rien à ouvrir sur la box.
+Les parties entre amis se jouent aux **tables en ligne** du serveur maison du groupe (un conteneur Docker) : connexion Discord une fois, on ouvre sa table ou on rejoint celle d'un ami, et on reprend sa place même depuis un autre PC. Le même serveur partage les decks du groupe (onglet « Communauté »), synchronise tes decks entre tes PC, garde l'historique des parties et reçoit les signalements de bugs. Rien à ouvrir sur la box. Le **solo hors ligne** contre des bots tourne dans l'appli, sur le PC seulement, avec sauvegarde automatique.
 
-Le **solo hors ligne** contre des bots tourne dans l'appli, sur le PC seulement (aucun port ouvert). La partie est sauvegardée automatiquement et peut être reprise.
+Installation et réglages du serveur : [docs/serveur-maison.md](docs/serveur-maison.md) ; signalement des bugs : [docs/discord-forum.md](docs/discord-forum.md).
 
 ## Organisation du code
 
@@ -112,7 +108,7 @@ packages/
   core/     Logique de jeu pure, protocole réseau et client de connexion
   host/     Arbitre des parties : tables du serveur maison et solo de l'appli (Node.js)
   app/      Appli Windows (Electron + React)
-  central/  Serveur central : comptes Discord, decks partagés, historique (docs/serveur-central.md)
+  central/  Serveur central : comptes Discord, decks partagés, historique (docs/serveur-maison.md)
   serveur/  Serveur maison (Docker) : central + tables de jeu (docs/serveur-maison.md)
 ```
 
