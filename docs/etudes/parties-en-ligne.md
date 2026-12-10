@@ -1,6 +1,6 @@
 # Parties en ligne sur un serveur Magic Trims hébergé chez le user (étude, 2026-12-10)
 
-Plan du chantier, décisions du user comprises. Rien n'est codé. Le serveur central existant est décrit dans `docs/serveur-central.md`.
+Plan du chantier, décisions du user comprises. Lot 0 (mesure) fait le 2026-12-10 : voir « Mesure du lot 0 ». Le serveur central existant est décrit dans `docs/serveur-central.md`.
 
 ## Périmètre voulu par le user
 
@@ -52,16 +52,45 @@ Chiffres relevés le 2026-12-10 sur la documentation de Cloudflare ([Workers](ht
 
 - **Un seul serveur Magic Trims, dans un conteneur Docker chez le user** : le serveur central actuel (`packages/central`, déjà exécutable sous Node : `server.ts` + SQLite) et les tables (`packages/host` en mode serveur, **2 tables au plus**), dans le même processus et la même image. Il couvre les comptes Discord, les decks, l'historique, les annonces Discord, les traductions et leur tâche de fond, et les parties. Un seul sous-domaine derrière BunkerWeb (`https://` pour l'API, `wss://` pour les tables).
 - **Cloudflare abandonné à la bascule** : les decks, groupes et historique y sont migrés (lot 7), puis le Worker est arrêté.
-- **Ressources** : 1 à 2 vCPU, 1 à 2 Go de mémoire, 10 Go de disque. Estimation à confirmer par la mesure du lot 0.
+- **Ressources** (confirmées par la mesure du lot 0, section suivante) : **1 vCPU, 1 Go de mémoire** (limite Docker 1 Go, 512 Mo suffisent en pratique), 10 Go de disque. Le débit montant de la maison compte plus que le CPU : activer la compression WebSocket au lot 1.
 - **BunkerWeb** : activer le WebSocket sur le service (`REVERSE_PROXY_WS=yes`) et vérifier que ses limites de débit (`limit_req`) et le blocage des comportements suspects ne coupent pas une partie (rafales de messages, reconnexions).
 - **Panne** : si le serveur de la maison ou sa connexion tombe, tout le jeu en ligne s'arrête (tables, partage et synchro des decks, historique). Risque accepté par le user. Le hors ligne n'est pas touché, et les decks restent sur chaque PC.
 - **Avantages** : gratuit, aucune limite de CPU ni de requêtes, une seule image et une seule mise à jour (versions jamais désalignées), identité Discord vérifiée sur place, données chez le user. **Inconvénients** : dépend du courant et de la connexion de la maison.
+
+## Mesure du lot 0 (2026-12-10)
+
+Script : `node --expose-gc --import tsx scripts/bots/mesure-serveur.mts [--decks "a,b,c,d"] [--parties 8] [--graine 1] [--bot simple] [--json fichier]`. Des bots jouent des parties (hors mesure : en ligne, ce sont les applis qui font réfléchir les bots), puis chaque partie est rejouée action par action en mesurant ce que fait le serveur pour une action reçue, comme `GameHost.action` : `applyAction`, une vue par joueur (`viewFor`, couches calculées une fois, cartes déjà envoyées retirées, journal limité à 150 lignes), mise en JSON des vues, et sauvegarde de l'état (`JSON.stringify` à chaque action, alors que l'hôte regroupe les sauvegardes toutes les 500 ms : majorant).
+
+Machine de mesure : conteneur cloud, Intel Xeon 2,1 GHz, Node 22, moteur 24, bots « simple ». Decks Blame Game, Creative Energy, Timey, Landing (+ Federation à 5).
+
+| Par action reçue (ms) | 4 joueurs, 8 parties, 5 741 actions | 5 joueurs, 4 parties, 4 421 actions |
+|---|---|---|
+| `applyAction` (moyenne / p99 / max) | 3,5 / 21 / 244 | 4,3 / 25 / 79 |
+| Vues des joueurs | 4,0 / 9 / 19 | 6,7 / 14 / 35 |
+| JSON des vues | 1,3 / 2,4 / 5,6 | 2,2 / 4,0 / 6,6 |
+| Sauvegarde de l'état | 1,6 / 2,7 / 6,4 | 2,2 / 3,7 / 7,0 |
+| **Total** (moyenne / médiane / p95 / p99 / max) | **10 / 9 / 19 / 31 / 254** | **15 / 14 / 28 / 42 / 100** |
+| Par partie | 600 à 960 actions, **5 à 11 s de CPU** | 1 000 à 1 240 actions, **14 à 22 s de CPU** |
+| Envoyé aux joueurs, sans compression | 180 à 320 Mo par partie (82 Ko par joueur et par action) | 490 à 630 Mo par partie (100 Ko) |
+| Avec `permessage-deflate` | ≈ 9 % de la taille, + 2,3 ms de CPU par action | ≈ 8 %, + 3,7 ms |
+| État sauvegardé | 480 Ko (max 610 Ko) | 600 Ko (max 720 Ko) |
+
+Les plus lents sont des `nextStep` (combat, déclencheurs en série : jusqu'à 250 ms une fois sur 10 000), puis `castSpell`, `declareAttackers`, `declareBlockers` (15 à 24 ms en moyenne). Mémoire : socle du processus (Node + tsx + moteur chargé) ≈ 100 Mo de RSS dont 21 Mo de tas ; **une table en cours retient moins de 3 Mo de tas** (pic échantillonné), les decks résolus moins de 1 Mo.
+
+**Dimensionnement retenu** :
+
+- **CPU** : une partie de 4 joueurs coûte ≈ 10 s de CPU pour une à deux heures de jeu, soit moins de 1 % d'un cœur ; 2 tables à 5 joueurs restent sous 2 %. Node n'utilise qu'un fil pour le moteur : un 2ᵉ vCPU ne sert qu'au ramasse-miettes, au système et à SQLite. **1 vCPU suffit** ; le pire cas mesuré (une action de 250 ms) fige l'autre table un quart de seconde, sans gêne au tour par tour. Les bots (5 à 9 s par partie en plus, et beaucoup plus pour les bots « evalue » ou « recherche ») restent sur les applis, comme décidé.
+- **Mémoire** : ≈ 100 Mo pour le processus, quelques Mo par table, plus le serveur central (SQLite, quelques dizaines de Mo). **Limite Docker de 1 Go**, avec beaucoup de marge (512 Mo suffiraient).
+- **Réseau, le vrai point à traiter** : chaque action renvoie la vue complète à chaque joueur. Sans compression, une partie de 4 joueurs envoie 200 à 300 Mo, avec des rafales de plusieurs Mbit/s quand les priorités passent vite, ce qui pèse sur le débit montant d'une connexion domestique. Le serveur WebSocket de l'hôte (`packages/host/src/server.ts`) n'active pas `perMessageDeflate` : **au lot 1, l'activer** (≈ 9 % de la taille, ≈ 25 Mo par partie, pour 2 à 4 ms de CPU par action), et vérifier que BunkerWeb laisse passer l'extension `Sec-WebSocket-Extensions`. Plus tard, si besoin : n'envoyer que les changements de la vue (diff) plutôt que la vue entière.
+- **Cloudflare gratuit** (pour mémoire) : la moyenne de 10 ms par action atteint déjà la limite de 10 ms de CPU, ce qui confirme l'abandon.
+
+Limites de la mesure : bots « simple » (des humains font autant d'actions, mais les choix diffèrent), quatre decks seulement, CPU cloud partagé (un cœur de serveur maison récent est en général plus rapide), et `tsx` gonfle un peu le socle mémoire par rapport à du JavaScript compilé.
 
 ## Lots proposés (une PR chacun)
 
 | Lot | Contenu | Modèle conseillé |
 |---|---|---|
-| **0. Mesure** | Rejouer une partie enregistrée et mesurer le CPU et la mémoire de chaque action (`applyAction` + vues des joueurs) dans Node, pour confirmer le dimensionnement du conteneur. | Sonnet |
+| **0. Mesure** (fait, 2026-12-10) | Rejouer une partie enregistrée et mesurer le CPU et la mémoire de chaque action (`applyAction` + vues des joueurs) dans Node, pour confirmer le dimensionnement du conteneur. | Sonnet |
 | **1. Serveur unique** | Serveur Node regroupant `packages/central` (renforcé : il n'était qu'un serveur d'essai, avec le SQLite de Node marqué expérimental ; base sur un volume, journaux, arrêt propre) et le mode serveur de `packages/host` (sans Electron ni UPnP, plusieurs tables, 2 au plus, réglable). Image Docker (`Dockerfile`, image publiée par la CI sur GHCR), configuration par variables d'environnement (port, nombre de tables, identifiants Discord, clé d'administration, webhooks), état des tables sauvegardé sur le volume, reconnexion. L'hôte local de l'appli (réseau local, solo) reste identique. | Opus |
 | **2. Tables et identité** | Création de table et entrée réservées aux membres du groupe, vérifiées directement avec le jeton Discord de l'appli (même processus). Tables listées dans l'appli à la place de `/api/rooms`, webhook Discord à l'ouverture. Vote « attendre / mettre fin » quand un joueur se déconnecte. Vérification des cartes (`cardVerifier`) et limite de débit (`rate-limit.ts`) reprises de l'hôte. Résultat et journal enregistrés directement dans l'historique du groupe. | Opus |
 | **3. Bots pilotés par un joueur** | Les sièges de bots sont confiés à l'appli du créateur de la table. Elle reçoit **la vue du bot seulement** (jamais l'état complet : sinon elle verrait les mains de tout le monde), réfléchit en local et envoie les actions du bot. Le serveur vérifie que seul ce joueur joue pour ce bot. Si son appli se déconnecte, on passe au vote du lot 2. À vérifier : `chooseBotAction` (`core/src/bot.ts`) prend aujourd'hui un `GameState` complet. Il faut qu'il joue à partir de la vue du joueur (déjà exigé par `docs/etudes/bots.md`). | Opus |
@@ -70,7 +99,7 @@ Chiffres relevés le 2026-12-10 sur la documentation de Cloudflare ([Workers](ht
 | **6. Versions et mises à jour** | La CI publie l'image Docker de chaque version. Le serveur voit qu'une nouvelle version existe et passe en « mise à jour en attente » : plus de nouvelle table, puis redémarrage sur la nouvelle image quand la dernière partie se termine (par exemple Watchtower déclenché par le serveur, ou l'API de Portainer). Page d'administration servie par le serveur (accès réservé au user : compte Discord désigné ou clé d'administration) : version en ligne et version disponible, tables en cours, boutons « Mettre à jour maintenant » et « Attendre la fin des parties ». Les applis dont le `ENGINE_VERSION` diffère de celui du serveur ne peuvent ni créer ni rejoindre de table, avec un message clair (« le serveur se met à jour après les parties en cours »). Touche `.github/workflows/` : nécessaire ici. | Opus |
 | **7. Bascule** | Export des données Cloudflare (groupes, joueurs, decks privés et partagés, historique) par la commande d'administration `npm run central`, import dans la base du serveur maison. Nouvelle adresse de retour dans l'application Discord, adresse du serveur changée dans l'appli. Les appareils devront se reconnecter (jetons à recréer). Arrêt du Worker. Mise à jour de `docs/serveur-central.md`. À faire une fois les lots 1, 2 et 6 en place. | Sonnet |
 
-Ordre conseillé : **0**, puis **1** (serveur unique) → **5** (traductions) → 2 → 3 → 4 → 6, et **7** (bascule) pour la mise en service.
+Ordre conseillé : **0** (fait), puis **1** (serveur unique) → **5** (traductions) → 2 → 3 → 4 → 6, et **7** (bascule) pour la mise en service.
 
 ## Points d'attention
 
