@@ -504,7 +504,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       throw new ActionError(`${g.players[deciding.ability!.decider ?? deciding.controllerId]!.name} doit d'abord décider pour la capacité de ${deciding.ability!.sourceName}.`);
     }
     const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
-    if (copying) throw new ActionError(`${g.players[copying.retargetBy ?? copying.controllerId]!.name} doit d'abord choisir les cibles de ${copying.retargetBy ? "" : "la copie de "}${cardName(g, copying)}.`);
+    if (copying) throw new ActionError(`${g.players[copying.retargetBy ?? copying.controllerId]!.name} doit d'abord choisir les cibles de ${!copying.retargetBy && (copying.spellCopy || copying.ability) ? "la copie de " : ""}${cardName(g, copying)}.`);
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       throw new ActionError(
