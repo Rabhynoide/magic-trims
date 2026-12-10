@@ -129,13 +129,14 @@ describe("registre GHCR", () => {
 
 describe("Watchtower", () => {
   it("appelle /v1/update avec le jeton et le nom de l'image sans étiquette", async () => {
-    let vu: { url: string; auth: string } | null = null;
+    let vu: { url: string; auth: string; methode: string | undefined } | null = null;
     const faux = (async (url: string | URL | Request, init?: RequestInit) => {
-      vu = { url: String(url), auth: (init?.headers as Record<string, string>).Authorization! };
-      return new Response("ok");
+      vu = { url: String(url), auth: (init?.headers as Record<string, string>).Authorization!, methode: init?.method };
+      // Comme nickfedor/watchtower : POST seulement (GET → 405), 202 en mode asynchrone.
+      return init?.method === "POST" ? new Response(null, { status: 202 }) : new Response(null, { status: 405 });
     }) as typeof fetch;
     await watchtower({ url: "http://watchtower:8080/", jeton: "j", image: "ghcr.io/a/b:latest", fetch: faux }).lancer();
-    expect(vu).toEqual({ url: "http://watchtower:8080/v1/update?image=ghcr.io%2Fa%2Fb", auth: "Bearer j" });
+    expect(vu).toEqual({ url: "http://watchtower:8080/v1/update?image=ghcr.io%2Fa%2Fb&async=true", auth: "Bearer j", methode: "POST" });
     const refus = (async () => new Response(null, { status: 401 })) as unknown as typeof fetch;
     await expect(watchtower({ url: "http://w:8080", jeton: "j", image: "ghcr.io/a/b", fetch: refus }).lancer()).rejects.toThrow("jeton");
   });

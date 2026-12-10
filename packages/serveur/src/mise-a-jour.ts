@@ -77,22 +77,25 @@ export function registreGhcr(options: { image: string; jeton?: string; utilisate
 }
 
 /**
- * Watchtower en mode API HTTP (`WATCHTOWER_HTTP_API_UPDATE=true`) : `GET /v1/update?image=…` avec le jeton.
- * La requête dure le temps du téléchargement de l'image ; Watchtower arrête ensuite ce conteneur, donc
- * d'ordinaire elle ne revient jamais (la connexion se coupe avec le processus).
+ * Watchtower en mode API HTTP (`--http-api-update`) : `POST /v1/update?image=…&async=true` avec le jeton.
+ * Le fork `nickfedor/watchtower` n'accepte que `POST` (un `GET` répond 405) ; `async=true` le fait répondre
+ * 202 tout de suite au lieu de garder la requête ouverte pendant le téléchargement de l'image. Il arrête
+ * ensuite ce conteneur pour le recréer (l'ancien `containrrr/watchtower` accepte aussi `POST` et ignore `async`).
  */
 export function watchtower(options: { url: string; jeton: string; image: string; fetch?: typeof fetch; timeoutMs?: number }): Declencheur {
   const f = options.fetch ?? fetch;
   return {
     async lancer() {
-      const url = `${options.url.replace(/\/+$/, "")}/v1/update?image=${encodeURIComponent(options.image.replace(/:[^/]*$/, ""))}`;
+      const url = `${options.url.replace(/\/+$/, "")}/v1/update?image=${encodeURIComponent(options.image.replace(/:[^/]*$/, ""))}&async=true`;
       const r = await f(url, {
+        method: "POST",
         headers: { Authorization: `Bearer ${options.jeton}` },
         signal: AbortSignal.timeout(options.timeoutMs ?? 15 * 60_000),
       }).catch((err: unknown) => {
         throw new Error(`Watchtower injoignable à ${options.url} (${(err as Error)?.message ?? err}) : conteneur arrêté, ou pas dans le même réseau Docker ?`);
       });
       if (r.status === 401 || r.status === 403) throw new Error("Watchtower refuse le jeton (MAGIC_TRIMS_WATCHTOWER_JETON ≠ WATCHTOWER_HTTP_API_TOKEN)");
+      if (r.status === 429) throw new Error("Watchtower fait déjà une mise à jour (429) : réessaie dans quelques minutes");
       if (!r.ok) throw new Error(`Watchtower : réponse ${r.status}`);
       await r.text().catch(() => "");
     },
@@ -137,7 +140,7 @@ export interface MiseAJourOptions {
   premierDelaiMs?: number;
   /** Fréquence à laquelle les tables sont regardées pendant l'attente (15 s par défaut). */
   examenMs?: number;
-  /** Watchtower a répondu mais le serveur tourne encore après ce délai : la mise à jour n'a pas eu lieu (3 min). */
+  /** Watchtower a répondu mais le serveur tourne encore après ce délai : la mise à jour n'a pas eu lieu (5 min). */
   delaiRedemarrageMs?: number;
   now?: () => number;
 }
@@ -322,7 +325,7 @@ export class MiseAJour {
         // n'a rien trouvé de plus récent. Passé le délai, la mise à jour est considérée comme non faite.
         const t = setTimeout(
           () => echec("Watchtower a répondu mais le serveur n'a pas redémarré (image déjà à jour, ou conteneur sans l'étiquette com.centurylinklabs.watchtower.enable=true ?)."),
-          this.options.delaiRedemarrageMs ?? 180_000,
+          this.options.delaiRedemarrageMs ?? 300_000,
         );
         t.unref?.();
         this.timers.push(t);
