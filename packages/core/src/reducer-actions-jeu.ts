@@ -47,9 +47,10 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
       if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
     }
     card.faceIndex = faceIndex;
+    // Le terrain est joué avant d'arriver : « joue Game Trail » précède « révèle Forest : Game Trail arrive dégagé ».
+    log(g, actor.id, `${actor.name} joue ${cardName(g, card)}.`);
     const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
     actor.landsPlayed += 1;
-    log(g, actor.id, `${actor.name} joue ${cardName(g, played)}.`);
     usePlayPermission(g, actor, played, topPlay, gyPlay);
     emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });
   },

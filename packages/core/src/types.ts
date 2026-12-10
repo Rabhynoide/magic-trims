@@ -944,6 +944,8 @@ export interface LogEntry {
   actorId: PlayerId | null;
   /** Texte en français, déjà expurgé des informations cachées. */
   message: string;
+  /** Annonce de la fin de la partie (104.1) : plus rien n'est écrit après (retours d'exil, déclencheurs, étapes). */
+  final?: true;
 }
 
 export type GameModeType = "freeForAll" | "duel" | "teams" | "twoHeadedGiant" | "star" | "archenemy";

@@ -3,7 +3,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { extraDiceFor, sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -716,7 +716,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
       if (losers.length === 0) break;
       for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
-      log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} (X = ${x}, ${plural(caster.zones.library.length, "carte")} dans sa bibliothèque) !`);
+      logGameEnd(g, `${caster.name} gagne la partie grâce à ${sourceName} (X = ${x}, ${plural(caster.zones.library.length, "carte")} dans sa bibliothèque) !`);
       leaveGame(g, losers);
       break;
     }
@@ -729,7 +729,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
       if (losers.length === 0) break;
       for (const p of losers) p.lostReason = `${caster.name} gagne avec ${sourceName}`;
-      log(g, null, `${caster.name} gagne la partie grâce à ${sourceName} !`);
+      logGameEnd(g, `${caster.name} gagne la partie grâce à ${sourceName} !`);
       leaveGame(g, losers);
       break;
     }
