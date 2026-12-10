@@ -72,13 +72,16 @@ export function Table() {
             ))}
           </div>
           <TurnBand view={view} isActive={drivesTurn} />
-          <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
+          {/* Partie basse (3/5 de la hauteur, demande du user) : son board, sa main, ses boutons. */}
+          <div className="board-mine">
+            <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
+            <Hand view={view} />
+            <CombatPanel view={view} isActive={isActive} combat={combatUi} />
+            <DamageSplitPanel view={view} />
+            <Toolbar view={view} isActive={drivesTurn} />
+          </div>
           <CenterStack view={view} />
         </div>
-        <Hand view={view} />
-        <CombatPanel view={view} isActive={isActive} combat={combatUi} />
-        <DamageSplitPanel view={view} />
-        <Toolbar view={view} isActive={drivesTurn} />
       </div>
 
       <aside className="sidebar">
