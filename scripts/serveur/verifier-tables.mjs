@@ -7,7 +7,7 @@
 //
 // Node 22 ou plus (fetch et WebSocket intégrés). Si tu n'as pas encore de table ouverte, le script en ouvre
 // une : le salon Discord des annonces reçoit alors « … ouvre une table en ligne ». La table vide se ferme
-// seule au bout de 30 minutes.
+// seule au bout de 5 minutes.
 
 import { api as appel, bilan, connexionDiscord, ko, ok, retirerAppareil, sante as verifierSante } from "./commun.mjs";
 

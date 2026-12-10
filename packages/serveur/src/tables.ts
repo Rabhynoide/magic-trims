@@ -57,11 +57,11 @@ export interface TableManagerOptions {
   maxTables: number;
   log: Journal;
   app?: AppVersion;
-  /** Salon (partie non commencée) sans personne : supprimé après ce délai (30 min par défaut). */
+  /** Salon (partie non commencée) sans personne : supprimé après ce délai (5 min par défaut). */
   idleLobbyMs?: number;
-  /** Partie commencée sans personne de connecté : abandonnée après ce délai (12 h par défaut). */
+  /** Partie commencée sans personne de connecté : abandonnée après ce délai (30 min par défaut). */
   abandonedMs?: number;
-  /** Partie terminée sans personne de connecté : supprimée après ce délai (5 min par défaut). */
+  /** Partie terminée sans personne de connecté : supprimée après ce délai (1 min par défaut). */
   finishedMs?: number;
   /** Connexions au plus par table (5 joueurs, reconnexions et onglets en trop compris). */
   maxSocketsPerTable?: number;
@@ -200,11 +200,11 @@ export class TableManager {
       if (table.sockets.size > 0) continue;
       const idle = now - table.lastActivity;
       let reason: string | null = null;
-      if (table.finishedAt !== null && now - table.finishedAt >= (this.options.finishedMs ?? 5 * 60_000) && idle >= (this.options.finishedMs ?? 5 * 60_000)) {
+      if (table.finishedAt !== null && now - table.finishedAt >= (this.options.finishedMs ?? 60_000) && idle >= (this.options.finishedMs ?? 60_000)) {
         reason = "partie terminée";
-      } else if (!table.host.started && idle >= (this.options.idleLobbyMs ?? 30 * 60_000)) {
+      } else if (!table.host.started && idle >= (this.options.idleLobbyMs ?? 5 * 60_000)) {
         reason = "salon vide";
-      } else if (table.host.started && idle >= (this.options.abandonedMs ?? 12 * 3_600_000)) {
+      } else if (table.host.started && idle >= (this.options.abandonedMs ?? 30 * 60_000)) {
         reason = "partie abandonnée";
       }
       if (reason) void this.remove(table, reason);
