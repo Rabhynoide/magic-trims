@@ -1251,6 +1251,15 @@ export class GameHost {
     }
   }
 
+  /**
+   * Bouton « Signaler un bug » : journal complet de la partie en cours (état du moteur, graine, actions, Oracle),
+   * sans rien changer à la partie ni au résultat à venir. `null` avant le début de la partie.
+   */
+  bugSnapshot(): GameLogFile | null {
+    if (!this.game || !this.record) return null;
+    return this.buildReport(null).log;
+  }
+
   /** Résumé et journal complet de la partie ; `outcome` nul : partie interrompue, sans vainqueur. */
   private buildReport(outcome: ReturnType<typeof evaluateOutcome> | null): GameReport {
     const game = this.game!;

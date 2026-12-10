@@ -12,6 +12,21 @@ l'API REST de Discord.
 | 2. Mémoire | corps de l'issue | marqueur caché `<!-- discord-fil:<id> -->` : un fil n'est relayé qu'une fois, même si l'issue est fermée. |
 | 3. Vérification | Claude, à la demande du user | issues `a-verifier` : reproduire (compétence `analyse-partie` si un journal est joint), puis corriger en PR ou écarter ; retirer `a-verifier`. |
 
+## Bouton « 🐞 Signaler un bug » de l'appli
+
+Accueil, salon et barre d'outils de la partie (`packages/app/src/renderer/src/components/BugReport.tsx`). Au clic, l'appli capture la fenêtre, puis ouvre un formulaire : titre, « ce qui s'est passé », « ce que j'attendais ». Le rapport part au **serveur maison** (`POST /api/bug-reports`, `packages/central/src/handler.ts`), qui ouvre un post dans le forum par un **webhook du forum** (`DISCORD_BUGS_WEBHOOK_URL`, étiquettes facultatives `DISCORD_BUGS_TAG_IDS`) : aucun jeton dans l'appli, pas de compte GitHub pour les amis. Sans connexion au serveur, « Enregistrer sur ce PC » écrit les mêmes fichiers dans `rapports-bugs/` du dossier de données de l'appli.
+
+| Pièce jointe du post | Contenu |
+|---|---|
+| texte du post | format du modèle ci-dessous : observé, attendu, type de partie, moment (tour, étape, joueur actif, priorité), choix en attente, pile, carte de l'aperçu, joueurs et commandants, versions (appli, commit, moteur, protocole) ; aucune mention possible |
+| `capture.png` | la fenêtre au moment du clic (le joueur peut la retirer) |
+| `rapport-bug.json` | le rapport (`BugReportInput`, `core/src/bug-report.ts`), petit : recopié dans l'issue |
+| `journal-partie-bug-*.json` | journal complet (`GameLogFile` : graine, actions, état final du moteur, Oracle, instantanés), rejouable avec la compétence `analyse-partie`. Solo : envoyé par l'appli (hôte local, `GameHost.bugSnapshot`). Table en ligne : pris par le serveur lui-même, seulement pour un membre assis à la table. Allégé au-delà de 6 Mo (`bugLogJson`) |
+
+Le contexte vient de la **vue** du joueur, jamais de l'état complet (rien de caché n'y entre) ; le journal complet, lui, contient tout (mains comprises) : c'est un outil de débogage entre amis. Limite : 6 rapports par membre et par heure.
+
+**Journaux trop gros pour une issue (plus de 40 Ko)** : le relais les range sur la branche `rapports-discord` (`fils/<id du fil>/<nom>.json`, créée depuis la branche par défaut au premier besoin ; d'où `contents: write` dans le workflow) et l'issue donne la commande `git fetch origin rapports-discord && git show origin/rapports-discord:fils/…`. Seulement du JSON valide, au nom de fichier sûr, 20 Mo au plus.
+
 ## Règles du « accepté »
 
 - Le message doit être écrit par le compte `DISCORD_APPROBATEUR_ID` (ni bot, ni webhook) et **commencer** par « accepté » (« Accepté ! », « accepté, je regarde » ; casse et accents indifférents). « pas accepté » ou « refusé » ne comptent pas.

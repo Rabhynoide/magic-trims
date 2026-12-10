@@ -41,6 +41,9 @@ services:
       # DISCORD_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
       # DISCORD_RESULTS_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
       # DISCORD_DECKS_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
+      # Bouton « Signaler un bug » de l'appli : webhook du forum des bugs (docs/discord-forum.md)
+      # DISCORD_BUGS_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
+      # DISCORD_BUGS_TAG_IDS: "123456789012345678"   # étiquette(s) du forum, facultatif
       # MAGIC_TRIMS_MAX_TABLES: "2"
       # Mises à jour après les parties (lot 6) : le serveur appelle Watchtower, plus bas
       MAGIC_TRIMS_WATCHTOWER_URL: "http://watchtower:8080"
@@ -89,6 +92,8 @@ Si BunkerWeb est sur le même hôte Docker, mieux vaut retirer `ports:` et mettr
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | (obligatoires) | Application Discord. |
 | `ADMIN_KEY` | (aucune : administration fermée) | Clé des commandes `npm run central -- … --cle`. 24 caractères au moins. |
 | `DISCORD_WEBHOOK_URL`, `DISCORD_RESULTS_WEBHOOK_URL`, `DISCORD_DECKS_WEBHOOK_URL` | (aucun) | Annonces Discord (salles, résultats, decks partagés). |
+| `DISCORD_BUGS_WEBHOOK_URL` | (aucun) | Webhook du forum Discord des bugs : le bouton « 🐞 Signaler un bug » de l'appli y ouvre un post (`docs/discord-forum.md`). Sans lui, le bouton répond que le serveur n'a pas de forum des bugs. |
+| `DISCORD_BUGS_TAG_IDS` | (aucun) | Identifiants des étiquettes du forum à poser sur chaque post de bug, séparés par des virgules. |
 | `MAGIC_TRIMS_MAX_TABLES` | `2` | Tables en même temps (1 à 10). |
 | `MAGIC_TRIMS_LANGUES_CARTES` | `fr` | Langues dont le serveur cherche en tâche de fond les traductions de toutes les cartes (codes séparés par des virgules : `fr,de`). Les langues demandées par les applis du groupe s'y ajoutent d'elles-mêmes. |
 | `MAGIC_TRIMS_TRADUCTIONS` | (actif) | `non` coupe la tâche de fond des traductions (le serveur garde alors seulement ce que les applis lui envoient). |

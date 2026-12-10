@@ -116,6 +116,19 @@ export const TAILLE_MAX_JOURNAL = 40_000;
 export interface Journal {
   nom: string;
   contenu: string | null; // null : trop gros ou illisible
+  /** Trop gros pour l'issue : chemin du fichier sur la branche `BRANCHE_RAPPORTS`. */
+  archive?: string;
+}
+
+/** Branche où le relais range les journaux trop gros pour une issue (rapports du bouton « Signaler un bug »). */
+export const BRANCHE_RAPPORTS = "rapports-discord";
+/** Taille au plus d'un journal rangé sur la branche. */
+export const TAILLE_MAX_ARCHIVE = 20_000_000;
+
+/** Chemin d'un journal rangé sur la branche, ou `null` si le nom de fichier n'est pas sûr. */
+export function cheminArchive(filId: string, nom: string): string | null {
+  if (!/^\d+$/.test(filId) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/.test(nom)) return null;
+  return `fils/${filId}/${nom}`;
 }
 
 export interface DonneesIssue {
@@ -152,7 +165,9 @@ export function corpsIssue(d: DonneesIssue): string {
     .map((p) => `- \`${p.filename.replace(/`/g, "")}\` (${Math.round(p.size / 1024)} Ko${p.content_type ? `, ${p.content_type}` : ""})`);
 
   const journaux = d.journaux.map((j) =>
-    j.contenu === null
+    j.archive
+      ? `- \`${j.nom}\` : trop gros pour l'issue, rangé sur la branche \`${BRANCHE_RAPPORTS}\` : \`git fetch origin ${BRANCHE_RAPPORTS} && git show origin/${BRANCHE_RAPPORTS}:${j.archive} > ${j.nom}\``
+      : j.contenu === null
       ? `- \`${j.nom}\` : trop gros ou illisible pour être recopié ici, le récupérer sur Discord.`
       : `<details><summary>${j.nom.replace(/[<>`]/g, "")}</summary>\n\n~~~~json\n${j.contenu.replace(/~{3,}/g, "∼∼∼")}\n~~~~\n\n</details>`,
   );

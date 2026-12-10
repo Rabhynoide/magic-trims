@@ -5,6 +5,7 @@ import { SoundSettings } from "../../components/SoundSettings";
 import { session } from "../../session";
 import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
+import { BugReportButton } from "../../components/BugReport";
 
 /** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
 export function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
@@ -241,6 +242,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
       <ManualManaToggle />
       <SoundSettings />
       <CardLanguageSelect />
+      <BugReportButton />
       <button
         className="link danger"
         onClick={() => {

@@ -89,6 +89,10 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     webhookUrl: options.webhookUrl,
     resultsWebhookUrl: options.resultsWebhookUrl,
     decksWebhookUrl: options.decksWebhookUrl,
+    bugsWebhookUrl: options.bugsWebhookUrl,
+    bugsTagIds: options.bugsTagIds,
+    // Rapport de bug depuis une table en ligne : le journal complet est pris ici, jamais envoyé par l'appli.
+    bugSnapshot: (tableId, groupId, memberId) => tables.bugSnapshot(tableId, groupId, memberId),
   };
   const central = createHandler(store, handlerOptions);
   const groupName = (id: string) => store.listGroups().find((g) => g.id === id)?.name ?? "?";

@@ -2,6 +2,7 @@ import type { ResolvedDeck } from "./deck/resolve.js";
 import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry, ReportGameInput } from "./history.js";
+import type { BugReportResult, BugReportUpload } from "./bug-report.js";
 
 /**
  * Serveur central facultatif : partage de decks entre amis d'un même groupe
@@ -304,6 +305,11 @@ export class CentralClient {
   /** Enregistre une partie terminée dans l'historique du groupe (sans effet si elle y est déjà). */
   reportGame(input: ReportGameInput): Promise<GameHistoryEntry> {
     return this.request("PUT", `/api/games/${encodeURIComponent(input.summary.id)}`, input, 60_000);
+  }
+
+  /** Bouton « Signaler un bug » : le serveur ouvre un post dans le forum Discord des bugs. */
+  reportBug(upload: BugReportUpload): Promise<BugReportResult> {
+    return this.request("POST", "/api/bug-reports", upload, 60_000);
   }
 
   listGames(): Promise<GameHistoryEntry[]> {

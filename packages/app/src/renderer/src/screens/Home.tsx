@@ -11,6 +11,7 @@ import { CentralPanel } from "../components/CentralPanel";
 import { useCommunity } from "../community";
 import { HistoryPanel } from "../components/HistoryPanel";
 import { UpdateCheckButton } from "../components/UpdateCheckButton";
+import { BugReportButton } from "../components/BugReport";
 
 export function Home() {
   const s = useSession();
@@ -75,6 +76,7 @@ export function Home() {
           Commander entre amis, jusqu'à 5 joueurs.
           {version && <span className="app-version"> · Version {version}</span>}
           {inApp && <UpdateCheckButton />}
+          {inApp && <BugReportButton />}
         </p>
       </header>
 

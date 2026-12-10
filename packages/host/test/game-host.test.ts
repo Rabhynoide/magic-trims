@@ -502,6 +502,20 @@ describe("historique des parties", () => {
     return { host, alice, bruno, reports, botReports };
   }
 
+  it("donne le journal complet de la partie en cours pour un rapport de bug, sans toucher au résultat", () => {
+    const { host, bruno, reports } = table();
+    const bug = host.bugSnapshot()!;
+    expect(bug.finished).toBe(false);
+    expect(bug.seed).toBe(5);
+    expect(bug.finalState).toBeDefined();
+    expect(bug.actions.map((a) => (a.action as { type: string }).type)).toEqual(["keepHand", "keepHand"]);
+    expect(reports).toEqual([]);
+    // Le résultat de la partie est toujours remis une fois, plus tard.
+    bruno.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toHaveLength(1);
+    expect(new GameHost({ hostKey: "k" }).bugSnapshot()).toBeNull();
+  });
+
   it("remet une seule fois le résultat et le journal d'une partie entre vrais joueurs", () => {
     const { host, bruno, reports } = table();
     expect(reports).toEqual([]);

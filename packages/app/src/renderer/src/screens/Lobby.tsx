@@ -21,6 +21,7 @@ import { storage, type SavedDeck } from "../storage";
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { Modal } from "../components/Modal";
+import { BugReportButton } from "../components/BugReport";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy"];
 
@@ -132,14 +133,17 @@ export function Lobby() {
     <div className="lobby">
       <header className="lobby-header">
         <h1>Salon</h1>
-        <button
-          className="link"
-          onClick={() => {
-            if (!s.isHost || confirm("Quitter fermera la partie pour tout le monde. Continuer ?")) session.leave();
-          }}
-        >
-          Quitter
-        </button>
+        <span>
+          <BugReportButton />
+          <button
+            className="link"
+            onClick={() => {
+              if (!s.isHost || confirm("Quitter fermera la partie pour tout le monde. Continuer ?")) session.leave();
+            }}
+          >
+            Quitter
+          </button>
+        </span>
       </header>
 
       <div className="lobby-grid">

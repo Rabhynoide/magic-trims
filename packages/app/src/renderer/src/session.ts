@@ -39,6 +39,8 @@ export interface SessionState {
   lobby: LobbyState | null;
   view: GameView | null;
   host: HostInfo | null;
+  /** Table du serveur en ligne où l'on joue (rapport de bug : le serveur y prend le journal complet). */
+  onlineTableId: string | null;
   /** Chrono de réflexion (absent : pas de chrono). `receivedAt` : heure locale de réception. */
   clock: (ClockState & { receivedAt: number }) | null;
   /** Table en ligne : vote « attendre / mettre fin » quand un joueur est déconnecté. */
@@ -57,6 +59,7 @@ const initial: SessionState = {
   lobby: null,
   view: null,
   host: null,
+  onlineTableId: null,
   clock: null,
   vote: null,
   chat: [],
@@ -106,7 +109,7 @@ class Session {
     this.set({ connecting: true });
     try {
       const info = await api.startHost({ resume });
-      this.set({ host: info });
+      this.set({ host: info, onlineTableId: null });
       await this.join(websocketUrl("127.0.0.1", info.port), name, { hostKey: info.hostKey });
     } catch (err) {
       this.set({ connecting: false });
@@ -121,6 +124,7 @@ class Session {
   async joinOnlineTable(tableId: string) {
     const central = storage.getCentral();
     if (!central) return this.toast("Connecte-toi d'abord au groupe avec Discord (onglet Decks → Communauté).");
+    this.set({ onlineTableId: tableId, host: null });
     await this.join(tableSocketUrl(central.url, tableId), central.member.name, { auth: central.token });
   }
 
@@ -231,6 +235,11 @@ class Session {
       this.skipTranslations = () => undefined;
       if (this.state.translationsLoading) this.set({ translationsLoading: null });
     }
+  }
+
+  /** Vue reçue de l'hôte, noms de cartes en anglais (rapport de bug : le moteur lit l'Oracle anglais). */
+  get rawGameView(): GameView | null {
+    return this.rawView;
   }
 
   /** Heure de la dernière action envoyée par ce joueur (pour le son de priorité). */
