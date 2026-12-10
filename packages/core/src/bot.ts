@@ -63,6 +63,13 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Psychic Paper : le nom et le type de la créature équipée, sans changement.
   if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
+  // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
+  // Avant le lancement en cours de résolution : un autre joueur peut attendre cet ordre (déclencheurs « quand tu lances »)
+  // pendant que la proposition de lancer est déjà ouverte, et le moteur refuse tout le reste tant qu'il manque.
+  const order = g.triggerOrder?.find((o) => o.playerId === botId);
+  if (order) return { type: "orderTriggers", ids: [...order.ids] };
+  if (g.triggerOrder?.length) return null;
+
   // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
   if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
@@ -74,11 +81,6 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Mana « any combination » : le bot prend la première couleur permise.
   if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
   if (g.pendingMana) return null;
-
-  // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
-  const order = g.triggerOrder?.find((o) => o.playerId === botId);
-  if (order) return { type: "orderTriggers", ids: [...order.ids] };
-  if (g.triggerOrder?.length) return null;
 
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);
@@ -255,6 +257,13 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const foes = choice.options.filter((id) => g.cards[id]!.controllerId !== botId);
       const pick = foes.find((id) => g.cards[id]!.zone === "stack") ?? foes[0] ?? choice.options[0]!;
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: [pick] };
+    }
+    // Défausse « deux cartes, ou une seule carte d'un type » (Tezzeret) : un seul artefact s'il en a, sinon les cartes les plus chères.
+    if (choice.lessIfType) {
+      const typed = choice.options.find((id) => new RegExp(`\\b${choice.lessIfType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
+      if (typed) return { type: "chooseCards", cardId: picking.instanceId, cardIds: [typed] };
+      const dearest = [...choice.options].sort((a, b) => manaValue(g, b) - manaValue(g, a)).slice(0, choice.max);
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: dearest };
     }
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
