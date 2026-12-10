@@ -16,7 +16,7 @@ import type {
   GameHistoryEntry,
   LocalizedCard,
   CreatedTable,
-  OnlineTable,
+  OnlineTables as OnlineTableList,
   OpenRoom,
   OpenRoomInput,
   ResolvedDeck,
@@ -81,7 +81,7 @@ export interface CentralApi {
   closeRoom(conn: CentralConnection): Promise<CentralResult<void>>;
   listRooms(conn: CentralConnection): Promise<CentralResult<OpenRoom[]>>;
   /** Tables du serveur en ligne du groupe (serveur maison) et nombre de tables au plus. */
-  listTables(conn: CentralConnection): Promise<CentralResult<{ max: number; tables: OnlineTable[] }>>;
+  listTables(conn: CentralConnection): Promise<CentralResult<OnlineTableList>>;
   /** Ouvre la table du membre (ou rend celle qu'il a déjà) ; on y entre ensuite avec `session.joinOnlineTable`. */
   createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
   /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */

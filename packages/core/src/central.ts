@@ -1,4 +1,5 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
+import { ENGINE_VERSION } from "./engine-version.js";
 import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry, ReportGameInput } from "./history.js";
 
@@ -207,6 +208,17 @@ export interface OnlineTable {
   seated: boolean;
 }
 
+/** Réponse de `GET /api/tables`. */
+export interface OnlineTables {
+  /** Tables en même temps au plus sur le serveur. */
+  max: number;
+  tables: OnlineTable[];
+  /** Version du moteur du serveur (absente d'un serveur d'avant le lot 6) : une appli d'une autre version ne joue pas en ligne. */
+  engine?: number;
+  /** Mise à jour du serveur en attente de la fin des parties : message à afficher, plus de nouvelle table. */
+  maintenance?: string | null;
+}
+
 /** Table ouverte par `POST /api/tables`. */
 export interface CreatedTable {
   id: string;
@@ -342,13 +354,14 @@ export class CentralClient {
   }
 
   /** Tables du serveur en ligne (serveur maison seulement) ouvertes par le groupe, et nombre de tables au plus. */
-  listTables(): Promise<{ max: number; tables: OnlineTable[] }> {
+  listTables(): Promise<OnlineTables> {
     return this.request("GET", "/api/tables");
   }
 
   /** Ouvre une table sur le serveur en ligne ; on y entre ensuite avec `tableSocketUrl` et le jeton du groupe. */
   createTable(): Promise<CreatedTable> {
-    return this.request("POST", "/api/tables");
+    // La version du moteur : le serveur refuse une appli qui ne joue pas les mêmes règles que lui.
+    return this.request("POST", "/api/tables", { engine: ENGINE_VERSION });
   }
 
   /** Traductions du serveur modifiées depuis `since` (0 = toutes) : une page à la fois, `more` dit s'il en reste. */

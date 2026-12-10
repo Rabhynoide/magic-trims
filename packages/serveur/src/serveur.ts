@@ -10,12 +10,15 @@ import { journalMuet, type Journal } from "./journal.js";
 import { scryfallDeFond, TraductionsDeFond, type SourceCartes } from "./traductions.js";
 import type { ListePrecons } from "./precons.js";
 import { TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
+import { createAdmin } from "./admin.js";
+import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOptions, type SourceVersions } from "./mise-a-jour.js";
 
 /**
  * Le serveur Magic Trims hébergé chez le user : un seul processus et un seul
  * port pour tout le jeu en ligne.
  *
  *   GET  /sante               état du serveur (vérification de Docker), sans authentification
+ *   /admin                    page d'administration (clé `ADMIN_KEY`) : versions, mise à jour, tables (admin.ts)
  *   GET  /api/tables          tables du groupe du joueur connecté (jeton d'appareil Discord)
  *   POST /api/tables          ouvre une table (ou rend celle déjà ouverte par ce membre), message Discord
  *   /api/…                    serveur central (Discord, decks, historique, annonces) : packages/central
@@ -32,6 +35,8 @@ export interface Serveur {
   tables: TableManager;
   /** Tâche de fond des traductions (absente si coupée). */
   traductions: TraductionsDeFond | null;
+  /** Mises à jour après les parties (lot 6). */
+  miseAJour: MiseAJour;
   /** Arrêt propre : plus de nouvelle connexion, tables sauvegardées, base fermée. */
   close(): Promise<void>;
 }
@@ -49,6 +54,23 @@ export interface ServeurOptions extends ServeurConfig {
   dbPath?: string;
   /** Vérifie le texte des cartes des decks envoyés aux tables (Scryfall : `main.ts`) ; absent : pas de vérification (essais). */
   cardVerifier?: CardVerifier;
+  /**
+   * Mises à jour (tests) : source des versions et déclencheur remplaçant le registre GHCR et Watchtower de
+   * `miseAJour`, et délais.
+   */
+  majTest?: { source?: SourceVersions; declencheur?: Declencheur; options?: Partial<Omit<MiseAJourOptions, "version" | "tables" | "log" | "source" | "declencheur">> };
+}
+
+/**
+ * Une appli dont la version du moteur diffère de celle du serveur ne crée ni ne rejoint de table : les deux
+ * ne joueraient pas les mêmes règles. Rend le message à afficher, ou `null` (version absente : appli ancienne,
+ * laissée passer comme avant).
+ */
+export function engineProblem(engine: number | undefined): string | null {
+  if (engine === undefined || engine === ENGINE_VERSION) return null;
+  return engine < ENGINE_VERSION
+    ? `Ton appli n'a pas la même version des règles que le serveur (appli ${engine}, serveur ${ENGINE_VERSION}) : mets l'appli à jour pour jouer en ligne.`
+    : `Le serveur n'a pas encore la nouvelle version des règles (serveur ${ENGINE_VERSION}, ton appli ${engine}) : il se met à jour après les parties en cours. Réessaie dans un moment.`;
 }
 
 /** Délai laissé à une connexion pour se présenter (`hello` avec le jeton) avant d'être coupée. */
@@ -102,6 +124,18 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     : null;
   traductions?.demarrer();
 
+  const maj = options.miseAJour;
+  const miseAJour = new MiseAJour({
+    version: options.version,
+    tables: () => tables.list(),
+    log,
+    source: options.majTest?.source ?? (maj?.recherche ? registreGhcr({ image: maj.image, ...(maj.jeton ? { jeton: maj.jeton } : {}) }) : undefined),
+    declencheur: options.majTest?.declencheur ?? (maj?.watchtower ? watchtower({ ...maj.watchtower, image: maj.image }) : undefined),
+    ...(maj ? { auto: maj.auto, intervalleMs: maj.intervalleMin * 60_000 } : {}),
+    ...options.majTest?.options,
+  });
+  miseAJour.demarrer();
+
   const clientIp = (req: IncomingMessage) => {
     if (options.trustProxy) {
       const forwarded = req.headers["x-forwarded-for"];
@@ -123,12 +157,29 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     return token ? store.authenticate(token) : null;
   };
 
+  /** Version du moteur annoncée par l'appli dans le corps de `POST /api/tables` (absente d'une appli ancienne). */
+  async function readEngine(req: IncomingMessage): Promise<number | undefined> {
+    let raw = "";
+    for await (const chunk of req) {
+      raw += String(chunk);
+      if (raw.length > 4096) return undefined;
+    }
+    try {
+      const engine = (JSON.parse(raw) as { engine?: unknown })?.engine;
+      return typeof engine === "number" && Number.isInteger(engine) ? engine : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function handleTables(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const auth = await authenticate(req);
     if (!auth) return sendJson(res, 401, { error: "Connexion au groupe expirée : reconnecte-toi avec Discord." });
     if (req.method === "GET") {
       return sendJson(res, 200, {
         max: tables.max,
+        engine: ENGINE_VERSION,
+        maintenance: miseAJour.creationBloquee,
         tables: tables.list(auth.group.id).map((t) => ({
           id: t.id,
           createdAt: t.createdAt,
@@ -144,6 +195,11 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
       });
     }
     if (req.method === "POST") {
+      const versionProblem = engineProblem(await readEngine(req));
+      if (versionProblem) return sendJson(res, 409, { error: versionProblem, engine: ENGINE_VERSION });
+      const own = tables.list(auth.group.id).find((t) => t.creatorId === auth.member.id && !t.finished);
+      const blocked = miseAJour.creationBloquee;
+      if (blocked && (!own || miseAJour.entreeBloquee)) return sendJson(res, 503, { error: blocked, maintenance: true });
       try {
         const { id, existing } = tables.create(auth.group.id, auth.member);
         if (!existing) {
@@ -160,26 +216,38 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     res.end();
   }
 
+  const sante = () => ({
+    ok: true,
+    version: options.version,
+    engine: ENGINE_VERSION,
+    protocol: PROTOCOL_VERSION,
+    tables: tables.size,
+    maxTables: tables.max,
+    uptimeS: Math.round((Date.now() - startedAt) / 1000),
+  });
+  const handleAdmin = createAdmin({
+    adminKey: options.adminKey,
+    miseAJour,
+    tables: () => tables.list(),
+    groupName,
+    sante,
+    clientIp,
+  });
+
   const http: Server = createServer((req, res) => {
     const begin = Date.now();
     const path = (req.url ?? "/").split("?")[0]!;
     res.on("finish", () => {
       // Les lectures réussies (synchronisation des decks, listes) ne sont pas journalisées : trop fréquentes.
-      if (path !== "/sante" && (res.statusCode >= 400 || req.method !== "GET")) log(res.statusCode >= 500 ? "erreur" : "info", "Requête", { methode: req.method, chemin: path.replace(/[0-9a-f]{16,}/g, "…"), statut: res.statusCode, ms: Date.now() - begin });
+      if (path !== "/sante" && !(path.startsWith("/admin") && req.method === "GET" && res.statusCode < 400) && (res.statusCode >= 400 || req.method !== "GET")) log(res.statusCode >= 500 ? "erreur" : "info", "Requête", { methode: req.method, chemin: path.replace(/[0-9a-f]{16,}/g, "…"), statut: res.statusCode, ms: Date.now() - begin });
     });
     void (async () => {
       if (path === "/sante" && (req.method === "GET" || req.method === "HEAD")) {
-        return sendJson(res, 200, {
-          ok: true,
-          version: options.version,
-          engine: ENGINE_VERSION,
-          protocol: PROTOCOL_VERSION,
-          tables: tables.size,
-          maxTables: tables.max,
-          uptimeS: Math.round((Date.now() - startedAt) / 1000),
-        });
+        const m = miseAJour.etat();
+        return sendJson(res, 200, { ...sante(), miseAJour: m.lancee ? "lancee" : m.attente ? "en-attente" : m.nouvelle ? "disponible" : "a-jour" });
       }
       if (path === "/api/tables") return handleTables(req, res);
+      if (await handleAdmin(req, res, path)) return;
       return serveCentral(central, req, res, clientIp(req), options.trustProxy);
     })().catch((err: unknown) => {
       log("erreur", "Erreur pendant une requête", { chemin: path, erreur: (err as Error)?.message ?? String(err) });
@@ -234,6 +302,10 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     const auth = typeof token === "string" && token.length <= 200 ? await store.authenticate(token) : null;
     if (!auth) return refuse(4001, "Connexion au groupe expirée : reconnecte-toi avec Discord pour rejoindre une table en ligne.");
     if (tables.groupOf(id) !== auth.group.id) return refuse(4003, "Cette table appartient à un autre groupe.");
+    const app = hello.app as { engine?: unknown } | undefined;
+    const versionProblem = engineProblem(typeof app?.engine === "number" ? app.engine : undefined);
+    if (versionProblem) return refuse(4009, versionProblem);
+    if (miseAJour.entreeBloquee) return refuse(4503, "Le serveur redémarre pour une mise à jour : réessaie dans une minute.");
     if (ws.readyState !== ws.OPEN) return;
     if (!tables.attach(id, ws, { account: auth.member.id, name: auth.member.name }, hello)) {
       return refuse(4029, "Table pleine ou fermée.");
@@ -259,6 +331,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     moteur: ENGINE_VERSION,
     tables: `${tables.size}/${tables.max}`,
     administration: options.adminKey ? "ouverte" : "fermée",
+    miseAJour: !miseAJour.etat().source ? "recherche coupée" : miseAJour.etat().declencheur ? (miseAJour.etat().auto ? "automatique après les parties" : "à la main (page /admin)") : "signalée seulement (Watchtower non configuré)",
     mandataire: options.trustProxy,
   });
 
@@ -268,9 +341,11 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     store,
     tables,
     traductions,
+    miseAJour,
     close() {
       closing ??= (async () => {
         clearInterval(sweeper);
+        miseAJour.arreter();
         stopHeartbeat();
         await traductions?.arreter();
         const closed = new Promise<void>((resolve) => http.close(() => resolve()));
