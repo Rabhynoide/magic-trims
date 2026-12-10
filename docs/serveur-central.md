@@ -1,6 +1,6 @@
 # Serveur central (facultatif)
 
-> **Bascule prévue** : ce serveur central quittera Cloudflare pour le serveur maison en Docker, qui héberge aussi les tables de jeu (`docs/serveur-maison.md`, lot 7 de `docs/etudes/parties-en-ligne.md`). En attendant, l'appli utilise toujours Cloudflare.
+> **Bascule en cours (lot 7)** : ce serveur central quitte Cloudflare pour le serveur maison en Docker (`docs/serveur-maison.md`), qui héberge aussi les tables de jeu. L'appli propose par défaut `https://mtg.trimards-island.org` et invite les joueurs encore sur un `workers.dev` à passer au nouveau serveur. Les données se copient avec `npm run central -- migrer` (section « Migrer vers le serveur maison »). Les sections « Mise en ligne » ci-dessous décrivent l'ancien hébergement Cloudflare, gardé pour mémoire jusqu'à son arrêt.
 
 Le serveur central sert à **partager des decks entre amis d'un même groupe** et à garder l'**historique des parties** du groupe. Il est entièrement facultatif : sans lui (ou s'il est injoignable), l'appli fonctionne exactement comme avant. Les parties, elles, restent hébergées par un joueur depuis l'appli.
 
@@ -63,6 +63,19 @@ Il faut Node 22 et le dépôt à jour (`git pull`, `npm install`). Les commandes
 10. **Donner aux amis** l'adresse (`magic-trims-central.xxx.workers.dev`). Il leur suffit d'être membres du serveur Discord : ils cliquent sur « Se connecter avec Discord ».
 
 Pour mettre à jour le serveur après une nouvelle version du jeu : `git pull` puis `npm run central:deploy`. Les données sont conservées (seule `reinitialiser` efface). La table `account_decks` (decks privés synchronisés) se crée toute seule au premier démarrage, sans réinitialiser.
+
+## Migrer vers le serveur maison
+
+Copie groupes, membres, decks partagés, decks privés synchronisés et historique des parties (avec leurs journaux) d'un serveur central vers un autre. Les **appareils (jetons) ne sont pas copiés** : chaque joueur se reconnecte une fois avec Discord sur le nouveau serveur (l'appli le lui propose). Les traductions ne sont pas copiées non plus : le serveur maison les retrouve seul.
+
+1. **Mettre à jour l'ancien Worker** (il doit connaître les routes `/api/admin/export` et `/api/admin/import`) : `git pull`, `npm install`, `npm run central:deploy`.
+2. **Essai à blanc** (lit tout, n'écrit rien) :
+   ```sh
+   npm run central -- migrer --depuis https://magic-trims-central.xxx.workers.dev --cle-depuis CLE_CLOUDFLARE --vers https://mtg.trimards-island.org --cle-vers ADMIN_KEY_MAISON --groupe "Nom du groupe Cloudflare=Magic Trims Group" --essai
+   ```
+3. **Migration** : la même commande sans `--essai`. Elle affiche le groupe d'arrivée, les membres renommés (le nom de membre « TON_NOM_DANS_LE_GROUPE » du nouveau serveur prend le nom qu'il avait sur Cloudflare, par identifiant Discord) et les lignes écrites ou ignorées par table. Elle se relance sans risque : rien n'est dupliqué et un deck plus récent n'est jamais écrasé.
+4. Sans `--groupe`, un groupe de même nom est cherché sur le nouveau serveur, sinon il est créé tel quel (même serveur Discord). Plusieurs `--groupe` sont permis.
+5. **Ignorés** : un membre dont le nom est déjà pris par un autre membre du groupe d'arrivée (et ses decks, parties) ; la commande le signale par un nombre de lignes ignorées.
 
 ## Dans l'appli
 

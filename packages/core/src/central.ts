@@ -13,6 +13,21 @@ import type { GameHistoryEntry, ReportGameInput } from "./history.js";
 /** Port du serveur central d'essai local (celui des parties est 47474). */
 export const CENTRAL_DEFAULT_PORT = 47475;
 
+/** Serveur Magic Trims proposé par défaut (serveur maison, lot 7 de `docs/etudes/parties-en-ligne.md`). */
+export const CENTRAL_DEFAULT_URL = "https://mtg.trimards-island.org";
+
+/**
+ * Adresse de l'ancien serveur central (Cloudflare Workers, abandonné à la
+ * bascule) : l'appli propose alors de passer au serveur par défaut.
+ */
+export function isLegacyCentralUrl(url: string): boolean {
+  try {
+    return new URL(normalizeCentralUrl(url)).hostname.endsWith(".workers.dev");
+  } catch {
+    return false;
+  }
+}
+
 export interface CentralMember {
   id: string;
   name: string;

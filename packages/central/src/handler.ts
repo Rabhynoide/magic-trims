@@ -1,5 +1,6 @@
 import { GAME_MODES, cleanTranslations, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import type { CentralStore, DiscordIdentity } from "./store.js";
+import { isMigrationTable } from "./migration.js";
 
 /**
  * API du serveur central, écrite avec les objets web standard (Request,
@@ -153,6 +154,22 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       if (joined.kind === "no-group") throw new HttpError(404, "Groupe inconnu.");
       store.consumeAuth(stringField(body, "authState", 100));
       return json(200, { token: joined.token, member: joined.member, group: joined.group, deviceId: joined.deviceId });
+    }
+
+    // Migration vers un autre serveur (lot 7) : lecture par pages, écriture sans écraser le plus récent.
+    if (path === "/api/admin/export" && method === "GET") {
+      requireAdmin(request);
+      const table = url.searchParams.get("table") ?? "";
+      if (!isMigrationTable(table)) throw new HttpError(400, "Table inconnue.");
+      const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
+      return json(200, store.exportTable(table, offset));
+    }
+    if (path === "/api/admin/import" && method === "POST") {
+      requireAdmin(request);
+      const body = await readJson(request, 8 * 1024 * 1024);
+      const table = typeof body.table === "string" ? body.table : "";
+      if (!isMigrationTable(table) || !Array.isArray(body.rows)) throw new HttpError(400, "Table ou lignes manquantes.");
+      return json(200, store.importTable(table, body.rows));
     }
 
     if (path === "/api/admin/groups") {

@@ -6,6 +6,8 @@
  *   npm run central -- nouveau-groupe "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
  *   npm run central -- lier-discord "Les amis" --serveur-discord ID [--role-discord ID] --distant … --cle CLE
  *   npm run central -- reinitialiser --oui --distant … --cle CLE      efface TOUTES les données
+ *   npm run central -- migrer --depuis URL --cle-depuis CLE --vers URL --cle-vers CLE [--groupe "Source=Cible"] [--essai]
+ *                                                                     copie groupes, membres, decks et historique vers un autre serveur
  *
  * Essai local, sans Cloudflare (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET exigés) :
  *   npm run central                        démarre un serveur sur ce PC (port 47475)
@@ -17,6 +19,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { CENTRAL_DEFAULT_PORT, normalizeCentralUrl } from "@magic-trims/core";
 import { RESET_CONFIRMATION } from "./handler.js";
+import { migrate } from "./migrer.js";
 import { CentralStore, type GroupInfo } from "./store.js";
 
 // Chargé seulement pour la base locale : `node:sqlite` affiche un avertissement inutile sinon.
@@ -36,6 +39,13 @@ const port = Number(option("--port") ?? CENTRAL_DEFAULT_PORT);
 const dbPath = option("--base") ?? join(homedir(), ".magic-trims", "central.sqlite");
 const guildId = option("--serveur-discord");
 const roleId = option("--role-discord");
+const fromUrl = option("--depuis");
+const fromKey = option("--cle-depuis");
+const toUrl = option("--vers");
+const toKey = option("--cle-vers");
+const groupArgs: string[] = [];
+for (let g = option("--groupe"); g !== undefined; g = option("--groupe")) groupArgs.push(g);
+const dryRun = args.includes("--essai") && (args.splice(args.indexOf("--essai"), 1), true);
 const confirmed = args.includes("--oui") && (args.splice(args.indexOf("--oui"), 1), true);
 const [command, ...rest] = args;
 
@@ -63,6 +73,28 @@ const needGuild = () => {
   if (!guildId) throw new Error("Indique le serveur Discord avec --serveur-discord <identifiant>.");
   return guildId;
 };
+
+if (command === "migrer") {
+  try {
+    if (!fromUrl || !fromKey || !toUrl || !toKey) {
+      throw new Error("Usage : migrer --depuis URL --cle-depuis CLE --vers URL --cle-vers CLE [--groupe \"Nom source=Nom cible\"] [--essai]");
+    }
+    const groupMap: Record<string, string> = {};
+    for (const g of groupArgs) {
+      const [a, b] = g.split("=");
+      if (!a || !b) throw new Error(`--groupe attend « Nom source=Nom cible » (reçu : ${g}).`);
+      groupMap[a.trim()] = b.trim();
+    }
+    const report = await migrate({ from: { url: fromUrl, key: fromKey }, to: { url: toUrl, key: toKey }, groupMap, dryRun, log: (l) => console.log(l) });
+    for (const g of report.groups) console.log(`Groupe « ${g.source} » → « ${g.target} »${g.created ? " (créé)" : ""}.`);
+    for (const m of report.renamedMembers) console.log(`Membre renommé : « ${m.from} » → « ${m.to} ».`);
+    console.log(dryRun ? "Essai terminé : rien n'a été écrit." : "Migration terminée. Elle peut être relancée sans risque.");
+    process.exit(0);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}
 
 if (command === "groupes" || command === "nouveau-groupe" || command === "lier-discord" || command === "reinitialiser") {
   try {
@@ -123,7 +155,7 @@ if (command === "groupes" || command === "nouveau-groupe" || command === "lier-d
     process.exit(1);
   }
 } else if (command) {
-  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>, lier-discord <groupe>, reinitialiser --oui.`);
+  console.error(`Commande inconnue : ${command}. Commandes : groupes, nouveau-groupe <nom>, lier-discord <groupe>, migrer, reinitialiser --oui.`);
   process.exit(1);
 }
 
