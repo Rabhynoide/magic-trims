@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { GAME_MODES, type GameModeType, type OnlineTable } from "@magic-trims/core";
+import { ENGINE_VERSION, GAME_MODES, type GameModeType, type OnlineTables as OnlineTableList } from "@magic-trims/core";
 import type { Community } from "../community";
 import { session } from "../session";
 
@@ -13,7 +13,7 @@ const REFRESH_MS = 10_000;
  */
 export function OnlineTables(props: { community: Community }) {
   const settings = props.community.settings;
-  const [data, setData] = useState<{ max: number; tables: OnlineTable[] } | null>(null);
+  const [data, setData] = useState<OnlineTableList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,16 @@ export function OnlineTables(props: { community: Community }) {
     }
   };
   const visible = (data?.tables ?? []).filter((t) => !t.finished);
+  // Lot 6 : une appli d'une autre version des règles que le serveur ne joue pas en ligne ; pendant une mise à
+  // jour en attente, plus de nouvelle table (le serveur refuse aussi : ces messages évitent l'essai inutile).
+  const serverEngine = data?.engine;
+  const versionProblem =
+    serverEngine === undefined || serverEngine === ENGINE_VERSION
+      ? null
+      : serverEngine > ENGINE_VERSION
+        ? `Le serveur joue une version des règles plus récente que ton appli (serveur ${serverEngine}, appli ${ENGINE_VERSION}) : mets l'appli à jour pour jouer en ligne.`
+        : `Le serveur n'a pas encore la nouvelle version des règles (serveur ${serverEngine}, appli ${ENGINE_VERSION}) : il se met à jour après les parties en cours.`;
+  const maintenance = data?.maintenance ?? null;
 
   return (
     <div className="play-block" data-testid="tables-en-ligne">
@@ -69,6 +79,8 @@ export function OnlineTables(props: { community: Community }) {
         </button>
       </div>
       {error && <p className="hint">Liste indisponible ({error}).</p>}
+      {versionProblem && <p className="hint" data-testid="tables-version">{versionProblem}</p>}
+      {!versionProblem && maintenance && <p className="hint" data-testid="tables-maintenance">{maintenance}</p>}
       {!error && data && visible.length === 0 && <p className="hint">Aucune table ouverte pour le moment.</p>}
       <ul className="open-rooms">
         {visible.map((t) => {
@@ -80,7 +92,7 @@ export function OnlineTables(props: { community: Community }) {
                 <strong>{t.mine ? "Ma table" : t.creatorName}</strong> · {GAME_MODES[t.mode as GameModeType]?.label ?? t.mode} ·{" "}
                 {t.players.length}/{t.maxPlayers} joueurs · {t.started ? "partie en cours" : "salon ouvert"}
               </span>
-              <button disabled={busy || (!t.seated && (t.started || full))} onClick={() => void enter(t.id)}>
+              <button disabled={busy || !!versionProblem || (!t.seated && (t.started || full))} onClick={() => void enter(t.id)}>
                 {label}
               </button>
             </li>
@@ -90,7 +102,7 @@ export function OnlineTables(props: { community: Community }) {
       {data && (
         <div className="row">
           <button
-            disabled={busy || (!mine && data.tables.filter((t) => !t.finished).length >= data.max)}
+            disabled={busy || !!versionProblem || (!mine && (!!maintenance || data.tables.filter((t) => !t.finished).length >= data.max))}
             title={mine ? "Tu as déjà une table ouverte" : undefined}
             onClick={() => void create()}
           >
