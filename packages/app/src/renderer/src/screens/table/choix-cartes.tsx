@@ -171,7 +171,7 @@ export function BoardChoice(props: { view: GameView; title: string; hint: string
       <span>
         <strong>{props.title}</strong> : {props.hint}. Clique sur les cartes entourées ({picked.length}/{min === max ? max : `${min}–${max}`}).
       </span>
-      <button className="primary" disabled={!ok} onClick={() => props.onConfirm(picked)}>
+      <button className="primary" data-raccourci="ok" disabled={!ok} onClick={() => props.onConfirm(picked)}>
         Valider
       </button>
       <button onClick={() => setAsList(true)}>Voir la liste</button>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameAction, type GameView, type TurnStep } from "@magic-trims/core";
+import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { session } from "../../session";
@@ -50,39 +50,20 @@ const FRISE_LABELS: Record<TurnStep, string> = {
 
 /**
  * Frise du tour, entre les adversaires et soi : numéro du tour et à qui il est,
- * toutes les étapes du tour (l'étape en cours dans un cadre doré). Le joueur actif clique sur une étape plus loin pour y aller
- * directement (les étapes traversées ont lieu quand même). Information
- * publique : rien ici ne dépend de la main d'un joueur.
+ * toutes les étapes du tour (l'étape en cours dans un cadre doré). Un clic sur
+ * une des étapes où l'on peut répondre pose ou retire l'arrêt de ce joueur
+ * (réglage du client : on reçoit la priorité à cette étape pendant le tour des
+ * autres, avec ou sans éphémère). Rien ici ne dépend de la main d'un joueur.
  */
 export function TurnBand(props: { view: GameView; isActive: boolean }) {
-  const { view, isActive } = props;
+  const { view } = props;
+  const meState = view.players[view.viewerId];
+  const stops = meState ? priorityStopsOf(meState) : [];
   const active = view.players[view.turn.activePlayerId];
   const mine = view.turn.activePlayerId === view.viewerId;
   const event = useTableEvent(view);
   const order = TURN_PHASES.flatMap((p) => p.steps);
   const currentIndex = order.indexOf(view.turn.step);
-  const myPriority = hasPriority(view, view.viewerId);
-  // Personne n'attend de réponse : le joueur actif peut avancer.
-  const free = view.stack.length === 0 && view.priority === null;
-
-  // Entrée : passer la priorité quand on l'a, sinon étape suivante.
-  useEffect(() => {
-    const action: GameAction | null = myPriority
-      ? { type: "passPriority" }
-      : isActive && free
-        ? { type: "nextStep" }
-        : null;
-    if (!action) return;
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (e.key !== "Enter" || e.repeat || target?.closest("input, textarea, select, button")) return;
-      e.preventDefault();
-      void act(action);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isActive, free, myPriority]);
-
   return (
     <div className={`turn-band ${mine ? "mine" : ""}`} role="status" aria-label="Étape en cours" data-testid="turn-band">
       <span className="turn-band-owner">
@@ -108,17 +89,29 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
           phase.steps.map((step, i) => {
             const index = order.indexOf(step);
             const state = index < currentIndex ? "past" : index === currentIndex ? "current" : "future";
-            // Pas de priorité pendant le dégagement : on ne peut pas s'y arrêter.
-            const reachable = isActive && free && state === "future" && step !== "untap";
+            // On ne règle un arrêt que sur les étapes où l'on peut répondre (pas de priorité au dégagement).
+            const settable = !!meState && RESPONSE_STEPS.has(step);
+            const stop = settable && stops.includes(step);
             return (
               <button
                 key={step}
-                className={`turn-step ${state} ${i === 0 ? "phase-start" : ""}`}
-                disabled={!reachable}
+                className={`turn-step ${state} ${i === 0 ? "phase-start" : ""} ${stop ? "stop" : ""} ${settable ? "settable" : ""}`}
+                disabled={!settable}
                 aria-label={STEP_LABELS[step]}
+                aria-pressed={settable ? stop : undefined}
                 aria-current={state === "current" ? "step" : undefined}
-                title={reachable ? `${phase.label} · aller à : ${STEP_LABELS[step]}` : `${phase.label} · ${STEP_LABELS[step]}`}
-                onClick={() => void act({ type: "nextStep", to: step })}
+                data-testid={`frise-${step}`}
+                title={
+                  settable
+                    ? `${phase.label} · ${STEP_LABELS[step]} · ${stop ? "arrêt posé : clique pour le retirer" : "clique pour poser un arrêt"} (tu reçois la priorité ici pendant le tour des autres)`
+                    : `${phase.label} · ${STEP_LABELS[step]}`
+                }
+                onClick={() =>
+                  void act({
+                    type: "setPriorityStops",
+                    stops: stop ? stops.filter((x) => x !== step) : [...stops, step],
+                  })
+                }
               >
                 {FRISE_LABELS[step]}
               </button>
@@ -138,33 +131,59 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
   );
 }
 
-/**
- * Les étapes du tour des autres où le joueur s'arrête pour pouvoir répondre.
- * On s'arrête à ces étapes même sans rien à jouer : les autres ne peuvent
- * rien deviner de ta main.
- */
-export function StopsMenu(props: { view: GameView }) {
-  const me = props.view.players[props.view.viewerId]!;
-  const stops = priorityStopsOf(me);
-  const steps = [...RESPONSE_STEPS];
-  const toggle = (step: (typeof steps)[number]) =>
-    void act({
-      type: "setPriorityStops",
-      stops: stops.includes(step) ? stops.filter((s) => s !== step) : [...stops, step],
-    });
+/** Clic sur le premier bouton actif portant ce raccourci (les questions et fenêtres de choix les posent). */
+function clickShortcut(kind: "ok" | "oui" | "non"): boolean {
+  const button = document.querySelector<HTMLButtonElement>(`[data-raccourci="${kind}"]:not(:disabled)`);
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
+/** Touche d'un chiffre lu par position (`e.code`) : marche en AZERTY sans Maj, clavier numérique compris. */
+function digitOf(e: KeyboardEvent): string | null {
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  return m ? m[1]! : null;
+}
+
+function useShortcutAvailable(kind: "oui" | "non"): boolean {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setAvailable(!!document.querySelector(`[data-raccourci="${kind}"]:not(:disabled)`));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-raccourci"] });
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [kind]);
+  return available;
+}
+
+function KeyButton(props: { touche: string; label: string; title: string; primary?: boolean; disabled?: boolean; onClick?: () => void; testid: string }) {
   return (
-    <details className="stops-menu">
-      <summary title="Étapes du tour des autres où tu peux répondre">
-        Arrêts ({stops.length}/{steps.length})
+    <button className={`key-button ${props.primary ? "primary" : ""}`} disabled={props.disabled} title={props.title} onClick={props.onClick} data-testid={props.testid}>
+      <kbd>{props.touche}</kbd> {props.label}
+    </button>
+  );
+}
+
+/** Réglages du client (engrenage) : ils ne concernent que ce joueur. */
+function GearMenu() {
+  return (
+    <details className="gear-menu">
+      <summary title="Réglages" aria-label="Réglages" data-testid="engrenage">
+        ⚙
       </summary>
-      <div className="stops-list">
-        <p>Pendant le tour des autres, tu reçois la priorité à ces étapes, que tu aies un éphémère ou non.</p>
-        {steps.map((step) => (
-          <label key={step}>
-            <input type="checkbox" checked={stops.includes(step)} onChange={() => toggle(step)} />
-            {STEP_LABELS[step]}
-          </label>
-        ))}
+      <div className="gear-list">
+        <ManualManaToggle />
       </div>
     </details>
   );
@@ -175,44 +194,73 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const me = view.players[view.viewerId]!;
   // Mains de départ en cours : le tour 1 n'a pas commencé.
   const choosing = playersChoosingOpeningHand(view).length > 0;
+  const myPriority = hasPriority(view, view.viewerId);
+  const free = view.stack.length === 0 && view.priority === null;
+  const canPassTurn = props.isActive && !choosing && free;
+  // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
+  const advance = view.priority
+    ? myPriority
+      ? () => void act({ type: "passPriority" })
+      : null
+    : props.isActive && !choosing
+      ? () => void act({ type: "nextStep" })
+      : null;
+  const okLabel = view.priority
+    ? myPriority
+      ? view.stack.length > 0
+        ? "Passer la priorité"
+        : "Passer (pas de réponse)"
+      : view.stack.length > 0
+        ? `Priorité : ${view.players[view.priority.playerId]!.name}`
+        : `${view.players[view.priority.playerId]!.name} peut répondre…`
+    : "OK / Passer";
+  const okTitle = view.priority
+    ? view.stack.length > 0
+      ? "Laisse la pile se résoudre ou les autres joueurs répondre (1 ou Entrée)"
+      : "Tu ne réponds pas : le tour peut avancer (1 ou Entrée)"
+    : "Passe à l'étape suivante, ou valide la fenêtre de choix ouverte (1 ou Entrée)";
+  const hasOui = useShortcutAvailable("oui");
+  const hasNon = useShortcutAvailable("non");
+
+  // 1 ou Entrée : valider la fenêtre de choix ouverte, sinon passer la priorité / l'étape suivante.
+  // 3 / 4 : Oui / Non à la première question en attente.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select")) return;
+      const digit = digitOf(e);
+      if (e.key === "Enter" || digit === "1") {
+        if (e.key === "Enter" && target?.closest("button")) return;
+        e.preventDefault();
+        if (!clickShortcut("ok")) advance?.();
+      } else if (digit === "3") {
+        if (clickShortcut("oui")) e.preventDefault();
+      } else if (digit === "4") {
+        if (clickShortcut("non")) e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing]);
+
   return (
     <div className="toolbar">
-      {view.priority ? (
-        <button
-          className="primary"
-          disabled={!hasPriority(view, view.viewerId)}
-          title={
-            view.stack.length > 0
-              ? "Laisse la pile se résoudre ou les autres joueurs répondre (Entrée)"
-              : "Tu ne réponds pas : le tour peut avancer (Entrée)"
-          }
-          onClick={() => void act({ type: "passPriority" })}
-        >
-          {hasPriority(view, view.viewerId)
-            ? view.stack.length > 0
-              ? "Passer la priorité"
-              : "Passer (pas de réponse)"
-            : view.stack.length > 0
-              ? `Priorité : ${view.players[view.priority.playerId]!.name}`
-              : `${view.players[view.priority.playerId]!.name} peut répondre…`}
-        </button>
-      ) : (
-        <button
-          className="primary"
-          disabled={!props.isActive || choosing}
-          title="Passe à l'étape suivante (Entrée)"
-          onClick={() => void act({ type: "nextStep" })}
-        >
-          Étape suivante
-        </button>
-      )}
-      <button
-        disabled={!props.isActive || choosing || view.stack.length > 0 || view.priority !== null}
+      <KeyButton touche="1" primary label={okLabel} title={okTitle} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
+      <KeyButton touche="2" label="Passer jusqu'à une réponse" title="Bientôt : passer la priorité tant que personne n'ajoute rien à la pile" disabled testid="touche-2" />
+      <KeyButton touche="3" label="Oui" title="Répond Oui à la question en attente (3)" disabled={!hasOui} onClick={() => clickShortcut("oui")} testid="touche-3" />
+      <KeyButton touche="4" label="Non" title="Répond Non à la question en attente (4)" disabled={!hasNon} onClick={() => clickShortcut("non")} testid="touche-4" />
+      <KeyButton touche="5" label="Tout annuler" title="Bientôt : annule les passages automatiques en cours" disabled testid="touche-5" />
+      <KeyButton
+        touche="6"
+        label="Passer le tour"
+        title={props.isActive ? "Finis ton tour (sans arrêt)" : "Bientôt : passer jusqu'au tour suivant en ignorant tes arrêts"}
+        disabled={!props.isActive || !canPassTurn}
         onClick={() => void act({ type: "passTurn" })}
-      >
-        Finir le tour
-      </button>
-      <StopsMenu view={view} />
+        testid="touche-6"
+      />
+      <KeyButton touche="0" label="Céder jusqu'à la fin" title="Bientôt : passer jusqu'à l'étape de fin du tour" disabled testid="touche-0" />
+      <GearMenu />
       {view.settings.planechase && (
         <>
           <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>
@@ -223,7 +271,6 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
       )}
       <span className="spacer" />
-      <ManualManaToggle />
       <SoundSettings />
       <CardLanguageSelect />
       <BugReportButton />

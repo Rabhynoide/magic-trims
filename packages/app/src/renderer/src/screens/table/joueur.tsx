@@ -492,10 +492,10 @@ export function OpeningHandPanel(props: { view: GameView }) {
                 Garde ta main ou prends un mulligan{nextFree ? " (le premier est gratuit)" : ""}. Le tour 1 commence quand
                 tout le monde a gardé.
               </span>
-              <button className="primary" onClick={() => void act({ type: "keepHand" })}>
+              <button className="primary" data-raccourci="oui" onClick={() => void act({ type: "keepHand" })}>
                 Garder ({handSize} {handSize > 1 ? "cartes" : "carte"})
               </button>
-              <button onClick={() => void act({ type: "mulligan" })}>Mulligan</button>
+              <button data-raccourci="non" onClick={() => void act({ type: "mulligan" })}>Mulligan</button>
             </>
           )
         ) : (
@@ -564,7 +564,7 @@ export function Hand(props: { view: GameView }) {
           </span>
           <button
             className="primary"
-            disabled={chosen.length !== toBottom}
+            disabled={chosen.length !== toBottom} data-raccourci="ok"
             onClick={() => void act({ type: "bottomMulligan", cardIds: chosen })}
           >
             Garder cette main
@@ -579,7 +579,7 @@ export function Hand(props: { view: GameView }) {
           </span>
           <button
             className="primary"
-            disabled={chosen.length !== toDiscard}
+            disabled={chosen.length !== toDiscard} data-raccourci="ok"
             onClick={() => void act({ type: "discardToHandSize", cardIds: chosen })}
           >
             Défausser

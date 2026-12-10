@@ -95,7 +95,7 @@ export function ScryPanel(props: { view: GameView }) {
         </>
       )}
       <div className="row">
-        <button className="primary" onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom })}>
+        <button className="primary" data-raccourci="ok" onClick={() => void act({ type: "scry", cardId: scrying.instanceId!, top, bottom })}>
           Valider
         </button>
         {scrying.scry!.mayShuffle && (
@@ -174,7 +174,7 @@ export function TriggerOrderPanel(props: { view: GameView }) {
           })}
         </ol>
         <div className="row">
-          <button className="primary" onClick={() => void act({ type: "orderTriggers", ids: order })}>
+          <button className="primary" data-raccourci="ok" onClick={() => void act({ type: "orderTriggers", ids: order })}>
             Valider
           </button>
         </div>
@@ -278,6 +278,7 @@ export function ManaChoicePanel(props: { view: GameView }) {
         </button>
         <button
           className="primary"
+          data-raccourci="ok"
           disabled={!done}
           onClick={() => {
             void act({ type: "chooseMana", mana: picked as never });
@@ -415,7 +416,7 @@ export function ModesPanel(props: { view: GameView }) {
         )}
       </div>
       <div className="row">
-        <button className="primary" disabled={!ok} onClick={() => void act({ type: "chooseModes", cardId: choosing.instanceId!, modes: picked })}>
+        <button className="primary" data-raccourci="ok" disabled={!ok} onClick={() => void act({ type: "chooseModes", cardId: choosing.instanceId!, modes: picked })}>
           Valider
         </button>
       </div>
@@ -459,7 +460,7 @@ export function ModesPrompt() {
       </div>
       <div className="row">
         <button onClick={() => ui.closeModes(null)}>Annuler</button>
-        <button className="primary" disabled={!ok} onClick={() => ui.closeModes([...picked].sort((a, b) => a - b))}>
+        <button className="primary" data-raccourci="ok" disabled={!ok} onClick={() => ui.closeModes([...picked].sort((a, b) => a - b))}>
           Valider
         </button>
       </div>

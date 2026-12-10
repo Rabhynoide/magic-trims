@@ -1117,25 +1117,25 @@ textarea:focus {
   align-items: center;
   flex-wrap: wrap;
 }
-.stops-menu {
+.gear-menu {
   position: relative;
 }
-.stops-menu summary {
+.gear-menu summary {
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 4px;
   list-style: none;
 }
-.stops-menu summary::-webkit-details-marker {
+.gear-menu summary::-webkit-details-marker {
   display: none;
 }
-.stops-list {
+.gear-list {
   position: absolute;
   z-index: 20;
-  top: 100%;
+  bottom: 100%;
   left: 0;
-  width: 260px;
-  margin-top: 4px;
+  width: 280px;
+  margin-bottom: 4px;
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -1145,10 +1145,18 @@ textarea:focus {
   border-radius: 6px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
-.stops-list p {
-  margin: 0 0 4px;
-  font-size: 13px;
-  color: var(--text-dim);
+.key-button kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  margin-right: 2px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.85;
 }
 
 /* Bord gauche du journal : on le tire pour changer sa largeur. */
@@ -2399,7 +2407,23 @@ textarea:focus {
 .turn-step.current::after {
   border-bottom-color: #fff;
 }
-.turn-step.future:not(:disabled):hover {
+/* Arrêt posé : pastille dorée au-dessus de l'étape. */
+.turn-step.stop::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--accent-strong);
+  box-shadow: 0 0 4px rgba(224, 173, 82, 0.8);
+}
+.turn-step.settable:not(:disabled) {
+  cursor: pointer;
+}
+.turn-step:not(:disabled):hover {
   color: var(--text);
   border-color: rgba(224, 173, 82, 0.5);
 }
