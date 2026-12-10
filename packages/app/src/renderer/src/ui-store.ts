@@ -57,8 +57,8 @@ export interface Zoom {
   rect: { left: number; top: number; right: number; bottom: number };
 }
 
-/** Délai avant le zoom, proche de celui de l'infobulle de Windows. */
-export const ZOOM_DELAY_MS = 500;
+/** Délai avant le zoom au survol : un quart de seconde (demande du user, 2026-12-10). */
+export const ZOOM_DELAY_MS = 250;
 
 /** Choix de permanents en cliquant directement sur la table (sacrifice, porteur de l'Anneau…). */
 export interface BoardPick {

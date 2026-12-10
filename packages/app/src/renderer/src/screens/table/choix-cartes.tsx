@@ -239,7 +239,7 @@ export function PilesSplitChoice(props: { view: GameView; title: string; hint: s
       </div>
       <div className="piles">
         {([1, 2] as const).map((n) => (
-          <div key={n} className="pile">
+          <div key={n} className="choice-pile">
             <h4>
               Tas {n} ({pile(n).length})
             </h4>
@@ -271,7 +271,7 @@ export function PilesPickChoice(props: { view: GameView; title: string; hint: st
       </div>
       <div className="piles">
         {(props.choice.piles ?? []).map((ids, i) => (
-          <button key={i} className="pile pick" onClick={() => props.onPick(i)}>
+          <button key={i} className="choice-pile pick" onClick={() => props.onPick(i)}>
             <h4>
               Tas {i + 1} ({ids.length})
             </h4>

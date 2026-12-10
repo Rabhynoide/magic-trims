@@ -195,3 +195,20 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await frise.getByRole("button", { name: /Principale 2/ }).click();
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
 });
+
+test("bibliothèque, cimetière et exil au format d'une carte (63 × 88)", async () => {
+  appli = await lancer(eveil());
+  const piles = appli.page.locator(".side-zones .pile");
+  expect(await piles.count()).toBeGreaterThanOrEqual(6);
+  for (const pile of await piles.all()) {
+    const b = (await pile.boundingBox())!;
+    expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
+  }
+  // Les trois piles tiennent dans la zone du joueur, sans être coupées.
+  for (const zone of await appli.page.locator(".player-body").all()) {
+    const z = (await zone.boundingBox())!;
+    const exil = (await zone.locator(".side-zones .pile").last().boundingBox())!;
+    expect(exil.y + exil.height).toBeLessThanOrEqual(z.y + z.height + 1);
+  }
+  await appli.page.screenshot({ path: "e2e-captures/piles-format-carte.png" });
+});

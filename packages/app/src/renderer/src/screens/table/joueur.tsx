@@ -197,7 +197,15 @@ export function PlayerArea(props: {
       <CommanderDamage view={view} playerId={playerId} />
 
       <div className="player-body">
-        <div className="side-zones">
+        <div
+          className="side-zones"
+          style={
+            {
+              // Nombre de piles à loger dans la hauteur (le bouton « Cartes connues » compte pour un quart).
+              "--piles": 3 + (p.zones.phasedOut?.length > 0 ? 1 : 0) + (isMe && p.zones.library.some((c) => !c.hidden) ? 0.25 : 0),
+            } as React.CSSProperties
+          }
+        >
           <div
             className={`pile ${libraryDrop.className}`}
             {...libraryDrop.handlers}
