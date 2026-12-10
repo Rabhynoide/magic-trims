@@ -196,20 +196,24 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
 });
 
-test("bibliothèque, cimetière et exil au format d'une carte (63 × 88)", async () => {
+test("bibliothèque, commandement, cimetière et exil : grille 2 × 2 au format d'une carte (63 × 88)", async () => {
   appli = await lancer(eveil());
-  const piles = appli.page.locator(".side-zones .pile");
-  expect(await piles.count()).toBeGreaterThanOrEqual(6);
-  for (const pile of await piles.all()) {
-    const b = (await pile.boundingBox())!;
-    expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
-  }
-  // Les trois piles tiennent dans la zone du joueur, sans être coupées.
   for (const zone of await appli.page.locator(".player-body").all()) {
+    const cases = zone.locator(".side-zones > *");
+    await expect(cases).toHaveCount(4);
+    const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
+    for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
+    // Bibliothèque | Commandement, puis Cimetière | Exil.
+    expect(Math.abs(bib!.y - cmd!.y)).toBeLessThan(1);
+    expect(cmd!.x).toBeGreaterThan(bib!.x);
+    expect(Math.abs(cim!.y - exil!.y)).toBeLessThan(1);
+    expect(cim!.y).toBeGreaterThan(bib!.y);
+    expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
+    // La grille tient dans la zone du joueur, sans être coupée.
     const z = (await zone.boundingBox())!;
-    const exil = (await zone.locator(".side-zones .pile").last().boundingBox())!;
-    expect(exil.y + exil.height).toBeLessThanOrEqual(z.y + z.height + 1);
+    expect(exil!.y + exil!.height).toBeLessThanOrEqual(z.y + z.height + 1);
   }
+  await expect(appli.page.locator('.command-zone [data-testid="carte"]')).toHaveCount(2);
   await appli.page.screenshot({ path: "e2e-captures/piles-format-carte.png" });
 });
 
@@ -230,6 +234,6 @@ test("cartes du champ de bataille : leur taille suit le remplissage", async () =
     return b.width;
   };
   const peu = await largeur(2);
-  const beaucoup = await largeur(8);
+  const beaucoup = await largeur(12);
   expect(beaucoup).toBeLessThan(peu);
 });

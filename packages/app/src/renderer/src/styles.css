@@ -913,33 +913,39 @@ textarea:focus {
   /* Les piles se dimensionnent sur la hauteur disponible (unités cqh). */
   container-type: size;
 }
+/* Bibliothèque | Commandement, Cimetière | Exil : grille 2 × 2 de cases au format d'une carte (63 × 88 mm),
+   aussi grandes que la hauteur de la zone du joueur le permet (unités cqh de .player-body). */
 .side-zones {
-  --piles: 3;
-  display: flex;
-  flex-direction: column;
+  --rows: 2;
+  --pile-h: min(124px, calc((100cqh - (var(--rows) - 1) * 6px) / var(--rows)));
+  --pile-w: calc(var(--pile-h) * 63 / 88);
+  display: grid;
+  grid-template-columns: repeat(2, var(--pile-w));
+  grid-auto-rows: var(--pile-h);
   gap: 6px;
-  align-items: center;
+  align-content: start;
   flex: none;
   min-height: 0;
 }
-/* Bibliothèque, cimetière, exil : toujours au format d'une carte (63 × 88 mm), aussi grandes que la hauteur le permet. */
 .pile {
   position: relative;
-  flex: none;
-  height: min(124px, calc((100cqh - (var(--piles) - 1) * 6px) / var(--piles)));
-  aspect-ratio: 63 / 88;
+  width: var(--pile-w);
+  height: var(--pile-h);
   cursor: pointer;
   border-radius: 5px;
 }
-/* Zone trop basse pour une colonne lisible : les piles passent côte à côte, sur toute la hauteur. */
-@container (max-height: 300px) {
-  .side-zones {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .pile {
-    height: min(124px, 100cqh);
-  }
+.pile-known {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0 4px;
+  font-size: 9px;
+  white-space: nowrap;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 0.75);
+  color: var(--accent-strong);
+  border: none;
 }
 .pile img,
 .pile .pile-back,
@@ -968,30 +974,44 @@ textarea:focus {
   bottom: -2px;
   left: 0;
   right: 0;
-  font-size: 10px;
+  font-size: clamp(8px, calc(var(--pile-w, 80px) * 0.12), 10px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-align: center;
   background: rgb(0 0 0 / 0.75);
   border-radius: 0 0 5px 5px;
 }
 .command-zone {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  flex: none;
-  padding: 2px 6px;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  min-width: 70px;
+  width: var(--pile-w);
+  height: var(--pile-h);
+  border-radius: 5px;
+}
+/* Commandants à la taille de la case ; un second (partenaire) chevauche le premier. */
+.command-zone .card {
+  --card-w: var(--pile-w);
+  --card-h: var(--pile-h);
 }
 .command-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  position: relative;
+  flex: none;
+}
+.command-card + .command-card {
+  margin-left: calc(var(--pile-w) * -0.75);
 }
 .tax {
-  font-size: 10px;
-  color: var(--text-dim);
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: clamp(8px, calc(var(--pile-w, 80px) * 0.12), 10px);
+  text-align: center;
+  color: var(--text);
+  background: rgb(0 0 0 / 0.75);
+  border-radius: 0 0 5px 5px;
+  pointer-events: none;
 }
 .zone-label {
   font-size: 10px;

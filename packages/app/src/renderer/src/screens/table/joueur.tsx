@@ -206,15 +206,8 @@ export function PlayerArea(props: {
       <CommanderDamage view={view} playerId={playerId} />
 
       <div className="player-body">
-        <div
-          className="side-zones"
-          style={
-            {
-              // Nombre de piles à loger dans la hauteur (le bouton « Cartes connues » compte pour un quart).
-              "--piles": 3 + (p.zones.phasedOut?.length > 0 ? 1 : 0) + (isMe && p.zones.library.some((c) => !c.hidden) ? 0.25 : 0),
-            } as React.CSSProperties
-          }
-        >
+        {/* Grille 2 × 2 au format carte (demande du user) : Bibliothèque | Commandement, Cimetière | Exil. */}
+        <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 3 : 2 } as React.CSSProperties}>
           <div
             className={`pile ${libraryDrop.className}`}
             {...libraryDrop.handlers}
@@ -231,13 +224,32 @@ export function PlayerArea(props: {
           >
             {topImg ? <img className="pile-top-known" src={topImg} alt="" /> : <div className="card-back pile-back" />}
             {topKnown && <span className="pile-top-badge">Dessus</span>}
+            {isMe && p.zones.library.some((c) => !c.hidden) && (
+              <button
+                data-testid="cartes-connues"
+                className="pile-known"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onOpenZone({ zone: "library", playerId });
+                }}
+              >
+                Cartes connues
+              </button>
+            )}
             <span className="pile-label">Bibliothèque {p.zones.library.length}</span>
           </div>
-          {isMe && p.zones.library.some((c) => !c.hidden) && (
-            <button data-testid="cartes-connues" className="link small" onClick={() => props.onOpenZone({ zone: "library", playerId })}>
-              Cartes connues
-            </button>
-          )}
+          <div className={`command-zone ${commandDrop.className}`} {...commandDrop.handlers} title="Zone de commandement">
+            {p.zones.command.length === 0 && <div className="pile-empty" />}
+            {p.zones.command.map((c) => (
+              <div key={c.instanceId} className="command-card">
+                {renderCard(c)}
+                {!c.hidden && (c as VisibleCardView).isCommander && (
+                  <span className="tax">taxe {2 * (p.commanderCasts[c.instanceId!] ?? 0)}</span>
+                )}
+              </div>
+            ))}
+            {p.zones.command.length === 0 && <span className="pile-label">Commandement</span>}
+          </div>
           <Pile
             view={view}
             cards={p.zones.graveyard}
@@ -260,18 +272,6 @@ export function PlayerArea(props: {
               onOpen={() => props.onOpenZone({ zone: "phasedOut", playerId })}
             />
           )}
-        </div>
-
-        <div className={`command-zone ${commandDrop.className}`} {...commandDrop.handlers}>
-          <span className="zone-label">Commandement</span>
-          {p.zones.command.map((c) => (
-            <div key={c.instanceId} className="command-card">
-              {renderCard(c)}
-              {!c.hidden && (c as VisibleCardView).isCommander && (
-                <span className="tax">taxe {2 * (p.commanderCasts[c.instanceId!] ?? 0)}</span>
-              )}
-            </div>
-          ))}
         </div>
 
         <div
