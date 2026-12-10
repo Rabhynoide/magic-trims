@@ -141,20 +141,22 @@ ipcMain.handle("campagne:miroir", async (_e, contenu: string) => {
   await writeFile(join(userData, "miroir-campagne.json"), contenu, { mode: 0o600 });
 });
 
-/** Chiffrement des secrets du stockage de l'interface (jeton du serveur central) par `safeStorage` : DPAPI sous Windows, clé liée à la session de l'utilisateur. Synchrone, car le stockage est lu de façon synchrone. */
-ipcMain.on("secrets:encrypt", (e, clair: unknown) => {
+/** Chiffrement des secrets du stockage de l'interface (jeton du serveur central) par `safeStorage` : DPAPI sous Windows, clé liée à la session de l'utilisateur. Versions asynchrones (les synchrones sont obsolètes) ; le format est le même, les jetons déjà chiffrés restent lisibles. */
+ipcMain.handle("secrets:encrypt", async (_e, clair: unknown) => {
   try {
-    e.returnValue =
-      typeof clair === "string" && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(clair).toString("base64") : null;
+    if (typeof clair !== "string" || !(await safeStorage.isAsyncEncryptionAvailable())) return null;
+    return (await safeStorage.encryptStringAsync(clair)).toString("base64");
   } catch {
-    e.returnValue = null;
+    return null;
   }
 });
-ipcMain.on("secrets:decrypt", (e, chiffre: unknown) => {
+ipcMain.handle("secrets:decrypt", async (_e, chiffre: unknown) => {
   try {
-    e.returnValue = typeof chiffre === "string" ? safeStorage.decryptString(Buffer.from(chiffre, "base64")) : null;
+    if (typeof chiffre !== "string") return null;
+    const r = await safeStorage.decryptStringAsync(Buffer.from(chiffre, "base64"));
+    return { clair: r.result, rechiffrer: r.shouldReEncrypt };
   } catch {
-    e.returnValue = null;
+    return null;
   }
 });
 

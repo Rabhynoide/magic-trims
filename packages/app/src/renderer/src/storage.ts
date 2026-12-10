@@ -33,18 +33,25 @@ export interface CentralSettings {
 /** Préfixe d'un jeton chiffré par `safeStorage` (voir `secrets` dans le préchargement). */
 const CHIFFRE = "enc:";
 
-/** Jeton prêt à être écrit : chiffré si possible, sinon en clair (hors Electron ou chiffrement indisponible). */
-function sceller(token: string): string {
-  const chiffre = window.magic?.secrets?.encrypt(token);
-  return chiffre ? CHIFFRE + chiffre : token;
+/** Jeton chiffré (préfixe compris) ; en clair si le chiffrement est indisponible (hors Electron). */
+async function sceller(token: string): Promise<string> {
+  try {
+    const chiffre = await window.magic?.secrets?.encrypt(token);
+    return chiffre ? CHIFFRE + chiffre : token;
+  } catch {
+    return token;
+  }
 }
 
-/** Jeton en clair ; `null` si un jeton chiffré ne peut plus être déchiffré (autre session Windows, clé perdue) : l'utilisateur devra se reconnecter au groupe. */
-const dechiffres = new Map<string, string | null>();
-function desceller(token: string): string | null {
-  if (!token.startsWith(CHIFFRE)) return token;
-  if (!dechiffres.has(token)) dechiffres.set(token, window.magic?.secrets?.decrypt(token.slice(CHIFFRE.length)) ?? null);
-  return dechiffres.get(token) ?? null;
+/** Connexion au groupe en clair, tenue en mémoire : le stockage est lu de façon synchrone, le chiffrement est asynchrone. `undefined` : pas encore chargée. */
+let centralMemoire: CentralSettings | null | undefined;
+
+function ecrireCentral(central: CentralSettings | null): void {
+  if (!central) return write(KEYS.central, null);
+  void sceller(central.token).then((token) => {
+    // Une autre écriture a pu passer entre-temps : on n'écrase pas avec un état périmé.
+    if (centralMemoire === central) write(KEYS.central, { ...central, token });
+  });
 }
 
 const KEYS = {
@@ -162,20 +169,39 @@ export const storage = {
   /** Ouvrir ses salles d'attente au groupe (liste des parties ouvertes + Discord). Désactivé par défaut : une partie solo contre des bots n'est jamais annoncée. */
   getOpenRoom: () => read<boolean>(KEYS.openRoom, false),
   setOpenRoom: (on: boolean) => write(KEYS.openRoom, on),
-  /** Connexion au groupe, jeton déchiffré. Un ancien jeton en clair est chiffré au passage. */
-  getCentral: (): CentralSettings | null => {
+  /**
+   * Charge le jeton du groupe (déchiffrement asynchrone) : à attendre une fois au démarrage, avant d'afficher l'interface.
+   * Un jeton illisible (autre session Windows, clé perdue) donne « pas de groupe » : l'utilisateur se reconnecte.
+   * Un ancien jeton en clair, ou dont la clé a changé, est chiffré à nouveau au passage.
+   */
+  init: async (): Promise<void> => {
     const brut = read<CentralSettings | null>(KEYS.central, null);
-    if (!brut) return null;
-    const token = desceller(brut.token);
-    if (token === null) return null;
-    if (!brut.token.startsWith(CHIFFRE)) {
-      const scelle = sceller(token);
-      if (scelle !== token) write(KEYS.central, { ...brut, token: scelle });
+    if (!brut) {
+      centralMemoire = null;
+      return;
     }
-    return { ...brut, token };
+    let token: string | null = brut.token;
+    let reecrire = false;
+    if (brut.token.startsWith(CHIFFRE)) {
+      let r: { clair: string; rechiffrer: boolean } | null = null;
+      try {
+        r = (await window.magic?.secrets?.decrypt(brut.token.slice(CHIFFRE.length))) ?? null;
+      } catch {
+        r = null;
+      }
+      token = r ? r.clair : null;
+      reecrire = Boolean(r?.rechiffrer);
+    } else {
+      reecrire = true;
+    }
+    centralMemoire = token === null ? null : { ...brut, token };
+    if (centralMemoire && reecrire) ecrireCentral(centralMemoire);
   },
+  /** Connexion au groupe, jeton déchiffré (après `init`). */
+  getCentral: (): CentralSettings | null => centralMemoire ?? null,
   setCentral: (central: CentralSettings | null) => {
-    write(KEYS.central, central ? { ...central, token: sceller(central.token) } : null);
+    centralMemoire = central;
+    ecrireCentral(central);
     mirrorForCampaign();
   },
 };
