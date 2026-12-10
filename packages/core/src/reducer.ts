@@ -30,7 +30,7 @@ export { commanderColorCount, commanderColors, controlsCommander, noteAbilityRes
 export { suggestPayment, giveControl } from "./reducer-pile.js";
 export { payLife, energyToPay, gainEnergy, spendEnergy, energySpentThisTurn, secretNumberKey, sacrificePermanent, unlessX, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
 export { faceTypeLine, cardManaOptions, currentTypeLine, RESPONSE_STEPS, priorityStopsOf, wantsToRespond } from "./reducer-mana.js";
-export { forcedAttackFor } from "./reducer-tour.js";
+export { forcedAttackFor, bestSingleAttack, attackRequirementsObeyed } from "./reducer-tour.js";
 export { removeAttacker } from "./reducer-combat.js";
 export { gameLosers, leaveGame } from "./reducer-joueurs.js";
 export { addCounters, removeCounters, tokenCount, setCounter, copyDataWith, setClassLevel, copiable, grantCitysBlessing } from "./reducer-marqueurs.js";
