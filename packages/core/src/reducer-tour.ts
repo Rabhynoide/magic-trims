@@ -73,6 +73,53 @@ export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: C
 }
 
 
+type SingleAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
+
+/**
+ * 508.1d avec « une seule créature peut attaquer » (Silent Arbiter) : nombre d'obligations d'attaque que respecte l'attaque
+ * d'une seule créature. Gideon Jura : attaquer le planeswalker désigné (1) ; provocation : attaquer (1) et attaquer un autre
+ * joueur que le provocateur, si un tel joueur peut être attaqué sans taxe (1, 701.15b) ; « attaque à chaque combat » (1).
+ */
+export function attackRequirementsObeyed(g: GameState, actor: PlayerState, a: SingleAttack): number {
+  const c = g.cards[a.cardId];
+  if (!c) return 0;
+  let n = 0;
+  const forced = forcedAttackFor(g, actor.id, a.cardId);
+  if (forced && a.permanent === forced.instanceId) n++;
+  const goaders = goadersOf(g, c);
+  if (goaders.length > 0) {
+    n++;
+    const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+    const others = foes.filter((f) => !goaders.includes(f) && !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0);
+    if (others.length > 0 && !a.permanent && !goaders.includes(a.defender)) n++;
+  }
+  if (combatDuties(g, c).has(ATTACKS_EACH_COMBAT)) n++;
+  return n;
+}
+
+/**
+ * 508.1d avec « une seule créature peut attaquer » : l'attaque d'une seule créature, sans taxe d'attaque (jamais obligatoire),
+ * qui respecte le plus d'obligations, et ce nombre ; null si aucune attaque possible n'en respecte.
+ */
+export function bestSingleAttack(g: GameState, actor: PlayerState): { attack: SingleAttack; obeyed: number } | null {
+  const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));
+  let best: { attack: SingleAttack; obeyed: number } | null = null;
+  for (const id of actor.zones.battlefield) {
+    const c = g.cards[id]!;
+    if (!canAttack(g, c)) continue;
+    const options: SingleAttack[] = foes.filter((f) => !cantAttackPlayer(g, c, f) && attackTaxPerCreature(g, f) === 0).map((f) => ({ cardId: id, defender: f }));
+    const forced = forcedAttackFor(g, actor.id, id);
+    if (forced && !cantAttackPlayer(g, c, forced.controllerId) && attackTaxPerCreature(g, forced.controllerId, true) === 0) {
+      options.unshift({ cardId: id, defender: forced.controllerId, permanent: forced.instanceId });
+    }
+    for (const attack of options) {
+      const obeyed = attackRequirementsObeyed(g, actor, attack);
+      if (obeyed > (best?.obeyed ?? 0)) best = { attack, obeyed };
+    }
+  }
+  return best;
+}
+
 export function attackDutyBreach(g: GameState, actor: PlayerState, declared: CardInstanceId[]): CardInstance | null {
   if (declared.length > 0 && maxOneCreature(g, true)) return null;
   if (declared.length === 0) {

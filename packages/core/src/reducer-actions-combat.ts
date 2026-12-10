@@ -12,7 +12,7 @@ import { assertStackEmpty, emit } from "./reducer-instances.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log, names } from "./reducer-divers.js";
 import { continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
-import { attackDutyBreach, forcedAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
+import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
 import { tapCard } from "./reducer-permanents.js";
 import { blockRequirementsOf, planBlockRequirements, requirementObeyed } from "./reducer-cibles.js";
@@ -79,6 +79,17 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
       for (const id of new Set(attackers.map((a) => a.defender))) {
         if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+      }
+      // 508.1d avec « une seule créature peut attaquer » : l'attaque déclarée doit respecter autant d'obligations (Gideon Jura,
+      // provocation, « attaque à chaque combat ») que la meilleure attaque possible d'une seule créature, quelle qu'en soit la source.
+      if (attackers.length === 1 && maxOneCreature(g, true)) {
+        const best = bestSingleAttack(g, actor);
+        if (best && attackRequirementsObeyed(g, actor, attackers[0]!) < best.obeyed) {
+          const { attack } = best;
+          const target = attack.permanent ? cardName(g, g.cards[attack.permanent]!) : getPlayer(g, attack.defender).name;
+          throw new ActionError(`Une seule créature peut attaquer : ${cardName(g, g.cards[attack.cardId]!)} doit attaquer ${target}, qui respecte plus d'obligations d'attaque (508.1d).`);
+        }
+        return;
       }
       // Gideon Jura (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
       {
