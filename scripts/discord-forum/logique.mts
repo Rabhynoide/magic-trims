@@ -147,6 +147,29 @@ export function cheminArchive(filId: string, nom: string): string | null {
   return `fils/${filId}/${nom}`;
 }
 
+export const TAILLE_MAX_CAPTURE = 10_000_000;
+
+/** Chemin d'une capture rangée sur la branche, ou `null` si le nom n'est pas sûr. */
+export function cheminCapture(filId: string, nom: string): string | null {
+  if (!/^\d+$/.test(filId) || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|gif|webp)$/i.test(nom)) return null;
+  return `fils/${filId}/${nom}`;
+}
+
+/** Vraie image (PNG, JPEG, GIF, WebP) d'après ses premiers octets : rien d'autre n'est rangé. */
+export function estImage(o: Uint8Array): boolean {
+  const debut = (...b: number[]) => b.every((x, i) => o[i] === x);
+  const texte = (i: number, t: string) => [...t].every((c, k) => o[i + k] === c.charCodeAt(0));
+  return (
+    debut(0x89, 0x50, 0x4e, 0x47) || debut(0xff, 0xd8, 0xff) || texte(0, "GIF8") || (texte(0, "RIFF") && texte(8, "WEBP"))
+  );
+}
+
+/** Capture d'écran jointe au fil et rangée sur la branche `BRANCHE_RAPPORTS`. */
+export interface Capture {
+  nom: string;
+  chemin: string;
+}
+
 export interface DonneesIssue {
   serveurId: string;
   fil: FilForum;
@@ -154,6 +177,10 @@ export interface DonneesIssue {
   approbation: MessageDiscord;
   etiquettes: EtiquetteForum[];
   journaux: Journal[];
+  /** Captures copiées sur la branche des rapports (affichées dans l'issue). */
+  captures?: Capture[];
+  /** « owner/depot », pour l'adresse des captures. */
+  depot?: string;
 }
 
 export function titreIssue(fil: FilForum): string {
@@ -180,6 +207,12 @@ export function corpsIssue(d: DonneesIssue): string {
     .flatMap((m) => m.attachments ?? [])
     .map((p) => `- \`${p.filename.replace(/`/g, "")}\` (${Math.round(p.size / 1024)} Ko${p.content_type ? `, ${p.content_type}` : ""})`);
 
+  const captures = (d.captures ?? []).map((c) =>
+    d.depot
+      ? `![${c.nom}](https://github.com/${d.depot}/raw/${BRANCHE_RAPPORTS}/${c.chemin})\n\`${c.chemin}\``
+      : `- \`${c.chemin}\``,
+  );
+
   const journaux = d.journaux.map((j) =>
     j.archive
       ? `- \`${j.nom}\` : trop gros pour l'issue, rangé sur la branche \`${BRANCHE_RAPPORTS}\` : \`git fetch origin ${BRANCHE_RAPPORTS} && git show origin/${BRANCHE_RAPPORTS}:${j.archive} > ${j.nom}\``
@@ -205,7 +238,17 @@ export function corpsIssue(d: DonneesIssue): string {
     "",
     ...(suite.length ? ["## Réponses dans le fil", "", ...suite.flatMap((s) => [s, ""])] : []),
     ...(pieces.length
-      ? ["## Pièces jointes", "", "Les liens Discord expirent : ouvrir le fil Discord pour les captures.", "", ...pieces, ""]
+      ? ["## Pièces jointes", "", ...pieces, ""]
+      : []),
+    ...(captures.length
+      ? [
+          "## Captures",
+          "",
+          `Copiées sur la branche \`${BRANCHE_RAPPORTS}\` (les liens Discord expirent) : \`git fetch origin ${BRANCHE_RAPPORTS} && git show origin/${BRANCHE_RAPPORTS}:<chemin> > <fichier>\`.`,
+          "",
+          ...captures,
+          "",
+        ]
       : []),
     ...(journaux.length ? ["## Journal de partie", "", ...journaux, ""] : []),
     "## Vérification",
