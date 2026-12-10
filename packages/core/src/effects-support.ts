@@ -69,9 +69,10 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
   for (const raw of oracleText.split("\n")) {
     const line = raw.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
     let m: RegExpExecArray | null;
-    if ((m = /^as an additional cost to cast (?:this spell|~), sacrifice (?:a|an) (.+)$/i.exec(line)) && !/ or /.test(m[1]!)) {
-      const f = parsePermanentFilter(m[1]!);
-      if (f) out.sacrifice = { ...f, controller: "you" };
+    if ((m = /^as an additional cost to cast (?:this spell|~), sacrifice (?:a|an) (.+)$/i.exec(line)) && parsePermanentFilter(m[1]!)) {
+      // Deadly Dispute : « sacrifice an artifact or creature » est un seul sacrifice (filtre à deux types), comme le lit `parseSpellEffects` ;
+      // « sacrifice a creature or pay {3} » (alternative) n'est pas un filtre et passe par `parseAdditionalCost` plus bas (#569).
+      out.sacrifice = { ...parsePermanentFilter(m[1]!)!, controller: "you" };
     } else if ((m = /^as an additional cost to cast (?:this spell|~), tap an untapped (.+)$/i.exec(line))) {
       const f = parsePermanentFilter(m[1]!);
       if (f) out.tapCost = { ...f, controller: "you" };
