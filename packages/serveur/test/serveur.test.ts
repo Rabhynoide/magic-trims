@@ -385,15 +385,17 @@ describe("serveur unique", () => {
     expect(lignes.some((l) => l.includes("autre version du moteur"))).toBe(true);
   });
 
-  it("ferme un salon resté vide et libère sa place", async () => {
+  it("ferme un salon resté vide 5 minutes et libère sa place", async () => {
     let maintenant = 1_000_000;
-    const { serveur, url, dataDir } = await start({ maxTables: 1, tableOptions: { now: () => maintenant, idleLobbyMs: 60_000 } });
+    const { serveur, url, dataDir } = await start({ maxTables: 1, tableOptions: { now: () => maintenant } });
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
     const jeton = await membre(url, group.id, "1");
     const autre = await membre(url, group.id, "2");
     const { id } = (await (await ouvrir(url, jeton)).json()) as { id: string };
     expect((await ouvrir(url, autre)).status).toBe(503);
-    maintenant += 61_000;
+    maintenant += 4 * 60_000;
+    expect((await ouvrir(url, autre)).status).toBe(503);
+    maintenant += 60_000;
     // La création nettoie d'abord les tables abandonnées.
     expect((await ouvrir(url, autre)).status).toBe(201);
     await new Promise((r) => setTimeout(r, 700));

@@ -57,7 +57,7 @@ export interface TableManagerOptions {
   maxTables: number;
   log: Journal;
   app?: AppVersion;
-  /** Salon (partie non commencée) sans personne : supprimé après ce délai (30 min par défaut). */
+  /** Salon (partie non commencée) sans personne : supprimé après ce délai (5 min par défaut). */
   idleLobbyMs?: number;
   /** Partie commencée sans personne de connecté : abandonnée après ce délai (12 h par défaut). */
   abandonedMs?: number;
@@ -202,7 +202,7 @@ export class TableManager {
       let reason: string | null = null;
       if (table.finishedAt !== null && now - table.finishedAt >= (this.options.finishedMs ?? 5 * 60_000) && idle >= (this.options.finishedMs ?? 5 * 60_000)) {
         reason = "partie terminée";
-      } else if (!table.host.started && idle >= (this.options.idleLobbyMs ?? 30 * 60_000)) {
+      } else if (!table.host.started && idle >= (this.options.idleLobbyMs ?? 5 * 60_000)) {
         reason = "salon vide";
       } else if (table.host.started && idle >= (this.options.abandonedMs ?? 12 * 3_600_000)) {
         reason = "partie abandonnée";

@@ -16,7 +16,7 @@ Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexi
 
 Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (depuis le lot 3, c'est l'appli du créateur de la table qui les fait jouer, avec seulement ce que le bot voit), ni couper une partie pour se mettre à jour (lot 6).
 
-**Données** (dossier `/data`, à mettre sur un volume) : `central.sqlite` (avec ses fichiers `-wal` et `-shm`), `tables/<id>.json` (une table en cours, réécrite au plus toutes les 500 ms). Au redémarrage, les tables sont reprises et les joueurs se reconnectent à leur place. Une table sauvegardée par une autre version du moteur n'est jamais relue : elle part dans `tables/anciennes/`. Une table se ferme d'elle-même 5 minutes après la fin de la partie quand tout le monde est parti, après 30 minutes de salon vide, ou après 12 heures de partie sans personne de connecté.
+**Données** (dossier `/data`, à mettre sur un volume) : `central.sqlite` (avec ses fichiers `-wal` et `-shm`), `tables/<id>.json` (une table en cours, réécrite au plus toutes les 500 ms). Au redémarrage, les tables sont reprises et les joueurs se reconnectent à leur place. Une table sauvegardée par une autre version du moteur n'est jamais relue : elle part dans `tables/anciennes/`. Une table se ferme d'elle-même 5 minutes après la fin de la partie quand tout le monde est parti, après 5 minutes de salon vide, ou après 12 heures de partie sans personne de connecté.
 
 **Ressources** (lot 0) : 1 vCPU, limite mémoire 1 Go (≈ 60 Mo au repos, quelques Mo par table), quelques centaines de Mo de disque.
 
@@ -191,7 +191,7 @@ Depuis un PC qui a accès au serveur (Node 22 ou plus), après une mise à jour 
 node scripts/serveur/verifier-tables.mjs https://mtg.trimards-island.org
 ```
 
-Le script se connecte avec Discord comme l'appli (il affiche un lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle déjà ouverte : un message part alors dans le salon des annonces), vérifie qu'une entrée sans jeton est refusée et qu'avec ton jeton tu es assis sous ton nom du groupe, puis retire du compte l'appareil « Vérification des tables » qu'il a créé. La table vide se ferme seule au bout de 30 minutes. Si l'entrée sans jeton n'est pas refusée, l'image n'est pas à jour.
+Le script se connecte avec Discord comme l'appli (il affiche un lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle déjà ouverte : un message part alors dans le salon des annonces), vérifie qu'une entrée sans jeton est refusée et qu'avec ton jeton tu es assis sous ton nom du groupe, puis retire du compte l'appareil « Vérification des tables » qu'il a créé. La table vide se ferme seule au bout de 5 minutes. Si l'entrée sans jeton n'est pas refusée, l'image n'est pas à jour.
 
 ## Vérifier la compression des tables (lot 4)
 
