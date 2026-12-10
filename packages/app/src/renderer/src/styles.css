@@ -243,8 +243,6 @@ textarea:focus {
   height: 100%;
   overflow: auto;
   padding: 32px;
-  max-width: 1400px;
-  margin: 0 auto;
 }
 .home-header {
   margin-bottom: 24px;
@@ -1857,7 +1855,7 @@ textarea:focus {
   background: rgba(200, 150, 62, 0.12);
 }
 .deck-name {
-  min-width: 160px;
+  min-width: 220px;
 }
 .deck-name strong {
   display: block;
@@ -1886,12 +1884,16 @@ textarea:focus {
   text-align: center;
   white-space: normal;
   line-height: 1.2;
-  min-width: 42px;
+  min-width: 34px;
+  padding-left: 4px;
+  padding-right: 4px;
   font-size: 13px;
   color: var(--text-dim);
 }
 .deck-table td.deck-mode-col {
   text-align: center;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 .deck-mode-col.current {
   background: rgba(79, 143, 216, 0.12);
