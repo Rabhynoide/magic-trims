@@ -189,6 +189,9 @@ describe("Thassa's Oracle : regard de X cartes, une au plus au-dessus, victoire 
     const looked = g.players.p1!.zones.library.slice(0, 2);
     g = resolveAll(act(g, "p1", { type: "scry", cardId: scrying, top: [], bottom: looked }));
     expect(g.players.p2!.hasConceded).toBe(true);
+    // #389 : une seule annonce de victoire, en dernière ligne du journal (pas de « Alice gagne la partie. » en plus).
+    expect(g.log.filter((e) => /gagne la partie/.test(e.message)).length).toBe(1);
+    expect(g.log.at(-1)!.message).toMatch(/^Alice gagne la partie grâce à Thassa's Oracle/);
   });
 
   it("le bot garde au plus une carte au-dessus", () => {

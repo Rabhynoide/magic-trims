@@ -3,7 +3,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import type { Effect } from "../effects.js";
 import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
-import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
+import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -96,7 +96,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         const losers = gameLosers(g, opponentsOf(g, caster.id), caster);
         if (losers.length > 0) {
           for (const p of losers) p.lostReason = `${caster.name} gagne avec ${name}`;
-          log(g, null, `${caster.name} gagne la partie grâce à ${name} !`);
+          logGameEnd(g, `${caster.name} gagne la partie grâce à ${name} !`);
           leaveGame(g, losers);
         }
         break;
