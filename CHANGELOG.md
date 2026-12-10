@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Nettoyage après le passage au serveur maison** : le salon du solo hors ligne n'affiche plus de codes de connexion ni d'avertissement sur la box, et la partie solo n'ouvre plus de port (elle n'écoute que sur ton PC). Le bandeau « Le serveur du groupe a déménagé » disparaît : un joueur encore sur l'ancienne adresse saisit la nouvelle sous « Ton nom ». Les restes des « parties ouvertes », de l'hébergement entre amis par l'appli et de la migration depuis Cloudflare sont retirés (PR 552).
 - Accueil : la section « Groupe d'amis » disparaît, la connexion Discord se fait sous « Ton nom » et un joueur déjà inscrit est connecté sans clic « Rejoindre » (PR 551).
 - **Serveur central** : l'ancien serveur Cloudflare est arrêté, tout tourne sur le serveur maison. Moteur inchangé (PR 550).
 - **Serveur maison : les tables se libèrent plus vite** : un salon vide se ferme au bout de 5 minutes (au lieu de 30), une partie finie 1 minute après le départ de tous (au lieu de 5), et une partie commencée où plus personne n'est connecté est abandonnée au bout de 30 minutes (au lieu de 12 heures). Moteur inchangé (PR 549).
