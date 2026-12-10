@@ -353,24 +353,6 @@ textarea:focus {
   color: var(--text-dim);
   font-size: 13px;
 }
-.join-codes {
-  background: var(--bg-sunken);
-  border-radius: var(--radius);
-  padding: 12px;
-  margin-bottom: 12px;
-}
-.join-code {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  flex-wrap: wrap;
-  margin: 4px 0;
-}
-.join-code code {
-  font-size: 18px;
-  letter-spacing: 0.06em;
-  color: var(--accent-strong);
-}
 .chat-panel {
   display: flex;
   flex-direction: column;

@@ -17,7 +17,7 @@ import type { SharedTranslations } from "./translations.js";
  */
 export const PROTOCOL_VERSION = 3;
 
-/** Port utilisé par défaut pour héberger une partie. */
+/** Port du serveur local de la partie solo (appli). */
 export const DEFAULT_PORT = 47474;
 
 /** Version de l'appli d'un joueur (affichée dans le salon). */
@@ -185,58 +185,6 @@ export interface DisconnectVote {
   votes: Partial<Record<PlayerId, DisconnectChoice>>;
   /** Heure (serveur) d'ouverture du vote. */
   openedAt: number;
-}
-
-// ---------------------------------------------------------------------------
-// Code de connexion : l'adresse IPv4 et le port de l'hôte, en 10 caractères
-// faciles à dicter (alphabet de Crockford, sans I, L, O ni U).
-
-const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-export function encodeJoinCode(ip: string, port: number): string {
-  const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) {
-    throw new Error(`Adresse IPv4 invalide : ${ip}`);
-  }
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`Port invalide : ${port}`);
-  let value = 0n;
-  for (const p of [...parts, port >> 8, port & 0xff]) value = (value << 8n) | BigInt(p);
-  let code = "";
-  for (let i = 0; i < 10; i++) {
-    code = ALPHABET[Number(value & 31n)]! + code;
-    value >>= 5n;
-  }
-  return `${code.slice(0, 5)}-${code.slice(5)}`;
-}
-
-/**
- * Retrouve l'adresse de l'hôte à partir d'un code de connexion, ou d'une
- * adresse tapée telle quelle (« 192.168.1.20 », « 82.64.1.2:47474 »).
- */
-export function decodeJoinCode(input: string): { host: string; port: number } {
-  const text = input.trim();
-  const address = /^([\w.-]+)(?::(\d+))?$/.exec(text);
-  if (address && (text.includes(".") || text.includes(":") || text === "localhost")) {
-    return { host: address[1]!, port: address[2] ? Number(address[2]) : DEFAULT_PORT };
-  }
-  const clean = text
-    .toUpperCase()
-    .replace(/[\s-]/g, "")
-    .replace(/[IL]/g, "1")
-    .replace(/O/g, "0");
-  if (clean.length !== 10 || [...clean].some((c) => !ALPHABET.includes(c))) {
-    throw new Error("Code de connexion invalide.");
-  }
-  let value = 0n;
-  for (const c of clean) value = (value << 5n) | BigInt(ALPHABET.indexOf(c));
-  const bytes: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    bytes.unshift(Number(value & 0xffn));
-    value >>= 8n;
-  }
-  const port = (bytes[4]! << 8) | bytes[5]!;
-  if (port === 0) throw new Error("Code de connexion invalide.");
-  return { host: bytes.slice(0, 4).join("."), port };
 }
 
 export function websocketUrl(host: string, port: number): string {

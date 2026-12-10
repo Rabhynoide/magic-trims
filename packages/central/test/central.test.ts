@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, isLegacyCentralUrl, CENTRAL_DEFAULT_URL, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 import { CentralStore } from "../src/store.js";
 import { RESET_CONFIRMATION } from "../src/handler.js";
@@ -352,12 +352,7 @@ describe("base de l'ancien système", () => {
 
 describe("client du serveur central", () => {
   it("complète l'adresse saisie", () => {
-    expect(normalizeCentralUrl("magic-trims-central.toto.workers.dev")).toBe(
-      "https://magic-trims-central.toto.workers.dev",
-    );
-    expect(isLegacyCentralUrl("magic-trims-central.toto.workers.dev")).toBe(true);
-    expect(isLegacyCentralUrl(CENTRAL_DEFAULT_URL)).toBe(false);
-    expect(isLegacyCentralUrl("n'importe quoi %")).toBe(false);
+    expect(normalizeCentralUrl("mtg.exemple.org")).toBe("https://mtg.exemple.org");
     expect(normalizeCentralUrl("https://central.exemple.fr/")).toBe("https://central.exemple.fr");
     expect(normalizeCentralUrl("localhost")).toBe("http://localhost:47475");
     expect(normalizeCentralUrl("192.168.1.10:8000")).toBe("http://192.168.1.10:8000");
@@ -447,96 +442,6 @@ describe("historique des parties", () => {
     expect(await bad({ ...summary("g1", 10_000_000), mode: "inconnu" })).toBe(400);
     expect(await bad(summary("g1", 10_000_000), "pas du base64 !")).toBe(400);
     expect(await new CentralClient({ url, token: "faux" }).listGames().catch((e: CentralError) => e.status)).toBe(401);
-  });
-});
-
-describe("parties ouvertes du groupe", () => {
-  const room = { code: "2J8CS-E5EBJ", kind: "internet", mode: "freeForAll", players: 1, maxPlayers: 4 };
-
-  /** Serveur dont le faux Discord enregistre aussi les appels au webhook. */
-  async function startWithWebhook(webhookUrl?: string, extra: { resultsWebhookUrl?: string; decksWebhookUrl?: string } = {}) {
-    const hooks: { url: string; body: Record<string, unknown> }[] = [];
-    const call = (async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).startsWith("https://discord.com/api/webhooks/")) {
-        hooks.push({ url: String(url), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
-        return new Response(null, { status: 204 });
-      }
-      return fakeDiscord(url, init);
-    }) as typeof fetch;
-    const server = await startCentralServer({
-      port: 0,
-      hostname: "127.0.0.1",
-      dbPath: ":memory:",
-      adminKey: "cle-admin",
-      discord: { clientId: "cid", clientSecret: "secret", fetch: call },
-      ...(webhookUrl ? { webhookUrl } : {}),
-      ...extra,
-    });
-    servers.push(server);
-    const group = server.store.createGroup("Les amis", { guildId: "G1" });
-    return { server, group, url: `http://127.0.0.1:${server.port}`, hooks };
-  }
-
-  it("montre la salle ouverte aux membres du groupe, avec le nombre de places, puis la retire", async () => {
-    const { group, url } = await startWithWebhook();
-    const remi = (await join(url, group.id, "1", "Rémi")).client;
-    const lea = (await join(url, group.id, "4", "Léa")).client;
-    expect(await lea.listRooms()).toEqual([]);
-    expect(await remi.openRoom(room)).toEqual({ announced: true });
-    expect(await remi.openRoom({ ...room, players: 2 })).toEqual({ announced: false }); // battement
-    const rooms = await lea.listRooms();
-    expect(rooms).toHaveLength(1);
-    expect(rooms[0]).toMatchObject({ hostName: "Rémi", code: room.code, players: 2, maxPlayers: 4, mode: "freeForAll" });
-    await remi.closeRoom();
-    expect(await lea.listRooms()).toEqual([]);
-  });
-
-  it("ne montre pas les salles d'un autre groupe et refuse les valeurs invalides", async () => {
-    const { server, group, url } = await startWithWebhook();
-    const other = server.store.createGroup("Autres", { guildId: "G2" });
-    const remi = (await join(url, group.id, "1", "Rémi")).client;
-    const eve = (await join(url, other.id, "5", "Eve")).client;
-    await remi.openRoom(room);
-    expect(await eve.listRooms()).toEqual([]);
-    for (const bad of [{ ...room, mode: "inconnu" }, { ...room, players: 9 }, { ...room, maxPlayers: 1 }, { ...room, code: "" }]) {
-      await expect(remi.openRoom(bad)).rejects.toMatchObject({ status: 400 });
-    }
-    expect(await new CentralClient({ url, token: "faux" }).listRooms().catch((e: CentralError) => e.status)).toBe(401);
-  });
-
-  it("fait disparaître une salle dont l'hôte ne donne plus de nouvelles", async () => {
-    const { server, group, url } = await startWithWebhook();
-    const remi = await join(url, group.id, "1", "Rémi");
-    const host = { id: remi.joined.member.id, name: "Rémi" } as never;
-    const now = Date.now();
-    server.store.openRoom(group.id, host, room, now - 61_000);
-    expect(server.store.listRooms(group.id, now)).toEqual([]);
-    server.store.openRoom(group.id, host, room, now - 30_000);
-    expect(server.store.listRooms(group.id, now)).toHaveLength(1);
-  });
-
-  it("prévient le salon Discord une seule fois à l'ouverture, sans mention possible", async () => {
-    const { group, url, hooks } = await startWithWebhook("https://discord.com/api/webhooks/1/abc");
-    const remi = (await join(url, group.id, "1", "@everyone Rémi")).client;
-    await remi.openRoom(room);
-    await remi.openRoom({ ...room, players: 2 });
-    expect(hooks).toHaveLength(1);
-    expect(hooks[0]!.body.content).toContain("ouvre une partie");
-    expect(hooks[0]!.body.content).toContain("1/4");
-    expect(hooks[0]!.body.allowed_mentions).toEqual({ parse: [] });
-    await remi.closeRoom();
-    await remi.openRoom(room); // nouvelle ouverture : nouveau message
-    expect(hooks).toHaveLength(2);
-  });
-
-  it("ouvre la salle même sans webhook ou si Discord refuse le message", async () => {
-    const none = await startWithWebhook();
-    const a = (await join(none.url, none.group.id, "1", "Rémi")).client;
-    expect(await a.openRoom(room)).toEqual({ announced: true });
-    const failing = await startWithWebhook("https://example.invalid/hook");
-    const b = (await join(failing.url, failing.group.id, "1", "Rémi")).client;
-    expect(await b.openRoom(room)).toEqual({ announced: true });
-    expect(await b.listRooms()).toHaveLength(1);
   });
 });
 

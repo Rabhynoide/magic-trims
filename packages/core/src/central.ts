@@ -16,18 +16,6 @@ export const CENTRAL_DEFAULT_PORT = 47475;
 /** Serveur Magic Trims proposé par défaut (serveur maison, lot 7 de `docs/etudes/parties-en-ligne.md`). */
 export const CENTRAL_DEFAULT_URL = "https://mtg.trimards-island.org";
 
-/**
- * Adresse de l'ancien serveur central (Cloudflare Workers, abandonné à la
- * bascule) : l'appli propose alors de passer au serveur par défaut.
- */
-export function isLegacyCentralUrl(url: string): boolean {
-  try {
-    return new URL(normalizeCentralUrl(url)).hostname.endsWith(".workers.dev");
-  } catch {
-    return false;
-  }
-}
-
 export interface CentralMember {
   id: string;
   name: string;
@@ -120,7 +108,7 @@ export class CentralError extends Error {
 
 /**
  * Complète une adresse saisie par le joueur. Un nom de domaine passe en
- * https (`magic-trims-central.toto.workers.dev` → `https://…`) ; une adresse IP
+ * https (`mtg.exemple.org` → `https://…`) ; une adresse IP
  * ou `localhost` (serveur d'essai) passe en http sur le port 47475.
  */
 export function normalizeCentralUrl(input: string): string {
@@ -173,34 +161,9 @@ type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
 interface CentralClientOptions {
   url: string;
   token?: string;
-  /** Délai maximal d'une requête (15 s par défaut : un Worker qui se réveille peut être lent). */
+  /** Délai maximal d'une requête (15 s par défaut). */
   timeoutMs?: number;
   fetch?: FetchFn;
-}
-
-/** Petit client HTTP du serveur central. Chaque appel échoue vite et proprement s'il est injoignable. */
-/** Salle d'attente ouverte par un membre du groupe, visible dans la liste « Parties ouvertes ». */
-export interface OpenRoom {
-  /** Identifiant du membre qui héberge (une salle par hôte). */
-  hostId: string;
-  hostName: string;
-  /** Code de connexion à passer à « Rejoindre » (le même que celui donné aux amis). */
-  code: string;
-  /** « internet », « Radmin VPN », « réseau local »… : où le code est valable. */
-  kind: string;
-  mode: string;
-  players: number;
-  maxPlayers: number;
-  openedAt: number;
-}
-
-/** Ce que l'hôte déclare au serveur (renouvelé toutes les ~20 s). */
-export interface OpenRoomInput {
-  code: string;
-  kind: string;
-  mode: string;
-  players: number;
-  maxPlayers: number;
 }
 
 /** Une table de jeu du serveur en ligne (`GET /api/tables`), visible des membres de son groupe. */
@@ -250,9 +213,7 @@ export function tableSocketUrl(centralUrl: string, tableId: string): string {
   return `${centralUrl.replace(/^http/i, "ws").replace(/\/+$/, "")}/tables/${tableId}`;
 }
 
-/** Une salle non renouvelée depuis ce délai disparaît de la liste (hôte déconnecté ou appli fermée). */
-export const ROOM_TTL_MS = 60_000;
-
+/** Petit client HTTP du serveur central. Chaque appel échoue vite et proprement s'il est injoignable. */
 export class CentralClient {
   readonly url: string;
   private readonly token: string | undefined;
@@ -354,20 +315,6 @@ export class CentralClient {
     return this.request<{ log: string }>("GET", `/api/games/${encodeURIComponent(id)}/log`, undefined, 60_000).then(
       (r) => r.log,
     );
-  }
-
-  /** Déclare (ou renouvelle) la salle d'attente de l'hôte ; `announced` est vrai à l'ouverture. */
-  openRoom(room: OpenRoomInput): Promise<{ announced: boolean }> {
-    return this.request("PUT", "/api/rooms", room);
-  }
-
-  /** Retire la salle de l'hôte (partie lancée ou salon quitté). */
-  closeRoom(): Promise<void> {
-    return this.request("DELETE", "/api/rooms");
-  }
-
-  listRooms(): Promise<OpenRoom[]> {
-    return this.request<{ rooms: OpenRoom[] }>("GET", "/api/rooms").then((r) => r.rooms);
   }
 
   /** Tables du serveur en ligne (serveur maison seulement) ouvertes par le groupe, et nombre de tables au plus. */

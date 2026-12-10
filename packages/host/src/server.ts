@@ -1,12 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { DEFAULT_PORT, encodeJoinCode, type AppVersion, type CardVerifier } from "@magic-trims/core";
+import { DEFAULT_PORT, type AppVersion, type CardVerifier } from "@magic-trims/core";
 import { WebSocketServer, type WebSocket } from "ws";
 import { GameHost, type BotThinker, type GameReport, type HostSnapshot } from "./game-host.js";
-import { describeAddress, lanAddresses } from "./network.js";
 import { debouncedSaver } from "./persistence.js";
 import { attachSocket, startHeartbeat, WS_SERVER_OPTIONS } from "./sockets.js";
-import { openPort, type PortMapping } from "./upnp.js";
 
 export interface HostServerOptions {
   /** Port d'écoute (47474 par défaut ; 0 = n'importe quel port libre). */
@@ -15,14 +13,10 @@ export interface HostServerOptions {
   savePath?: string;
   /** Partie à reprendre. */
   restore?: HostSnapshot;
-  /** Tenter d'ouvrir le port de la box (vrai par défaut). */
-  upnp?: boolean;
   /** Graine des mélanges (tests). */
   seed?: number;
   /** Version de l'appli de l'hôte (journal de partie). */
   app?: AppVersion;
-  /** Appelé quand une partie entre vrais joueurs a un vainqueur (historique du groupe). */
-  onGameOver?: (report: GameReport) => void;
   /** Appelé à la fin (ou à l'interruption) d'une partie contre des bots : journal complet, à garder en local. */
   onBotGame?: (report: GameReport) => void;
   /** Vérifie le texte des cartes des decks des autres joueurs (l'appli : cache Scryfall de l'hôte). */
@@ -31,27 +25,17 @@ export interface HostServerOptions {
   botThinker?: BotThinker;
 }
 
-export interface JoinAddress {
-  ip: string;
-  /** « réseau local », « Radmin VPN », « Tailscale », « internet ». */
-  kind: string;
-  code: string;
-}
-
 export interface HostServer {
   host: GameHost;
   port: number;
   /** Clé à donner au client de l'appli qui héberge, pour qu'il soit reconnu comme hôte. */
   hostKey: string;
-  /** Adresses (et codes) à donner aux amis, de la plus utile à la moins utile. */
-  addresses: JoinAddress[];
-  upnp: { ok: true; publicIp: string } | { ok: false; reason: string } | { ok: false; reason: "désactivé" };
   close(): Promise<void>;
 }
 
 /**
- * Lance le serveur de partie dans l'appli de l'hôte. Les autres joueurs
- * s'y connectent en WebSocket avec l'adresse ou le code affiché.
+ * Lance le serveur de la partie solo (contre des bots) dans l'appli : il n'écoute que sur ce PC
+ * (127.0.0.1). Les parties entre amis se jouent aux tables du serveur maison (`packages/serveur`).
  */
 export async function startHostServer(options: HostServerOptions = {}): Promise<HostServer> {
   const saver = options.savePath ? debouncedSaver(options.savePath) : null;
@@ -60,7 +44,6 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     hostKey,
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
     ...(options.app ? { app: options.app } : {}),
-    ...(options.onGameOver ? { onGameOver: options.onGameOver } : {}),
     ...(options.onBotGame ? { onBotGame: options.onBotGame } : {}),
     ...(options.botThinker ? { botThinker: options.botThinker } : {}),
     ...(options.cardVerifier ? { cardVerifier: options.cardVerifier } : {}),
@@ -85,36 +68,17 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
           : err,
       );
     });
-    http.listen(options.port ?? DEFAULT_PORT, () => {
+    // Partie solo de l'appli : seule l'appli de ce PC s'y connecte (les parties entre amis passent par le serveur maison).
+    http.listen(options.port ?? DEFAULT_PORT, "127.0.0.1", () => {
       const address = http.address();
       resolve(typeof address === "object" && address ? address.port : 0);
     });
   });
 
-  let mapping: PortMapping | null = null;
-  let upnp: HostServer["upnp"] = { ok: false, reason: "désactivé" };
-  if (options.upnp ?? true) {
-    const result = await openPort(port);
-    if (result.ok) {
-      mapping = result.mapping;
-      upnp = { ok: true, publicIp: result.mapping.publicIp };
-    } else {
-      upnp = { ok: false, reason: result.reason };
-    }
-  }
-
-  const ips = [...(upnp.ok ? [upnp.publicIp] : []), ...lanAddresses()];
-  const order = ["internet", "Radmin VPN", "Tailscale", "réseau local"];
-  const addresses = ips
-    .map((ip) => ({ ip, kind: describeAddress(ip), code: encodeJoinCode(ip, port) }))
-    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-
   return {
     host,
     port,
     hostKey,
-    addresses,
-    upnp,
     async close() {
       stopHeartbeat();
       host.stopBots();
@@ -124,7 +88,6 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await new Promise<void>((resolve) => http.close(() => resolve()));
       await saver?.flush();
-      await mapping?.close().catch(() => {});
     },
   };
 }

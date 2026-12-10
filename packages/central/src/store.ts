@@ -1,21 +1,18 @@
-import { CARD_LANGUAGES, ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
-import { exportRows, importRows, type MigrationRow, type MigrationTable } from "./migration.js";
+import { CARD_LANGUAGES } from "@magic-trims/core";
 import { TRANSLATION_TABLES, TranslationStore } from "./traductions.js";
 import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
- * Données du serveur central, en SQLite : celui des Durable Objects de
- * Cloudflare en production, `node:sqlite` pour l'essai local et les tests.
+ * Données du serveur central, en SQLite (`node:sqlite`) : serveur maison,
+ * essai local et tests.
  *
  * Comptes : Discord seul. Un groupe est un serveur Discord (avec, en option,
  * un rôle exigé) ; un joueur est un compte Discord dans un groupe ; chaque PC
  * où il se connecte est un appareil avec son propre jeton. Seule l'empreinte
  * des jetons est stockée.
- *
- * N'utilise que des API web standard (Web Crypto), communes à Node et aux Workers.
  */
 
-/** Accès SQL minimal, pour brancher le SQLite de Cloudflare ou celui de Node. */
+/** Accès SQL minimal (branché sur `node:sqlite` par `server.ts`). */
 export interface Sql {
   /** Exécute un script de plusieurs instructions, sans paramètre. */
   script(sql: string): void;
@@ -99,7 +96,7 @@ CREATE TABLE IF NOT EXISTS auth_states (
   -- Groupes dont l'identité Discord est membre : [{ id, nick }]
   groups_json TEXT
 );
--- Le journal est découpé : une ligne de SQLite de Cloudflare ne dépasse pas 2 Mo.
+-- Le journal est découpé en morceaux (format hérité de l'ancien hébergement, gardé tel quel).
 CREATE TABLE IF NOT EXISTS game_logs (
   group_id TEXT NOT NULL,
   game_id TEXT NOT NULL,
@@ -227,19 +224,9 @@ export class CentralStore {
 
   /** Efface toutes les données (groupes, joueurs, decks, parties) et repart d'un schéma neuf. */
   reset(): void {
-    this.rooms.clear();
     for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
     this.create();
     (this as { needsReset: boolean }).needsReset = false;
-  }
-
-  /** Une page d'une table pour la migration vers un autre serveur (voir `migration.ts`). */
-  exportTable(table: MigrationTable, offset: number): { rows: MigrationRow[]; next: number | null; total: number } {
-    return exportRows(this.sql, table, offset);
-  }
-
-  importTable(table: MigrationTable, rows: unknown[]): { written: number; skipped: number } {
-    return importRows(this.sql, table, rows);
   }
 
   createGroup(name: string, discord: { guildId: string; roleId?: string }): GroupInfo {
@@ -536,44 +523,6 @@ export class CentralStore {
       );
     }
     return { ...summary, reportedBy: reporter, logSize };
-  }
-
-  /**
-   * Salles d'attente ouvertes, gardées en mémoire seulement : elles ne
-   * survivent pas à un redémarrage du serveur (l'hôte les redéclare au
-   * battement suivant) et expirent sans nouvelles de l'hôte.
-   */
-  private readonly rooms = new Map<string, OpenRoom & { groupId: string; seenAt: number }>();
-
-  /** Déclare ou renouvelle la salle de `host` ; vrai si elle vient de s'ouvrir (pour l'annoncer une seule fois). */
-  openRoom(groupId: string, host: CentralMember, input: OpenRoomInput, now = Date.now()): boolean {
-    this.expireRooms(now);
-    const existing = this.rooms.get(host.id);
-    this.rooms.set(host.id, {
-      hostId: host.id,
-      hostName: host.name,
-      ...input,
-      openedAt: existing?.openedAt ?? now,
-      groupId,
-      seenAt: now,
-    });
-    return !existing;
-  }
-
-  closeRoom(hostId: string): void {
-    this.rooms.delete(hostId);
-  }
-
-  listRooms(groupId: string, now = Date.now()): OpenRoom[] {
-    this.expireRooms(now);
-    return [...this.rooms.values()]
-      .filter((r) => r.groupId === groupId)
-      .sort((a, b) => b.openedAt - a.openedAt)
-      .map(({ groupId: _g, seenAt: _s, ...room }) => room);
-  }
-
-  private expireRooms(now: number): void {
-    for (const [id, room] of this.rooms) if (now - room.seenAt > ROOM_TTL_MS) this.rooms.delete(id);
   }
 
   /** Les parties du groupe, les plus récentes d'abord. */

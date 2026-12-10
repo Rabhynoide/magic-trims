@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
   chooseBotAction,
-  decodeJoinCode,
   GameClient,
   type ClockState,
   type DisconnectChoice,
@@ -100,14 +99,13 @@ class Session {
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((t) => t.id !== id) }), 5000);
   }
 
-  /** Héberge une partie : lance le serveur dans l'appli et s'y connecte. */
+  /** Partie solo contre des bots : lance le serveur local de l'appli et s'y connecte. */
   async host(name: string, resume: boolean) {
     const api = window.magic;
     if (!api) return this.toast("L'hébergement n'est possible que dans l'appli Windows.");
     this.set({ connecting: true });
     try {
-      const central = storage.getCentral();
-      const info = await api.startHost({ resume, ...(central ? { central: { url: central.url, token: central.token } } : {}) });
+      const info = await api.startHost({ resume });
       this.set({ host: info });
       await this.join(websocketUrl("127.0.0.1", info.port), name, { hostKey: info.hostKey });
     } catch (err) {
@@ -116,26 +114,9 @@ class Session {
     }
   }
 
-  /** Rejoint une partie avec un code ou une adresse. */
-  async joinWithCode(name: string, code: string) {
-    let url: string;
-    try {
-      const { host, port } = decodeJoinCode(code);
-      url = websocketUrl(host, port);
-    } catch (err) {
-      return this.toast(err instanceof Error ? err.message : String(err));
-    }
-    storage.setLastCode(code);
-    // On reprend sa place si on avait déjà rejoint cette partie.
-    const last = storage.getSession();
-    const token = last && last.url === url && !last.isHost ? last.token : undefined;
-    await this.join(url, name, token ? { token } : {});
-  }
-
   /**
    * Entre à une table du serveur en ligne du groupe (serveur maison) : la connexion porte le jeton du groupe,
    * le serveur assied le joueur sous son nom du groupe et lui rend sa place depuis n'importe quel appareil.
-   * L'écran qui liste et ouvre les tables vient au lot 4 (docs/etudes/parties-en-ligne.md).
    */
   async joinOnlineTable(tableId: string) {
     const central = storage.getCentral();

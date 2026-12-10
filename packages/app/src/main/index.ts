@@ -20,7 +20,6 @@ import {
   type CentralConnection,
   type DeckEntry,
   type LocalizedCard,
-  type OpenRoomInput,
   type ParsedDeck,
   type ShareDeckInput,
   type SyncLocalDeck,
@@ -31,7 +30,7 @@ import {
   type GameAction,
   type GameState,
 } from "@magic-trims/core";
-import { loadSnapshot, packGameLog, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
+import { loadSnapshot, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
 import { createBotPool } from "./bot-pool.js";
 import { PendingGames } from "./game-history.js";
@@ -97,30 +96,18 @@ function createWindow(): void {
   else void win.loadFile(join(import.meta.dirname, "../renderer/index.html"));
 }
 
-ipcMain.handle("host:start", async (e, options: { resume: boolean; central?: CentralConnection | null }): Promise<HostInfo> => {
+ipcMain.handle("host:start", async (_e, options: { resume: boolean }): Promise<HostInfo> => {
   if (server) await server.close();
-  const conn = options.central;
   server = await startHostServer({
     savePath,
     botThinker: (botPool ??= createBotPool()).think,
-    // Le texte des cartes des autres joueurs est comparé à Scryfall (cache disque de l'hôte d'abord).
+    // Le texte des cartes des decks est comparé à Scryfall (cache disque de l'appli d'abord).
     cardVerifier: createCardVerifier(scryfall),
     onBotGame: (report: GameReport) => void saveBotGameLog(report).catch((err: unknown) => console.warn("Journal de partie contre des bots :", err)),
     app: { version: app.getVersion(), ...(__APP_COMMIT__ ? { commit: __APP_COMMIT__ } : {}), engine: ENGINE_VERSION },
-    // Historique du groupe : seulement si l'hôte est connecté au serveur central.
-    ...(conn
-      ? {
-          onGameOver: (report: GameReport) => {
-            void pendingGames
-              .report(conn, { summary: report.summary, log: packGameLog(report.log) })
-              .then((saved) => e.sender.isDestroyed() || e.sender.send("history:reported", { saved }))
-              .catch((err: unknown) => console.warn("Historique des parties :", err));
-          },
-        }
-      : {}),
     ...(options.resume && existsSync(savePath) ? { restore: await loadSnapshot(savePath) } : {}),
   });
-  return { port: server.port, hostKey: server.hostKey, addresses: server.addresses, upnp: server.upnp };
+  return { port: server.port, hostKey: server.hostKey };
 });
 
 // Tables en ligne : l'appli pilote les bots que le serveur lui confie (lot 3 des parties en ligne). Elle ne reçoit
@@ -305,10 +292,6 @@ ipcMain.handle("central:discordJoin", (_e, url: string, auth: CentralDiscordAuth
     return { ...(await client.join(groupId, name, { device: deviceLabel(), auth })), url: client.url };
   }),
 );
-ipcMain.handle("central:listDevices", (_e, conn: CentralConnection) => central(() => centralClient(conn).listDevices()));
-ipcMain.handle("central:removeDevice", (_e, conn: CentralConnection, id: string) =>
-  central(() => centralClient(conn).removeDevice(id)),
-);
 ipcMain.handle(
   "central:syncMyDecks",
   (_e, conn: CentralConnection, local: { decks: SyncLocalDeck[]; deletions: SyncLocalDeletion[] }) =>
@@ -372,11 +355,6 @@ ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
     return centralClient(conn).listGames();
   }),
 );
-ipcMain.handle("central:openRoom", (_e, conn: CentralConnection, room: OpenRoomInput) =>
-  central(() => centralClient(conn).openRoom(room)),
-);
-ipcMain.handle("central:closeRoom", (_e, conn: CentralConnection) => central(() => centralClient(conn).closeRoom()));
-ipcMain.handle("central:listRooms", (_e, conn: CentralConnection) => central(() => centralClient(conn).listRooms()));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
 ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>

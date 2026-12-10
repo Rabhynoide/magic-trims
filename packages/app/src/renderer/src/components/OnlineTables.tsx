@@ -8,8 +8,8 @@ const REFRESH_MS = 10_000;
 /**
  * Tables en ligne du groupe (serveur maison) : créer sa table, rejoindre celle d'un ami, reprendre sa place
  * (même depuis un autre PC : la place suit le membre). On y entre avec le jeton du groupe, sans code.
- * Le bloc n'apparaît que si le serveur du groupe héberge des tables (le serveur Cloudflare d'essai n'en a
- * pas : réponse 404) ; le jeu par code et le réseau local restent plus bas, pour le hors ligne.
+ * Le bloc n'apparaît que si le serveur du groupe héberge des tables (sinon réponse 404, par exemple
+ * l'essai local de `npm run central`) ; le solo hors ligne contre des bots reste plus bas.
  */
 export function OnlineTables(props: { community: Community }) {
   const settings = props.community.settings;

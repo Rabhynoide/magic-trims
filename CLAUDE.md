@@ -7,10 +7,10 @@ Jeu Windows de Magic: The Gathering Commander entre amis (2 à 5 joueurs, usage 
 | Paquet | Rôle |
 |---|---|
 | `core` | Moteur de règles, types, protocole, import/validation des decks. Pas de dépendance à React ni à Node. **C'est là que se fait presque tout le travail moteur.** |
-| `host` | Serveur WebSocket Node (un joueur héberge), UPnP, persistance. |
+| `host` | Arbitre des parties (`GameHost`, WebSocket, persistance) : tables du serveur maison et solo hors ligne de l'appli (127.0.0.1). |
 | `app` | Appli Electron + React (`renderer/src`), mises à jour auto (`main/updater.ts`). |
-| `central` | Serveur central (comptes Discord, partage de decks, historique) : bibliothèque utilisée par `serveur` (Cloudflare abandonné au lot 7). Voir `docs/serveur-central.md`. |
-| `serveur` | Serveur maison (image Docker) : `central` sous Node + tables de jeu de `host`, un seul port. Voir `docs/serveur-maison.md`. |
+| `central` | Serveur central (comptes Discord, partage de decks, historique, annonces Discord) : bibliothèque utilisée par `serveur`. Voir `docs/serveur-central.md`. |
+| `serveur` | Serveur maison (image Docker, Portainer + Watchtower) : `central` sous Node + tables de jeu de `host`, un seul port ; seul moyen de jouer entre amis. Voir `docs/serveur-maison.md`. |
 
 Commandes (racine) : `npm test`, `npm run typecheck`, `npm run app`. Dans `core` : `npx vitest run test/<fichier>.test.ts`, `npx tsc --noEmit -p .`. La CI (`.github/workflows/build.yml`) lance typecheck + tests (sautés sur une PR de pure doc : seulement `*.md`, `docs/`, `.claude/`), puis publie une release `0.1.<run>` à chaque fusion sur `main`.
 
