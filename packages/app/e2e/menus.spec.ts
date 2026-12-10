@@ -185,6 +185,9 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await expect(frise.getByRole("button")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
+  // Barre du bas : plus de « Tour N · mode » ni de boutons de dé.
+  await expect(appli.page.locator(".toolbar")).not.toContainText("Dé 6");
+  await expect(appli.page.locator(".toolbar")).not.toContainText("Chacun pour soi");
   // La frise se trouve aux 3/5 de la hauteur de la fenêtre en partant du bas (demande du user).
   const boite = (await frise.boundingBox())!;
   const hauteur = appli.page.viewportSize()?.height ?? (await appli.page.evaluate("innerHeight") as number);

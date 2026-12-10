@@ -1133,10 +1133,6 @@ textarea:focus {
   font-size: 12px;
   color: var(--text-dim);
 }
-.turn-info {
-  color: var(--text-dim);
-  margin-right: 6px;
-}
 
 .sidebar {
   border-left: 1px solid var(--border);
