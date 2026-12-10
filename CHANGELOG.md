@@ -5,7 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
-- **Forum Discord : l'action dit pourquoi un post n'est pas relayé** (texte illisible faute de « Message Content Intent », identifiant de l'approbateur introuvable, pas de « accepté »), sans recopier le texte du post.
+- **Forum Discord : l'action dit pourquoi un post n'est pas relayé** (texte illisible faute de « Message Content Intent », identifiant de l'approbateur introuvable, pas de « accepté »), sans recopier le texte du post (PR 554).
 - Nouveau bouton « 🐞 Signaler un bug » (accueil, salon et partie) : il ouvre un post dans le forum des bugs du Discord, avec ta description, une capture et le journal complet de la partie. Sans serveur, le rapport s'enregistre sur ton PC. (PR 553)
 - **Nettoyage après le passage au serveur maison** : le salon du solo hors ligne n'affiche plus de codes de connexion ni d'avertissement sur la box, et la partie solo n'ouvre plus de port (elle n'écoute que sur ton PC). Le bandeau « Le serveur du groupe a déménagé » disparaît : un joueur encore sur l'ancienne adresse saisit la nouvelle sous « Ton nom ». Les restes des « parties ouvertes », de l'hébergement entre amis par l'appli et de la migration depuis Cloudflare sont retirés (PR 552).
 - Accueil : la section « Groupe d'amis » disparaît, la connexion Discord se fait sous « Ton nom » et un joueur déjà inscrit est connecté sans clic « Rejoindre » (PR 551).
