@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CentralDevice, CentralDiscordGroup } from "@magic-trims/core";
+import { CENTRAL_DEFAULT_URL, isLegacyCentralUrl, type CentralDevice, type CentralDiscordGroup } from "@magic-trims/core";
 import type { Community } from "../community";
 import { session } from "../session";
 
@@ -113,7 +113,7 @@ function DiscordChoice(props: { community: Community; discordName: string; group
  */
 export function CentralPanel(props: { community: Community }) {
   const { community } = props;
-  const [url, setUrl] = useState(community.settings?.url ?? "");
+  const [url, setUrl] = useState(community.settings?.url ?? CENTRAL_DEFAULT_URL);
   const settings = community.settings;
 
   return (
@@ -146,6 +146,22 @@ export function CentralPanel(props: { community: Community }) {
               </>
             )}
           </p>
+          {isLegacyCentralUrl(settings.url) && (
+            <p className="hint">
+              <strong>Le serveur du groupe a déménagé</strong> : l'ancien serveur (Cloudflare) va fermer. Passe au nouveau serveur : tu te
+              reconnectes une fois avec Discord, tes decks et l'historique du groupe y sont déjà.{" "}
+              <button
+                className="link"
+                disabled={community.busy}
+                onClick={() => {
+                  community.disconnect();
+                  void community.startDiscord(CENTRAL_DEFAULT_URL);
+                }}
+              >
+                Passer au nouveau serveur
+              </button>
+            </p>
+          )}
           <Devices community={community} />
           <div className="row">
             <button className="link danger" onClick={community.disconnect}>
@@ -176,7 +192,7 @@ export function CentralPanel(props: { community: Community }) {
           >
             <label className="field">
               Adresse du serveur
-              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="ex. magic-trims-central.toto.workers.dev" />
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={CENTRAL_DEFAULT_URL} />
             </label>
             <button type="submit" disabled={!url.trim() || community.busy}>
               {community.busy ? "Connexion…" : "Se connecter avec Discord"}

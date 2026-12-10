@@ -1,4 +1,5 @@
 import { CARD_LANGUAGES, ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
+import { exportRows, importRows, type MigrationRow, type MigrationTable } from "./migration.js";
 import { TRANSLATION_TABLES, TranslationStore } from "./traductions.js";
 import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
@@ -230,6 +231,15 @@ export class CentralStore {
     for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
     this.create();
     (this as { needsReset: boolean }).needsReset = false;
+  }
+
+  /** Une page d'une table pour la migration vers un autre serveur (voir `migration.ts`). */
+  exportTable(table: MigrationTable, offset: number): { rows: MigrationRow[]; next: number | null; total: number } {
+    return exportRows(this.sql, table, offset);
+  }
+
+  importTable(table: MigrationTable, rows: unknown[]): { written: number; skipped: number } {
+    return importRows(this.sql, table, rows);
   }
 
   createGroup(name: string, discord: { guildId: string; roleId?: string }): GroupInfo {

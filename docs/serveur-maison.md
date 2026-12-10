@@ -2,7 +2,7 @@
 
 Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexion Discord, decks, historique, annonces Discord ; le même code que sur Cloudflare) et les **tables de jeu** (le même arbitre que l'hôte de l'appli), sur un seul port. Plan et décisions : `docs/etudes/parties-en-ligne.md` ; code : `packages/serveur`.
 
-**État au lot 6 (2026-12-10)** : serveur, tables, bots pilotés par l'appli, traductions, écran des tables dans l'appli et mises à jour après les parties sont prêts. Cloudflare reste le serveur central de l'appli jusqu'à la bascule (lot 7). On peut donc l'installer dès maintenant pour vérifier le conteneur, le domaine et BunkerWeb, sans rien changer pour les joueurs.
+**État au lot 7 (2026-12-10)** : serveur, tables, bots pilotés par l'appli, traductions, écran des tables, mises à jour après les parties et migration depuis Cloudflare sont prêts. L'appli propose ce serveur par défaut. Les données de Cloudflare se copient avec `npm run central -- migrer` (`docs/serveur-central.md`, « Migrer vers le serveur maison »).
 
 ## Ce que fait le serveur
 
@@ -80,7 +80,7 @@ volumes:
 Si BunkerWeb est sur le même hôte Docker, mieux vaut retirer `ports:` et mettre les deux conteneurs sur un même réseau Docker (BunkerWeb joint alors `http://magic-trims:47475`). Avec un dossier de l'hôte à la place du volume nommé, il doit appartenir à l'utilisateur 1000 (`chown 1000:1000 dossier`) : le serveur ne tourne pas en root.
 
 5. **Vérifier** : `https://<ton-domaine>/sante` doit répondre `{"ok":true,…}` ; les journaux (Portainer → Containers → magic-trims → Logs) commencent par « Serveur Magic Trims démarré ». Un réglage manquant arrête le conteneur avec la liste de ce qui manque.
-6. **Créer le groupe** (comme sur Cloudflare, depuis le dépôt) : `npm run central -- nouveau-groupe "Les amis" --serveur-discord <ID> --distant https://<ton-domaine> --cle <ADMIN_KEY>`. Les groupes existants seront migrés depuis Cloudflare au lot 7.
+6. **Créer le groupe** (comme sur Cloudflare, depuis le dépôt) : `npm run central -- nouveau-groupe "Les amis" --serveur-discord <ID> --distant https://<ton-domaine> --cle <ADMIN_KEY>`. Les groupes existants de Cloudflare se migrent avec `npm run central -- migrer` (`docs/serveur-central.md`).
 
 ### Variables d'environnement
 

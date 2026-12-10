@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, isLegacyCentralUrl, CENTRAL_DEFAULT_URL, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 import { CentralStore } from "../src/store.js";
 import { RESET_CONFIRMATION } from "../src/handler.js";
@@ -355,6 +355,9 @@ describe("client du serveur central", () => {
     expect(normalizeCentralUrl("magic-trims-central.toto.workers.dev")).toBe(
       "https://magic-trims-central.toto.workers.dev",
     );
+    expect(isLegacyCentralUrl("magic-trims-central.toto.workers.dev")).toBe(true);
+    expect(isLegacyCentralUrl(CENTRAL_DEFAULT_URL)).toBe(false);
+    expect(isLegacyCentralUrl("n'importe quoi %")).toBe(false);
     expect(normalizeCentralUrl("https://central.exemple.fr/")).toBe("https://central.exemple.fr");
     expect(normalizeCentralUrl("localhost")).toBe("http://localhost:47475");
     expect(normalizeCentralUrl("192.168.1.10:8000")).toBe("http://192.168.1.10:8000");
