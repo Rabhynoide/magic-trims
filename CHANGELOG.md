@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le démarrage de l'appli n'affiche plus d'avertissements Electron sur le chiffrement du jeton du groupe (versions asynchrones de `safeStorage`) ; les jetons déjà enregistrés restent valides (PR 548).
+- **Migration vers le serveur maison** : message plus clair quand l'ancien serveur n'a pas encore la dernière version (PR 546).
 - Accueil : les « Tables en ligne » passent au-dessus, « Héberger » devient « Solo hors ligne » (parties contre des bots), et « Rejoindre » par code et « Parties ouvertes du groupe » disparaissent (PR 547).
 - **Correctif (serveur maison) : la mise à jour par Watchtower échouait** (« Watchtower : réponse 405 ») : le serveur appelait son API en `GET`, alors que la version maintenue de Watchtower n'accepte que `POST` (PR 545).
 - **Groupe d'amis : bascule vers le serveur maison** : l'adresse du serveur est préremplie (`https://mtg.trimards-island.org`) et, si tu es encore sur l'ancien serveur Cloudflare, un bouton « Passer au nouveau serveur » te reconnecte avec Discord (tes decks et l'historique du groupe y sont copiés par l'administrateur). Moteur inchangé (PR 544).
