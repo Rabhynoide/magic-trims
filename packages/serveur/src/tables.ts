@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { ENGINE_VERSION, evaluateOutcome, type AppVersion } from "@magic-trims/core";
-import { attachSocket, debouncedSaver, GameHost, type HostSnapshot } from "@magic-trims/host";
+import { ENGINE_VERSION, evaluateOutcome, type AppVersion, type CardVerifier } from "@magic-trims/core";
+import { attachSocket, debouncedSaver, GameHost, type ConnectionIdentity, type GameReport, type HostSnapshot, type HostSummary } from "@magic-trims/host";
 import type { WebSocket } from "ws";
 import type { Journal } from "./journal.js";
 
@@ -21,16 +21,17 @@ interface TableFile {
   createdAt: number;
   groupId: string;
   creatorId: string;
+  /** Nom du créateur dans le groupe (absent des sauvegardes d'avant le lot 2). */
+  creatorName?: string;
   snapshot: HostSnapshot;
 }
 
-export interface TableInfo {
+export interface TableInfo extends HostSummary {
   id: string;
   groupId: string;
   creatorId: string;
+  creatorName: string;
   createdAt: number;
-  /** Joueurs assis (bots compris), connectés ou non. */
-  players: number;
   /** Connexions ouvertes. */
   connected: number;
   started: boolean;
@@ -41,6 +42,7 @@ interface Table {
   id: string;
   groupId: string;
   creatorId: string;
+  creatorName: string;
   createdAt: number;
   host: GameHost;
   saver: ReturnType<typeof debouncedSaver<TableFile>>;
@@ -63,6 +65,12 @@ export interface TableManagerOptions {
   finishedMs?: number;
   /** Connexions au plus par table (5 joueurs, reconnexions et onglets en trop compris). */
   maxSocketsPerTable?: number;
+  /** Vérifie le texte des cartes de chaque deck envoyé (Scryfall) ; absent : pas de vérification (tests). */
+  cardVerifier?: CardVerifier;
+  /** Partie terminée entre vrais joueurs : historique du groupe. */
+  onGameOver?: (table: TableInfo, report: GameReport) => void;
+  /** Vote quand un joueur est déconnecté : délais (tests). */
+  disconnectVote?: { graceMs?: number; retryMs?: number };
   now?: () => number;
 }
 
@@ -116,16 +124,23 @@ export class TableManager {
         await this.setAside(path, name);
         continue;
       }
-      const table = this.open(file.id, file.groupId, file.creatorId, file.createdAt, file.snapshot);
+      const creatorName = file.creatorName ?? file.snapshot.players.find((p) => p.isHost)?.name ?? "?";
+      const table = this.open(file.id, file.groupId, { id: file.creatorId, name: creatorName }, file.createdAt, file.snapshot);
       const game = table.host.state;
       if (game && evaluateOutcome(game).winners) table.finishedAt = this.now();
       this.options.log("info", "Table reprise", { table: table.id, joueurs: file.snapshot.players.length, commencee: !!game });
     }
   }
 
-  /** Ouvre une table pour un membre d'un groupe. Rend son identifiant et la clé d'hôte, à ne donner qu'au créateur. */
-  create(groupId: string, creatorId: string): { id: string; hostKey: string } {
+  /**
+   * Ouvre une table pour un membre d'un groupe. Rend son identifiant et la clé d'hôte, à ne donner qu'au
+   * créateur. Un membre n'a qu'une table à la fois : s'il en a déjà une en cours, elle est rendue
+   * (`existing`) au lieu d'en ouvrir une deuxième.
+   */
+  create(groupId: string, creator: { id: string; name: string }): { id: string; hostKey: string; existing: boolean } {
     this.sweep();
+    const mine = [...this.tables.values()].find((t) => t.groupId === groupId && t.creatorId === creator.id && t.finishedAt === null);
+    if (mine) return { id: mine.id, hostKey: mine.host.hostKey, existing: true };
     if (this.tables.size >= this.options.maxTables) {
       throw new TableFullError(
         this.options.maxTables === 1
@@ -136,10 +151,15 @@ export class TableManager {
     let id: string;
     do id = randomBytes(8).toString("hex");
     while (this.tables.has(id));
-    const table = this.open(id, groupId, creatorId, this.now(), null);
+    const table = this.open(id, groupId, creator, this.now(), null);
     this.save(table);
     this.options.log("info", "Table ouverte", { table: id, tables: this.tables.size, max: this.options.maxTables });
-    return { id, hostKey: table.host.hostKey };
+    return { id, hostKey: table.host.hostKey, existing: false };
+  }
+
+  /** Groupe d'une table (vérification de l'entrée), ou `undefined` si elle n'existe pas. */
+  groupOf(id: string): string | undefined {
+    return ID.test(id) ? this.tables.get(id)?.groupId : undefined;
   }
 
   has(id: string): boolean {
@@ -149,29 +169,22 @@ export class TableManager {
   list(groupId?: string): TableInfo[] {
     return [...this.tables.values()]
       .filter((t) => groupId === undefined || t.groupId === groupId)
-      .map((t) => {
-        const snapshot = t.host.snapshot();
-        return {
-          id: t.id,
-          groupId: t.groupId,
-          creatorId: t.creatorId,
-          createdAt: t.createdAt,
-          players: snapshot.players.length,
-          connected: t.sockets.size,
-          started: t.host.started,
-          finished: t.finishedAt !== null,
-        };
-      });
+      .map((t) => this.info(t));
   }
 
-  /** Branche une connexion WebSocket sur une table. Faux si la table n'existe pas ou a trop de connexions. */
-  attach(id: string, socket: WebSocket): boolean {
+  /**
+   * Branche une connexion WebSocket sur une table, pour un membre vérifié du groupe de la table ; `first` est
+   * le message de présentation déjà lu. Faux si la table n'existe pas ou a trop de connexions.
+   */
+  attach(id: string, socket: WebSocket, identity: ConnectionIdentity, first: unknown): boolean {
     const table = ID.test(id) ? this.tables.get(id) : undefined;
     if (!table) return false;
     if (table.sockets.size >= (this.options.maxSocketsPerTable ?? 12)) return false;
     table.sockets.add(socket);
     table.lastActivity = this.now();
     attachSocket(table.host, socket, this.alive, {
+      identity,
+      first,
       onClose: () => {
         table.sockets.delete(socket);
         table.lastActivity = this.now();
@@ -213,11 +226,26 @@ export class TableManager {
 
   // -------------------------------------------------------------------------
 
-  private open(id: string, groupId: string, creatorId: string, createdAt: number, snapshot: HostSnapshot | null): Table {
+  private info(t: Table): TableInfo {
+    return {
+      ...t.host.summary(),
+      id: t.id,
+      groupId: t.groupId,
+      creatorId: t.creatorId,
+      creatorName: t.creatorName,
+      createdAt: t.createdAt,
+      connected: t.sockets.size,
+      started: t.host.started,
+      finished: t.finishedAt !== null,
+    };
+  }
+
+  private open(id: string, groupId: string, creator: { id: string; name: string }, createdAt: number, snapshot: HostSnapshot | null): Table {
     const table: Table = {
       id,
       groupId,
-      creatorId,
+      creatorId: creator.id,
+      creatorName: creator.name,
       createdAt,
       saver: debouncedSaver<TableFile>(join(this.options.dir, `${id}.json`)),
       sockets: new Set(),
@@ -228,14 +256,26 @@ export class TableManager {
     const hostOptions = {
       hostKey: snapshot?.hostKey ?? randomBytes(16).toString("hex"),
       allowBots: false,
+      hostAccount: creator.id,
+      verifyHostDeck: true,
       ...(this.options.app ? { app: this.options.app } : {}),
+      ...(this.options.cardVerifier ? { cardVerifier: this.options.cardVerifier } : {}),
       onChange: (s: HostSnapshot) => {
         table.lastActivity = this.now();
         this.save(table, s);
       },
-      onGameOver: () => {
+      onGameOver: (report: GameReport) => {
         table.finishedAt = this.now();
         this.options.log("info", "Partie terminée", { table: id });
+        try {
+          this.options.onGameOver?.(this.info(table), report);
+        } catch (err) {
+          this.options.log("erreur", "Résultat de partie non enregistré", { table: id, erreur: (err as Error).message });
+        }
+      },
+      disconnectVote: {
+        ...this.options.disconnectVote,
+        onEnd: (absent: string[]) => this.endByVote(table, absent),
       },
     };
     table.host = snapshot ? GameHost.restore(snapshot, hostOptions) : new GameHost(hostOptions);
@@ -243,10 +283,26 @@ export class TableManager {
     return table;
   }
 
+  /** Les joueurs ont voté pour mettre fin à la partie : chacun est prévenu, puis la table est fermée. */
+  private endByVote(table: Table, absent: string[]): void {
+    const names = absent.join(", ");
+    const message = `Partie arrêtée par vote : ${names} ${absent.length > 1 ? "ne revenaient" : "ne revenait"} pas.`;
+    // Après le message de vote envoyé par la table (`decided`) : on laisse partir les envois avant de couper.
+    setTimeout(() => {
+      for (const socket of table.sockets) {
+        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify({ type: "error", fatal: true, message }));
+        socket.close(4000, "Partie arrêtée par vote");
+      }
+    }, 0);
+    table.finishedAt = this.now();
+    this.options.log("info", "Partie arrêtée par vote", { table: table.id, absents: absent.length });
+    void this.remove(table, "arrêtée par vote");
+  }
+
   /** Le fichier garde la version du moteur et la table, autour de l'état de `GameHost`. */
   private save(table: Table, snapshot: HostSnapshot = table.host.snapshot()): void {
-    const { id, createdAt, groupId, creatorId } = table;
-    table.saver.save({ format: 1, engineVersion: ENGINE_VERSION, id, createdAt, groupId, creatorId, snapshot });
+    const { id, createdAt, groupId, creatorId, creatorName } = table;
+    table.saver.save({ format: 1, engineVersion: ENGINE_VERSION, id, createdAt, groupId, creatorId, creatorName, snapshot });
   }
 
   private async remove(table: Table, reason: string): Promise<void> {

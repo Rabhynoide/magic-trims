@@ -3,6 +3,9 @@ import {
   decodeJoinCode,
   GameClient,
   type ClockState,
+  type DisconnectChoice,
+  type DisconnectVote,
+  tableSocketUrl,
   websocketUrl,
   type GameAction,
   type GameView,
@@ -35,6 +38,8 @@ export interface SessionState {
   host: HostInfo | null;
   /** Chrono de réflexion (absent : pas de chrono). `receivedAt` : heure locale de réception. */
   clock: (ClockState & { receivedAt: number }) | null;
+  /** Table en ligne : vote « attendre / mettre fin » quand un joueur est déconnecté. */
+  vote: DisconnectVote | null;
   chat: ChatLine[];
   toasts: Toast[];
 }
@@ -49,6 +54,7 @@ const initial: SessionState = {
   view: null,
   host: null,
   clock: null,
+  vote: null,
   chat: [],
   toasts: [],
 };
@@ -119,14 +125,30 @@ class Session {
     await this.join(url, name, token ? { token } : {});
   }
 
-  private async join(url: string, name: string, extra: { hostKey?: string; token?: string }) {
+  /**
+   * Entre à une table du serveur en ligne du groupe (serveur maison) : la connexion porte le jeton du groupe,
+   * le serveur assied le joueur sous son nom du groupe et lui rend sa place depuis n'importe quel appareil.
+   * L'écran qui liste et ouvre les tables vient au lot 4 (docs/etudes/parties-en-ligne.md).
+   */
+  async joinOnlineTable(tableId: string) {
+    const central = storage.getCentral();
+    if (!central) return this.toast("Connecte-toi d'abord au groupe avec Discord (onglet Decks → Communauté).");
+    await this.join(tableSocketUrl(central.url, tableId), central.member.name, { auth: central.token });
+  }
+
+  /** Répond au vote ouvert quand un joueur est déconnecté. */
+  voteDisconnect(choice: DisconnectChoice) {
+    this.client?.voteDisconnect(choice);
+  }
+
+  private async join(url: string, name: string, extra: { hostKey?: string; token?: string; auth?: string }) {
     this.client?.close();
     const info = await window.magic?.appInfo().catch(() => undefined);
     const app = info ? { version: info.version, ...(info.commit ? { commit: info.commit } : {}), ...(info.engine !== undefined ? { engine: info.engine } : {}) } : undefined;
     const client = new GameClient({ url, name, ...extra, ...(app ? { app } : {}) });
     this.client = client;
     this.rawView = null;
-    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null });
+    this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
     await localizer.syncFromServer({ waitMs: 10_000, minAgeMs: 10 * 60_000 });
@@ -144,6 +166,10 @@ class Session {
       this.set({ view: localizer.apply(view), screen: "game" });
     });
     client.on("clock", (clock) => this.set({ clock }));
+    client.on("vote", ({ vote, decided }) => {
+      this.set({ vote });
+      if (decided === "attendre") this.toast("Vote : on attend le joueur absent (nouveau vote dans 5 minutes s'il ne revient pas).", "info");
+    });
     // Traductions des cartes : partagées avec les autres joueurs par l'hôte.
     client.on("translations", ({ lang, cards }) => localizer.receive(lang, cards));
     localizer.setSharer((lang, cards) => {

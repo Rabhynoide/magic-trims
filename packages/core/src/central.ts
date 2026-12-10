@@ -187,6 +187,40 @@ export interface OpenRoomInput {
   maxPlayers: number;
 }
 
+/** Une table de jeu du serveur en ligne (`GET /api/tables`), visible des membres de son groupe. */
+export interface OnlineTable {
+  /** Identifiant (16 caractères hexadécimaux) : WebSocket `/tables/<id>`. */
+  id: string;
+  createdAt: number;
+  /** Membre qui l'a ouverte (hôte de la table). */
+  creatorName: string;
+  /** Joueurs assis : nom et connexion. */
+  players: { name: string; connected: boolean }[];
+  /** Mode de jeu choisi dans le salon. */
+  mode: string;
+  maxPlayers: number;
+  started: boolean;
+  finished: boolean;
+  /** Ouverte par ce joueur. */
+  mine: boolean;
+  /** Ce joueur y a une place (il peut la reprendre même si la partie a commencé). */
+  seated: boolean;
+}
+
+/** Table ouverte par `POST /api/tables`. */
+export interface CreatedTable {
+  id: string;
+  /** Chemin du WebSocket de la table. */
+  path: string;
+  engine: number;
+  protocol: number;
+}
+
+/** Adresse WebSocket d'une table du serveur en ligne (`https://` → `wss://`). */
+export function tableSocketUrl(centralUrl: string, tableId: string): string {
+  return `${centralUrl.replace(/^http/i, "ws").replace(/\/+$/, "")}/tables/${tableId}`;
+}
+
 /** Une salle non renouvelée depuis ce délai disparaît de la liste (hôte déconnecté ou appli fermée). */
 export const ROOM_TTL_MS = 60_000;
 
@@ -305,6 +339,16 @@ export class CentralClient {
 
   listRooms(): Promise<OpenRoom[]> {
     return this.request<{ rooms: OpenRoom[] }>("GET", "/api/rooms").then((r) => r.rooms);
+  }
+
+  /** Tables du serveur en ligne (serveur maison seulement) ouvertes par le groupe, et nombre de tables au plus. */
+  listTables(): Promise<{ max: number; tables: OnlineTable[] }> {
+    return this.request("GET", "/api/tables");
+  }
+
+  /** Ouvre une table sur le serveur en ligne ; on y entre ensuite avec `tableSocketUrl` et le jeton du groupe. */
+  createTable(): Promise<CreatedTable> {
+    return this.request("POST", "/api/tables");
   }
 
   /** Traductions du serveur modifiées depuis `since` (0 = toutes) : une page à la fois, `more` dit s'il en reste. */

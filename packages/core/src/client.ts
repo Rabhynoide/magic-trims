@@ -6,6 +6,8 @@ import {
   PROTOCOL_VERSION,
   type AppVersion,
   type ClientMessage,
+  type DisconnectChoice,
+  type DisconnectVote,
   type LobbyConfig,
   type LobbyState,
   type ServerMessage,
@@ -36,6 +38,8 @@ interface GameClientOptions {
   hostKey?: string;
   /** Version de l'appli, envoyée à l'hôte. */
   app?: AppVersion;
+  /** Tables du serveur en ligne : jeton d'appareil du serveur central, vérifié à chaque connexion. */
+  auth?: string;
   /** Par défaut, le WebSocket global (navigateur, Electron, Node 22+). */
   createSocket?: WebSocketFactory;
   /** Se reconnecter automatiquement après une coupure (vrai par défaut). */
@@ -55,6 +59,8 @@ interface ClientEvents {
   /** Traductions de cartes partagées par les autres joueurs. */
   translations: { lang: string; cards: SharedTranslations };
   disconnected: { willReconnect: boolean };
+  /** Vote « attendre / mettre fin » quand un joueur est déconnecté (tables en ligne). */
+  vote: { vote: DisconnectVote | null; decided?: DisconnectChoice };
 }
 
 type Listener<T> = (payload: T) => void;
@@ -71,6 +77,7 @@ export class GameClient {
   lobby: LobbyState | null = null;
   view: GameView | null = null;
   clock: (ClockState & { receivedAt: number }) | null = null;
+  vote: DisconnectVote | null = null;
 
   private socket: WebSocketLike | null = null;
   private readonly listeners = new Map<keyof ClientEvents, Set<Listener<never>>>();
@@ -162,6 +169,11 @@ export class GameClient {
     this.send({ type: "chat", text });
   }
 
+  /** Répond au vote ouvert quand un joueur est déconnecté. */
+  voteDisconnect(choice: DisconnectChoice): void {
+    this.send({ type: "vote", choice });
+  }
+
   /** Envoie une action et attend la réponse de l'hôte (acceptée ou refusée). */
   act(action: GameAction): Promise<{ ok: boolean; error?: string }> {
     const requestId = `r${++this.requestSeq}`;
@@ -194,6 +206,7 @@ export class GameClient {
       if (this.token) hello.token = this.token;
       if (this.options.hostKey) hello.hostKey = this.options.hostKey;
       if (this.options.app) hello.app = this.options.app;
+      if (this.options.auth) hello.auth = this.options.auth;
       this.send(hello);
     };
     socket.onmessage = (ev) => {
@@ -264,6 +277,10 @@ export class GameClient {
         break;
       case "translations":
         this.emit("translations", { lang: msg.lang, cards: msg.cards });
+        break;
+      case "vote":
+        this.vote = msg.vote;
+        this.emit("vote", msg.decided ? { vote: msg.vote, decided: msg.decided } : { vote: msg.vote });
         break;
       case "pong":
         break;

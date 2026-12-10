@@ -477,6 +477,13 @@ async function announceRoom(
   });
 }
 
+/** Prévient le salon Discord de l'ouverture d'une table sur le serveur en ligne (serveur maison). */
+export async function announceTable(options: HandlerOptions, hostName: string, groupName: string): Promise<void> {
+  await postWebhook(options, options.webhookUrl, {
+    content: `🎴 **${hostName}** ouvre une table en ligne. Ouvre Magic Trims, onglet Jouer, pour la rejoindre (groupe ${groupName}).`.slice(0, 1900),
+  });
+}
+
 /** Durée lisible : « 1 h 05 » ou « 42 min ». */
 export function formatDuration(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));
@@ -484,7 +491,7 @@ export function formatDuration(ms: number): string {
 }
 
 /** Annonce le résultat d'une partie enregistrée dans l'historique. */
-async function announceGame(options: HandlerOptions, groupName: string, game: GameSummary): Promise<void> {
+export async function announceGame(options: HandlerOptions, groupName: string, game: GameSummary): Promise<void> {
   const label = GAME_MODES[game.mode].label;
   const winner = game.winners.length ? `🏆 **${game.winners.join(" et ")}** gagne` : "🤝 Égalité, personne ne gagne";
   const lines = game.players.map(

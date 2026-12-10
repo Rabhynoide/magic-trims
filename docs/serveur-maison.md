@@ -2,7 +2,7 @@
 
 Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexion Discord, decks, historique, annonces Discord ; le même code que sur Cloudflare) et les **tables de jeu** (le même arbitre que l'hôte de l'appli), sur un seul port. Plan et décisions : `docs/etudes/parties-en-ligne.md` ; code : `packages/serveur`.
 
-**État au lot 1 (2026-12-10)** : le serveur et son image sont prêts, mais l'appli ne s'en sert pas encore. Les tables seront visibles et rejoignables depuis l'appli au lot 4, et Cloudflare reste le serveur central de l'appli jusqu'à la bascule (lot 7). On peut donc l'installer dès maintenant pour vérifier le conteneur, le domaine et BunkerWeb, sans rien changer pour les joueurs.
+**État au lot 2 (2026-12-10)** : le serveur et son image sont prêts, l'entrée aux tables est réservée aux membres du groupe (jeton Discord), mais l'appli ne s'en sert pas encore. Les tables seront visibles et rejoignables depuis l'appli au lot 4, et Cloudflare reste le serveur central de l'appli jusqu'à la bascule (lot 7). On peut donc l'installer dès maintenant pour vérifier le conteneur, le domaine et BunkerWeb, sans rien changer pour les joueurs.
 
 ## Ce que fait le serveur
 
@@ -10,8 +10,8 @@ Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexi
 |---|---|
 | `GET /sante` | État (version, moteur, tables ouvertes) ; sert à la vérification de Docker. Sans authentification. |
 | `/api/…` | Serveur central (voir `docs/serveur-central.md`), y compris `/api/admin/…` pour `npm run central -- … --distant`. |
-| `GET /api/tables`, `POST /api/tables` | Tables du groupe du joueur connecté ; ouverture d'une table (réservée aux membres d'un groupe, jeton d'appareil Discord). Au plus `MAGIC_TRIMS_MAX_TABLES` tables (2 par défaut) : au-delà, réponse 503 « tables occupées ». |
-| `wss://…/tables/<id>` | Une table de jeu, en WebSocket compressé (`permessage-deflate` : ≈ 9 % du volume, mesure du lot 0). |
+| `GET /api/tables`, `POST /api/tables` | Tables du groupe du joueur connecté (créateur, mode, joueurs et connexions, partie commencée ; rien de secret) ; ouverture d'une table, réservée aux membres d'un groupe (jeton d'appareil Discord), avec un message dans le salon du webhook `DISCORD_WEBHOOK_URL`. Une table par membre : s'il en a déjà une en cours, elle lui est rendue. Au plus `MAGIC_TRIMS_MAX_TABLES` tables (2 par défaut) : au-delà, réponse 503 « tables occupées ». |
+| `wss://…/tables/<id>` | Une table de jeu, en WebSocket compressé (`permessage-deflate` : ≈ 9 % du volume, mesure du lot 0). Le premier message de l'appli porte son jeton d'appareil : seul un membre du groupe de la table entre (sinon refus en 10 s au plus), assis sous son nom du groupe ; il retrouve sa place depuis n'importe quel appareil, le créateur est l'hôte. Les decks sont comparés à Scryfall (deck de l'hôte compris). Une partie finie est enregistrée dans l'historique du groupe et annoncée (`DISCORD_RESULTS_WEBHOOK_URL`). Un joueur déconnecté plus de 30 s pendant la partie ouvre un vote parmi les autres : attendre (nouveau vote 5 min plus tard) ou mettre fin à la partie (la table se ferme). |
 
 Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (les tables en ligne les refusent jusqu'au lot 3, où l'appli d'un joueur les pilotera), ni couper une partie pour se mettre à jour (lot 6).
 
@@ -104,6 +104,16 @@ Réglages du service (interface web de BunkerWeb, ou variables préfixées par l
 DISCORD_CLIENT_ID=… DISCORD_CLIENT_SECRET=… MAGIC_TRIMS_DATA=./donnees-essai npm run serveur -w @magic-trims/serveur
 # image : docker build -f packages/serveur/Dockerfile -t magic-trims-serveur .
 ```
+
+## Vérifier l'entrée aux tables (lot 2)
+
+Depuis un PC qui a accès au serveur (Node 22 ou plus), après une mise à jour de l'image :
+
+```bash
+node scripts/serveur/verifier-tables.mjs https://mtg.trimards-island.org
+```
+
+Le script se connecte avec Discord comme l'appli (il affiche un lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle déjà ouverte : un message part alors dans le salon des annonces), vérifie qu'une entrée sans jeton est refusée et qu'avec ton jeton tu es assis sous ton nom du groupe, puis retire du compte l'appareil « Vérification des tables » qu'il a créé. La table vide se ferme seule au bout de 30 minutes. Si l'entrée sans jeton n'est pas refusée, l'image n'est pas à jour.
 
 ## Traductions des cartes (lot 5)
 
