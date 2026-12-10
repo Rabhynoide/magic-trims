@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Serveur central** : l'ancien serveur Cloudflare est arrêté, tout tourne sur le serveur maison. Moteur inchangé (PR 550).
+- **Serveur maison : les tables se libèrent plus vite** : un salon vide se ferme au bout de 5 minutes (au lieu de 30), une partie finie 1 minute après le départ de tous (au lieu de 5), et une partie commencée où plus personne n'est connecté est abandonnée au bout de 30 minutes (au lieu de 12 heures). Moteur inchangé (PR 549).
 - Le démarrage de l'appli n'affiche plus d'avertissements Electron sur le chiffrement du jeton du groupe (versions asynchrones de `safeStorage`) ; les jetons déjà enregistrés restent valides (PR 548).
 - **Migration vers le serveur maison** : message plus clair quand l'ancien serveur n'a pas encore la dernière version (PR 546).
 - Accueil : les « Tables en ligne » passent au-dessus, « Héberger » devient « Solo hors ligne » (parties contre des bots), et « Rejoindre » par code et « Parties ouvertes du groupe » disparaissent (PR 547).
