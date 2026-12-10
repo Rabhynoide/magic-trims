@@ -2,7 +2,7 @@
 
 Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexion Discord, decks, historique, annonces Discord ; le même code que sur Cloudflare) et les **tables de jeu** (le même arbitre que l'hôte de l'appli), sur un seul port. Plan et décisions : `docs/etudes/parties-en-ligne.md` ; code : `packages/serveur`.
 
-**État au lot 2 (2026-12-10)** : le serveur et son image sont prêts, l'entrée aux tables est réservée aux membres du groupe (jeton Discord), mais l'appli ne s'en sert pas encore. Les tables seront visibles et rejoignables depuis l'appli au lot 4, et Cloudflare reste le serveur central de l'appli jusqu'à la bascule (lot 7). On peut donc l'installer dès maintenant pour vérifier le conteneur, le domaine et BunkerWeb, sans rien changer pour les joueurs.
+**État au lot 6 (2026-12-10)** : serveur, tables, bots pilotés par l'appli, traductions, écran des tables dans l'appli et mises à jour après les parties sont prêts. Cloudflare reste le serveur central de l'appli jusqu'à la bascule (lot 7). On peut donc l'installer dès maintenant pour vérifier le conteneur, le domaine et BunkerWeb, sans rien changer pour les joueurs.
 
 ## Ce que fait le serveur
 
@@ -11,6 +11,7 @@ Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexi
 | `GET /sante` | État (version, moteur, tables ouvertes) ; sert à la vérification de Docker. Sans authentification. |
 | `/api/…` | Serveur central (voir `docs/serveur-central.md`), y compris `/api/admin/…` pour `npm run central -- … --distant`. |
 | `GET /api/tables`, `POST /api/tables` | Tables du groupe du joueur connecté (créateur, mode, joueurs et connexions, partie commencée ; rien de secret) ; ouverture d'une table, réservée aux membres d'un groupe (jeton d'appareil Discord), avec un message dans le salon du webhook `DISCORD_WEBHOOK_URL`. Une table par membre : s'il en a déjà une en cours, elle lui est rendue. Au plus `MAGIC_TRIMS_MAX_TABLES` tables (2 par défaut) : au-delà, réponse 503 « tables occupées ». |
+| `GET /admin` | Page d'administration (lot 6), réservée à la clé `ADMIN_KEY` : version en ligne et dernière version publiée, tables en cours, boutons « Rechercher une mise à jour », « Mettre à jour après les parties », « Annuler l'attente », « Mettre à jour maintenant ». Voir « Mises à jour après les parties ». |
 | `wss://…/tables/<id>` | Une table de jeu, en WebSocket compressé (`permessage-deflate` : ≈ 9 % du volume, mesure du lot 0). Le premier message de l'appli porte son jeton d'appareil : seul un membre du groupe de la table entre (sinon refus en 10 s au plus), assis sous son nom du groupe ; il retrouve sa place depuis n'importe quel appareil, le créateur est l'hôte. Les decks sont comparés à Scryfall (deck de l'hôte compris). Une partie finie est enregistrée dans l'historique du groupe et annoncée (`DISCORD_RESULTS_WEBHOOK_URL`). Un joueur déconnecté plus de 30 s pendant la partie ouvre un vote parmi les autres : attendre (nouveau vote 5 min plus tard) ou mettre fin à la partie (la table se ferme). |
 
 Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (depuis le lot 3, c'est l'appli du créateur de la table qui les fait jouer, avec seulement ce que le bot voit), ni couper une partie pour se mettre à jour (lot 6).
@@ -41,12 +42,37 @@ services:
       # DISCORD_RESULTS_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
       # DISCORD_DECKS_WEBHOOK_URL: "https://discord.com/api/webhooks/…"
       # MAGIC_TRIMS_MAX_TABLES: "2"
+      # Mises à jour après les parties (lot 6) : le serveur appelle Watchtower, plus bas
+      MAGIC_TRIMS_WATCHTOWER_URL: "http://watchtower:8080"
+      MAGIC_TRIMS_WATCHTOWER_JETON: "…"    # openssl rand -hex 32, le même que WATCHTOWER_HTTP_API_TOKEN
+      # MAGIC_TRIMS_REGISTRE_JETON: "ghp_…"  # seulement si le paquet de l'image est privé (jeton read:packages)
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"   # seul conteneur que Watchtower a le droit de mettre à jour
     volumes:
       - magic-trims-data:/data
     ports:
       - "47475:47475"                      # seulement vers BunkerWeb : ne pas ouvrir ce port sur la box
     mem_limit: 1g
     cpus: 1
+
+  # Watchtower (fork maintenu de containrrr/watchtower, archivé et incompatible avec Docker 29) :
+  # il ne fait rien seul, il attend l'appel du serveur quand la dernière partie est finie.
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    restart: unless-stopped
+    command: --http-api-update --label-enable --cleanup
+    environment:
+      WATCHTOWER_HTTP_API_TOKEN: "…"       # le même que MAGIC_TRIMS_WATCHTOWER_JETON
+      WATCHTOWER_TIMEOUT: "15s"            # temps laissé au serveur pour sauvegarder les tables à l'arrêt
+      # Paquet de l'image privé : identifiants du registre (sinon inutile)
+      # REPO_USER: "<utilisateur GitHub>"
+      # REPO_PASS: "ghp_…"                 # jeton GitHub classic, droit read:packages
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # Pas de ports: : l'API de Watchtower ne doit jamais être joignable depuis internet.
+    mem_limit: 128m
+
 volumes:
   magic-trims-data:
 ```
@@ -66,6 +92,13 @@ Si BunkerWeb est sur le même hôte Docker, mieux vaut retirer `ports:` et mettr
 | `MAGIC_TRIMS_MAX_TABLES` | `2` | Tables en même temps (1 à 10). |
 | `MAGIC_TRIMS_LANGUES_CARTES` | `fr` | Langues dont le serveur cherche en tâche de fond les traductions de toutes les cartes (codes séparés par des virgules : `fr,de`). Les langues demandées par les applis du groupe s'y ajoutent d'elles-mêmes. |
 | `MAGIC_TRIMS_TRADUCTIONS` | (actif) | `non` coupe la tâche de fond des traductions (le serveur garde alors seulement ce que les applis lui envoient). |
+| `MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR`, `MAGIC_TRIMS_ADMIN_DISCORD_ROLES` | (aucun) | Connexion à la page `/admin` par Discord : identifiant du serveur Discord et identifiants des rôles autorisés (séparés par des virgules). Voir « Page d'administration ». |
+| `MAGIC_TRIMS_WATCHTOWER_URL`, `MAGIC_TRIMS_WATCHTOWER_JETON` | (aucun) | Watchtower (lot 6) : adresse dans le réseau Docker de la pile (`http://watchtower:8080`) et jeton de son API (`WATCHTOWER_HTTP_API_TOKEN`, 24 caractères au moins). Sans eux, le serveur signale seulement les nouvelles versions (page `/admin`). |
+| `MAGIC_TRIMS_MAJ_AUTO` | `oui` | Une nouvelle version publiée met la mise à jour en attente toute seule (plus de nouvelle table, puis mise à jour après la dernière partie). `non` : seulement depuis la page `/admin`. |
+| `MAGIC_TRIMS_MAJ_INTERVALLE` | `60` | Minutes entre deux recherches de version (première recherche 2 min après le démarrage). `0` : seulement depuis la page `/admin`. |
+| `MAGIC_TRIMS_MAJ_RECHERCHE` | (active) | `non` coupe la recherche de version sur le registre. |
+| `MAGIC_TRIMS_REGISTRE_JETON` | (aucun) | Jeton GitHub (classic, droit `read:packages`) pour lire les versions publiées si le paquet de l'image est privé. Inutile s'il est public (le 2026-12-10, il se lisait sans jeton). |
+| `MAGIC_TRIMS_IMAGE` | `ghcr.io/rabhynoide/magic-trims-serveur` | Image surveillée, sans étiquette. |
 | `MAGIC_TRIMS_PORT` | `47475` | Port HTTP et WebSocket dans le conteneur. |
 | `MAGIC_TRIMS_DATA` | `/data` | Dossier des données. |
 | `MAGIC_TRIMS_TRUST_PROXY` | `oui` dans l'image | Lit l'adresse du joueur (`X-Forwarded-For`) et le `https` (`X-Forwarded-Proto`, adresse de retour Discord) envoyés par BunkerWeb. Mettre `non` seulement si le port est ouvert directement sur internet, sans mandataire. |
@@ -96,7 +129,50 @@ Réglages du service (interface web de BunkerWeb, ou variables préfixées par l
 ## Sauvegardes et mises à jour
 
 - **Sauvegarde** : le volume `/data` suffit (la sauvegarde de la VM ou du LXC par Proxmox le contient). Pour une copie à chaud cohérente de la base : `docker exec magic-trims node -e "new (require('node:sqlite').DatabaseSync)('/data/central.sqlite').exec(\"VACUUM INTO '/data/copie.sqlite'\")"`.
-- **Mise à jour à la main** (en attendant le lot 6, qui attendra la fin des parties tout seul) : vérifier sur `/sante` que `"tables":0`, puis Portainer → la pile → **Update the stack** en cochant « Re-pull image and redeploy ». Un arrêt (`docker stop`) sauvegarde les tables en cours et ferme proprement la base ; elles reprennent au redémarrage si la version du moteur n'a pas changé.
+- **Mises à jour** : automatiques après les parties depuis le lot 6 (section suivante). Sans Watchtower, à la main : vérifier sur `/sante` que `"tables":0`, puis Portainer → la pile → **Update the stack** en cochant « Re-pull image and redeploy ». Un arrêt (`docker stop`) sauvegarde les tables en cours et ferme proprement la base ; elles reprennent au redémarrage si la version du moteur n'a pas changé.
+
+## Mises à jour après les parties (lot 6)
+
+**Mécanisme retenu : Watchtower, piloté par le serveur.** La CI publie l'image `0.1.<n>` (et `latest`) à chaque fusion. Le serveur lit toutes les heures la liste des versions sur GHCR. Quand une version plus récente que la sienne existe :
+
+1. **« Mise à jour en attente »** : plus de nouvelle table (l'appli affiche « Le serveur se met à jour après les parties en cours »). Les parties en cours continuent, et un créateur retrouve sa table.
+2. Dès qu'il n'y a **plus de partie en cours** (partie commencée et non finie, ou salon où des joueurs attendent ; un salon vide ne retient rien), le serveur appelle l'API de Watchtower (`/v1/update`). Plus personne n'entre à une table à partir de là.
+3. Watchtower tire l'image, arrête le conteneur (`docker stop` : tables sauvegardées, base fermée) et le recrée avec les mêmes réglages. Le nouveau serveur démarre en moins d'une minute.
+
+Si Watchtower échoue (injoignable, jeton faux, rien de nouveau à tirer), les tables se rouvrent et l'erreur s'affiche sur la page `/admin` ; la recherche suivante réessaie.
+
+**Pourquoi Watchtower** plutôt que les autres solutions : le webhook de Portainer ne sert qu'aux services Swarm et aux piles déployées depuis un dépôt Git, et l'API de Portainer demanderait de donner au conteneur exposé sur internet une clé d'administration de tout Portainer. Monter `docker.sock` dans le serveur lui-même reviendrait à donner la machine à quiconque le pirate. Avec Watchtower, le serveur ne détient qu'un jeton qui sait faire une seule chose (mettre à jour les conteneurs étiquetés), et l'API de Watchtower reste dans le réseau Docker de la pile, sans port publié. En mode API, Watchtower ne fait rien de lui-même : c'est le serveur qui décide du moment. Le dépôt `containrrr/watchtower` est archivé et ne parle plus aux versions récentes de Docker (29 et plus) : on prend son fork maintenu `nickfedor/watchtower`, qui garde les mêmes réglages.
+
+**À configurer dans Portainer** (une fois) :
+
+1. Générer un jeton : `openssl rand -hex 32`.
+2. Dans la pile, ajouter le service `watchtower` et, au service `magic-trims`, les variables `MAGIC_TRIMS_WATCHTOWER_URL`, `MAGIC_TRIMS_WATCHTOWER_JETON` et l'étiquette `com.centurylinklabs.watchtower.enable` (modèle complet dans « Installation » ci-dessus). Le même jeton va dans `WATCHTOWER_HTTP_API_TOKEN` et `MAGIC_TRIMS_WATCHTOWER_JETON`. Les deux services doivent être dans la même pile (même réseau Docker) pour que `http://watchtower:8080` réponde.
+3. **Update the stack** en cochant « Re-pull image and redeploy » (dernière mise à jour faite à la main).
+4. Paquet de l'image privé seulement : `REPO_USER` / `REPO_PASS` dans Watchtower et `MAGIC_TRIMS_REGISTRE_JETON` dans le serveur (jeton GitHub classic, droit `read:packages`). Le 2026-12-10, la liste des versions se lisait sans jeton.
+5. Vérifier depuis un PC en France (ci-dessous).
+
+**Page d'administration** : `https://<ton-domaine>/admin`, puis **Se connecter avec Discord** (comptes qui ont un rôle autorisé sur le serveur Discord choisi) ou la clé `ADMIN_KEY` (secours, et scripts).
+
+Pour la connexion Discord (une fois) :
+1. Dans Discord, **Paramètres utilisateur → Avancés → Mode développeur**. Puis clic droit sur l'icône du serveur Discord → **Copier l'identifiant du serveur**, et **Paramètres du serveur → Rôles** → clic droit sur le rôle (par exemple « Administrateur ») → **Copier l'identifiant du rôle**. Il faut les identifiants (des nombres), pas les noms.
+2. Dans la pile, au service `magic-trims` : `MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "<identifiant du serveur>"` et `MAGIC_TRIMS_ADMIN_DISCORD_ROLES: "<identifiant du rôle>"` (plusieurs rôles séparés par des virgules).
+3. Dans l'application Discord (Developer Portal → OAuth2 → Redirects), **ajouter** `https://<ton-domaine>/admin/retour`, puis **Save Changes**.
+
+Le rôle est vérifié à la connexion (même application Discord que l'appli, droits `identify` et `guilds.members.read`, aucun bot) ; la session dure 12 heures et se perd au redémarrage du serveur (se reconnecter : un clic). Le rôle est lu par son identifiant : la permission « Administrateur » d'un rôle n'est pas regardée (il faudrait un bot sur le serveur Discord). Un refus est écrit dans les journaux du serveur.
+
+Elle montre la version en ligne, la dernière publiée, l'état de la mise à jour et les tables (groupe, créateur, joueurs, partie ou salon). Boutons : **Rechercher une mise à jour** ; **Mettre à jour après les parties** (sans attendre la recherche suivante, ou quand `MAGIC_TRIMS_MAJ_AUTO=non` ; si l'image est déjà la dernière, Watchtower ne fait rien et la page le signale au bout de 3 minutes) ; **Annuler l'attente** (rouvre les tables) ; **Mettre à jour maintenant** (coupe les parties en cours : elles sont sauvegardées et reprennent après le redémarrage, sauf si la nouvelle version change le moteur de règles, auquel cas elles sont perdues). La clé ne passe que dans un en-tête (jamais dans l'adresse) ; 10 essais faux depuis une adresse la bloquent 15 minutes. Avec BunkerWeb, on peut en plus réserver `/admin` à son réseau (liste blanche par adresse sur cette URL).
+
+**Versions du moteur** : une appli dont la version des règles (`ENGINE_VERSION`) diffère de celle du serveur ne peut ni créer ni rejoindre de table. Le message dit qui doit se mettre à jour : l'appli (« mets l'appli à jour pour jouer en ligne ») ou le serveur (« il se met à jour après les parties en cours »). Comme la CI publie l'appli et l'image à la même fusion, l'écart dure le temps que la dernière partie se termine.
+
+**Vérifier** (Node 22 ou plus, sans `npm ci`) :
+
+```bash
+node scripts/serveur/verifier-mise-a-jour.mjs https://<ton-domaine> --cle <ADMIN_KEY>
+# essai de bout en bout, quand le serveur a une version de retard : demande la mise à jour et attend le redémarrage
+node scripts/serveur/verifier-mise-a-jour.mjs https://<ton-domaine> --cle <ADMIN_KEY> --mettre-a-jour
+```
+
+Le script vérifie la page `/admin` (servie par le serveur, pas une page de BunkerWeb), le refus d'une clé fausse, la configuration de Watchtower, la lecture du registre, puis (option) le redémarrage sur la nouvelle version. Essayé ici contre un serveur local avec un faux Watchtower qui arrête et relance le processus.
 
 ## Essai local sans Docker
 

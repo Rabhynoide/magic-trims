@@ -120,6 +120,17 @@ describe("configuration par variables d'environnement", () => {
     }
   });
 
+  it("lit les réglages des mises à jour (Watchtower et registre)", () => {
+    const base = { DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "s" };
+    expect(configFromEnv(base).miseAJour).toEqual({ image: "ghcr.io/rabhynoide/magic-trims-serveur", recherche: true, intervalleMin: 60, auto: true });
+    const jeton = "j".repeat(32);
+    expect(
+      configFromEnv({ ...base, MAGIC_TRIMS_WATCHTOWER_URL: "http://watchtower:8080", MAGIC_TRIMS_WATCHTOWER_JETON: jeton, MAGIC_TRIMS_REGISTRE_JETON: "ghp_x", MAGIC_TRIMS_MAJ_AUTO: "non", MAGIC_TRIMS_MAJ_INTERVALLE: "0" }).miseAJour,
+    ).toEqual({ image: "ghcr.io/rabhynoide/magic-trims-serveur", recherche: true, intervalleMin: 0, auto: false, jeton: "ghp_x", watchtower: { url: "http://watchtower:8080", jeton } });
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_WATCHTOWER_URL: "http://watchtower:8080" })).toThrow("vont ensemble");
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_IMAGE: "ghcr.io/a/b:latest" })).toThrow("sans étiquette");
+  });
+
   it("lit le mandataire, les tables et les webhooks", () => {
     const config = configFromEnv({
       DISCORD_CLIENT_ID: "cid",
@@ -387,5 +398,146 @@ describe("serveur unique", () => {
     expect((await ouvrir(url, autre)).status).toBe(201);
     await new Promise((r) => setTimeout(r, 700));
     expect(await readdir(join(dataDir, "tables"))).not.toContain(`${id}.json`);
+  });
+});
+
+describe("mises à jour et administration (lot 6)", () => {
+  const CLE = "cle-admin-assez-longue-pour-le-test";
+  const admin = (url: string, methode: string, action: string, cle = CLE) =>
+    fetch(`${url}/admin/api/${action}`, { method: methode, headers: { Authorization: `Bearer ${cle}` } });
+
+  it("sert la page d'administration, réservée à la clé, avec une limite d'essais", async () => {
+    const { url } = await start();
+    const page = await fetch(`${url}/admin`);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(await page.text()).toContain("administration du serveur");
+    expect((await fetch(`${url}/admin/admin.js`)).status).toBe(200);
+    const etat = await admin(url, "GET", "etat");
+    expect(etat.status).toBe(200);
+    expect(await etat.json()).toMatchObject({ version: "test", engine: ENGINE_VERSION, tables: [], miseAJour: { versionActuelle: "test", declencheur: false } });
+    for (let i = 0; i < 10; i++) expect((await admin(url, "GET", "etat", "fausse")).status).toBe(403);
+    expect((await admin(url, "GET", "etat", "fausse")).status).toBe(429);
+    // Bonne clé, mais l'adresse est bloquée pour 15 minutes.
+    expect((await admin(url, "GET", "etat")).status).toBe(429);
+  });
+
+  it("fermée sans ADMIN_KEY ; sans Watchtower, les boutons de mise à jour répondent une erreur claire", async () => {
+    const ferme = await start({ adminKey: undefined });
+    expect((await admin(ferme.url, "GET", "etat")).status).toBe(403);
+    const { url } = await start();
+    const r = await admin(url, "POST", "attendre");
+    expect(r.status).toBe(409);
+    expect(((await r.json()) as { error: string }).error).toContain("Watchtower");
+  });
+
+  it("en attente de mise à jour : plus de nouvelle table, la partie en cours continue, puis Watchtower est appelé", async () => {
+    const lancer = vi.fn(() => new Promise<void>(() => {}));
+    const { serveur, url, ws } = await start({
+      version: "0.1.10",
+      majTest: { source: { derniere: async () => "0.1.11" }, declencheur: { lancer }, options: { examenMs: 20 } },
+    });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const j1 = await membre(url, group.id, "1");
+    const j2 = await membre(url, group.id, "2");
+    const { id } = (await (await ouvrir(url, j1)).json()) as { id: string };
+    const { alice, bruno } = await partieLancee(ws, id, j1, j2);
+
+    const verif = await admin(url, "POST", "verifier");
+    expect(await verif.json()).toMatchObject({ miseAJour: { versionDisponible: "0.1.11", nouvelle: true, partiesEnCours: 1, attente: { origine: "auto" } } });
+    expect(lancer).not.toHaveBeenCalled();
+    const sante = (await (await fetch(`${url}/sante`)).json()) as { miseAJour: string };
+    expect(sante.miseAJour).toBe("en-attente");
+
+    // Un autre membre ne peut plus ouvrir de table ; la liste le dit.
+    const j3 = await membre(url, group.id, "3");
+    const refus = await ouvrir(url, j3);
+    expect(refus.status).toBe(503);
+    expect(((await refus.json()) as { error: string }).error).toContain("se met à jour après les parties en cours");
+    const liste = (await (await fetch(`${url}/api/tables`, { headers: { Authorization: `Bearer ${j3}` } })).json()) as { engine: number; maintenance: string };
+    expect(liste).toMatchObject({ engine: ENGINE_VERSION });
+    expect(liste.maintenance).toContain("après les parties");
+    // Le créateur retrouve sa table (pas de nouvelle) ; la partie continue.
+    expect((await ouvrir(url, j1)).status).toBe(200);
+    expect((await alice.act({ type: "concede" })).ok).toBe(true);
+    await vi.waitFor(() => expect(lancer).toHaveBeenCalledTimes(1));
+    // Une fois lancée, plus personne n'entre.
+    bruno.close();
+    await expect(joueur(ws, id, "Bruno", { auth: j2 }).connect()).rejects.toThrow("redémarre pour une mise à jour");
+  });
+
+  it("refuse une appli d'une autre version du moteur, à la création comme à l'entrée", async () => {
+    const { serveur, url, ws } = await start();
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const j1 = await membre(url, group.id, "1");
+    const autre = await fetch(`${url}/api/tables`, { method: "POST", headers: { Authorization: `Bearer ${j1}`, "Content-Type": "application/json" }, body: JSON.stringify({ engine: ENGINE_VERSION - 1 }) });
+    expect(autre.status).toBe(409);
+    expect(((await autre.json()) as { error: string }).error).toContain("mets l'appli à jour");
+    const created = await new CentralClient({ url, token: j1 }).createTable();
+    await expect(joueur(ws, created.id, "Alice", { auth: j1, app: { version: "0.1.1", engine: ENGINE_VERSION + 1 } }).connect()).rejects.toThrow("Le serveur n'a pas encore la nouvelle version");
+    await joueur(ws, created.id, "Alice", { auth: j1, app: { version: "0.1.1", engine: ENGINE_VERSION } }).connect();
+  });
+
+  it("connexion à la page par Discord, réservée à un rôle du serveur Discord choisi", async () => {
+    const ROLE = "222222222222222222";
+    const discord = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/guilds/111111111111111111/member")) {
+        const id = /Bearer at-(.+)/.exec(String((init?.headers as Record<string, string>).Authorization))![1]!;
+        if (id === "9") return new Response(null, { status: 404 });
+        return Response.json({ nick: null, roles: id === "1" ? ["333", ROLE] : ["333"] });
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const { url } = await start({ discord: { clientId: "cid", clientSecret: "secret", fetch: discord }, adminDiscord: { serveur: "111111111111111111", roles: [ROLE] } });
+    expect(await (await fetch(`${url}/admin/api/acces`)).json()).toEqual({ discord: true, cle: true, session: null });
+    expect((await fetch(`${url}/admin/api/etat`)).status).toBe(401);
+
+    const connexion = async (id: string) => {
+      const debut = await fetch(`${url}/admin/connexion`, { redirect: "manual" });
+      expect(debut.status).toBe(302);
+      const vers = new URL(debut.headers.get("location")!);
+      expect(vers.origin).toBe("https://discord.com");
+      expect(vers.searchParams.get("redirect_uri")).toBe(`${url}/admin/retour`);
+      const state = vers.searchParams.get("state")!;
+      expect(debut.headers.get("set-cookie")).toContain(`mt_admin_etat=${state}`);
+      return fetch(`${url}/admin/retour?state=${state}&code=code-${id}`, { redirect: "manual", headers: { Cookie: `mt_admin_etat=${state}` } });
+    };
+
+    // Sans le cookie du départ (lien de retour forgé) : refusé.
+    const debut = await fetch(`${url}/admin/connexion`, { redirect: "manual" });
+    const state = new URL(debut.headers.get("location")!).searchParams.get("state")!;
+    expect((await fetch(`${url}/admin/retour?state=${state}&code=code-1`, { redirect: "manual" })).status).toBe(400);
+    // Sans le rôle, ou pas membre du serveur Discord : refusé.
+    const sansRole = await connexion("2");
+    expect(sansRole.status).toBe(403);
+    expect(await sansRole.text()).toContain("n&#39;a pas le rôle");
+    expect((await connexion("9")).status).toBe(403);
+
+    const ok = await connexion("1");
+    expect(ok.status).toBe(302);
+    expect(ok.headers.get("location")).toBe("/admin");
+    const session = /mt_admin=([0-9a-f]{64})/.exec(ok.headers.getSetCookie().join("\n"))![1]!;
+    expect(ok.headers.getSetCookie().join("\n")).toContain("SameSite=Strict");
+    const Cookie = `mt_admin=${session}`;
+    expect(await (await fetch(`${url}/admin/api/acces`, { headers: { Cookie } })).json()).toMatchObject({ session: "user1" });
+    expect(await (await fetch(`${url}/admin/api/etat`, { headers: { Cookie } })).json()).toMatchObject({ qui: "user1" });
+    // Une action par cookie exige l'en-tête que seule la page envoie.
+    expect((await fetch(`${url}/admin/api/verifier`, { method: "POST", headers: { Cookie } })).status).toBe(403);
+    expect((await fetch(`${url}/admin/api/verifier`, { method: "POST", headers: { Cookie, "X-Magic-Trims-Admin": "1" } })).status).toBe(200);
+    // La clé marche toujours (scripts).
+    expect((await admin(url, "GET", "etat")).status).toBe(200);
+    expect((await fetch(`${url}/admin/api/deconnexion`, { method: "POST", headers: { Cookie, "X-Magic-Trims-Admin": "1" } })).status).toBe(200);
+    expect((await fetch(`${url}/admin/api/etat`, { headers: { Cookie } })).status).toBe(401);
+  });
+
+  it("lit les réglages de la connexion Discord à l'administration", () => {
+    const base = { DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "s" };
+    expect(configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111", MAGIC_TRIMS_ADMIN_DISCORD_ROLES: "222222222222222222, 333333333333333333" }).adminDiscord).toEqual({
+      serveur: "111111111111111111",
+      roles: ["222222222222222222", "333333333333333333"],
+    });
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111" })).toThrow("vont ensemble");
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111", MAGIC_TRIMS_ADMIN_DISCORD_ROLES: "Administrateur" })).toThrow("Identifiant Discord invalide");
   });
 });

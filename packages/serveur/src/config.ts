@@ -15,6 +15,11 @@ export interface ServeurConfig {
   dataDir: string;
   /** Tables de jeu en même temps (2 par défaut, de 1 à 10). */
   maxTables: number;
+  /**
+   * Connexion à la page `/admin` par Discord : comptes ayant l'un de ces rôles sur ce serveur Discord
+   * (identifiants, mode développeur de Discord → clic droit → Copier l'identifiant).
+   */
+  adminDiscord?: { serveur: string; roles: string[] };
   /** Clé des commandes d'administration (`npm run central -- … --distant … --cle …`). Absente : administration fermée. */
   adminKey?: string;
   discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
@@ -32,6 +37,21 @@ export interface ServeurConfig {
   traductionsDeFond: boolean;
   /** Version affichée (numéro de l'appli `0.1.<n>` de l'image, ou « dev »). */
   version: string;
+  /** Mises à jour après les parties (lot 6) : registre de l'image et Watchtower. */
+  miseAJour?: {
+    /** Image publiée par la CI (`ghcr.io/rabhynoide/magic-trims-serveur`). */
+    image: string;
+    /** Jeton GitHub `read:packages` pour lire les versions publiées (paquet privé). */
+    jeton?: string;
+    /** Recherche des nouvelles versions (`MAGIC_TRIMS_MAJ_RECHERCHE=non` pour la couper). */
+    recherche: boolean;
+    /** Minutes entre deux recherches (60 par défaut ; 0 = seulement depuis la page d'administration). */
+    intervalleMin: number;
+    /** Mise à jour lancée seule après les parties quand une nouvelle version est publiée (oui par défaut). */
+    auto: boolean;
+    /** Watchtower (API HTTP) : adresse dans le réseau Docker et jeton. Absent : le serveur ne fait que signaler. */
+    watchtower?: { url: string; jeton: string };
+  };
 }
 
 export class ConfigError extends Error {}
@@ -93,7 +113,31 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
     version: texte("MAGIC_TRIMS_VERSION") ?? "dev",
     languesCartes: langues,
     traductionsDeFond: !/^(0|non|no|false|faux)$/i.test(texte("MAGIC_TRIMS_TRADUCTIONS") ?? ""),
+    miseAJour: { image: "", recherche: false, intervalleMin: 60, auto: true },
   };
+  const watchtowerUrl = texte("MAGIC_TRIMS_WATCHTOWER_URL");
+  const watchtowerJeton = texte("MAGIC_TRIMS_WATCHTOWER_JETON");
+  if (watchtowerUrl && !/^https?:\/\/[^\s/]+/.test(watchtowerUrl)) problemes.push(`MAGIC_TRIMS_WATCHTOWER_URL doit être une adresse http:// (exemple : http://watchtower:8080 ; reçu « ${watchtowerUrl} »).`);
+  if (!!watchtowerUrl !== !!watchtowerJeton) problemes.push("MAGIC_TRIMS_WATCHTOWER_URL et MAGIC_TRIMS_WATCHTOWER_JETON vont ensemble : régler les deux, ou aucun.");
+  if (watchtowerJeton && watchtowerJeton.length < 24) problemes.push("MAGIC_TRIMS_WATCHTOWER_JETON est trop court (24 caractères au moins : `openssl rand -hex 32`).");
+  const image = texte("MAGIC_TRIMS_IMAGE") ?? "ghcr.io/rabhynoide/magic-trims-serveur";
+  if (!/^[a-z0-9.-]+(:\d+)?\/[a-z0-9._/-]+$/.test(image)) problemes.push(`MAGIC_TRIMS_IMAGE doit être un nom d'image sans étiquette (exemple : ghcr.io/rabhynoide/magic-trims-serveur ; reçu « ${image} »).`);
+  config.miseAJour = {
+    image,
+    recherche: !/^(0|non|no|false|faux)$/i.test(texte("MAGIC_TRIMS_MAJ_RECHERCHE") ?? ""),
+    intervalleMin: entier("MAGIC_TRIMS_MAJ_INTERVALLE", 60, 0, 10_080),
+    auto: !/^(0|non|no|false|faux)$/i.test(texte("MAGIC_TRIMS_MAJ_AUTO") ?? ""),
+  };
+  const jeton = texte("MAGIC_TRIMS_REGISTRE_JETON");
+  if (jeton) config.miseAJour.jeton = jeton;
+  if (watchtowerUrl && watchtowerJeton) config.miseAJour.watchtower = { url: watchtowerUrl, jeton: watchtowerJeton };
+  const adminServeur = texte("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR");
+  const adminRoles = (texte("MAGIC_TRIMS_ADMIN_DISCORD_ROLES") ?? "").split(",").map((r) => r.trim()).filter(Boolean);
+  if (!!adminServeur !== adminRoles.length > 0) problemes.push("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR et MAGIC_TRIMS_ADMIN_DISCORD_ROLES vont ensemble : régler les deux, ou aucun.");
+  for (const id of [adminServeur, ...adminRoles]) {
+    if (id && !/^\d{15,22}$/.test(id)) problemes.push(`Identifiant Discord invalide dans MAGIC_TRIMS_ADMIN_DISCORD_* : « ${id} » (un nombre de 17 à 20 chiffres, pas un nom).`);
+  }
+  if (adminServeur && adminRoles.length) config.adminDiscord = { serveur: adminServeur, roles: adminRoles };
   const hostname = texte("MAGIC_TRIMS_HOSTNAME");
   if (hostname) config.hostname = hostname;
   const adminKey = texte("ADMIN_KEY");
