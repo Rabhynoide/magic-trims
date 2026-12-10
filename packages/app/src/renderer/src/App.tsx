@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { TranslationsLoading } from "./components/TranslationsLoading";
 import { Home } from "./screens/Home";
 import { Lobby } from "./screens/Lobby";
 import { Table } from "./screens/Table";
@@ -26,6 +27,7 @@ export function App() {
       {s.screen === "lobby" && <Lobby />}
       {s.screen === "game" && s.view && <Table />}
       <UpdateBanner />
+      <TranslationsLoading />
       <div className="toasts" role="status">
         {s.toasts.map((t) => (
           <div key={t.id} className={`toast toast-${t.kind}`}>
