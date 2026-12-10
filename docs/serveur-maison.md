@@ -64,6 +64,8 @@ Si BunkerWeb est sur le même hôte Docker, mieux vaut retirer `ports:` et mettr
 | `ADMIN_KEY` | (aucune : administration fermée) | Clé des commandes `npm run central -- … --cle`. 24 caractères au moins. |
 | `DISCORD_WEBHOOK_URL`, `DISCORD_RESULTS_WEBHOOK_URL`, `DISCORD_DECKS_WEBHOOK_URL` | (aucun) | Annonces Discord (salles, résultats, decks partagés). |
 | `MAGIC_TRIMS_MAX_TABLES` | `2` | Tables en même temps (1 à 10). |
+| `MAGIC_TRIMS_LANGUES_CARTES` | `fr` | Langues dont le serveur cherche en tâche de fond les traductions de toutes les cartes (codes séparés par des virgules : `fr,de`). Les langues demandées par les applis du groupe s'y ajoutent d'elles-mêmes. |
+| `MAGIC_TRIMS_TRADUCTIONS` | (actif) | `non` coupe la tâche de fond des traductions (le serveur garde alors seulement ce que les applis lui envoient). |
 | `MAGIC_TRIMS_PORT` | `47475` | Port HTTP et WebSocket dans le conteneur. |
 | `MAGIC_TRIMS_DATA` | `/data` | Dossier des données. |
 | `MAGIC_TRIMS_TRUST_PROXY` | `oui` dans l'image | Lit l'adresse du joueur (`X-Forwarded-For`) et le `https` (`X-Forwarded-Proto`, adresse de retour Discord) envoyés par BunkerWeb. Mettre `non` seulement si le port est ouvert directement sur internet, sans mandataire. |
@@ -102,3 +104,9 @@ Réglages du service (interface web de BunkerWeb, ou variables préfixées par l
 DISCORD_CLIENT_ID=… DISCORD_CLIENT_SECRET=… MAGIC_TRIMS_DATA=./donnees-essai npm run serveur -w @magic-trims/serveur
 # image : docker build -f packages/serveur/Dockerfile -t magic-trims-serveur .
 ```
+
+## Traductions des cartes (lot 5)
+
+Le serveur garde, dans `central.sqlite`, la traduction de chaque carte des decks préconstruits (liste livrée avec l'image), importés (comptes) et partagés (groupes). Une tâche de fond, active même sans partie, va chercher les manquantes chez Scryfall : une requête à la fois, au moins 600 ms entre deux (moins de 2 par seconde, comme l'exige `/cards/search`), `User-Agent: MagicTrimsServeur/<version>`, attente du `Retry-After` après un 429, attente croissante (30 s à 15 min) si Scryfall est injoignable. Elle reprend toute seule après un redémarrage. Première passe : quelques dizaines de minutes à une ou deux heures par langue (≈ 15 000 cartes pour tous les préconstruits). Avancement : lignes `Traductions en cours` dans `docker logs`, ou `GET /api/translations/etat?lang=fr` (jeton d'appareil). Une carte « sans version dans cette langue » est cherchée à nouveau après 30 jours.
+
+Vérification depuis un PC avec accès (le serveur n'est joignable que depuis la France) : `curl -s -H "Authorization: Bearer <jeton>" "https://mtg.trimards-island.org/api/translations/etat?lang=fr"` renvoie `{ catalog, translated, none, pending }` ; `pending` doit descendre jusqu'à 0.

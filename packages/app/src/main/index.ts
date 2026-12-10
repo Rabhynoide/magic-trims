@@ -310,6 +310,45 @@ ipcMain.handle("central:unshareDeck", (_e, conn: CentralConnection, id: string) 
   central(() => centralClient(conn).unshareDeck(id)),
 );
 
+/** Dernière date de traduction reçue du serveur, par serveur et par langue (on ne redemande que les changements). */
+const translationsSince = new FileCache<number>(join(userData, "traductions-serveur.json"));
+
+ipcMain.handle("central:syncTranslations", (_e, conn: CentralConnection, lang: string) =>
+  central(async () => {
+    const client = centralClient(conn);
+    const key = `${client.url}|${lang}`;
+    let since = (await translationsSince.get(key)) ?? 0;
+    let received = 0;
+    let pending = 0;
+    // Pages de 500 cartes ; la date n'est gardée qu'une fois la page enregistrée, un arrêt en route reprend au bon endroit.
+    for (let page = 0; page < 400; page++) {
+      const result = await client.getTranslations(lang, since);
+      for (const [id, value] of Object.entries(result.cards)) {
+        const cacheKey = `${lang}:${id}`;
+        // Le serveur fait foi pour une traduction trouvée ; « pas de traduction » ne remplace jamais une traduction connue.
+        if (value === null && (await localizedCache.get(cacheKey))) continue;
+        await localizedCache.set(cacheKey, value);
+      }
+      received += Object.keys(result.cards).length;
+      pending = result.remaining;
+      since = result.since;
+      await localizedCache.flush();
+      await translationsSince.set(key, since);
+      await translationsSince.flush();
+      if (!result.more) break;
+    }
+    return { received, pending };
+  }),
+);
+ipcMain.handle("central:uploadTranslations", (_e, conn: CentralConnection, lang: string, cards: unknown) =>
+  central(async () => {
+    // Même contrôle que pour les traductions reçues d'un autre joueur : le serveur le refait de son côté.
+    const clean = cleanTranslations(lang, cards);
+    if (!clean || Object.keys(clean.cards).length === 0) return;
+    await centralClient(conn).putTranslations(clean.lang, clean.cards);
+  }),
+);
+
 ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
   central(async () => {
     // Les parties restées en attente (serveur injoignable à la fin de la partie) repartent d'abord.

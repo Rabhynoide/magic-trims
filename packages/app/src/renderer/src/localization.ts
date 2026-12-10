@@ -5,6 +5,7 @@ import {
   type LocalizedCard,
   type ResolvedDeck,
   type SharedTranslations,
+  chunkTranslations,
 } from "@magic-trims/core";
 import { storage } from "./storage";
 
@@ -27,6 +28,48 @@ class Localizer {
   private cache: { view: GameView; size: number; version: number; result: GameView } | null = null;
   /** Envoi aux autres joueurs de la partie (absent hors partie). */
   private sharer: ((lang: string, cards: SharedTranslations) => void) | null = null;
+
+  /** Synchronisation en cours avec le serveur (une seule à la fois) et heure de la dernière réussie, par langue. */
+  private serverSync: { lang: string; promise: Promise<void> } | null = null;
+  private lastServerSync = new Map<string, number>();
+
+  /**
+   * Récupère du serveur du groupe les traductions modifiées depuis la dernière fois (gardées sur ce PC comme
+   * celles de Scryfall). Sans serveur, en anglais ou hors ligne : ne fait rien, sans erreur. `waitMs` : attend
+   * au plus ce délai (la récupération continue ensuite en arrière-plan) ; `minAgeMs` : saute si elle date de moins.
+   */
+  async syncFromServer(options: { waitMs?: number; minAgeMs?: number } = {}): Promise<void> {
+    const conn = storage.getCentral();
+    const lang = this.lang;
+    if (!conn || lang === "en" || !window.magic) return;
+    const last = this.lastServerSync.get(`${conn.url}|${lang}`);
+    if (last !== undefined && options.minAgeMs !== undefined && Date.now() - last < options.minAgeMs) return;
+    if (this.serverSync?.lang !== lang) {
+      const promise = (async () => {
+        try {
+          const r = await window.magic!.central.syncTranslations({ url: conn.url, token: conn.token }, lang);
+          if (r.ok) this.lastServerSync.set(`${conn.url}|${lang}`, Date.now());
+        } catch (err) {
+          console.warn("Traductions du serveur indisponibles", err);
+        } finally {
+          this.serverSync = null;
+        }
+      })();
+      this.serverSync = { lang, promise };
+    }
+    const running = this.serverSync!.promise;
+    if (options.waitMs === undefined) await running;
+    else await Promise.race([running, new Promise<void>((resolve) => setTimeout(resolve, options.waitMs))]);
+  }
+
+  /** Envoie au serveur du groupe des traductions trouvées chez Scryfall (sans attendre ni échouer : il garde ce qui lui manque). */
+  private uploadToServer(lang: string, cards: SharedTranslations) {
+    const conn = storage.getCentral();
+    if (!conn || lang === "en" || !window.magic || Object.keys(cards).length === 0) return;
+    for (const chunk of chunkTranslations(cards)) {
+      void window.magic.central.uploadTranslations({ url: conn.url, token: conn.token }, lang, chunk).catch(() => undefined);
+    }
+  }
 
   setSharer(sharer: ((lang: string, cards: SharedTranslations) => void) | null) {
     this.sharer = sharer;
@@ -75,6 +118,8 @@ class Localizer {
     const cards = [...unique.values()];
     const summary = { total: cards.length, translated: 0, english: 0, missing: 0 };
     if (lang === "en" || !window.magic) return summary;
+    // Le serveur du groupe a peut-être déjà tout : on ne cherche chez Scryfall que ce qui manque encore.
+    await this.syncFromServer();
     for (let i = 0; i < cards.length; i += Localizer.CHUNK) {
       if (lang !== this.lang) break;
       const chunk = cards.slice(i, i + Localizer.CHUNK);
@@ -84,6 +129,7 @@ class Localizer {
       } catch (err) {
         console.warn("Traduction des cartes impossible", err);
       }
+      this.uploadToServer(lang, Object.fromEntries(chunk.filter((c) => c.id in result).map((c) => [c.id, result[c.id] ?? null])));
       for (const card of chunk) {
         if (!(card.id in result)) summary.missing++;
         else {
@@ -206,7 +252,10 @@ class Localizer {
           shared[card.id] = value;
         } else missing.push(card.id);
       }
-      if (Object.keys(shared).length > 0) this.sharer?.(lang, shared);
+      if (Object.keys(shared).length > 0) {
+        this.sharer?.(lang, shared);
+        this.uploadToServer(lang, shared);
+      }
       if (missing.length < chunk.length) this.failures = 0;
       if (missing.length > 0) this.retryLater(missing, lang);
       this.notify();

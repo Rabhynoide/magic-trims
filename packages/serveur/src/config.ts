@@ -1,4 +1,4 @@
-import { CENTRAL_DEFAULT_PORT } from "@magic-trims/core";
+import { CARD_LANGUAGES, CENTRAL_DEFAULT_PORT } from "@magic-trims/core";
 
 /**
  * Réglages du serveur, lus dans les variables d'environnement (fichier
@@ -26,6 +26,10 @@ export interface ServeurConfig {
    * (limite de débit du serveur central). À laisser faux si le port est ouvert directement sur internet.
    */
   trustProxy: boolean;
+  /** Langues dont le serveur cherche toutes les traductions de cartes en tâche de fond (`fr` par défaut ; les langues demandées par les applis s'y ajoutent). */
+  languesCartes: string[];
+  /** Tâche de fond des traductions (`MAGIC_TRIMS_TRADUCTIONS=non` pour la couper). */
+  traductionsDeFond: boolean;
   /** Version affichée (numéro de l'appli `0.1.<n>` de l'image, ou « dev »). */
   version: string;
 }
@@ -70,6 +74,16 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
     }
   }
 
+  const langues = (texte("MAGIC_TRIMS_LANGUES_CARTES") ?? "fr")
+    .split(",")
+    .map((l) => l.trim().toLowerCase())
+    .filter(Boolean);
+  for (const l of langues) {
+    if (l === "en" || !CARD_LANGUAGES.some((c) => c.code === l)) {
+      problemes.push(`MAGIC_TRIMS_LANGUES_CARTES : langue « ${l} » inconnue ou inutile (codes : ${CARD_LANGUAGES.filter((c) => c.code !== "en").map((c) => c.code).join(", ")}).`);
+    }
+  }
+
   const config: ServeurConfig = {
     port: entier("MAGIC_TRIMS_PORT", CENTRAL_DEFAULT_PORT, 0, 65535),
     dataDir: texte("MAGIC_TRIMS_DATA") ?? "/data",
@@ -77,6 +91,8 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
     discord: { clientId: clientId ?? "", clientSecret: clientSecret ?? "" },
     trustProxy: oui(env.MAGIC_TRIMS_TRUST_PROXY),
     version: texte("MAGIC_TRIMS_VERSION") ?? "dev",
+    languesCartes: langues,
+    traductionsDeFond: !/^(0|non|no|false|faux)$/i.test(texte("MAGIC_TRIMS_TRADUCTIONS") ?? ""),
   };
   const hostname = texte("MAGIC_TRIMS_HOSTNAME");
   if (hostname) config.hostname = hostname;

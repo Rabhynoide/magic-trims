@@ -9,6 +9,27 @@ import type { CardImages, LocalizedCard } from "./types.js";
  */
 export type SharedTranslations = Record<string, LocalizedCard | null>;
 
+export interface TranslationsPage {
+  cards: SharedTranslations;
+  /** Date de la dernière traduction de la page : à redonner comme `depuis` pour la suite. */
+  since: number;
+  /** Il reste des changements après cette page : redemander tout de suite. */
+  more: boolean;
+  /** Changements restants après cette page (pour une barre de progression). */
+  remaining: number;
+}
+
+export interface TranslationStats {
+  /** Cartes à traduire connues du serveur. */
+  catalog: number;
+  /** Traductions trouvées. */
+  translated: number;
+  /** Cartes sans version dans cette langue (restent en anglais). */
+  none: number;
+  /** Cartes pas encore cherchées. */
+  pending: number;
+}
+
 /** Cartes par message (un deck tient en deux ou trois messages). */
 export const TRANSLATIONS_PER_MESSAGE = 50;
 

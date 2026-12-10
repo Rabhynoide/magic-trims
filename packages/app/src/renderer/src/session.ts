@@ -127,6 +127,10 @@ class Session {
     this.client = client;
     this.rawView = null;
     this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null });
+    // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
+    // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
+    await localizer.syncFromServer({ waitMs: 10_000, minAgeMs: 10 * 60_000 });
+    if (this.client !== client) return;
 
     client.on("welcome", (w) => {
       storage.setSession({ url, token: w.token, name, isHost: w.isHost });

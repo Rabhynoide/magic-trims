@@ -62,6 +62,13 @@ export interface CentralApi {
   shareDeck(conn: CentralConnection, deck: ShareDeckInput): Promise<CentralResult<SharedDeck>>;
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /** Historique des parties du groupe (renvoie d'abord les parties restées en attente). */
+  /**
+   * Récupère les traductions du serveur modifiées depuis la dernière fois (gardées sur ce PC comme celles de Scryfall).
+   * Renvoie le nombre de cartes reçues, et ce qu'il reste à traduire côté serveur.
+   */
+  syncTranslations(conn: CentralConnection, lang: string): Promise<CentralResult<{ received: number; pending: number }>>;
+  /** Envoie au serveur les traductions trouvées (il garde ce qui lui manque ; au plus 50 cartes par appel). */
+  uploadTranslations(conn: CentralConnection, lang: string, cards: Record<string, LocalizedCard | null>): Promise<CentralResult<void>>;
   listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
   /** Déclare (ou renouvelle) la salle d'attente de l'hôte pour la liste « Parties ouvertes » du groupe. */
   openRoom(conn: CentralConnection, room: OpenRoomInput): Promise<CentralResult<{ announced: boolean }>>;
