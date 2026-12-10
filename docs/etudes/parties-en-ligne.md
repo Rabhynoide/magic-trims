@@ -1,6 +1,6 @@
 # Parties en ligne sur un serveur Magic Trims hébergé chez le user (étude, 2026-12-10)
 
-Plan du chantier, décisions du user comprises. Lot 0 (mesure) fait le 2026-12-10 : voir « Mesure du lot 0 ». Le serveur central existant est décrit dans `docs/serveur-central.md`.
+Plan du chantier, décisions du user comprises. Lot 0 (mesure) fait le 2026-12-10 : voir « Mesure du lot 0 ». Lot 1 (serveur unique) fait le 2026-12-10 (PR 533) : voir « Lot 1 fait ». Le serveur central existant est décrit dans `docs/serveur-central.md`.
 
 ## Périmètre voulu par le user
 
@@ -8,7 +8,7 @@ Plan du chantier, décisions du user comprises. Lot 0 (mesure) fait le 2026-12-1
 |---|---|
 | Connexion Discord | Fait (groupe = serveur Discord, rôle facultatif) |
 | Import, stockage et partage des decks | Fait (`/api/my-decks`, `/api/decks`) |
-| Hébergement des parties | **À faire** (lots 1 à 3) |
+| Hébergement des parties | Serveur et image Docker prêts (lot 1, `packages/serveur`) ; identité, appli et bots : lots 2 à 4 |
 | Création de tables | Annonce seulement (`/api/rooms` pointe vers l'appli de l'hôte) : **à refaire** (lot 2) |
 | Webhooks Discord | Fait (salle, résultats, decks, mises à jour) |
 
@@ -86,12 +86,23 @@ Les plus lents sont des `nextStep` (combat, déclencheurs en série : jusqu'à 2
 
 Limites de la mesure : bots « simple » (des humains font autant d'actions, mais les choix diffèrent), quatre decks seulement, CPU cloud partagé (un cœur de serveur maison récent est en général plus rapide), et `tsx` gonfle un peu le socle mémoire par rapport à du JavaScript compilé.
 
+## Lot 1 fait (2026-12-10, PR 533)
+
+- **`packages/serveur`** : un processus Node, un port (47475). `GET /sante`, `GET|POST /api/tables` (membre d'un groupe, jeton d'appareil ; 503 au-delà de `MAGIC_TRIMS_MAX_TABLES`, 2 par défaut ; la clé d'hôte n'est rendue qu'au créateur), le reste de `/api/…` au gestionnaire de `packages/central` (`serveCentral`, même code que Cloudflare), WebSocket `/tables/<id>` (16 caractères hexadécimaux) branché sur un `GameHost` par table (`TableManager`, `tables.ts`).
+- **Partagé avec l'hôte de l'appli** (`packages/host/src/sockets.ts`) : `attachSocket` (limite de débit, envoi, déconnexion), `startHeartbeat`, `WS_SERVER_OPTIONS` avec `permessage-deflate` sans contexte gardé (comme la mesure du lot 0). L'hôte local compresse donc aussi. `GameHostOptions.allowBots = false` sur le serveur (« Les bots ne sont pas encore disponibles sur les tables en ligne »).
+- **Volume `/data`** : `central.sqlite` (WAL, `synchronous = NORMAL`, `busy_timeout`), `tables/<id>.json` = `{ engineVersion, id, groupId, creatorId, createdAt, snapshot }` (sauvegarde regroupée toutes les 500 ms, `debouncedSaver` rendu générique). Au démarrage : tables reprises ; autre `ENGINE_VERSION` ou fichier illisible → `tables/anciennes/`. Nettoyage (à chaque minute et à chaque création) : partie finie + personne depuis 5 min, salon vide 30 min, partie sans personne 12 h.
+- **Arrêt propre** (SIGTERM/SIGINT, 8 s au plus) : connexions fermées (1001), sauvegardes écrites, base fermée ; erreur imprévue → sauvegarde puis sortie, Docker relance. Journaux d'une ligne sur la sortie standard (sans jeton), lectures `GET` réussies non journalisées.
+- **Derrière BunkerWeb** (`MAGIC_TRIMS_TRUST_PROXY=oui` dans l'image) : IP lue dans `X-Forwarded-For`, schéma dans `X-Forwarded-Proto` (sinon l'adresse de retour Discord était en `http://`).
+- **Image** : `packages/serveur/Dockerfile` (node:24-alpine, un seul fichier `serveur.mjs` construit par esbuild, `build.mjs` ; utilisateur `node`, `HEALTHCHECK` sur `/sante`), ≈ 65 Mo, ≈ 60 Mo de mémoire au repos. CI : job `image-serveur` de `build.yml` (construit et essaie l'image sur une PR qui touche `packages/serveur/`, publie `0.1.<n>` et `latest` sur GHCR sur `main`). Node 24 : `node:sqlite` y est en « release candidate » (avertissement masqué).
+- **Doc d'installation** : `docs/serveur-maison.md` (pile Portainer, variables, réglages BunkerWeb : `REVERSE_PROXY_WS`, `ALLOWED_METHODS` avec `PUT|DELETE`, `BAD_BEHAVIOR_STATUS_CODES` sans 401/403/404, `LIMIT_REQ_RATE`, `LIMIT_CONN_MAX_HTTP1`, `USE_ANTIBOT=no`, ModSecurity à surveiller).
+- **Restes pour les lots suivants** : entrée à une table sans vérification d'identité (l'identifiant de 64 bits fait office de secret ; lot 2 : jeton Discord à l'entrée, `cardVerifier`, vote en cas de déconnexion, résultat dans l'historique via `onGameOver`) ; tables non listées dans l'appli (lot 4) ; une partie finie ne repart pas à la même table (la table se ferme).
+
 ## Lots proposés (une PR chacun)
 
 | Lot | Contenu | Modèle conseillé |
 |---|---|---|
 | **0. Mesure** (fait, 2026-12-10) | Rejouer une partie enregistrée et mesurer le CPU et la mémoire de chaque action (`applyAction` + vues des joueurs) dans Node, pour confirmer le dimensionnement du conteneur. | Sonnet |
-| **1. Serveur unique** | Serveur Node regroupant `packages/central` (renforcé : il n'était qu'un serveur d'essai, avec le SQLite de Node marqué expérimental ; base sur un volume, journaux, arrêt propre) et le mode serveur de `packages/host` (sans Electron ni UPnP, plusieurs tables, 2 au plus, réglable). Image Docker (`Dockerfile`, image publiée par la CI sur GHCR), configuration par variables d'environnement (port, nombre de tables, identifiants Discord, clé d'administration, webhooks), état des tables sauvegardé sur le volume, reconnexion. L'hôte local de l'appli (réseau local, solo) reste identique. | Opus |
+| **1. Serveur unique** (fait, 2026-12-10, PR 533) | Serveur Node regroupant `packages/central` (renforcé : il n'était qu'un serveur d'essai, avec le SQLite de Node marqué expérimental ; base sur un volume, journaux, arrêt propre) et le mode serveur de `packages/host` (sans Electron ni UPnP, plusieurs tables, 2 au plus, réglable). Image Docker (`Dockerfile`, image publiée par la CI sur GHCR), configuration par variables d'environnement (port, nombre de tables, identifiants Discord, clé d'administration, webhooks), état des tables sauvegardé sur le volume, reconnexion. L'hôte local de l'appli (réseau local, solo) reste identique. | Opus |
 | **2. Tables et identité** | Création de table et entrée réservées aux membres du groupe, vérifiées directement avec le jeton Discord de l'appli (même processus). Tables listées dans l'appli à la place de `/api/rooms`, webhook Discord à l'ouverture. Vote « attendre / mettre fin » quand un joueur se déconnecte. Vérification des cartes (`cardVerifier`) et limite de débit (`rate-limit.ts`) reprises de l'hôte. Résultat et journal enregistrés directement dans l'historique du groupe. | Opus |
 | **3. Bots pilotés par un joueur** | Les sièges de bots sont confiés à l'appli du créateur de la table. Elle reçoit **la vue du bot seulement** (jamais l'état complet : sinon elle verrait les mains de tout le monde), réfléchit en local et envoie les actions du bot. Le serveur vérifie que seul ce joueur joue pour ce bot. Si son appli se déconnecte, on passe au vote du lot 2. À vérifier : `chooseBotAction` (`core/src/bot.ts`) prend aujourd'hui un `GameState` complet. Il faut qu'il joue à partir de la vue du joueur (déjà exigé par `docs/etudes/bots.md`). | Opus |
 | **4. Appli** | Jouer → « Créer une table en ligne » / liste des tables du groupe / Rejoindre (à la place du code de connexion pour le jeu en ligne). Le jeu par code et le réseau local restent pour le hors ligne. Écran de chargement des traductions au lancement. | Sonnet |

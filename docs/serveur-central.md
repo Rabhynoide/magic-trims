@@ -1,5 +1,7 @@
 # Serveur central (facultatif)
 
+> **Bascule prévue** : ce serveur central quittera Cloudflare pour le serveur maison en Docker, qui héberge aussi les tables de jeu (`docs/serveur-maison.md`, lot 7 de `docs/etudes/parties-en-ligne.md`). En attendant, l'appli utilise toujours Cloudflare.
+
 Le serveur central sert à **partager des decks entre amis d'un même groupe** et à garder l'**historique des parties** du groupe. Il est entièrement facultatif : sans lui (ou s'il est injoignable), l'appli fonctionne exactement comme avant. Les parties, elles, restent hébergées par un joueur depuis l'appli.
 
 ## Choix faits

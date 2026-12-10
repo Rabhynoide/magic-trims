@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import type { HostSnapshot } from "./game-host.js";
 
 /** Écrit la sauvegarde de façon atomique (fichier temporaire puis renommage). */
-export async function saveSnapshot(path: string, snapshot: HostSnapshot): Promise<void> {
+export async function saveSnapshot(path: string, snapshot: object): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.tmp`;
   await writeFile(tmp, JSON.stringify(snapshot), "utf8");
@@ -20,8 +20,8 @@ export async function loadSnapshot(path: string): Promise<HostSnapshot> {
  * Regroupe les sauvegardes rapprochées : au plus une écriture toutes les
  * `delayMs`, et toujours la plus récente.
  */
-export function debouncedSaver(path: string, delayMs = 500) {
-  let pending: HostSnapshot | null = null;
+export function debouncedSaver<T extends object = HostSnapshot>(path: string, delayMs = 500) {
+  let pending: T | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let writing: Promise<void> = Promise.resolve();
 
@@ -35,7 +35,7 @@ export function debouncedSaver(path: string, delayMs = 500) {
   };
 
   return {
-    save(snapshot: HostSnapshot) {
+    save(snapshot: T) {
       pending = snapshot;
       timer ??= setTimeout(() => void flush(), delayMs);
     },

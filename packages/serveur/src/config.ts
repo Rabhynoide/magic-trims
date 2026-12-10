@@ -1,0 +1,94 @@
+import { CENTRAL_DEFAULT_PORT } from "@magic-trims/core";
+
+/**
+ * Réglages du serveur, lus dans les variables d'environnement (fichier
+ * `docker-compose.yml` ou pile Portainer). Les noms Discord et la clé
+ * d'administration sont ceux des secrets Cloudflare, pour faciliter la bascule.
+ * Liste et exemples : docs/serveur-maison.md.
+ */
+export interface ServeurConfig {
+  /** Port d'écoute HTTP et WebSocket (47475 par défaut ; 0 = n'importe quel port libre, tests). */
+  port: number;
+  /** Adresse d'écoute (toutes les interfaces par défaut). */
+  hostname?: string;
+  /** Dossier des données, à monter sur un volume : base SQLite et tables en cours. */
+  dataDir: string;
+  /** Tables de jeu en même temps (2 par défaut, de 1 à 10). */
+  maxTables: number;
+  /** Clé des commandes d'administration (`npm run central -- … --distant … --cle …`). Absente : administration fermée. */
+  adminKey?: string;
+  discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
+  webhookUrl?: string;
+  resultsWebhookUrl?: string;
+  decksWebhookUrl?: string;
+  /**
+   * Derrière un mandataire inverse (BunkerWeb) : l'adresse du joueur est lue dans `X-Forwarded-For`
+   * (limite de débit du serveur central). À laisser faux si le port est ouvert directement sur internet.
+   */
+  trustProxy: boolean;
+  /** Version affichée (numéro de l'appli `0.1.<n>` de l'image, ou « dev »). */
+  version: string;
+}
+
+export class ConfigError extends Error {}
+
+type Env = Record<string, string | undefined>;
+
+const oui = (v: string | undefined) => v !== undefined && /^(1|oui|yes|true|vrai)$/i.test(v.trim());
+
+/** Lit la configuration ; une erreur liste tout ce qui manque ou est faux. */
+export function configFromEnv(env: Env = process.env): ServeurConfig {
+  const problemes: string[] = [];
+  const texte = (nom: string) => {
+    const v = env[nom]?.trim();
+    return v ? v : undefined;
+  };
+  const entier = (nom: string, defaut: number, min: number, max: number) => {
+    const brut = texte(nom);
+    if (brut === undefined) return defaut;
+    const n = Number(brut);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      problemes.push(`${nom} doit être un nombre entier de ${min} à ${max} (reçu « ${brut} »).`);
+      return defaut;
+    }
+    return n;
+  };
+
+  const clientId = texte("DISCORD_CLIENT_ID");
+  const clientSecret = texte("DISCORD_CLIENT_SECRET");
+  if (!clientId) problemes.push("DISCORD_CLIENT_ID manque (identifiant de l'application Discord).");
+  if (!clientSecret) problemes.push("DISCORD_CLIENT_SECRET manque (secret de l'application Discord).");
+  const webhooks = {
+    webhookUrl: texte("DISCORD_WEBHOOK_URL"),
+    resultsWebhookUrl: texte("DISCORD_RESULTS_WEBHOOK_URL"),
+    decksWebhookUrl: texte("DISCORD_DECKS_WEBHOOK_URL"),
+  };
+  for (const nom of ["DISCORD_WEBHOOK_URL", "DISCORD_RESULTS_WEBHOOK_URL", "DISCORD_DECKS_WEBHOOK_URL"]) {
+    const url = texte(nom);
+    if (url && !/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(url)) {
+      problemes.push(`${nom} n'est pas une adresse de webhook Discord (https://discord.com/api/webhooks/…).`);
+    }
+  }
+
+  const config: ServeurConfig = {
+    port: entier("MAGIC_TRIMS_PORT", CENTRAL_DEFAULT_PORT, 0, 65535),
+    dataDir: texte("MAGIC_TRIMS_DATA") ?? "/data",
+    maxTables: entier("MAGIC_TRIMS_MAX_TABLES", 2, 1, 10),
+    discord: { clientId: clientId ?? "", clientSecret: clientSecret ?? "" },
+    trustProxy: oui(env.MAGIC_TRIMS_TRUST_PROXY),
+    version: texte("MAGIC_TRIMS_VERSION") ?? "dev",
+  };
+  const hostname = texte("MAGIC_TRIMS_HOSTNAME");
+  if (hostname) config.hostname = hostname;
+  const adminKey = texte("ADMIN_KEY");
+  if (adminKey) {
+    if (adminKey.length < 24) problemes.push("ADMIN_KEY est trop courte (24 caractères au moins : `openssl rand -hex 32`).");
+    config.adminKey = adminKey;
+  }
+  if (webhooks.webhookUrl) config.webhookUrl = webhooks.webhookUrl;
+  if (webhooks.resultsWebhookUrl) config.resultsWebhookUrl = webhooks.resultsWebhookUrl;
+  if (webhooks.decksWebhookUrl) config.decksWebhookUrl = webhooks.decksWebhookUrl;
+
+  if (problemes.length) throw new ConfigError(`Configuration du serveur incomplète :\n- ${problemes.join("\n- ")}`);
+  return config;
+}
