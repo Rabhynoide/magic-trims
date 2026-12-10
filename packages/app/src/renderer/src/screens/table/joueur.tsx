@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { MANA_LABELS, MANA_TYPES, STEP_LABELS, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { MANA_LABELS, MANA_TYPES, STEP_LABELS, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
@@ -76,12 +76,21 @@ export function PlayerArea(props: {
   const others = battlefield.filter((c) => battlefieldRow(view, c) === "others");
   const lands = battlefield.filter((c) => battlefieldRow(view, c) === "lands");
 
+  // Taille des cartes : la plus grande qui laisse chaque rangée tenir sur une ligne (demande du user).
+  const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
+  const rowCount = (cards: CardView[]) => ({ count: cards.length, tapped: cards.filter((c) => c.tapped).length });
+  const cardWidth = battlefieldCardWidth(battlefieldBox.width, battlefieldBox.height, [rowCount(creatures), rowCount(others), rowCount(lands)], {
+    max: props.compact ? 130 : 160,
+  });
+  // Image en haute définition quand la carte est grande.
+  const imageSize = cardWidth > 110 ? "medium" : size;
+
   const renderCard = (c: CardView) => (
     <Card
       key={c.instanceId ?? Math.random()}
       view={view}
       card={c}
-      size={size}
+      size={imageSize}
       draggable
       attachments={attachmentsOf(c.instanceId)}
       attachmentProps={(a) => ({
@@ -265,16 +274,27 @@ export function PlayerArea(props: {
           ))}
         </div>
 
-        <div className={`battlefield ${battlefieldDrop.className}`} {...battlefieldDrop.handlers}>
-          <div className="battlefield-row creatures" title="Créatures">
-            {creatures.map(renderCard)}
-          </div>
-          <div className="battlefield-row others" title="Artefacts, enchantements, planeswalkers…">
-            {others.map(renderCard)}
-          </div>
-          <div className="battlefield-row lands" title="Terrains">
-            {lands.map(renderCard)}
-          </div>
+        <div
+          ref={battlefieldRef}
+          className={`battlefield ${battlefieldDrop.className}`}
+          style={{ "--bf-card-w": `${cardWidth}px` } as React.CSSProperties}
+          {...battlefieldDrop.handlers}
+        >
+          {creatures.length > 0 && (
+            <div className="battlefield-row creatures" title="Créatures">
+              {creatures.map(renderCard)}
+            </div>
+          )}
+          {others.length > 0 && (
+            <div className="battlefield-row others" title="Artefacts, enchantements, planeswalkers…">
+              {others.map(renderCard)}
+            </div>
+          )}
+          {lands.length > 0 && (
+            <div className="battlefield-row lands" title="Terrains">
+              {lands.map(renderCard)}
+            </div>
+          )}
           {battlefield.length === 0 && <span className="zone-label">Champ de bataille</span>}
         </div>
       </div>
@@ -598,4 +618,22 @@ export function Hand(props: { view: GameView }) {
       )}
     </div>
   );
+}
+
+/** Taille du contenu d'un élément (sans le padding), suivie au redimensionnement. */
+function useElementSize<T extends HTMLElement>(): [(el: T | null) => void, { width: number; height: number }] {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: T | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      setSize((s) => (s.width === Math.floor(width) && s.height === Math.floor(height) ? s : { width: Math.floor(width), height: Math.floor(height) }));
+    });
+    ro.observe(el);
+    observer.current = ro;
+  }, []);
+  return [ref, size];
 }

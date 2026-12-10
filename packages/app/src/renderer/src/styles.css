@@ -1018,10 +1018,14 @@ textarea:focus {
   align-items: center;
   min-height: 20px;
 }
-.battlefield-row.others,
-.battlefield-row.lands {
+.battlefield-row + .battlefield-row {
   border-top: 1px dashed var(--border);
   padding-top: 6px;
+}
+/* Taille des cartes calculée selon le remplissage (battlefieldCardWidth), au format 63 × 88. */
+.battlefield .card {
+  --card-w: var(--bf-card-w, 74px);
+  --card-h: calc(var(--card-w) * 88 / 63);
 }
 .drop-over {
   outline: 2px dashed var(--accent);

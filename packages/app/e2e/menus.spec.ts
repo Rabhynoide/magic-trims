@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { aventureExilee, badges, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -211,4 +211,25 @@ test("bibliothèque, cimetière et exil au format d'une carte (63 × 88)", async
     expect(exil.y + exil.height).toBeLessThanOrEqual(z.y + z.height + 1);
   }
   await appli.page.screenshot({ path: "e2e-captures/piles-format-carte.png" });
+});
+
+test("cartes du champ de bataille : leur taille suit le remplissage", async () => {
+  const largeur = async (n: number) => {
+    appli = await lancer(boardRempli(n));
+    const cartes = appli.page.locator('.player-area.mine .battlefield [data-testid="carte"]');
+    await expect(cartes).toHaveCount(n);
+    // Toutes les créatures tiennent sur une ligne (une fois la taille de la zone mesurée).
+    await expect
+      .poll(async () => new Set(await cartes.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size)
+      .toBe(1);
+    const b = (await cartes.first().boundingBox())!;
+    expect(Math.abs(b.height / b.width - 88 / 63)).toBeLessThan(0.03);
+    await appli.page.screenshot({ path: `e2e-captures/board-rempli-${n}.png` });
+    await appli.fermer();
+    appli = null;
+    return b.width;
+  };
+  const peu = await largeur(2);
+  const beaucoup = await largeur(8);
+  expect(beaucoup).toBeLessThan(peu);
 });
