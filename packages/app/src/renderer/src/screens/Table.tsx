@@ -9,7 +9,7 @@ import { storage } from "../storage";
 import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
 import { useCombatUi, CombatPanel, DamageSplitPanel } from "./table/combat";
 import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
-import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
+import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, AutoPassBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar } from "./table/barre";
@@ -77,6 +77,7 @@ export function Table() {
             <Hand view={view} />
             <CombatPanel view={view} isActive={isActive} combat={combatUi} />
             <DamageSplitPanel view={view} />
+            <AutoPassBanner view={view} />
             <Toolbar view={view} isActive={drivesTurn} />
           </div>
           {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;

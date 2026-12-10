@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep } from "@magic-trims/core";
+import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { session } from "../../session";
@@ -197,8 +197,10 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   // Mains de départ en cours : le tour 1 n'a pas commencé.
   const choosing = playersChoosingOpeningHand(view).length > 0;
   const myPriority = hasPriority(view, view.viewerId);
-  const free = view.stack.length === 0 && view.priority === null;
-  const canPassTurn = props.isActive && !choosing && free;
+  // Passages automatiques (2, 6, 0 ; 5 annule) : faits par l'arbitre, réglage privé (seule ma vue a `autoPass`).
+  const canAuto = !choosing && !me.hasConceded;
+  const auto = me.autoPass && me.autoPass.turn === view.turn.number ? me.autoPass.mode : null;
+  const setAuto = (mode: AutoPassMode | null) => void act({ type: "setAutoPass", mode });
   // Touche 1 : passer la priorité si on l'a, sinon étape suivante.
   const advance = view.priority
     ? myPriority
@@ -240,28 +242,34 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         if (clickShortcut("oui")) e.preventDefault();
       } else if (digit === "4") {
         if (clickShortcut("non")) e.preventDefault();
+      } else if (canAuto && (digit === "2" || digit === "6" || digit === "0")) {
+        e.preventDefault();
+        setAuto(digit === "2" ? "response" : digit === "6" ? "turn" : "endStep");
+      } else if (digit === "5" && auto) {
+        e.preventDefault();
+        setAuto(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing]);
+  }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, canAuto, auto]);
 
   return (
     <div className="toolbar">
       <KeyButton touche="1" primary label={okLabel} title={okTitle} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
-      <KeyButton touche="2" label="Passer jusqu'à une réponse" title="Bientôt : passer la priorité tant que personne n'ajoute rien à la pile" disabled testid="touche-2" />
+      <KeyButton touche="2" label="Passer jusqu'à une réponse" title="Passe la priorité tant que personne n'ajoute rien à la pile (2)" disabled={!canAuto} onClick={() => setAuto("response")} testid="touche-2" />
       <KeyButton touche="3" label="Oui" title="Répond Oui à la question en attente (3)" disabled={!hasOui} onClick={() => clickShortcut("oui")} testid="touche-3" />
       <KeyButton touche="4" label="Non" title="Répond Non à la question en attente (4)" disabled={!hasNon} onClick={() => clickShortcut("non")} testid="touche-4" />
-      <KeyButton touche="5" label="Tout annuler" title="Bientôt : annule les passages automatiques en cours" disabled testid="touche-5" />
+      <KeyButton touche="5" label="Tout annuler" title="Annule le passage automatique en cours (5)" disabled={!auto} onClick={() => setAuto(null)} testid="touche-5" />
       <KeyButton
         touche="6"
         label="Passer le tour"
-        title={props.isActive ? "Finis ton tour (sans arrêt)" : "Bientôt : passer jusqu'au tour suivant en ignorant tes arrêts"}
-        disabled={!props.isActive || !canPassTurn}
-        onClick={() => void act({ type: "passTurn" })}
+        title={props.isActive ? "Finis ton tour (6)" : "Passe jusqu'au tour suivant en ignorant tes arrêts ; s'arrête si on te vise (6)"}
+        disabled={!canAuto}
+        onClick={() => setAuto("turn")}
         testid="touche-6"
       />
-      <KeyButton touche="0" label="Céder jusqu'à la fin" title="Bientôt : passer jusqu'à l'étape de fin du tour" disabled testid="touche-0" />
+      <KeyButton touche="0" label="Céder jusqu'à la fin" title="Passe jusqu'à l'étape de fin du tour, où tu t'arrêtes (0)" disabled={!canAuto} onClick={() => setAuto("endStep")} testid="touche-0" />
       <GearMenu />
       {view.settings.planechase && (
         <>

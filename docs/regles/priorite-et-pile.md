@@ -7,6 +7,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 117.3 priorité au joueur actif, puis après lancement/résolution | R | `updatePriority`, `passPriority` | | |
 | 117.4 tous passent à la suite → résolution | R | `passPriority` | | |
 | 117.4 pile vide : tous passent → étape suivante | P | `openResponseWindow`, `priorityStops` | choix du user : l'étape avance sur action du joueur actif, les autres répondent seulement s'ils ont un arrêt ; jamais de passage auto selon la main | |
+| 117.4 passages automatiques demandés par le joueur (touches 2, 6, 0 ; 5 annule) | R | `auto-passage.ts` (`nextAutoStep`, appliqué dans `applyAction`), `setAutoPass`, `currentAutoPass` dans `wantsToRespond` | raccourcis de jeu (comme un joueur qui annonce qu'il passe) : seulement à sa demande, selon l'état public (pile, étape, cibles), jamais sa main ; réglage privé (vue du joueur seulement) ; chacun peut tout passer à la main | |
 | 601.2 lancement (ordre annonce, modes, cibles, coûts) | P | `red.castSpell` (~l. 560-740) | modes/cibles avant coûts : OK ; additional costs limités à sacrifice/PV/improvise/kicker (mana, multikicker, sacrifier, engager) | |
 | 601.2g/h paiement du mana par le joueur | R | `payMana` (`payWith`), `suggestPayment`, `mana.ts payFromPool`, `menus.ts chooseManaSources` | | |
 | 601.2f hausses/baisses de coût | P | `costReductions`, `selfCostReduction`, taxe | un seul nombre générique net ; pas d'ordre hausses puis baisses pour le mana coloré | |

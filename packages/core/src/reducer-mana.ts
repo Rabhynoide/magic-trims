@@ -5,7 +5,7 @@ import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, 
 import { withLayerScope, characteristicsBeforePT } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
-import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
+import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
 import { cardName, log, names } from "./reducer-divers.js";
@@ -480,6 +480,13 @@ export const RESPONSE_STEPS: ReadonlySet<TurnStep> = new Set<TurnStep>([
 ]);
 
 
+/** Le passage automatique du joueur, s'il vaut encore (il prend fin quand le tour change). */
+export function currentAutoPass(g: GameState, p: Pick<PlayerState, "autoPass" | "hasConceded">): AutoPass | undefined {
+  const auto = p.autoPass;
+  return auto && auto.turn === g.turn.number && !p.hasConceded ? auto : undefined;
+}
+
+
 /** Arrêts d'un joueur : ceux qu'il a choisis, sinon toutes les étapes clés. */
 export function priorityStopsOf(p: Pick<PlayerState, "priorityStops">): PriorityStops {
   return p.priorityStops ?? [...RESPONSE_STEPS];
@@ -494,6 +501,10 @@ export function wantsToRespond(g: GameState, playerId: PlayerId, step: TurnStep 
   if (!RESPONSE_STEPS.has(step)) return false;
   const p = g.players[playerId];
   if (!p || p.hasConceded) return false;
+  // Passage automatique (touches 6 et 0) : les arrêts sont ignorés ; 0 s'arrête à l'étape de fin même sans arrêt.
+  const auto = currentAutoPass(g, p);
+  if (auto?.mode === "turn") return false;
+  if (auto?.mode === "endStep") return step === "end";
   return priorityStopsOf(p).includes(step);
 }
 

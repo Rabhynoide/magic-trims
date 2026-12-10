@@ -206,6 +206,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     players[id] = { ...structuredClone(rest), zones: viewZones };
     // Miracle : seul le joueur sait qu'il peut révéler sa première carte piochée (information cachée).
     if (id !== viewerId) delete players[id].miracleOffer;
+    // Arrêts et passage automatique : réglages privés, seule la vue de leur propriétaire les reçoit.
+    if (id !== viewerId) {
+      delete players[id].priorityStops;
+      delete players[id].autoPass;
+    }
     const discards = handSizeDiscards(g, id);
     if (discards > 0) players[id].handSizeDiscards = discards;
   }

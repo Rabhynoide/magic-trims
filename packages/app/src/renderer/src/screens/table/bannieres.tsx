@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, targetSlots } from "../../menus";
@@ -88,6 +88,18 @@ export function MiracleBanner(props: { view: GameView }) {
         Miracle : tu peux révéler <strong>{cardName(view, card)}</strong> pour la lancer à son coût de miracle (sinon, ta prochaine action y renonce).
       </span>
       <button onClick={() => void act({ type: "revealMiracle", cardId: offer.cardId })}>Révéler</button>
+    </div>
+  );
+}
+
+/** L'automatisme en cours (touches 2, 6, 0) : seule ma vue le reçoit ; « Annuler » = touche 5. */
+export function AutoPassBanner(props: { view: GameView }) {
+  const text = autoPassBanner(props.view, props.view.viewerId);
+  if (!text) return null;
+  return (
+    <div className="targeting-banner" role="status" data-testid="auto-pass-banner">
+      <span>{text}</span>
+      <button onClick={() => void act({ type: "setAutoPass", mode: null })}>Annuler</button>
     </div>
   );
 }
