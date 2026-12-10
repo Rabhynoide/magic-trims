@@ -204,19 +204,23 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(await positions()).toEqual(avant);
 });
 
-test("bibliothèque, commandement, cimetière et exil : grille 2 × 2 au format d'une carte (63 × 88)", async () => {
+test("bibliothèque, commandement, cimetière et exil : 2 colonnes au format d'une carte (63 × 88)", async () => {
   appli = await lancer(eveil());
   for (const zone of await appli.page.locator(".player-body").all()) {
     const cases = zone.locator(".side-zones > *");
     await expect(cases).toHaveCount(4);
     const [bib, cmd, cim, exil] = await Promise.all([0, 1, 2, 3].map(async (i) => (await cases.nth(i).boundingBox())!));
     for (const b of [bib!, cmd!, cim!, exil!]) expect(Math.abs(b.width / b.height - 63 / 88)).toBeLessThan(0.02);
-    // Bibliothèque | Commandement, puis Cimetière | Exil.
-    expect(Math.abs(bib!.y - cmd!.y)).toBeLessThan(1);
-    expect(cmd!.x).toBeGreaterThan(bib!.x);
-    expect(Math.abs(cim!.y - exil!.y)).toBeLessThan(1);
-    expect(cim!.y).toBeGreaterThan(bib!.y);
+    // Colonne 1 : Bibliothèque, Cimetière, Exil ; colonne 2 : Commandement, centré sur la colonne.
     expect(Math.abs(cim!.x - bib!.x)).toBeLessThan(1);
+    expect(Math.abs(exil!.x - bib!.x)).toBeLessThan(1);
+    expect(cim!.y).toBeGreaterThan(bib!.y);
+    expect(exil!.y).toBeGreaterThan(cim!.y);
+    expect(cmd!.x).toBeGreaterThan(bib!.x);
+    expect(Math.abs(cmd!.y + cmd!.height / 2 - (bib!.y + (exil!.y + exil!.height - bib!.y) / 2))).toBeLessThan(2);
+    // Le tableau est centré verticalement dans la zone du joueur.
+    const zc = (await zone.boundingBox())!;
+    expect(Math.abs(bib!.y - zc.y - (zc.y + zc.height - (exil!.y + exil!.height)))).toBeLessThan(3);
     // La grille tient dans la zone du joueur, sans être coupée.
     const z = (await zone.boundingBox())!;
     expect(exil!.y + exil!.height).toBeLessThanOrEqual(z.y + z.height + 1);
@@ -278,10 +282,10 @@ test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / 
   await page.mouse.move(poignee.x - 150, poignee.y + 200, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => (await page.locator(".sidebar").boundingBox())!.width).toBeGreaterThan(avant.width + 100);
-  // Cartes en main : 18 % de la hauteur de la fenêtre.
+  // Cartes en main : 13,5 % de la hauteur de la fenêtre.
   const hauteur = page.viewportSize()?.height ?? (await page.evaluate("innerHeight") as number);
   const main = (await page.locator('.hand-cards > [data-testid="carte"]').first().boundingBox())!;
-  expect(Math.abs(main.height - Math.min(Math.max(hauteur * 0.18, 110), 240))).toBeLessThan(2);
+  expect(Math.abs(main.height - Math.min(Math.max(hauteur * 0.135, 82), 180))).toBeLessThan(2);
 });
 
 test("terrains engagés : aucun chevauchement dans la rangée", async () => {
