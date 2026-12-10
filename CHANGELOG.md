@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Passages automatiques : « Passer jusqu'à une réponse » (2), « Passer le tour » (6), « Céder jusqu'à l'étape de fin » (0) et « Tout annuler » (5), faits par l'arbitre, privés, avec un bandeau qui dit l'automatisme en cours (PR 568).
 - **Nouvelle barre du bas avec raccourcis clavier** : touche 1 (ou Entrée) = OK / Passer / Valider, 3 = Oui, 4 = Non (garder / mulligan compris), 6 = Passer le tour ; les touches 2, 5 et 0 (passages automatiques) sont affichées en attendant le moteur. Les arrêts se posent en cliquant sur les étapes de la frise (le menu « Arrêts » et le clic « aller à cette étape » disparaissent) ; « Choisir mes sources de mana », le son de priorité et la langue des cartes passent sous l'engrenage ⚙. Rendu Windows non vérifié à l'écran. (PR 567)
 - Les questions Oui / Non (bandeau jaune) s'affichent dans un panneau au centre, à droite de la pile (PR 566).
 - Table : main plus basse (−1/4), badge « son tour » retiré, zones en 2 colonnes (Bibliothèque, Cimetière, Exil | Commandement) centrées, police un peu plus grande (PR 565).
