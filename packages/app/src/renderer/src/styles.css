@@ -910,28 +910,36 @@ textarea:focus {
   display: flex;
   gap: 8px;
   margin-top: 4px;
+  /* Les piles se dimensionnent sur la hauteur disponible (unités cqh). */
+  container-type: size;
 }
 .side-zones {
+  --piles: 3;
   display: flex;
   flex-direction: column;
   gap: 6px;
   align-items: center;
-  width: 84px;
   flex: none;
+  min-height: 0;
 }
-.compact .side-zones {
-  width: 62px;
-}
+/* Bibliothèque, cimetière, exil : toujours au format d'une carte (63 × 88 mm), aussi grandes que la hauteur le permet. */
 .pile {
   position: relative;
-  width: 62px;
-  height: 86px;
+  flex: none;
+  height: min(124px, calc((100cqh - (var(--piles) - 1) * 6px) / var(--piles)));
+  aspect-ratio: 63 / 88;
   cursor: pointer;
   border-radius: 5px;
 }
-.compact .pile {
-  width: 46px;
-  height: 64px;
+/* Zone trop basse pour une colonne lisible : les piles passent côte à côte, sur toute la hauteur. */
+@container (max-height: 300px) {
+  .side-zones {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .pile {
+    height: min(124px, 100cqh);
+  }
 }
 .pile img,
 .pile .pile-back,
@@ -1010,10 +1018,14 @@ textarea:focus {
   align-items: center;
   min-height: 20px;
 }
-.battlefield-row.others,
-.battlefield-row.lands {
+.battlefield-row + .battlefield-row {
   border-top: 1px dashed var(--border);
   padding-top: 6px;
+}
+/* Taille des cartes calculée selon le remplissage (battlefieldCardWidth), au format 63 × 88. */
+.battlefield .card {
+  --card-w: var(--bf-card-w, 74px);
+  --card-h: calc(var(--card-w) * 88 / 63);
 }
 .drop-over {
   outline: 2px dashed var(--accent);
@@ -2288,26 +2300,26 @@ textarea:focus {
   gap: 12px;
   margin: 8px 0;
 }
-.pile {
+.choice-pile {
   border: 2px solid var(--border);
   border-radius: 10px;
   padding: 8px;
   min-height: 120px;
 }
-.pile h4 {
+.choice-pile h4 {
   margin: 0 0 6px;
 }
-.pile .zone-grid {
+.choice-pile .zone-grid {
   min-height: 90px;
 }
-.pile.pick {
+.choice-pile.pick {
   cursor: pointer;
   background: transparent;
   color: inherit;
   text-align: left;
 }
-.pile.pick:hover,
-.pile.pick.on {
+.choice-pile.pick:hover,
+.choice-pile.pick.on {
   border-color: var(--accent-strong);
   box-shadow: 0 0 10px var(--accent-strong);
 }

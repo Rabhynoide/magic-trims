@@ -245,3 +245,11 @@ export function snapshotOf(s: Scenario): HostSnapshot {
   }));
   return { format: 1, gameId: "scenario", hostKey: "cle-scenario", players: joueurs, config: { mode: "freeForAll" }, planarDeck: [], game: s.game, savedAt: Date.now() };
 }
+
+/** Champ de bataille d'Alice avec `n` ours : la taille des cartes suit le remplissage. */
+export function boardRempli(n: number): Scenario {
+  let g = base(2);
+  g = act(g, "p1", { type: "draw", count: n });
+  for (let i = 0; i < n; i++) ({ g } = enJeu(g, "p1", CARTES.ours));
+  return { game: g, ids: {} };
+}

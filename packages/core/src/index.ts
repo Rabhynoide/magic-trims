@@ -62,3 +62,4 @@ export * from "./ia/recherche.js";
 export * from "./ia/niveaux.js";
 export * from "./ia/bot-test.js";
 export * from "./ia/etat-du-bot.js";
+export * from "./battlefield-layout.js";
