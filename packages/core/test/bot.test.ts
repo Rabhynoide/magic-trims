@@ -299,4 +299,38 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(!r.ok && r.error).toContain(`${g.players.p2!.name} doit d'abord choisir une carte`);
     expect(chooseBotAction(g, "p2")).toMatchObject({ type: "chooseCards" });
   });
+
+  function tezzeretChoice(withArtifact: boolean) {
+    let g = keepAllHands(newTestGame(2));
+    const [spell, a, b, c] = g.players.p1!.zones.hand;
+    const set = (id: string, typeLine: string, manaCost: string) => { const cid = "T" + id; g.cards[id]!.cardId = cid; g.cardData[cid] = { ...fakeCard("X" + id, { typeLine, manaCost, manaValue: Number(/\d+/.exec(manaCost)![0]) }), id: cid }; };
+    set(spell!, "Sorcery", "{1}"); set(a!, "Creature", "{1}"); set(b!, "Creature", "{5}"); set(c!, withArtifact ? "Artifact" : "Creature", "{2}");
+    g = structuredClone(g);
+    g.cards[spell!]!.zone = "stack";
+    g.players.p1!.zones.hand = g.players.p1!.zones.hand.filter((id) => id !== spell);
+    g.stack.push(spell!);
+    g.cards[spell!]!.cardChoice = { index: 0, options: [a!, b!, c!], min: 1, max: 2, label: "défausse", lessIfType: "artifact" } as never;
+    g.priority = { playerId: "p1", passed: [] };
+    return { g, a: a!, b: b!, c: c! };
+  }
+
+  it("Tezzeret : le bot défausse un seul artefact s'il en a un, sinon les deux cartes les plus chères", () => {
+    const withArt = tezzeretChoice(true);
+    expect(chooseBotAction(withArt.g, "p1")).toMatchObject({ type: "chooseCards", cardIds: [withArt.c] });
+    const without = tezzeretChoice(false);
+    const act = chooseBotAction(without.g, "p1");
+    expect(act).toMatchObject({ type: "chooseCards" });
+    expect(act && "cardIds" in act && [...act.cardIds].sort()).toEqual([without.b, without.c].sort());
+    const r = applyAction(without.g, { actorId: "p1", action: act! });
+    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+  });
+
+  it("lancer proposé au bot pendant que l'ordre des déclencheurs d'un autre attend : personne ne reste bloqué", () => {
+    const g = structuredClone(keepAllHands(newTestGame(2)));
+    const spell = g.players.p1!.zones.hand[0]!;
+    g.pendingCast = { cardId: spell, playerId: "p1", declined: "bottom" } as never;
+    g.triggerOrder = [{ playerId: "p2", ids: [] }];
+    expect(chooseBotAction(g, "p1")).toBeNull();
+    expect(chooseBotAction(g, "p2")).toMatchObject({ type: "orderTriggers" });
+  });
 });
