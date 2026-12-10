@@ -14,6 +14,7 @@ import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
 import { abilityEffects, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
+import { exchangePairLegal } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
@@ -202,6 +203,25 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const t = candidates.find((c) => isLegalTarget(g, spec, c, botId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
       if (t && !spec.anyNumber) picked.push(t);
       else if (!spec.upTo && !spec.anyNumber) ok = false;
+    }
+    // Échange de contrôle avec relation (Puca's Mischief : « valeur de mana égale ou inférieure ») : le premier candidat de chaque cible
+    // ne forme pas toujours une paire légale ; on cherche une paire acceptée par le moteur (sinon le bot recommençait le même choix).
+    const eff = waiting.ability ? abilityEffects(g, waiting) : spellEffectsOf(g, waiting);
+    if (ok && eff?.effects.some((e) => e.type === "exchangeControl" && e.relation) && !specs.some((s) => s.perPlayer) && !exchangePairLegal(g, eff, (i) => (picked[i] ? [picked[i]!] : []))) {
+      const lists = specs.map((spec) => candidates.filter((c) => isLegalTarget(g, spec, c, botId, waiting.instanceId)));
+      const found: Target[] = [];
+      const search = (i: number): boolean => {
+        if (i === specs.length) return exchangePairLegal(g, eff, (k) => (found[k] ? [found[k]!] : []));
+        for (const c of lists[i]!) {
+          if (specs[i]!.distinct && found.some((p) => p.kind === c.kind && p.id === c.id)) continue;
+          found[i] = c;
+          if (search(i + 1)) return true;
+        }
+        found.length = i;
+        return false;
+      };
+      // Aucune paire légale : le bot ne propose rien (la capacité n'aurait pas dû rester en attente, 603.3d).
+      if (specs.length > 0 && search(0)) return { type: "chooseTargets", cardId: waiting.instanceId, targets: [...found] };
     }
     if (ok) return { type: "chooseTargets", cardId: waiting.instanceId, targets: picked };
   }

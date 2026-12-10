@@ -3,6 +3,7 @@ import type { GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
+import { stackDecision } from "../src/bot.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
@@ -102,5 +103,21 @@ describe("Puca's Mischief : « you may » d'un déclencheur à cibles", () => {
     expect(refuse(g, "p1", { type: "chooseTargets", cardId: ab, targets: [{ kind: "card", id: mineId }, { kind: "card", id: bigId }] })).toMatch(/échange/);
     g = act(g, "p1", { type: "chooseTargets", cardId: ab, targets: [{ kind: "card", id: mineId }, { kind: "card", id: theirId }] });
     expect(g.cards[ab]!.targets).toHaveLength(2);
+  });
+
+  it("le bot choisit une paire légale même si le premier permanent adverse est trop cher", () => {
+    let g = newTestGame(2, 1);
+    let pucaId: string, mineId: string, bigId: string, theirId: string;
+    [g, pucaId] = put(g, "p1", puca, 0);
+    [g, mineId] = put(g, "p1", mine, 0);
+    [g, bigId] = put(g, "p2", theirsBig, 0);
+    [g, theirId] = put(g, "p2", theirs, 0);
+    g = toUpkeep(g);
+    const ab = g.stack.find((id) => g.cards[id]!.ability?.sourceId === pucaId)!;
+    const d = stackDecision(g, "p1");
+    expect(d).toMatchObject({ type: "chooseTargets", cardId: ab });
+    expect(mineId).toBeDefined();
+    expect(bigId).not.toBe(theirId);
+    act(g, "p1", d!);
   });
 });
