@@ -35,8 +35,8 @@ async function call<T>(f: typeof fetch, side: { url: string; key: string }, meth
     throw new Error(`Serveur injoignable : ${url} (${err instanceof Error ? err.message : String(err)})`);
   });
   const data = (await res.json().catch(() => null)) as { error?: string } | null;
-  if (res.status === 404 && path.startsWith("/api/admin/export")) {
-    throw new Error(`${url} ne connaît pas /api/admin/export : redéploie d'abord le serveur avec cette version (npm run central:deploy).`);
+  if ((res.status === 404 || res.status === 401) && path.startsWith("/api/admin/")) {
+    throw new Error(`${url} ne connaît pas encore les routes /api/admin/export et /api/admin/import (il les prend pour une route de joueur) : il tourne avec une ancienne version. Mets le dépôt à jour (git pull, npm install) et redéploie avec npm run central:deploy, puis relance.`);
   }
   if (!res.ok) throw new Error(`${method} ${path} sur ${url} : ${data?.error ?? res.status}`);
   return data as T;
