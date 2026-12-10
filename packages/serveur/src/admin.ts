@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constantTimeEqual } from "@magic-trims/central";
 import type { MiseAJour } from "./mise-a-jour.js";
@@ -13,27 +14,108 @@ import type { TableInfo } from "./tables.js";
  *   POST /admin/api/maintenant mise à jour tout de suite, même avec des parties en cours
  *   POST /admin/api/annuler   lève l'attente
  *
- * La clé est envoyée dans l'en-tête `Authorization` (jamais dans l'adresse, lue par les journaux de BunkerWeb) ;
- * la page la garde dans `sessionStorage`. Trop d'essais faux depuis une adresse : 429 pendant 15 minutes.
+ * Deux façons d'entrer :
+ * - **Discord** (si `discord` est réglé) : `GET /admin/connexion` envoie chez Discord, `GET /admin/retour` vérifie que
+ *   le compte a l'un des rôles autorisés sur le serveur Discord choisi, puis pose un cookie de session (12 h, en
+ *   mémoire : un redémarrage demande de se reconnecter). Les actions par cookie exigent l'en-tête
+ *   `X-Magic-Trims-Admin` (une autre page ne peut pas l'envoyer sans autorisation CORS, jamais donnée).
+ * - **Clé `ADMIN_KEY`** dans l'en-tête `Authorization` (scripts, secours). Jamais dans l'adresse (journaux de
+ *   BunkerWeb). Trop d'essais faux depuis une adresse : 429 pendant 15 minutes.
  */
+
+/** Connexion à la page par Discord : un des `roles` sur le serveur Discord `serveur` (identifiants). */
+export interface AdminDiscord {
+  clientId: string;
+  clientSecret: string;
+  serveur: string;
+  roles: string[];
+  fetch?: typeof fetch;
+}
 
 export interface AdminContexte {
   adminKey?: string | undefined;
+  discord?: AdminDiscord | undefined;
+  /** Derrière BunkerWeb : `X-Forwarded-Proto` donne le `https` de l'adresse de retour Discord et du cookie. */
+  trustProxy?: boolean;
   miseAJour: MiseAJour;
   tables: () => TableInfo[];
   groupName: (id: string) => string;
   sante: () => Record<string, unknown>;
   clientIp: (req: IncomingMessage) => string;
+  log?: (niveau: "info" | "attention" | "erreur", message: string, details?: Record<string, string>) => void;
   now?: () => number;
 }
 
 const ESSAIS_MAX = 10;
 const FENETRE_MS = 15 * 60_000;
+const SESSION_MS = 12 * 3_600_000;
+const CONNEXION_MS = 10 * 60_000;
+const COOKIE_SESSION = "mt_admin";
+const COOKIE_ETAT = "mt_admin_etat";
+
+const cookies = (req: IncomingMessage): Record<string, string> =>
+  Object.fromEntries(
+    (req.headers.cookie ?? "")
+      .split(";")
+      .map((c) => c.trim().split("="))
+      .filter((kv) => kv.length === 2)
+      .map(([k, v]) => [k!, v!]),
+  );
 
 export function createAdmin(ctx: AdminContexte) {
   const now = ctx.now ?? Date.now;
   const echecs = new Map<string, { n: number; depuis: number }>();
+  /** Sessions ouvertes par Discord : jeton du cookie → nom Discord et fin. */
+  const sessions = new Map<string, { nom: string; fin: number }>();
+  /** Connexions Discord en cours : `state` → fin. */
+  const connexions = new Map<string, number>();
+  const menage = () => {
+    const t = now();
+    for (const [k, v] of sessions) if (v.fin < t) sessions.delete(k);
+    for (const [k, fin] of connexions) if (fin < t) connexions.delete(k);
+  };
+  const origine = (req: IncomingMessage) => {
+    const proto = ctx.trustProxy ? String(req.headers["x-forwarded-proto"] ?? "").split(",")[0]!.trim() : "";
+    return `${proto === "https" ? "https" : "http"}://${req.headers.host ?? "localhost"}`;
+  };
+  const securise = (req: IncomingMessage) => origine(req).startsWith("https:");
+  const cookie = (req: IncomingMessage, nom: string, valeur: string, maxAgeS: number, sameSite: "Strict" | "Lax") =>
+    `${nom}=${valeur}; Path=/admin; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAgeS}${securise(req) ? "; Secure" : ""}`;
+  const page = (res: ServerResponse, status: number, titre: string, message: string, extra: Record<string, string | string[]> = {}) => {
+    res.writeHead(status, { ...securite, "Content-Type": "text/html; charset=utf-8", ...extra });
+    const echap = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    res.end(`<!DOCTYPE html><html lang="fr"><meta charset="utf-8"><title>${echap(titre)}</title><body style="font-family:system-ui,sans-serif;background:#16151a;color:#e8e6ef;max-width:36rem;margin:3rem auto;padding:0 1rem"><h1 style="font-size:1.3rem">${echap(titre)}</h1><p>${echap(message)}</p><p><a style="color:#a99bff" href="/admin">Retour à l'administration</a></p></body></html>`);
+  };
 
+  /** Session Discord du cookie, ou `null`. */
+  const sessionDe = (req: IncomingMessage) => {
+    const jeton = cookies(req)[COOKIE_SESSION];
+    const s = jeton ? sessions.get(jeton) : undefined;
+    return s && s.fin > now() ? s : null;
+  };
+
+  /** Connexion Discord, retour : compte, appartenance au serveur Discord, rôle autorisé. Rend le nom ou un refus. */
+  async function verifierDiscord(d: AdminDiscord, code: string, redirectUri: string): Promise<{ nom: string } | { refus: string }> {
+    const f = d.fetch ?? fetch;
+    const jeton = await f("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: d.clientId, client_secret: d.clientSecret, grant_type: "authorization_code", code, redirect_uri: redirectUri }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!jeton.ok) return { refus: `Discord a refusé le code (${jeton.status}). L'adresse de retour ${redirectUri} est-elle ajoutée dans l'application Discord ?` };
+    const accessToken = ((await jeton.json()) as { access_token?: unknown }).access_token;
+    if (typeof accessToken !== "string") return { refus: "Réponse Discord sans jeton." };
+    const auth = { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(15_000) };
+    const user = (await (await f("https://discord.com/api/users/@me", auth)).json()) as { id?: unknown; username?: unknown; global_name?: unknown };
+    const nom = [user.global_name, user.username].find((n): n is string => typeof n === "string" && n.trim() !== "") ?? "?";
+    const membre = await f(`https://discord.com/api/users/@me/guilds/${encodeURIComponent(d.serveur)}/member`, auth);
+    if (membre.status === 404 || membre.status === 403) return { refus: `${nom} n'est pas membre du serveur Discord d'administration.` };
+    if (!membre.ok) return { refus: `Discord a refusé la lecture des rôles (${membre.status}).` };
+    const { roles } = (await membre.json()) as { roles?: unknown };
+    if (!Array.isArray(roles) || !d.roles.some((r) => roles.includes(r))) return { refus: `${nom} n'a pas le rôle d'administration sur le serveur Discord.` };
+    return { nom: nom.slice(0, 40) };
+  }
   const securite = {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
@@ -75,41 +157,113 @@ export function createAdmin(ctx: AdminContexte) {
       res.end(SCRIPT);
       return true;
     }
+    const d = ctx.discord;
+    if (path === "/admin/connexion" && req.method === "GET") {
+      if (!d) return page(res, 404, "Connexion Discord non configurée", "Règle MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR et MAGIC_TRIMS_ADMIN_DISCORD_ROLES sur le serveur."), true;
+      menage();
+      if (connexions.size > 50) return page(res, 429, "Trop de connexions en cours", "Réessaie dans quelques minutes."), true;
+      const state = randomBytes(16).toString("hex");
+      connexions.set(state, now() + CONNEXION_MS);
+      const url = new URL("https://discord.com/oauth2/authorize");
+      url.searchParams.set("client_id", d.clientId);
+      url.searchParams.set("response_type", "code");
+      url.searchParams.set("scope", "identify guilds.members.read");
+      url.searchParams.set("prompt", "none");
+      url.searchParams.set("redirect_uri", `${origine(req)}/admin/retour`);
+      url.searchParams.set("state", state);
+      // Le `state` est aussi dans un cookie (Lax : renvoyé au retour de Discord) : un lien de retour forgé ailleurs ne passe pas.
+      res.writeHead(302, { ...securite, Location: url.toString(), "Set-Cookie": cookie(req, COOKIE_ETAT, state, CONNEXION_MS / 1000, "Lax") });
+      res.end();
+      return true;
+    }
+    if (path === "/admin/retour" && req.method === "GET") {
+      if (!d) return page(res, 404, "Connexion Discord non configurée", "Règle MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR et MAGIC_TRIMS_ADMIN_DISCORD_ROLES sur le serveur."), true;
+      const params = new URL(req.url ?? "/", "http://x").searchParams;
+      const state = params.get("state") ?? "";
+      const code = params.get("code");
+      const attendu = cookies(req)[COOKIE_ETAT];
+      const fin = connexions.get(state);
+      connexions.delete(state);
+      const effacer = cookie(req, COOKIE_ETAT, "", 0, "Lax");
+      if (!code) return page(res, 400, "Connexion annulée", "Discord n'a pas autorisé la connexion.", { "Set-Cookie": effacer }), true;
+      if (!fin || fin < now() || !attendu || !constantTimeEqual(attendu, state)) {
+        return page(res, 400, "Connexion expirée", "Relance la connexion depuis la page d'administration.", { "Set-Cookie": effacer }), true;
+      }
+      let verdict: { nom: string } | { refus: string };
+      try {
+        verdict = await verifierDiscord(d, code, `${origine(req)}/admin/retour`);
+      } catch {
+        verdict = { refus: "Discord n'a pas répondu comme prévu. Réessaie." };
+      }
+      if ("refus" in verdict) {
+        ctx.log?.("attention", "Connexion à l'administration refusée", { raison: verdict.refus });
+        return page(res, 403, "Accès refusé", verdict.refus, { "Set-Cookie": effacer }), true;
+      }
+      menage();
+      const jeton = randomBytes(32).toString("hex");
+      sessions.set(jeton, { nom: verdict.nom, fin: now() + SESSION_MS });
+      ctx.log?.("info", "Connexion à l'administration", { compte: verdict.nom });
+      res.writeHead(302, { ...securite, Location: "/admin", "Set-Cookie": [effacer, cookie(req, COOKIE_SESSION, jeton, SESSION_MS / 1000, "Strict")] });
+      res.end();
+      return true;
+    }
+
     const action = /^\/admin\/api\/([a-z]+)$/.exec(path)?.[1];
     if (!action) return json(res, 404, { error: "Introuvable." }), true;
-
-    if (!ctx.adminKey) return json(res, 403, { error: "Administration fermée : ADMIN_KEY n'est pas réglée sur le serveur." }), true;
-    const ip = ctx.clientIp(req);
-    const e = echecs.get(ip);
-    if (e && now() - e.depuis > FENETRE_MS) echecs.delete(ip);
-    if ((echecs.get(ip)?.n ?? 0) >= ESSAIS_MAX) return json(res, 429, { error: "Trop d'essais avec une clé fausse : réessaie dans 15 minutes." }), true;
-    if (!constantTimeEqual(req.headers.authorization ?? "", `Bearer ${ctx.adminKey}`)) {
-      const cur = echecs.get(ip) ?? { n: 0, depuis: now() };
-      cur.n++;
-      echecs.set(ip, cur);
-      return json(res, 403, { error: "Clé d'administration absente ou fausse." }), true;
+    if (action === "acces" && req.method === "GET") {
+      // Public : ce que la page doit proposer (bouton Discord, champ de clé) et la session en cours.
+      return json(res, 200, { discord: !!d, cle: !!ctx.adminKey, session: sessionDe(req)?.nom ?? null }), true;
     }
-    echecs.delete(ip);
 
     const get = req.method === "GET";
     const post = req.method === "POST";
+    const session = sessionDe(req);
+    let qui: string;
+    if (session && !req.headers.authorization) {
+      if (post && req.headers["x-magic-trims-admin"] !== "1") return json(res, 403, { error: "En-tête X-Magic-Trims-Admin manquant." }), true;
+      if (action === "deconnexion" && post) {
+        sessions.delete(cookies(req)[COOKIE_SESSION]!);
+        res.writeHead(200, { ...securite, "Content-Type": "application/json; charset=utf-8", "Set-Cookie": cookie(req, COOKIE_SESSION, "", 0, "Strict") });
+        res.end("{}");
+        return true;
+      }
+      qui = session.nom;
+    } else {
+      if (!ctx.adminKey) {
+        return json(res, d ? 401 : 403, { error: d ? "Connecte-toi avec Discord." : "Administration fermée : ni ADMIN_KEY ni connexion Discord ne sont réglées sur le serveur." }), true;
+      }
+      if (!req.headers.authorization && d) return json(res, 401, { error: "Connecte-toi avec Discord ou avec la clé." }), true;
+      const ip = ctx.clientIp(req);
+      const e = echecs.get(ip);
+      if (e && now() - e.depuis > FENETRE_MS) echecs.delete(ip);
+      if ((echecs.get(ip)?.n ?? 0) >= ESSAIS_MAX) return json(res, 429, { error: "Trop d'essais avec une clé fausse : réessaie dans 15 minutes." }), true;
+      if (!constantTimeEqual(req.headers.authorization ?? "", `Bearer ${ctx.adminKey}`)) {
+        const cur = echecs.get(ip) ?? { n: 0, depuis: now() };
+        cur.n++;
+        echecs.set(ip, cur);
+        return json(res, 403, { error: "Clé d'administration absente ou fausse." }), true;
+      }
+      echecs.delete(ip);
+      qui = "clé d'administration";
+    }
+
     try {
-      if (action === "etat" && get) return json(res, 200, etat()), true;
+      if (action === "etat" && get) return json(res, 200, { ...etat(), qui }), true;
       if (action === "verifier" && post) {
         await ctx.miseAJour.verifier();
-        return json(res, 200, etat()), true;
+        return json(res, 200, { ...etat(), qui }), true;
       }
       if (action === "attendre" && post) {
         ctx.miseAJour.attendreFinParties("admin");
-        return json(res, 200, etat()), true;
+        return json(res, 200, { ...etat(), qui }), true;
       }
       if (action === "maintenant" && post) {
         ctx.miseAJour.maintenant();
-        return json(res, 200, etat()), true;
+        return json(res, 200, { ...etat(), qui }), true;
       }
       if (action === "annuler" && post) {
         ctx.miseAJour.annuler();
-        return json(res, 200, etat()), true;
+        return json(res, 200, { ...etat(), qui }), true;
       }
     } catch (err) {
       return json(res, 409, { error: (err as Error).message }), true;
@@ -129,6 +283,7 @@ const PAGE = `<!DOCTYPE html>
   body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; background: #16151a; color: #e8e6ef; }
   h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 0; }
   section { background: #221f29; border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; }
+  a.bouton { display: inline-block; background: #5865f2; color: #fff; text-decoration: none; border-radius: 6px; padding: .55rem 1rem; }
   button { background: #6b4bd8; color: #fff; border: 0; border-radius: 6px; padding: .5rem .9rem; margin: .2rem .4rem .2rem 0; cursor: pointer; font-size: .95rem; }
   button.secondaire { background: #3a3545; } button.danger { background: #b03a3a; }
   button:disabled { opacity: .5; cursor: default; }
@@ -141,9 +296,13 @@ const PAGE = `<!DOCTYPE html>
 <body>
 <h1>Magic Trims : administration du serveur</h1>
 <section id="connexion">
-  <p>Clé d'administration (<code>ADMIN_KEY</code> du conteneur) :</p>
-  <input id="cle" type="password" autocomplete="current-password">
-  <button id="entrer">Entrer</button>
+  <p id="avec-discord" hidden><a class="bouton" href="/admin/connexion">Se connecter avec Discord</a></p>
+  <div id="avec-cle" hidden>
+    <p>Clé d'administration (<code>ADMIN_KEY</code> du conteneur) :</p>
+    <input id="cle" type="password" autocomplete="current-password">
+    <button id="entrer">Entrer</button>
+  </div>
+  <p id="aucun-acces" class="erreur" hidden>Administration fermée : règle ADMIN_KEY ou la connexion Discord sur le serveur (docs/serveur-maison.md).</p>
   <p id="erreur-connexion" class="erreur"></p>
 </section>
 <div id="tableau" hidden>
@@ -163,7 +322,7 @@ const PAGE = `<!DOCTYPE html>
     <p id="aucune-table" class="discret">Aucune table ouverte.</p>
     <table id="tables" hidden><thead><tr><th>Groupe</th><th>Créateur</th><th>Joueurs</th><th>État</th><th>Ouverte</th></tr></thead><tbody></tbody></table>
   </section>
-  <p class="discret"><button id="sortir" class="secondaire">Oublier la clé</button></p>
+  <p class="discret"><span id="qui"></span> <button id="sortir" class="secondaire">Se déconnecter</button></p>
 </div>
 <script src="/admin/admin.js"></script>
 </body>
@@ -173,13 +332,14 @@ const PAGE = `<!DOCTYPE html>
 const SCRIPT = `"use strict";
 const $ = (id) => document.getElementById(id);
 let cle = sessionStorage.getItem("magic-trims-admin") || "";
-let minuterie = null;
+let session = false;
 
 const heure = (ms) => ms ? new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "jamais";
 function texte(el, t, classe) { el.textContent = t; el.className = classe || ""; }
 
 async function appel(methode, action) {
-  const r = await fetch("/admin/api/" + action, { method: methode, headers: { Authorization: "Bearer " + cle } });
+  // Par la clé (en-tête) ou par la session Discord (cookie + en-tête exigé pour les actions).
+  const r = await fetch("/admin/api/" + action, { method: methode, headers: cle ? { Authorization: "Bearer " + cle } : { "X-Magic-Trims-Admin": "1" } });
   let corps = null;
   try { corps = await r.json(); } catch {}
   if (!r.ok) throw Object.assign(new Error((corps && corps.error) || ("Réponse " + r.status)), { status: r.status });
@@ -188,6 +348,7 @@ async function appel(methode, action) {
 
 function afficher(e) {
   const m = e.miseAJour;
+  texte($("qui"), "Connecté : " + e.qui + ".", "discret");
   texte($("versions"), "En ligne : " + m.versionActuelle + " (moteur " + e.engine + ", protocole " + e.protocol + ", démarré il y a " + Math.round(e.uptimeS / 60) + " min). Dernière version publiée : " + (m.versionDisponible || "inconnue") + ".");
   let t, c = "ok";
   if (m.lancee) { t = "Mise à jour lancée " + heure(m.lancee.le) + " : Watchtower tire l'image puis redémarre le serveur. La page se reconnectera seule."; c = "attention"; }
@@ -223,7 +384,7 @@ async function rafraichir() {
     $("connexion").hidden = true; $("tableau").hidden = false;
     texte($("message"), "", "discret");
   } catch (err) {
-    if (err.status === 403 || err.status === 429) { sortir(err.message); return; }
+    if (err.status === 401 || err.status === 403 || err.status === 429) { montrerConnexion(err.status === 401 ? "" : err.message); return; }
     texte($("message"), "Serveur injoignable (" + err.message + ") : redémarrage en cours ? Nouvel essai dans quelques secondes.", "attention");
   }
 }
@@ -234,10 +395,26 @@ async function agir(action, confirmation) {
   catch (err) { texte($("message"), err.message, "erreur"); }
 }
 
-function sortir(raison) {
-  cle = ""; sessionStorage.removeItem("magic-trims-admin");
+function montrerConnexion(raison) {
+  cle = ""; session = false; sessionStorage.removeItem("magic-trims-admin");
   $("connexion").hidden = false; $("tableau").hidden = true;
   texte($("erreur-connexion"), raison || "", "erreur");
+}
+
+async function sortir() {
+  if (session) await fetch("/admin/api/deconnexion", { method: "POST", headers: { "X-Magic-Trims-Admin": "1" } }).catch(() => {});
+  montrerConnexion("");
+}
+
+async function demarrer() {
+  try {
+    const acces = await (await fetch("/admin/api/acces")).json();
+    $("avec-discord").hidden = !acces.discord;
+    $("avec-cle").hidden = !acces.cle;
+    $("aucun-acces").hidden = acces.discord || acces.cle;
+    session = !!acces.session;
+  } catch {}
+  if (session || cle) await rafraichir();
 }
 
 $("entrer").addEventListener("click", () => { cle = $("cle").value.trim(); sessionStorage.setItem("magic-trims-admin", cle); void rafraichir(); });
@@ -246,7 +423,7 @@ $("verifier").addEventListener("click", () => void agir("verifier"));
 $("attendre").addEventListener("click", () => void agir("attendre"));
 $("annuler").addEventListener("click", () => void agir("annuler"));
 $("maintenant").addEventListener("click", () => void agir("maintenant", "Mettre à jour tout de suite ? Les parties en cours sont coupées. Elles sont sauvegardées et reprennent après le redémarrage, sauf si la nouvelle version change le moteur de règles : elles sont alors perdues."));
-$("sortir").addEventListener("click", () => sortir(""));
-if (cle) void rafraichir();
-minuterie = setInterval(() => { if (cle) void rafraichir(); }, 5000);
+$("sortir").addEventListener("click", () => void sortir());
+void demarrer();
+setInterval(() => { if (cle || session) void rafraichir(); }, 5000);
 `;
