@@ -9,7 +9,7 @@ import { CentralStore, type Sql } from "./store.js";
 /**
  * Serveur central en Node : essai local et tests, et serveur maison
  * (`packages/serveur`, qui le réunit aux tables de jeu dans une image Docker).
- * Le même code tourne aussi sur Cloudflare (voir worker.ts) jusqu'à la bascule.
+ * Utilisé par le serveur maison (`packages/serveur`) et par l'essai local.
  */
 
 export interface CentralServerOptions {

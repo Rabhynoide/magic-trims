@@ -1,6 +1,6 @@
 # Serveur central (facultatif)
 
-> **Bascule en cours (lot 7)** : ce serveur central quitte Cloudflare pour le serveur maison en Docker (`docs/serveur-maison.md`), qui héberge aussi les tables de jeu. L'appli propose par défaut `https://mtg.trimards-island.org` et invite les joueurs encore sur un `workers.dev` à passer au nouveau serveur. Les données se copient avec `npm run central -- migrer` (section « Migrer vers le serveur maison »). Les sections « Mise en ligne » ci-dessous décrivent l'ancien hébergement Cloudflare, gardé pour mémoire jusqu'à son arrêt.
+> **Hébergement** : depuis la bascule (lot 7, 2026-12-10), ce serveur central tourne dans le serveur maison en Docker (`docs/serveur-maison.md`), plus sur Cloudflare. Le texte ci-dessous garde certains choix de l'époque Cloudflare.
 
 Le serveur central sert à **partager des decks entre amis d'un même groupe** et à garder l'**historique des parties** du groupe. Il est entièrement facultatif : sans lui (ou s'il est injoignable), l'appli fonctionne exactement comme avant. Les parties, elles, restent hébergées par un joueur depuis l'appli.
 
@@ -8,10 +8,10 @@ Le serveur central sert à **partager des decks entre amis d'un même groupe** e
 
 | Sujet | Choix | Pourquoi |
 |---|---|---|
-| Hébergement | **Cloudflare Workers + Durable Objects**, offre gratuite | Gratuit, sans carte bancaire, toujours disponible, sans machine à entretenir. |
-| Données | SQLite intégré au Durable Object | Pas de base à créer ni à payer ; les données restent chez Cloudflare. |
+| Hébergement | **Serveur maison en Docker** (avant le 2026-12-10 : Cloudflare Workers, abandonné) | Tables de jeu et centre dans un seul conteneur, sans limite de CPU ni de requêtes. |
+| Données | SQLite (`node:sqlite`, volume `/data`) | Pas de base à créer ni à payer ; les données restent chez toi. |
 | Comptes | **Connexion Discord seule** (OAuth2) ; le groupe est un **serveur Discord** (membre, ou rôle précis) ; une session par appareil | Rien à retenir, plusieurs PC, accès retiré en quittant le serveur Discord. Aucun code de groupe, aucun pseudo + mot de passe : le serveur refuse de fonctionner sans application Discord. |
-| Code | `packages/central` : la logique (`handler.ts`, `store.ts`) n'utilise que des API web standard | Le même code tourne sur Cloudflare et dans un petit serveur Node d'essai local (et les tests). |
+| Code | `packages/central` : la logique (`handler.ts`, `store.ts`) n'utilise que des API web standard | Le même code tourne dans le serveur maison, l'essai local et les tests (il tournait aussi sur Cloudflare). |
 
 **Limites de l'offre gratuite** : 100 000 requêtes par jour, très au-delà de l'usage d'un groupe d'amis (chaque ouverture de l'onglet Communauté ou partage = 1 requête). En cas de dépassement, les requêtes échouent jusqu'au lendemain ; rien n'est jamais facturé.
 
@@ -27,42 +27,12 @@ Le serveur central sert à **partager des decks entre amis d'un même groupe** e
 
 - Les jetons des appareils sont gardés par l'appli ; le serveur n'en stocke que l'empreinte (SHA-256).
 - Seul le joueur qui a partagé un deck peut le modifier ou le retirer. Les groupes ne voient pas les decks des autres groupes.
-- Les groupes se créent avec une **clé d'administration** que toi seul connais (secret Cloudflare `ADMIN_KEY`).
-- Cloudflare sert tout en HTTPS.
+- Les groupes se créent avec une **clé d'administration** que toi seul connais (variable `ADMIN_KEY` du conteneur).
+- BunkerWeb (frontal du serveur maison) sert tout en HTTPS.
 
-## Mise en ligne (une seule fois, environ 15 minutes)
+## Mise en ligne
 
-Il faut Node 22 et le dépôt à jour (`git pull`, `npm install`). Les commandes se tapent à la racine du dépôt, dans PowerShell.
-
-1. **Créer un compte Cloudflare** gratuit sur <https://dash.cloudflare.com/sign-up> (e-mail + mot de passe, pas de carte bancaire). Au premier passage dans **Workers & Pages**, Cloudflare demande de choisir un sous-domaine `xxx.workers.dev` : choisis-en un (par exemple ton pseudo).
-2. **Se connecter depuis le PC** : `npx wrangler@4 login` (le navigateur s'ouvre ; accepte l'autorisation).
-3. **Créer l'application Discord** sur <https://discord.com/developers/applications> → **New Application** (nom : Magic Trims). Dans **OAuth2**, note le **Client ID** et clique **Reset Secret** pour obtenir le **Client Secret** (visible une seule fois).
-4. **Déclarer l'adresse de retour** : dans **OAuth2 → Redirects**, ajoute `https://magic-trims-central.xxx.workers.dev/api/auth/callback` (ton sous-domaine de l'étape 1 ; l'adresse exacte est affichée par `wrangler` à l'étape 6, tu peux la corriger ensuite) puis **Save Changes**.
-5. **Configurer le serveur** :
-   - Dans `packages/central/wrangler.toml`, sous `compatibility_date`, ajoute `[vars]` puis `DISCORD_CLIENT_ID = "<Client ID>"`.
-   - Les deux secrets (wrangler demande la valeur) :
-     ```sh
-     cd packages/central
-     npx wrangler@4 secret put DISCORD_CLIENT_SECRET
-     npx wrangler@4 secret put ADMIN_KEY
-     cd ../..
-     ```
-     `ADMIN_KEY` : une longue phrase que tu gardes pour toi.
-6. **Déployer** : `npm run central:deploy`. À la fin, wrangler affiche l'adresse du serveur, du genre `https://magic-trims-central.xxx.workers.dev`.
-7. **Repartir à zéro** (obligatoire la première fois après l'abandon de l'ancien système code + pseudo ; inutile sur un serveur neuf). Tant que la base est de l'ancien système, le serveur répond 503 « l'administrateur doit la réinitialiser » :
-   ```sh
-   npm run central -- reinitialiser --oui --distant https://magic-trims-central.xxx.workers.dev --cle TA_CLE
-   ```
-   **Attention : efface tout** (groupes, joueurs, appareils, decks partagés, historique des parties). Sans `--oui`, la commande refuse.
-8. **Récupérer l'identifiant du serveur Discord** : Discord → Paramètres → Avancés → active le **mode développeur**, puis clic droit sur l'icône du serveur → **Copier l'identifiant du serveur**. (Pour exiger un rôle : Paramètres du serveur → Rôles → clic droit sur le rôle → **Copier l'identifiant du rôle**.)
-9. **Créer le groupe, relié à ce serveur Discord** :
-   ```sh
-   npm run central -- nouveau-groupe "Magic at the beach" --serveur-discord <ID serveur> [--role-discord <ID rôle>] --distant https://magic-trims-central.xxx.workers.dev --cle TA_CLE
-   ```
-   `groupes` à la place de `nouveau-groupe "…"` liste les groupes ; `lier-discord "Nom" --serveur-discord … [--role-discord …]` change le serveur ou le rôle d'un groupe existant.
-10. **Donner aux amis** l'adresse (`magic-trims-central.xxx.workers.dev`). Il leur suffit d'être membres du serveur Discord : ils cliquent sur « Se connecter avec Discord ».
-
-Pour mettre à jour le serveur après une nouvelle version du jeu : `git pull` puis `npm run central:deploy`. Les données sont conservées (seule `reinitialiser` efface). La table `account_decks` (decks privés synchronisés) se crée toute seule au premier démarrage, sans réinitialiser.
+Le serveur central tourne dans le **serveur maison** (conteneur Docker, `docs/serveur-maison.md`), qui porte aussi les tables de jeu. Création de l'application Discord, variables, adresse de retour et premier groupe : voir ce document. Les commandes `npm run central -- groupes`, `nouveau-groupe` et `lier-discord` s'utilisent avec `--distant https://mtg.trimards-island.org --cle <ADMIN_KEY>`. L'ancien hébergement Cloudflare Workers a été arrêté le 2026-12-10 (lot 7) ; son code a été retiré du dépôt (voir l'historique git avant la PR de nettoyage pour le retrouver).
 
 ## Migrer vers le serveur maison
 
@@ -97,7 +67,7 @@ Onglet **Historique** de l'accueil : les parties terminées du groupe, avec date
 - **Durée** : temps pendant lequel l'appli de l'hôte a fait tourner la partie (le temps où l'appli était fermée, entre deux reprises, ne compte pas).
 - **Journal de partie** : chaque partie garde un fichier de journal (bouton **Journal**, enregistré en `.json`) pour analyser un bug : version de l'appli, decks (listes de cartes), réglages et graine des mélanges, **toutes les actions reçues dans l'ordre (y compris les refusées, avec la raison)**, journal de partie complet et état final. Il est compressé (gzip) ; au-delà de 4 Mo compressés, l'état final puis les plus anciennes actions sont retirés (le fichier le dit dans `truncated`).
 - **Parties contre des bots** : jamais envoyées au serveur central ni comptées dans l'historique. L'hôte écrit quand même le même journal, en local, dans `logs-parties-bots/` du dossier de données de l'appli (lien « Ouvrir le dossier des journaux » dans l'onglet Jouer), à la fin de la partie ou à la fermeture de l'hôte (`finished: false`). En plus du journal ci-dessus : `vsBots`, `isBot` par joueur, `timeline` (vie, main, bibliothèque, cimetière, champ de bataille de chaque joueur à chaque tour) et `unsupportedCards` (cartes des decks dont des phrases Oracle ne sont pas reconnues).
-- **Stockage** : tables `games` et `game_logs` du SQLite du Durable Object, créées toutes seules au premier démarrage après la mise à jour (aucun binding à ajouter). Le journal est découpé en morceaux de 1 Mo (une ligne SQLite de Cloudflare est limitée à 2 Mo). Une partie pèse en général quelques centaines de Ko.
+- **Stockage** : tables `games` et `game_logs` du SQLite du serveur, créées toutes seules au premier démarrage. Le journal est découpé en morceaux de 1 Mo (une ligne SQLite de Cloudflare est limitée à 2 Mo). Une partie pèse en général quelques centaines de Ko.
 
 ## Parties ouvertes et notification Discord
 
@@ -106,21 +76,21 @@ Dans le salon d'attente, l'hôte connecté au groupe peut cocher **« Ouvrir cet
 **Notification Discord (facultative)** : à l'ouverture d'une salle, le serveur central poste un message dans un salon via un *webhook* (« Rémi ouvre une partie (Mêlée générale, 1/4 joueurs)… »), une seule fois par ouverture, sans pouvoir mentionner personne. Pour l'activer, une seule fois :
 
 1. Dans Discord : **Paramètres du salon → Intégrations → Webhooks → Nouveau webhook**, choisis le salon, puis **Copier l'URL du webhook**.
-2. `cd packages/central` puis `npx wrangler@4 secret put DISCORD_WEBHOOK_URL` (colle l'URL ; elle est secrète : quiconque la connaît peut écrire dans le salon).
+2. Mets l'URL dans la variable `DISCORD_WEBHOOK_URL` de la pile du conteneur (elle est secrète : quiconque la connaît peut écrire dans le salon).
 3. `npm run central:deploy`. Sans ce secret, la liste des parties marche quand même et aucun message n'est envoyé (en essai local : variable d'environnement `DISCORD_WEBHOOK_URL`).
 
 **Autres annonces Discord (facultatives, un salon par type)** : chacune a son propre webhook ; sans lui, rien n'est envoyé et rien ne casse (un webhook refusé ou injoignable est seulement journalisé). Aucun message ne peut mentionner quelqu'un.
 
 | Salon conseillé | Contenu | Où mettre l'URL du webhook |
 |---|---|---|
-| `#parties-ouvertes` | « Rémi ouvre une partie… » | secret Cloudflare `DISCORD_WEBHOOK_URL` |
-| `#résultats` | vainqueur, joueurs et commandants, tours, durée, à chaque partie enregistrée dans l'historique (une seule fois par partie) | secret Cloudflare `DISCORD_RESULTS_WEBHOOK_URL` |
-| `#decks-partagés` | chaque nouveau deck partagé dans l'onglet Communauté (pas les mises à jour), avec l'image du commandant (Scryfall) | secret Cloudflare `DISCORD_DECKS_WEBHOOK_URL` |
+| `#parties-ouvertes` | « Rémi ouvre une partie… » | variable du conteneur `DISCORD_WEBHOOK_URL` |
+| `#résultats` | vainqueur, joueurs et commandants, tours, durée, à chaque partie enregistrée dans l'historique (une seule fois par partie) | variable du conteneur `DISCORD_RESULTS_WEBHOOK_URL` |
+| `#decks-partagés` | chaque nouveau deck partagé dans l'onglet Communauté (pas les mises à jour), avec l'image du commandant (Scryfall) | variable du conteneur `DISCORD_DECKS_WEBHOOK_URL` |
 | `#annonces-mises-à-jour` | chaque nouvelle version (`0.1.<n>`) avec ses notes de release, envoyée par la CI | secret **GitHub** `DISCORD_RELEASES_WEBHOOK_URL` |
 
-Pas-à-pas pour chacun : (1) créer le webhook dans le salon (**Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL**) ; (2) pour les trois premiers : `cd packages/central`, `npx wrangler@4 secret put DISCORD_RESULTS_WEBHOOK_URL` (ou `DISCORD_DECKS_WEBHOOK_URL`), coller l'URL, puis `npm run central:deploy` ; pour les mises à jour : sur GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `DISCORD_RELEASES_WEBHOOK_URL`, valeur = l'URL (pas de redéploiement : la prochaine fusion sur `main` annonce la version). En essai local, les mêmes noms en variables d'environnement.
+Pas-à-pas pour chacun : (1) créer le webhook dans le salon (**Paramètres du salon → Intégrations → Webhooks → Nouveau webhook → Copier l'URL**) ; (2) pour les trois premiers : mettre l'URL dans la variable du conteneur (`DISCORD_RESULTS_WEBHOOK_URL`, `DISCORD_DECKS_WEBHOOK_URL`) et redéployer la pile ; pour les mises à jour : sur GitHub, **Settings → Secrets and variables → Actions → New repository secret**, nom `DISCORD_RELEASES_WEBHOOK_URL`, valeur = l'URL (pas de redéploiement : la prochaine fusion sur `main` annonce la version). En essai local, les mêmes noms en variables d'environnement.
 
-## Essai local, sans Cloudflare
+## Essai local
 
 L'essai local exige aussi une application Discord (variables d'environnement, avec `http://localhost:47475/api/auth/callback` déclaré dans ses **Redirects**) :
 
