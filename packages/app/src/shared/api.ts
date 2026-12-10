@@ -104,10 +104,11 @@ export type UpdateStatus =
   | { state: "none" }
   /** Vérification demandée par le joueur qui a échoué (pas d'Internet, GitHub injoignable…). */
   | { state: "checkFailed"; message: string }
-  | { state: "available"; version: string }
-  | { state: "downloading"; version: string; percent: number }
+  /** `server` : version que fait tourner le serveur du groupe (l'appli s'y aligne, même plus ancienne). */
+  | { state: "available"; version: string; server?: boolean }
+  | { state: "downloading"; version: string; percent: number; server?: boolean }
   /** Téléchargée : s'installe au clic (ou tout de suite si le joueur l'a demandé). */
-  | { state: "ready"; version: string }
+  | { state: "ready"; version: string; server?: boolean }
   | { state: "error"; message: string; version?: string }
   /** Appli lancée depuis le code : pas de mise à jour automatique. */
   | { state: "unsupported"; reason: string };
@@ -119,6 +120,11 @@ export interface UpdatesApi {
   check(): Promise<void>;
   /** Télécharge la nouvelle version, l'installe et relance l'appli. */
   install(): Promise<void>;
+  /**
+   * Version exacte du serveur du groupe (`0.1.<n>`), ou `null` sans serveur de tables : l'appli propose alors
+   * cette version-là (même plus ancienne) au lieu de la dernière publiée, pour jouer en ligne au même niveau.
+   */
+  follow(version: string | null): Promise<void>;
 }
 
 export interface AppInfo extends AppVersion {

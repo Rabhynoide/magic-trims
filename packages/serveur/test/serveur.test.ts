@@ -455,7 +455,7 @@ describe("mises à jour et administration (lot 6)", () => {
     expect(refus.status).toBe(503);
     expect(((await refus.json()) as { error: string }).error).toContain("se met à jour après les parties en cours");
     const liste = (await (await fetch(`${url}/api/tables`, { headers: { Authorization: `Bearer ${j3}` } })).json()) as { engine: number; maintenance: string };
-    expect(liste).toMatchObject({ engine: ENGINE_VERSION });
+    expect(liste).toMatchObject({ engine: ENGINE_VERSION, version: "0.1.10" });
     expect(liste.maintenance).toContain("après les parties");
     // Le créateur retrouve sa table (pas de nouvelle) ; la partie continue.
     expect((await ouvrir(url, j1)).status).toBe(200);

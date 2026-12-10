@@ -215,6 +215,8 @@ export interface OnlineTables {
   tables: OnlineTable[];
   /** Version du moteur du serveur (absente d'un serveur d'avant le lot 6) : une appli d'une autre version ne joue pas en ligne. */
   engine?: number;
+  /** Version exacte du serveur (`0.1.<n>`, même numéro que l'appli ; « dev » en essai) : l'appli propose de s'y aligner. */
+  version?: string;
   /** Mise à jour du serveur en attente de la fin des parties : message à afficher, plus de nouvelle table. */
   maintenance?: string | null;
 }
