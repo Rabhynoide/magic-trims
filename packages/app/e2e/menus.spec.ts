@@ -185,6 +185,10 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await expect(frise.getByRole("button")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
+  // Adversaires 2/5 au-dessus de la frise, soi 3/5 en dessous (board, main, boutons).
+  const haut = (await appli.page.locator(".opponents").boundingBox())!.height;
+  const bas = (await appli.page.locator(".board-mine").boundingBox())!.height;
+  expect(Math.abs(bas / haut - 1.5)).toBeLessThan(0.05);
   await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
   // Le joueur actif clique sur une étape plus loin pour y aller.
   await frise.getByRole("button", { name: /Principale 2/ }).click();
