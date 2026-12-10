@@ -122,6 +122,20 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
     expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && (a.extraCosts?.[0]?.cards ?? []).includes(mort))).toBe(true);
   });
 
+  it("propose Deadly Dispute avec un seul sacrifice (artefact ou créature, #569)", () => {
+    const sort = fakeCard("Dispute", { typeLine: "Instant", manaCost: "{G}", oracleText: "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token." });
+    let [g, id] = avecCarte(sort);
+    const ours = g.players.p1!.zones.hand.find((c) => c !== id)!;
+    g.cardData[g.cards[ours]!.cardId] = { ...fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }), id: g.cards[ours]!.cardId };
+    g = act(g, "p1", { type: "moveCard", cardId: ours, to: "battlefield", force: true });
+    const { spells } = testBotExtras(g, "p1");
+    const lancer = spells.find((a) => a.type === "castSpell" && a.cardId === id);
+    expect(lancer).toMatchObject({ sacrifice: ours });
+    expect(lancer && "extraCosts" in lancer ? lancer.extraCosts : undefined).toBeUndefined();
+    const r = applyAction(g, { actorId: "p1", action: lancer! });
+    expect(r.ok).toBe(true);
+  });
+
   it("propose pendant le combat un éphémère sur un attaquant (Condemn)", () => {
     const condemn = fakeCard("Condemn", { typeLine: "Instant", manaCost: "{G}", oracleText: "Put target attacking creature on the bottom of its owner's library. Its controller gains life equal to its toughness." });
     let [g, id] = avecCarte(condemn);

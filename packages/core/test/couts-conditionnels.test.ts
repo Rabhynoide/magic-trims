@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, printedAdditionalCost } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import { costReductions, parseStaticLine, selfCostReduction } from "../src/statics.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -128,5 +128,22 @@ describe("Coût supplémentaire imprimé d'un permanent", () => {
     expect(refuse(g, "p1", { type: "castSpell", cardId: creature })).toMatch(/sacrifier/);
     g = act(g, "p1", { type: "castSpell", cardId: creature, sacrifice: fodder });
     expect(g.cards[fodder]!.zone).toBe("graveyard");
+  });
+  it("Deadly Dispute : « sacrifice an artifact or creature » ne demande qu'un seul sacrifice (#569)", () => {
+    let g = newTestGame(2);
+    let spell: string, fodder: string, other: string;
+    g = act(g, "p1", { type: "nextStep", to: "main1" });
+    [g, fodder] = put(g, "p1", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" }), 0);
+    [g, other] = put(g, "p1", fakeCard("Sceptre", { typeLine: "Artifact" }), 0);
+    const oracle = "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw two cards and create a Treasure token.";
+    expect(printedAdditionalCost(oracle)?.additional).toBeUndefined();
+    // Merciless Resolve : même forme, « creature or land ».
+    expect(printedAdditionalCost("As an additional cost to cast this spell, sacrifice a creature or land.\nDraw two cards.")).toMatchObject({ sacrifice: { types: ["creature", "land"] } });
+    [g, spell] = inHand(g, "p1", fakeCard("Test Dispute", { typeLine: "Instant", manaCost: "", oracleText: oracle }));
+    expect(refuse(g, "p1", { type: "castSpell", cardId: spell })).toMatch(/permanent|sacrifier/);
+    g = act(g, "p1", { type: "castSpell", cardId: spell, sacrifice: fodder });
+    expect(g.cards[fodder]!.zone).toBe("graveyard");
+    expect(g.cards[other]!.zone).toBe("battlefield");
+    expect(g.stack).toContain(spell);
   });
 });
