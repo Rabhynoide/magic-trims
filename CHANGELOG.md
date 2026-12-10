@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : Deadly Dispute, Merciless Resolve et les autres sorts « sacrifie un artefact ou une créature » en coût supplémentaire ne demandent plus deux sacrifices ; un seul permanent est sacrifié (PR 585).
 - Correctif : avec « une seule créature peut attaquer », une créature obligée d'attaquer Gideon Jura et une créature provoquée ne bloquent plus la partie ; l'attaque qui respecte le plus d'obligations est exigée et le bot la déclare. Moteur 28 (PR 583).
 - Correctif : après l'échange de Perplexing Chimera, le nouveau contrôleur du sort peut garder ses cibles même si elles ne sont plus légales pour lui, et un sort d'Aura échangé peut changer ce qu'il enchantera ; les parties ne se bloquent plus (PR 583).
 - Correctif : Torment of Hailfire ne plante plus quand un adversaire perd la partie pendant sa résolution ; les adversaires restants choisissent bien chacun leur tour (PR 582).
