@@ -55,6 +55,27 @@ function fakeScryfall() {
 }
 
 describe("cartes traduites", () => {
+  it("n'envoie jamais de requête cassée pour un numéro de collection sans caractère simple (« ★ »)", async () => {
+    const { client, queries } = fakeScryfall();
+    const result = await client.localize(
+      [
+        { id: "etoile", oracleId: "o-sol", set: "c21", collectorNumber: "★" },
+        { id: "sans-oracle", oracleId: "", set: "c21", collectorNumber: "1" },
+        { id: "mixte", oracleId: "o-sol", set: "c21", collectorNumber: "12★" },
+      ],
+      "fr",
+    );
+    for (const q of queries) {
+      expect(q).not.toMatch(/cn:[\s)]/);
+      expect(q).not.toMatch(/oracleid:[\s)]/);
+      expect(q.split("(").length).toBe(q.split(")").length);
+    }
+    // Pas de recherche de la même impression : on prend la traduction d'une autre impression.
+    expect(result.get("etoile")).toMatchObject({ name: "Anneau solaire" });
+    expect(result.get("mixte")).toMatchObject({ name: "Anneau solaire" });
+    expect(result.get("sans-oracle")).toBeNull();
+  });
+
   it("prend la même impression dans la langue voulue, sinon une autre, sinon rien", async () => {
     const { client, queries } = fakeScryfall();
     const cards = [

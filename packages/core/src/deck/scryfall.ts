@@ -176,17 +176,28 @@ export class ScryfallClient {
     const result = new Map<string, LocalizedCard | null>();
     if (!/^[a-z]{2,3}$/.test(lang)) throw new Error(`Langue inconnue : ${lang}`);
     const quote = (value: string) => value.replace(/[^\w-]/g, "");
+    // Un identifiant sans caractère valide une fois nettoyé (numéro de collection « ★ », « † »…) donnerait une
+    // requête cassée (« cn: » vide : Scryfall répond 400 « unclosed parentheses » pour tout le lot).
+    const searchable = (c: (typeof cards)[number]) => [c.oracleId, c.set, c.collectorNumber].every((v) => quote(v ?? "") !== "" && quote(v ?? "") === v);
     const byOracle = (list: typeof cards) =>
       `lang:${lang} (${[...new Set(list.map((c) => `oracleid:${quote(c.oracleId)}`))].join(" or ")})`;
     for (let i = 0; i < cards.length; i += LOCALIZE_BATCH) {
-      const batch = cards.slice(i, i + LOCALIZE_BATCH);
+      const allBatch = cards.slice(i, i + LOCALIZE_BATCH);
+      // Sans identifiant d'Oracle : rien à chercher (on garde l'anglais).
+      const batch = allBatch.filter((c) => quote(c.oracleId ?? "") !== "");
+      for (const c of allBatch) if (!batch.includes(c)) result.set(c.id, null);
+      if (batch.length === 0) continue;
       // 1. Même impression, dans la langue voulue (si son texte est complet).
-      const exact = await this.searchAll(
-        `lang:${lang} (${batch
-          .map((c) => `(oracleid:${quote(c.oracleId)} set:${quote(c.set)} cn:${quote(c.collectorNumber)})`)
-          .join(" or ")})`,
-        "prints",
-      );
+      const exactable = batch.filter(searchable);
+      const exact =
+        exactable.length === 0
+          ? []
+          : await this.searchAll(
+              `lang:${lang} (${exactable
+                .map((c) => `(oracleid:${quote(c.oracleId)} set:${quote(c.set)} cn:${quote(c.collectorNumber)})`)
+                .join(" or ")})`,
+              "prints",
+            );
       let rest: typeof batch = [];
       for (const card of batch) {
         const raw = exact.find(
