@@ -179,6 +179,8 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
       return sendJson(res, 200, {
         max: tables.max,
         engine: ENGINE_VERSION,
+        // Version exacte de l'image (`0.1.<n>`, comme l'appli) : l'appli propose de s'y mettre.
+        version: options.version,
         maintenance: miseAJour.creationBloquee,
         tables: tables.list(auth.group.id).map((t) => ({
           id: t.id,

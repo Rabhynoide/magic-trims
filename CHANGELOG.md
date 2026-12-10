@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
 
 ## Non publié
+- **Nouveau : l'appli suit la version du serveur du groupe** : quand le serveur des parties en ligne répond, la mise à jour proposée est exactement la version qu'il fait tourner (même plus ancienne), et plus la dernière publiée ; tout le monde reste au même niveau que lui. Toujours au clic du joueur. Moteur inchangé (PR 542).
 - **Correctif : la recherche des traductions ne plante plus sur les cartes au numéro de collection spécial (« ★ »…)** : la requête Scryfall était cassée (« unclosed parentheses ») et bloquait la tâche de fond du serveur ; ces cartes prennent maintenant la traduction d'une autre impression. Moteur inchangé.
 - **Correctif (serveur) : la recherche des traductions ne reste plus bloquée** quand Scryfall refuse un lot de cartes : elle les cherche une par une, ignore la carte refusée (revérifiée après 30 jours) et continue. Moteur inchangé.
 - **Nouveau (serveur maison) : connexion à la page d'administration par Discord** : les comptes qui ont le rôle choisi sur le serveur Discord (par exemple « Administrateur ») entrent sur `/admin` d'un clic, sans la clé ; la clé reste possible (scripts, secours). Réglages : `docs/serveur-maison.md`. Moteur inchangé (PR 541).

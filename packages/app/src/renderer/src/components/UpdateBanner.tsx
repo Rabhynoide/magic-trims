@@ -54,9 +54,15 @@ export function UpdateBanner() {
     <div className={`update-banner${status.state === "error" ? " update-error" : ""}`} role="status">
       {status.state === "available" && (
         <>
-          <span>
-            Nouvelle version disponible : <strong>{version}</strong>
-          </span>
+          {status.server ? (
+            <span>
+              Le serveur du groupe est en version <strong>{version}</strong> : mets l'appli au même niveau pour jouer en ligne.
+            </span>
+          ) : (
+            <span>
+              Nouvelle version disponible : <strong>{version}</strong>
+            </span>
+          )}
           <button className="primary" onClick={install}>
             Mettre à jour
           </button>

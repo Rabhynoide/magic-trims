@@ -164,6 +164,8 @@ Elle montre la version en ligne, la dernière publiée, l'état de la mise à jo
 
 **Versions du moteur** : une appli dont la version des règles (`ENGINE_VERSION`) diffère de celle du serveur ne peut ni créer ni rejoindre de table. Le message dit qui doit se mettre à jour : l'appli (« mets l'appli à jour pour jouer en ligne ») ou le serveur (« il se met à jour après les parties en cours »). Comme la CI publie l'appli et l'image à la même fusion, l'écart dure le temps que la dernière partie se termine.
 
+**Applis au niveau du serveur** : `GET /api/tables` donne aussi la version exacte du serveur (`0.1.<n>`, même numéro que l'appli). Une appli installée qui voit le serveur de son groupe propose cette release-là au lieu de la dernière publiée (bandeau « Le serveur du groupe est en version X : mets l'appli au même niveau pour jouer en ligne »), même si elle est plus ancienne que la sienne. Déjà au même niveau : aucun bandeau, même si une release plus récente existe ; elle sera proposée dès que le serveur l'aura installée. Rien ne se télécharge sans le clic du joueur. Sans serveur de tables (Cloudflare, hors ligne) : dernière release, comme avant. Seule une différence de version des règles empêche de jouer ; une autre version de l'appli avec les mêmes règles peut toujours jouer.
+
 **Vérifier** (Node 22 ou plus, sans `npm ci`) :
 
 ```bash

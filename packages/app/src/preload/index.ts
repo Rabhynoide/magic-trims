@@ -58,6 +58,7 @@ const api: MagicApi = {
     },
     check: () => ipcRenderer.invoke("updates:check"),
     install: () => ipcRenderer.invoke("updates:install"),
+    follow: (version) => ipcRenderer.invoke("updates:follow", version),
   },
 };
 

@@ -23,9 +23,14 @@ export function OnlineTables(props: { community: Community }) {
     void window.magic.central.listTables(settings).then((r) => {
       if (r.ok) {
         setData(r.value);
+        // Le serveur du groupe donne sa version exacte : la mise à jour de l'appli s'y aligne.
+        void window.magic?.updates.follow(r.value.version ?? null);
         setError(null);
         setUnavailable(false);
-      } else if (r.status === 404) setUnavailable(true);
+      } else if (r.status === 404) {
+        setUnavailable(true);
+        void window.magic?.updates.follow(null);
+      }
       else setError(r.error);
     });
   }, [settings]);

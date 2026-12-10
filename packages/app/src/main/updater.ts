@@ -6,6 +6,8 @@ const { autoUpdater } = electronUpdater;
 
 /** Vérification au démarrage, puis toutes les deux heures. */
 const FIRST_CHECK_MS = 3000;
+const OWNER = "Rabhynoide";
+const REPO = "magic-trims";
 const CHECK_EVERY_MS = 2 * 60 * 60 * 1000;
 
 /**
@@ -16,6 +18,11 @@ const CHECK_EVERY_MS = 2 * 60 * 60 * 1000;
  *
  * Lancée avec `npm run app`, l'appli ne se met pas à jour toute seule (c'est
  * `git pull` qui s'en charge) : l'état reste « unsupported ».
+ *
+ * Serveur du groupe (parties en ligne) : l'accueil transmet sa version exacte (`updates:follow`). L'appli
+ * propose alors cette release-là, même plus ancienne, au lieu de la dernière publiée : le serveur ne se met à
+ * jour qu'après les parties en cours, et une appli en avance n'aurait peut-être plus les mêmes règles que lui.
+ * Déjà à son niveau : pas de bandeau. Sans serveur de tables (ou version « dev ») : dernière release, comme avant.
  */
 export function setupUpdater(beforeInstall: () => Promise<void>): void {
   let status: UpdateStatus = app.isPackaged
@@ -25,6 +32,8 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   let installWanted = false;
   /** Vérification lancée par le bouton : un échec ou « à jour » doit se voir. */
   let manualCheck = false;
+  /** Version du serveur du groupe à suivre (null : dernière release publiée). */
+  let target: string | null = null;
 
   const set = (next: UpdateStatus) => {
     status = next;
@@ -39,12 +48,23 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
 
   ipcMain.handle("updates:status", () => status);
   ipcMain.handle("updates:check", () => check(true));
+  ipcMain.handle("updates:follow", (_e, version: unknown) => {
+    const next = typeof version === "string" && /^\d+\.\d+\.\d+$/.test(version) ? version : null;
+    if (next === target) return;
+    target = next;
+    if (!app.isPackaged || status.state === "downloading" || status.state === "ready") return;
+    useFeed();
+    // Bandeau d'une autre version (dernière release, ou ancienne version du serveur) : on revérifie.
+    if (status.state === "available") set({ state: "none" });
+    void check();
+  });
   ipcMain.handle("updates:install", async () => {
     if (status.state === "ready") return install();
     if ((status.state !== "available" && status.state !== "error") || !status.version) return;
     const version = status.version;
+    const server = "server" in status && status.server ? { server: true } : {};
     installWanted = true;
-    set({ state: "downloading", version, percent: 0 });
+    set({ state: "downloading", version, percent: 0, ...server });
     try {
       await autoUpdater.downloadUpdate();
     } catch (err) {
@@ -62,14 +82,14 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
       set({ state: "checking" });
     }
   });
-  autoUpdater.on("update-available", (info) => set({ state: "available", version: info.version }));
+  autoUpdater.on("update-available", (info) => set({ state: "available", version: info.version, ...(target ? { server: true } : {}) }));
   autoUpdater.on("update-not-available", () => set({ state: "none" }));
   autoUpdater.on("download-progress", (p) => {
     const version = ("version" in status ? status.version : undefined) ?? "";
-    set({ state: "downloading", version, percent: Math.round(p.percent) });
+    set({ state: "downloading", version, percent: Math.round(p.percent), ...(target ? { server: true } : {}) });
   });
   autoUpdater.on("update-downloaded", (info) => {
-    set({ state: "ready", version: info.version });
+    set({ state: "ready", version: info.version, ...(target ? { server: true } : {}) });
     if (installWanted) void install();
   });
   // Une vérification ratée (pas d'Internet…) ne dérange pas le joueur ; une
@@ -82,6 +102,20 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
     console.warn("Mise à jour :", errorText(err));
   });
 
+  /**
+   * Source des mises à jour : la release exacte du serveur (dossier de téléchargement de son étiquette, qui
+   * contient son `latest.yml`), retour en arrière permis ; sinon la dernière release du dépôt.
+   */
+  function useFeed(): void {
+    if (target) {
+      autoUpdater.setFeedURL({ provider: "generic", url: `https://github.com/${OWNER}/${REPO}/releases/download/v${target}` });
+      autoUpdater.allowDowngrade = true;
+    } else {
+      autoUpdater.setFeedURL({ provider: "github", owner: OWNER, repo: REPO, releaseType: "release" });
+      autoUpdater.allowDowngrade = false;
+    }
+  }
+
   /** Échec de vérification : visible seulement si le joueur l'a demandée. */
   function failCheck(err: unknown): void {
     set(manualCheck ? { state: "checkFailed", message: errorText(err) } : { state: "none" });
@@ -91,6 +125,11 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
     // Pas de nouvelle vérification pendant un téléchargement ou une fois prêt.
     if (status.state === "downloading" || status.state === "ready" || status.state === "unsupported") return;
     manualCheck = manual;
+    // Déjà au niveau du serveur du groupe : rien à proposer (pas la dernière release, qui le dépasserait).
+    if (target === app.getVersion()) {
+      set({ state: "none" });
+      return;
+    }
     // Mise à jour déjà trouvée : on la remontre (bandeau) au lieu de la chercher à nouveau.
     if (manual && status.state === "available") {
       set({ ...status });
