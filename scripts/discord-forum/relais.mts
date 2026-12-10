@@ -19,6 +19,9 @@ import {
   titreIssue,
   trouverApprobation,
   TAILLE_MAX_JOURNAL,
+  BRANCHE_RAPPORTS,
+  TAILLE_MAX_ARCHIVE,
+  cheminArchive,
   type EtiquetteForum,
   type FilForum,
   type Journal,
@@ -103,13 +106,61 @@ async function messagesDuFil(filId: string): Promise<MessageDiscord[]> {
   return tous;
 }
 
-/** Journaux `journal-partie-*.json` joints au fil, recopiés s'ils sont assez petits. */
-async function journauxDu(messages: MessageDiscord[]): Promise<Journal[]> {
+/** Crée la branche des rapports depuis la branche par défaut si elle n'existe pas encore. */
+let brancheVerifiee = false;
+async function brancheRapports(): Promise<void> {
+  if (brancheVerifiee) return;
+  try {
+    await github(`/repos/${depot}/git/ref/heads/${BRANCHE_RAPPORTS}`);
+  } catch {
+    const { default_branch } = await github<{ default_branch: string }>(`/repos/${depot}`);
+    const base = await github<{ object: { sha: string } }>(`/repos/${depot}/git/ref/heads/${default_branch}`);
+    await github(`/repos/${depot}/git/refs`, {
+      method: "POST",
+      body: JSON.stringify({ ref: `refs/heads/${BRANCHE_RAPPORTS}`, sha: base.object.sha }),
+    });
+  }
+  brancheVerifiee = true;
+}
+
+/**
+ * Journal trop gros pour l'issue (rapport du bouton « Signaler un bug » : état complet de la partie) : rangé sur
+ * la branche `rapports-discord`, pour qu'un Claude le relise sans accès à Discord. Seulement du JSON valide.
+ */
+async function archiver(filId: string, nom: string, url: string, taille: number): Promise<Journal> {
+  const chemin = cheminArchive(filId, nom);
+  if (!chemin || taille > TAILLE_MAX_ARCHIVE) return { nom, contenu: null };
+  try {
+    const r = await fetch(url);
+    const texte = r.ok ? await r.text() : null;
+    if (texte === null || !JSON.parse(texte)) return { nom, contenu: null };
+    if (simulation) {
+      console.log(`[simulation] ${nom} (${Math.round(taille / 1024)} Ko) serait rangé sur ${BRANCHE_RAPPORTS}:${chemin}`);
+      return { nom, contenu: null, archive: chemin };
+    }
+    await brancheRapports();
+    await github(`/repos/${depot}/contents/${chemin}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: `Rapport Discord : ${nom} (fil ${filId})`,
+        content: Buffer.from(texte, "utf8").toString("base64"),
+        branch: BRANCHE_RAPPORTS,
+      }),
+    });
+    return { nom, contenu: null, archive: chemin };
+  } catch (e) {
+    console.warn(`Journal ${nom} non rangé : ${e}`);
+    return { nom, contenu: null };
+  }
+}
+
+/** Journaux `*.json` joints au fil : recopiés s'ils sont assez petits, rangés sur une branche sinon. */
+async function journauxDu(filId: string, messages: MessageDiscord[]): Promise<Journal[]> {
   const journaux: Journal[] = [];
   for (const p of messages.flatMap((m) => m.attachments ?? [])) {
     if (!/\.json$/i.test(p.filename)) continue;
     if (p.size > TAILLE_MAX_JOURNAL) {
-      journaux.push({ nom: p.filename, contenu: null });
+      journaux.push(await archiver(filId, p.filename, p.url, p.size));
       continue;
     }
     try {
@@ -157,7 +208,7 @@ async function principal(): Promise<void> {
       messages,
       approbation,
       etiquettes,
-      journaux: await journauxDu(messages),
+      journaux: await journauxDu(fil.id, messages),
     });
     // Limite GitHub : 65 536 caractères ; sinon on retire les journaux recopiés.
     const corpsFinal =

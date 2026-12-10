@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { aventureExilee, badges, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
@@ -145,4 +147,29 @@ test("bouton « Traduire mes decks à l'avance » sur l'accueil", async () => {
     // Dossier de données vide : aucun deck à traduire.
     await expect(bouton).toBeDisabled();
   });
+});
+
+test("bouton « Signaler un bug » en partie : capture, contexte et rapport enregistré sur le PC sans serveur", async () => {
+  appli = await lancer(cadeau());
+  const page = appli.page;
+  await page.getByTestId("signaler-bug").click();
+  await expect(page.getByText("Joindre cette capture")).toBeVisible();
+  await expect(page.getByText(/le journal complet de la partie/)).toBeVisible();
+  // Sans connexion au serveur du groupe : pas d'envoi Discord, seulement l'enregistrement local.
+  await expect(page.getByTestId("bug-envoyer")).toBeDisabled();
+  await page.getByTestId("bug-titre").fill("Wear Down ne détruit rien");
+  await page.getByTestId("bug-observe").fill("Rien n'est détruit");
+  await page.screenshot({ path: "e2e-captures/signaler-bug.png" });
+  await page.getByRole("button", { name: "Enregistrer sur ce PC" }).click();
+  await expect(page.getByText(/Rapport enregistré/)).toBeVisible();
+  const userData = await appli.app.evaluate(({ app }) => app.getPath("userData"));
+  const racine = join(userData, "rapports-bugs");
+  const [dossier] = await readdir(racine);
+  const fichiers = (await readdir(join(racine, dossier!))).sort();
+  expect(fichiers[0]).toBe("capture.png");
+  expect(fichiers[1]).toMatch(/^journal-partie-bug-.*\.json$/);
+  expect(fichiers[2]).toBe("rapport-bug.json");
+  const rapport = JSON.parse(await readFile(join(racine, dossier!, "rapport-bug.json"), "utf8"));
+  expect(rapport).toMatchObject({ titre: "Wear Down ne détruit rien", mode: "solo", contexte: { ecran: "partie" } });
+  expect(rapport.contexte.tour).toBeGreaterThan(0);
 });

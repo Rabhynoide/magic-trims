@@ -140,6 +140,14 @@ describe("configuration par variables d'environnement", () => {
       DISCORD_RESULTS_WEBHOOK_URL: "https://discord.com/api/webhooks/1/abc",
     });
     expect(config).toMatchObject({ trustProxy: true, maxTables: 1, resultsWebhookUrl: "https://discord.com/api/webhooks/1/abc" });
+    const bugs = configFromEnv({
+      DISCORD_CLIENT_ID: "cid",
+      DISCORD_CLIENT_SECRET: "s",
+      DISCORD_BUGS_WEBHOOK_URL: "https://discord.com/api/webhooks/3/ghi",
+      DISCORD_BUGS_TAG_IDS: "123456789012345678, 223456789012345678",
+    });
+    expect(bugs).toMatchObject({ bugsWebhookUrl: "https://discord.com/api/webhooks/3/ghi", bugsTagIds: ["123456789012345678", "223456789012345678"] });
+    expect(() => configFromEnv({ DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "s", DISCORD_BUGS_TAG_IDS: "bug" })).toThrow(/DISCORD_BUGS_TAG_IDS/);
   });
 });
 
@@ -288,6 +296,30 @@ describe("serveur unique", () => {
     expect(serveur.store.gameLog(group.id, partie!.id)).toBeTruthy();
     await vi.waitFor(() => expect(webhooks.some((w) => w.includes("Joueur 1") && w.includes("gagne"))).toBe(true));
     expect(serveur.tables.list()[0]).toMatchObject({ finished: true });
+    alice.close();
+  });
+
+  it("rapport de bug d'une table : le serveur joint lui-même le journal complet, pour un membre assis seulement", async () => {
+    const posts: FormData[] = [];
+    const discord = (async (u: string | URL | Request, init?: RequestInit) => {
+      if (String(u).includes("/api/webhooks/")) {
+        posts.push(init!.body as FormData);
+        return new Response(JSON.stringify({ channel_id: "1" }));
+      }
+      return fakeDiscord(u, init);
+    }) as typeof fetch;
+    const { serveur, url, ws } = await start({ discord: { clientId: "cid", clientSecret: "secret", fetch: discord }, bugsWebhookUrl: "https://discord.com/api/webhooks/3/ghi" });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton1 = await membre(url, group.id, "1");
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
+    const { alice } = await partieLancee(ws, id, jeton1, await membre(url, group.id, "2"));
+    const rapport = { titre: "Bug", observe: "Rien ne va", attendu: "", mode: "en-ligne", tableId: id, versions: { moteur: ENGINE_VERSION, protocole: 3 }, contexte: { ecran: "partie" } } as const;
+    const fichiers = (f: FormData) => [...f.entries()].filter(([k]) => k.startsWith("files[")).map(([, v]) => (v as File).name);
+    await new CentralClient({ url, token: jeton1 }).reportBug({ rapport });
+    expect(fichiers(posts[0]!).some((n) => n.startsWith("journal-partie-bug-"))).toBe(true);
+    // Membre du groupe qui n'est pas assis à la table : pas de journal.
+    await new CentralClient({ url, token: await membre(url, group.id, "3") }).reportBug({ rapport });
+    expect(fichiers(posts[1]!)).toEqual(["rapport-bug.json"]);
     alice.close();
   });
 

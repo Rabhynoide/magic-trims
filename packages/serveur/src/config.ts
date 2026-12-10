@@ -25,6 +25,10 @@ export interface ServeurConfig {
   webhookUrl?: string;
   resultsWebhookUrl?: string;
   decksWebhookUrl?: string;
+  /** Webhook du forum Discord des bugs : bouton « Signaler un bug » de l'appli (`DISCORD_BUGS_WEBHOOK_URL`). */
+  bugsWebhookUrl?: string;
+  /** Étiquettes du forum posées sur chaque post de bug (`DISCORD_BUGS_TAG_IDS`, identifiants séparés par des virgules). */
+  bugsTagIds?: string[];
   /**
    * Derrière un mandataire inverse (BunkerWeb) : l'adresse du joueur est lue dans `X-Forwarded-For`
    * (limite de débit du serveur central). À laisser faux si le port est ouvert directement sur internet.
@@ -85,8 +89,9 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
     webhookUrl: texte("DISCORD_WEBHOOK_URL"),
     resultsWebhookUrl: texte("DISCORD_RESULTS_WEBHOOK_URL"),
     decksWebhookUrl: texte("DISCORD_DECKS_WEBHOOK_URL"),
+    bugsWebhookUrl: texte("DISCORD_BUGS_WEBHOOK_URL"),
   };
-  for (const nom of ["DISCORD_WEBHOOK_URL", "DISCORD_RESULTS_WEBHOOK_URL", "DISCORD_DECKS_WEBHOOK_URL"]) {
+  for (const nom of ["DISCORD_WEBHOOK_URL", "DISCORD_RESULTS_WEBHOOK_URL", "DISCORD_DECKS_WEBHOOK_URL", "DISCORD_BUGS_WEBHOOK_URL"]) {
     const url = texte(nom);
     if (url && !/^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\//.test(url)) {
       problemes.push(`${nom} n'est pas une adresse de webhook Discord (https://discord.com/api/webhooks/…).`);
@@ -147,6 +152,12 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
   if (webhooks.webhookUrl) config.webhookUrl = webhooks.webhookUrl;
   if (webhooks.resultsWebhookUrl) config.resultsWebhookUrl = webhooks.resultsWebhookUrl;
   if (webhooks.decksWebhookUrl) config.decksWebhookUrl = webhooks.decksWebhookUrl;
+  if (webhooks.bugsWebhookUrl) config.bugsWebhookUrl = webhooks.bugsWebhookUrl;
+  const bugsTags = (texte("DISCORD_BUGS_TAG_IDS") ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  for (const id of bugsTags) {
+    if (!/^\d{15,22}$/.test(id)) problemes.push(`Identifiant d'étiquette invalide dans DISCORD_BUGS_TAG_IDS : « ${id} » (un nombre de 17 à 20 chiffres, pas un nom).`);
+  }
+  if (bugsTags.length) config.bugsTagIds = bugsTags;
 
   if (problemes.length) throw new ConfigError(`Configuration du serveur incomplète :\n- ${problemes.join("\n- ")}`);
   return config;

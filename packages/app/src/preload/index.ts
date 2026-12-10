@@ -37,6 +37,11 @@ const api: MagicApi = {
     },
     downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
   },
+  bug: {
+    capture: () => ipcRenderer.invoke("bug:capture"),
+    send: (conn, rapport, withCapture) => ipcRenderer.invoke("bug:send", conn, rapport, withCapture),
+    save: (rapport, withCapture) => ipcRenderer.invoke("bug:save", rapport, withCapture),
+  },
   openIssuePage: (url) => ipcRenderer.invoke("issue:open", url),
   appInfo: () => ipcRenderer.invoke("app:info"),
   updates: {

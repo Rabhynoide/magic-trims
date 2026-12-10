@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   blocNonFiable,
+  cheminArchive,
   corpsIssue,
   estApprobation,
   filsDejaRelayes,
@@ -74,4 +75,20 @@ test("le texte Discord ne peut ni mentionner ni sortir du bloc", () => {
   // La mention n'apparaît que dans un bloc de code.
   const horsBlocs = corps.replace(/~~~~[a-z]*\n[\s\S]*?\n~~~~/g, "");
   assert.ok(!horsBlocs.includes("@"));
+});
+
+test("un gros journal (bouton « Signaler un bug ») est rangé sur la branche des rapports, nom sûr seulement", () => {
+  assert.equal(cheminArchive("55", "journal-partie-bug-20261210-1642.json"), "fils/55/journal-partie-bug-20261210-1642.json");
+  assert.equal(cheminArchive("55", "../main/evil.json"), null);
+  assert.equal(cheminArchive("55", "rapport.txt"), null);
+  assert.equal(cheminArchive("5a", "j.json"), null);
+  const corps = corpsIssue({
+    serveurId: "9",
+    fil: { id: "55", name: "Bug" },
+    messages: [msg("1", "222", "texte"), msg("2", MOI, "accepté")],
+    approbation: msg("2", MOI, "accepté"),
+    etiquettes: [],
+    journaux: [{ nom: "journal-partie-bug-1.json", contenu: null, archive: "fils/55/journal-partie-bug-1.json" }],
+  });
+  assert.ok(corps.includes("git show origin/rapports-discord:fils/55/journal-partie-bug-1.json"));
 });

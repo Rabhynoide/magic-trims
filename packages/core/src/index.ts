@@ -51,6 +51,7 @@ export * from "./translations.js";
 export * from "./central.js";
 export * from "./central-sync.js";
 export * from "./history.js";
+export * from "./bug-report.js";
 export * from "./dungeons.js";
 export * from "./table-events.js";
 export * from "./ia/evaluation.js";

@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { ENGINE_VERSION, evaluateOutcome, type AppVersion, type CardVerifier } from "@magic-trims/core";
+import { ENGINE_VERSION, evaluateOutcome, type AppVersion, type CardVerifier, type GameLogFile } from "@magic-trims/core";
 import { attachSocket, debouncedSaver, GameHost, type ConnectionIdentity, type GameReport, type HostSnapshot, type HostSummary } from "@magic-trims/host";
 import type { WebSocket } from "ws";
 import type { Journal } from "./journal.js";
@@ -160,6 +160,17 @@ export class TableManager {
   /** Groupe d'une table (vérification de l'entrée), ou `undefined` si elle n'existe pas. */
   groupOf(id: string): string | undefined {
     return ID.test(id) ? this.tables.get(id)?.groupId : undefined;
+  }
+
+  /**
+   * Bouton « Signaler un bug » : journal complet de la partie d'une table, seulement pour un membre assis à cette
+   * table et de son groupe ; `null` sinon (table inconnue, autre groupe, pas assis, partie non commencée).
+   */
+  bugSnapshot(id: string, groupId: string, account: string): GameLogFile | null {
+    const table = ID.test(id) ? this.tables.get(id) : undefined;
+    if (!table || table.groupId !== groupId) return null;
+    if (!table.host.summary().players.some((p) => p.account === account)) return null;
+    return table.host.bugSnapshot();
   }
 
   has(id: string): boolean {

@@ -2458,3 +2458,39 @@ textarea:focus {
   width: 100%;
   height: 14px;
 }
+
+/* Bouton « Signaler un bug » (components/BugReport.tsx) */
+.bug-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bug-report > label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bug-report-joint {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.bug-report-joint img {
+  width: 240px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.bug-report-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bug-report-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bug-report-actions .hint {
+  margin-right: auto;
+}

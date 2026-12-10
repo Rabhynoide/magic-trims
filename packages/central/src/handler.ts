@@ -1,4 +1,15 @@
-import { GAME_MODES, cleanTranslations, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import {
+  GAME_MODES,
+  bugLogJson,
+  bugPostContent,
+  bugThreadName,
+  cleanBugReport,
+  cleanTranslations,
+  type BugReportInput,
+  type GameLogFile,
+  type GameSummary,
+  type ResolvedDeck,
+} from "@magic-trims/core";
 import type { CentralStore, DiscordIdentity } from "./store.js";
 
 /**
@@ -28,6 +39,15 @@ export interface HandlerOptions {
   resultsWebhookUrl?: string | undefined;
   /** Webhook du salon des decks partagés : un message à chaque nouveau deck de l'onglet Communauté. Facultatif. */
   decksWebhookUrl?: string | undefined;
+  /**
+   * Webhook du forum Discord des bugs (Paramètres du forum → Intégrations → Webhooks) : le bouton « Signaler un
+   * bug » de l'appli y ouvre un post. Absent : le bouton répond que le serveur n'a pas de forum des bugs.
+   */
+  bugsWebhookUrl?: string | undefined;
+  /** Étiquettes du forum posées sur chaque post (identifiants, ex. l'étiquette « bug »). Facultatif. */
+  bugsTagIds?: string[] | undefined;
+  /** Journal complet de la partie d'une table du serveur, pour un membre assis à cette table (serveur maison). */
+  bugSnapshot?: ((tableId: string, groupId: string, memberId: string) => GameLogFile | null) | undefined;
 }
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
@@ -35,6 +55,13 @@ const MAX_BODY = 2 * 1024 * 1024;
 /** Une partie : résumé et journal compressé (base64). */
 const MAX_GAME_BODY = 8 * 1024 * 1024;
 const MAX_GAME_LOG = 6 * 1024 * 1024;
+/** Un rapport de bug : capture (3 Mo au plus) et journal compressé, en base64. */
+const MAX_BUG_BODY = 8 * 1024 * 1024;
+const MAX_BUG_CAPTURE = 3 * 1024 * 1024;
+/** Journal décompressé au plus (protection contre une archive piégée). */
+const MAX_BUG_LOG_UNPACKED = 60 * 1024 * 1024;
+/** Rapports de bug au plus par membre et par heure. */
+const BUG_REPORTS_PER_HOUR = 6;
 const MAX_NAME = 60;
 const MAX_TEXT = 50_000;
 
@@ -63,6 +90,16 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
   if (!discord?.clientId || !discord.clientSecret) {
     throw new Error("Le serveur central exige une application Discord (DISCORD_CLIENT_ID et DISCORD_CLIENT_SECRET).");
   }
+
+  /** Heures des derniers rapports de bug de chaque membre (limite par heure, en mémoire). */
+  const bugReports = new Map<string, number[]>();
+  const allowBugReport = (memberId: string): boolean => {
+    const now = Date.now();
+    const recent = (bugReports.get(memberId) ?? []).filter((t) => now - t < 3_600_000);
+    if (recent.length >= BUG_REPORTS_PER_HOUR) return false;
+    bugReports.set(memberId, [...recent, now]);
+    return true;
+  };
 
   async function route(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -265,6 +302,23 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         if (isNew) await announceGame(options, auth.group.name, summary);
         return json(200, saved);
       }
+    }
+
+    // Bouton « Signaler un bug » de l'appli : un post dans le forum Discord des bugs (docs/discord-forum.md).
+    if (path === "/api/bug-reports" && method === "POST") {
+      if (!options.bugsWebhookUrl) throw new HttpError(503, "Ce serveur n'a pas encore de forum des bugs (réglage DISCORD_BUGS_WEBHOOK_URL).");
+      const body = await readJson(request, MAX_BUG_BODY);
+      const rapport = cleanBugReport(body.rapport);
+      if (typeof rapport === "string") throw new HttpError(400, rapport);
+      const capture = typeof body.capture === "string" && body.capture ? pngField(body.capture) : null;
+      if (!allowBugReport(auth.member.id)) throw new HttpError(429, "Trop de rapports envoyés : réessaie dans une heure.");
+      let journal: GameLogFile | null = null;
+      if (rapport.mode === "en-ligne" && rapport.tableId) {
+        journal = options.bugSnapshot?.(rapport.tableId, auth.group.id, auth.member.id) ?? null;
+      } else if (rapport.mode === "solo" && typeof body.journal === "string" && body.journal) {
+        journal = await unpackBugLog(body.journal);
+      }
+      return json(201, await postBugReport(options, rapport, auth.member.name, capture, journal));
     }
 
     // Traductions de cartes gardées par le serveur : les applis ne demandent que les changements depuis leur dernière visite.
@@ -475,6 +529,108 @@ async function announceDeck(
     content: `📚 **${ownerName}** partage un deck : **${deckName}**${names ? ` (commandant : ${names})` : ""}. À retrouver dans Magic Trims, onglet Decks → Communauté (groupe ${groupName}).`.slice(0, 1900),
     ...(safeImage ? { embeds: [{ title: names || deckName, image: { url: safeImage } }] } : {}),
   });
+}
+
+/** Capture du plateau (PNG en base64), vérifiée : signature PNG et taille bornée. */
+function pngField(value: string): Uint8Array {
+  if (value.length > Math.ceil((MAX_BUG_CAPTURE * 4) / 3) + 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new HttpError(400, "Capture illisible ou trop grosse.");
+  const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (!png.every((b, i) => bytes[i] === b)) throw new HttpError(400, "La capture n'est pas une image PNG.");
+  return bytes;
+}
+
+/** Journal de la partie solo envoyé par l'appli (JSON en gzip puis base64), relu et borné. */
+async function unpackBugLog(packed: string): Promise<GameLogFile> {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(packed)) throw new HttpError(400, "Journal illisible.");
+  const bytes = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > MAX_BUG_LOG_UNPACKED) throw new HttpError(413, "Journal trop gros.");
+      parts.push(value);
+    }
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(400, "Journal illisible.");
+  }
+  let log: unknown;
+  try {
+    log = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  } catch {
+    throw new HttpError(400, "Journal illisible.");
+  }
+  const l = log as Partial<GameLogFile> | null;
+  if (!l || typeof l !== "object" || l.format !== 1 || !Array.isArray(l.actions) || !Array.isArray(l.log) || !Array.isArray(l.players)) {
+    throw new HttpError(400, "Journal illisible.");
+  }
+  return l as GameLogFile;
+}
+
+/** Date compacte pour un nom de fichier : 20261210-1642. */
+const stamp = (d: Date) => d.toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-");
+
+/**
+ * Ouvre le post du forum des bugs par le webhook : texte au format du relais forum → issues, capture, rapport
+ * (petit JSON recopié dans l'issue) et journal complet de la partie. Aucune mention possible.
+ */
+async function postBugReport(
+  options: HandlerOptions,
+  rapport: BugReportInput,
+  author: string,
+  capture: Uint8Array | null,
+  journal: GameLogFile | null,
+): Promise<{ thread?: string; url?: string }> {
+  const now = new Date();
+  const files: { name: string; blob: Blob }[] = [];
+  if (capture) files.push({ name: "capture.png", blob: new Blob([capture], { type: "image/png" }) });
+  const journalName = journal ? `journal-partie-bug-${stamp(now)}.json` : null;
+  files.push({
+    name: "rapport-bug.json",
+    blob: new Blob([JSON.stringify({ format: 1, auteur: author, recuLe: now.toISOString(), ...rapport, ...(journalName ? { journal: journalName } : {}) }, null, 2)], {
+      type: "application/json",
+    }),
+  });
+  if (journal && journalName) files.push({ name: journalName, blob: new Blob([bugLogJson(journal)], { type: "application/json" }) });
+  const pieces = files.map((f) => f.name);
+  if (!journal && rapport.mode !== "hors-partie") pieces.push("(journal de partie indisponible)");
+
+  const form = new FormData();
+  form.append(
+    "payload_json",
+    JSON.stringify({
+      username: "Magic Trims",
+      content: bugPostContent(rapport, author, pieces),
+      thread_name: bugThreadName(rapport),
+      ...(options.bugsTagIds?.length ? { applied_tags: options.bugsTagIds.slice(0, 5) } : {}),
+      allowed_mentions: { parse: [] },
+      attachments: files.map((f, id) => ({ id, filename: f.name })),
+    }),
+  );
+  files.forEach((f, i) => form.append(`files[${i}]`, f.blob, f.name));
+
+  const url = new URL(options.bugsWebhookUrl!);
+  url.searchParams.set("wait", "true");
+  const call = options.discord.fetch ?? fetch;
+  let res: Response;
+  try {
+    res = await call(url.toString(), { method: "POST", body: form, signal: AbortSignal.timeout(30_000) });
+  } catch {
+    throw new HttpError(502, "Discord ne répond pas : rapport non envoyé, réessaie plus tard.");
+  }
+  if (!res.ok) {
+    console.error(`Webhook du forum des bugs refusé (${res.status}) : ${(await res.text().catch(() => "")).slice(0, 300)}`);
+    throw new HttpError(502, `Discord a refusé le rapport (${res.status}). Préviens l'administrateur du serveur.`);
+  }
+  const message = (await res.json().catch(() => null)) as { channel_id?: unknown; guild_id?: unknown } | null;
+  const thread = typeof message?.channel_id === "string" && /^\d+$/.test(message.channel_id) ? message.channel_id : undefined;
+  const guild = typeof message?.guild_id === "string" && /^\d+$/.test(message.guild_id) ? message.guild_id : undefined;
+  return { ...(thread ? { thread } : {}), ...(thread && guild ? { url: `https://discord.com/channels/${guild}/${thread}` } : {}) };
 }
 
 function timeField(body: Record<string, unknown>, key: string): number {

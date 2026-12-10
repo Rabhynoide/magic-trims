@@ -21,6 +21,7 @@ import type {
   SharedDeck,
   SyncLocalDeck,
   SyncLocalDeletion,
+  BugReportResult,
 } from "@magic-trims/core";
 
 export interface HostInfo {
@@ -121,8 +122,22 @@ export interface AppInfo extends AppVersion {
   packaged: boolean;
 }
 
+/** Bouton « Signaler un bug ». */
+export interface BugApi {
+  /** Capture la fenêtre (gardée par le processus principal) ; renvoie une miniature à afficher (`null` : impossible). */
+  capture(): Promise<string | null>;
+  /**
+   * Envoie le rapport au serveur du groupe (forum Discord des bugs), avec la capture si `withCapture` et, en solo,
+   * le journal complet de la partie hébergée par l'appli. `rapport` : un `BugReportInput`, revérifié côté principal.
+   */
+  send(conn: CentralConnection, rapport: unknown, withCapture: boolean): Promise<CentralResult<BugReportResult>>;
+  /** Sans serveur : écrit le rapport (et la capture, le journal) dans un dossier de ce PC et l'ouvre ; renvoie le dossier. */
+  save(rapport: unknown, withCapture: boolean): Promise<string | null>;
+}
+
 /** Ce que le processus principal d'Electron offre à l'interface (via le preload). */
 export interface MagicApi {
+  bug: BugApi;
   /** Lance la partie solo contre des bots (serveur local de l'appli, sur ce PC seulement). */
   startHost(options: { resume: boolean }): Promise<HostInfo>;
   stopHost(): Promise<void>;

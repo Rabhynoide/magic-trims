@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { gzipSync } from "node:zlib";
+import { CentralClient, CentralError, describeNetworkError, normalizeCentralUrl, syncAccountDecks, type BugReportInput, type GameLogFile, type SyncLocalDeck, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import { startCentralServer, type CentralServer } from "../src/server.js";
 import { CentralStore } from "../src/store.js";
 import { RESET_CONFIRMATION } from "../src/handler.js";
@@ -591,5 +592,99 @@ describe("traductions du serveur", () => {
     await client.getTranslations("de", 0);
     await client.getTranslations("zz", 0);
     expect(server.store.requestedCardLangs()).toEqual(["de"]);
+  });
+});
+
+describe("rapports de bug (forum Discord)", () => {
+  const forum = "https://discord.com/api/webhooks/42/bugs";
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]).toString("base64");
+  const journal = (n: number): GameLogFile =>
+    ({ format: 1, gameId: "g", players: [], summary: {}, config: {}, seed: 1, actions: Array.from({ length: n }, (_, i) => ({ i })), log: [] }) as unknown as GameLogFile;
+  const rapport = (extra: Partial<BugReportInput> = {}): BugReportInput => ({
+    titre: "Sol Ring ne donne qu'un mana",
+    observe: "Un seul mana @everyone",
+    attendu: "Deux manas incolores",
+    mode: "hors-partie",
+    versions: { appli: "0.1.600", moteur: 24, protocole: 3 },
+    contexte: { ecran: "partie", tour: 3, etape: "Phase principale 1", joueurActif: "Rémi", carte: "Sol Ring" },
+    ...extra,
+  });
+
+  async function start(extra: { bugsWebhookUrl?: string; bugsTagIds?: string[]; bugSnapshot?: (t: string, g: string, m: string) => GameLogFile | null } = {}) {
+    const posts: { url: string; payload: Record<string, any>; files: { name: string; text: string; size: number }[] }[] = [];
+    const call = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).startsWith(forum)) {
+        const form = init!.body as FormData;
+        const files: { name: string; text: string; size: number }[] = [];
+        for (const [key, value] of form.entries()) {
+          if (key.startsWith("files[") && value instanceof Blob) files.push({ name: (value as File).name, text: await value.text(), size: value.size });
+        }
+        posts.push({ url: String(url), payload: JSON.parse(String(form.get("payload_json"))), files });
+        return new Response(JSON.stringify({ id: "m1", channel_id: "777", guild_id: "999" }));
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const server = await startCentralServer({ port: 0, hostname: "127.0.0.1", dbPath: ":memory:", discord: { clientId: "cid", clientSecret: "secret", fetch: call }, ...extra });
+    servers.push(server);
+    const group = server.store.createGroup("Les amis", { guildId: "G1" });
+    const url = `http://127.0.0.1:${server.port}`;
+    const { joined, client } = await join(url, group.id, "1", "Rémi");
+    return { posts, client, group, member: joined.member };
+  }
+
+  it("ouvre un post du forum avec le texte, la capture et le rapport, sans mention", async () => {
+    const { posts, client } = await start({ bugsWebhookUrl: forum, bugsTagIds: ["123456789012345678"] });
+    const r = await client.reportBug({ rapport: rapport(), capture: png });
+    expect(r).toEqual({ thread: "777", url: "https://discord.com/channels/999/777" });
+    expect(posts).toHaveLength(1);
+    const { url, payload, files } = posts[0]!;
+    expect(new URL(url).searchParams.get("wait")).toBe("true");
+    expect(payload.thread_name).toBe("🐞 Sol Ring ne donne qu'un mana");
+    expect(payload.applied_tags).toEqual(["123456789012345678"]);
+    expect(payload.allowed_mentions).toEqual({ parse: [] });
+    expect(payload.content).toContain("**Ce qui s'est passé**");
+    expect(payload.content).toContain("Deux manas incolores");
+    expect(payload.content).toContain("tour 3");
+    expect(payload.content).toContain("Sol Ring");
+    expect(payload.content).toContain("moteur 24");
+    expect(payload.content).not.toContain("@everyone");
+    expect(files.map((f) => f.name)).toEqual(["capture.png", "rapport-bug.json"]);
+    expect(JSON.parse(files[1]!.text)).toMatchObject({ auteur: "Rémi", titre: "Sol Ring ne donne qu'un mana" });
+  });
+
+  it("solo : relit le journal compressé envoyé par l'appli et le joint en JSON", async () => {
+    const { posts, client } = await start({ bugsWebhookUrl: forum });
+    const packed = gzipSync(JSON.stringify(journal(5))).toString("base64");
+    await client.reportBug({ rapport: rapport({ mode: "solo" }), journal: packed });
+    const file = posts[0]!.files.find((f) => f.name.startsWith("journal-partie-bug-"))!;
+    expect(JSON.parse(file.text).actions).toHaveLength(5);
+    const bad = await client.reportBug({ rapport: rapport({ mode: "solo" }), journal: gzipSync('{"format":2}').toString("base64") }).catch((e: CentralError) => e.status);
+    expect(bad).toBe(400);
+  });
+
+  it("en ligne : le journal vient de la table du serveur, pour un membre assis seulement", async () => {
+    const calls: string[][] = [];
+    const { posts, client, group, member } = await start({
+      bugsWebhookUrl: forum,
+      bugSnapshot: (t, g, m) => {
+        calls.push([t, g, m]);
+        return journal(2);
+      },
+    });
+    await client.reportBug({ rapport: rapport({ mode: "en-ligne", tableId: "0123456789abcdef" }), journal: "ignoré" });
+    expect(calls).toEqual([["0123456789abcdef", group.id, member.id]]);
+    expect(posts[0]!.files.some((f) => f.name.startsWith("journal-partie-bug-"))).toBe(true);
+  });
+
+  it("refuse sans forum réglé, un rapport incomplet, une fausse capture et l'excès de rapports", async () => {
+    const none = await start({});
+    expect(await none.client.reportBug({ rapport: rapport() }).catch((e: CentralError) => e.status)).toBe(503);
+    const { client, posts } = await start({ bugsWebhookUrl: forum });
+    expect(await client.reportBug({ rapport: rapport({ observe: "  " }) }).catch((e: CentralError) => e.status)).toBe(400);
+    expect(await client.reportBug({ rapport: rapport(), capture: Buffer.from("pas une image").toString("base64") }).catch((e: CentralError) => e.status)).toBe(400);
+    for (let i = 0; i < 6; i++) await client.reportBug({ rapport: rapport() });
+    expect(await client.reportBug({ rapport: rapport() }).catch((e: CentralError) => e.status)).toBe(429);
+    expect(posts).toHaveLength(6);
+    expect(await new CentralClient({ url: "http://127.0.0.1:1" }).reportBug({ rapport: rapport() }).catch((e: CentralError) => e.status)).toBe(0);
   });
 });

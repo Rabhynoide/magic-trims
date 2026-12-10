@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from "electron";
@@ -16,6 +17,9 @@ import {
   ScryfallClient,
   validateCommanderDeck,
   cleanTranslations,
+  bugLogJson,
+  cleanBugReport,
+  type BugReportInput,
   type CardData,
   type CentralConnection,
   type DeckEntry,
@@ -372,6 +376,62 @@ ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: strin
     return filePath;
   }),
 );
+
+// Bouton « Signaler un bug » : la capture est prise avant l'ouverture du formulaire et gardée ici (le renderer
+// n'en reçoit qu'une miniature) ; le rapport est revérifié avant de partir.
+let bugCapture: Buffer | null = null;
+/** Le serveur refuse plus de 8 Mo : capture et journal compressé, en base64. */
+const BUG_UPLOAD_MAX = 7_500_000;
+
+ipcMain.handle("bug:capture", async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  if (!win) return null;
+  try {
+    let image = await win.webContents.capturePage();
+    if (image.getSize().width > 1920) image = image.resize({ width: 1920 });
+    bugCapture = image.toPNG();
+    if (bugCapture.length > 3 * 1024 * 1024) bugCapture = image.resize({ width: 1280 }).toPNG();
+    return image.resize({ width: 480 }).toDataURL();
+  } catch {
+    bugCapture = null;
+    return null;
+  }
+});
+
+/** Rapport relu, journal de la partie solo hébergée par l'appli (absent en ligne : le serveur le prend). */
+function bugParts(rapport: unknown): { clean: BugReportInput; journal: ReturnType<NonNullable<typeof server>["host"]["bugSnapshot"]> } {
+  const clean = cleanBugReport(rapport);
+  if (typeof clean === "string") throw new Error(clean);
+  return { clean, journal: clean.mode === "solo" ? (server?.host.bugSnapshot() ?? null) : null };
+}
+
+ipcMain.handle("bug:send", (_e, conn: CentralConnection, rapport: unknown, withCapture: unknown) =>
+  central(async () => {
+    const { clean, journal } = bugParts(rapport);
+    const capture = withCapture === true && bugCapture ? bugCapture.toString("base64") : undefined;
+    let packed: string | undefined;
+    if (journal) {
+      // Allégé si besoin pour tenir dans l'envoi avec la capture.
+      for (const max of [6_000_000, 2_000_000, 500_000]) {
+        packed = gzipSync(bugLogJson(journal, max), { level: 9 }).toString("base64");
+        if (packed.length + (capture?.length ?? 0) <= BUG_UPLOAD_MAX) break;
+      }
+    }
+    return centralClient(conn).reportBug({ rapport: clean, ...(capture ? { capture } : {}), ...(packed ? { journal: packed } : {}) });
+  }),
+);
+
+ipcMain.handle("bug:save", async (_e, rapport: unknown, withCapture: unknown) => {
+  const { clean, journal } = bugParts(rapport);
+  const d = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 16);
+  const dir = join(userData, "rapports-bugs", `rapport-${d}`);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "rapport-bug.json"), JSON.stringify({ format: 1, ...clean }, null, 2));
+  if (withCapture === true && bugCapture) await writeFile(join(dir, "capture.png"), bugCapture);
+  if (journal) await writeFile(join(dir, `journal-partie-bug-${d}.json`), bugLogJson(journal));
+  await shell.openPath(dir);
+  return dir;
+});
 
 ipcMain.handle("issue:open", async (_e, url: string) => {
   if (typeof url === "string" && isIssueUrl(url)) await shell.openExternal(url);

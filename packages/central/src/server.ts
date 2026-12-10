@@ -27,6 +27,10 @@ export interface CentralServerOptions {
   /** Webhooks facultatifs des salons « résultats » et « decks partagés ». */
   resultsWebhookUrl?: string;
   decksWebhookUrl?: string;
+  /** Forum Discord des bugs (bouton « Signaler un bug ») : webhook, étiquettes, journal d'une table. */
+  bugsWebhookUrl?: string;
+  bugsTagIds?: string[];
+  bugSnapshot?: HandlerOptions["bugSnapshot"];
 }
 
 export interface CentralServer {
@@ -53,7 +57,7 @@ export function nodeSql(path: string): Sql & { close(): void } {
 export async function startCentralServer(options: CentralServerOptions): Promise<CentralServer> {
   const sql = nodeSql(options.dbPath);
   const store = new CentralStore(sql);
-  const handler = createHandler(store, { adminKey: options.adminKey, discord: options.discord, webhookUrl: options.webhookUrl, resultsWebhookUrl: options.resultsWebhookUrl, decksWebhookUrl: options.decksWebhookUrl });
+  const handler = createHandler(store, { adminKey: options.adminKey, discord: options.discord, webhookUrl: options.webhookUrl, resultsWebhookUrl: options.resultsWebhookUrl, decksWebhookUrl: options.decksWebhookUrl, bugsWebhookUrl: options.bugsWebhookUrl, bugsTagIds: options.bugsTagIds, bugSnapshot: options.bugSnapshot });
 
   const http: Server = createServer((req, res) => void serveCentral(handler, req, res, req.socket.remoteAddress ?? "?"));
 

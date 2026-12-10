@@ -28,7 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: read
+      # Écriture : seulement la branche rapports-discord (journaux trop gros pour une issue).
+      contents: write
       issues: write
     steps:
       - name: Réglages présents ?
