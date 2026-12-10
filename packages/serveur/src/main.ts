@@ -3,6 +3,7 @@
  * lit la configuration dans les variables d'environnement, démarre le serveur et l'arrête proprement
  * sur SIGTERM (`docker stop`, mise à jour de la pile) ou SIGINT (Ctrl+C).
  */
+import { createCardVerifier, ScryfallClient } from "@magic-trims/core";
 import { ConfigError, configFromEnv } from "./config.js";
 import { journalConsole } from "./journal.js";
 import { preconsLivres } from "./precons.js";
@@ -17,6 +18,8 @@ try {
   serveur = await startServeur({
     ...config,
     log,
+    // Le texte des cartes de chaque deck envoyé à une table est comparé à Scryfall (`/cards/collection`).
+    cardVerifier: createCardVerifier(new ScryfallClient({ userAgent: `MagicTrimsServeur/${config.version}` })),
     ...(config.traductionsDeFond ? { traductions: { source: scryfallDeFond(config.version), precons: preconsLivres() } } : {}),
   });
 } catch (err) {

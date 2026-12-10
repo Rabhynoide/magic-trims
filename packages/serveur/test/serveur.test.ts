@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { CentralClient, ENGINE_VERSION, GameClient, type LobbyState } from "@magic-trims/core";
 import { fakeDeck } from "../../host/test/helpers.js";
@@ -78,6 +78,27 @@ function next<T>(c: GameClient, event: "lobby", predicate: (v: T) => boolean): P
   });
 }
 
+/** Deux membres assis, decks choisis, partie lancée et mains gardées. */
+async function partieLancee(ws: string, id: string, jetonHote: string, jetonInvite: string) {
+  const alice = joueur(ws, id, "Alice", { auth: jetonHote });
+  const bruno = joueur(ws, id, "Bruno", { auth: jetonInvite });
+  await alice.connect();
+  await bruno.connect();
+  const decks = next<LobbyState>(alice, "lobby", (l) => l.players.length === 2 && l.players.every((p) => p.deck));
+  alice.setDeck(fakeDeck("Alice"));
+  bruno.setDeck(fakeDeck("Bruno"));
+  await decks;
+  const pret = next<LobbyState>(alice, "lobby", (l) => l.players.every((p) => p.ready));
+  bruno.setReady(true);
+  await pret;
+  const lancee = new Promise<void>((resolve) => alice.on("state", () => resolve()));
+  alice.start();
+  await lancee;
+  expect((await alice.act({ type: "keepHand" })).ok).toBe(true);
+  expect((await bruno.act({ type: "keepHand" })).ok).toBe(true);
+  return { alice, bruno };
+}
+
 describe("configuration par variables d'environnement", () => {
   it("donne les valeurs par défaut de l'image", () => {
     const config = configFromEnv({ DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "s" });
@@ -123,47 +144,72 @@ describe("serveur unique", () => {
     expect(JSON.stringify(apres)).toContain("Les amis");
   });
 
-  it("n'ouvre une table qu'à un membre du groupe, dans la limite des tables", async () => {
-    const { serveur, url } = await start();
+  it("n'ouvre une table qu'à un membre du groupe, une par membre, dans la limite des tables, avec un message Discord", async () => {
+    const webhooks: string[] = [];
+    const discord = (async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("/api/webhooks/")) {
+        webhooks.push(String(init?.body));
+        return new Response(null, { status: 204 });
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const { serveur, url } = await start({ discord: { clientId: "cid", clientSecret: "secret", fetch: discord }, webhookUrl: "https://discord.com/api/webhooks/1/abc" });
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
     expect((await ouvrir(url)).status).toBe(401);
     expect((await ouvrir(url, "faux")).status).toBe(401);
     const jeton = await membre(url, group.id, "1");
     const a = await ouvrir(url, jeton);
     expect(a.status).toBe(201);
-    const table = (await a.json()) as { id: string; hostKey: string; path: string };
+    const table = (await a.json()) as { id: string; path: string; existing: boolean };
     expect(table.id).toMatch(/^[0-9a-f]{16}$/);
-    expect(table.path).toBe(`/tables/${table.id}`);
-    expect((await ouvrir(url, jeton)).status).toBe(201);
-    const pleine = await ouvrir(url, jeton);
+    expect(table).toMatchObject({ path: `/tables/${table.id}`, existing: false });
+    await vi.waitFor(() => expect(webhooks).toHaveLength(1));
+    expect(webhooks[0]).toContain("**Joueur 1** ouvre une table en ligne");
+    // Le même membre retrouve sa table au lieu d'en ouvrir une deuxième (et pas de second message).
+    const encore = await ouvrir(url, jeton);
+    expect(encore.status).toBe(200);
+    expect(await encore.json()).toMatchObject({ id: table.id, existing: true });
+    expect((await ouvrir(url, await membre(url, group.id, "2"))).status).toBe(201);
+    const pleine = await ouvrir(url, await membre(url, group.id, "3"));
     expect(pleine.status).toBe(503);
     expect(((await pleine.json()) as { error: string }).error).toContain("2 tables");
 
-    const autre = await membre(url, group.id, "2");
+    const autre = await membre(url, group.id, "4");
     const liste = (await (await fetch(`${url}/api/tables`, { headers: { Authorization: `Bearer ${autre}` } })).json()) as {
       max: number;
-      tables: { id: string; mine: boolean; started: boolean }[];
+      tables: { id: string; mine: boolean; seated: boolean; started: boolean; creatorName: string; mode: string; players: unknown[] }[];
     };
     expect(liste.max).toBe(2);
     expect(liste.tables).toHaveLength(2);
-    expect(liste.tables.every((t) => !t.mine && !t.started)).toBe(true);
-    // Pas de clé d'hôte dans la liste.
-    expect(JSON.stringify(liste)).not.toContain(table.hostKey);
+    expect(liste.tables[0]).toMatchObject({ creatorName: "Joueur 1", mode: "freeForAll", players: [], mine: false, seated: false, started: false });
+    // Rien de secret dans la liste.
+    expect(JSON.stringify(liste)).not.toMatch(/hostKey|token|account/);
+    expect(webhooks).toHaveLength(2);
   });
 
-  it("fait entrer les joueurs à la table par WebSocket, avec compression, et refuse les bots", async () => {
+  it("ne fait entrer à la table que les membres de son groupe, sous leur nom du groupe, et refuse les bots", async () => {
     const { serveur, url, ws } = await start();
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
-    const { id, hostKey } = (await (await ouvrir(url, await membre(url, group.id, "1"))).json()) as { id: string; hostKey: string };
+    const autreGroupe = serveur.store.createGroup("Les autres", { guildId: "G1" });
+    const jeton1 = await membre(url, group.id, "1");
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
 
-    const alice = joueur(ws, id, "Alice", { hostKey });
-    const bruno = joueur(ws, id, "Bruno");
-    expect((await alice.connect()).isHost).toBe(true);
+    // Sans jeton, ou avec le jeton d'un autre groupe : refusé.
+    await expect(joueur(ws, id, "Intrus").connect()).rejects.toThrow("reconnecte-toi avec Discord");
+    await expect(joueur(ws, id, "Intrus", { auth: "faux" }).connect()).rejects.toThrow("reconnecte-toi avec Discord");
+    const etranger = await membre(url, autreGroupe.id, "9");
+    await expect(joueur(ws, id, "Intrus", { auth: etranger }).connect()).rejects.toThrow("autre groupe");
+
+    const bruno = joueur(ws, id, "Bruno", { auth: await membre(url, group.id, "2") });
+    const alice = joueur(ws, id, "Alice", { auth: jeton1 });
+    // Le créateur est l'hôte, même arrivé après, sans clé d'hôte.
     expect((await bruno.connect()).isHost).toBe(false);
+    expect((await alice.connect()).isHost).toBe(true);
     const both = next<LobbyState>(alice, "lobby", (l) => l.players.length === 2 && l.players.every((p) => p.deck));
     alice.setDeck(fakeDeck("Alice"));
     bruno.setDeck(fakeDeck("Bruno"));
-    await both;
+    const lobby = await both;
+    expect(lobby.players.map((p) => p.name)).toEqual(["Joueur 1", "Joueur 2"]);
 
     const refus = new Promise<string>((resolve) => alice.on("error", (e) => resolve(e.message)));
     alice.addBot(fakeDeck("Bot"));
@@ -175,7 +221,49 @@ describe("serveur unique", () => {
     expect(brut.extensions).toContain("permessage-deflate");
     brut.close();
 
-    expect(serveur.tables.list()[0]).toMatchObject({ id, players: 2, started: false });
+    expect(serveur.tables.list()[0]).toMatchObject({ id, started: false, creatorName: "Joueur 1" });
+    expect(serveur.tables.list()[0]!.players).toHaveLength(2);
+  });
+
+  it("enregistre le résultat dans l'historique du groupe et l'annonce sur Discord", async () => {
+    const webhooks: string[] = [];
+    const discord = (async (u: string | URL | Request, init?: RequestInit) => {
+      if (String(u).includes("/api/webhooks/")) {
+        webhooks.push(String(init?.body));
+        return new Response(null, { status: 204 });
+      }
+      return fakeDiscord(u, init);
+    }) as typeof fetch;
+    const { serveur, url, ws } = await start({ discord: { clientId: "cid", clientSecret: "secret", fetch: discord }, resultsWebhookUrl: "https://discord.com/api/webhooks/2/def" });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton1 = await membre(url, group.id, "1");
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
+    const { alice, bruno } = await partieLancee(ws, id, jeton1, await membre(url, group.id, "2"));
+    await bruno.act({ type: "concede" });
+    await vi.waitFor(() => expect(serveur.store.listGames(group.id)).toHaveLength(1));
+    const [partie] = serveur.store.listGames(group.id);
+    expect(partie!.winners).toEqual(["Joueur 1"]);
+    expect(serveur.store.gameLog(group.id, partie!.id)).toBeTruthy();
+    await vi.waitFor(() => expect(webhooks.some((w) => w.includes("Joueur 1") && w.includes("gagne"))).toBe(true));
+    expect(serveur.tables.list()[0]).toMatchObject({ finished: true });
+    alice.close();
+  });
+
+  it("ferme la table quand les joueurs votent pour mettre fin à la partie d'un absent", async () => {
+    const { serveur, url, ws } = await start({ tableOptions: { disconnectVote: { graceMs: 50 } } });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const jeton1 = await membre(url, group.id, "1");
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
+    const { alice, bruno } = await partieLancee(ws, id, jeton1, await membre(url, group.id, "2"));
+    const vote = new Promise<void>((resolve) => alice.on("vote", ({ vote }) => vote && resolve()));
+    bruno.close();
+    await vote;
+    expect(alice.vote!.absent.map((p) => p.name)).toEqual(["Joueur 2"]);
+    const fin = new Promise<string>((resolve) => alice.on("error", (e) => e.fatal && resolve(e.message)));
+    alice.voteDisconnect("terminer");
+    expect(await fin).toBe("Partie arrêtée par vote : Joueur 2 ne revenait pas.");
+    await vi.waitFor(() => expect(serveur.tables.size).toBe(0));
+    expect(serveur.store.listGames(group.id)).toEqual([]);
   });
 
   it("derrière BunkerWeb, donne à Discord une adresse de retour en https", async () => {
@@ -207,9 +295,11 @@ describe("serveur unique", () => {
   it("sauvegarde les tables sur le volume et les reprend au redémarrage, joueurs reconnectés par leur jeton", async () => {
     const premier = await start();
     const group = premier.serveur.store.createGroup("Les amis", { guildId: "G1" });
-    const { id, hostKey } = (await (await ouvrir(premier.url, await membre(premier.url, group.id, "1"))).json()) as { id: string; hostKey: string };
-    const alice = joueur(premier.ws, id, "Alice", { hostKey });
-    const bruno = joueur(premier.ws, id, "Bruno");
+    const jeton1 = await membre(premier.url, group.id, "1");
+    const jeton2 = await membre(premier.url, group.id, "2");
+    const { id } = (await (await ouvrir(premier.url, jeton1)).json()) as { id: string };
+    const alice = joueur(premier.ws, id, "Alice", { auth: jeton1 });
+    const bruno = joueur(premier.ws, id, "Bruno", { auth: jeton2 });
     await alice.connect();
     const bienvenue = await bruno.connect();
     const decks = next<LobbyState>(alice, "lobby", (l) => l.players.length === 2 && l.players.every((p) => p.deck));
@@ -226,10 +316,12 @@ describe("serveur unique", () => {
     // Même volume : la base et la table sont reprises.
     const second = await start({ dataDir: premier.dataDir });
     expect(second.serveur.store.listGroups().map((g) => g.name)).toEqual(["Les amis"]);
-    expect(second.serveur.tables.list()).toMatchObject([{ id, players: 2, connected: 0 }]);
-    const retour = joueur(second.ws, id, "Bruno", { token: bienvenue.token });
+    expect(second.serveur.tables.list()).toMatchObject([{ id, connected: 0 }]);
+    expect(second.serveur.tables.list()[0]!.players).toHaveLength(2);
+    // Chaque membre retrouve sa place par son identité (jeton d'appareil), sans le jeton de la table.
+    const retour = joueur(second.ws, id, "Bruno", { auth: jeton2 });
     expect((await retour.connect()).playerId).toBe(bienvenue.playerId);
-    const hote = joueur(second.ws, id, "Alice", { hostKey });
+    const hote = joueur(second.ws, id, "Alice", { auth: jeton1 });
     expect((await hote.connect()).isHost).toBe(true);
   });
 
@@ -256,11 +348,12 @@ describe("serveur unique", () => {
     const { serveur, url, dataDir } = await start({ maxTables: 1, tableOptions: { now: () => maintenant, idleLobbyMs: 60_000 } });
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
     const jeton = await membre(url, group.id, "1");
+    const autre = await membre(url, group.id, "2");
     const { id } = (await (await ouvrir(url, jeton)).json()) as { id: string };
-    expect((await ouvrir(url, jeton)).status).toBe(503);
+    expect((await ouvrir(url, autre)).status).toBe(503);
     maintenant += 61_000;
     // La création nettoie d'abord les tables abandonnées.
-    expect((await ouvrir(url, jeton)).status).toBe(201);
+    expect((await ouvrir(url, autre)).status).toBe(201);
     await new Promise((r) => setTimeout(r, 700));
     expect(await readdir(join(dataDir, "tables"))).not.toContain(`${id}.json`);
   });

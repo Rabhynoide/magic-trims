@@ -1,15 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
-import { CentralStore, createHandler, nodeSql, serveCentral } from "@magic-trims/central";
-import { ENGINE_VERSION, PROTOCOL_VERSION } from "@magic-trims/core";
-import { startHeartbeat, WS_SERVER_OPTIONS } from "@magic-trims/host";
-import { WebSocketServer } from "ws";
+import { announceGame, announceTable, CentralStore, createHandler, nodeSql, serveCentral, type HandlerOptions } from "@magic-trims/central";
+import { ENGINE_VERSION, PROTOCOL_VERSION, type CardVerifier } from "@magic-trims/core";
+import { packGameLog, startHeartbeat, WS_SERVER_OPTIONS, type GameReport } from "@magic-trims/host";
+import { WebSocketServer, type WebSocket } from "ws";
 import type { ServeurConfig } from "./config.js";
 import { journalMuet, type Journal } from "./journal.js";
 import { scryfallDeFond, TraductionsDeFond, type SourceCartes } from "./traductions.js";
 import type { ListePrecons } from "./precons.js";
-import { TableFullError, TableManager, type TableManagerOptions } from "./tables.js";
+import { TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
 
 /**
  * Le serveur Magic Trims hébergé chez le user : un seul processus et un seul
@@ -17,9 +17,11 @@ import { TableFullError, TableManager, type TableManagerOptions } from "./tables
  *
  *   GET  /sante               état du serveur (vérification de Docker), sans authentification
  *   GET  /api/tables          tables du groupe du joueur connecté (jeton d'appareil Discord)
- *   POST /api/tables          ouvre une table : identifiant et clé d'hôte (créateur seulement)
+ *   POST /api/tables          ouvre une table (ou rend celle déjà ouverte par ce membre), message Discord
  *   /api/…                    serveur central (Discord, decks, historique, annonces) : packages/central
- *   WebSocket /tables/<id>    une table de jeu (protocole de l'hôte : packages/host)
+ *   WebSocket /tables/<id>    une table de jeu (protocole de l'hôte : packages/host). Le premier message
+ *                             (`hello`) porte le jeton d'appareil (`auth`) : seul un membre du groupe de la
+ *                             table entre, sous son nom du groupe, et retrouve sa place depuis tout appareil.
  *
  * Plan du chantier : docs/etudes/parties-en-ligne.md ; installation : docs/serveur-maison.md.
  */
@@ -45,7 +47,12 @@ export interface ServeurOptions extends ServeurConfig {
   traductions?: { source: SourceCartes; precons?: ListePrecons; reposMs?: number };
   /** Fichier SQLite (`:memory:` pour les tests ; `<dataDir>/central.sqlite` par défaut). */
   dbPath?: string;
+  /** Vérifie le texte des cartes des decks envoyés aux tables (Scryfall : `main.ts`) ; absent : pas de vérification (essais). */
+  cardVerifier?: CardVerifier;
 }
+
+/** Délai laissé à une connexion pour se présenter (`hello` avec le jeton) avant d'être coupée. */
+const HELLO_TIMEOUT_MS = 10_000;
 
 const SWEEP_MS = 60_000;
 
@@ -54,19 +61,31 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
   const startedAt = Date.now();
   const sql = nodeSql(options.dbPath ?? join(options.dataDir, "central.sqlite"));
   const store = new CentralStore(sql);
-  const central = createHandler(store, {
+  const handlerOptions: HandlerOptions = {
     adminKey: options.adminKey,
     discord: options.discord,
     webhookUrl: options.webhookUrl,
     resultsWebhookUrl: options.resultsWebhookUrl,
     decksWebhookUrl: options.decksWebhookUrl,
-  });
+  };
+  const central = createHandler(store, handlerOptions);
+  const groupName = (id: string) => store.listGroups().find((g) => g.id === id)?.name ?? "?";
+
+  /** Partie finie entre membres : enregistrée dans l'historique du groupe (au nom du créateur de la table) et annoncée. */
+  const recordGame = (table: TableInfo, report: GameReport) => {
+    const isNew = store.gameLog(table.groupId, report.summary.id) === null;
+    store.saveGame(table.groupId, { id: table.creatorId, name: table.creatorName }, report.summary, packGameLog(report.log));
+    log("info", "Partie enregistrée dans l'historique", { table: table.id, tours: report.summary.turns });
+    if (isNew) void announceGame(handlerOptions, groupName(table.groupId), report.summary);
+  };
 
   const tables = new TableManager({
     dir: join(options.dataDir, "tables"),
     maxTables: options.maxTables,
     log,
     app: { version: options.version, engine: ENGINE_VERSION },
+    onGameOver: recordGame,
+    ...(options.cardVerifier ? { cardVerifier: options.cardVerifier } : {}),
     ...options.tableOptions,
   });
   await tables.restore();
@@ -110,22 +129,28 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     if (req.method === "GET") {
       return sendJson(res, 200, {
         max: tables.max,
-        tables: tables.list(auth.group.id).map(({ id, createdAt, players, connected, started, finished, creatorId }) => ({
-          id,
-          createdAt,
-          players,
-          connected,
-          started,
-          finished,
-          mine: creatorId === auth.member.id,
+        tables: tables.list(auth.group.id).map((t) => ({
+          id: t.id,
+          createdAt: t.createdAt,
+          creatorName: t.creatorName,
+          players: t.players.map((p) => ({ name: p.name, connected: p.connected })),
+          mode: t.mode,
+          maxPlayers: t.maxPlayers,
+          started: t.started,
+          finished: t.finished,
+          mine: t.creatorId === auth.member.id,
+          seated: t.players.some((p) => p.account === auth.member.id),
         })),
       });
     }
     if (req.method === "POST") {
       try {
-        const { id, hostKey } = tables.create(auth.group.id, auth.member.id);
-        log("info", "Table demandée", { table: id, groupe: auth.group.id });
-        return sendJson(res, 201, { id, hostKey, path: `/tables/${id}`, engine: ENGINE_VERSION, protocol: PROTOCOL_VERSION });
+        const { id, existing } = tables.create(auth.group.id, auth.member);
+        if (!existing) {
+          log("info", "Table demandée", { table: id, groupe: auth.group.id });
+          void announceTable(handlerOptions, auth.member.name, auth.group.name);
+        }
+        return sendJson(res, existing ? 200 : 201, { id, path: `/tables/${id}`, engine: ENGINE_VERSION, protocol: PROTOCOL_VERSION, existing });
       } catch (err) {
         if (err instanceof TableFullError) return sendJson(res, 503, { error: err.message });
         throw err;
@@ -173,13 +198,48 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     const id = /^\/tables\/([0-9a-f]{16})$/.exec((req.url ?? "").split("?")[0]!)?.[1];
     if (!id || !tables.has(id)) return refuse(socket, "404 Not Found");
     wss.handleUpgrade(req, socket, head, (ws) => {
-      if (!tables.attach(id, ws)) {
-        ws.close(4029, "Table pleine ou fermée");
-        return;
-      }
-      log("info", "Connexion à une table", { table: id, compression: ws.extensions.includes("permessage-deflate") });
+      void admit(id, ws).catch((err: unknown) => {
+        log("erreur", "Entrée à une table impossible", { table: id, erreur: (err as Error)?.message ?? String(err) });
+        ws.close(1011, "Erreur du serveur");
+      });
     });
   });
+
+  /**
+   * Entrée à une table : le premier message doit être la présentation (`hello`) avec le jeton d'appareil du
+   * groupe (`auth`). Le jeton est vérifié dans la base (même processus), le membre doit être du groupe de la
+   * table ; la table reçoit ensuite la présentation, sans le jeton, avec l'identité du membre.
+   */
+  async function admit(id: string, ws: WebSocket): Promise<void> {
+    const refuse = (code: number, message: string) => {
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "error", fatal: true, message }));
+      ws.close(code, "Entrée refusée");
+    };
+    const first = await new Promise<Record<string, unknown> | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), HELLO_TIMEOUT_MS);
+      ws.once("message", (data, isBinary) => {
+        clearTimeout(timer);
+        try {
+          const parsed: unknown = isBinary ? null : JSON.parse(data.toString());
+          resolve(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null);
+        } catch {
+          resolve(null);
+        }
+      });
+      ws.once("close", () => resolve(null));
+    });
+    if (ws.readyState !== ws.OPEN) return;
+    if (!first || first.type !== "hello") return refuse(4001, "Présentation attendue.");
+    const { auth: token, ...hello } = first;
+    const auth = typeof token === "string" && token.length <= 200 ? await store.authenticate(token) : null;
+    if (!auth) return refuse(4001, "Connexion au groupe expirée : reconnecte-toi avec Discord pour rejoindre une table en ligne.");
+    if (tables.groupOf(id) !== auth.group.id) return refuse(4003, "Cette table appartient à un autre groupe.");
+    if (ws.readyState !== ws.OPEN) return;
+    if (!tables.attach(id, ws, { account: auth.member.id, name: auth.member.name }, hello)) {
+      return refuse(4029, "Table pleine ou fermée.");
+    }
+    log("info", "Connexion à une table", { table: id, compression: ws.extensions.includes("permessage-deflate") });
+  }
 
   const sweeper = setInterval(() => tables.sweep(), SWEEP_MS);
   sweeper.unref();

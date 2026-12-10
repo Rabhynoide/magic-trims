@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from "@magic-trims/core";
-import { GameHost, type GameReport, type HostSnapshot } from "../src/game-host.js";
+import { GameHost, type ConnectionIdentity, type GameHostOptions, type GameReport, type HostSnapshot } from "../src/game-host.js";
 import { packGameLog, unpackGameLog } from "../src/game-log.js";
 import { fakeDeck } from "./helpers.js";
 
@@ -10,8 +10,9 @@ class Conn {
   constructor(
     readonly host: GameHost,
     readonly id: string,
+    identity?: ConnectionIdentity,
   ) {
-    host.connect(id, (msg) => this.received.push(structuredClone(msg)));
+    host.connect(id, (msg) => this.received.push(structuredClone(msg)), identity);
   }
   /** Les tests de lancement n'ont pas à se déclarer prêts : sauf `manualReady`, un deck choisi vaut « prêt ». */
   manualReady = false;
@@ -647,5 +648,149 @@ describe("traductions partagées", () => {
     const { conns } = setup(2);
     conns[0]!.send({ type: "translations", lang: "<b>", cards: {} } as never);
     expect(conns[0]!.last("error").message).toBe("Traductions invalides.");
+  });
+});
+
+describe("tables du serveur en ligne : identité vérifiée", () => {
+  const alice = { account: "m-alice", name: "Alice du groupe" };
+  const bruno = { account: "m-bruno", name: "Bruno" };
+
+  it("assied le membre sous son nom du groupe, fait du créateur l'hôte et lui rend sa place depuis un autre appareil", () => {
+    const host = new GameHost({ hostKey: "secret", hostAccount: alice.account, botDelayMs: null });
+    const b = new Conn(host, "b", bruno);
+    const a = new Conn(host, "a", alice);
+    // Le nom envoyé par l'appli est ignoré, et Bruno, arrivé le premier, n'est pas l'hôte.
+    expect(b.hello("Pseudo inventé").isHost).toBe(false);
+    const premier = a.hello("Autre", { hostKey: "faux" });
+    expect(premier.isHost).toBe(true);
+    expect(a.last("lobby").lobby.players.map((p) => [p.name, p.isHost])).toEqual([
+      ["Alice du groupe", true],
+      ["Bruno", false],
+    ]);
+    // Même membre, autre appareil, sans jeton : même place ; l'ancienne connexion est coupée.
+    const a2 = new Conn(host, "a2", alice);
+    expect(a2.hello("x").playerId).toBe(premier.playerId);
+    expect(a.last("error")).toMatchObject({ fatal: true });
+    // Le jeton d'un autre membre ne donne pas sa place.
+    const intrus = new Conn(host, "i", { account: "m-chloe", name: "Chloé" });
+    expect(intrus.hello("Chloé", { token: premier.token }).playerId).not.toBe(premier.playerId);
+    expect(host.summary().players.map((p) => p.account)).toEqual(["m-alice", "m-bruno", "m-chloe"]);
+  });
+
+  it("ne laisse pas revenir un membre retiré du salon par l'hôte", () => {
+    const host = new GameHost({ hostKey: "secret", hostAccount: alice.account, botDelayMs: null });
+    const a = new Conn(host, "a", alice);
+    a.hello("Alice");
+    const b = new Conn(host, "b", bruno);
+    const { playerId } = b.hello("Bruno");
+    a.send({ type: "kick", playerId });
+    const retour = new Conn(host, "b2", bruno);
+    retour.send({ type: "hello", protocol: PROTOCOL_VERSION, name: "Bruno" });
+    expect(retour.last("error")).toMatchObject({ fatal: true, message: "L'hôte t'a retiré de cette table." });
+  });
+
+  it("vérifie aussi le deck de l'hôte quand il n'est pas l'arbitre", async () => {
+    const verifier = vi.fn(async () => "Texte de carte modifié : Alice Card 3.");
+    const host = new GameHost({ hostKey: "secret", hostAccount: alice.account, botDelayMs: null, cardVerifier: verifier, verifyHostDeck: true });
+    const a = new Conn(host, "a", alice);
+    a.hello("Alice");
+    a.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    await vi.waitFor(() => expect(a.last("error").message).toContain("Alice Card 3"));
+    expect(verifier).toHaveBeenCalledOnce();
+  });
+});
+
+describe("tables du serveur en ligne : vote quand un joueur est déconnecté", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function partie(count: number, extra: Partial<GameHostOptions> = {}) {
+    vi.useFakeTimers();
+    const ends: string[][] = [];
+    const host = new GameHost({
+      hostKey: "secret",
+      hostAccount: "m0",
+      seed: 5,
+      botDelayMs: null,
+      disconnectVote: { graceMs: 30_000, retryMs: 300_000, onEnd: (names) => ends.push(names) },
+      ...extra,
+    });
+    const names = ["Alice", "Bruno", "Chloé", "David"];
+    const conns = names.slice(0, count).map((name, i) => new Conn(host, `c${i}`, { account: `m${i}`, name }));
+    conns.forEach((c, i) => c.hello(names[i]!));
+    conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(names[i]!) }));
+    conns[0]!.send({ type: "start" });
+    for (const c of conns) c.send({ type: "action", action: { type: "keepHand" } });
+    return { host, conns, ends };
+  }
+  const votes = (c: Conn) => c.received.filter((m): m is Extract<ServerMessage, { type: "vote" }> => m.type === "vote");
+
+  it("ouvre le vote après le délai de grâce, et l'annule si le joueur revient", () => {
+    const { host, conns } = partie(3);
+    host.disconnect("c2");
+    vi.advanceTimersByTime(29_000);
+    expect(votes(conns[0]!)).toEqual([]);
+    vi.advanceTimersByTime(1_000);
+    const ouvert = votes(conns[0]!).at(-1)!;
+    expect(ouvert.vote).toMatchObject({ absent: [{ name: "Chloé" }], votes: {} });
+    expect(ouvert.vote!.voters).toHaveLength(2);
+    // Chloé revient (autre connexion, même membre) : le vote disparaît.
+    const retour = new Conn(host, "c2bis", { account: "m2", name: "Chloé" });
+    retour.hello("Chloé");
+    expect(votes(conns[0]!).at(-1)!.vote).toBeNull();
+    expect(votes(conns[0]!).at(-1)!.decided).toBeUndefined();
+  });
+
+  it("une reconnexion rapide ne déclenche pas de vote", () => {
+    const { host, conns } = partie(2);
+    host.disconnect("c1");
+    vi.advanceTimersByTime(10_000);
+    new Conn(host, "c1bis", { account: "m1", name: "Bruno" }).hello("Bruno");
+    vi.advanceTimersByTime(60_000);
+    expect(votes(conns[0]!)).toEqual([]);
+  });
+
+  it("attendre à égalité, puis nouveau vote 5 minutes plus tard ; terminer à la majorité", () => {
+    const { host, conns, ends } = partie(3);
+    host.disconnect("c2");
+    vi.advanceTimersByTime(30_000);
+    conns[0]!.send({ type: "vote", choice: "terminer" });
+    expect(votes(conns[1]!).at(-1)!.vote!.votes).toEqual({ [conns[0]!.last("welcome").playerId]: "terminer" });
+    conns[1]!.send({ type: "vote", choice: "attendre" });
+    expect(votes(conns[0]!).at(-1)).toMatchObject({ vote: null, decided: "attendre" });
+    expect(ends).toEqual([]);
+    vi.advanceTimersByTime(299_000);
+    expect(votes(conns[0]!).at(-1)!.vote).toBeNull();
+    vi.advanceTimersByTime(1_000);
+    expect(votes(conns[0]!).at(-1)!.vote).not.toBeNull();
+    conns[0]!.send({ type: "vote", choice: "terminer" });
+    conns[1]!.send({ type: "vote", choice: "terminer" });
+    expect(votes(conns[0]!).at(-1)).toMatchObject({ vote: null, decided: "terminer" });
+    expect(ends).toEqual([["Chloé"]]);
+    // Plus rien n'est accepté ensuite.
+    conns[0]!.send({ type: "action", action: { type: "passPriority" } } as never);
+    expect(conns[0]!.last("error").message).toBe("La partie a été arrêtée par vote.");
+  });
+
+  it("refuse le vote d'un joueur absent ou hors vote, et un choix inconnu", () => {
+    const { host, conns } = partie(2);
+    conns[0]!.send({ type: "vote", choice: "attendre" });
+    expect(conns[0]!.last("error").message).toBe("Aucun vote en cours.");
+    host.disconnect("c1");
+    vi.advanceTimersByTime(30_000);
+    conns[0]!.send({ type: "vote", choice: "peut-être" as never });
+    expect(conns[0]!.last("error").message).toBe("Vote invalide.");
+  });
+
+  it("n'attend pas un joueur qui a déjà perdu, et pas de vote sans l'option (hôte de l'appli)", () => {
+    const { host, conns } = partie(3);
+    conns[2]!.send({ type: "action", action: { type: "concede" } });
+    host.disconnect("c2");
+    vi.advanceTimersByTime(60_000);
+    expect(votes(conns[0]!)).toEqual([]);
+
+    const local = partie(2, { disconnectVote: undefined });
+    local.host.disconnect("c1");
+    vi.advanceTimersByTime(60_000);
+    expect(votes(local.conns[0]!)).toEqual([]);
   });
 });

@@ -107,6 +107,11 @@ export type ClientMessage =
       hostKey?: string;
       /** Version de l'appli du joueur, pour signaler les différences dans le salon. */
       app?: AppVersion;
+      /**
+       * Tables du serveur en ligne : jeton d'appareil du serveur central (connexion Discord). Le serveur le
+       * vérifie avant de transmettre le message à la table ; l'hôte de l'appli l'ignore.
+       */
+      auth?: string;
     }
   | { type: "setDeck"; deck: ResolvedDeck; schemes?: CardData[] }
   /** Indique qu'on est prêt (impossible sans deck ; changer de deck retire le statut). */
@@ -123,6 +128,8 @@ export type ClientMessage =
   | { type: "chat"; text: string }
   /** Traductions trouvées par ce joueur (au plus `TRANSLATIONS_PER_MESSAGE` cartes), transmises aux autres par l'hôte. */
   | { type: "translations"; lang: string; cards: SharedTranslations }
+  /** Vote ouvert quand un joueur est déconnecté (tables du serveur en ligne). */
+  | { type: "vote"; choice: DisconnectChoice }
   | { type: "ping" };
 
 export type ServerMessage =
@@ -142,7 +149,27 @@ export type ServerMessage =
   | { type: "error"; message: string; fatal?: boolean }
   /** Traductions partagées par les autres joueurs (toutes à l'arrivée, puis les nouvelles). */
   | { type: "translations"; lang: string; cards: SharedTranslations }
+  /**
+   * Vote « attendre / mettre fin » quand un joueur est déconnecté (tables du serveur en ligne) : `vote`
+   * nul quand il n'y en a pas (ou plus). `decided` : décision qui vient de clore le vote.
+   */
+  | { type: "vote"; vote: DisconnectVote | null; decided?: DisconnectChoice }
   | { type: "pong" };
+
+/** Réponse au vote d'un joueur déconnecté. */
+export type DisconnectChoice = "attendre" | "terminer";
+
+/** Vote en cours sur une table du serveur en ligne : un ou plusieurs joueurs sont partis. */
+export interface DisconnectVote {
+  /** Joueurs déconnectés attendus (nom affiché). */
+  absent: { id: PlayerId; name: string }[];
+  /** Joueurs connectés qui votent. */
+  voters: PlayerId[];
+  /** Votes déjà exprimés. */
+  votes: Partial<Record<PlayerId, DisconnectChoice>>;
+  /** Heure (serveur) d'ouverture du vote. */
+  openedAt: number;
+}
 
 // ---------------------------------------------------------------------------
 // Code de connexion : l'adresse IPv4 et le port de l'hôte, en 10 caractères

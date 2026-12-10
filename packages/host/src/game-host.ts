@@ -39,6 +39,8 @@ import {
   type TurnSnapshot,
   type LobbyConfig,
   type LobbyState,
+  type DisconnectChoice,
+  type DisconnectVote,
   type PlayerId,
   type ResolvedDeck,
   type ServerMessage,
@@ -95,6 +97,26 @@ interface HostedPlayer {
   botLevel?: BotLevel;
   /** Version de l'appli, reçue à chaque connexion. */
   app?: AppVersion;
+  /**
+   * Tables du serveur en ligne : membre du groupe (serveur central) assis à cette place. Il la reprend à
+   * chaque connexion vérifiée, quel que soit l'appareil ; personne d'autre ne peut la prendre.
+   */
+  account?: string;
+}
+
+/** Identité vérifiée d'une connexion (tables du serveur en ligne : membre du groupe Discord). */
+export interface ConnectionIdentity {
+  /** Identifiant du membre dans le serveur central. */
+  account: string;
+  /** Nom du membre dans le groupe : c'est celui affiché à la table. */
+  name: string;
+}
+
+/** Ce qu'une liste de tables montre d'une table (sans rien de secret). */
+export interface HostSummary {
+  mode: LobbyConfig["mode"];
+  maxPlayers: number;
+  players: { name: string; connected: boolean; account?: string; isHost: boolean }[];
 }
 
 /** Tout ce qu'il faut pour reprendre une partie (sauvegarde sur disque). */
@@ -145,11 +167,31 @@ export interface GameHostOptions {
    * vérification (tests, serveur en ligne de commande). Jamais appliqué au deck de l'hôte ni à ses bots.
    */
   cardVerifier?: CardVerifier;
+  /** Tables du serveur en ligne : le deck de l'hôte de la table est vérifié comme les autres (personne n'y est l'arbitre). */
+  verifyHostDeck?: boolean;
   /**
    * Faux sur les tables du serveur en ligne : il ne fait pas réfléchir les bots (trop de CPU) ; ils y seront
    * pilotés par l'appli d'un joueur (lot 3 de docs/etudes/parties-en-ligne.md). Vrai par défaut.
    */
   allowBots?: boolean;
+  /**
+   * Tables du serveur en ligne : le membre qui a ouvert la table en est l'hôte, depuis n'importe quel
+   * appareil (en plus de la clé d'hôte).
+   */
+  hostAccount?: string;
+  /**
+   * Tables du serveur en ligne : quand un joueur est déconnecté pendant la partie, les autres votent pour
+   * l'attendre ou mettre fin à la partie (décision du user, docs/etudes/parties-en-ligne.md). Absent : pas de
+   * vote (hôte de l'appli : on attend toujours).
+   */
+  disconnectVote?: {
+    /** Délai avant d'ouvrir le vote (30 s par défaut : une reconnexion rapide n'en déclenche pas). */
+    graceMs?: number;
+    /** Après « attendre », délai avant de revoter si le joueur n'est toujours pas revenu (5 min par défaut). */
+    retryMs?: number;
+    /** Les joueurs ont voté pour mettre fin à la partie : la table doit être fermée. */
+    onEnd: (absentNames: string[]) => void;
+  };
 }
 
 /** Réflexion d'un bot ailleurs que sur le fil principal (voir `GameHostOptions.botThinker`). */
@@ -171,7 +213,7 @@ export class GameHost {
   private config: LobbyConfig = { mode: "freeForAll" };
   private planarDeck: CardData[] = [];
   private game: GameState | null = null;
-  private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null }>();
+  private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null; identity?: ConnectionIdentity }>();
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
   /** Traductions de cartes partagées par les joueurs (en mémoire, pour toute la session). */
@@ -188,6 +230,15 @@ export class GameHost {
   private deadline: number | null = null;
   private waiting: PlayerId[] = [];
   private record: GameRecord | null = null;
+  /** Vote en cours sur un joueur déconnecté (`disconnectVote`). */
+  private vote: { absent: PlayerId[]; votes: Map<PlayerId, DisconnectChoice>; openedAt: number } | null = null;
+  /** Heure à laquelle ouvrir le vote si quelqu'un est toujours absent. */
+  private voteDue: number | null = null;
+  private voteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Partie arrêtée par vote : plus rien n'est accepté. */
+  private endedByVote = false;
+  /** Membres retirés du salon par l'hôte (tables en ligne) : ils ne peuvent pas revenir. */
+  private readonly kickedAccounts = new Set<string>();
   /** Début de la session de jeu de l'hôte en cours (pour le temps de jeu). */
   private sessionStart = Date.now();
 
@@ -210,6 +261,7 @@ export class GameHost {
     }
     host.scheduleBots();
     host.updateClock(null);
+    host.reviewAbsences();
     return host;
   }
 
@@ -236,8 +288,23 @@ export class GameHost {
     };
   }
 
-  connect(connId: string, send: Send): void {
-    this.connections.set(connId, { send, playerId: null });
+  /** Nouvelle connexion. `identity` : membre vérifié par le serveur en ligne (absent sur l'hôte de l'appli). */
+  connect(connId: string, send: Send, identity?: ConnectionIdentity): void {
+    this.connections.set(connId, { send, playerId: null, ...(identity ? { identity } : {}) });
+  }
+
+  /** Mode, places et connexions, pour la liste des tables du serveur en ligne. */
+  summary(): HostSummary {
+    return {
+      mode: this.config.mode,
+      maxPlayers: MAX_PLAYERS,
+      players: this.players.map((p) => ({
+        name: p.name,
+        connected: p.isBot === true || p.connId !== null,
+        isHost: p.isHost,
+        ...(p.account ? { account: p.account } : {}),
+      })),
+    };
   }
 
   disconnect(connId: string): void {
@@ -247,6 +314,7 @@ export class GameHost {
     if (player && player.connId === connId) {
       player.connId = null;
       this.broadcastLobby();
+      this.reviewAbsences();
     }
   }
 
@@ -258,6 +326,7 @@ export class GameHost {
       const msg = parseMessage(raw);
       if (msg.type === "hello") return this.hello(connId, msg);
       if (msg.type === "ping") return conn.send({ type: "pong" });
+      if (this.endedByVote) throw new HostError("La partie a été arrêtée par vote.");
       const player = conn.playerId ? this.player(conn.playerId) : undefined;
       if (!player || player.connId !== connId) {
         throw new HostError("Présente-toi d'abord.");
@@ -281,6 +350,8 @@ export class GameHost {
           return this.action(player, msg.action, msg.requestId);
         case "translations":
           return this.shareTranslations(player, msg.lang, msg.cards);
+        case "vote":
+          return this.castVote(player, msg.choice);
       }
     } catch (err) {
       const message = err instanceof HostError ? err.message : "Message invalide.";
@@ -300,9 +371,21 @@ export class GameHost {
       });
     }
 
-    let player = msg.token ? this.players.find((p) => p.token === msg.token) : undefined;
-    const wantsHost = msg.hostKey !== undefined && msg.hostKey === this.hostKey;
-    if (!player && wantsHost) player = this.players.find((p) => p.isHost);
+    const identity = conn.identity;
+    let player: HostedPlayer | undefined;
+    let wantsHost: boolean;
+    if (identity) {
+      // Table en ligne : la place suit le membre vérifié, pas le jeton ni la clé de l'appareil.
+      if (this.kickedAccounts.has(identity.account)) {
+        return conn.send({ type: "error", fatal: true, message: "L'hôte t'a retiré de cette table." });
+      }
+      player = this.players.find((p) => p.account === identity.account);
+      wantsHost = identity.account === this.options.hostAccount && !this.players.some((p) => p.isHost && p !== player);
+    } else {
+      player = msg.token ? this.players.find((p) => p.token === msg.token) : undefined;
+      wantsHost = msg.hostKey !== undefined && msg.hostKey === this.hostKey;
+      if (!player && wantsHost) player = this.players.find((p) => p.isHost);
+    }
 
     if (!player) {
       if (this.started) {
@@ -313,12 +396,13 @@ export class GameHost {
       }
       player = {
         id: `p${randomBytes(4).toString("hex")}`,
-        name: this.uniqueName(cleanName(msg.name)),
+        name: this.uniqueName(cleanName(identity ? identity.name : msg.name)),
         token: randomBytes(16).toString("hex"),
         isHost: wantsHost,
         deck: null,
         schemes: [],
         connId: null,
+        ...(identity ? { account: identity.account } : {}),
       };
       // L'hôte est toujours affiché en premier.
       if (wantsHost) this.players.unshift(player);
@@ -346,6 +430,8 @@ export class GameHost {
       for (const chunk of chunkTranslations(cards)) this.sendTo(player, { type: "translations", lang, cards: chunk });
     }
     this.changed();
+    // Un vote en cours est renvoyé à tous (le nouvel arrivant compris, et la liste des votants change).
+    this.reviewAbsences();
   }
 
   private setDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
@@ -356,7 +442,7 @@ export class GameHost {
     }
     assertPlayable(deck);
     const verifier = this.options.cardVerifier;
-    if (!verifier || player.isHost) return this.storeDeck(player, deck, schemes);
+    if (!verifier || (player.isHost && !this.options.verifyHostDeck)) return this.storeDeck(player, deck, schemes);
     // Les cartes d'un autre joueur sont comparées à Scryfall avant d'être acceptées ; une seule
     // vérification compte par joueur (un deck plus récent annule celui en cours de vérification).
     const ticket = (this.deckTickets.get(player.id) ?? 0) + 1;
@@ -561,13 +647,115 @@ export class GameHost {
     }, delay);
   }
 
-  /** Arrête les bots (fermeture de la partie). */
+  /** Arrête les bots, le chrono et le vote (fermeture de la partie). */
   stopBots(): void {
     this.botEpoch++;
     if (this.botTimer) clearTimeout(this.botTimer);
     this.botTimer = null;
+    if (this.voteTimer) clearTimeout(this.voteTimer);
+    this.voteTimer = null;
     if (this.clockTimer) clearTimeout(this.clockTimer);
     this.clockTimer = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Vote quand un joueur est déconnecté (tables du serveur en ligne)
+
+  /**
+   * Revoit le vote après un changement (connexion, déconnexion, action, reprise) : un joueur encore en jeu
+   * déconnecté pendant `graceMs` ouvre un vote parmi les joueurs connectés ; son retour l'annule.
+   */
+  private reviewAbsences(): void {
+    const settings = this.options.disconnectVote;
+    if (!settings) return;
+    const game = this.game;
+    const outcome = game ? evaluateOutcome(game) : null;
+    const over = !outcome || this.endedByVote || outcome.winners !== null;
+    const absent = over ? [] : this.players.filter((p) => !p.isBot && !(p.id in outcome.eliminated) && p.connId === null);
+    const voters = this.voters();
+    if (absent.length === 0 || voters.length === 0) {
+      if (this.voteTimer) clearTimeout(this.voteTimer);
+      this.voteTimer = null;
+      // Tout le monde est revenu : le prochain départ redonne le délai de grâce complet.
+      if (absent.length === 0) this.voteDue = null;
+      if (this.vote) {
+        this.vote = null;
+        this.broadcast({ type: "vote", vote: null });
+      }
+      return;
+    }
+    if (this.vote) {
+      this.vote.absent = absent.map((p) => p.id);
+      for (const id of [...this.vote.votes.keys()]) if (!voters.some((p) => p.id === id)) this.vote.votes.delete(id);
+      if (!this.decideVote()) this.broadcast({ type: "vote", vote: this.voteState() });
+      return;
+    }
+    const now = Date.now();
+    this.voteDue ??= now + (settings.graceMs ?? 30_000);
+    if (now < this.voteDue) {
+      if (!this.voteTimer) {
+        this.voteTimer = setTimeout(() => {
+          this.voteTimer = null;
+          this.reviewAbsences();
+        }, this.voteDue - now);
+      }
+      return;
+    }
+    this.vote = { absent: absent.map((p) => p.id), votes: new Map(), openedAt: now };
+    this.broadcast({ type: "vote", vote: this.voteState() });
+  }
+
+  /** Joueurs connectés qui votent : ceux encore en jeu, ou tous les connectés s'il n'en reste aucun. */
+  private voters(): HostedPlayer[] {
+    const connected = this.players.filter((p) => !p.isBot && p.connId !== null);
+    const eliminated = this.game ? evaluateOutcome(this.game).eliminated : {};
+    const playing = connected.filter((p) => !(p.id in eliminated));
+    return playing.length ? playing : connected;
+  }
+
+  private voteState(): DisconnectVote {
+    const vote = this.vote!;
+    return {
+      absent: vote.absent.map((id) => ({ id, name: this.player(id)?.name ?? id })),
+      voters: this.voters().map((p) => p.id),
+      votes: Object.fromEntries(vote.votes),
+      openedAt: vote.openedAt,
+    };
+  }
+
+  private castVote(player: HostedPlayer, choice: unknown): void {
+    if (choice !== "attendre" && choice !== "terminer") throw new HostError("Vote invalide.");
+    if (!this.vote) throw new HostError("Aucun vote en cours.");
+    if (!this.voters().includes(player)) throw new HostError("Tu ne participes pas à ce vote.");
+    this.vote.votes.set(player.id, choice);
+    if (!this.decideVote()) this.broadcast({ type: "vote", vote: this.voteState() });
+  }
+
+  /**
+   * Majorité des joueurs qui votent : « terminer » l'emporte avec plus de la moitié des voix, « attendre »
+   * avec au moins la moitié (une égalité fait attendre). Vrai si le vote est clos.
+   */
+  private decideVote(): boolean {
+    const vote = this.vote;
+    if (!vote) return false;
+    const voters = this.voters().length;
+    const count = (c: DisconnectChoice) => [...vote.votes.values()].filter((v) => v === c).length;
+    const decided: DisconnectChoice | null = count("terminer") * 2 > voters ? "terminer" : count("attendre") * 2 >= voters ? "attendre" : null;
+    if (!decided) return false;
+    const absentNames = vote.absent.map((id) => this.player(id)?.name ?? id);
+    this.vote = null;
+    this.broadcast({ type: "vote", vote: null, decided });
+    if (decided === "attendre") {
+      this.voteDue = Date.now() + (this.options.disconnectVote?.retryMs ?? 5 * 60_000);
+      this.reviewAbsences();
+      return true;
+    }
+    this.endedByVote = true;
+    this.stopBots();
+    this.deadline = null;
+    this.broadcast({ type: "clock", clock: null });
+    this.options.disconnectVote?.onEnd(absentNames);
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -648,6 +836,7 @@ export class GameHost {
     const target = this.player(targetId);
     if (!target || target.isHost) throw new HostError("Joueur introuvable.");
     this.players = this.players.filter((p) => p !== target);
+    if (target.account) this.kickedAccounts.add(target.account);
     if (target.connId) {
       const conn = this.connections.get(target.connId);
       conn?.send({ type: "error", fatal: true, message: "L'hôte t'a retiré de la partie." });
@@ -709,6 +898,8 @@ export class GameHost {
     this.changed();
     this.scheduleBots();
     this.updateClock(player.id);
+    // Un joueur absent peut avoir perdu (ou la partie être finie) : plus besoin de l'attendre.
+    if (this.vote || this.voteDue !== null) this.reviewAbsences();
   }
 
   // -------------------------------------------------------------------------
@@ -1033,7 +1224,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "ping"];
+  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

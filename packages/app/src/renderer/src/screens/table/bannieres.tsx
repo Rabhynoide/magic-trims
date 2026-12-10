@@ -4,6 +4,7 @@ import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, targetSlots } from "../../menus";
 import { ui, useUi } from "../../ui-store";
+import { session, useSession } from "../../session";
 import { act, opponents, hasPriority } from "./utils";
 
 /**
@@ -303,6 +304,39 @@ export function NameTypeBanner(props: { view: GameView }) {
         <strong>{name}</strong> s'attache : choisis un nom de carte de créature et un type de créature.
       </span>
       <button className="primary" onClick={() => void choose()}>Choisir le nom et le type</button>
+    </div>
+  );
+}
+
+/**
+ * Table en ligne : un joueur est déconnecté depuis un moment, les autres votent pour l'attendre ou mettre
+ * fin à la partie (majorité ; une égalité fait attendre).
+ */
+export function VoteBanner(props: { view: GameView }) {
+  const vote = useSession().vote;
+  if (!vote) return null;
+  const me = props.view.viewerId;
+  const names = vote.absent.map((p) => p.name).join(", ");
+  const mine = vote.votes[me];
+  const counts = { attendre: 0, terminer: 0 };
+  for (const v of Object.values(vote.votes)) if (v) counts[v]++;
+  const canVote = vote.voters.includes(me);
+  return (
+    <div className="targeting-banner" role="status" data-testid="vote-deconnexion">
+      <span>
+        <strong>{names}</strong> {vote.absent.length > 1 ? "sont déconnectés" : "est déconnecté"}. Attendre ou mettre fin à la partie ?{" "}
+        ({counts.attendre} pour attendre, {counts.terminer} pour terminer, sur {vote.voters.length})
+      </span>
+      {canVote && (
+        <>
+          <button disabled={mine === "attendre"} onClick={() => session.voteDisconnect("attendre")}>
+            Attendre
+          </button>
+          <button disabled={mine === "terminer"} onClick={() => session.voteDisconnect("terminer")}>
+            Mettre fin à la partie
+          </button>
+        </>
+      )}
     </div>
   );
 }

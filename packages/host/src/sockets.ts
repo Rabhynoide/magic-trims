@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ServerOptions, WebSocket, WebSocketServer } from "ws";
-import type { GameHost } from "./game-host.js";
+import type { ConnectionIdentity, GameHost } from "./game-host.js";
 import { RateLimiter } from "./rate-limit.js";
 
 /**
@@ -34,6 +34,10 @@ export const WS_SERVER_OPTIONS = {
 export interface SocketHooks {
   /** Appelé à la fermeture de la connexion (après `host.disconnect`). */
   onClose?: () => void;
+  /** Membre vérifié par le serveur en ligne avant le branchement (voir `GameHost.connect`). */
+  identity?: ConnectionIdentity;
+  /** Premier message déjà lu (et vérifié) par le serveur en ligne, à traiter tout de suite. */
+  first?: unknown;
 }
 
 /**
@@ -48,7 +52,7 @@ export function attachSocket(host: GameHost, socket: WebSocket, alive: WeakMap<W
     if (socket.readyState !== socket.OPEN) return;
     socket.send(JSON.stringify(msg));
     if (msg.type === "error" && msg.fatal) socket.close(4000, "fatal");
-  });
+  }, hooks.identity);
   socket.on("pong", () => alive.set(socket, true));
   const limiter = new RateLimiter();
   socket.on("message", (data, isBinary) => {
@@ -69,6 +73,7 @@ export function attachSocket(host: GameHost, socket: WebSocket, alive: WeakMap<W
     hooks.onClose?.();
   });
   socket.on("error", () => socket.terminate());
+  if (hooks.first !== undefined) host.receive(connId, hooks.first);
 }
 
 /** Détecte les connexions mortes (PC en veille, Wi-Fi coupé…) : ping toutes les 15 s. Rend la fonction d'arrêt. */

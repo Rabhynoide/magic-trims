@@ -9,7 +9,7 @@ import { useUi } from "../ui-store";
 import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
 import { useCombatUi, CombatPanel, DamageSplitPanel } from "./table/combat";
 import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
-import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner } from "./table/bannieres";
+import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, PhaseBar, Toolbar } from "./table/barre";
@@ -37,6 +37,7 @@ export function Table() {
     <StackTargetsProvider view={view}>
     <div className={`table ${targeting ? "targeting" : ""}`}>
       <div className="table-main" data-testid="table">
+        <VoteBanner view={view} />
         <TargetingBanner />
         {!targeting && <DecisionBanner view={view} />}
         {!targeting && <CopyTargetsBanner view={view} />}
