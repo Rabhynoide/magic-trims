@@ -36,6 +36,8 @@ async function start(extra: Partial<ServeurOptions> = {}) {
     hostname: "127.0.0.1",
     dataDir,
     maxTables: 2,
+    languesCartes: ["fr"],
+    traductionsDeFond: false,
     trustProxy: false,
     version: "test",
     adminKey: "cle-admin-assez-longue-pour-le-test",

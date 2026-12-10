@@ -1,4 +1,5 @@
-import { ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
+import { CARD_LANGUAGES, ROOM_TTL_MS, type OpenRoom, type OpenRoomInput } from "@magic-trims/core";
+import { TRANSLATION_TABLES, TranslationStore } from "./traductions.js";
 import type { AccountDeck, AccountDeckInfo, CentralDevice, CentralGroup, CentralMember, GameHistoryEntry, GameSummary, ResolvedDeck, SharedDeck } from "@magic-trims/core";
 
 /**
@@ -108,7 +109,7 @@ CREATE TABLE IF NOT EXISTS game_logs (
 `;
 
 /** Tables à vider, enfants d'abord. */
-const TABLES_TO_DROP = ["game_logs", "games", "account_decks", "decks", "devices", "auth_states", "members", "groups", "meta"];
+const TABLES_TO_DROP = [...TRANSLATION_TABLES, "game_logs", "games", "account_decks", "decks", "devices", "auth_states", "members", "groups", "meta"];
 
 /** Taille d'un morceau de journal (caractères base64). */
 const LOG_CHUNK = 1_000_000;
@@ -183,6 +184,8 @@ export class CentralStore {
    * est inutilisable tant que `reset()` n'a pas été lancé (commande `reinitialiser`).
    */
   readonly needsReset: boolean;
+  /** Traductions de cartes et catalogue des cartes à traduire (lot 5). */
+  translations!: TranslationStore;
 
   constructor(private readonly sql: Sql) {
     const tables = sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
@@ -196,6 +199,29 @@ export class CentralStore {
   private create(): void {
     this.sql.script(SCHEMA);
     this.sql.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)", SCHEMA_VERSION);
+    this.translations = new TranslationStore(this.sql);
+  }
+
+  /** Valeur gardée en base pour la tâche de fond (« meta »). */
+  getMeta(key: string): string | undefined {
+    return this.sql.all<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)[0]?.value;
+  }
+
+  setMeta(key: string, value: string): void {
+    this.sql.run("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, value);
+  }
+
+  /** Langues de cartes demandées par les applis : la tâche de fond du serveur les traduit aussi (voir `packages/serveur`). */
+  requestedCardLangs(): string[] {
+    return (this.getMeta("langues_cartes") ?? "").split(",").filter(Boolean);
+  }
+
+  noteCardLang(lang: string): void {
+    if (lang === "en" || !CARD_LANGUAGES.some((l) => l.code === lang)) return;
+    const known = new Set(this.requestedCardLangs());
+    if (known.has(lang)) return;
+    known.add(lang);
+    this.setMeta("langues_cartes", [...known].sort().join(","));
   }
 
   /** Efface toutes les données (groupes, joueurs, decks, parties) et repart d'un schéma neuf. */

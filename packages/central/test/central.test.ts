@@ -599,3 +599,89 @@ describe("annonces Discord des résultats et des decks", () => {
     expect(refused.hooks).toHaveLength(2);
   });
 });
+
+describe("traductions du serveur", () => {
+  const fr = (name: string) => ({ lang: "fr", name, typeLine: "Artefact", oracleText: "Texte." });
+
+  it("ne renvoie que les changements depuis la dernière visite, page par page", async () => {
+    const { server, group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    expect(await client.getTranslations("fr", 0)).toMatchObject({ cards: {}, since: 0, more: false });
+    const t = server.store.translations;
+    t.save("fr", { a: fr("Anneau"), b: null, c: fr("Cube") }, "scryfall", 1000);
+    const first = await client.getTranslations("fr", 0);
+    expect(Object.keys(first.cards)).toEqual(["a", "b", "c"]);
+    expect(first.cards.b).toBeNull();
+    // Rien de nouveau : réponse vide, même date.
+    expect(await client.getTranslations("fr", first.since)).toMatchObject({ cards: {}, since: first.since, more: false });
+    // Un changement : seulement celui-là. Dans la même milliseconde, les dates restent distinctes.
+    t.save("fr", { d: fr("Dé") }, "scryfall", 1000);
+    const next = await client.getTranslations("fr", first.since);
+    expect(Object.keys(next.cards)).toEqual(["d"]);
+    expect(next.since).toBeGreaterThan(first.since);
+    // Pagination : 3 cartes par page → plusieurs pages sans doublon ni oubli.
+    const seen: string[] = [];
+    let since = 0;
+    for (;;) {
+      const page = t.list("fr", since, 3);
+      seen.push(...Object.keys(page.cards));
+      since = page.since;
+      if (!page.more) break;
+      expect(page.remaining).toBeGreaterThan(0);
+    }
+    expect(seen).toEqual(["a", "b", "c", "d"]);
+    // Une autre langue est indépendante.
+    expect((await client.getTranslations("de", 0)).cards).toEqual({});
+  });
+
+  it("reçoit les traductions des applis sans écraser celles du serveur", async () => {
+    const { server, group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    expect(await client.putTranslations("fr", { a: fr("Anneau"), z: null })).toEqual({ saved: 2 });
+    // Un joueur ne remplace ni une traduction connue ni ne la remplace par « aucune ».
+    expect(await client.putTranslations("fr", { a: fr("FAUX"), z: fr("Zénith") })).toEqual({ saved: 1 });
+    const page = await client.getTranslations("fr", 0);
+    expect(page.cards.a).toMatchObject({ name: "Anneau" });
+    expect(page.cards.z).toMatchObject({ name: "Zénith" });
+    await client.putTranslations("fr", { a: null });
+    expect((await client.getTranslations("fr", 0)).cards.a).toMatchObject({ name: "Anneau" });
+    // La recherche du serveur auprès de Scryfall fait foi : elle corrige, sans que « aucune » efface une traduction.
+    server.store.translations.save("fr", { a: fr("Anneau corrigé") }, "scryfall");
+    server.store.translations.save("fr", { a: null }, "scryfall");
+    expect((await client.getTranslations("fr", 0)).cards.a).toMatchObject({ name: "Anneau corrigé" });
+  });
+
+  it("refuse l'anonyme, une langue invalide et un lot illisible", async () => {
+    const { group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    expect((await fetch(`${url}/api/translations?lang=fr&depuis=0`)).status).toBe(401);
+    expect((await fetch(`${url}/api/translations?lang=FR!&depuis=0`, { headers: { Authorization: "Bearer x" } })).status).toBe(401);
+    await expect(client.getTranslations("français", 0)).rejects.toBeInstanceOf(CentralError);
+    await expect(client.putTranslations("fr", { a: { lang: "de", name: "x" } as never })).resolves.toEqual({ saved: 0 });
+    await expect(client.putTranslations("fr", Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`c${i}`, null])))).rejects.toBeInstanceOf(CentralError);
+  });
+
+  it("garde le catalogue des cartes de decks partagés et importés, et compte l'avancement", async () => {
+    const { server, group, url } = await start();
+    const { client } = await join(url, group.id, "1", "Rémi");
+    const cardOf = (id: string) => ({ id, oracleId: `o-${id}`, name: id, set: "c21", collectorNumber: "1", typeLine: "Land" });
+    const withCards = (...ids: string[]) =>
+      ({ commanders: [cardOf(ids[0]!)], cards: ids.slice(1).map((id) => ({ card: cardOf(id), quantity: 1 })) }) as unknown as ResolvedDeck;
+    await client.shareDeck({ id: "d1", name: "Partagé", text: "", deck: withCards("a", "b") });
+    await client.putMyDeck({ id: "d2", name: "Privé", text: "", deck: withCards("b", "c"), updatedAt: Date.now() });
+    const t = server.store.translations;
+    expect(t.scanDecks(0)).toMatchObject({ scanned: 2, added: 3 });
+    expect(t.stats("fr")).toEqual({ catalog: 3, translated: 0, none: 0, pending: 3 });
+    expect(t.toFetch("fr", 0, 10).map((c) => c.id)).toEqual(["a", "b", "c"]);
+    t.save("fr", { a: fr("A"), b: null }, "scryfall", 5000);
+    expect(t.stats("fr")).toEqual({ catalog: 3, translated: 1, none: 1, pending: 1 });
+    expect((await client.translationStats("fr")).pending).toBe(1);
+    // « Aucune traduction » : cherchée à nouveau seulement après le délai.
+    expect(t.toFetch("fr", 4000, 10).map((c) => c.id)).toEqual(["c"]);
+    expect(t.toFetch("fr", 6000, 10).map((c) => c.id)).toEqual(["c", "b"]);
+    // La langue demandée par une appli est retenue pour la tâche de fond (seulement une vraie langue de carte).
+    await client.getTranslations("de", 0);
+    await client.getTranslations("zz", 0);
+    expect(server.store.requestedCardLangs()).toEqual(["de"]);
+  });
+});

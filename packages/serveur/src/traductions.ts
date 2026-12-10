@@ -1,0 +1,193 @@
+import {
+  parseDeckList,
+  resolveDeck,
+  ScryfallClient,
+  type CardData,
+  type LocalizedCard,
+  type SharedTranslations,
+} from "@magic-trims/core";
+import type { CatalogCard, CentralStore } from "@magic-trims/central";
+import type { Journal } from "./journal.js";
+import type { ListePrecons } from "./precons.js";
+
+/**
+ * Tâche de fond des traductions (lot 5 de `docs/etudes/parties-en-ligne.md`) : tant que le serveur tourne,
+ * même sans partie, elle
+ *  1. ajoute au catalogue les cartes des decks partagés et importés (décks modifiés depuis son dernier passage) ;
+ *  2. résout chez Scryfall les cartes des préconstruits livrés avec l'image, un deck à la fois ;
+ *  3. cherche chez Scryfall les traductions manquantes (15 cartes par lot) pour chaque langue suivie.
+ * Elle respecte les quotas de Scryfall (voir `scryfallDeFond`), et reprend où elle s'était arrêtée après un
+ * redémarrage (tout est dans la base). Une panne de Scryfall l'espace (attente croissante), sans rien perdre.
+ */
+
+/** Ce que la tâche demande à Scryfall (remplaçable dans les tests). */
+export interface SourceCartes {
+  /** Lignes de deck (« 1 Sol Ring (c21) 263 ») → cartes trouvées. */
+  resoudre(lignes: string[]): Promise<CardData[]>;
+  localiser(cartes: CatalogCard[], langue: string): Promise<Map<string, LocalizedCard | null>>;
+}
+
+/**
+ * Client Scryfall de la tâche de fond : une requête à la fois, au moins 600 ms entre deux (≈ 1,7 requête
+ * par seconde, sous les 2 par seconde de `/cards/search`, plus strict que les 10 par seconde des autres
+ * routes), `User-Agent` et `Accept` envoyés, attente du `Retry-After` après un 429.
+ */
+export function scryfallDeFond(version: string, fetchFn?: typeof fetch): SourceCartes {
+  const client = new ScryfallClient({
+    userAgent: `MagicTrimsServeur/${version}`,
+    delayMs: 600,
+    ...(fetchFn ? { fetch: fetchFn } : {}),
+  });
+  return {
+    async resoudre(lignes) {
+      const entries = lignes.map((l) => parseDeckList(l).mainboard[0]).filter((e) => e !== undefined);
+      const { deck } = await resolveDeck({ commanders: entries, mainboard: [], other: [], errors: [] }, client);
+      return deck.commanders;
+    },
+    localiser: (cartes, langue) => client.localize(cartes, langue),
+  };
+}
+
+export interface TraductionsOptions {
+  store: CentralStore;
+  source: SourceCartes;
+  log: Journal;
+  /** Langues suivies d'office (les langues demandées par les applis s'y ajoutent). */
+  langues: string[];
+  precons?: ListePrecons;
+  /** Cartes par recherche (15 : la requête reste courte). */
+  lot?: number;
+  /** Attente quand il n'y a rien à faire (10 min par défaut). */
+  reposMs?: number;
+  /** Une carte « sans traduction » est cherchée à nouveau après ce délai (30 jours par défaut). */
+  reverifierApresMs?: number;
+  /** Horloge (tests). */
+  maintenant?: () => number;
+}
+
+export type Etape = "travail" | "repos";
+
+const META_DECKS = "traductions_decks_vus";
+const META_PRECONS = "traductions_precons";
+const JOUR_MS = 86_400_000;
+
+export class TraductionsDeFond {
+  private readonly lot: number;
+  private readonly reposMs: number;
+  private readonly reverifierApresMs: number;
+  private readonly maintenant: () => number;
+  private arret = false;
+  private reveil: (() => void) | null = null;
+  private boucle: Promise<void> | null = null;
+  private echecs = 0;
+  private lots = 0;
+
+  constructor(private readonly o: TraductionsOptions) {
+    this.lot = o.lot ?? 15;
+    this.reposMs = o.reposMs ?? 10 * 60_000;
+    this.reverifierApresMs = o.reverifierApresMs ?? 30 * JOUR_MS;
+    this.maintenant = o.maintenant ?? Date.now;
+  }
+
+  /** Langues suivies : celles du réglage, plus celles demandées par les applis. */
+  langues(): string[] {
+    return [...new Set([...this.o.langues, ...this.o.store.requestedCardLangs()])].filter((l) => l !== "en");
+  }
+
+  /** Démarre la boucle (une seule). */
+  demarrer(): void {
+    if (this.boucle) return;
+    this.o.log("info", "Tâche de fond des traductions démarrée", { langues: this.langues().join(",") || "aucune" });
+    this.boucle = this.boucler();
+  }
+
+  async arreter(): Promise<void> {
+    this.arret = true;
+    this.reveil?.();
+    await this.boucle;
+  }
+
+  private async boucler(): Promise<void> {
+    while (!this.arret) {
+      let attente = 0;
+      try {
+        const etape = await this.etape();
+        this.echecs = 0;
+        if (etape === "repos") attente = this.reposMs;
+      } catch (err) {
+        this.echecs++;
+        // 30 s, 1 min, 2 min… jusqu'à 15 min : Scryfall ou le réseau est en panne, on ne l'insiste pas.
+        attente = Math.min(15 * 60_000, 30_000 * 2 ** Math.min(this.echecs - 1, 5));
+        this.o.log("attention", "Traductions : Scryfall n'a pas répondu, nouvel essai plus tard", {
+          erreur: (err as Error)?.message ?? String(err),
+          attenteS: Math.round(attente / 1000),
+        });
+      }
+      if (attente > 0 && !this.arret) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, attente);
+          timer.unref();
+          this.reveil = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        this.reveil = null;
+      }
+    }
+  }
+
+  /** Une unité de travail (testable seule) : `travail` s'il y en a probablement encore, `repos` sinon. */
+  async etape(): Promise<Etape> {
+    const { store, source, log } = this.o;
+    const t = store.translations;
+    const now = this.maintenant();
+
+    // 1. Decks partagés et importés modifiés depuis le dernier passage.
+    const depuis = Number(store.getMeta(META_DECKS) ?? 0);
+    const scan = t.scanDecks(depuis, now);
+    if (scan.scanned > 0) store.setMeta(META_DECKS, String(now));
+    if (scan.added > 0) log("info", "Traductions : cartes de decks ajoutées au catalogue", { cartes: scan.added, decks: scan.scanned });
+
+    // 2. Préconstruits : un deck par étape, la position est gardée pour reprendre après un redémarrage.
+    const precons = this.o.precons;
+    if (precons) {
+      const [signature, indexBrut] = (store.getMeta(META_PRECONS) ?? "").split("|");
+      const index = signature === precons.signature ? Number(indexBrut ?? 0) : 0;
+      if (index < precons.decks.length) {
+        const deck = precons.decks[index]!;
+        const cartes = await source.resoudre(deck.lines);
+        const ajoutees = t.addToCatalog(
+          cartes.map((c) => ({ id: c.id, oracleId: c.oracleId, set: c.set, collectorNumber: c.collectorNumber })),
+          "precon",
+          now,
+        );
+        store.setMeta(META_PRECONS, `${precons.signature}|${index + 1}`);
+        if (index + 1 === precons.decks.length) log("info", "Traductions : préconstruits ajoutés au catalogue", { decks: precons.decks.length });
+        else if (ajoutees > 0 && (index + 1) % 20 === 0) log("info", "Traductions : préconstruits en cours", { decks: `${index + 1}/${precons.decks.length}` });
+        return "travail";
+      }
+    }
+
+    // 3. Traductions manquantes, une langue après l'autre.
+    for (const langue of this.langues()) {
+      const aChercher = t.toFetch(langue, now - this.reverifierApresMs, this.lot);
+      if (aChercher.length === 0) continue;
+      const trouvees = await source.localiser(aChercher, langue);
+      const lot: SharedTranslations = {};
+      // Une carte que Scryfall ne renvoie pas du tout reste à chercher (elle n'est pas enregistrée).
+      for (const c of aChercher) {
+        const v = trouvees.get(c.id);
+        if (v !== undefined) lot[c.id] = v;
+      }
+      t.save(langue, lot, "scryfall", now);
+      this.lots++;
+      if (this.lots % 20 === 0) {
+        const s = t.stats(langue);
+        log("info", "Traductions en cours", { langue, traduites: s.translated, sansVersion: s.none, restantes: s.pending });
+      }
+      return "travail";
+    }
+    return "repos";
+  }
+}

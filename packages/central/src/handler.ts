@@ -1,4 +1,4 @@
-import { GAME_MODES, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
+import { GAME_MODES, cleanTranslations, type GameSummary, type ResolvedDeck } from "@magic-trims/core";
 import type { CentralStore, DiscordIdentity } from "./store.js";
 
 /**
@@ -289,6 +289,27 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
         if (isNew) await announceGame(options, auth.group.name, summary);
         return json(200, saved);
       }
+    }
+
+    // Traductions de cartes gardées par le serveur : les applis ne demandent que les changements depuis leur dernière visite.
+    if (path === "/api/translations" && method === "GET") {
+      const lang = url.searchParams.get("lang") ?? "";
+      if (!/^[a-z]{2,3}$/.test(lang)) throw new HttpError(400, "Langue inconnue.");
+      const since = Number(url.searchParams.get("depuis") ?? 0);
+      if (!Number.isFinite(since) || since < 0) throw new HttpError(400, "Date « depuis » illisible.");
+      store.noteCardLang(lang);
+      return json(200, store.translations.list(lang, Math.round(since)));
+    }
+    if (path === "/api/translations/etat" && method === "GET") {
+      const lang = url.searchParams.get("lang") ?? "";
+      if (!/^[a-z]{2,3}$/.test(lang)) throw new HttpError(400, "Langue inconnue.");
+      return json(200, store.translations.stats(lang));
+    }
+    if (path === "/api/translations" && method === "PUT") {
+      const body = await readJson(request);
+      const clean = cleanTranslations(body.lang, body.cards);
+      if (!clean) throw new HttpError(400, "Lot de traductions illisible (50 cartes au plus).");
+      return json(200, { saved: store.translations.save(clean.lang, clean.cards, "appli") });
     }
 
     throw new HttpError(404, "Adresse inconnue.");

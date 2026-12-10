@@ -1,4 +1,5 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
+import type { SharedTranslations, TranslationStats, TranslationsPage } from "./translations.js";
 import type { GameHistoryEntry, ReportGameInput } from "./history.js";
 
 /**
@@ -304,6 +305,21 @@ export class CentralClient {
 
   listRooms(): Promise<OpenRoom[]> {
     return this.request<{ rooms: OpenRoom[] }>("GET", "/api/rooms").then((r) => r.rooms);
+  }
+
+  /** Traductions du serveur modifiées depuis `since` (0 = toutes) : une page à la fois, `more` dit s'il en reste. */
+  getTranslations(lang: string, since: number): Promise<TranslationsPage> {
+    return this.request("GET", `/api/translations?lang=${encodeURIComponent(lang)}&depuis=${Math.round(since)}`, undefined, 30_000);
+  }
+
+  /** Cartes à traduire connues du serveur et avancement de sa recherche (pour l'écran de chargement). */
+  translationStats(lang: string): Promise<TranslationStats> {
+    return this.request("GET", `/api/translations/etat?lang=${encodeURIComponent(lang)}`);
+  }
+
+  /** Envoie au serveur des traductions trouvées (50 cartes au plus) ; il garde ce qui lui manque. */
+  putTranslations(lang: string, cards: SharedTranslations): Promise<{ saved: number }> {
+    return this.request("PUT", "/api/translations", { lang, cards }, 30_000);
   }
 
   private async request<T>(method: string, path: string, body?: unknown, timeoutMs = this.timeoutMs): Promise<T> {

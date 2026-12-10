@@ -5,13 +5,20 @@
  */
 import { ConfigError, configFromEnv } from "./config.js";
 import { journalConsole } from "./journal.js";
+import { preconsLivres } from "./precons.js";
+import { scryfallDeFond } from "./traductions.js";
 import { startServeur, type Serveur } from "./serveur.js";
 
 const log = journalConsole();
 
 let serveur: Serveur | null = null;
 try {
-  serveur = await startServeur({ ...configFromEnv(), log });
+  const config = configFromEnv();
+  serveur = await startServeur({
+    ...config,
+    log,
+    ...(config.traductionsDeFond ? { traductions: { source: scryfallDeFond(config.version), precons: preconsLivres() } } : {}),
+  });
 } catch (err) {
   log("erreur", err instanceof ConfigError ? err.message : `Démarrage impossible : ${(err as Error).message}`);
   process.exit(1);

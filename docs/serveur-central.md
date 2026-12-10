@@ -145,6 +145,9 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 | GET 🔒 | `/api/rooms` | Salles d'attente ouvertes du groupe : `{ rooms: [{ hostId, hostName, code, kind, mode, players, maxPlayers, openedAt }] }`. |
 | PUT 🔒 | `/api/rooms` `{ code, kind, mode, players, maxPlayers }` | Déclare ou renouvelle la salle de l'hôte (toutes les ~20 s) ; `{ announced: true }` à l'ouverture (message Discord envoyé si le webhook est configuré). |
 | DELETE 🔒 | `/api/rooms` | Retire la salle de l'hôte. |
+| GET 🔒 | `/api/translations?lang=fr&depuis=<ms>` | Traductions de cartes modifiées après `depuis` (0 = toutes), par page de 500 : `{ cards: { <idImpression>: LocalizedCard \| null }, since, more, remaining }`. Redemander avec `depuis = since` tant que `more`. `null` = jamais imprimée dans cette langue. |
+| GET 🔒 | `/api/translations/etat?lang=fr` | Avancement de la recherche du serveur : `{ catalog, translated, none, pending }`. |
+| PUT 🔒 | `/api/translations` `{ lang, cards }` | Un joueur envoie ce qu'il a trouvé (50 cartes au plus) ; le serveur ne garde que ce qui lui manque (jamais de remplacement). |
 | GET 🔒 | `/api/games` | Historique du groupe (résumés, plus récentes d'abord). |
 | PUT 🔒 | `/api/games/:id` `{ summary, log }` | Enregistre une partie terminée (`log` : JSON gzip en base64) ; sans effet si elle existe déjà. |
 | GET 🔒 | `/api/games/:id/log` | Journal d'une partie : `{ log }`. |

@@ -7,6 +7,8 @@ import { startHeartbeat, WS_SERVER_OPTIONS } from "@magic-trims/host";
 import { WebSocketServer } from "ws";
 import type { ServeurConfig } from "./config.js";
 import { journalMuet, type Journal } from "./journal.js";
+import { scryfallDeFond, TraductionsDeFond, type SourceCartes } from "./traductions.js";
+import type { ListePrecons } from "./precons.js";
 import { TableFullError, TableManager, type TableManagerOptions } from "./tables.js";
 
 /**
@@ -26,6 +28,8 @@ export interface Serveur {
   port: number;
   store: CentralStore;
   tables: TableManager;
+  /** Tâche de fond des traductions (absente si coupée). */
+  traductions: TraductionsDeFond | null;
   /** Arrêt propre : plus de nouvelle connexion, tables sauvegardées, base fermée. */
   close(): Promise<void>;
 }
@@ -34,6 +38,11 @@ export interface ServeurOptions extends ServeurConfig {
   log?: Journal;
   /** Réglages des tables (délais de nettoyage, horloge : tests). */
   tableOptions?: Partial<Omit<TableManagerOptions, "dir" | "maxTables" | "log">>;
+  /**
+   * Tâche de fond des traductions : absente = non lancée (essais). `main.ts` la fournit avec Scryfall et
+   * les préconstruits livrés avec l'image.
+   */
+  traductions?: { source: SourceCartes; precons?: ListePrecons; reposMs?: number };
   /** Fichier SQLite (`:memory:` pour les tests ; `<dataDir>/central.sqlite` par défaut). */
   dbPath?: string;
 }
@@ -61,6 +70,18 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     ...options.tableOptions,
   });
   await tables.restore();
+
+  const traductions = options.traductions
+    ? new TraductionsDeFond({
+        store,
+        log,
+        langues: options.languesCartes,
+        source: options.traductions.source,
+        ...(options.traductions.precons ? { precons: options.traductions.precons } : {}),
+        ...(options.traductions.reposMs !== undefined ? { reposMs: options.traductions.reposMs } : {}),
+      })
+    : null;
+  traductions?.demarrer();
 
   const clientIp = (req: IncomingMessage) => {
     if (options.trustProxy) {
@@ -186,10 +207,12 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     port,
     store,
     tables,
+    traductions,
     close() {
       closing ??= (async () => {
         clearInterval(sweeper);
         stopHeartbeat();
+        await traductions?.arreter();
         const closed = new Promise<void>((resolve) => http.close(() => resolve()));
         await tables.close();
         await new Promise<void>((resolve) => wss.close(() => resolve()));
