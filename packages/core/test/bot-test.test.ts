@@ -78,6 +78,62 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
     return [g, id];
   }
 
+  it("répond à un sort d'un autre joueur avec un contresort qui le vise (#578)", () => {
+    const negate = fakeCard("Negate", { typeLine: "Instant", manaCost: "{G}", oracleText: "Counter target noncreature spell." });
+    const sort = fakeCard("Rituel", { typeLine: "Sorcery", manaCost: "{G}", oracleText: "You gain 3 life." });
+    let [g, rituel] = avecCarte(sort, 1);
+    // p2 : Negate en main et une Forêt.
+    const forest = fakeCard("Forest", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" });
+    const [contre, terrain] = g.players.p2!.zones.hand;
+    g.cardData[g.cards[contre!]!.cardId] = { ...negate, id: g.cards[contre!]!.cardId };
+    g.cardData[g.cards[terrain!]!.cardId] = { ...forest, id: g.cards[terrain!]!.cardId };
+    g = act(g, "p2", { type: "moveCard", cardId: terrain!, to: "battlefield", force: true });
+    g = act(g, "p1", { type: "castSpell", cardId: rituel });
+    g = act(g, "p1", { type: "passPriority" });
+    expect(g.priority?.playerId).toBe("p2");
+    const reponses = new Set<string>();
+    for (let version = 0; version < 40; version++) {
+      const h = structuredClone(g);
+      h.id = `partie-reponse-${version}`;
+      h.version = version;
+      const a = chooseTestAction(h, "p2");
+      if (a?.type === "castSpell") {
+        expect(a.cardId).toBe(contre);
+        expect(a.targets).toEqual([{ kind: "card", id: rituel }]);
+        reponses.add(h.id);
+      } else expect(a).toEqual({ type: "passPriority" });
+    }
+    // Souvent, mais pas toujours.
+    expect(reponses.size).toBeGreaterThan(5);
+    expect(reponses.size).toBeLessThan(40);
+  });
+
+  it("Toxic Deluge : propose X en PV payés (coût supplémentaire hors mana, #578)", () => {
+    const deluge = fakeCard("Toxic Deluge", { typeLine: "Sorcery", manaCost: "{2}{G}", oracleText: "As an additional cost to cast this spell, pay X life.\nAll creatures get -X/-X until end of turn." });
+    const [g, id] = avecCarte(deluge);
+    const xs = testBotExtras(g, "p1").spells.filter((a) => a.type === "castSpell" && a.cardId === id).map((a) => (a as { x?: number }).x);
+    expect(xs.length).toBeGreaterThan(0);
+    expect(xs.every((x) => x !== undefined && x >= 1 && x <= 5)).toBe(true);
+  });
+
+  it("Animate Dead : l'Aura vise une carte de créature d'un cimetière (#578)", () => {
+    const animate = fakeCard("Animate Dead", { typeLine: "Enchantment — Aura", manaCost: "{1}{G}", oracleText: "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Return enchanted creature card to the battlefield under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets -1/-0." });
+    let [g, id] = avecCarte(animate);
+    const mort = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[mort]!.cardId] = { ...fakeCard("Défunt", { typeLine: "Creature — Bear", manaCost: "{1}", oracleText: "" }), id: g.cards[mort]!.cardId };
+    g = act(g, "p2", { type: "moveCard", cardId: mort, to: "graveyard", force: true });
+    const { spells } = testBotExtras(g, "p1");
+    expect(spells.some((a) => a.type === "castSpell" && a.cardId === id && a.targets?.[0]?.id === mort)).toBe(true);
+  });
+
+  it("Abhorrent Oculus : créature à coût supplémentaire (exiler six cartes du cimetière), lancée par le bot test (#578)", () => {
+    const oculus = fakeCard("Abhorrent Oculus", { typeLine: "Creature — Eye", manaCost: "{2}{G}", power: "5", toughness: "5", oracleText: "As an additional cost to cast this spell, exile six cards from your graveyard.\nFlying" });
+    let [g, id] = avecCarte(oculus, 3);
+    for (const c of g.players.p1!.zones.library.slice(0, 6)) g = act(g, "p1", { type: "moveCard", cardId: c, to: "graveyard", force: true });
+    const { spells } = testBotExtras(g, "p1");
+    expect(spells.some((a) => a.type === "castSpell" && a.cardId === id)).toBe(true);
+  });
+
   it("lance une Aura avec une cible légale (303.4a)", () => {
     const aura = fakeCard("Pacifism", { typeLine: "Enchantment — Aura", manaCost: "{1}{G}", oracleText: "Enchant creature\nEnchanted creature can't attack or block." });
     const [g, id] = avecCarte(aura);

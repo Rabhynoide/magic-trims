@@ -527,6 +527,8 @@ function testBotCastsFromHand(g: GameState, card: CardInstance): boolean {
   const type = nonLand[0]!;
   if (!permanent(type)) return true;
   if (/\bAura\b/.test(type)) return true;
+  // Abhorrent Oculus : « As an additional cost to cast this spell, exile six cards from your graveyard » : le bot simple ne choisit pas les cartes (#578).
+  if (/as an additional cost to cast this spell/i.test(data?.oracleText ?? "")) return true;
   return /\{X\}/.test(data?.manaCost ?? "");
 }
 
@@ -614,11 +616,15 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   if (/rather than pay (this spell's|its) mana cost/i.test(text)) ways.push({ alternative: true });
   if (/\bFuse\b/.test(text)) ways.push({ fuse: true });
 
-  const hasX = /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
+  // Toxic Deluge : « As an additional cost to cast this spell, pay X life » : X hors du coût de mana (#578).
+  const lifeX = !!spellEffectsOf(g, card)?.payLifeX;
+  const hasX = lifeX || /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
   // Permanent à X : X petit et non nul (0 ne montre rien) ; éphémère ou rituel : toutes les valeurs jusqu'à 16.
   const permanentX = hasX && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(data.typeLine ?? "");
   const xs = hasX
-    ? permanentX
+    ? lifeX
+      ? Array.from({ length: Math.max(0, Math.min(5, g.players[playerId]!.life - 1)) }, (_, i) => i + 1)
+      : permanentX
       ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1)
       : Array.from({ length: Math.min(16, availableManaUpperBound(g, playerId)) + 1 }, (_, i) => i)
     : [undefined];
@@ -642,7 +648,8 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
         if (!flat) {
           const typeLine = data.faces?.[faceIndex]?.typeLine ?? data.typeLine;
           const aura = auraTarget(typeLine, data.faces?.[faceIndex]?.oracleText ?? data.oracleText);
-          if (aura?.permanent || aura?.player) specs = [aura];
+          // Animate Dead : « Enchant creature card in a graveyard » (#578).
+          if (aura?.permanent || aura?.player || aura?.graveyard) specs = [aura];
         }
         if (way.castAlt === "mutate") specs = [mutateTarget()];
         for (const x of xs) {

@@ -30,7 +30,7 @@ function hasard(g: GameState, botId: PlayerId, salt: number): number {
 
 export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
   const base = chooseBotAction(g, botId);
-  if (g.priority) return base;
+  if (g.priority) return base?.type === "passPriority" ? (reponse(g, botId) ?? base) : base;
   // Pendant un combat (attaquants déclarés, étape des attaquants ou des blockers), à son tour comme à celui d'un autre :
   // les éphémères de combat (« cast this spell only during combat », « attacking creature ») n'ont pas d'autre moment.
   const enCombat = (g.turn.step === "declareAttackers" || g.turn.step === "declareBlockers") && !!g.combat && Object.keys(g.combat.attackers).length > 0;
@@ -58,4 +58,40 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   if (!extra) return base;
   b.used++;
   return extra;
+}
+
+/** Probabilité de répondre quand il le peut (contresort, redirection…) : souvent, pour exercer ces cartes, mais pas toujours. */
+const REPONSE = 0.6;
+
+/**
+ * Réponse à un sort ou une capacité d'un autre joueur au sommet de la pile (Swan Song, Negate, Force of Will, Bolt Bend…) :
+ * un sort de sa main, de préférence un qui vise un objet de la pile. Seulement s'il a en main un éphémère ou une carte
+ * à flash (sinon le calcul des coups est inutile : les campagnes restent rapides).
+ */
+function reponse(g: GameState, botId: PlayerId): GameAction | null {
+  if (g.priority?.playerId !== botId) return null;
+  const topId = g.stack[g.stack.length - 1];
+  const top = topId ? g.cards[topId] : undefined;
+  if (!top || top.controllerId === botId) return null;
+  const me = g.players[botId]!;
+  const instantane = me.zones.hand.some((id) => {
+    const data = g.cardData[g.cards[id]!.cardId];
+    const faces = data?.faces && data.faces.length > 1 ? data.faces : [data];
+    return faces.some((f) => /\bInstant\b/.test(f?.typeLine ?? "")) || (data?.keywords ?? []).includes("Flash");
+  });
+  if (!instantane || hasard(g, botId, 5) >= REPONSE) return null;
+  const b = budget.get(g.id) ?? { turn: -1, used: 0 };
+  if (b.turn !== g.turn.number) { b.turn = g.turn.number; b.used = 0; }
+  budget.set(g.id, b);
+  if (b.used >= EXTRAS_PAR_TOUR) return null;
+  const choisi = withLayerScope(g, () => {
+    const { spells } = testBotExtras(g, botId);
+    const surPile = new Set(g.stack);
+    const vise = spells.filter((a) => a.type === "castSpell" && (a.targets ?? []).some((t) => t.kind === "card" && surPile.has(t.id)));
+    const liste = vise.length > 0 ? vise : spells;
+    const a = liste[Math.floor(hasard(g, botId, 6) * liste.length)];
+    return a && tryAction(g, { actorId: botId, action: a }).ok ? a : null;
+  });
+  if (choisi) b.used++;
+  return choisi;
 }
