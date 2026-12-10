@@ -114,6 +114,33 @@ describe("tâche de fond des traductions", () => {
     expect(f.appels.localiser.at(-1)).toEqual(["sans-fr-1"]);
   });
 
+  it("ne reste pas bloquée sur un lot que Scryfall refuse : cherche carte par carte et ignore la carte refusée", async () => {
+    const store = nouveauStore();
+    const f = fauxScryfall();
+    const refus = Object.assign(new Error("Scryfall (400) : requête invalide"), { status: 400 });
+    const source: SourceCartes = {
+      ...f.source,
+      async localiser(cartes, langue) {
+        if (cartes.some((c) => c.id === "mauvaise")) throw refus;
+        return f.source.localiser(cartes, langue);
+      },
+    };
+    store.translations.addToCatalog([carte("a"), carte("mauvaise"), carte("b")], "deck");
+    const tache = new TraductionsDeFond({ store, source, log: journalMuet, langues: ["fr"], lot: 3 });
+    while ((await tache.etape()) === "travail");
+    expect(store.translations.stats("fr")).toEqual({ catalog: 3, translated: 2, none: 1, pending: 0 });
+    expect(store.translations.list("fr", 0).cards.mauvaise).toBeNull();
+  });
+
+  it("réessaie plus tard (sans rien noter) quand Scryfall limite ou tombe en panne", async () => {
+    const store = nouveauStore();
+    const f = fauxScryfall();
+    const source: SourceCartes = { ...f.source, localiser: async () => { throw Object.assign(new Error("Scryfall (429)"), { status: 429 }); } };
+    store.translations.addToCatalog([carte("a")], "deck");
+    await expect(new TraductionsDeFond({ store, source, log: journalMuet, langues: ["fr"] }).etape()).rejects.toThrow(/429/);
+    expect(store.translations.stats("fr").pending).toBe(1);
+  });
+
   it("boucle en tâche de fond et s'arrête proprement", async () => {
     const store = nouveauStore();
     const f = fauxScryfall();
