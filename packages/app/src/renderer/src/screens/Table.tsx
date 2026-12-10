@@ -43,14 +43,7 @@ export function Table() {
       style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
     >
       <div className="table-main" data-testid="table">
-        <VoteBanner view={view} />
         <TargetingBanner />
-        {!targeting && <DecisionBanner view={view} />}
-        {!targeting && <CopyTargetsBanner view={view} />}
-        {!targeting && <MiracleBanner view={view} />}
-        {!targeting && <CastPermissionBanner view={view} />}
-        {!targeting && <PendingCastBanner view={view} />}
-        {!targeting && <NameTypeBanner view={view} />}
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
         <GraveyardTargetPicker view={view} />
@@ -86,7 +79,20 @@ export function Table() {
             <DamageSplitPanel view={view} />
             <Toolbar view={view} isActive={drivesTurn} />
           </div>
-          <CenterStack view={view} />
+          {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;
+              sans pile, le panneau est seul au centre. */}
+          <div className="center-layer">
+            <CenterStack view={view} />
+            <div className="choice-dock">
+              <VoteBanner view={view} />
+              {!targeting && <DecisionBanner view={view} />}
+              {!targeting && <CopyTargetsBanner view={view} />}
+              {!targeting && <MiracleBanner view={view} />}
+              {!targeting && <CastPermissionBanner view={view} />}
+              {!targeting && <PendingCastBanner view={view} />}
+              {!targeting && <NameTypeBanner view={view} />}
+            </div>
+          </div>
         </div>
       </div>
 
