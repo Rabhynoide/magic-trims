@@ -235,6 +235,10 @@ test("cartes du champ de bataille : leur taille suit le remplissage", async () =
       .toBe(1);
     const b = (await cartes.first().boundingBox())!;
     expect(Math.abs(b.height / b.width - 88 / 63)).toBeLessThan(0.03);
+    // Rangée centrée dans le champ de bataille.
+    const zone = (await appli.page.locator(".player-area.mine .battlefield").boundingBox())!;
+    const fin = (await cartes.last().boundingBox())!;
+    expect(Math.abs(b.x - zone.x - (zone.x + zone.width - (fin.x + fin.width)))).toBeLessThan(4);
     await appli.page.screenshot({ path: `e2e-captures/board-rempli-${n}.png` });
     await appli.fermer();
     appli = null;

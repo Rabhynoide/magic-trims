@@ -1061,6 +1061,8 @@ textarea:focus {
   flex-shrink: 0;
   gap: 6px;
   align-items: center;
+  /* Cartes centrées dans leur rangée (demande du user). */
+  justify-content: center;
   min-height: 20px;
 }
 .battlefield-row + .battlefield-row {
