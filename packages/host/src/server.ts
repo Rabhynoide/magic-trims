@@ -1,11 +1,11 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { DEFAULT_PORT, encodeJoinCode, type AppVersion, type CardVerifier } from "@magic-trims/core";
 import { WebSocketServer, type WebSocket } from "ws";
 import { GameHost, type BotThinker, type GameReport, type HostSnapshot } from "./game-host.js";
 import { describeAddress, lanAddresses } from "./network.js";
 import { debouncedSaver } from "./persistence.js";
-import { RateLimiter } from "./rate-limit.js";
+import { attachSocket, startHeartbeat, WS_SERVER_OPTIONS } from "./sockets.js";
 import { openPort, type PortMapping } from "./upnp.js";
 
 export interface HostServerOptions {
@@ -49,10 +49,6 @@ export interface HostServer {
   close(): Promise<void>;
 }
 
-/** Messages plus gros refusés (un deck de 100 cartes pèse environ 200 Ko). */
-const MAX_PAYLOAD = 8 * 1024 * 1024;
-const HEARTBEAT_MS = 15_000;
-
 /**
  * Lance le serveur de partie dans l'appli de l'hôte. Les autres joueurs
  * s'y connectent en WebSocket avec l'adresse ou le code affiché.
@@ -76,47 +72,10 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Magic Trims : serveur de partie.\n");
   });
-  const wss = new WebSocketServer({ server: http, maxPayload: MAX_PAYLOAD });
+  const wss = new WebSocketServer({ server: http, ...WS_SERVER_OPTIONS });
   const alive = new WeakMap<WebSocket, boolean>();
-
-  wss.on("connection", (socket) => {
-    const connId = randomUUID();
-    alive.set(socket, true);
-    host.connect(connId, (msg) => {
-      if (socket.readyState !== socket.OPEN) return;
-      socket.send(JSON.stringify(msg));
-      if (msg.type === "error" && msg.fatal) socket.close(4000, "fatal");
-    });
-    socket.on("pong", () => alive.set(socket, true));
-    const limiter = new RateLimiter();
-    socket.on("message", (data, isBinary) => {
-      if (isBinary) return;
-      const verdict = limiter.take();
-      if (verdict === "kick") return socket.close(4008, "Trop de messages");
-      if (verdict === "drop") return;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(data.toString());
-      } catch {
-        return;
-      }
-      host.receive(connId, parsed);
-    });
-    socket.on("close", () => host.disconnect(connId));
-    socket.on("error", () => socket.terminate());
-  });
-
-  // Détecte les connexions mortes (PC en veille, Wi-Fi coupé…).
-  const heartbeat = setInterval(() => {
-    for (const socket of wss.clients) {
-      if (alive.get(socket) === false) {
-        socket.terminate();
-        continue;
-      }
-      alive.set(socket, false);
-      socket.ping();
-    }
-  }, HEARTBEAT_MS);
+  wss.on("connection", (socket) => attachSocket(host, socket, alive));
+  const stopHeartbeat = startHeartbeat(wss, alive);
 
   const port = await new Promise<number>((resolve, reject) => {
     http.once("error", (err: NodeJS.ErrnoException) => {
@@ -157,7 +116,7 @@ export async function startHostServer(options: HostServerOptions = {}): Promise<
     addresses,
     upnp,
     async close() {
-      clearInterval(heartbeat);
+      stopHeartbeat();
       host.stopBots();
       // Partie contre des bots interrompue : le journal est quand même écrit.
       host.flushBotGame();

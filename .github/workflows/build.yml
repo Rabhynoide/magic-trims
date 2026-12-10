@@ -176,3 +176,60 @@ jobs:
           name: MagicTrims-installateur-windows
           path: packages/app/release/*.exe
           if-no-files-found: error
+
+  # Image Docker du serveur maison (packages/serveur, docs/serveur-maison.md).
+  # Sur main et à la demande : construite et publiée sur GHCR
+  # (ghcr.io/<propriétaire>/magic-trims-serveur:0.1.<n> et :latest), même
+  # numéro que l'appli. Sur une PR : seulement construite, et seulement si la
+  # PR touche le serveur ou son image (vérifie le Dockerfile).
+  image-serveur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: tests
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    concurrency:
+      group: image-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - name: Image à construire ?
+        id: portee
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          CONSTRUIRE=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FICHIERS=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --paginate --jq '.[].filename' || echo "")
+            if [ -n "$FICHIERS" ] && ! echo "$FICHIERS" | grep -qE '^(packages/serveur/|\.dockerignore$|\.github/workflows/build\.yml$)'; then
+              CONSTRUIRE=false
+            fi
+          fi
+          echo "construire=$CONSTRUIRE" >> "$GITHUB_OUTPUT"
+          echo "Image construite : $CONSTRUIRE"
+      - uses: actions/checkout@v7
+        if: steps.portee.outputs.construire == 'true'
+      - name: Construction de l'image
+        if: steps.portee.outputs.construire == 'true'
+        run: |
+          IMAGE="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/magic-trims-serveur"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -f packages/serveur/Dockerfile \
+            --build-arg VERSION=0.1.${{ github.run_number }} \
+            --build-arg COMMIT=${{ github.sha }} \
+            -t "$IMAGE:0.1.${{ github.run_number }}" -t "$IMAGE:latest" .
+      - name: Essai de démarrage
+        if: steps.portee.outputs.construire == 'true'
+        run: |
+          docker run -d --name essai -p 47475:47475 -e DISCORD_CLIENT_ID=essai -e DISCORD_CLIENT_SECRET=essai "$IMAGE:latest"
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:47475/sante && break; sleep 1; done
+          curl -sf http://127.0.0.1:47475/sante | grep -q '"ok":true'
+          docker stop essai
+          docker logs essai
+      - name: Publication sur GHCR
+        if: steps.portee.outputs.construire == 'true' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:0.1.${{ github.run_number }}"
+          docker push "$IMAGE:latest"

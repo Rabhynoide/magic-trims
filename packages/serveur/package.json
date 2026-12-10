@@ -1,0 +1,30 @@
+{
+  "name": "@magic-trims/serveur",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Serveur Magic Trims hébergé chez le user (image Docker) : serveur central (Discord, decks, historique) et tables de jeu en ligne sur un seul port.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -b .",
+    "serveur": "tsx src/main.ts",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@magic-trims/central": "0.1.0",
+    "@magic-trims/core": "0.1.0",
+    "@magic-trims/host": "0.1.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0",
+    "tsx": "^4.20.0"
+  }
+}

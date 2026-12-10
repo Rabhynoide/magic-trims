@@ -145,6 +145,11 @@ export interface GameHostOptions {
    * vérification (tests, serveur en ligne de commande). Jamais appliqué au deck de l'hôte ni à ses bots.
    */
   cardVerifier?: CardVerifier;
+  /**
+   * Faux sur les tables du serveur en ligne : il ne fait pas réfléchir les bots (trop de CPU) ; ils y seront
+   * pilotés par l'appli d'un joueur (lot 3 de docs/etudes/parties-en-ligne.md). Vrai par défaut.
+   */
+  allowBots?: boolean;
 }
 
 /** Réflexion d'un bot ailleurs que sur le fil principal (voir `GameHostOptions.botThinker`). */
@@ -462,6 +467,7 @@ export class GameHost {
   private addBot(player: HostedPlayer, deck: ResolvedDeck, level: unknown): void {
     this.assertHost(player);
     this.assertLobby();
+    if (this.options.allowBots === false) throw new HostError("Les bots ne sont pas encore disponibles sur les tables en ligne.");
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
     assertPlayable(deck);
     if (level !== undefined && !isBotLevel(level)) throw new HostError("Niveau de bot inconnu.");

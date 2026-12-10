@@ -1,0 +1,12 @@
+# Contexte de construction de packages/serveur/Dockerfile : le strict nécessaire.
+**/node_modules
+**/dist
+**/release
+**/out
+.git
+.github
+.claude
+docs
+scripts/bots/sorties
+*.md
+packages/app/resources
