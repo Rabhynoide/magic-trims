@@ -182,13 +182,13 @@ export function DecisionBanner(props: { view: GameView }) {
       <span className="decision-buttons">
         {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (
           <>
-            <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Oui, face visible</button>
+            <button data-raccourci="oui" onClick={() => void act({ type: "decideOptional", cardId: id, accept: true })}>Oui, face visible</button>
             <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: true, faceDown: true })}>Oui, face cachée</button>
           </>
         ) : (
-          <button onClick={() => void accept()}>Oui</button>
+          <button data-raccourci="oui" onClick={() => void accept()}>Oui</button>
         )}
-        <button onClick={() => void act({ type: "decideOptional", cardId: id, accept: false })}>Non</button>
+        <button data-raccourci="non" onClick={() => void act({ type: "decideOptional", cardId: id, accept: false })}>Non</button>
       </span>
     </div>
   );
