@@ -227,6 +227,9 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
   });
   const handleAdmin = createAdmin({
     adminKey: options.adminKey,
+    ...(options.adminDiscord ? { discord: { ...options.discord, ...options.adminDiscord } } : {}),
+    trustProxy: options.trustProxy,
+    log: (niveau, message, details) => log(niveau, message, details),
     miseAJour,
     tables: () => tables.list(),
     groupName,
@@ -330,7 +333,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     version: options.version,
     moteur: ENGINE_VERSION,
     tables: `${tables.size}/${tables.max}`,
-    administration: options.adminKey ? "ouverte" : "fermée",
+    administration: [options.adminKey ? "clé" : "", options.adminDiscord ? "Discord" : ""].filter(Boolean).join(" + ") || "fermée",
     miseAJour: !miseAJour.etat().source ? "recherche coupée" : miseAJour.etat().declencheur ? (miseAJour.etat().auto ? "automatique après les parties" : "à la main (page /admin)") : "signalée seulement (Watchtower non configuré)",
     mandataire: options.trustProxy,
   });

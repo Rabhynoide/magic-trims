@@ -15,6 +15,11 @@ export interface ServeurConfig {
   dataDir: string;
   /** Tables de jeu en même temps (2 par défaut, de 1 à 10). */
   maxTables: number;
+  /**
+   * Connexion à la page `/admin` par Discord : comptes ayant l'un de ces rôles sur ce serveur Discord
+   * (identifiants, mode développeur de Discord → clic droit → Copier l'identifiant).
+   */
+  adminDiscord?: { serveur: string; roles: string[] };
   /** Clé des commandes d'administration (`npm run central -- … --distant … --cle …`). Absente : administration fermée. */
   adminKey?: string;
   discord: { clientId: string; clientSecret: string; fetch?: typeof fetch };
@@ -126,6 +131,13 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
   const jeton = texte("MAGIC_TRIMS_REGISTRE_JETON");
   if (jeton) config.miseAJour.jeton = jeton;
   if (watchtowerUrl && watchtowerJeton) config.miseAJour.watchtower = { url: watchtowerUrl, jeton: watchtowerJeton };
+  const adminServeur = texte("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR");
+  const adminRoles = (texte("MAGIC_TRIMS_ADMIN_DISCORD_ROLES") ?? "").split(",").map((r) => r.trim()).filter(Boolean);
+  if (!!adminServeur !== adminRoles.length > 0) problemes.push("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR et MAGIC_TRIMS_ADMIN_DISCORD_ROLES vont ensemble : régler les deux, ou aucun.");
+  for (const id of [adminServeur, ...adminRoles]) {
+    if (id && !/^\d{15,22}$/.test(id)) problemes.push(`Identifiant Discord invalide dans MAGIC_TRIMS_ADMIN_DISCORD_* : « ${id} » (un nombre de 17 à 20 chiffres, pas un nom).`);
+  }
+  if (adminServeur && adminRoles.length) config.adminDiscord = { serveur: adminServeur, roles: adminRoles };
   const hostname = texte("MAGIC_TRIMS_HOSTNAME");
   if (hostname) config.hostname = hostname;
   const adminKey = texte("ADMIN_KEY");

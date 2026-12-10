@@ -477,4 +477,67 @@ describe("mises à jour et administration (lot 6)", () => {
     await expect(joueur(ws, created.id, "Alice", { auth: j1, app: { version: "0.1.1", engine: ENGINE_VERSION + 1 } }).connect()).rejects.toThrow("Le serveur n'a pas encore la nouvelle version");
     await joueur(ws, created.id, "Alice", { auth: j1, app: { version: "0.1.1", engine: ENGINE_VERSION } }).connect();
   });
+
+  it("connexion à la page par Discord, réservée à un rôle du serveur Discord choisi", async () => {
+    const ROLE = "222222222222222222";
+    const discord = (async (url: string | URL | Request, init?: RequestInit) => {
+      const u = String(url);
+      if (u.includes("/guilds/111111111111111111/member")) {
+        const id = /Bearer at-(.+)/.exec(String((init?.headers as Record<string, string>).Authorization))![1]!;
+        if (id === "9") return new Response(null, { status: 404 });
+        return Response.json({ nick: null, roles: id === "1" ? ["333", ROLE] : ["333"] });
+      }
+      return fakeDiscord(url, init);
+    }) as typeof fetch;
+    const { url } = await start({ discord: { clientId: "cid", clientSecret: "secret", fetch: discord }, adminDiscord: { serveur: "111111111111111111", roles: [ROLE] } });
+    expect(await (await fetch(`${url}/admin/api/acces`)).json()).toEqual({ discord: true, cle: true, session: null });
+    expect((await fetch(`${url}/admin/api/etat`)).status).toBe(401);
+
+    const connexion = async (id: string) => {
+      const debut = await fetch(`${url}/admin/connexion`, { redirect: "manual" });
+      expect(debut.status).toBe(302);
+      const vers = new URL(debut.headers.get("location")!);
+      expect(vers.origin).toBe("https://discord.com");
+      expect(vers.searchParams.get("redirect_uri")).toBe(`${url}/admin/retour`);
+      const state = vers.searchParams.get("state")!;
+      expect(debut.headers.get("set-cookie")).toContain(`mt_admin_etat=${state}`);
+      return fetch(`${url}/admin/retour?state=${state}&code=code-${id}`, { redirect: "manual", headers: { Cookie: `mt_admin_etat=${state}` } });
+    };
+
+    // Sans le cookie du départ (lien de retour forgé) : refusé.
+    const debut = await fetch(`${url}/admin/connexion`, { redirect: "manual" });
+    const state = new URL(debut.headers.get("location")!).searchParams.get("state")!;
+    expect((await fetch(`${url}/admin/retour?state=${state}&code=code-1`, { redirect: "manual" })).status).toBe(400);
+    // Sans le rôle, ou pas membre du serveur Discord : refusé.
+    const sansRole = await connexion("2");
+    expect(sansRole.status).toBe(403);
+    expect(await sansRole.text()).toContain("n&#39;a pas le rôle");
+    expect((await connexion("9")).status).toBe(403);
+
+    const ok = await connexion("1");
+    expect(ok.status).toBe(302);
+    expect(ok.headers.get("location")).toBe("/admin");
+    const session = /mt_admin=([0-9a-f]{64})/.exec(ok.headers.getSetCookie().join("\n"))![1]!;
+    expect(ok.headers.getSetCookie().join("\n")).toContain("SameSite=Strict");
+    const Cookie = `mt_admin=${session}`;
+    expect(await (await fetch(`${url}/admin/api/acces`, { headers: { Cookie } })).json()).toMatchObject({ session: "user1" });
+    expect(await (await fetch(`${url}/admin/api/etat`, { headers: { Cookie } })).json()).toMatchObject({ qui: "user1" });
+    // Une action par cookie exige l'en-tête que seule la page envoie.
+    expect((await fetch(`${url}/admin/api/verifier`, { method: "POST", headers: { Cookie } })).status).toBe(403);
+    expect((await fetch(`${url}/admin/api/verifier`, { method: "POST", headers: { Cookie, "X-Magic-Trims-Admin": "1" } })).status).toBe(200);
+    // La clé marche toujours (scripts).
+    expect((await admin(url, "GET", "etat")).status).toBe(200);
+    expect((await fetch(`${url}/admin/api/deconnexion`, { method: "POST", headers: { Cookie, "X-Magic-Trims-Admin": "1" } })).status).toBe(200);
+    expect((await fetch(`${url}/admin/api/etat`, { headers: { Cookie } })).status).toBe(401);
+  });
+
+  it("lit les réglages de la connexion Discord à l'administration", () => {
+    const base = { DISCORD_CLIENT_ID: "cid", DISCORD_CLIENT_SECRET: "s" };
+    expect(configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111", MAGIC_TRIMS_ADMIN_DISCORD_ROLES: "222222222222222222, 333333333333333333" }).adminDiscord).toEqual({
+      serveur: "111111111111111111",
+      roles: ["222222222222222222", "333333333333333333"],
+    });
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111" })).toThrow("vont ensemble");
+    expect(() => configFromEnv({ ...base, MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR: "111111111111111111", MAGIC_TRIMS_ADMIN_DISCORD_ROLES: "Administrateur" })).toThrow("Identifiant Discord invalide");
+  });
 });
