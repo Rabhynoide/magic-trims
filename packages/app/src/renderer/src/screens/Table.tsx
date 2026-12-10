@@ -12,7 +12,7 @@ import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
 import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, DecisionBanner, TargetingBanner, CastPermissionBanner, PendingCastBanner, NameTypeBanner, VoteBanner } from "./table/bannieres";
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
-import { TurnBand, PhaseBar, Toolbar } from "./table/barre";
+import { TurnBand, Toolbar } from "./table/barre";
 import { Preview, SharedZones, CenterStack, Log, ZoneViewer } from "./table/centre";
 
 export function Table() {
@@ -71,14 +71,13 @@ export function Table() {
               <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
             ))}
           </div>
-          <TurnBand view={view} />
+          <TurnBand view={view} isActive={drivesTurn} />
           <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
           <CenterStack view={view} />
         </div>
         <Hand view={view} />
         <CombatPanel view={view} isActive={isActive} combat={combatUi} />
         <DamageSplitPanel view={view} />
-        <PhaseBar view={view} isActive={drivesTurn} />
         <Toolbar view={view} isActive={drivesTurn} />
       </div>
 
