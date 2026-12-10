@@ -7,7 +7,6 @@ import { CardLanguageSelect, DeckTranslationsButton } from "../components/CardLa
 import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { OnlineTables } from "../components/OnlineTables";
-import { OpenRooms } from "../components/OpenRooms";
 import { CentralPanel } from "../components/CentralPanel";
 import { useCommunity } from "../community";
 import { HistoryPanel } from "../components/HistoryPanel";
@@ -16,7 +15,6 @@ import { UpdateCheckButton } from "../components/UpdateCheckButton";
 export function Home() {
   const s = useSession();
   const [name, setName] = useState(storage.getName());
-  const [code, setCode] = useState(storage.getLastCode());
   const [decks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
   const [importing, setImporting] = useState<SavedDeck | "new" | null>(null);
   const [hasSave, setHasSave] = useState(false);
@@ -116,9 +114,11 @@ export function Home() {
             {inApp && <DeckTranslationsButton decks={decks.map((d) => d.deck)} />}
           </div>
 
+          {community.status === "ok" && <OnlineTables community={community} />}
+
           <div className="play-block">
-            <h3>Héberger</h3>
-            <p className="hint">Ton PC accueille la partie ; tes amis te rejoignent avec un code.</p>
+            <h3>Solo hors ligne</h3>
+            <p className="hint">Une partie sur ton PC contre des bots, sans réseau.</p>
             <div className="row">
               <button
                 data-testid="nouvelle-partie"
@@ -134,7 +134,7 @@ export function Home() {
                 </button>
               )}
             </div>
-            {!inApp && <p className="hint">L'hébergement n'est disponible que dans l'appli Windows.</p>}
+            {!inApp && <p className="hint">Le jeu solo n'est disponible que dans l'appli Windows.</p>}
             {inApp && (
               <p className="hint">
                 Les parties contre des bots sont enregistrées en local (hors historique du groupe) pour analyse.{" "}
@@ -144,30 +144,6 @@ export function Home() {
               </p>
             )}
           </div>
-
-          <div className="play-block">
-            <h3>Rejoindre</h3>
-            <form
-              className="row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void session.joinWithCode(cleanName, code);
-              }}
-            >
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="Code (ex. 2J8CS-E5EBJ) ou adresse"
-                aria-label="Code de connexion"
-              />
-              <button type="submit" disabled={!cleanName || !code.trim() || s.connecting}>
-                {s.connecting ? "Connexion…" : "Rejoindre"}
-              </button>
-            </form>
-          </div>
-
-          {community.status === "ok" && <OnlineTables community={community} />}
-          {community.status === "ok" && <OpenRooms community={community} playerName={cleanName} />}
 
           <CentralPanel community={community} />
         </section>
