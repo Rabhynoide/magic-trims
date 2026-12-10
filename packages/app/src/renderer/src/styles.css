@@ -561,9 +561,10 @@ textarea:focus {
   height: var(--card-w);
   transform: translate(-50%, -50%) rotate(-90deg);
 }
+/* Carte engagée : tournée, elle occupe sa hauteur en largeur ; la marge réserve la différence de chaque côté. */
 .card.tapped {
   transform: rotate(90deg);
-  margin: 0 14px;
+  margin: 0 calc((var(--card-h) - var(--card-w)) / 2);
 }
 .card-back {
   background:
@@ -2247,7 +2248,7 @@ textarea:focus {
   position: relative;
   flex: none;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 10px;
   padding: 3px 10px;
@@ -2331,10 +2332,6 @@ textarea:focus {
 .turn-step.future:not(:disabled):hover {
   color: var(--text);
   border-color: rgba(224, 173, 82, 0.5);
-}
-.turn-band-priority {
-  justify-self: end;
-  white-space: nowrap;
 }
 
 /* Choix « Voir la table » : pastille flottante pour rouvrir la fenêtre masquée. */

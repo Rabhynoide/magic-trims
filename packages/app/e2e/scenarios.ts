@@ -253,3 +253,18 @@ export function boardRempli(n: number): Scenario {
   for (let i = 0; i < n; i++) ({ g } = enJeu(g, "p1", CARTES.ours));
   return { game: g, ids: {} };
 }
+
+/** Six terrains d'Alice, dont quatre engagés : les cartes engagées ne se chevauchent pas. */
+export function terrainsEngages(): Scenario {
+  let g = base(2);
+  const plaine = fakeCard("Plaine", { typeLine: "Basic Land — Plains", oracleText: "({T}: Add {W}.)" });
+  g = act(g, "p1", { type: "draw", count: 6 });
+  const ids: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    let id: string;
+    ({ g, id } = enJeu(g, "p1", plaine));
+    ids.push(id);
+  }
+  g = act(g, "p1", { type: "setTapped", cardIds: ids.slice(0, 4), tapped: true });
+  return { game: g, ids: {} };
+}

@@ -20,10 +20,11 @@ describe("taille des cartes du champ de bataille", () => {
     expect(3 * w * CARD_RATIO + 2 * 13).toBeLessThanOrEqual(300);
   });
 
-  it("réserve la marge des cartes engagées", () => {
+  it("une carte engagée occupe sa hauteur en largeur (pas de chevauchement)", () => {
     const sans = battlefieldCardWidth(500, 1000, [{ count: 5, tapped: 0 }]);
     const avec = battlefieldCardWidth(500, 1000, [{ count: 5, tapped: 5 }]);
     expect(avec).toBeLessThan(sans);
+    expect(5 * avec * CARD_RATIO + 4 * 6).toBeLessThanOrEqual(500);
   });
 
   it("ne descend pas sous le minimum (le champ de bataille défile alors)", () => {
