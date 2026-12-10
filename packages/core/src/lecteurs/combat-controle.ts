@@ -261,8 +261,9 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounceAll", filter, ...(m[1] ? { exceptSelf: true } : {}) });
     return true;
   }
-  if ((m = /^return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+  // Kefnet the Mindful : « Draw a card, then you may return a land you control to its owner's hand. » (facultatif : aucun choix possible = rien).
+  if ((m = /^(?:then )?(you may )?return an? (.+?) you control to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { optional: true } : {}) });
     return true;
   }
   if ((m = /^for each opponent, return up to one target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {

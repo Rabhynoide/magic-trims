@@ -337,7 +337,7 @@ export type StaticAbility =
       unlessOpponents?: number;
       /** Arena of Glory, Luxury Suite… : dégagé si les adversaires contrôlent au moins ce nombre de terrains. */
       unlessOpponentLands?: number;
-      /** Dragonskull Summit : dégagé si l'on contrôle un terrain d'un de ces types (Swamp, Mountain). */
+      /** Dragonskull Summit : dégagé si l'on contrôle un terrain d'un de ces types (Swamp, Mountain) ; Temple of the Dragon Queen : ou, à défaut, si l'on révèle (`unlessReveal`). */
       unlessControl?: string[];
       /** Blackcleave Cliffs : dégagé si l'on contrôle au plus ce nombre d'autres terrains. */
       unlessLandsAtMost?: number;
@@ -372,6 +372,8 @@ export type StaticAbility =
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
+  /** Enhanced Surveillance : « You may look at an additional two cards each time you surveil. » */
+  | { kind: "surveilExtra"; count: number }
   /** Conduit of Worlds : « You may play lands from your graveyard. » */
   | { kind: "landsFromGraveyard" }
   /** « You may cast artifact spells as though they had flash » (Shimmer Myr) ; `historic` : artefacts, légendaires, sagas (Raff Capashen). */

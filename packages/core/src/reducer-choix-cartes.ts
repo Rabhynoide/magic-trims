@@ -912,6 +912,10 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0, card.ability?.sacrificedStats));
         card.drewFirst = true;
       }
+      if (effect.unlessCostNonbasicLand && card.ability?.sacrificedNonbasicLandType) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
       const options = [...controller.zones.hand];
       const typed = effect.unlessType ? options.filter((id) => new RegExp(`\\b${effect.unlessType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) : [];
       if (effect.optional) {
@@ -1154,11 +1158,11 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Golgari Rot Farm : le terrain à renvoyer en main, choisi parmi ses terrains.
     if (effect.type === "bounceOwnChoose") {
       const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-      if (options.length <= 1) {
+      if (options.length === 0 || (options.length === 1 && !effect.optional)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")} à renvoyer dans ta main` };
+      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.

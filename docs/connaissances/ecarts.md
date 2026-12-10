@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
 | 8 | Interface et face cachée | 5 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 9 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 10 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -126,3 +126,4 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Deck Child of Alara (PR 462) : Animate Dead / Necromancy, « loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with this Aura" » est un lien vers la créature ramenée (`CardInstance.reanimated`), pas un vrai changement du texte de l'Aura (303.4, 613.1c).
 - Deck Blast from the Past (PR 429) : The Second Doctor, l'interdiction d'attaquer dure jusqu'au prochain tour du contrôleur au lieu du prochain tour de chaque adversaire qui a pioché ; lecture anticipée donnée (Barbara Wright) : chapitre choisi au lancement au lieu de l'arrivée (714.3b) ; The Curse of Fenric : nouveau nom appliqué avec la couche 3 ; The Fourth Doctor : l'appli ne propose la carte du dessus que si le joueur la voit déjà (aucune action « jouer à l'aveugle »).
 - Deck Delina (PR 409) : Shatterskull Smashing « twice X » répartit les blessures doublées par paquets de 2 (107.1b) ; Aspiring Champion : « If you do » après l'auto-sacrifice est approché si la créature a déjà quitté le champ ; hideaway : jouer la carte cachée exige le joueur actif avec une action de terrain libre ; Arena of Glory : le joueur ne choisit pas quel mana il dépense pour obtenir la célérité (celui qui la donne sert d'abord pour un sort de créature) ; Port Razer s'appuie sur l'identifiant du défenseur.
+- Fins de familles (PR 529) : Watcher of Hours, « Whenever you remove a time counter from this card while it's exiled » se déclenche pour tout marqueur de temps retiré en exil, même par l'effet d'un adversaire (en pratique, seul son propriétaire en retire, 702.62a) ; Enhanced Surveillance, les deux cartes en plus sont toujours regardées (le « may » n'est pas proposé ; on peut les remettre dessus dans le même ordre, sans effet sur la partie).

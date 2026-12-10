@@ -272,7 +272,8 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
   }
-  const count = Math.min(first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0, undefined, card)) : first.count, player.zones.library.length);
+  const asked = first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0, undefined, card)) : first.count;
+  const count = Math.min(first.surveil && asked > 0 ? asked + surveilExtra(g, player.id) : asked, player.zones.library.length);
   if (count === 0) {
     // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
     if (first.surveil && first.count > 0) {
@@ -295,7 +296,7 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
  */
 export function startLateSurveil(g: GameState, card: CardInstance, player: PlayerState, requested: number, surveil = true): void {
   if (requested <= 0) return;
-  const count = Math.min(requested, player.zones.library.length);
+  const count = Math.min(surveil ? requested + surveilExtra(g, player.id) : requested, player.zones.library.length);
   if (count === 0 || card.zone !== "stack" || player.id !== card.controllerId) {
     if (count > 0) log(g, null, `À appliquer à la main : ${player.name} ${surveil ? "surveille" : "regarde"} ${requested}.`);
     else if (surveil) noteSurveil(g, player);
@@ -304,6 +305,16 @@ export function startLateSurveil(g: GameState, card: CardInstance, player: Playe
   card.scry = { count, ...(surveil ? { surveil: true } : {}), after: true };
   for (const id of player.zones.library.slice(0, count)) addRevealed(g, g.cards[id]!, [player.id]);
   log(g, null, `${player.name} regarde ${count === 1 ? "la carte" : `les ${plural(count, "carte")}`} du dessus de sa bibliothèque (${surveil ? "surveillance" : "regard"} ${requested}).`);
+}
+
+
+/** Enhanced Surveillance : les cartes regardées en plus à chaque surveillance du joueur (permanents qu'il contrôle). */
+export function surveilExtra(g: GameState, playerId: PlayerId): number {
+  let n = 0;
+  for (const id of g.players[playerId]!.zones.battlefield) {
+    for (const st of staticsOf(g, g.cards[id]!)) if (st.kind === "surveilExtra") n += st.count;
+  }
+  return n;
 }
 
 

@@ -208,6 +208,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         index: -1,
         faceIndex: source.faceIndex,
         reflexive: effect.effects,
+        ...(effect.optional ? { reflexiveOptional: true } : {}),
         ...(discarded ? { eventCardId: discarded } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
         ...(effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
