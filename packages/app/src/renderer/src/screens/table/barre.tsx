@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GAME_MODES, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameAction, type GameView, type TurnStep } from "@magic-trims/core";
+import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameAction, type GameView, type TurnStep } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { session } from "../../session";
@@ -182,9 +182,6 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
   const choosing = playersChoosingOpeningHand(view).length > 0;
   return (
     <div className="toolbar">
-      <span className="turn-info">
-        Tour {view.turn.number} · {GAME_MODES[view.settings.mode].label}
-      </span>
       {view.priority ? (
         <button
           className="primary"
@@ -221,8 +218,6 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         Finir le tour
       </button>
       <StopsMenu view={view} />
-      <button onClick={() => void act({ type: "rollDie", sides: 6 })}>Dé 6</button>
-      <button onClick={() => void act({ type: "rollDie", sides: 20 })}>Dé 20</button>
       {view.settings.planechase && (
         <>
           <button onClick={() => void act({ type: "rollPlanarDie" })}>Dé planaire</button>

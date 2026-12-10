@@ -749,9 +749,34 @@ textarea:focus {
 
 /* ---------- Table ---------- */
 .table {
+  position: relative;
   height: 100%;
   display: grid;
   grid-template-columns: 1fr 300px;
+}
+.table.log-closed {
+  grid-template-columns: 1fr;
+}
+/* Ouvrir / fermer la colonne du journal : languette sur le bord droit de la table. */
+.sidebar-toggle {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  z-index: 30;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 6px 0 0 6px;
+  border: 1px solid var(--border);
+  border-right: none;
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+}
+.sidebar-toggle.open {
+  right: 300px;
+}
+.sidebar-toggle:hover {
+  color: var(--text);
+  border-color: var(--accent);
 }
 .table-main {
   display: flex;
@@ -1023,6 +1048,8 @@ textarea:focus {
   flex: 1;
   min-width: 0;
   overflow: auto;
+  /* Largeur stable que la barre de défilement apparaisse ou non : pas d'oscillation de la taille des cartes. */
+  scrollbar-gutter: stable both-edges;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
@@ -1036,6 +1063,8 @@ textarea:focus {
   flex-shrink: 0;
   gap: 6px;
   align-items: center;
+  /* Cartes centrées dans leur rangée (demande du user). */
+  justify-content: center;
   min-height: 20px;
 }
 .battlefield-row + .battlefield-row {
@@ -1108,10 +1137,6 @@ textarea:focus {
   font-size: 12px;
   color: var(--text-dim);
 }
-.turn-info {
-  color: var(--text-dim);
-  margin-right: 6px;
-}
 
 .sidebar {
   border-left: 1px solid var(--border);
@@ -1119,24 +1144,6 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   min-height: 0;
-}
-.preview {
-  flex: none;
-  height: 390px;
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.preview img {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 4.5%/3.3%;
-}
-.preview-empty {
-  color: var(--text-dim);
-  font-size: 12px;
-  text-align: center;
 }
 .shared-zones {
   flex: none;
@@ -1256,22 +1263,69 @@ textarea:focus {
 }
 .log {
   flex: 1;
-  min-height: 80px;
+  min-height: 0;
   overflow: auto;
-  border-top: 1px solid var(--border);
   padding: 6px 8px;
-  font-size: 12px;
-  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #c9c6bf;
 }
 .log-line {
   padding: 1px 0;
 }
-.sidebar-chat {
-  flex: none;
-  height: 180px;
-  display: flex;
-  border-top: 1px solid var(--border);
-  padding: 6px 8px;
+/* Début de tour : séparateur doré. */
+.log-line.turn {
+  margin-top: 8px;
+  padding: 3px 6px;
+  border-top: 1px solid rgb(200 150 62 / 0.5);
+  background: rgb(200 150 62 / 0.08);
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+/* Changement d'étape : discret. */
+.log-line.step {
+  color: var(--text-dim);
+  font-style: italic;
+  font-size: 11.5px;
+}
+.log-card {
+  color: #f0c46a;
+  font-weight: 600;
+  cursor: help;
+  border-bottom: 1px dotted rgb(240 196 106 / 0.5);
+}
+.log-card:hover {
+  color: #ffe2a0;
+}
+.log-player {
+  font-weight: 700;
+}
+.log-player-0 {
+  color: #6fb3ff;
+}
+.log-player-1 {
+  color: #ff8a7a;
+}
+.log-player-2 {
+  color: #8fdc8a;
+}
+.log-player-3 {
+  color: #d59bff;
+}
+.log-player-4 {
+  color: #ffd166;
+}
+.log-loss {
+  color: #ff6b5e;
+  font-weight: 600;
+}
+.log-gain {
+  color: #5fd38a;
+  font-weight: 600;
+}
+.log-number {
+  color: #fff;
+  font-weight: 700;
 }
 .zone-grid {
   display: flex;
@@ -2264,9 +2318,8 @@ textarea:focus {
 .turn-step.past {
   color: #6f6758;
 }
+/* Cases de largeur égale : le cadre doré (bordure toujours présente, transparente ailleurs) ne décale rien. */
 .turn-step.current {
-  flex: 0 0 auto;
-  padding-inline: 12px;
   color: #fff;
   background: #000;
   border-color: var(--accent-strong);

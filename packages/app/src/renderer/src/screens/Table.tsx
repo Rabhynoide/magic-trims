@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
-import { Chat } from "../components/Chat";
 import { Overlays } from "../components/Overlays";
 import { CardZoom } from "../components/CardZoom";
 import { useSession } from "../session";
 import { useUi } from "../ui-store";
+import { storage } from "../storage";
 import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
 import { useCombatUi, CombatPanel, DamageSplitPanel } from "./table/combat";
 import { CardChoicePanel, GraveyardTargetPicker } from "./table/choix-cartes";
@@ -13,13 +13,14 @@ import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, DecisionBanner, Ta
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar } from "./table/barre";
-import { Preview, SharedZones, CenterStack, Log, ZoneViewer } from "./table/centre";
+import { SharedZones, CenterStack, Log, ZoneViewer } from "./table/centre";
 
 export function Table() {
   const s = useSession();
   const view = s.view!;
   const me = view.viewerId;
   const [zoneViewer, setZoneViewer] = useState<ZoneTarget | null>(null);
+  const [logOpen, setLogOpen] = useState(() => storage.getLogOpen());
 
   // Les adversaires, dans l'ordre du tour à partir du joueur suivant.
   const myIndex = view.turnOrder.indexOf(me);
@@ -35,7 +36,7 @@ export function Table() {
 
   return (
     <StackTargetsProvider view={view}>
-    <div className={`table ${targeting ? "targeting" : ""}`}>
+    <div className={`table ${targeting ? "targeting" : ""} ${logOpen ? "" : "log-closed"}`}>
       <div className="table-main" data-testid="table">
         <VoteBanner view={view} />
         <TargetingBanner />
@@ -84,14 +85,25 @@ export function Table() {
         </div>
       </div>
 
-      <aside className="sidebar">
-        <Preview view={view} />
-        <SharedZones view={view} />
-        <Log view={view} />
-        <div className="sidebar-chat">
-          <Chat />
-        </div>
-      </aside>
+      {/* Colonne du journal, sur toute la hauteur ; on peut la fermer pour agrandir la table. */}
+      <button
+        className={`sidebar-toggle ${logOpen ? "open" : ""}`}
+        data-testid="bouton-journal"
+        title={logOpen ? "Fermer le journal" : "Ouvrir le journal"}
+        aria-expanded={logOpen}
+        onClick={() => {
+          storage.setLogOpen(!logOpen);
+          setLogOpen(!logOpen);
+        }}
+      >
+        {logOpen ? "▸" : "◂ Journal"}
+      </button>
+      {logOpen && (
+        <aside className="sidebar">
+          <SharedZones view={view} />
+          <Log view={view} />
+        </aside>
+      )}
 
       {winners && (
         <div className="outcome">

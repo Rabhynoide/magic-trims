@@ -185,15 +185,22 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await expect(frise.getByRole("button")).toHaveCount(12);
   await expect(frise.locator('[aria-current="step"]')).toHaveText("Principale");
   await expect(appli.page.locator(".phase-bar")).toHaveCount(0);
+  // Barre du bas : plus de « Tour N · mode » ni de boutons de dé.
+  await expect(appli.page.locator(".toolbar")).not.toContainText("Dé 6");
+  await expect(appli.page.locator(".toolbar")).not.toContainText("Chacun pour soi");
   // La frise se trouve aux 3/5 de la hauteur de la fenêtre en partant du bas (demande du user).
   const boite = (await frise.boundingBox())!;
   const hauteur = appli.page.viewportSize()?.height ?? (await appli.page.evaluate("innerHeight") as number);
   const depuisLeBas = (hauteur - (boite.y + boite.height / 2)) / hauteur;
   expect(Math.abs(depuisLeBas - 0.6)).toBeLessThan(0.02);
   await appli.page.screenshot({ path: "e2e-captures/frise-tour.png" });
+  // Les étapes ne bougent pas quand l'étape en cours change (cases de largeur égale).
+  const positions = () => frise.getByRole("button").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+  const avant = await positions();
   // Le joueur actif clique sur une étape plus loin pour y aller.
   await frise.getByRole("button", { name: /Principale 2/ }).click();
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /Principale 2/);
+  expect(await positions()).toEqual(avant);
 });
 
 test("bibliothèque, commandement, cimetière et exil : grille 2 × 2 au format d'une carte (63 × 88)", async () => {
@@ -228,6 +235,10 @@ test("cartes du champ de bataille : leur taille suit le remplissage", async () =
       .toBe(1);
     const b = (await cartes.first().boundingBox())!;
     expect(Math.abs(b.height / b.width - 88 / 63)).toBeLessThan(0.03);
+    // Cartes centrées dans leur rangée.
+    const zone = (await appli.page.locator(".player-area.mine .battlefield-row").first().boundingBox())!;
+    const fin = (await cartes.last().boundingBox())!;
+    expect(Math.abs(b.x - zone.x - (zone.x + zone.width - (fin.x + fin.width)))).toBeLessThan(4);
     await appli.page.screenshot({ path: `e2e-captures/board-rempli-${n}.png` });
     await appli.fermer();
     appli = null;
@@ -236,4 +247,26 @@ test("cartes du champ de bataille : leur taille suit le remplissage", async () =
   const peu = await largeur(2);
   const beaucoup = await largeur(12);
   expect(beaucoup).toBeLessThan(peu);
+});
+
+test("colonne du journal : couleurs, zoom au survol d'un nom de carte, ouvrir / fermer", async () => {
+  appli = await lancer(boardRempli(2));
+  const page = appli.page;
+  const journal = page.getByTestId("journal");
+  await expect(journal).toBeVisible();
+  await expect(page.locator(".preview")).toHaveCount(0);
+  await expect(page.locator(".sidebar .chat, .sidebar-chat")).toHaveCount(0);
+  await expect(journal.locator(".log-player").first()).toBeVisible();
+  const nom = journal.locator(".log-card", { hasText: "Ours" }).first();
+  await expect(nom).toBeVisible();
+  await nom.hover();
+  await expect(page.locator(".card-zoom")).toBeVisible();
+  await page.screenshot({ path: "e2e-captures/journal.png" });
+  // Fermer : la table prend toute la largeur ; rouvrir.
+  const table = (await page.getByTestId("table").boundingBox())!.width;
+  await page.getByTestId("bouton-journal").click();
+  await expect(journal).toHaveCount(0);
+  await expect.poll(async () => (await page.getByTestId("table").boundingBox())!.width).toBeGreaterThan(table + 200);
+  await page.getByTestId("bouton-journal").click();
+  await expect(page.getByTestId("journal")).toBeVisible();
 });

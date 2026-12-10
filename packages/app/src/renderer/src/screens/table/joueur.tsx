@@ -79,7 +79,7 @@ export function PlayerArea(props: {
   // Taille des cartes : la plus grande qui laisse chaque rangée tenir sur une ligne (demande du user).
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
   const rowCount = (cards: CardView[]) => ({ count: cards.length, tapped: cards.filter((c) => c.tapped).length });
-  const cardWidth = battlefieldCardWidth(battlefieldBox.width, battlefieldBox.height, [rowCount(creatures), rowCount(others), rowCount(lands)], {
+  const cardWidth = battlefieldCardWidth(battlefieldBox.width - 2, battlefieldBox.height - 2, [rowCount(creatures), rowCount(others), rowCount(lands)], {
     max: props.compact ? 130 : 160,
   });
   // Image en haute définition quand la carte est grande.

@@ -1,57 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { type CardView, type GameView, type PlayerView, type VisibleCardView } from "@magic-trims/core";
+import { type CardView, type GameView, type PlayerView, type VisibleCardView, logLineKind, logSegments } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { Modal } from "../../components/Modal";
 import { ManaText } from "../../components/ManaText";
 import { cardData, cardImage, cardName, cardText, abilityText, localizeLogMessage } from "../../cards";
-import { useUi } from "../../ui-store";
+import { ui, useUi } from "../../ui-store";
+import { localizer } from "../../localization";
 import { type ZoneTarget, useDrop, findCard, targetProps, openCardMenu, stackOffset, ZONE_TITLES } from "./utils";
 import { Pile } from "./joueur";
 
-export function Preview(props: { view: GameView }) {
-  const { preview } = useUi();
-  const card = preview;
-  const img = card ? cardImage(props.view, card, "normal") : null;
-  const data = card ? cardData(props.view, card) : undefined;
-  const text = data && card && !card.hidden ? cardText(data, card.faceIndex) : undefined;
-  return (
-    <div className="preview">
-      {img ? (
-        <img src={img} alt={card ? cardName(props.view, card) : ""} />
-      ) : data && text ? (
-        <div className="preview-text">
-          <strong>{text.name}</strong> {data.manaCost}
-          <div>{text.typeLine}</div>
-          <p>{text.oracleText}</p>
-        </div>
-      ) : (
-        <div className="preview-empty">Survole une carte pour l'agrandir</div>
-      )}
-    </div>
-  );
-}
-
+/** Plan actif (Planechase), en haut de la colonne du journal. */
 export function SharedZones(props: { view: GameView }) {
   const { view } = props;
-  const stackDrop = useDrop({ zone: "stack", playerId: view.viewerId }, view);
-  const { targeting } = useUi();
+  if (view.plane.length === 0) return null;
   return (
     <div className="shared-zones">
-      {view.plane.length > 0 && (
-        <div className="plane">
-          <span className="zone-label">Plan actif</span>
-          {view.plane.map((c) => (
-            <Card key={c.instanceId} view={view} card={c} size="small" />
-          ))}
-        </div>
-      )}
-      <div className={`stack ${stackDrop.className}`} {...stackDrop.handlers}>
-        <span className="zone-label">
-          Pile {view.stack.length > 0 ? `(${view.stack.length})` : ""}
-          {view.priority && ` · priorité : ${view.players[view.priority.playerId]!.name}`}
-        </span>
-        {view.stack.length === 0 && <div className="hint stack-hint">Les sorts lancés s'affichent au centre de la table.</div>}
+      <div className="plane">
+        <span className="zone-label">Plan actif</span>
+        {view.plane.map((c) => (
+          <Card key={c.instanceId} view={view} card={c} size="small" />
+        ))}
       </div>
     </div>
   );
@@ -156,13 +125,33 @@ export function Log(props: { view: GameView }) {
   useEffect(() => {
     void end.current?.scrollIntoView({ block: "end" });
   }, [last]);
+  const names = useMemo(() => logCardNames(props.view), [props.view.cardData, localizer.version]);
+  const playerNames = props.view.turnOrder.map((id) => props.view.players[id]?.name ?? "").filter(Boolean);
+  const playerIndex = new Map(playerNames.map((n, i) => [n, i]));
   return (
-    <div className="log">
-      {props.view.log.map((e) => (
-        <div key={e.seq} className="log-line">
-          <ManaText text={localizeLogMessage(props.view, e.message)} />
-        </div>
-      ))}
+    <div className="log" data-testid="journal">
+      {props.view.log.map((e) => {
+        const text = localizeLogMessage(props.view, e.message);
+        return (
+          <div key={e.seq} className={`log-line ${logLineKind(text)}`}>
+            {logSegments(text, names.list, playerNames).map((seg, i) =>
+              seg.kind === "card" ? (
+                <LogCardName key={i} view={props.view} name={seg.text} card={names.byName.get(seg.text)!} />
+              ) : seg.kind === "player" ? (
+                <span key={i} className={`log-player log-player-${playerIndex.get(seg.text) ?? 0}`}>
+                  {seg.text}
+                </span>
+              ) : seg.kind === "text" ? (
+                <ManaText key={i} text={seg.text} />
+              ) : (
+                <span key={i} className={`log-${seg.kind}`}>
+                  {seg.text}
+                </span>
+              ),
+            )}
+          </div>
+        );
+      })}
       <div ref={end} />
     </div>
   );
@@ -185,5 +174,35 @@ export function ZoneViewer(props: { view: GameView; target: ZoneTarget; onClose:
         ))}
       </div>
     </Modal>
+  );
+}
+
+/** Noms de cartes (anglais et traduits, faces comprises) repérés dans le journal, avec la carte à agrandir. */
+function logCardNames(view: GameView): { list: string[]; byName: Map<string, VisibleCardView> } {
+  const byName = new Map<string, VisibleCardView>();
+  const add = (name: string | undefined, cardId: string, faceIndex: number) => {
+    if (name && !byName.has(name)) byName.set(name, { cardId, faceIndex, hidden: false } as unknown as VisibleCardView);
+  };
+  for (const [cardId, data] of Object.entries(view.cardData)) {
+    add(data.localized?.name, cardId, 0);
+    add(data.name, cardId, 0);
+    data.faces?.forEach((f, i) => {
+      add(data.localized?.faces?.[i]?.name, cardId, i);
+      add(f.name, cardId, i);
+    });
+  }
+  return { list: [...byName.keys()], byName };
+}
+
+/** Nom de carte dans le journal : la carte agrandie s'affiche au survol, comme sur la table. */
+function LogCardName(props: { view: GameView; name: string; card: VisibleCardView }) {
+  return (
+    <span
+      className="log-card"
+      onMouseEnter={(e) => ui.hoverCard(props.card, e.currentTarget)}
+      onMouseLeave={() => ui.cancelZoom()}
+    >
+      {props.name}
+    </span>
   );
 }
