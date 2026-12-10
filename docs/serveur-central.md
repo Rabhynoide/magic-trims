@@ -153,4 +153,4 @@ Toutes les réponses sont en JSON. Les routes marquées 🔒 demandent l'en-têt
 
 ## Plus tard
 
-Les autres pistes de l'issue #23 s'ajouteront sur la même base : tournois, remontée des cartes non gérées par le moteur. Hébergement des parties en ligne et traductions centralisées : plan en lots dans `docs/etudes/parties-en-ligne.md`.
+Les autres pistes de l'issue #23 s'ajouteront sur la même base : tournois, remontée des cartes non gérées par le moteur. Hébergement des parties en ligne, traductions centralisées et passage de Cloudflare à un serveur Docker du user : plan en lots dans `docs/etudes/parties-en-ligne.md`.
