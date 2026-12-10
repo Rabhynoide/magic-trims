@@ -115,6 +115,15 @@ node scripts/serveur/verifier-tables.mjs https://mtg.trimards-island.org
 
 Le script se connecte avec Discord comme l'appli (il affiche un lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle déjà ouverte : un message part alors dans le salon des annonces), vérifie qu'une entrée sans jeton est refusée et qu'avec ton jeton tu es assis sous ton nom du groupe, puis retire du compte l'appareil « Vérification des tables » qu'il a créé. La table vide se ferme seule au bout de 30 minutes. Si l'entrée sans jeton n'est pas refusée, l'image n'est pas à jour.
 
+## Vérifier la compression des tables (lot 4)
+
+```bash
+npm ci   # une fois, dans le dépôt
+node scripts/serveur/verifier-compression.mjs https://mtg.trimards-island.org
+```
+
+Même connexion Discord que ci-dessus. Le script vérifie que `permessage-deflate` est négocié de bout en bout à travers BunkerWeb, qu'un client qui la refuse est accepté, et affiche les octets lus avec et sans compression au salon. Si l'extension n'est pas négociée, BunkerWeb retire sans doute `Sec-WebSocket-Extensions`.
+
 ## Vérifier les bots des tables (lot 3)
 
 Le serveur ne fait pas réfléchir les bots : à chaque décision d'un bot, il envoie à l'appli du créateur de la table (ou, s'il est déconnecté, du premier joueur connecté) la partie telle que le bot la voit, sans les mains des autres joueurs ni l'ordre des bibliothèques, et applique le coup qu'elle renvoie (action par défaut du chrono si le coup est refusé ou n'arrive pas en 45 s). Depuis le dépôt, sur un PC qui a accès au serveur, après une mise à jour de l'image :

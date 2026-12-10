@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { MagicApi, UpdateStatus } from "../shared/api.js";
+import type { MagicApi, TranslationsProgress, UpdateStatus } from "../shared/api.js";
 
 const api: MagicApi = {
   startHost: (options) => ipcRenderer.invoke("host:start", options),
@@ -38,6 +38,13 @@ const api: MagicApi = {
     openRoom: (conn, room) => ipcRenderer.invoke("central:openRoom", conn, room),
     closeRoom: (conn) => ipcRenderer.invoke("central:closeRoom", conn),
     listRooms: (conn) => ipcRenderer.invoke("central:listRooms", conn),
+    listTables: (conn) => ipcRenderer.invoke("central:listTables", conn),
+    createTable: (conn) => ipcRenderer.invoke("central:createTable", conn),
+    onTranslationsProgress: (listener) => {
+      const handler = (_e: unknown, progress: TranslationsProgress) => listener(progress);
+      ipcRenderer.on("central:translationsProgress", handler);
+      return () => ipcRenderer.off("central:translationsProgress", handler);
+    },
     downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
   },
   openIssuePage: (url) => ipcRenderer.invoke("issue:open", url),

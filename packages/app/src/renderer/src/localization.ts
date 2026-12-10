@@ -36,9 +36,9 @@ class Localizer {
   /**
    * Récupère du serveur du groupe les traductions modifiées depuis la dernière fois (gardées sur ce PC comme
    * celles de Scryfall). Sans serveur, en anglais ou hors ligne : ne fait rien, sans erreur. `waitMs` : attend
-   * au plus ce délai (la récupération continue ensuite en arrière-plan) ; `minAgeMs` : saute si elle date de moins.
+   * au plus ce délai, ou jusqu'à `giveUp` (la récupération continue ensuite en arrière-plan) ; `minAgeMs` : saute si elle date de moins.
    */
-  async syncFromServer(options: { waitMs?: number; minAgeMs?: number } = {}): Promise<void> {
+  async syncFromServer(options: { waitMs?: number; minAgeMs?: number; giveUp?: Promise<void> } = {}): Promise<void> {
     const conn = storage.getCentral();
     const lang = this.lang;
     if (!conn || lang === "en" || !window.magic) return;
@@ -59,7 +59,12 @@ class Localizer {
     }
     const running = this.serverSync!.promise;
     if (options.waitMs === undefined) await running;
-    else await Promise.race([running, new Promise<void>((resolve) => setTimeout(resolve, options.waitMs))]);
+    else {
+      const waits = [running, new Promise<void>((resolve) => setTimeout(resolve, options.waitMs))];
+      // « Continuer sans attendre » : la récupération se poursuit en arrière-plan.
+      if (options.giveUp) waits.push(options.giveUp);
+      await Promise.race(waits);
+    }
   }
 
   /** Envoie au serveur du groupe des traductions trouvées chez Scryfall (sans attendre ni échouer : il garde ce qui lui manque). */

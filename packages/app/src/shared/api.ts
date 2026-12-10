@@ -15,6 +15,8 @@ import type {
   DeckIssue,
   GameHistoryEntry,
   LocalizedCard,
+  CreatedTable,
+  OnlineTable,
   OpenRoom,
   OpenRoomInput,
   ResolvedDeck,
@@ -78,8 +80,20 @@ export interface CentralApi {
   openRoom(conn: CentralConnection, room: OpenRoomInput): Promise<CentralResult<{ announced: boolean }>>;
   closeRoom(conn: CentralConnection): Promise<CentralResult<void>>;
   listRooms(conn: CentralConnection): Promise<CentralResult<OpenRoom[]>>;
+  /** Tables du serveur en ligne du groupe (serveur maison) et nombre de tables au plus. */
+  listTables(conn: CentralConnection): Promise<CentralResult<{ max: number; tables: OnlineTable[] }>>;
+  /** Ouvre la table du membre (ou rend celle qu'il a déjà) ; on y entre ensuite avec `session.joinOnlineTable`. */
+  createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
+  /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */
+  onTranslationsProgress(listener: (progress: TranslationsProgress) => void): () => void;
   /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
   downloadGameLog(conn: CentralConnection, id: string, fileName: string): Promise<CentralResult<string | null>>;
+}
+
+/** Avancement de `syncTranslations` : cartes reçues et total estimé (reçues + restantes annoncées par le serveur). */
+export interface TranslationsProgress {
+  done: number;
+  total: number;
 }
 
 /** Où en est la mise à jour de l'appli installée. */
