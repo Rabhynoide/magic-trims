@@ -65,6 +65,43 @@ export interface TraductionsOptions {
   maintenant?: () => number;
 }
 
+/** Refus définitif de Scryfall (400, 404, 422… sauf 429 « trop de requêtes ») : réessayer ne servirait à rien. */
+function refusDefinitif(err: unknown): boolean {
+  const status = (err as { status?: unknown })?.status;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+}
+
+/**
+ * Cherche un lot. Si Scryfall refuse la requête pour de bon (une carte à l'identifiant ou au numéro
+ * inhabituel suffit à faire refuser tout le lot), on cherche les cartes une par une : celle qui est refusée
+ * est notée « sans traduction » (revérifiée après le délai) au lieu de bloquer la tâche à jamais sur le même lot.
+ * Les autres erreurs (réseau, 5xx, 429) remontent : la tâche attend puis réessaie.
+ */
+async function localiserSansBloquer(
+  source: SourceCartes,
+  cartes: CatalogCard[],
+  langue: string,
+  log: Journal,
+): Promise<Map<string, LocalizedCard | null>> {
+  try {
+    return await source.localiser(cartes, langue);
+  } catch (err) {
+    if (!refusDefinitif(err)) throw err;
+    log("attention", "Traductions : lot refusé par Scryfall, recherche carte par carte", { erreur: (err as Error).message, cartes: cartes.length });
+  }
+  const resultat = new Map<string, LocalizedCard | null>();
+  for (const carte of cartes) {
+    try {
+      for (const [id, valeur] of await source.localiser([carte], langue)) resultat.set(id, valeur);
+    } catch (err) {
+      if (!refusDefinitif(err)) throw err;
+      log("attention", "Traductions : carte refusée par Scryfall, ignorée", { carte: carte.id, edition: carte.set, numero: carte.collectorNumber, erreur: (err as Error).message });
+      resultat.set(carte.id, null);
+    }
+  }
+  return resultat;
+}
+
 export type Etape = "travail" | "repos";
 
 const META_DECKS = "traductions_decks_vus";
@@ -173,7 +210,7 @@ export class TraductionsDeFond {
     for (const langue of this.langues()) {
       const aChercher = t.toFetch(langue, now - this.reverifierApresMs, this.lot);
       if (aChercher.length === 0) continue;
-      const trouvees = await source.localiser(aChercher, langue);
+      const trouvees = await localiserSansBloquer(source, aChercher, langue, this.o.log);
       const lot: SharedTranslations = {};
       // Une carte que Scryfall ne renvoie pas du tout reste à chercher (elle n'est pas enregistrée).
       for (const c of aChercher) {
