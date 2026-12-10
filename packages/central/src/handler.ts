@@ -52,9 +52,6 @@ export interface HandlerOptions {
 
 /** Un deck de 100 cartes pèse environ 200 Ko en JSON. */
 const MAX_BODY = 2 * 1024 * 1024;
-/** Une partie : résumé et journal compressé (base64). */
-const MAX_GAME_BODY = 8 * 1024 * 1024;
-const MAX_GAME_LOG = 6 * 1024 * 1024;
 /** Un rapport de bug : capture (3 Mo au plus) et journal compressé, en base64. */
 const MAX_BUG_BODY = 8 * 1024 * 1024;
 const MAX_BUG_CAPTURE = 3 * 1024 * 1024;
@@ -116,13 +113,6 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
       if (body.confirm !== RESET_CONFIRMATION) throw new HttpError(400, `Confirmation absente : envoie « ${RESET_CONFIRMATION} ».`);
       store.reset();
       return json(200, { reset: true });
-    }
-
-    if (store.needsReset) {
-      throw new HttpError(
-        503,
-        "Base de l'ancien système (code de groupe + pseudo) : l'administrateur doit la réinitialiser (npm run central -- reinitialiser).",
-      );
     }
 
     if (path === "/api/auth/start" && method === "POST") {
@@ -283,25 +273,14 @@ export function createHandler(store: CentralStore, options: HandlerOptions): Cen
 
     if (path === "/api/games" && method === "GET") return json(200, { games: store.listGames(auth.group.id) });
 
-    const gameMatch = /^\/api\/games\/([^/]+)(\/log)?$/.exec(path);
-    if (gameMatch) {
-      const id = decodeURIComponent(gameMatch[1]!);
+    // Les parties sont enregistrées par les tables du serveur maison (`store.saveGame`), jamais par l'appli.
+    const logMatch = method === "GET" && /^\/api\/games\/([^/]+)\/log$/.exec(path);
+    if (logMatch) {
+      const id = decodeURIComponent(logMatch[1]!);
       if (id.length > 100) throw new HttpError(400, "Identifiant de partie trop long.");
-      if (gameMatch[2] && method === "GET") {
-        const log = store.gameLog(auth.group.id, id);
-        if (log === null) throw new HttpError(404, "Partie inconnue.");
-        return json(200, { log });
-      }
-      if (!gameMatch[2] && method === "PUT") {
-        const body = await readJson(request, MAX_GAME_BODY);
-        const log = stringField(body, "log", MAX_GAME_LOG, true);
-        if (!/^[A-Za-z0-9+/]*={0,2}$/.test(log)) throw new HttpError(400, "Journal illisible.");
-        const summary = cleanSummary(body.summary, id);
-        const isNew = store.gameLog(auth.group.id, id) === null;
-        const saved = store.saveGame(auth.group.id, auth.member, summary, log);
-        if (isNew) await announceGame(options, auth.group.name, summary);
-        return json(200, saved);
-      }
+      const log = store.gameLog(auth.group.id, id);
+      if (log === null) throw new HttpError(404, "Partie inconnue.");
+      return json(200, { log });
     }
 
     // Bouton « Signaler un bug » de l'appli : un post dans le forum Discord des bugs (docs/discord-forum.md).
@@ -649,48 +628,4 @@ function deckField(body: Record<string, unknown>): ResolvedDeck {
     throw new HttpError(400, "Deck illisible.");
   }
   return deck as ResolvedDeck;
-}
-
-/**
- * Relit le résumé d'une partie champ par champ : le serveur ne garde que des
- * champs de forme connue et de taille bornée, jamais le JSON reçu tel quel.
- */
-function cleanSummary(value: unknown, id: string): GameSummary {
-  const bad = () => new HttpError(400, "Résumé de partie illisible.");
-  if (!value || typeof value !== "object") throw bad();
-  const v = value as Record<string, unknown>;
-  const text = (x: unknown, max = MAX_NAME): string => {
-    if (typeof x !== "string" || !x.trim() || x.length > max) throw bad();
-    return x.trim();
-  };
-  const time = (x: unknown): number => {
-    if (typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 4e12) throw bad();
-    return Math.round(x);
-  };
-  if (v.id !== id) throw bad();
-  if (typeof v.mode !== "string" || !(v.mode in GAME_MODES)) throw bad();
-  if (!Array.isArray(v.players) || v.players.length < 2 || v.players.length > 5) throw bad();
-  if (!Array.isArray(v.winners) || v.winners.length > 5) throw bad();
-  const players = v.players.map((p: unknown) => {
-    if (!p || typeof p !== "object") throw bad();
-    const q = p as Record<string, unknown>;
-    if (!Array.isArray(q.commanders) || q.commanders.length > 2) throw bad();
-    const player: GameSummary["players"][number] = {
-      name: text(q.name),
-      commanders: q.commanders.map((c) => text(c, 200)),
-      winner: q.winner === true,
-    };
-    if (q.eliminated !== undefined) player.eliminated = text(q.eliminated, 100);
-    return player;
-  });
-  return {
-    id,
-    mode: v.mode as GameSummary["mode"],
-    startedAt: time(v.startedAt),
-    endedAt: time(v.endedAt),
-    durationMs: time(v.durationMs),
-    turns: time(v.turns),
-    players,
-    winners: v.winners.map((w) => text(w)),
-  };
 }

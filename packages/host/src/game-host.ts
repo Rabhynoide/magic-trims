@@ -176,7 +176,7 @@ export interface GameHostOptions {
    * fois que la partie attend un bot, il envoie à l'appli d'un joueur connecté (le pilote : le créateur de la table
    * s'il est là, sinon le premier joueur connecté) la partie telle que le bot la voit (`botStateFor`, jamais l'état
    * complet), et applique le coup qu'elle renvoie. Coup refusé, absent ou trop tardif : l'action par défaut du
-   * chrono (`timeoutAction`). Lot 3 de docs/etudes/parties-en-ligne.md. Absent : l'hôte fait réfléchir ses bots.
+   * chrono (`timeoutAction`). Voir docs/serveur-maison.md. Absent : l'hôte fait réfléchir ses bots.
    */
   remoteBots?: {
     /** Délai de réponse du pilote avant l'action par défaut (45 s par défaut ; le niveau Expert réfléchit 6 s). */
@@ -189,7 +189,7 @@ export interface GameHostOptions {
   hostAccount?: string;
   /**
    * Tables du serveur en ligne : quand un joueur est déconnecté pendant la partie, les autres votent pour
-   * l'attendre ou mettre fin à la partie (décision du user, docs/etudes/parties-en-ligne.md). Absent : pas de
+   * l'attendre ou mettre fin à la partie (décision du user, docs/serveur-maison.md). Absent : pas de
    * vote (hôte de l'appli : on attend toujours).
    */
   disconnectVote?: {

@@ -20,7 +20,7 @@ export interface Sql {
   run(sql: string, ...params: (string | number | null)[]): void;
 }
 
-/** Version du schéma. Une base sans cette version (ancien système : code de groupe + pseudo) doit être réinitialisée. */
+/** Version du schéma, gardée dans `meta`. */
 const SCHEMA_VERSION = "3";
 
 const SCHEMA = `
@@ -177,21 +177,11 @@ interface DeckRow {
 }
 
 export class CentralStore {
-  /**
-   * `true` si la base vient de l'ancien système (code de groupe + pseudo) : elle
-   * est inutilisable tant que `reset()` n'a pas été lancé (commande `reinitialiser`).
-   */
-  readonly needsReset: boolean;
   /** Traductions de cartes et catalogue des cartes à traduire (lot 5). */
   translations!: TranslationStore;
 
   constructor(private readonly sql: Sql) {
-    const tables = sql.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
-    const version = tables.includes("meta")
-      ? sql.all<{ value: string }>("SELECT value FROM meta WHERE key = 'schema'")[0]?.value
-      : undefined;
-    this.needsReset = version !== SCHEMA_VERSION && tables.includes("groups");
-    if (!this.needsReset) this.create();
+    this.create();
   }
 
   private create(): void {
@@ -226,7 +216,6 @@ export class CentralStore {
   reset(): void {
     for (const table of TABLES_TO_DROP) this.sql.script(`DROP TABLE IF EXISTS ${table}`);
     this.create();
-    (this as { needsReset: boolean }).needsReset = false;
   }
 
   createGroup(name: string, discord: { guildId: string; roleId?: string }): GroupInfo {

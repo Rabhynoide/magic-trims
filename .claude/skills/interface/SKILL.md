@@ -25,7 +25,7 @@ description: Travailler sur l'appli Electron + React de Magic Trims (`packages/a
 | Effets temporaires d'une carte | `core/src/card-effects.ts` → `VisibleCardView.effects` → `Card.tsx`, `AbilityPanel.tsx` |
 | Prompt moteur / lien d'issue | `engine-prompt.ts`, `core/test/issue-link.test.ts` |
 | Mises à jour auto | `packages/app/src/main/updater.ts` |
-| Tables en ligne, connexion Discord | `components/OnlineTables.tsx`, `components/CentralPanel.tsx`, `community.ts` ; serveur : `docs/serveur-maison.md` |
+| Tables en ligne, connexion Discord, signaler un bug | `components/OnlineTables.tsx`, `components/CentralPanel.tsx`, `components/BugReport.tsx`, `community.ts` ; serveur : `docs/serveur-maison.md`, bugs : `docs/discord-forum.md` |
 
 Nouveau canal IPC : nom `domaine:action`, handler dans `main/index.ts`, entrée dans `api` du preload, et **validation des arguments côté main** (ex. `isIssueUrl` avant `shell.openExternal`) : le renderer n'est pas de confiance.
 

@@ -37,7 +37,6 @@ import {
 import { loadSnapshot, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
 import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
 import { createBotPool } from "./bot-pool.js";
-import { PendingGames } from "./game-history.js";
 import { FileCache, FileCardCache } from "./scryfall-cache.js";
 import { setupUpdater } from "./updater.js";
 
@@ -63,7 +62,6 @@ async function saveBotGameLog(report: GameReport): Promise<void> {
   await writeFile(join(botLogsDir, `partie-bots-${d}-${report.summary.id.slice(0, 8)}-${state}.json`), JSON.stringify(report.log, null, 1));
 }
 
-const pendingGames = new PendingGames(join(userData, "historique-en-attente.json"));
 
 let server: HostServer | null = null;
 /** Threads de réflexion des bots, créés à la première partie hébergée (voir bot-pool.ts). */
@@ -352,13 +350,7 @@ ipcMain.handle("central:uploadTranslations", (_e, conn: CentralConnection, lang:
   }),
 );
 
-ipcMain.handle("central:listGames", (_e, conn: CentralConnection) =>
-  central(async () => {
-    // Les parties restées en attente (serveur injoignable à la fin de la partie) repartent d'abord.
-    await pendingGames.flush(conn).catch(() => {});
-    return centralClient(conn).listGames();
-  }),
-);
+ipcMain.handle("central:listGames", (_e, conn: CentralConnection) => central(() => centralClient(conn).listGames()));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
 ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>

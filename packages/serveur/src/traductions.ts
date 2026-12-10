@@ -11,7 +11,7 @@ import type { Journal } from "./journal.js";
 import type { ListePrecons } from "./precons.js";
 
 /**
- * Tâche de fond des traductions (lot 5 de `docs/etudes/parties-en-ligne.md`) : tant que le serveur tourne,
+ * Tâche de fond des traductions (`docs/serveur-maison.md`) : tant que le serveur tourne,
  * même sans partie, elle
  *  1. ajoute au catalogue les cartes des decks partagés et importés (décks modifiés depuis son dernier passage) ;
  *  2. résout chez Scryfall les cartes des préconstruits livrés avec l'image, un deck à la fois ;

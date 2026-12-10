@@ -134,13 +134,6 @@ export interface GameLogFile {
   truncated?: string[];
 }
 
-/** Ce que l'hôte envoie au serveur central à la fin d'une partie. */
-export interface ReportGameInput {
-  summary: GameSummary;
-  /** Journal : JSON compressé en gzip, puis en base64. */
-  log: string;
-}
-
 /** « 1 h 05 », « 42 min », « moins d'une minute ». */
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / 60_000);

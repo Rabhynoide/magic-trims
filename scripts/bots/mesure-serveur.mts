@@ -1,4 +1,4 @@
-// Lot 0 du chantier « parties en ligne » (docs/etudes/parties-en-ligne.md) : CPU et mémoire du moteur côté serveur,
+// Mesure du moteur côté serveur (résultat dans docs/serveur-maison.md) : CPU et mémoire,
 // pour dimensionner le conteneur Docker (serveur central + 2 tables au plus, bots pilotés en local).
 //
 // Des bots jouent d'abord des parties (hors mesure : sur le serveur, ce sont les applis qui font réfléchir les bots),
