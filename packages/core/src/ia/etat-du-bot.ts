@@ -159,7 +159,13 @@ export function botStateFor(g: GameState, botId: PlayerId, seed: number): BotSta
     state.cards[c.instanceId] = c;
   }
 
-  for (const [id, p] of Object.entries(state.players)) if (!viewers.includes(id)) delete p.miracleOffer;
+  // Miracle, arrêts et passage automatique d'un autre joueur : informations privées (l'appli qui pilote le bot est celle d'un joueur).
+  for (const [id, p] of Object.entries(state.players)) {
+    if (viewers.includes(id)) continue;
+    delete p.miracleOffer;
+    delete p.priorityStops;
+    delete p.autoPass;
+  }
 
   // Options privées d'un autre joueur : on sait seulement qu'il choisit (ses réponses et l'action en cours sont retirées).
   if (rc?.secret && !viewers.includes(rc.playerId) && state.replacementChoice) {

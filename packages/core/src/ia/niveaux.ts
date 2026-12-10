@@ -36,6 +36,11 @@ export function isBotLevel(v: unknown): v is BotLevel {
 /** Le coup d'un bot de ce niveau, calculé sur ce thread (un seul thread pour la recherche). */
 export function chooseLevelAction(g: GameState, botId: PlayerId, level: BotLevel): GameAction | null {
   const info = BOT_LEVELS[level];
+  // Le passage automatique d'un autre joueur est privé : la recherche du bot n'en tient pas compte.
+  if (info.kind !== "simple" && Object.values(g.players).some((p) => p.id !== botId && p.autoPass)) {
+    const players = Object.fromEntries(Object.entries(g.players).map(([id, p]) => [id, id === botId || !p.autoPass ? p : (({ autoPass: _a, ...rest }) => rest)(p)]));
+    g = { ...g, players };
+  }
   if (info.kind === "evalue") return chooseEvaluatedAction(g, botId, { timeMs: info.timeMs });
   if (info.kind === "recherche") return chooseSearchAction(g, botId, { timeMs: info.timeMs });
   return chooseBotAction(g, botId);

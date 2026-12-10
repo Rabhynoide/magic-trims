@@ -1,7 +1,7 @@
 import type { ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 import type { Target } from "./effects.js";
-import type { CardInstanceId, PlayerId, PriorityStops, Zone } from "./types.js";
+import type { AutoPassMode, CardInstanceId, PlayerId, PriorityStops, Zone } from "./types.js";
 
 /**
  * Toutes les modifications d'une partie passent par une action.
@@ -239,6 +239,8 @@ export type GameAction =
   | { type: "passPriority" }
   /** Choisit les étapes du tour des autres où s'arrêter pour pouvoir répondre. */
   | { type: "setPriorityStops"; stops: PriorityStops }
+  /** Demande (ou annule, `null` : touche 5) un passage automatique : 2 = `response`, 6 = `turn`, 0 = `endStep`. */
+  | { type: "setAutoPass"; mode: AutoPassMode | null }
   /** Finit le tour (étapes restantes comprises) et donne la main au joueur suivant. */
   | { type: "passTurn" }
   | { type: "rollDie"; sides: number }

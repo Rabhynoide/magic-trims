@@ -853,6 +853,8 @@ export interface PlayerState {
   manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
+  /** Passage automatique demandé par le joueur (touches 2, 6, 0) ; réglage privé, seule sa vue le reçoit. */
+  autoPass?: AutoPass;
   hasConceded: boolean;
   /** Brine Elemental : « each opponent skips their next untap step » : nombre d'étapes de dégagement à passer (500.11). */
   skipUntapSteps?: number;
@@ -993,6 +995,23 @@ export type PendingAdvance = { type: "nextStep"; to?: TurnStep } | { type: "pass
  * pas qu'il a un éphémère.
  */
 export type PriorityStops = TurnStep[];
+
+/**
+ * Passage automatique : `response` passe tant que personne n'ajoute rien à la pile (touche 2) ; `turn` passe jusqu'au tour suivant
+ * en ignorant les arrêts (touche 6, le joueur actif finit son tour) ; `endStep` fait de même mais s'arrête à l'étape de fin (touche 0).
+ * Ne dépend que de ce choix et de l'état public (pile, étape, cibles), jamais de la main ni du mana du joueur.
+ */
+export type AutoPassMode = "response" | "turn" | "endStep";
+
+export interface AutoPass {
+  mode: AutoPassMode;
+  /** Tour où il a été demandé : il prend fin quand le tour change. */
+  turn: number;
+  /** Objets déjà sur la pile quand il a été demandé : seuls les nouveaux l'arrêtent. */
+  known: CardInstanceId[];
+  /** Le joueur avait la priorité en le demandant : il passe d'abord (même pile vide), puis l'automatisme suit son cours. */
+  passNow?: true;
+}
 
 /** Une option d'un choix de remplacement ou de résolution. `cardId` : la carte que l'option désigne, montrée en image au joueur qui choisit (sinon, l'option dont l'`id` est une carte). */
 export interface ReplacementOption {
