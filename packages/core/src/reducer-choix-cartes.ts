@@ -129,14 +129,20 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const answer = card.choices?.[index];
       if (answer && !card.loopState) continue; // terminé
       const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : 1;
-      const opps = opponentsOf(g, controller.id);
+      // Liste des adversaires figée au début (800.4a : un joueur qui quitte la partie en cours de résolution est sauté, sans décaler les autres).
       const st = card.loopState ?? { index, done: 0, player: 0 };
+      if (!st.players) st.players = opponentsOf(g, controller.id).map((p) => p.id);
+      const opps = st.players;
+      const present = (id: string | undefined) => !!id && !!g.players[id] && !g.players[id]!.hasConceded;
       if (answer) {
         // La réponse de l'adversaire de ce tour : un permanent (sacrifié), une carte de sa main (défaussée) ou le sort (il perd les PV).
-        const opp = opps[st.player]!;
+        const oppId = opps[st.player];
+        const opp = oppId ? g.players[oppId] : undefined;
         const picked = g.cards[answer[0]!];
         delete card.choices![index];
-        if (picked && picked.zone === "battlefield" && picked.controllerId === opp.id) {
+        if (!opp || !present(oppId)) {
+          // Il a quitté la partie pendant son choix : rien ne se passe pour lui.
+        } else if (picked && picked.zone === "battlefield" && picked.controllerId === opp.id) {
           const n = cardName(g, picked);
           sacrificePermanent(g, picked);
           log(g, null, `${opp.name} sacrifie ${n}.`);
@@ -149,7 +155,11 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       }
       while (st.done < total) {
         while (st.player < opps.length) {
-          const opp = opps[st.player]!;
+          if (!present(opps[st.player])) {
+            st.player++;
+            continue;
+          }
+          const opp = g.players[opps[st.player]!]!;
           const options = [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
           if (options.length === 0) {
             // Rien à sacrifier ni à défausser : il perd les PV.
