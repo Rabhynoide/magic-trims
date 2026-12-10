@@ -184,6 +184,8 @@ function GearMenu() {
       </summary>
       <div className="gear-list">
         <ManualManaToggle />
+        <SoundSettings />
+        <CardLanguageSelect label="Langue des cartes" />
       </div>
     </details>
   );
@@ -271,8 +273,6 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
       )}
       <span className="spacer" />
-      <SoundSettings />
-      <CardLanguageSelect />
       <BugReportButton />
       <button
         className="link danger"
