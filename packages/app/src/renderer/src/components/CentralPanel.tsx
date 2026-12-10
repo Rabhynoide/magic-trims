@@ -1,47 +1,6 @@
 import { useEffect, useState } from "react";
-import { CENTRAL_DEFAULT_URL, isLegacyCentralUrl, type CentralDevice, type CentralDiscordGroup } from "@magic-trims/core";
+import { CENTRAL_DEFAULT_URL, isLegacyCentralUrl, type CentralDiscordGroup } from "@magic-trims/core";
 import type { Community } from "../community";
-import { session } from "../session";
-
-/** Date courte d'une dernière activité. */
-const when = (ms: number) => new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-
-/** Appareils connectés au compte (un par PC) : permet d'en déconnecter un. */
-function Devices({ community }: { community: Community }) {
-  const settings = community.settings!;
-  const [devices, setDevices] = useState<(CentralDevice & { current: boolean })[] | null>(null);
-  const load = () => {
-    void window.magic?.central.listDevices(settings).then((r) => setDevices(r.ok ? r.value : null));
-  };
-  useEffect(load, [settings.token]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!devices || devices.length === 0) return null;
-  return (
-    <div className="hint">
-      <strong>Mes appareils</strong>
-      <ul>
-        {devices.map((d) => (
-          <li key={d.id}>
-            {d.label}
-            {d.current ? " (ce PC)" : ""}, dernière activité {when(d.lastSeen)}{" "}
-            {!d.current && (
-              <button
-                className="link danger"
-                onClick={() =>
-                  void window.magic?.central.removeDevice(settings, d.id).then((r) => {
-                    if (!r.ok) session.toast(`Déconnexion impossible : ${r.error}`);
-                    load();
-                  })
-                }
-              >
-                Déconnecter
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 /**
  * Après Discord : le groupe vient du serveur Discord. Déjà membre d'un seul
@@ -120,8 +79,9 @@ function DiscordChoice(props: { community: Community; discordName: string; group
 }
 
 /**
- * Connexion facultative au serveur central d'un groupe d'amis (partage de
- * decks). Sans elle, tout le reste de l'appli fonctionne pareil.
+ * Connexion Discord facultative au serveur central (tables en ligne, decks
+ * partagés, historique), placée sous le nom du joueur. Sans elle, tout le
+ * reste de l'appli fonctionne pareil.
  */
 export function CentralPanel(props: { community: Community }) {
   const { community } = props;
@@ -129,16 +89,14 @@ export function CentralPanel(props: { community: Community }) {
   const settings = community.settings;
 
   return (
-    <div className="play-block central-panel">
-      <h3>
-        Compte Discord <span className="badge">facultatif</span>
-      </h3>
+    <div className="central-panel">
       {settings ? (
         <>
           <p className="hint">
-            Connecté en tant que <strong>{settings.member.name}</strong> (« {settings.group.name} »).
-            <br />
-            Serveur : {settings.url}
+            Connecté avec Discord (« {settings.group.name} », {settings.url}).{" "}
+            <button className="link danger" onClick={community.disconnect}>
+              Se déconnecter
+            </button>
             {community.status === "error" && (
               <span className="central-offline"> ({community.expired ? "connexion expirée" : "injoignable"})</span>
             )}
@@ -174,12 +132,6 @@ export function CentralPanel(props: { community: Community }) {
               </button>
             </p>
           )}
-          <Devices community={community} />
-          <div className="row">
-            <button className="link danger" onClick={community.disconnect}>
-              Se déconnecter
-            </button>
-          </div>
         </>
       ) : community.discord?.phase === "waiting" ? (
         <>
@@ -193,8 +145,8 @@ export function CentralPanel(props: { community: Community }) {
       ) : (
         <>
           <p className="hint">
-            Connecte-toi avec Discord pour jouer en ligne, partager tes decks et garder l'historique des parties : il suffit d'être
-            membre du serveur Discord des amis.
+            Facultatif : connecte-toi avec Discord pour jouer en ligne, partager tes decks et garder l'historique des parties (il
+            suffit d'être membre du serveur Discord des amis).
           </p>
           <form
             onSubmit={(e) => {

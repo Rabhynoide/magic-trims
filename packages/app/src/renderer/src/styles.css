@@ -1941,11 +1941,9 @@ textarea:focus {
   cursor: pointer;
 }
 
-/* Groupe d'amis sur le serveur central facultatif. */
-.central-panel h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* Connexion Discord au serveur central facultatif (sous le nom du joueur). */
+.central-panel {
+  margin-bottom: 12px;
 }
 .central-offline {
   color: var(--danger);
