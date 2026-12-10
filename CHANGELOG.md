@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : avec « une seule créature peut attaquer », une créature obligée d'attaquer Gideon Jura et une créature provoquée ne bloquent plus la partie ; l'attaque qui respecte le plus d'obligations est exigée et le bot la déclare. Moteur 28 (PR 583).
+- Correctif : après l'échange de Perplexing Chimera, le nouveau contrôleur du sort peut garder ses cibles même si elles ne sont plus légales pour lui, et un sort d'Aura échangé peut changer ce qu'il enchantera ; les parties ne se bloquent plus (PR 583).
 - Correctif : Torment of Hailfire ne plante plus quand un adversaire perd la partie pendant sa résolution ; les adversaires restants choisissent bien chacun leur tour (PR 582).
 - Bots : plus de partie bloquée quand un lancer est proposé pendant l'ordre des déclencheurs d'un autre joueur, et Tezzeret (+1) défausse un artefact ou deux cartes comme il faut (PR 581).
 - **Correctif : Puca's Mischief et échanges de contrôle** : le bot cherche une paire de cibles légale (valeur de mana égale ou inférieure) au lieu de reprendre en boucle un choix refusé, ce qui bloquait des parties. Moteur 27 (PR 580).
