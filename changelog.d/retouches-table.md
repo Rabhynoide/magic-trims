@@ -1,1 +1,0 @@
-- Table : main plus basse (−1/4), badge « son tour » retiré, zones en 2 colonnes (Bibliothèque, Cimetière, Exil | Commandement) centrées, police un peu plus grande (PR à venir).
