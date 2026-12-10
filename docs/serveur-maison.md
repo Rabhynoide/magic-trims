@@ -16,7 +16,7 @@ Un seul conteneur réunit tout le jeu en ligne : le **serveur central** (connexi
 
 Ce que le serveur ne fait pas (choix du user) : faire réfléchir les bots (depuis le lot 3, c'est l'appli du créateur de la table qui les fait jouer, avec seulement ce que le bot voit), ni couper une partie pour se mettre à jour (lot 6).
 
-**Données** (dossier `/data`, à mettre sur un volume) : `central.sqlite` (avec ses fichiers `-wal` et `-shm`), `tables/<id>.json` (une table en cours, réécrite au plus toutes les 500 ms). Au redémarrage, les tables sont reprises et les joueurs se reconnectent à leur place. Une table sauvegardée par une autre version du moteur n'est jamais relue : elle part dans `tables/anciennes/`. Une table se ferme d'elle-même 5 minutes après la fin de la partie quand tout le monde est parti, après 5 minutes de salon vide, ou après 12 heures de partie sans personne de connecté.
+**Données** (dossier `/data`, à mettre sur un volume) : `central.sqlite` (avec ses fichiers `-wal` et `-shm`), `tables/<id>.json` (une table en cours, réécrite au plus toutes les 500 ms). Au redémarrage, les tables sont reprises et les joueurs se reconnectent à leur place. Une table sauvegardée par une autre version du moteur n'est jamais relue : elle part dans `tables/anciennes/`. Une table se ferme d'elle-même 1 minute après la fin de la partie quand tout le monde est parti, après 5 minutes de salon vide, ou après 30 minutes de partie sans personne de connecté (elle est alors perdue).
 
 **Ressources** (lot 0) : 1 vCPU, limite mémoire 1 Go (≈ 60 Mo au repos, quelques Mo par table), quelques centaines de Mo de disque.
 
@@ -210,7 +210,7 @@ Le serveur ne fait pas réfléchir les bots : à chaque décision d'un bot, il e
 npx tsx scripts/serveur/verifier-bots.mts https://mtg.trimards-island.org
 ```
 
-Le script se connecte avec Discord (lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle qui n'a pas commencé), s'y assied avec Blame Game, ajoute un bot « facile » avec Creative Energy (`--decks "Deck,Deck du bot"` pour en changer ; decks lus dans le bulk Oracle de Scryfall en cache, téléchargé au premier lancement), lance la partie, joue le rôle de ton appli pour 12 décisions du bot (`--coups`), vérifie que ce qui arrive pour le bot ne contient pas ta main et que ses coups sont acceptés, puis concède et retire l'appareil « Vérification des bots ». La partie n'entre pas dans l'historique (il y a un bot) et la table se ferme 5 minutes plus tard. Si la santé annonce un protocole inférieur à 3, l'image n'est pas à jour.
+Le script se connecte avec Discord (lien à ouvrir dans le navigateur), ouvre ta table (ou reprend celle qui n'a pas commencé), s'y assied avec Blame Game, ajoute un bot « facile » avec Creative Energy (`--decks "Deck,Deck du bot"` pour en changer ; decks lus dans le bulk Oracle de Scryfall en cache, téléchargé au premier lancement), lance la partie, joue le rôle de ton appli pour 12 décisions du bot (`--coups`), vérifie que ce qui arrive pour le bot ne contient pas ta main et que ses coups sont acceptés, puis concède et retire l'appareil « Vérification des bots ». La partie n'entre pas dans l'historique (il y a un bot) et la table se ferme 1 minute plus tard. Si la santé annonce un protocole inférieur à 3, l'image n'est pas à jour.
 
 ## Traductions des cartes (lot 5)
 

@@ -385,6 +385,33 @@ describe("serveur unique", () => {
     expect(lignes.some((l) => l.includes("autre version du moteur"))).toBe(true);
   });
 
+  it("ferme une partie finie 1 minute après le départ de tous, et une partie abandonnée au bout de 30 minutes", async () => {
+    let maintenant = Date.now();
+    const { serveur, url, ws } = await start({ tableOptions: { now: () => maintenant } });
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const [j1, j2, j3, j4] = await Promise.all(["1", "2", "3", "4"].map((d) => membre(url, group.id, d)));
+    const finie = (await (await ouvrir(url, j1!)).json()) as { id: string };
+    const abandonnee = (await (await ouvrir(url, j3!)).json()) as { id: string };
+    const a = await partieLancee(ws, finie.id, j1!, j2!);
+    const b = await partieLancee(ws, abandonnee.id, j3!, j4!);
+    await a.bruno.act({ type: "concede" });
+    for (const c of [a.alice, a.bruno, b.alice, b.bruno]) c.close();
+    await vi.waitFor(() => expect(serveur.tables.list().every((t) => t.connected === 0)).toBe(true));
+    const ids = () => serveur.tables.list().map((t) => t.id).sort();
+    maintenant += 59_000;
+    serveur.tables.sweep();
+    expect(ids()).toEqual([finie.id, abandonnee.id].sort());
+    maintenant += 2_000;
+    serveur.tables.sweep();
+    await vi.waitFor(() => expect(ids()).toEqual([abandonnee.id]));
+    maintenant += 28 * 60_000;
+    serveur.tables.sweep();
+    expect(ids()).toEqual([abandonnee.id]);
+    maintenant += 60_000;
+    serveur.tables.sweep();
+    await vi.waitFor(() => expect(ids()).toEqual([]));
+  });
+
   it("ferme un salon resté vide 5 minutes et libère sa place", async () => {
     let maintenant = 1_000_000;
     const { serveur, url, dataDir } = await start({ maxTables: 1, tableOptions: { now: () => maintenant } });
