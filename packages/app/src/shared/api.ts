@@ -1,5 +1,9 @@
 import type {
   AppVersion,
+  BotLevel,
+  GameAction,
+  GameState,
+  PlayerId,
   CardData,
   CentralConnection,
   CentralDevice,
@@ -137,6 +141,11 @@ export interface MagicApi {
   };
   /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
   openBotLogsFolder(): Promise<void>;
+  /**
+   * Tables en ligne : fait réfléchir un bot que cette appli pilote (threads de l'appli, comme pour une partie
+   * hébergée). `state` : la partie vue par le bot, reçue du serveur. Rend son coup, ou `null`.
+   */
+  thinkBot(state: GameState, botId: PlayerId, level: BotLevel): Promise<GameAction | null>;
   central: CentralApi;
   /** Ouvre la page « nouvelle issue » du dépôt du projet (adresse vérifiée côté principal) dans le navigateur par défaut. */
   openIssuePage(url: string): Promise<void>;

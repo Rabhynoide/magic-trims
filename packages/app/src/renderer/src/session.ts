@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
+  chooseBotAction,
   decodeJoinCode,
   GameClient,
   type ClockState,
@@ -10,6 +11,7 @@ import {
   type GameAction,
   type GameView,
   type LobbyState,
+  type ServerMessage,
 } from "@magic-trims/core";
 import type { HostInfo } from "../../shared/api";
 import { localizer } from "./localization";
@@ -70,6 +72,8 @@ class Session {
   private toastSeq = 0;
   /** Vue reçue de l'hôte, avant traduction des cartes. */
   private rawView: GameView | null = null;
+  /** Tables en ligne : dernière demande reçue pour chaque bot que cette appli pilote (numéro de version de la partie). */
+  private botTurns = new Map<string, number>();
 
   constructor() {
     localizer.subscribe(() => {
@@ -136,6 +140,28 @@ class Session {
     await this.join(tableSocketUrl(central.url, tableId), central.member.name, { auth: central.token });
   }
 
+  /**
+   * Tables en ligne : le serveur confie à cette appli un bot dont c'est le tour, avec la partie telle que ce bot la
+   * voit (jamais les mains des autres joueurs). Le bot réfléchit sur les threads de l'appli, puis le coup est
+   * renvoyé, sauf si une demande plus récente est arrivée pour ce bot entre-temps (la partie a changé).
+   */
+  private async pilotBot(client: GameClient, turn: Extract<ServerMessage, { type: "botTurn" }>) {
+    this.botTurns.set(turn.botId, turn.version);
+    let action = null;
+    try {
+      action = window.magic ? await window.magic.thinkBot(turn.state, turn.botId, turn.level) : chooseBotAction(turn.state, turn.botId);
+    } catch (err) {
+      console.warn("Réflexion du bot :", err);
+      try {
+        action = chooseBotAction(turn.state, turn.botId);
+      } catch {
+        // Le serveur jouera l'action par défaut.
+      }
+    }
+    if (this.client !== client || this.botTurns.get(turn.botId) !== turn.version) return;
+    client.sendBotAction(turn.botId, turn.version, action);
+  }
+
   /** Répond au vote ouvert quand un joueur est déconnecté. */
   voteDisconnect(choice: DisconnectChoice) {
     this.client?.voteDisconnect(choice);
@@ -148,6 +174,7 @@ class Session {
     const client = new GameClient({ url, name, ...extra, ...(app ? { app } : {}) });
     this.client = client;
     this.rawView = null;
+    this.botTurns.clear();
     this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
@@ -176,6 +203,7 @@ class Session {
       if (this.client === client) client.shareTranslations(lang, cards);
     });
     client.on("chat", (c) => this.set({ chat: [...this.state.chat.slice(-199), c] }));
+    client.on("botTurn", (turn) => void this.pilotBot(client, turn));
     client.on("error", (e) => {
       this.toast(e.message);
       if (e.fatal) this.leave();

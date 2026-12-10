@@ -9,34 +9,13 @@
 // une : le salon Discord des annonces reçoit alors « … ouvre une table en ligne ». La table vide se ferme
 // seule au bout de 30 minutes.
 
+import { api as appel, bilan, connexionDiscord, ko, ok, retirerAppareil, sante as verifierSante } from "./commun.mjs";
+
 const args = process.argv.slice(2);
 const base = new URL(args.find((a) => !a.startsWith("--")) ?? "");
 const groupeVoulu = args.includes("--groupe") ? args[args.indexOf("--groupe") + 1] : undefined;
-let echecs = 0;
-const ok = (msg) => console.log(`  OK      ${msg}`);
-const ko = (msg) => {
-  echecs++;
-  console.log(`  ÉCHEC   ${msg}`);
-};
-
-async function api(method, path, { token, body } = {}) {
-  const res = await fetch(new URL(path, base), {
-    method,
-    headers: {
-      "User-Agent": "MagicTrims-verification",
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {}
-  return { status: res.status, json };
-}
+const api = (method, path, options) => appel(base, method, path, options);
+const APPAREIL = "Vérification des tables";
 
 /** Ouvre le WebSocket de la table, envoie la présentation et rend les messages reçus (au plus 5 s). */
 function entrer(tableId, hello) {
@@ -67,50 +46,10 @@ function entrer(tableId, hello) {
 
 console.log(`Vérification des tables de ${base.origin}\n`);
 
-const sante = await api("GET", "/sante");
-if (sante.status !== 200 || !sante.json?.ok) {
-  ko(`Santé : réponse ${sante.status}. Lance d'abord verifier-serveur.mjs.`);
-  process.exit(1);
-}
-ok(`Santé : version ${sante.json.version}, moteur ${sante.json.engine}, protocole ${sante.json.protocol}, tables ${sante.json.tables}/${sante.json.maxTables}`);
-const protocol = sante.json.protocol;
+const { protocol } = await verifierSante(base);
 
 // 1. Connexion Discord, comme l'appli.
-const debut = await api("POST", "/api/auth/start", { body: {} });
-if (debut.status !== 200) {
-  ko(`Connexion Discord : réponse ${debut.status}`);
-  process.exit(1);
-}
-console.log(`\n  Ouvre ce lien dans ton navigateur et accepte la connexion Discord :\n  ${debut.json.url}\n`);
-let pret = null;
-for (let i = 0; i < 90 && !pret; i++) {
-  await new Promise((r) => setTimeout(r, 2_000));
-  const r = await api("POST", "/api/auth/poll", { body: { state: debut.json.state, secret: debut.json.secret } });
-  if (r.status !== 200) {
-    ko(`Connexion Discord : réponse ${r.status} pendant l'attente`);
-    process.exit(1);
-  }
-  if (r.json.status === "ready") pret = r.json;
-}
-if (!pret) {
-  ko("Connexion Discord : pas de réponse en 3 minutes.");
-  process.exit(1);
-}
-const groupe = pret.groups.find((g) => !groupeVoulu || g.name === groupeVoulu);
-if (!groupe) {
-  ko(`Aucun groupe${groupeVoulu ? ` « ${groupeVoulu} »` : ""} pour ce compte Discord (groupes : ${pret.groups.map((g) => g.name).join(", ") || "aucun"}).`);
-  process.exit(1);
-}
-const nom = groupe.existing ?? groupe.nick ?? pret.name;
-const rejoint = await api("POST", "/api/join", {
-  body: { groupId: groupe.id, name: nom, device: "Vérification des tables", authState: debut.json.state, authSecret: debut.json.secret },
-});
-if (rejoint.status !== 200) {
-  ko(`Entrée dans le groupe : réponse ${rejoint.status} ${rejoint.json?.error ?? ""}`);
-  process.exit(1);
-}
-const { token, deviceId, member } = rejoint.json;
-ok(`Connecté au groupe « ${groupe.name} » sous le nom « ${member.name} »`);
+const { token, deviceId, member } = await connexionDiscord(base, APPAREIL, groupeVoulu);
 
 try {
   // 2. Liste et ouverture d'une table.
@@ -141,10 +80,7 @@ try {
   }
 } finally {
   // L'appareil créé pour la vérification est retiré du compte.
-  const retire = await api("DELETE", `/api/devices/${encodeURIComponent(deviceId)}`, { token });
-  if (retire.status === 204) ok("Appareil « Vérification des tables » retiré du compte");
-  else ko(`Retrait de l'appareil de vérification : réponse ${retire.status} (à retirer dans l'appli)`);
+  await retirerAppareil(base, token, deviceId, APPAREIL);
 }
 
-console.log(echecs ? `\n${echecs} échec(s).` : "\nTout est bon.");
-process.exit(echecs ? 1 : 0);
+bilan();
