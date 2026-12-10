@@ -1,6 +1,6 @@
 ---
 name: preparer-pr
-description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - vérifications, CHANGELOG, docs/connaissances, docs/regles.md, écarts aux règles (#231), Refs/Closes, description type. À utiliser à la fin de chaque lot, avant tout push.
+description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - vérifications, note de version (changelog.d/), docs/connaissances, docs/regles.md, écarts aux règles (#231), Refs/Closes, description type. À utiliser à la fin de chaque lot, avant tout push.
 ---
 
 # Préparer et ouvrir une PR
@@ -18,7 +18,7 @@ description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - v�
 
 | Fichier | Quand | Quoi |
 |---|---|---|
-| `CHANGELOG.md` | Toujours | 1-2 lignes sous « Non publié », orientées joueur, avec « (PR N) » et le nombre de cartes gérées si le moteur change. Numéro prévu **avant** le push, pour éviter un second commit et une seconde CI : voir ci-dessous. |
+| `changelog.d/<N>.md` | Toujours | Nouveau fichier : 1-2 lignes `- …`, orientées joueur, avec « (PR N) » et le nombre de cartes gérées si le moteur change. **Ne jamais modifier `CHANGELOG.md`** : la CI y rassemble les fragments après la fusion. `N` = numéro prévu **avant** le push (voir ci-dessous) ; format vérifié par `node scripts/changelog/rassembler.mjs --verifier`. |
 | `docs/connaissances/etat-chantiers.md` | PR du moteur | Section de la famille : fait, restes chiffrés, nouveau total « Commander full », où reprendre. |
 | `docs/connaissances/preferences-et-workflow.md` | Nouvelle préférence / décision du user | Une ligne, sans information personnelle. |
 | `docs/regles/<section>.md` | Section du moteur touchée (l'index `docs/regles.md` seulement si une section est ajoutée) | Mettre la ligne à jour (statut R/P/A, où, écart). |
@@ -28,7 +28,7 @@ description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - v�
 
 - **Numéro de PR prévu** : les issues et PR partagent la même numérotation, donc le prochain numéro est le plus grand + 1 :
   `gh api 'repos/Rabhynoide/magic-trims/issues?state=all&sort=created&direction=desc&per_page=1' --jq '.[0].number + 1'`
-  L'écrire dans `CHANGELOG.md` avant le commit. Si la PR obtient un autre numéro (un autre fil a ouvert une issue ou une PR entre-temps), corriger dans le prochain commit du lot, sans pousser un commit pour ça seul.
+  S'en servir pour le nom du fragment (`changelog.d/<N>.md`) et le « (PR N) » de la note avant le commit. Si la PR obtient un autre numéro (un autre fil a ouvert une issue ou une PR entre-temps), renommer le fragment et corriger la note dans le prochain commit du lot, sans pousser un commit pour ça seul (le nom n'a pas besoin d'être exact pour éviter les conflits, seulement unique).
 
 - Messages de commit, titre et description **en français**. Le titre dit ce qui change (« Prévention, lot 3 : blessures qui ne peuvent pas être prévenues (615.12) »).
 - PR en **brouillon** (draft), puis s'abonner à son activité.

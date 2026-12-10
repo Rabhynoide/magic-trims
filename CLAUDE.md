@@ -37,7 +37,7 @@ Les procédures détaillées ne sont plus ici (économie de tokens) : invoquer l
 | `prompt-moteur` | Un « Prompt moteur » collé par le user (= feu vert pour ce deck, une seule PR), nouvelle famille `classifyGap` |
 | `analyse-partie` | Un journal de partie (`journal-partie-*.json`) ou un compte rendu de partie réelle : trouver et corriger les écarts |
 | `interface` | Travail sur l'appli Electron / React (`packages/app`) : textes, localisation, IPC, contraintes du user |
-| `preparer-pr` | Fin de lot : vérifications, CHANGELOG, `docs/connaissances/`, `docs/regles.md`, #231, Refs/Closes |
+| `preparer-pr` | Fin de lot : vérifications, note `changelog.d/`, `docs/connaissances/`, `docs/regles.md`, #231, Refs/Closes |
 | `steward` | Suivi d'une PR ouverte par le fil (CI, conflits, relectures, fusion) ; lue automatiquement à chaque événement de PR |
 | `ajout-deck` | Nouveau deck : seulement via l'appli (Prompt moteur collé ou issue du bouton 🐙) ; fichier Oracle par `scripts/deck-oracle.mts`, test de support, puis `prompt-moteur` |
 | `lot-chantier` | Début d'un fil « lot N » : choisir dans `etat-chantiers.md`, implémenter, mesurer, mettre à jour la reprise, PR brouillon |
@@ -78,7 +78,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 ## Workflow Git et contributeurs
 
 - Une PR par changement, en français (titre, description, commits). La CI (typecheck + tests) doit être verte. Pas de `--no-verify`, pas de force-push sur une branche d'autrui.
-- **Journal des versions** : `CHANGELOG.md` (en français, orienté joueur). Chaque PR ajoute une ou deux lignes sous « Non publié » (nouveauté, correctif, nombre de cartes gérées si le moteur change), avec son numéro.
+- **Journal des versions** : `CHANGELOG.md` (en français, orienté joueur), **jamais modifié dans une PR** (conflits entre fils parallèles). Chaque PR écrit une ou deux lignes `- …` (nouveauté, correctif, nombre de cartes gérées si le moteur change, « (PR N) ») dans son propre fichier `changelog.d/<numéro de PR>.md` ; après la fusion, la CI les rassemble sous « Non publié » (`changelog.d/README.md`).
 - **Contributeurs externes (avec leur propre IA) : ils ne fusionnent JAMAIS.** Leur PR passe par la CI puis par la validation du Claude principal (voir « Deux Claude » ci-dessous), qui fusionne ; le user (`Rabhynoide`) ne tranche que les désaccords. **Fusion automatique (décision du user, 2026-12-04)** : un fil fusionne lui-même sa propre PR dès que la CI est verte (mesure du moteur sans baisse comprise, `mergeable_state` = `clean`) et résout les conflits ; plus besoin de redemander à chaque PR. Compétence `steward`.
 
 ### Deux Claude sur le dépôt
@@ -96,7 +96,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 
 ## Optimiser les tokens (pour toute IA)
 
-- Ne jamais lire en entier un module `reducer-*.ts` (`reducer-choix-cartes.ts` 1 700 lignes, `reducer-zones.ts` 800 ; carte dans `reference.md`) ni un lecteur entier sans besoin (`lecteurs/*.ts`, 100 à 400 lignes : la table des familles est dans `reference.md`), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on y ajoute une ligne en tête, sans le relire) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
+- Ne jamais lire en entier un module `reducer-*.ts` (`reducer-choix-cartes.ts` 1 700 lignes, `reducer-zones.ts` 800 ; carte dans `reference.md`) ni un lecteur entier sans besoin (`lecteurs/*.ts`, 100 à 400 lignes : la table des familles est dans `reference.md`), ni `docs/connaissances/archives/`, `docs/archives/` ni `CHANGELOG.md` (on n'y écrit plus : note dans `changelog.d/`) : `grep -n "monEffet"` puis lire la plage utile (`Read` avec offset/limit). Ne pas ouvrir les gros JSON (`*-oracle.json`, `precon-oracle.json`) : interroger avec `jq` / `grep`.
 - Lancer le test ciblé (`cd packages/core && npx vitest run test/<fichier>.test.ts`), puis `npm run typecheck` une fois à la fin. La suite complète (`npm test`) seulement avant de pousser ; relancer uniquement les tests en échec pendant les corrections.
 - Si le support d'une carte est incertain : `cardSupport(carte)` ou `abilityReport` donne les phrases non reconnues, plus rapide que de relire les motifs.
 - Avant de toucher une section du moteur, lire sa ligne dans le fichier de la section (`docs/regles.md` = index court, une section par fichier dans `docs/regles/`), et la mettre à jour dans la même PR.

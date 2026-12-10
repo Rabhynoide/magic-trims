@@ -40,7 +40,7 @@ Pour regarder une carte précise : `jq '."Nom de la carte"' <tmp>/photo-moteur/a
 ## À reporter
 
 - Description de la PR : « Commander full A → B (+N), 0 baisse », plus les lectures changées acceptées.
-- `CHANGELOG.md` (nombre de cartes gérées) et `docs/connaissances/etat-chantiers.md` (nouveau total, restes chiffrés) : voir **preparer-pr**.
+- Note `changelog.d/<N>.md` (nombre de cartes gérées) et `docs/connaissances/etat-chantiers.md` (nouveau total, restes chiffrés) : voir **preparer-pr**.
 
 Méthode manuelle (si besoin) : `npx tsx scripts/photo-moteur/snap.mts avant.json` sur l'état avant (`ROOT=<autre copie>` pour photographier une autre copie), même chose après, puis `node scripts/photo-moteur/cmp.mjs avant.json apres.json`.
 

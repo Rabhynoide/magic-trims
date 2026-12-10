@@ -2,7 +2,7 @@
 
 Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une version `0.1.<n>` (installateur Windows, mises à jour automatiques) ; le numéro `<n>` est celui de l'exécution de la CI, donc ce journal est classé par date et par numéro de PR plutôt que par version. Les dernières versions sont sur la page [Releases](https://github.com/Rabhynoide/magic-trims/releases).
 
-Format : une section par jour de fusion, les changements récents d'abord. **À tenir à jour à chaque PR** (voir `CLAUDE.md`).
+Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
 - **Correctif : la recherche des traductions ne plante plus sur les cartes au numéro de collection spécial (« ★ »…)** : la requête Scryfall était cassée (« unclosed parentheses ») et bloquait la tâche de fond du serveur ; ces cartes prennent maintenant la traduction d'une autre impression. Moteur inchangé.

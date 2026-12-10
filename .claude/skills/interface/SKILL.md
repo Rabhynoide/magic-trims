@@ -32,6 +32,6 @@ Nouveau canal IPC : nom `domaine:action`, handler dans `main/index.ts`, entrée 
 - Pas de suite de tests dans `packages/app` : mettre la **logique** dans une fonction pure testable (côté `core`, ou fichier sans React importé par un test de `core/test/`, comme `issue-link.test.ts`).
 - `npm run typecheck` à la racine vérifie aussi `app` (`tsconfig.node.json` et `tsconfig.web.json`).
 - **Tests d'interface (Linux, Playwright + Electron)** : `packages/app/e2e/`, mode d'emploi dans `docs/connaissances/tests-interface.md`. Pour un menu, un badge ou un bouton nouveau : ajouter un scénario (`scenarios.ts`, Oracle exact), un `data-testid` si besoin et un test dans `menus.spec.ts`, puis `npm run build -w @magic-trims/app && xvfb-run -a npm run e2e -w @magic-trims/app`. Assertions DOM seulement ; une capture n'est regardée que pour une nouveauté ou un bug signalé.
-- Le rendu **Windows** reste vu par le user seulement : ce que les tests Linux ne couvrent pas (apparence, images de cartes) se dit « non vérifié à l'écran Windows » dans la PR et le `CHANGELOG.md`.
+- Le rendu **Windows** reste vu par le user seulement : ce que les tests Linux ne couvrent pas (apparence, images de cartes) se dit « non vérifié à l'écran Windows » dans la PR et la note `changelog.d/<N>.md`.
 
 Puis compétence **preparer-pr**.

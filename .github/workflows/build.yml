@@ -73,6 +73,57 @@ jobs:
         if: steps.portee.outputs.complet == 'true'
         run: echo "ENGINE_VERSION = $(scripts/ci/version-moteur.sh)"
 
+  # Format des notes de version de la PR (changelog.d/<numéro>.md). Tourne
+  # aussi sur une PR de pure documentation : un fragment est un fichier .md.
+  notes-de-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v7
+      - run: node scripts/changelog/rassembler.mjs --verifier
+
+  # Après chaque fusion sur main : les notes de changelog.d/ passent dans
+  # CHANGELOG.md (en tête de « Non publié ») et les fragments sont supprimés,
+  # en un commit poussé sur main. Un push fait avec GITHUB_TOKEN ne relance
+  # pas ce workflow (pas de release en plus). Indépendant de la release : un
+  # échec ici ne bloque ni l'installateur ni l'image, et les fragments restent
+  # pour la fusion suivante.
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    concurrency:
+      group: journal-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Rassembler les notes de version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main peut avancer pendant le job (fusion rapprochée) : repartir de
+          # sa dernière version et recommencer, jusqu'à 4 fois.
+          for essai in 1 2 3 4; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            node scripts/changelog/rassembler.mjs
+            if git diff --quiet && git diff --cached --quiet; then
+              echo "Rien à rassembler."; exit 0
+            fi
+            git add -A CHANGELOG.md changelog.d
+            git commit -q -m "Journal des versions : rassemble les notes de changelog.d/"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((essai * 5))
+          done
+          echo "Push impossible après 4 essais : les fragments restent pour la prochaine fusion."
+          exit 1
+
   installateur-windows:
     runs-on: windows-latest
     timeout-minutes: 30
