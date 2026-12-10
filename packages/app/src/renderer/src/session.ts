@@ -32,6 +32,8 @@ export interface Toast {
 export interface SessionState {
   screen: "home" | "lobby" | "game";
   connecting: boolean;
+  /** Écran de chargement des traductions du serveur au lancement d'une partie (`total` 0 : encore inconnu). */
+  translationsLoading: { done: number; total: number } | null;
   connected: boolean;
   playerId: string | null;
   isHost: boolean;
@@ -49,6 +51,7 @@ export interface SessionState {
 const initial: SessionState = {
   screen: "home",
   connecting: false,
+  translationsLoading: null,
   connected: false,
   playerId: null,
   isHost: false,
@@ -178,7 +181,7 @@ class Session {
     this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
-    await localizer.syncFromServer({ waitMs: 10_000, minAgeMs: 10 * 60_000 });
+    await this.loadServerTranslations();
     if (this.client !== client) return;
 
     client.on("welcome", (w) => {
@@ -221,6 +224,31 @@ class Session {
         this.set({ connecting: false });
       }
       this.toast(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** Ferme l'attente des traductions (« Continuer sans attendre ») : elles finissent d'arriver en arrière-plan. */
+  skipTranslations: () => void = () => undefined;
+
+  /**
+   * Écran de chargement : l'écran n'apparaît que si la récupération dure plus de 0,4 s (sinon rien ne clignote),
+   * avec une barre de progression par pages reçues. 30 s au plus ; le joueur peut aussi continuer sans attendre.
+   */
+  private async loadServerTranslations() {
+    const skip = new Promise<void>((resolve) => {
+      this.skipTranslations = resolve;
+    });
+    const off = window.magic?.central.onTranslationsProgress((p) => {
+      if (this.state.translationsLoading) this.set({ translationsLoading: p });
+    });
+    const timer = setTimeout(() => this.set({ translationsLoading: { done: 0, total: 0 } }), 400);
+    try {
+      await localizer.syncFromServer({ waitMs: 30_000, minAgeMs: 10 * 60_000, giveUp: skip });
+    } finally {
+      clearTimeout(timer);
+      off?.();
+      this.skipTranslations = () => undefined;
+      if (this.state.translationsLoading) this.set({ translationsLoading: null });
     }
   }
 

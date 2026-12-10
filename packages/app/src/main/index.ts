@@ -323,13 +323,14 @@ ipcMain.handle("central:unshareDeck", (_e, conn: CentralConnection, id: string) 
 /** Dernière date de traduction reçue du serveur, par serveur et par langue (on ne redemande que les changements). */
 const translationsSince = new FileCache<number>(join(userData, "traductions-serveur.json"));
 
-ipcMain.handle("central:syncTranslations", (_e, conn: CentralConnection, lang: string) =>
+ipcMain.handle("central:syncTranslations", (e, conn: CentralConnection, lang: string) =>
   central(async () => {
     const client = centralClient(conn);
     const key = `${client.url}|${lang}`;
     let since = (await translationsSince.get(key)) ?? 0;
     let received = 0;
     let pending = 0;
+    let total = 0;
     // Pages de 500 cartes ; la date n'est gardée qu'une fois la page enregistrée, un arrêt en route reprend au bon endroit.
     for (let page = 0; page < 400; page++) {
       const result = await client.getTranslations(lang, since);
@@ -341,6 +342,9 @@ ipcMain.handle("central:syncTranslations", (_e, conn: CentralConnection, lang: s
       }
       received += Object.keys(result.cards).length;
       pending = result.remaining;
+      // Total estimé = ce qui est déjà reçu + ce que le serveur annonce encore (il ne change pas en route, sauf nouveautés).
+      total = Math.max(total, received + pending);
+      if (!e.sender.isDestroyed()) e.sender.send("central:translationsProgress", { done: received, total });
       since = result.since;
       await localizedCache.flush();
       await translationsSince.set(key, since);
@@ -371,6 +375,8 @@ ipcMain.handle("central:openRoom", (_e, conn: CentralConnection, room: OpenRoomI
 );
 ipcMain.handle("central:closeRoom", (_e, conn: CentralConnection) => central(() => centralClient(conn).closeRoom()));
 ipcMain.handle("central:listRooms", (_e, conn: CentralConnection) => central(() => centralClient(conn).listRooms()));
+ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
+ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {
     const log = unpackGameLog(await centralClient(conn).gameLog(id));
