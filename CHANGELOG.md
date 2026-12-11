@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Sleeves : 32 dos de carte par identité de couleur ; par défaut celui des couleurs du commandant, autre choix ou image importée dans le salon au moment de choisir son deck, vu par tous les joueurs (PR 663).
 - **Deck Ashling, the Limitless** : les 13 dernières cartes sont gérées (100/100), +26 cartes Commander « full ». Moteur 60 (PR 662).
 - Fin de partie : une fois le gagnant connu, plus personne ne peut jouer (le moteur refuse toute action, les commandes disparaissent) ; seuls le journal, la lecture de la table et « Quitter » restent. L'engrenage, « Signaler un bug », « Abandonner » et « Quitter » ont maintenant l'apparence de boutons.
 - Âme liée : les bonus et capacités donnés aux deux créatures appariées (« both creatures have … », « each of those creatures has … ») sont appliqués ; Breathkeeper Seraph fait revenir la créature morte à ton prochain entretien. +22 cartes Commander gérées (PR 660).
