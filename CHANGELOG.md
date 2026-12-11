@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Sleeves : choisis le dos de tes cartes dans l'engrenage (dix motifs dessinés par le code, ou ta propre image réduite) ; les autres joueurs le voient sur ta bibliothèque et ta main, pris en compte à la prochaine partie (PR 646).
 - Table : fond de table au choix dans l'engrenage (feutrines, bois, ardoise, nuit étoilée, couleurs de ton commandant, ou ton propre fichier image), généré par le code, visible par toi seul (PR 645).
 - Bots : ils gardent leur mana pour payer Ghostly Prison, Propaganda ou Sphere of Safety et attaquent enfin les decks « forteresse » (Zedruu), et ne piochent plus avec « How Civil of You » quand ils ont de quoi attaquer : deux fois moins de parties de bots sans vainqueur à 60 tours (PR 644).
 - Table : effets sonores (pioche, carte jouée, sort, engagement, dégâts, gain de PV, mort, exil, fin de partie), synthétisés et réglables dans l'engrenage (activation + volume séparé du son de priorité) (PR 643).
