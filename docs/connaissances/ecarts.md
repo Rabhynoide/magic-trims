@@ -40,7 +40,6 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
-- 602.2b modes d'une capacité activée (Survivor's Med Kit, « choose one that hasn't been chosen ») : choisis quand la capacité commence à se résoudre, pas à l'activation ; même résultat sauf réponse adverse qui dépend du mode (PR 478).
 - Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
@@ -61,8 +60,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 701.42 Fusion : « if you both own and control … » vérifié à la résolution, pas au déclenchement (603.4).
 - 701.28f Transformer : permanent déjà transformé depuis la mise sur la pile se transforme quand même ; carte transformable reconnue par sa face arrière sans coût.
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
-- 601.2f ordre hausses puis baisses de coût pour le mana coloré. 509.1b « can block only creatures with flying » et protection de la couleur choisie.
-- 702.95 âme liée : « if unpaired » vérifié à la résolution seulement (PR 368). 702.63b « Vanishing » sans nombre : à confirmer.
+- 601.2f ordre hausses puis baisses de coût pour le mana coloré.
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).

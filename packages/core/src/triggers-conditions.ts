@@ -587,6 +587,20 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
   }
   if (ifState.echoDue && !g.cards[sourceId]?.echoDue) return false;
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
+  if (ifState.soulbond) {
+    // 702.95a : condition d'intervention, vérifiée au déclenchement et à la résolution (603.4).
+    const isCre = (c: CardInstance) => /\bCreature\b/.test(cardTypeLine(g, c));
+    const free = (c: CardInstance | undefined): c is CardInstance => {
+      if (!c || c.zone !== "battlefield" || c.controllerId !== controllerId || !isCre(c)) return false;
+      const o = c.pairedWith ? g.cards[c.pairedWith] : undefined;
+      return !(o && o.zone === "battlefield" && o.controllerId === c.controllerId && o.pairedWith === c.instanceId && isCre(o));
+    };
+    const src = g.cards[sourceId];
+    if (!free(src)) return false;
+    if (ifState.soulbond === "event") {
+      if (!eventCardId || eventCardId === sourceId || !free(g.cards[eventCardId])) return false;
+    } else if (!(g.players[controllerId]?.zones.battlefield ?? []).some((id) => id !== sourceId && free(g.cards[id]))) return false;
+  }
   return true;
 }
 
