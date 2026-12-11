@@ -239,7 +239,7 @@ describe("Pantlaza, Sun-Favored : cartes simples", () => {
     // Les 7 premières cartes sont révélées (7 blessures) ; seuls les Dinosaures sont choisissables, autant que l'on veut.
     expect(g.cards[choice]!.cardChoice!.options.sort()).toEqual([top[0], top[2], top[6]].sort());
     expect(g.cards[choice]!.cardChoice!.max).toBe(3);
-    g = settle(act(g, "p1", { type: "chooseCards", cardId: choice, cardIds: [top[0], top[6]] }));
+    g = settle(act(g, "p1", { type: "chooseCards", cardId: choice, cardIds: [top[0]!, top[6]!] }));
     expect([g.cards[top[0]!]!.zone, g.cards[top[6]!]!.zone, g.cards[top[2]!]!.zone, g.cards[top[1]!]!.zone]).toEqual(["battlefield", "battlefield", "library", "library"]);
     // La huitième carte n'a pas été révélée : toujours en haut de la bibliothèque.
     expect(g.players.p1!.zones.library[0]).toBe(top[7]);
