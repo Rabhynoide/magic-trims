@@ -175,6 +175,8 @@ export const CANT_BE_BLOCKED_POWER_LE_2 = "can't be blocked by creatures with po
 export const CANT_BE_BLOCKED_EXCEPT_HASTE = "can't be blocked except by creatures with haste";
 export const CANT_BE_BLOCKED_EXCEPT_DEFENDER = "can't be blocked except by creatures with defender";
 export const CANT_BE_BLOCKED_EXCEPT_FLYING_REACH = "can't be blocked except by creatures with flying or reach";
+/** « … can't be blocked this turn except by Spirits » (Departed Deckhand) : préfixe + type de créature en minuscules (« spirit »). */
+export const CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX = "can't be blocked except by type #";
 /** Régénération (701.19) : « Target creature can't be regenerated this turn » (Furnace Brood) : les boucliers de régénération sont ignorés. */
 export const CANT_BE_REGENERATED = "can't be regenerated";
 /** « ~ can attack this turn as though it didn't have defender » (Krotiq Nestguard) : le défenseur (702.3) n'empêche plus d'attaquer. */

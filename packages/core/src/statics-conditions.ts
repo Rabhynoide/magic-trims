@@ -44,6 +44,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
   { const ce = /^(?:two|three) or more creatures entered the battlefield under your control this turn$/i.exec(t); if (ce) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: /^two/i.test(t) ? 2 : 3 }; }
+  // Enterprising Scallywag : « you descended this turn » (700.11 : une carte de permanent est allée dans votre cimetière ce tour).
+  if (/^you descended this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "descendedThisTurn", min: 1 };
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
   if ((m = /^you control a prime number of (.+)$/i.exec(t))) {
     const count = parseCount(`${m[1]!} you control`);
@@ -241,6 +243,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
+        if (cond.stat === "descendedThisTurn") return p.descendedThisTurn?.turn === g.turn.number ? p.descendedThisTurn.count : 0;
         if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
         if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;
         if (cond.stat === "loyaltyActivatedThisTurn") return p.loyaltyActivated?.turn === g.turn.number ? p.loyaltyActivated.count : 0;

@@ -4,8 +4,8 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind } from "./statics.js";
-import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind } from "./statics.js";
+import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -319,6 +319,9 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     if (granted.includes(CANT_BE_BLOCKED_POWER_LE_2) && creatureStats(g, blocker).power <= 2) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_HASTE) && !hasKeyword(g, blocker, "Haste")) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_DEFENDER) && !hasKeyword(g, blocker, "Defender")) return true;
+    for (const k of granted) {
+      if (k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX) && !hasCreatureType(g, blocker, k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length).replace(/^./, (c) => c.toUpperCase()))) return true;
+    }
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_FLYING_REACH) && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return true;
   }
   return staticsOf(g, attacker).some((s) => {

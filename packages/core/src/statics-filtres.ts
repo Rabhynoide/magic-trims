@@ -96,6 +96,7 @@ export function parseBlockerMatch(text: string): BlockerMatch | null {
     const keywords = [kw[1]!, kw[2]].filter((k): k is string => !!k).map(capitalize);
     return keywords.every((k) => ["Flying", "Reach", "Defender", "Menace", "Haste", "Trample", "Vigilance", "Deathtouch", "Lifelink", "Shadow", "Horsemanship"].includes(k)) ? { filter: { types: ["creature"], whose: "all" }, keywords } : null;
   }
+  if (/^creatures the monarch controls$/i.test(t)) return { filter: { types: ["creature"], whose: "all", monarchControls: true } };
   const filter = parsePermanentGroup(t, "all");
   if (!filter || !(filter.types.includes("creature") || filter.subtype)) return null;
   return { filter };

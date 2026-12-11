@@ -681,6 +681,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       } else if (effect.toController && eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, n, damageFrom);
       break;
     }
+    case "damageEachCreatureToController": {
+      const n = amountOf(effect.amount);
+      for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+        if (c.zone !== "battlefield" || g.players[c.controllerId]?.hasConceded) continue;
+        const from = { ...damageFrom, controllerId: c.controllerId, spell: false, sourceId: c.instanceId, colors: colorsOf(g, c) };
+        state.dealt += dealDamage(g, cardName(g, c), { kind: "player", id: c.controllerId }, n, from);
+      }
+      break;
+    }
     case "damageEventController": {
       // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
       const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;

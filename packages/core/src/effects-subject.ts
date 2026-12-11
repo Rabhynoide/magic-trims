@@ -96,6 +96,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const n: Amount = amount(m[2]!);
     return [{ type: "life", who: who(), amount: /^lose/i.test(m[1]!) ? neg(n) : n }];
   }
+  // Dire Fleet Ravager : « each player loses a third of their life, rounded up » (propre à chaque joueur, 107.1a).
+  if ((m = /^loses? (half|a third|a quarter|a tenth) of (?:their|your) life, rounded up$/i.exec(rest))) {
+    const n = { half: 2, "a third": 3, "a quarter": 4, "a tenth": 10 }[m[1]!.toLowerCase() as "half"]!;
+    return [{ type: "life", who: who(), amount: { perPlayer: { lifeFraction: n }, negative: true } }];
+  }
   if ((m = /^(gains?|loses?) life equal to (.+)$/i.exec(rest)) && q(m[2]!)) {
     const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
     return amt ? [{ type: "life", who: who(), amount: amt }] : null;

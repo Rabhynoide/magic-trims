@@ -798,6 +798,8 @@ export interface PlayerState {
   landsEnteredThisTurn?: { turn: number; count: number };
   /** Créatures arrivées sous son contrôle ce tour (Diamond City). */
   creaturesEnteredThisTurn?: { turn: number; count: number };
+  /** « Descended » (700.11) : cartes de permanent mises dans son cimetière, d'où que ce soit, ce tour (Enterprising Scallywag). */
+  descendedThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
   /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
