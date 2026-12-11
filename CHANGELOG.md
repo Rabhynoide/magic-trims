@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Âme liée : les bonus et capacités donnés aux deux créatures appariées (« both creatures have … », « each of those creatures has … ») sont appliqués ; Breathkeeper Seraph fait revenir la créature morte à ton prochain entretien. +22 cartes Commander gérées (PR 660).
 - Vanish into Memory est gérée : la créature exilée revient au début de ton prochain entretien, puis tu choisis les cartes à défausser selon son endurance une fois revenue. +1 carte Commander gérée (PR 659).
 - Le fond de la main et des zones de jeu de chaque joueur est semi-transparent : on devine le fond de table, les cartes restent opaques (non vérifié à l'écran Windows). (PR 658)
 - « Jusqu'à ton prochain tour » sur des créatures ciblées ou incitées (Taunt from the Rampart, Sly Instigator, Mass Diminish, Will Kenrith) et « quand cette créature meurt ce tour » (Adarkar Valkyrie, Cryptek, Kelsien, Massacre Girl) sont gérés. +11 cartes Commander gérées (PR 657).
