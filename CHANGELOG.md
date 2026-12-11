@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bots : ils gardent leur mana pour payer Ghostly Prison, Propaganda ou Sphere of Safety et attaquent enfin les decks « forteresse » (Zedruu), et ne piochent plus avec « How Civil of You » quand ils ont de quoi attaquer : deux fois moins de parties de bots sans vainqueur à 60 tours (PR 644).
 - Table : effets sonores (pioche, carte jouée, sort, engagement, dégâts, gain de PV, mort, exil, fin de partie), synthétisés et réglables dans l'engrenage (activation + volume séparé du son de priorité) (PR 643).
 - Table : animations de la pioche, des cartes jouées, des sorts qui résolvent, des morts et exils, des chiffres de dégâts et de PV, et nouvel écran de victoire / défaite ; réglage « Animations » (complètes, réduites, aucune) dans l'engrenage (PR 642).
 - Table : les permanents identiques (même carte, même état) sont regroupés en piles avec un compteur ×N, à déplier au clic (PR 641).
