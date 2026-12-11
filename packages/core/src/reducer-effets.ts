@@ -279,6 +279,9 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
     if (first.surveil && first.count > 0) {
       card.scry = { count: 0, surveil: true, done: true };
       noteSurveil(g, player);
+    } else if (!first.surveil && first.count > 0 && !first.topOnly && !first.keepOne) {
+      card.scry = { count: 0, done: true };
+      noteScry(g, player);
     }
     return false;
   }
@@ -320,6 +323,12 @@ export function surveilExtra(g: GameState, playerId: PlayerId): number {
 
 /** La résolution attend une surveillance faite après les autres effets. */
 export const lateSurveilPending = (card: CardInstance | undefined): boolean => Boolean(card?.scry?.after && !card.scry.done && card.zone === "stack");
+
+
+/** Un joueur vient de regarder (scry) : « Whenever you scry » (Matoya, Saheeli, Consul of Oversight). */
+export function noteScry(g: GameState, player: PlayerState): void {
+  emit(g, { type: "scried", playerId: player.id });
+}
 
 
 /** Un joueur vient de surveiller : compte de ce tour, puis « Whenever you surveil » (Dimir Spybug, Whispering Snitch). */

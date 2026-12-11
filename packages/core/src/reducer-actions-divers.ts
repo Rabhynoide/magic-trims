@@ -22,7 +22,7 @@ import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTar
 import { opponentsOf } from "./reducer-degats.js";
 import { activateAbility } from "./reducer-activation.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
-import { applySpellEffects, copyPerCreatureOptions, noteSurveil } from "./reducer-effets.js";
+import { applySpellEffects, copyPerCreatureOptions, noteScry, noteSurveil } from "./reducer-effets.js";
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
@@ -488,6 +488,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       card.scry.done = true;
       if (card.scry.topOnly) log(g, actor.id, `${actor.name} remet ${plural(top.length, "carte")} au-dessus de sa bibliothèque dans l'ordre de son choix.`);
       else log(g, actor.id, `${actor.name} garde ${plural(top.length, "carte")} au-dessus et en met ${bottom.length} au-dessous.`);
+      if (!card.scry.topOnly && !card.scry.keepOne) noteScry(g, actor);
     }
     if (shuffle) {
       shuffleLibrary(g, actor);
