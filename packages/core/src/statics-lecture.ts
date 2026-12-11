@@ -382,6 +382,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Abandoned Campground : « This land enters tapped unless a player has 13 or less life. »
   if ((m = /^~ enters tapped unless a player has (\d+) or less life$/i.exec(l))) return { kind: "entersTapped", unlessAnyLifeAtMost: parseInt(m[1]!, 10) };
+  // 103.6a : Leylines.
+  if (/^if (?:~|this card) is in your opening hand, you may begin the game with (?:it|~) on the battlefield$/i.test(l)) return { kind: "openingHandBattlefield" };
   // 722.3a : « This creature enters prepared. »
   if (/^~ enters prepared$/i.test(l)) return { kind: "entersPrepared" };
   if ((m = /^~ enters tapped unless your opponents control (\w+) or more lands$/i.exec(l))) {

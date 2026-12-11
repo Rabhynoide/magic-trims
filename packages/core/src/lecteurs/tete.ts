@@ -97,9 +97,10 @@ export function lireTete(c: Lecture): boolean {
         }
       }
     }
-    const mx = new RegExp(`^(?:that player|they) exiles? the top ${NUM} cards of their library$`, "i").exec(s);
-    if (mx && typeof amount(mx[1]!) === "number") {
-      result.effects.push({ type: "exileTop", who: "event", count: amount(mx[1]!) as number });
+    // Ingest (702.115a) : « that player exiles the top card of their library ».
+    const mx = new RegExp(`^(?:that player|they) exiles? the top (?:${NUM} cards|(card)) of their library$`, "i").exec(s);
+    if (mx && (mx[2] || typeof amount(mx[1]!) === "number")) {
+      result.effects.push({ type: "exileTop", who: "event", count: mx[2] ? 1 : (amount(mx[1]!) as number) });
       return true;
     }
     if (/^gain control of a creature of your choice that player controls until end of turn$/i.test(s.replace(/^you /i, ""))) {

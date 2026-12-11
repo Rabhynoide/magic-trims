@@ -163,6 +163,8 @@ export type StaticAbility =
   | { kind: "toxic"; n: number }
   /** 722.3a : « This creature enters prepared. » (Adventurous Eater) : il arrive avec la désignation « préparé » (copie du sort préparé en exil, 722.3c). */
   | { kind: "entersPrepared" }
+  /** 103.6a, Leyline of Sanctity : « If this card is in your opening hand, you may begin the game with it on the battlefield. » */
+  | { kind: "openingHandBattlefield" }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
