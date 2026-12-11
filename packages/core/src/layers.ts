@@ -191,7 +191,7 @@ function textEffects(g: GameState, card: CardInstance, subtypes: string[]): Text
  */
 const textAffected = new WeakMap<object, { length: number; ids: Set<string> }>();
 const NO_IDS: ReadonlySet<string> = new Set();
-function textChanged(g: GameState): ReadonlySet<string> {
+export function textChanged(g: GameState): ReadonlySet<string> {
   const list = g.continuousEffects;
   if (!list || list.length === 0) return NO_IDS;
   const known = textAffected.get(list);

@@ -1,4 +1,4 @@
-import { characteristicsBeforePT, memoInScope, textBoxOf } from "./layers.js";
+import { characteristicsBeforePT, memoInScope, textBoxOf, textChanged } from "./layers.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type StaticAbility } from "./statics-types.js";
 import { parseStatics } from "./statics-lecture.js";
@@ -19,7 +19,27 @@ export function staticsOfData(data: CardData | undefined, faceIndex = 0): Static
 
 const graveyardStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
 
-const battlefieldStaticsCache = new WeakMap<StaticAbility[], StaticAbility[]>();
+/**
+ * Par donnée de carte et par face : les statiques qui fonctionnent sur le champ de bataille (sans ceux du cimetière) et
+ * si la face a une station (sa zone de texte dépend alors des marqueurs). Une seule recherche par appel de
+ * `rawStaticsOf`, appelé pour chaque permanent à chaque construction du monde des couches (#469).
+ */
+const battlefieldStaticsCache = new WeakMap<CardData, { statics: StaticAbility[]; station: boolean }[]>();
+const NO_STATICS: { statics: StaticAbility[]; station: boolean } = { statics: [], station: false };
+
+function battlefieldStatics(data: CardData | undefined, faceIndex: number): { statics: StaticAbility[]; station: boolean } {
+  if (!data) return NO_STATICS;
+  let perFace = battlefieldStaticsCache.get(data);
+  if (!perFace) battlefieldStaticsCache.set(data, (perFace = []));
+  return (perFace[faceIndex] ??= (() => {
+    const all = staticsOfData(data, faceIndex);
+    const face = data.faces?.[faceIndex];
+    return {
+      statics: all.some((s) => s.kind === "anthem" && s.fromGraveyard) ? all.filter((s) => !(s.kind === "anthem" && s.fromGraveyard)) : all,
+      station: /^Station\b/m.test(face?.oracleText ?? data.oracleText ?? ""),
+    };
+  })());
+}
 
 /** Wonder : les statiques qui ne fonctionnent que depuis le cimetière (liste partagée, calculée une fois). */
 export function graveyardStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
@@ -35,14 +55,14 @@ export function graveyardStaticsOf(g: GameState, card: CardInstance): StaticAbil
 export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.zone === "graveyard") return graveyardStaticsOf(g, card);
   if (card.faceDown || card.zone !== "battlefield") return [];
-  // Un effet de texte (Exchange of Words, New Blood) a changé sa zone de texte : ce sont ses statiques qui comptent (612).
-  const box = textBoxOf(g, card);
-  if (box) return parseStatics(box.join("\n"), g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? "");
-  const all = staticsOfData(g.cardData[card.cardId], card.faceIndex);
-  if (!all.some((s) => s.kind === "anthem" && s.fromGraveyard)) return all;
-  let v = battlefieldStaticsCache.get(all);
-  if (!v) battlefieldStaticsCache.set(all, (v = all.filter((s) => !(s.kind === "anthem" && s.fromGraveyard))));
-  return v;
+  const printed = battlefieldStatics(g.cardData[card.cardId], card.faceIndex);
+  // Un effet de texte (Exchange of Words, New Blood) a changé sa zone de texte, ou une station la fait dépendre des
+  // marqueurs : ce sont les statiques de cette zone de texte qui comptent (612).
+  if (printed.station || textChanged(g).has(card.instanceId)) {
+    const box = textBoxOf(g, card);
+    if (box) return parseStatics(box.join("\n"), g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? "");
+  }
+  return printed.statics;
 }
 
 
