@@ -42,6 +42,8 @@ export function Table() {
   const fond = backgroundCss(bgPrefs, identity);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
+  // Partie terminée (104.1) : plus aucune commande de jeu, seulement le journal, la lecture de la table et « Quitter ».
+  const ended = view.outcome.winners !== null;
 
   return (
     <StackTargetsProvider view={view}>
@@ -50,6 +52,8 @@ export function Table() {
       style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
     >
       <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
+        {!ended && (
+        <>
         <TargetingBanner />
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
@@ -63,7 +67,9 @@ export function Table() {
         <ModesPrompt />
         <ManaPickPrompt />
         <OpeningHandPanel view={view} />
-        {trigger.waitingName && !targeting && (
+        </>
+        )}
+        {!ended && trigger.waitingName && !targeting && (
           <div className="targeting-banner" role="status">
             <span>
               La capacité de <strong>{trigger.waitingName}</strong> attend ses cibles : la partie ne peut pas continuer avant.
@@ -81,10 +87,10 @@ export function Table() {
           {/* Partie basse (3/5 de la hauteur, demande du user) : son board, sa main, ses boutons. */}
           <div className="board-mine">
             <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
-            <Hand view={view} />
-            <CombatPanel view={view} isActive={isActive} combat={combatUi} />
-            <DamageSplitPanel view={view} />
-            <AutoPassBanner view={view} />
+            {!ended && <Hand view={view} />}
+            {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
+            {!ended && <DamageSplitPanel view={view} />}
+            {!ended && <AutoPassBanner view={view} />}
             <Toolbar view={view} isActive={drivesTurn} />
           </div>
           {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;
@@ -92,7 +98,7 @@ export function Table() {
           <div className="center-layer">
             <RevealPanel view={view} />
             <CenterStack view={view} />
-            <div className="choice-dock">
+            {!ended && <div className="choice-dock">
               <VoteBanner view={view} />
               {!targeting && <DecisionBanner view={view} />}
               {!targeting && <CopyTargetsBanner view={view} />}
@@ -100,7 +106,7 @@ export function Table() {
               {!targeting && <CastPermissionBanner view={view} />}
               {!targeting && <PendingCastBanner view={view} />}
               {!targeting && <NameTypeBanner view={view} />}
-            </div>
+            </div>}
           </div>
         </div>
       </div>

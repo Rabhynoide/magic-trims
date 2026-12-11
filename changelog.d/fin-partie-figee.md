@@ -1,0 +1,1 @@
+- Fin de partie : une fois le gagnant connu, plus personne ne peut jouer (le moteur refuse toute action, les commandes disparaissent) ; seuls le journal, la lecture de la table et « Quitter » restent. L'engrenage, « Signaler un bug », « Abandonner » et « Quitter » ont maintenant l'apparence de boutons.

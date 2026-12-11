@@ -53,7 +53,7 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState,
 
 /** Tout le monde passe jusqu'à ce que la pile soit vide. */
 function resolveAll(g: GameState, max = 300): GameState {
-  for (let i = 0; i < max && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+  for (let i = 0; i < max && g.priority && g.stack.length > 0 && !evaluateOutcome(g).winners; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
   return g;
 }
 
@@ -144,7 +144,8 @@ describe("Capacités déclenchées", () => {
     g = resolveAll(g);
     expect(g.players.p2!.hasConceded).toBe(true);
     expect(evaluateOutcome(g).winners).toEqual(["p1"]);
-    expect(g.stack).toEqual([]);
+    // La partie est finie (104.1) : le moteur refuse la suite, la boucle ne continue pas.
+    expect(applyAction(g, { actorId: "p1", action: { type: "passPriority" } }).ok).toBe(false);
   });
 
   it("Phyrexian Arena à l'entretien : le tour s'arrête à l'entretien le temps de résoudre", () => {

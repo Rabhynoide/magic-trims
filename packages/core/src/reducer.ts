@@ -1,7 +1,8 @@
 import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { type ActionEnvelope, type GameAction } from "./actions.js";
-import { playersChoosingOpeningHand, turnDriverId } from "./modes.js";
+import { evaluateOutcome, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
+import { noLoseAtZeroLife } from "./statics.js";
 import { ReplacementChoiceNeeded, runWithReplacementAnswers } from "./replacement.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { ActionError, type ActionResult } from "./reducer-types.js";
@@ -186,6 +187,10 @@ function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: Ext
   if (tried) {
     lastTry.delete(state);
     if (tried.key === JSON.stringify(original)) return tried.result;
+  }
+  // 104.1 : la partie s'arrête dès qu'il y a un gagnant (ou une égalité) : plus aucune action de jeu, pour personne.
+  if (state !== V.dryState && evaluateOutcome(state, (id) => noLoseAtZeroLife(state, id)).winners !== null) {
+    return { ok: false, error: "La partie est terminée." };
   }
   // 722 : pendant un tour contrôlé, le joueur contrôlé ne décide plus de rien ; son contrôleur agit pour lui quand c'est à lui de jouer.
   const control = activeTurnControl(state);
