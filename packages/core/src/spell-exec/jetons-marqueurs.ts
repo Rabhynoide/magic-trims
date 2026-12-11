@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -603,6 +603,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       const revealed = g.cards[top]!;
       addRevealed(g, revealed, g.turnOrder);
+      announceReveal(g, owner.id, [top]);
       const name = cardName(g, revealed);
       if (/\bLand\b/.test(currentTypeLine(g, revealed))) {
         moveCardTo(g, top, "hand", "top");

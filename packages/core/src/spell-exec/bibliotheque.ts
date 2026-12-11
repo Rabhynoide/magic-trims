@@ -897,6 +897,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (!topId) break;
       const top = g.cards[topId]!;
       addRevealed(g, top, g.turnOrder);
+      announceReveal(g, owner.id, [topId]);
       const topName = cardName(g, top);
       const typeLine = g.cardData[top.cardId]?.faces?.[0]?.typeLine ?? g.cardData[top.cardId]?.typeLine ?? "";
       if (/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)) {
@@ -1095,6 +1096,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const drawn = ids.length > before ? g.cards[ids.at(-1)!] : undefined;
       if (drawn && drawn.zone === "hand") {
         addRevealed(g, drawn, g.turnOrder);
+        announceReveal(g, caster.id, [drawn.instanceId]);
         state.drawnRevealed = drawn.instanceId;
         log(g, null, `${caster.name} révèle ${cardName(g, drawn)} (valeur de mana ${g.cardData[drawn.cardId]?.manaValue ?? 0}).`);
       }

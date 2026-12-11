@@ -115,6 +115,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       }
       const revealed = g.cards[top]!;
       addRevealed(g, revealed, g.turnOrder);
+      announceReveal(g, controller.id, [top]);
       const mv = g.cardData[revealed.cardId]?.manaValue ?? 0;
       const name = cardName(g, revealed);
       moveCardTo(g, top, "hand", "top");
@@ -222,6 +223,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, controller.id, top);
       const oppKey = pileOpponentKey(index);
       if (!card.choices?.[oppKey]) {
         if (opps.length > 1) {
@@ -558,6 +560,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         for (const p of clashers) {
           const top = p.zones.library[0];
           if (top) addRevealed(g, g.cards[top]!, g.turnOrder);
+          if (top) announceReveal(g, p.id, [top]);
           log(g, null, top ? `${p.name} révèle ${cardName(g, g.cards[top]!)} (valeur de mana ${mv(p)}).` : `${p.name} n'a pas de carte à révéler.`);
         }
         const won = mv(controller) > mv(opp);
@@ -1348,6 +1351,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     if (effect.type === "revealPerType") {
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, controller.id, looked);
       const types = noncreatureSpellTypes(controller, g.turn.number);
       const taken = new Set<CardInstanceId>();
       for (const [ti, type] of types.entries()) {
@@ -1660,6 +1664,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const victim = playerId ? g.players[playerId] : undefined;
       // La main est révélée à tous avant le choix.
       for (const id of victim?.zones.hand ?? []) addRevealed(g, g.cards[id]!, g.turnOrder);
+      if (victim) announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
       options = victim ? victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types))) : [];
       label = `Choisis la carte que ${victim?.name ?? "le joueur"} défausse`;
       min = options.length > 0 ? 1 : 0;
