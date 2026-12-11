@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Moteur plus rapide** : les capacités statiques d'un permanent sont retrouvées en une seule recherche (environ 4 % plus rapide, parties identiques). (PR 609)
 - **Moteur plus rapide** : la recherche des effets qui retirent des capacités n'est plus refaite pour chaque permanent (gros plateaux environ 7 % plus rapides, parties identiques). (PR 608)
 - Nouveau : « Max speed — {T}: Add … » (Endrider Catalyzer, Muraganda Raceway) donne son mana à la vitesse maximale ; 2 cartes Commander de plus gérées (PR 607)
 - Tests unitaires du module de traduction des cartes de l'appli (PR 606).
