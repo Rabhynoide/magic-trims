@@ -312,6 +312,7 @@ export function activateAbility(
     text: ability.text,
     index,
     faceIndex: card.faceIndex,
+    sourceTransforms: card.transforms ?? 0,
     activated: true,
     // 608.2h : activée depuis le champ de bataille, sa source reste connue telle qu'elle était si elle part (sacrifiée pour le coût…).
     ...(card.zone === "battlefield" ? { sourceMoves: card.moves ?? 0 } : {}),

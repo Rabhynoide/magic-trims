@@ -448,6 +448,11 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "transformSelf": {
       const src = ability ? g.cards[ability.sourceId] : self;
+      // 701.27f : une capacité du permanent ne le transforme que s'il ne s'est pas transformé depuis qu'elle a été mise sur la pile.
+      if (src && ability?.sourceTransforms !== undefined && (src.transforms ?? 0) !== ability.sourceTransforms) {
+        log(g, null, `${cardName(g, src)} s'est déjà transformé depuis la mise sur la pile de la capacité : il ne se transforme pas de nouveau (701.27f).`);
+        break;
+      }
       if (src && effect.optional && src.zone === "battlefield" && askReplacementChoice(caster.id, `${cardName(g, src)} : la transformer ?`, [{ id: "yes", label: "Transformer" }, { id: "no", label: "Ne pas transformer" }], "yes") !== "yes") break;
       if (src) transformPermanent(g, src);
       break;

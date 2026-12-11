@@ -58,7 +58,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 702.140 Mutation : commandant sous un permanent muté qui irait en main / bibliothèque sans choix de la zone de commandement.
 - Station : force de la créature engagée lue au paiement, pas à la résolution.
 - 701.42 Fusion : « if you both own and control … » vérifié à la résolution, pas au déclenchement (603.4).
-- 701.28f Transformer : permanent déjà transformé depuis la mise sur la pile se transforme quand même ; carte transformable reconnue par sa face arrière sans coût.
+- 701.27f Transformer : capacité retardée comptée depuis sa mise sur la pile, pas depuis sa création (PR 592) ; carte transformable reconnue par sa face arrière sans coût (pas de `layout` Scryfall dans `CardData`).
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
 - 601.2f ordre hausses puis baisses de coût pour le mana coloré.
 
@@ -75,7 +75,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
-- 701.27f transformer : une capacité qui transforme un permanent déjà transformé depuis sa mise sur la pile le transforme quand même (PR 400).
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
