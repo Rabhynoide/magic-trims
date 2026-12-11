@@ -52,6 +52,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.self && card.instanceId !== source.instanceId) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
+  if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
   const st = filter.stat || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
   return matchesFilterState(g, card, st, filter, source);
@@ -77,6 +78,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.self) return card.instanceId === source.instanceId;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
+  if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   const typeLine = stateTypeLine(st);
   const has = (t: string) => wordRe(t).test(typeLine);
   if (!filter.types.every(has) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;

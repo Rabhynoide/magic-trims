@@ -57,6 +57,10 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: old.target, amount: amount(m[1]!) });
     return true;
   }
+  if ((m = new RegExp(`^each creature deals ${NUM} damage to its controller$`, "i").exec(s))) {
+    result.effects.push({ type: "damageEachCreatureToController", amount: amount(m[1]!) });
+    return true;
+  }
   if ((m = new RegExp(`^it deals ${NUM} damage to its controller$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
     // Vengeful Ancestor : « Whenever a goaded creature attacks, it deals 1 damage to its controller » : la créature de l'événement blesse son contrôleur.
     result.effects.push({ type: "damageEventController", amount: amount(m[1]!), fromEvent: true });

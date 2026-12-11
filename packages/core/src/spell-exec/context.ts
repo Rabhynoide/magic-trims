@@ -138,7 +138,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const amountOf = (a: Parameters<typeof resolveAmount>[0], who: PlayerState = caster) =>
     resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
-        "permanents" in pc
+        "lifeFraction" in pc
+          ? Math.max(0, Math.ceil(who.life / pc.lifeFraction))
+          : "permanents" in pc
           ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
           : who.zones[pc.cards].filter((id) => !pc.types || typeLineMatches(currentTypeLine(g, g.cards[id]!), pc.types)).length,
       dealt: state.dealt,
