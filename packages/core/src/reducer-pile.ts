@@ -237,7 +237,7 @@ export function payMana(
     throw new ActionError(`Pas assez de mana pour ${what}.`);
   }
   while (!payment.ok) {
-    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost);
+    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
     if (source) V.paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : "du mana";
