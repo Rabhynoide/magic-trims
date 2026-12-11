@@ -293,6 +293,13 @@ export function conditionMatches(
     case "damaged": {
       if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat)) return false;
       if (c.orPaired && event.cardId !== source.instanceId && event.pairedWith === source.instanceId) return true;
+      if (c.permanent) {
+        // Wrathful Raptors : le permanent blessé (même mort de ces blessures : dernière information connue, 603.10a / 603.2).
+        const hurt = g.cards[event.cardId];
+        if (!hurt) return false;
+        const seen = hurt.zone === "battlefield" ? hurt : event.was ? { ...hurt, zone: "battlefield" as const, controllerId: event.was.controllerId, cardId: event.was.dataId, faceIndex: event.was.faceIndex } : null;
+        return !!seen && matchesPermanent(g, seen, c.permanent, source.controllerId);
+      }
       return c.attached ? !!event.cardId && g.cards[source.instanceId]?.attachedTo === event.cardId : event.cardId === source.instanceId;
     }
     case "toGraveyard": {

@@ -361,6 +361,7 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
 /** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
 export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
   if (effect.countX) return Math.max(0, card.xValue ?? 0);
+  if (effect.countEvent) return Math.max(0, card.ability?.eventAmount ?? 0);
   if (!effect.countersOnSelf) return effect.count;
   const src = card.ability ? g.cards[card.ability.sourceId] : card;
   return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);
@@ -725,6 +726,7 @@ export const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).jo
 
 export function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
   if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+  if (pick.any) return `Choisis les cartes (${pick.subtype ? `${pick.types.map(typeFr).join(" ou ")} ${pick.subtype}` : pick.types.map(typeFr).join(" ou ")}) à mettre sur le champ de bataille, autant que tu veux (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
   const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
   return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
 }

@@ -160,7 +160,8 @@ export function parseXValue(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return parseCount(m[1]!);
   if ((m = /^the (greatest|total) (power|toughness) (?:among|of) (.+)$/i.exec(t))) {
-    const f = parsePermanentSubject(m[3]!);
+    const counted = /^other attacking creatures$/i.test(m[3]!) ? parseCount(m[3]!) : null;
+    const f = counted?.kind === "permanents" ? counted.filter : parsePermanentSubject(m[3]!);
     if (!f || f.types.join() !== "creature") return null;
     return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
   }
@@ -250,6 +251,8 @@ export function parseCount(text: string): CountSpec | null {
   }
   if (/^opponents? whose life totals? (?:is|are) less than half their starting life totals?$/i.test(t)) return { kind: "opponents", belowHalfStarting: true };
   if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
+  // Ghalta and Mavren : « the number of other attacking creatures » (sans la source).
+  if (/^other attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true, others: true } };
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
   }

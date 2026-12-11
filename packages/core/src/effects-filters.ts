@@ -78,6 +78,9 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
   // Animist's Awakening : « Put all land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order. »
   const all = new RegExp(`^put all ${LIST} cards (?:revealed this way|from among them) (into your hand|onto the battlefield( tapped)?) and the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\\.?$`, "i").exec(next[0] ?? "");
   if (all) return { picks: [{ types: cardTypeList(all[1]!), to: /hand/i.test(all[2]!) ? "hand" : "battlefield", ...(all[3] ? { tapped: true } : {}), all: true }], rest: /graveyard/i.test(all[4]!) ? "graveyard" : "bottom", used: 1, ...(/random/i.test(all[4]!) ? { randomOrder: true } : {}) };
+  // Gishath : « Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order. »
+  const anyNumber = /^put any number of ([A-Z][a-z]+ )?creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order\.?$/i.exec(next[0] ?? "");
+  if (anyNumber) return { picks: [{ types: ["creature"], to: "battlefield", any: true, ...(anyNumber[1] ? { subtype: anyNumber[1].trim() } : {}) }], rest: "bottom", used: 1, randomOrder: true };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {

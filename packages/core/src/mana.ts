@@ -200,7 +200,9 @@ export interface ManaTapEffect {
   /** Ce qui est engagé : un type de carte (Land, Creature), « permanent », ou un sous-type (Swamp). */
   source: string;
   /** Mana en plus : un du type produit, un mana donné, ou le total multiplié. */
-  add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "multiply"; factor: number };
+  add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "anyColor" } | { kind: "multiply"; factor: number };
+  /** Regal Behemoth : « … while you're the monarch » (seulement si le contrôleur de la source est le monarque). */
+  monarch?: boolean;
 }
 
 export function manaTapEffect(line: string): ManaTapEffect | null {
@@ -214,6 +216,9 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
   m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[3] as ManaType } };
+  // Regal Behemoth : « Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color. » (le joueur choisit la couleur).
+  m = /^Whenever (you|a player) taps? an? (\w+) for mana(?: while you're the monarch)?, (?:that player )?adds? (?:an additional one|one additional|an additional|one) mana of any color\.$/i.exec(text);
+  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "anyColor" }, ...(/while you're the monarch/i.test(text) ? { monarch: true } : {}) };
   m = /^If you tap an? (\w+) for mana, it produces (twice|three times) as much of that mana instead\.$/i.exec(text);
   if (m) return { who: "you", source: source(m[1]!), add: { kind: "multiply", factor: m[2]!.toLowerCase() === "twice" ? 2 : 3 } };
   return null;

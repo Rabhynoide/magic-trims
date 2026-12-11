@@ -336,6 +336,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Wrathful Raptors : « a Dinosaur you control is dealt damage » (tout permanent à vous qui répond au filtre, ~ compris).
+  if ((m = /^an? (.+? you control) is dealt damage$/i.exec(t)) && parsePermanentFilterText(m[1]!)) return { on: "damaged", permanent: parsePermanentFilterText(m[1]!)! };
   // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
   if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».

@@ -8,7 +8,7 @@ import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
-import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
@@ -484,7 +484,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Zara : le joueur (ou le contrôleur du planeswalker) que la source attaque, sans question.
       const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
       const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
-      for (const id of effect.any ? chosen : chosen.slice(0, 1)) {
+      for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
@@ -913,6 +913,38 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const name = cardName(g, c);
       moveCardTo(g, c.instanceId, "library", effect.position);
       log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      break;
+    }
+    case "revealTopCastSharingType": {
+      // Descendants' Path : la carte est révélée ; lancée gratuitement (608.2g) si c'est une créature qui partage un type avec une créature que l'on contrôle, sinon (ou si on ne la lance pas) elle va dessous.
+      const top = caster.zones.library[0];
+      if (!top) break;
+      const topCard = g.cards[top]!;
+      addRevealed(g, topCard, g.turnOrder);
+      announceReveal(g, caster.id, [top]);
+      const data = g.cardData[topCard.cardId];
+      const own = { typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", oracleText: data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "" };
+      const shares = /\bCreature\b/.test(own.typeLine) && caster.zones.battlefield.some((id) => {
+        const c = g.cards[id]!;
+        return !c.faceDown && isCreature(g, c) && sharesCreatureType(own, { typeLine: cardTypeLine(g, c), oracleText: g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "" });
+      });
+      if (!shares) {
+        moveCardTo(g, top, "library", "bottom");
+        log(g, null, `${caster.name} révèle ${cardName(g, topCard)} : aucune créature ne partage de type, la carte va au-dessous de sa bibliothèque.`);
+        break;
+      }
+      const c = editCard(g, top);
+      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, fromLibrary: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: top, playerId: caster.id, declined: "bottom" };
+      log(g, null, `${caster.name} révèle ${cardName(g, topCard)} et peut la lancer sans payer son coût.`);
+      break;
+    }
+    case "exiledToGraveyard": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "exile") break;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, "graveyard", "top");
+      log(g, null, `${name} est mis(e) dans le cimetière de son propriétaire.`);
       break;
     }
     case "exiledToBottom": {

@@ -41,6 +41,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       return { ...parseSpellEffects(rest, cardName, options), escalate };
     }
   }
+  // Intrication (702.42) : « Entwine {2} » se lit à part ; le reste du texte est un sort modal ordinaire dont on peut choisir tous les modes.
+  const entwineLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").map((l) => /^entwine (\{[^\n]+\})\s*$/i.exec(l.trim())).find(Boolean);
+  if (entwineLine) {
+    const rest = oracleText.split("\n").filter((l) => !/^entwine \{/i.test(l.trim())).join("\n");
+    const parsed = parseSpellEffects(rest, cardName, options);
+    if (parsed.modes) parsed.modes.entwine = entwineLine[1]!;
+    return parsed;
+  }
   // Surcharge : le coût alternatif change le texte du sort, qui n'a alors plus de cible.
   const overload = overloadCost(oracleText);
   if (overload) {

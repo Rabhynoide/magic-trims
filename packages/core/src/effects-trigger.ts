@@ -77,7 +77,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "connive", on }];
   }
   // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
-  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && (typeof amount(m[2]!) === "number" || /^x$/i.test(m[2]!))) {
     const w = m[1]?.toLowerCase();
     return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
   }

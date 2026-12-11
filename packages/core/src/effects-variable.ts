@@ -51,7 +51,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     const stat = m[2]!.toLowerCase() as "power" | "toughness";
     if (/^(~'s|this \w+'s|her|his)$/i.test(m[1]!)) return { q: { stat, of: "self" } };
     // Sans cible : la créature de l'événement (Wolverine Riders : « gain life equal to its toughness »).
-    if (/^its$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
+    if (/^(?:its|that creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
   if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
@@ -97,7 +97,10 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   }
   if ((m = /^the greatest (power|toughness) among (.+)$/i.exec(t))) {
     const filter = parsePermanentFilter(m[2]!.replace(/ on the battlefield$/i, ""));
-    return filter ? { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } } : null;
+    if (filter) return { q: { greatest: m[1]!.toLowerCase() as "power" | "toughness", filter } };
+    // Ghalta and Mavren : « the greatest power among other attacking creatures » (sans la source : filtre statique `others`).
+    const spec = /^other attacking creatures$/i.test(m[2]!) ? parseXValue(t) : null;
+    return spec ? { q: { count: spec } } : null;
   }
   if ((m = /^the number of (\+1\/\+1|-1\/-1|\w+) counters on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(m[1]!) } };
   if (/^the number of times (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
