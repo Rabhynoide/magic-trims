@@ -16,6 +16,7 @@ import { applySpellEffects } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
 import { ActionError } from "./reducer-types.js";
 import { currentTypeLine } from "./reducer-mana.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /**
  * Cartes que le joueur doit encore défausser à l'étape de nettoyage pour
@@ -619,7 +620,7 @@ export function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string
 export function prepareSpellFace(data: CardData | undefined): number | null {
   const faces = data?.faces;
   if (!faces || faces.length !== 2) return null;
-  if (/\b(?:Instant|Sorcery)\b/.test(faces[0]!.typeLine) || !/^(?:Instant|Sorcery)$/.test(faces[1]!.typeLine.trim())) return null;
+  if (RE_EPHEMERE_RITUEL.test(faces[0]!.typeLine) || !/^(?:Instant|Sorcery)$/.test(faces[1]!.typeLine.trim())) return null;
   return 1;
 }
 

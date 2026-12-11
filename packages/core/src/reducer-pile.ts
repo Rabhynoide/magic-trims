@@ -21,6 +21,7 @@ import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
 import { handlers } from "./reducer.js";
 import { removeAttacker } from "./reducer-combat.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
   const id = stackId ?? g.stack.at(-1)!;
@@ -34,7 +35,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     finishSpell(g, card);
     return;
   }
-  if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
+  if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     const effects = card.targets ? spellEffectsOf(g, card) : null;
     if (!effects || (effects.effects.length === 0 && !effects.modes)) {
       if (exileResolvedAdventure(g, card, `${name} se résout (appliquez son effet à la main).`)) return;

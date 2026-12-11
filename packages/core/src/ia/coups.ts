@@ -32,6 +32,7 @@ import { crewCost, crewPower, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
+import { RE_TYPE_PERMANENT_NON_TERRAIN } from "../motifs-types.js";
 
 interface LegalActionsOptions {
   /** Nombre maximal de variantes par famille de choix (cibles d'un sort, attaques, ordres…). Défaut : 64. */
@@ -523,7 +524,7 @@ function testBotCastsFromHand(g: GameState, card: CardInstance): boolean {
   const data = g.cardData[card.cardId];
   const faces = data?.faces && data.faces.length > 1 ? data.faces : null;
   const types = faces ? faces.map((f) => f.typeLine) : [data?.typeLine ?? ""];
-  const permanent = (t: string) => /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(t);
+  const permanent = (t: string) => RE_TYPE_PERMANENT_NON_TERRAIN.test(t);
   const nonLand = types.filter((t) => !/\bLand\b/.test(t));
   if (nonLand.length === 0) return false;
   if (faces) return true;
@@ -623,7 +624,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   const lifeX = !!spellEffectsOf(g, card)?.payLifeX;
   const hasX = lifeX || /\{X\}/.test(data.manaCost ?? "") || (data.faces ?? []).some((f) => /\{X\}/.test(f.manaCost ?? ""));
   // Permanent à X : X petit et non nul (0 ne montre rien) ; éphémère ou rituel : toutes les valeurs jusqu'à 16.
-  const permanentX = hasX && /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(data.typeLine ?? "");
+  const permanentX = hasX && RE_TYPE_PERMANENT_NON_TERRAIN.test(data.typeLine ?? "");
   const xs = hasX
     ? lifeX
       ? Array.from({ length: Math.max(0, Math.min(5, g.players[playerId]!.life - 1)) }, (_, i) => i + 1)

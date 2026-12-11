@@ -22,6 +22,7 @@ import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { legalActions } from "./ia/coups.js";
+import { RE_TYPE_PERMANENT_NON_TERRAIN } from "./motifs-types.js";
 
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
 export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | null {
@@ -368,7 +369,7 @@ function mainPhaseCandidates(g: GameState, botId: PlayerId): GameAction[] {
 }
 
 function isPermanentSpell(type: string): boolean {
-  return /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(type) && !/\bLand\b/.test(type);
+  return RE_TYPE_PERMANENT_NON_TERRAIN.test(type) && !/\bLand\b/.test(type);
 }
 
 /**

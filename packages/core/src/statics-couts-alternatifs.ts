@@ -7,6 +7,7 @@ import { matchesFilter } from "./statics-comptage.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
 import { handTypeLine } from "./statics-restrictions.js";
+import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
 
 /**
  * La condition de kicker d'une capacité ou d'un effet est-elle remplie (702.33d) ? « if it was kicked », « … with its {W} kicker »
@@ -96,8 +97,8 @@ export function escapeGranted(g: GameState, playerId: PlayerId, typeLine: string
       if (st.kind !== "grantEscape") continue;
       const ok =
         st.type === "nonland" ? !/\bLand\b/.test(typeLine)
-        : st.type === "permanent" ? /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)
-        : st.type === "instant and sorcery" ? /\b(?:Instant|Sorcery)\b/.test(typeLine)
+        : st.type === "permanent" ? RE_TYPE_PERMANENT.test(typeLine)
+        : st.type === "instant and sorcery" ? RE_EPHEMERE_RITUEL.test(typeLine)
         : new RegExp(`\\b${st.type}\\b`, "i").test(typeLine);
       if (ok) return st.count;
     }

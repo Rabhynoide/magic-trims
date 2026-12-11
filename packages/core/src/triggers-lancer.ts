@@ -6,6 +6,7 @@ import type { CardInstanceId, CastRecord, GameState, PlayerId } from "./types.js
 import { type CastFilter, type TriggerCondition, type Whose } from "./triggers-types.js";
 import { whoseMatches } from "./triggers-conditions.js";
 import { type Unless } from "./triggers-corps.js";
+import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 export const CARD_TYPE_WORDS = ["artifact", "creature", "enchantment", "instant", "sorcery", "planeswalker", "battle", "kindred", "tribal"];
 
@@ -172,7 +173,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
   if (f.colorless && spell.colors.length > 0) return false;
   if (f.subtypes) {
     const sub = (spell.typeLine.split("—")[1] ?? "").split("//")[0]!;
-    const changeling = !!spell.changeling && /\b(Creature|Kindred|Tribal)\b/.test(spell.typeLine);
+    const changeling = !!spell.changeling && RE_CREATURE_KINDRED.test(spell.typeLine);
     if (!f.subtypes.some((s) => new RegExp(`\\b${s}\\b`, "i").test(sub) || (changeling && isCreatureSubtype(s)))) return false;
   }
   if (f.minManaValue !== undefined && spell.manaValue < f.minManaValue) return false;

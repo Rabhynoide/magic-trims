@@ -9,6 +9,7 @@ import { areTeammates } from "./modes.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
+import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
@@ -104,7 +105,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.maxToughness !== undefined && (facts.toughness ?? 0) > filter.maxToughness) return false;
   if (filter.minManaValue !== undefined && (facts.manaValue ?? 0) < filter.minManaValue) return false;
   if (filter.maxManaValue !== undefined && (facts.manaValue ?? 0) > filter.maxManaValue) return false;
-  const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && /\b(Creature|Kindred|Tribal)\b/.test(facts.typeLine));
+  const subtypeOk = (s: string) => new RegExp(`\\b${s}\\b`).test(facts.typeLine.split("—")[1] ?? "") || (!!facts.changeling && isCreatureSubtype(s) && RE_CREATURE_KINDRED.test(facts.typeLine));
   if (filter.subtype && !subtypeOk(filter.subtype)) return false;
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
@@ -498,7 +499,7 @@ export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = car
   if (!data) return null;
   const face = data.faces?.[faceIndex];
   const typeLine = face?.typeLine ?? data.typeLine;
-  if (!/\b(Instant|Sorcery)\b/.test(typeLine)) return null;
+  if (!RE_EPHEMERE_RITUEL.test(typeLine)) return null;
   return giftEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), gift);
 }
 

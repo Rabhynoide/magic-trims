@@ -15,6 +15,7 @@ import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js"
 import { CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
+import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Attribue un nouvel horodatage (613.7). */
 export function nextTimestamp(g: GameState): number {
@@ -108,7 +109,7 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     toughness: face?.toughness ?? data.toughness,
     colors: data.colors ?? [],
     station: /^Station\b/m.test(oracleText),
-    changeling: /\b(Creature|Kindred|Tribal)\b/.test(typeLine) && /^Changeling\b/m.test(oracleText),
+    changeling: RE_CREATURE_KINDRED.test(typeLine) && /^Changeling\b/m.test(oracleText),
     devoid: /^Devoid\b/m.test(oracleText),
     parsedType: parseTypeLine(typeLine),
   };

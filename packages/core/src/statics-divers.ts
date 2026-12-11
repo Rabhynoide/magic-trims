@@ -8,6 +8,7 @@ import { COLOR_WORDS } from "./statics-filtres.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
 import { matchesFilter } from "./statics-comptage.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Le joueur a-t-il le linceul (Solitary Confinement) ? */
 export function playerHasShroud(g: GameState, playerId: PlayerId): boolean {
@@ -187,7 +188,7 @@ export function counterRemovalLocked(g: GameState, card: CardInstance, counter: 
 
 /** Secret Arcade : la ligne de type d'un sort de permanent de ce joueur, avec les types que lui donnent ses permanents (sur la pile). */
 export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: string): string {
-  if (/\b(?:Instant|Sorcery)\b/.test(typeLine)) return typeLine;
+  if (RE_EPHEMERE_RITUEL.test(typeLine)) return typeLine;
   const added: string[] = [];
   for (const id of g.players[playerId]?.zones.battlefield ?? []) {
     for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.spellsToo) for (const t of s.addTypes ?? []) if (!added.includes(t)) added.push(t);

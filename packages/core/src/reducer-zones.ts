@@ -20,6 +20,7 @@ import { opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
 import { removeAttacker } from "./reducer-combat.js";
+import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "./motifs-types.js";
 
 // ---------------------------------------------------------------------------
 // Outils internes, exportés pour la mise en place de partie et les tests.
@@ -188,7 +189,7 @@ export function moveCardTo(
   if (to === "battlefield" && from !== "stack" && from !== "battlefield" && !card.isToken && !card.faceDown && !options.faceDown && !card.originalCardId && !card.ability) {
     const data = g.cardData[card.cardId];
     const lines = data ? (data.faces?.length ? data.faces.map((f) => f.typeLine) : [data.typeLine]) : [];
-    if (lines.length > 0 && lines.every((t) => /\b(?:Instant|Sorcery)\b/.test(t ?? "") && !/\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(t ?? ""))) {
+    if (lines.length > 0 && lines.every((t) => RE_EPHEMERE_RITUEL.test(t ?? "") && !RE_TYPE_PERMANENT.test(t ?? ""))) {
       log(g, null, `${cardName(g, card)} n'est pas une carte de permanent : elle reste dans sa zone (400.4a).`);
       return card;
     }

@@ -12,6 +12,7 @@ import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } 
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
+import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
@@ -363,7 +364,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const subOk = (st: string) => !!f && typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", st);
         const has = effect.anyOf
           ? !!f && (effect.anyOf.subtypes.some(subOk) || (!!effect.anyOf.keyword && new RegExp(`^${effect.anyOf.keyword}\\b`, "im").test(f.oracleText ?? "")))
-          : sharedTypes ? !!f && !/\b(Instant|Sorcery)\b/.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : (effect.types.length === 0 && !!effect.subtype || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) && (!effect.subtype || subOk(effect.subtype))) : false;
+          : sharedTypes ? !!f && !RE_EPHEMERE_RITUEL.test(f.typeLine) && sharedTypes.some((t) => new RegExp(`\\b${t}\\b`).test(f.typeLine)) : f ? (effect.notTypes ? !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : (effect.types.length === 0 && !!effect.subtype || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine))) && (!effect.subtype || subOk(effect.subtype))) : false;
         const mvOk = (effect.minMv === undefined || (d?.manaValue ?? 0) >= effect.minMv) && (effect.maxMv === undefined || (d?.manaValue ?? 0) <= effect.maxMv);
         if ((effect.not ? !has : has) && mvOk) {
           hit = libId;
@@ -900,7 +901,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       announceReveal(g, owner.id, [topId]);
       const topName = cardName(g, top);
       const typeLine = g.cardData[top.cardId]?.faces?.[0]?.typeLine ?? g.cardData[top.cardId]?.typeLine ?? "";
-      if (/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(typeLine)) {
+      if (RE_TYPE_PERMANENT.test(typeLine)) {
         moveCardTo(g, topId, "battlefield", "top", { controllerId: owner.id });
         log(g, null, `${owner.name} révèle ${topName} et le met sur le champ de bataille.`);
       } else {

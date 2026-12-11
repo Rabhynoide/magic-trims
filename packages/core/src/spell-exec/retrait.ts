@@ -9,6 +9,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
@@ -328,7 +329,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const src = ability?.sourceId ?? source.instanceId;
       for (const other of Object.values(g.cards)) {
         if (other.zone !== "exile" || other.exiledWith !== src || other.isToken) continue;
-        if (effect.permanentsOnly && !/\b(Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(g.cardData[other.cardId]?.faces?.[0]?.typeLine ?? g.cardData[other.cardId]?.typeLine ?? "")) continue;
+        if (effect.permanentsOnly && !RE_TYPE_PERMANENT.test(g.cardData[other.cardId]?.faces?.[0]?.typeLine ?? g.cardData[other.cardId]?.typeLine ?? "")) continue;
         const back = moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: other.ownerId });
         log(g, null, `${cardName(g, back)} revient sur le champ de bataille sous le contrôle de son propriétaire.`);
       }

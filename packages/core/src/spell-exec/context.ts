@@ -6,6 +6,7 @@ import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
+import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 interface EffectState {
@@ -98,7 +99,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   const sourceLki = sourceLastKnown(g, source);
   const damageFrom: DamageSource = {
     controllerId: caster.id,
-    spell: !ability && /\b(Instant|Sorcery)\b/.test(currentTypeLine(g, source)),
+    spell: !ability && RE_EPHEMERE_RITUEL.test(currentTypeLine(g, source)),
     combat: false,
     colors: sourceLki ? sourceLki.colors : (g.cardData[source.cardId]?.colors ?? []),
     // Le permanent qui inflige les blessures (capacité d'une créature : Keen Sense).
