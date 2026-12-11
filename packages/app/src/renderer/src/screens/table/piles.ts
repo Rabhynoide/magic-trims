@@ -14,7 +14,7 @@ export interface PermanentGroup {
  * d'invocation, blessures…). `null` : ce permanent ne se range jamais en pile (carte cachée, commandant,
  * cible ou hôte d'attachement, choisi ou étiqueté par l'interface…).
  */
-export function pileKey(card: CardView, extra: string): string | null {
+function pileKey(card: CardView, extra: string): string | null {
   if (card.hidden || !card.instanceId || card.isCommander || card.attachedTo) return null;
   const shown = JSON.stringify(card, (k, v) => {
     if (IGNORED.has(k) || v === undefined || v === false || v === null) return undefined;

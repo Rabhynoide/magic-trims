@@ -59,7 +59,7 @@ export interface RootStats {
 }
 
 /** Pour les tests et le banc d'essai : ce que la dernière recherche a fait. */
-export let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
+let lastSearch: { candidates: number; arms: number; rounds: number; ms: number } | null = null;
 
 /** La suite de la partie jouée par le bot simple pour tous, jusqu'au tour `untilTurn` (ou `max` actions), puis la part du bot. */
 function rollout(g: GameState, botId: PlayerId, untilTurn: number, max: number, w: EvalWeights): number {

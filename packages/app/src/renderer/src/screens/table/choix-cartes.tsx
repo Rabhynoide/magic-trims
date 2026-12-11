@@ -10,7 +10,7 @@ import { act, canTargetCard, visibleCards } from "./utils";
  * Fenêtre de choix commune : des cartes cachées ou hors de la table
  * (bibliothèque, main révélée, cimetière) ; on clique pour choisir, puis on valide.
  */
-export function CardPicker(props: {
+function CardPicker(props: {
   view: GameView;
   title: string;
   hint: string;
@@ -151,7 +151,7 @@ export function CardChoicePanel(props: { view: GameView }) {
 }
 
 /** Permanents à choisir sur la table : bandeau, cartes entourées, et la fenêtre de liste en secours. */
-export function BoardChoice(props: { view: GameView; title: string; hint: string; options: VisibleCardView[]; min: number; max: number; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+function BoardChoice(props: { view: GameView; title: string; hint: string; options: VisibleCardView[]; min: number; max: number; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
   const { view, options, min, max } = props;
   const { boardPick } = useUi();
   const [asList, setAsList] = useState(false);
@@ -180,7 +180,7 @@ export function BoardChoice(props: { view: GameView; title: string; hint: string
 }
 
 /** 401.4 : des cartes vont ensemble au même endroit de la bibliothèque : je les range, de la plus haute (à gauche) à la plus basse. */
-export function OrderChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+function OrderChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
   const { view, cards } = props;
   const [order, setOrder] = useState<string[]>(() => cards.map((c) => c.instanceId!));
   const byId = new Map(cards.map((c) => [c.instanceId!, c]));
@@ -226,7 +226,7 @@ export function OrderChoice(props: { view: GameView; title: string; hint: string
 }
 
 /** Deux tas (Fact or Fiction) : on répartit les cartes révélées entre deux colonnes. */
-export function PilesSplitChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
+function PilesSplitChoice(props: { view: GameView; title: string; hint: string; cards: VisibleCardView[]; source: VisibleCardView; onConfirm: (ids: string[]) => void }) {
   const { view, cards } = props;
   const [second, setSecond] = useState<string[]>([]);
   const pile = (n: 1 | 2) => cards.filter((c) => second.includes(c.instanceId!) === (n === 2));
@@ -261,7 +261,7 @@ export function PilesSplitChoice(props: { view: GameView; title: string; hint: s
 }
 
 /** Choix d'un des deux tas : les cartes de chaque tas sont visibles, un clic sur le tas répond. */
-export function PilesPickChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; cards: Map<string, VisibleCardView>; source: VisibleCardView; onPick: (index: number) => void }) {
+function PilesPickChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; cards: Map<string, VisibleCardView>; source: VisibleCardView; onPick: (index: number) => void }) {
   const { view } = props;
   return (
     <Modal title={props.title} onClose={() => {}} wide peek>
@@ -291,7 +291,7 @@ export function PilesPickChoice(props: { view: GameView; title: string; hint: st
 }
 
 /** Carte d'un donjon (309) : ses salles, la salle du marqueur d'aventure et, au choix, les salles atteignables. */
-export function DungeonMap(props: { name: string; here?: string; selectable?: string[]; selected?: string | null; onSelect?: (room: string) => void }) {
+function DungeonMap(props: { name: string; here?: string; selectable?: string[]; selected?: string | null; onSelect?: (room: string) => void }) {
   const rooms = dungeonRooms(props.name);
   return (
     <div className="dungeon-map">
@@ -339,7 +339,7 @@ export function DungeonBadge(props: { player: PlayerView }) {
 }
 
 /** S'aventurer (701.49) : choix du donjon (ses salles) ou de la salle suivante (sur la carte du donjon). */
-export function VentureChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; playerId: string; onPick: (optionId: string) => void }) {
+function VentureChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; playerId: string; onPick: (optionId: string) => void }) {
   const { choice } = props;
   const word = (id: string) => id.slice("choix:".length);
   const current = props.view.players[props.playerId]?.dungeon;
@@ -373,7 +373,7 @@ export function VentureChoice(props: { view: GameView; title: string; hint: stri
 }
 
 /** Vote (701.38) : le décompte des votes déjà exprimés est public. */
-export function VoteChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; onVote: (optionId: string) => void }) {
+function VoteChoice(props: { view: GameView; title: string; hint: string; choice: NonNullable<VisibleCardView["cardChoice"]>; source: VisibleCardView; onVote: (optionId: string) => void }) {
   const { choice } = props;
   const votes = choice.votes ?? [];
   const word = (id: string) => id.slice("choix:".length);

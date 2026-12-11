@@ -118,7 +118,7 @@ const AUTH_TTL_MS = 15 * 60_000;
 const MAX_PENDING_AUTH = 200;
 
 /** Nombre maximal de decks (suppressions comprises) gardés par compte. */
-export const MAX_ACCOUNT_DECKS = 300;
+const MAX_ACCOUNT_DECKS = 300;
 /** Un appareil dont l'horloge avance de plus que cela ne peut pas bloquer les autres. */
 const MAX_CLOCK_SKEW_MS = 10 * 60_000;
 

@@ -9,8 +9,8 @@ import { RateLimiter } from "./rate-limit.js";
  */
 
 /** Messages plus gros refusés (un deck de 100 cartes pèse environ 200 Ko). */
-export const MAX_PAYLOAD = 8 * 1024 * 1024;
-export const HEARTBEAT_MS = 15_000;
+const MAX_PAYLOAD = 8 * 1024 * 1024;
+const HEARTBEAT_MS = 15_000;
 
 /**
  * Options du `WebSocketServer`. Compression `permessage-deflate` (RFC 7692) :

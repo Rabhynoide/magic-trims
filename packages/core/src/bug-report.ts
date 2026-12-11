@@ -71,7 +71,7 @@ export const BUG_TEXT_MAX = 700;
 /** Le post Discord : 2 000 caractères au plus. */
 const POST_MAX = 2000;
 /** Taille au plus du journal joint (Discord refuse plus de 10 Mo par message, capture comprise). */
-export const BUG_LOG_MAX_BYTES = 6_000_000;
+const BUG_LOG_MAX_BYTES = 6_000_000;
 
 const ETAPES_EN_ATTENTE: [keyof GameView, string][] = [
   ["triggerOrder", "ordre des capacités déclenchées"],
