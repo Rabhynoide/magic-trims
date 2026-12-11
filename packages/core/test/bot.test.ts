@@ -392,3 +392,35 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(chooseBotAction(g, "p2")).toMatchObject({ type: "orderTriggers" });
   });
 });
+
+describe("Bot en fin de partie : sortir des impasses (#456)", () => {
+  function setup(turn: number) {
+    let g = newTestGame(2);
+    const put = (owner: string, card: CardData): string => {
+      g = structuredClone(g);
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const bear = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    put("p2", fakeCard("Mur", { typeLine: "Creature — Wall", manaCost: "{2}", power: "3", toughness: "3" }));
+    g.turn.number = turn;
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    return { g: r.state, bear };
+  }
+
+  it("début de partie : n'envoie pas sa 2/2 contre une 3/3 qui la tuerait", () => {
+    const { g } = setup(5);
+    expect(chooseBotAction(g, "p1")).toEqual({ type: "declareAttackers", attackers: [] });
+  });
+
+  it("fin de partie : engage sa créature même face à un bloqueur plus fort quand la riposte n'est pas mortelle", () => {
+    const { g, bear } = setup(45);
+    expect(chooseBotAction(g, "p1")).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
+  });
+});
