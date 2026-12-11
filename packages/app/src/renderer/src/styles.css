@@ -1143,7 +1143,31 @@ textarea:focus {
   border-radius: 6px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
+/* Boutons à raccourci : largeur et place fixes, le libellé de la touche 1 change avec l'état de la partie. */
+.key-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.key-button-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+/* Largeurs pour le libellé le plus long de chaque touche, avec une marge pour les polices de Windows. */
+.key-button.touche-1 { width: 18.5em; }
+.key-button.touche-2 { width: 18em; }
+.key-button.touche-3,
+.key-button.touche-4 { width: 6.5em; }
+.key-button.touche-5 { width: 10.5em; }
+.key-button.touche-6 { width: 11em; }
+.key-button.touche-0 { width: 13.5em; }
 .key-button kbd {
+  flex: none;
   display: inline-block;
   min-width: 1.2em;
   margin-right: 2px;

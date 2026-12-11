@@ -206,10 +206,24 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   await entretien.click();
   await expect(entretien).toHaveAttribute("aria-pressed", String(etat));
   await expect(frise.getByTestId("frise-main2")).toBeDisabled();
+  // Boutons à raccourci du bas : largeur fixe, aucun libellé coupé, et rien ne bouge quand celui de la touche 1 change.
+  const touches = appli.page.locator(".toolbar .key-button");
+  const placesTouches = () => touches.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
+  const coupes = () => touches.locator(".key-button-label").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent));
+  const placesAvant = await placesTouches();
+  expect(await coupes()).toEqual([]);
   // La touche 1 (bouton « OK / Passer ») avance à l'étape suivante.
   await appli.page.getByTestId("touche-1").click();
   await expect(frise.locator('[aria-current="step"]')).toHaveAttribute("title", /combat/i);
   expect(await positions()).toEqual(avant);
+  expect(await placesTouches()).toEqual(placesAvant);
+  expect(await coupes()).toEqual([]);
+  // Les autres libellés fixes de la touche 1 tiennent aussi dans sa largeur (les noms de joueur peuvent finir en « … »).
+  const coupesTouche1 = await appli.page.getByTestId("touche-1").locator(".key-button-label").evaluate((e) => {
+    const libelles = ["OK / Passer", "Passer la priorité", "Passer (pas de réponse)"];
+    return libelles.filter((t) => { e.textContent = t; return e.scrollWidth > e.clientWidth; }).map((t) => `${t} (${e.scrollWidth} > ${e.clientWidth} px)`);
+  });
+  expect(coupesTouche1).toEqual([]);
 });
 
 test("bibliothèque, commandement, cimetière et exil : 2 colonnes au format d'une carte (63 × 88)", async () => {
