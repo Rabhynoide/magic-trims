@@ -1,4 +1,5 @@
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
+import { askReplacementChoice } from "./replacement.js";
 import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { type ManaType } from "./mana.js";
@@ -586,11 +587,18 @@ export function splitMerged(g: GameState, card: CardInstance, to: Zone, position
   }
   for (const m of merged) {
     if (m.self || m.isToken || !g.players[m.ownerId]) continue;
-    const c = newInstance(g, m.cardId, m.ownerId, to);
+    // 903.9b / 702.140 : un commandant sous la pile mutée qui irait en main ou en bibliothèque peut aller en zone de commandement à la place.
+    let dest = to;
+    if (m.isCommander && (to === "hand" || to === "library") && !g.players[m.ownerId]!.hasConceded) {
+      const label = g.cardData[m.cardId]?.faces?.[m.faceIndex]?.name ?? g.cardData[m.cardId]?.name ?? "Le commandant";
+      const answer = askReplacementChoice(m.ownerId, `${label} irait ${zoneTo(to)} : zone de commandement à la place ?`, [{ id: "command", label: "Zone de commandement" }, { id: "stay", label: to === "hand" ? "En main" : "En bibliothèque" }], "command");
+      if (answer === "command") dest = "command";
+    }
+    const c = newInstance(g, m.cardId, m.ownerId, dest);
     c.isCommander = m.isCommander;
-    c.revealedTo = HIDDEN_ORDERED_ZONES.has(to) ? [] : [...g.turnOrder];
-    insertAt(zoneList(g, c), c.instanceId, to, position);
-    log(g, null, `${cardName(g, c)} va ${zoneTo(to)}.`);
-    if (to === "graveyard") emit(g, { type: "toGraveyard", playerId: c.ownerId, cardId: c.instanceId });
+    c.revealedTo = HIDDEN_ORDERED_ZONES.has(dest) ? [] : [...g.turnOrder];
+    insertAt(zoneList(g, c), c.instanceId, dest, dest === to ? position : "top");
+    log(g, null, dest === to ? `${cardName(g, c)} va ${zoneTo(dest)}.` : `${g.players[m.ownerId]!.name} met ${cardName(g, c)} dans la zone de commandement à la place.`);
+    if (dest === "graveyard") emit(g, { type: "toGraveyard", playerId: c.ownerId, cardId: c.instanceId });
   }
 }

@@ -506,9 +506,13 @@ export function moveCardTo(
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
         if (condition === "castFromHand" && !(from === "stack" && card.castFromHand)) continue;
         if (condition === "bloodthirst" && !opponentsOf(g, card.controllerId).some((p) => p.damagedTurn === g.turn.number)) continue;
-        // Déchaîner, émeute : le choix fait à la résolution du sort (`enterWithCounter`) ; sans sort, pas de marqueur.
+        // Déchaîner, émeute (702.98a, 702.136a) : le choix fait à la résolution du sort (`enterWithCounter`) ; arrivé autrement
+        // (réanimé, clignoté, mis en jeu par un effet), son contrôleur choisit au moment où il arrive (614.1c).
         if (condition === "chosen" || condition === "riot") {
-          const chosen = from === "stack" && card.enterWithCounter === true;
+          const yes = "counter";
+          const chosen = from === "stack" && card.enterWithCounter !== undefined
+            ? card.enterWithCounter === true
+            : askReplacementChoice(card.controllerId, `${cardName(g, card)} arrive-t-elle avec un marqueur +1/+1 ?`, [{ id: yes, label: "Avec un marqueur +1/+1" }, { id: "none", label: condition === "riot" ? "Avec la célérité" : "Sans marqueur" }], yes) === yes;
           delete card.enterWithCounter;
           if (!chosen) {
             if (condition === "riot") {

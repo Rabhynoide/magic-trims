@@ -60,6 +60,27 @@ describe("Mutation (lot 8 argentum)", () => {
     expect(names).toEqual(expect.arrayContaining(["Grizzly Bears", "Dreamtail Heron"]));
   });
 
+  it("903.9b : un commandant sous la pile mutée qui irait en main peut aller en zone de commandement", () => {
+    let g = toMain(newTestGame(2));
+    let host: string, heron: string, bounce: string;
+    [g, host] = put(g, "p1", bear());
+    [g, heron] = inHand(g, "p1", real("Dreamtail Heron"));
+    g = structuredClone(g);
+    g.cards[heron]!.isCommander = true;
+    g = mana(g, "p1", "UUUU");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: heron, castAlt: "mutate", targets: [{ kind: "card", id: host }] }));
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: heron, cardIds: ["choix:Au-dessous"] }));
+    expect(g.cards[host]!.merged?.length).toBe(2);
+    [g, bounce] = inHand(g, "p1", fakeCard("Unsummon", { typeLine: "Instant", manaCost: "{U}", colors: ["U"], oracleText: "Return target creature to its owner's hand." }));
+    g = act(mana(g, "p1", "U"), "p1", { type: "castSpell", cardId: bounce, targets: [{ kind: "card", id: host }] });
+    g = resolveAll(g);
+    expect(g.replacementChoice?.what).toMatch(/Dreamtail Heron/);
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: "command" }));
+    const command = g.players.p1!.zones.command.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
+    expect(command).toContain("Dreamtail Heron");
+    expect(g.players.p1!.zones.hand.map((id) => g.cardData[g.cards[id]!.cardId]!.name)).toContain("Grizzly Bears");
+  });
+
   it("la cible : une créature non-Humain qu'on possède ; sans cible légale à la résolution, la créature arrive seule", () => {
     let g = toMain(newTestGame(2));
     let guard: string, theirs: string, host: string, heron: string;
