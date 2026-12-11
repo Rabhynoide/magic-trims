@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { areTeammates, teamOf } from "./modes.js";
 import { parseSpellEffects, parseToken, matchesPermanent, resolveAmount, type Amount, type TokenSpec } from "./effects.js";
-import { staticConditionHolds, drawsLimitedToOne, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfData, miracleCostFor, countValue } from "./statics.js";
+import { staticConditionHolds, drawsLimitedToOne, topPlayOption, graveyardPlayOption, hasNoMaxHandSize, maxHandSizeOf, staticsOf, staticsOfKind, staticsOfData, miracleCostFor, countValue } from "./statics.js";
 import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "./dungeons.js";
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -421,7 +421,7 @@ export function activeNames(g: GameState): string {
 export function planeswalk(g: GameState, actor: PlayerState): void {
   if (g.planarDeck.length + g.plane.length === 0) throw new ActionError("La pioche de plans est vide.");
   // Susan Foreman (614.1a) : au lieu de changer de plan, le joueur regarde les deux plans du dessus, en met un dessous et l'autre dessus, puis change de plan.
-  const susan = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOf(g, c).some((s) => s.kind === "planeswalkLook"));
+  const susan = actor.zones.battlefield.map((id) => g.cards[id]!).find((c) => staticsOfKind(g, c, "planeswalkLook").some((s) => s.kind === "planeswalkLook"));
   if (susan && g.planarDeck.length >= 2) {
     const [a, b] = [g.planarDeck[0]!, g.planarDeck[1]!];
     const keep = askReplacementChoice(actor.id, `${cardName(g, susan)} : quel plan mets-tu sur le dessus de la pioche de plans (l'autre va dessous) ?`, [a, b].map((id) => ({ id, label: cardName(g, g.cards[id]!) })), a, true);

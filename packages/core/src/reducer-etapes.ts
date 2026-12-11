@@ -2,7 +2,7 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { emptyPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
-import { doesntUntap, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, typeLineHasCreatureType } from "./statics.js";
+import { doesntUntap, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock } from "./combat.js";
 import { type TurnStep } from "./turn.js";
@@ -172,7 +172,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     for (const p of activePlayers(g)) {
       for (const id of p.zones.battlefield) {
         const horn = g.cards[id]!;
-        if (!horn.chosenType || !staticsOf(g, horn).some((st) => st.kind === "heraldsHorn")) continue;
+        if (!horn.chosenType || !staticsOfKind(g, horn, "heraldsHorn").some((st) => st.kind === "heraldsHorn")) continue;
         const topId = p.zones.library[0];
         const top = topId ? g.cards[topId] : undefined;
         if (!top) continue;

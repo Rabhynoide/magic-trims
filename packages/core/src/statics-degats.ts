@@ -7,7 +7,7 @@ import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKno
 import { typeLineOf } from "./statics-restrictions.js";
 import { matchesPermanent } from "./statics-types.js";
 import { hasCreatureType } from "./statics-couts.js";
-import { battlefield, staticsOf } from "./statics-acces.js";
+import { battlefield, staticsOf, staticsOfKind } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { controls } from "./statics-mots-cles.js";
 
@@ -176,7 +176,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   const unpreventableBy = (() => {
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
-    return !!perm && perm.zone === "battlefield" && !source.spell && staticsOf(g, perm).some((s) => s.kind === "selfDamageUnpreventable");
+    return !!perm && perm.zone === "battlefield" && !source.spell && staticsOfKind(g, perm, "selfDamageUnpreventable").some((s) => s.kind === "selfDamageUnpreventable");
   })();
   const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || g.turnOrder.some((id) => controls(g, id, "allDamageUnpreventable"));
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).

@@ -1,6 +1,6 @@
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
-import { battlefield, emblems, staticsOf, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
@@ -251,7 +251,7 @@ export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | u
     if (pid === searcherId || g.players[pid]!.hasConceded || areTeammates(g, pid, searcherId)) continue;
     for (const id of g.players[pid]!.zones.battlefield) {
       const c = g.cards[id]!;
-      if (!c.faceDown && staticsOf(g, c).some((s) => s.kind === "searchHijack")) return pid;
+      if (!c.faceDown && staticsOfKind(g, c, "searchHijack").some((s) => s.kind === "searchHijack")) return pid;
     }
   }
   return undefined;

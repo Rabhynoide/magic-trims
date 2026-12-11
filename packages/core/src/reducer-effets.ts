@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { isLegalTarget, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
-import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
+import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -460,7 +460,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
 /** The Valeyard (701.55c) : un adversaire du contrôleur d'un tel permanent fait face au choix une fois de plus, pour chacun d'eux. */
 export function villainExtraTimes(g: GameState, playerId: PlayerId): number {
   let n = 0;
-  for (const other of opponentsOf(g, playerId)) for (const id of other.zones.battlefield) if (staticsOf(g, g.cards[id]!).some((st) => st.kind === "villainExtra")) n++;
+  for (const other of opponentsOf(g, playerId)) for (const id of other.zones.battlefield) if (staticsOfKind(g, g.cards[id]!, "villainExtra").some((st) => st.kind === "villainExtra")) n++;
   return n;
 }
 
@@ -480,7 +480,7 @@ export function votersFrom(g: GameState, controllerId: PlayerId): PlayerState[] 
   return [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)]
     .map((id) => g.players[id]!)
     .filter((p) => !p.hasConceded)
-    .flatMap((p) => [p, ...p.zones.battlefield.flatMap((id) => staticsOf(g, g.cards[id]!).filter((st) => st.kind === "extraVote").map(() => p))]);
+    .flatMap((p) => [p, ...p.zones.battlefield.flatMap((id) => staticsOfKind(g, g.cards[id]!, "extraVote").filter((st) => st.kind === "extraVote").map(() => p))]);
 }
 
 /** Feather : les autres créatures que le sort de l'événement (encore sur la pile) pourrait cibler, avec la même spécification de cible. */
