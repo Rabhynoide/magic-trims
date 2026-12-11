@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Fouille de la bibliothèque d'un joueur ciblé** : « Search target player's / opponent's library for … and exile it / put it onto the battlefield under your control / into their graveyard. Then that player shuffles. » est lu (Extract, Bribery, Acquire, Inevitable Betrayal, Life's Finale, Denying Wind, Nightmare Incursion, Supreme Inquisitor, Jester's Cap, Earwig Squad…) : la carte exilée est visible de tous, la créature prise arrive sous ton contrôle et le joueur ciblé mélange. 11 cartes gérées de plus. Moteur 55 (PR 656).
 - Correctif : « that player » après un joueur ciblé touche bien ce joueur (Diplomacy of the Wastes et Scroll of Griselbrand font perdre la vie à l'adversaire ciblé, Search Warrant compte sa main) (PR 654).
 - L'accueil affiche désormais, après la version du moteur, le nombre de cartes gérées sur le nombre de cartes légales en Commander (19 040 / 32 634) ; la mention « Commander entre amis, jusqu'à 5 joueurs. » disparaît. Rendu Windows non vérifié à l'écran.
 - Lancer un sort dont le nom est traduit (Jet, Fling) : le sacrifice puis la cible sont de nouveau demandés (la lecture du texte recevait le nom français). (PR 652)
