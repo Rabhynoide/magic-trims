@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { colorsOf, protectedFromObject } from "../src/combat.js";
 import { fakeCard, endTurn, newTestGame } from "./helpers.js";
-import { act, inHand, mana, put, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, inHand, inLibrary, mana, pending, put, resolveAll, toMain } from "./argentum-helpers.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
 import type { CardData, GameState } from "../src/types.js";
 
 // Phrases seules non lues les plus fréquentes du bulk (lot 1 de la nuit du 11/12) : texte Oracle exact de Scryfall.
@@ -113,5 +114,116 @@ describe("Phrases seules (lot 1)", () => {
     expect(g.cards[eater]!.prepared).toBeUndefined();
     expect(g.cards[eater]!.counters["+1/+1"]).toBe(1);
     expect(g.players.p1!.life).toBe(life + 1);
+  });
+});
+
+const ADMIN = fakeCard("Cruel Administrator", { typeLine: "Creature — Human Soldier", manaCost: "{3}{B}{R}", power: "5", toughness: "4", colors: ["B", "R"], oracleText: "Raid — This creature enters with a +1/+1 counter on it if you attacked this turn.\nWhenever this creature attacks, create a 2/2 red Soldier creature token with firebending 1. (Whenever it attacks, add {R}. This mana lasts until end of combat.)" });
+const THRESHER = fakeCard("Sawtooth Thresher", { typeLine: "Artifact Creature — Construct", manaCost: "{6}", power: "1", toughness: "1", colors: [], oracleText: "Sunburst (This creature enters with a +1/+1 counter on it for each color of mana spent to cast it.)\nRemove two +1/+1 counters from this creature: It gets +4/+4 until end of turn." });
+const BRIGADE = fakeCard("Nightblade Brigade", { typeLine: "Creature — Goblin Soldier", manaCost: "{2}{B}", power: "1", toughness: "3", colors: ["B"], oracleText: "Deathtouch\nMobilize 1 (Whenever this creature attacks, create a tapped and attacking 1/1 red Warrior creature token. Sacrifice it at the beginning of the next end step.)\nWhen this creature enters, surveil 1. (Look at the top card of your library. You may put it into your graveyard.)" });
+const RUFFIANS = fakeCard("Grenzo's Ruffians", { typeLine: "Creature — Goblin", manaCost: "{2}{R}{R}", power: "2", toughness: "2", colors: ["R"], oracleText: "Melee (Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)\nWhenever this creature deals combat damage to an opponent, it deals that much damage to each other opponent." });
+const BARDICHE = fakeCard("Mirran Bardiche", { typeLine: "Artifact — Equipment", manaCost: "{4}{W}", colors: ["W"], oracleText: "For Mirrodin! (When this Equipment enters, create a 2/2 red Rebel creature token, then attach this to it.)\nEquipped creature gets +2/+1 and has vigilance.\nEquip {3}{W} ({3}{W}: Attach to target creature you control. Equip only as a sorcery.)" });
+const CAPTAIN = fakeCard("Ramosian Captain", { typeLine: "Creature — Human Rebel", manaCost: "{1}{W}{W}", power: "2", toughness: "2", colors: ["W"], oracleText: "First strike\n{5}, {T}: Search your library for a Rebel permanent card with mana value 4 or less, put it onto the battlefield, then shuffle." });
+
+function attack(g: GameState, ids: string[], defender = "p2"): GameState {
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: ids.map((cardId) => ({ cardId, defender })) });
+  if (g.triggerOrder?.length) g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+  return resolveAll(g);
+}
+
+describe("Phrases seules (lot 2)", () => {
+  it("les cartes sont gérées", () => {
+    for (const c of [ADMIN, THRESHER, BRIGADE, RUFFIANS, BARDICHE, CAPTAIN]) expect(cardSupport(c), c.name).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("Sunburst : un marqueur +1/+1 par couleur de mana dépensée", () => {
+    let g = toMain(newTestGame(2));
+    let t: string;
+    [g, t] = inHand(g, "p1", THRESHER);
+    g = mana(g, "p1", "WUBCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: t }));
+    expect(g.cards[t]!.zone).toBe("battlefield");
+    expect(g.cards[t]!.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Raid : le marqueur seulement si l'on a attaqué ce tour", () => {
+    let g = toMain(newTestGame(2));
+    let a: string;
+    [g, a] = inHand(g, "p1", ADMIN);
+    g = mana(g, "p1", "BRCCC");
+    const before = resolveAll(act(g, "p1", { type: "castSpell", cardId: a }));
+    expect(before.cards[a]!.counters["+1/+1"] ?? 0).toBe(0);
+    const raided = structuredClone(g);
+    raided.players.p1!.attackedTurn = raided.turn.number;
+    expect(resolveAll(act(raided, "p1", { type: "castSpell", cardId: a })).cards[a]!.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Mobilize 1 : un Guerrier engagé et attaquant", () => {
+    let g = toMain(newTestGame(2));
+    let b: string;
+    [g, b] = put(g, "p1", { ...BRIGADE, oracleText: BRIGADE.oracleText.split("\n")[1]! });
+    const before = g.players.p1!.zones.battlefield.length;
+    g = attack(g, [b]);
+    expect(g.players.p1!.zones.battlefield.length).toBe(before + 1);
+    const token = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.isToken)!;
+    expect(g.cards[token]!.tapped).toBe(true);
+    expect(g.combat?.attackers[token]).toBe("p2");
+  });
+
+  it("Melee : +1/+1 par adversaire attaqué pendant ce combat", () => {
+    let g = toMain(newTestGame(3));
+    let r: string, o: string;
+    [g, r] = put(g, "p1", RUFFIANS);
+    [g, o] = put(g, "p1", BEAR, 1);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: r, defender: "p2" }, { cardId: o, defender: "p3" }] });
+    g = resolveAll(g);
+    expect(creatureStats(g, g.cards[r]!).power).toBe(4);
+  });
+
+  it("For Mirrodin! : un Rebelle 2/2 équipé", () => {
+    let g = toMain(newTestGame(2));
+    let e: string;
+    [g, e] = inHand(g, "p1", BARDICHE);
+    g = mana(g, "p1", "WCCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: e }));
+    const rebel = g.cards[e]!.attachedTo!;
+    expect(g.cardData[g.cards[rebel]!.cardId]!.typeLine).toMatch(/Rebel/);
+    expect(creatureStats(g, g.cards[rebel]!).power).toBe(4);
+  });
+
+  it("Ramosian Captain : seulement un permanent Rebelle de valeur de mana 4 ou moins", () => {
+    let g = toMain(newTestGame(2));
+    let c: string, rebel: string, big: string, other: string;
+    [g, c] = put(g, "p1", CAPTAIN);
+    [g, rebel] = inLibrary(g, "p1", fakeCard("Lin Sivvi", { typeLine: "Legendary Creature — Human Rebel", manaCost: "{1}{W}{W}", manaValue: 3, power: "2", toughness: "3", oracleText: "" }), 0);
+    [g, big] = inLibrary(g, "p1", fakeCard("Big Rebel", { typeLine: "Creature — Human Rebel", manaCost: "{4}{W}", manaValue: 5, power: "5", toughness: "5", oracleText: "" }), 1);
+    [g, other] = inLibrary(g, "p1", BEAR, 2);
+    g = mana(g, "p1", "CCCCC");
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: c, index: 0 }));
+    const id = pending(g)!;
+    const options = g.cards[id]!.cardChoice!.options;
+    expect(options).toContain(rebel);
+    expect(options).not.toContain(big);
+    expect(options).not.toContain(other);
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: id, cardIds: [rebel] }));
+    expect(g.cards[rebel]!.zone).toBe("battlefield");
+  });
+
+  it("Backup 1 : la créature ciblée reçoit le marqueur et, si c'en est une autre, les capacités qui suivent jusqu'à la fin du tour", () => {
+    const VALKYRIE = fakeCard("Boon-Bringer Valkyrie", { typeLine: "Creature — Angel Warrior", manaCost: "{3}{W}{W}", power: "4", toughness: "4", colors: ["W"], oracleText: "Backup 1 (When this creature enters, put a +1/+1 counter on target creature. If that's another creature, it gains the following abilities until end of turn.)\nFlying, first strike, lifelink" });
+    expect(cardSupport(VALKYRIE)).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let v: string, bear: string;
+    [g, bear] = put(g, "p1", BEAR);
+    [g, v] = inHand(g, "p1", VALKYRIE);
+    g = mana(g, "p1", "WWCCC");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: v }));
+    const trigger = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    g = resolveAll(act(g, "p1", { type: "chooseTargets", cardId: trigger.instanceId, targets: [{ kind: "card", id: bear }] }));
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
+    for (const k of ["Flying", "First strike", "Lifelink"]) expect(hasKeyword(g, g.cards[bear]!, k as never), k).toBe(true);
+    g = resolveAll(endTurn(g, "p1"));
+    expect(hasKeyword(g, g.cards[bear]!, "Flying" as never)).toBe(false);
   });
 });

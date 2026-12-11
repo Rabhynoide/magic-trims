@@ -216,13 +216,23 @@ export function lireRecherche(c: Lecture): boolean {
     result.shuffleSelf = true;
     return true;
   }
+  // Ramosian Captain, Rathi Assassin : « Search your library for a Rebel permanent card with mana value 4 or less, put it onto the battlefield »
+  // (type de créature et permanent : les deux à la fois, `typeLineMatches`).
+  if ((m = /^search your library for an? ([a-z]+) permanent card with mana value (\w+) or less(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s)) && !/^(?:legendary|nonlegendary|white|blue|black|red|green|colorless|multicolored|nonland|land|creature|artifact|enchantment|planeswalker|basic|nontoken)$/i.test(m[1]!)) {
+    const q = amount(m[2]!);
+    if (typeof q === "number" && !Number.isNaN(q)) {
+      result.effects.push({ type: "search", types: [`${m[1]!.toLowerCase()} permanent`], to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], mv: { cmp: "le", amount: q } });
+      return true;
+    }
+  }
   // Tuteurs filtrés : « Search your library for a legendary permanent card with mana value less than ~'s power, put that card onto the battlefield » (Sisay).
   if (
     (m = /^search your library for an? (legendary )?(?:(white|blue|black|red|green) )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
   ) {
     const le = !!m[6] || /or equal to/i.test(m[4]!);
     const q = m[6] ? amount(m[6]) : (/^\w+$/.test(m[5]!) ? amount(m[5]!) : quantityOf(m[5]!, -1));
-    const types = m[3]!.toLowerCase().split(/ or | /).filter(Boolean);
+    // « artifact creature card » : les deux types à la fois (une entrée « artifact creature ») ; « artifact or creature » : l'un ou l'autre.
+    const types = m[3]!.toLowerCase().split(/ or /).map((t) => t.trim()).filter(Boolean);
     if (q !== null && !(typeof q === "number" && Number.isNaN(q))) {
       result.effects.push({
         type: "search",

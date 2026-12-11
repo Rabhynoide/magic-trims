@@ -1218,6 +1218,8 @@ type EffectBase =
   | { type: "untapAttached" }
   /** Waterknot : « tap enchanted creature » (le permanent auquel la source est attachée). */
   | { type: "tapAttached" }
+  /** Renfort (702.165a, Saiba Cryptomancer) : si la cible n'est pas la source, elle gagne jusqu'à la fin du tour les capacités imprimées après « Backup N ». */
+  | { type: "backupGrant"; target: number }
   /** Malédictions de Commander 2017 : « Each opponent attacking that player does the same » : les effets précédents, pour le joueur attaquant s'il est un adversaire. */
   | { type: "attackerDoesSame"; effects: Effect[] }
   /** Comeuppance (suite de prévention, 615.5) : la source créature reçoit les blessures prévenues (`toCreature`), sinon son contrôleur (`toController`). */

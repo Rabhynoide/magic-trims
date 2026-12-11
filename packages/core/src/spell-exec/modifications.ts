@@ -158,6 +158,26 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${cardName(g, liveCard(g, host))} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
       break;
     }
+    case "backupGrant": {
+      // 702.165a, 702.165d : seulement une autre créature ; les capacités imprimées sous « Backup N » (pas celles au-dessus, ni le renfort lui-même).
+      const c = card(effect.target);
+      const src = ability ? g.cards[ability.sourceId] : self;
+      if (!c || c.zone !== "battlefield" || !src || c.instanceId === src.instanceId) break;
+      const data = g.cardData[src.cardId];
+      const lines = (data?.faces?.[src.faceIndex]?.oracleText ?? data?.oracleText ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
+      const at = lines.findIndex((l) => /^backup \w+$/i.test(l));
+      if (at < 0) break;
+      const keywords: string[] = [];
+      for (const line of lines.slice(at + 1)) {
+        if (/^backup \w+$/i.test(line)) continue;
+        const parts = line.split(/,\s*/).map((p) => p.trim().toLowerCase());
+        if (parts.every((p) => KEYWORD_HELP[p])) keywords.push(...parts);
+        else grantAbilityText(g, c, line);
+      }
+      grantKeywords(g, c, keywords);
+      log(g, null, `${cardName(g, c)} gagne jusqu'à la fin du tour les capacités de ${cardName(g, src)} (renfort).`);
+      break;
+    }
     case "tapAttached": {
       const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (host?.zone === "battlefield" && !host.tapped) {

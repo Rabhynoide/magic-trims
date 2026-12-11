@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue } from "./statics.js";
+import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -501,7 +501,10 @@ export function moveCardTo(
     if (!card.faceDown && isClassText(data?.oracleText ?? "")) setClassLevel(g, card, 1);
     // « This Vehicle enters with X +1/+1 counters on it » : X est la valeur payée en le lançant (0 sinon).
     if (!card.faceDown) {
-      for (const { counter, count, per, condition, kickedWith, keywords, abilities, each } of entersWithCounters(data, card.faceIndex)) {
+      for (const { counter: printed, count, per, condition, kickedWith, keywords, abilities, each, when } of entersWithCounters(data, card.faceIndex)) {
+        // Sunburst (702.44a) : +1/+1 s'il arrive en tant que créature, charge sinon.
+        const counter = printed === "sunburst" ? (/\bCreature\b/.test(currentTypeLine(g, card)) ? "+1/+1" : "charge") : printed;
+        if (when && !staticConditionHolds(g, when, card)) continue;
         if (condition === "kicked" && !(from === "stack" && kickConditionHolds(card, { ifKicked: true, ...(kickedWith ? { ifKickedWith: kickedWith } : {}) }))) continue;
         if (condition === "revolt" && g.players[card.controllerId]?.leftBattlefieldTurn !== g.turn.number) continue;
         if (condition === "escaped" && !(from === "stack" && card.escaped)) continue;
@@ -523,7 +526,7 @@ export function moveCardTo(
             continue;
           }
         }
-        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count;
+        let n = count === "X" ? (from === "stack" ? (card.xValue ?? 0) * (each ?? 1) : 0) : count === "kicks" ? (from === "stack" ? (card.kickCount ?? 0) * (each ?? 1) : 0) : count === "colorsSpent" ? (from === "stack" ? (card.colorsSpent ?? 0) * (each ?? 1) : 0) : count;
         // Volvers : « … and with flying / "Pay 3 life: Regenerate this creature." » : il arrive avec ces capacités (614.1c), tant qu'il reste là.
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
@@ -538,6 +541,7 @@ export function moveCardTo(
     }
   }
   if (from === "stack" && to !== "stack") {
+    delete card.colorsSpent;
     delete card.targets;
     delete card.xValue;
   }

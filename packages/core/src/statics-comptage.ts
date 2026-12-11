@@ -210,7 +210,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;
     }
     case "opponents":
-      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
+      return g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && (!spec.belowHalfStarting || belowHalfStartingLife(g, id)) && (!spec.attacked || (g.players[source.controllerId]!.attackedPlayersTurn?.turn === g.turn.number && g.players[source.controllerId]!.attackedPlayersTurn!.ids.includes(id))) && (!spec.attackedThisCombat || Object.entries(g.combat?.attackers ?? {}).some(([a, p]) => p === id && !g.combat?.attackTargets?.[a] && g.cards[a]?.controllerId === source.controllerId)) && thisTurn(g, g.players[id]!.drawsThisTurn) >= (spec.drewAtLeast ?? 0) && thisTurn(g, g.players[id]!.landsEnteredThisTurn) >= (spec.landsAtLeast ?? 0)).length;
     case "party":
       return partySize(g, source.controllerId);
     case "playersLost":

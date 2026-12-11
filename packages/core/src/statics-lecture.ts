@@ -248,6 +248,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const w = m[2]!.toLowerCase();
     return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
+  // Sunburst (702.44a) : marqueurs +1/+1 pour une créature, charge sinon, un par couleur de mana dépensée pour le lancer.
+  if (/^sunburst$/i.test(l)) return { kind: "entersWithCounters", counter: "sunburst", count: "colorsSpent" };
+  // Converge (Sawtooth Thresher n'en est pas : Wildgrowth Walker…) : « ~ enters with a +1/+1 counter on it for each color of mana spent to cast it. »
+  if ((m = /^~ enters with (a|an|one|two) (\+1\/\+1|[a-z]+) counters? on it for each color of mana spent to cast it$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: "colorsSpent", ...(/^two$/i.test(m[1]!) ? { each: 2 } : {}) };
+  }
+  // Raid (Cruel Administrator) : « ~ enters with a +1/+1 counter on it if you attacked this turn. » ; autres conditions d'état lues de même.
+  if ((m = /^~ enters with (a|an|one|two|three|four|five|\d+) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if (.+)$/i.exec(l)) && !/^you cast it from your hand$/i.test(m[3]!)) {
+    const when = parseStaticCondition(m[3]!);
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    if (when) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), when };
+  }
   // Myojin of Night's Reach : « ~ enters with a divinity counter on it if you cast it from your hand. »
   if ((m = /^~ enters with (an?) ([a-z]+) counter on it if you cast it from your hand$/i.exec(l))) {
     return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: 1, condition: "castFromHand" };

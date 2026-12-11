@@ -198,6 +198,12 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, minCounters: { kind: counterKind(m[2]!), atLeast: amount(m[1]!) as number } } };
     s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
   }
+  // Renfort (702.165a) : « If that's another creature, it gains the following abilities until end of turn. » (les capacités imprimées
+  // après « Backup N » sur la source, lues à la résolution).
+  if (/^if that's another creature, it gains the following abilit(?:y|ies) until end of turn$/i.test(s) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
+    result.effects.push({ type: "backupGrant", target: result.targets.length - 1 });
+    return true;
+  }
   // 722.3a : « ~ becomes prepared ».
   if (/^(?:~|it) becomes prepared$/i.test(s)) {
     result.effects.push({ type: "becomePrepared" });

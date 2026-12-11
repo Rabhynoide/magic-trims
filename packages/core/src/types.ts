@@ -575,6 +575,8 @@ export interface CardInstance {
   escaped?: boolean;
   /** Multikicker (702.33c) : combien de fois le kicker a été payé (1 pour un kicker simple payé). */
   kickCount?: number;
+  /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
+  colorsSpent?: number;
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
