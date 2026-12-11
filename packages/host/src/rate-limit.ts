@@ -5,7 +5,7 @@
  * Le jeu normal reste très en dessous (quelques messages par seconde au plus).
  */
 export const RATE_BURST = 200;
-export const RATE_PER_SECOND = 60;
+const RATE_PER_SECOND = 60;
 export const RATE_MAX_DROPPED = 100;
 
 export type RateVerdict = "ok" | "drop" | "kick";

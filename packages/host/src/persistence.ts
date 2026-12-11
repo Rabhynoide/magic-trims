@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import type { HostSnapshot } from "./game-host.js";
 
 /** Écrit la sauvegarde de façon atomique (fichier temporaire puis renommage). */
-export async function saveSnapshot(path: string, snapshot: object): Promise<void> {
+async function saveSnapshot(path: string, snapshot: object): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const tmp = `${path}.tmp`;
   await writeFile(tmp, JSON.stringify(snapshot), "utf8");

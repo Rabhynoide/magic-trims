@@ -360,7 +360,7 @@ export function PlayerArea(props: {
   );
 }
 
-export function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
+function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const tags: string[] = [];
   if (view.archenemyId === playerId) tags.push("archenemy");
@@ -391,7 +391,7 @@ export function PlayerTags(props: { view: GameView; playerId: PlayerId }) {
  * Réserve de mana. La sienne : clic pour ajouter, clic droit pour dépenser.
  * Celle des autres : seulement le mana présent.
  */
-export function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
+function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const pool = view.players[playerId]!.manaPool;
   if (!pool) return null;
@@ -426,7 +426,7 @@ export function ManaPoolView(props: { view: GameView; playerId: PlayerId }) {
   );
 }
 
-export function Stepper(props: { label: string; value: number; onChange?: (delta: number) => void; className?: string }) {
+function Stepper(props: { label: string; value: number; onChange?: (delta: number) => void; className?: string }) {
   const { onChange } = props;
   // Sans `onChange` (jeu manuel désactivé) : simple affichage de la valeur.
   if (!onChange) {
@@ -456,7 +456,7 @@ export function Stepper(props: { label: string; value: number; onChange?: (delta
 }
 
 /** Blessures reçues de chaque commandant adverse. */
-export function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
+function CommanderDamage(props: { view: GameView; playerId: PlayerId }) {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const commanders: VisibleCardView[] = [];

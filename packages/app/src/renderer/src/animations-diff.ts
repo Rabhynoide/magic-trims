@@ -28,11 +28,11 @@ export type AnimEvent =
   | { kind: "end"; result: "victory" | "defeat" | "draw" };
 
 /** Un coup d'au moins ce nombre de points déclenche la secousse. */
-export const BIG_HIT = 5;
+const BIG_HIT = 5;
 /** Au plus ce nombre d'animations par changement de vue (une Fureur divine ne doit pas figer l'écran). */
-export const MAX_EVENTS = 24;
+const MAX_EVENTS = 24;
 /** Cartes piochées animées au plus (mains de départ, Prosper…). */
-export const MAX_DRAW = 3;
+const MAX_DRAW = 3;
 
 export function snapshot(view: GameView): AnimSnapshot {
   const life: Record<string, number> = {};
