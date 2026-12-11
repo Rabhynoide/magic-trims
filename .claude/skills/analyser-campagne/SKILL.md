@@ -12,6 +12,8 @@ Procédure de lancement et format du dossier : `docs/campagne-bugs.md` (ne pas l
 - Lire `campagne.json` (graine, decks, **version du moteur** `moteur` + `commit`), puis `rapport.md`, `problemes.csv`. Garder une copie du dossier complet dans `/mnt/project-files/campagne/<date>[-n]/` : les issues y renvoient, les fils de correction y retrouvent les replays.
 - Mettre le dépôt sur `main` à jour (`git pull`), `npm install` si besoin. Cartes : bulk Scryfall (`ORACLE_DIR=/tmp/oracle-cache`, téléchargé au premier appel).
 
+- **Taux de victoire de la liste des decks (toujours, demande du user)** : `npx tsx scripts/bots/taux-victoire.mts <dossier dézippé>` régénère `packages/core/src/deck/mesure-campagne.ts` ; petite PR à part (« Taux de victoire : campagne du <date> », note `changelog.d/`, pas de hausse d'`ENGINE_VERSION`), fusionnée dès la CI verte. Seule exception permise à « ne rien corriger ».
+
 ## 2. Comparer avec la campagne précédente
 Même graine ou mêmes decks : tableau avant → après par famille (plantages, gels, blocages, incohérences, sans fin, parties avec refus), victoires par deck, tours moyens. Vérifier **une par une** que chaque issue fermée entre-temps n'est pas revenue (même signature dans `problemes.csv`). Un cas qui revient = commentaire ou issue « reste de #N », jamais un doublon silencieux.
 
