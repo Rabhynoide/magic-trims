@@ -1,26 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { backgroundCss, commanderGradient, parseBackgroundPrefs } from "../../app/src/renderer/src/table-bg.js";
+import { BACKGROUNDS, backgroundCss, parseBackgroundPrefs } from "../../app/src/renderer/src/table-bg.js";
+
+const IMAGES = { stone: "/assets/stone-abc.webp", wood: "/assets/wood-abc.webp" };
 
 describe("fond de table", () => {
   it("défaut : aucun style", () => {
-    expect(backgroundCss({ id: "defaut", image: null })).toBeNull();
+    expect(backgroundCss({ id: "defaut" }, IMAGES)).toBeNull();
   });
-  it("fonds générés", () => {
-    expect(backgroundCss({ id: "bois", image: null })).toContain("linear-gradient");
+  it("fonds en image", () => {
+    expect(BACKGROUNDS.map((b) => b.id)).toEqual(["defaut", "stone", "wood"]);
+    expect(backgroundCss({ id: "stone" }, IMAGES)).toMatch(/url\(".*stone.*\.webp"\)/);
+    expect(backgroundCss({ id: "wood" }, IMAGES)).toMatch(/url\(".*wood.*\.webp"\)/);
   });
-  it("dégradé du commandant selon son identité", () => {
-    expect(commanderGradient(["U", "R"])).toContain("linear-gradient(135deg");
-    expect(commanderGradient(["G"])).toContain("radial-gradient");
-    expect(commanderGradient([])).toContain("#3a3d45");
-  });
-  it("image perso : seulement une data URL d'image", () => {
-    expect(backgroundCss({ id: "perso", image: "data:image/jpeg;base64,AAA" })).toContain("url(");
-    expect(backgroundCss({ id: "perso", image: "https://x/y.png" })).toBeNull();
-    expect(backgroundCss({ id: "perso", image: null })).toBeNull();
-  });
-  it("réglage illisible : défaut", () => {
+  it("réglage illisible ou ancien fond retiré : défaut", () => {
     expect(parseBackgroundPrefs("{oops").id).toBe("defaut");
     expect(parseBackgroundPrefs('{"id":"inconnu"}').id).toBe("defaut");
-    expect(parseBackgroundPrefs('{"id":"nuit"}').id).toBe("nuit");
+    expect(parseBackgroundPrefs('{"id":"nuit"}').id).toBe("defaut");
+    expect(parseBackgroundPrefs('{"id":"perso","image":"data:image/png;base64,AA"}').id).toBe("defaut");
+    expect(parseBackgroundPrefs('{"id":"wood"}').id).toBe("wood");
   });
 });
