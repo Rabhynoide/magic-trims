@@ -431,8 +431,12 @@ export const MADNESS_CAST = "When you discard ~ this way, cast ~ by paying its m
 export const MIRACLE_CAST = "When you reveal ~ this way, you may cast ~ by paying its miracle cost.";
 
 
-/** Au plus autant de capacités déclenchées par action : garde-fou contre les boucles sans fin. */
-export const MAX_TRIGGERS_PER_ACTION = 50;
+/**
+ * Au plus autant de capacités déclenchées mises sur la pile d'un coup : simple garde-fou mémoire.
+ * Les événements d'une action sont en nombre fini, donc ce n'est pas une boucle : 603.3 veut qu'aucune ne soit perdue
+ * (Peer into the Abyss qui fait piocher 40 cartes avec Sheoldred et Underworld Dreams : 80 capacités, #619).
+ */
+export const MAX_TRIGGERS_PER_ACTION = 2000;
 
 
 /**
