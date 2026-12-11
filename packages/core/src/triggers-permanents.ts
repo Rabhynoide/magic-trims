@@ -129,7 +129,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et
     // « Whenever another creature you control enters, if this creature is unpaired, you may pair it with that creature ».
-    if (/^soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
+    // Breathkeeper Seraph : « Flying, soulbond » (dans une liste de mots-clés, les autres sont lus ailleurs).
+    if (/^(?:[a-z ]+, )*soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
       result.triggers.push(
         { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "self" } },
         { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "event" } },

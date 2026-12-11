@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **76 entrées ouvertes** (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **77 entrées ouvertes** (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -16,7 +16,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 12 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 8 | d | S | 4 |
 | 8 | Interface et face cachée | 5 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 11 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 12 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -58,7 +58,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
-- 603.7 déclencheurs retardés : reste « your next upkeep » donné par âme liée (Breathkeeper Seraph : les dons « each of those creatures has "…" » ne sont pas lus) ; lus : pactes et corps autonomes (PR 598), retour différé d'un objet exilé avec défausse selon l'endurance au retour (Vanish into Memory, PR 659) ; objets hors jetons / exil (cartes remises en jeu depuis le cimetière). « Dies this turn » : la créature ciblée ou choisie (« When target creature dies this turn », « Choose another target … ») et « Whenever a creature dies this turn » lus (PR 657) ; restent les objets désignés par l'effet précédent (Ghired's Belligerence « dealt damage this way », T'Pring « that fought this way ») et Reincarnation (« a creature card from its owner's graveyard »). « Until your next turn » : statiques d'un emblème temporaire (PR 655), objets ciblés ou incités (PR 657) ; restent copies (Volrath, Shapesharer, Crystalline Resonance), déclencheurs liés à des objets (Tamiyo, Vraska, Kang Dynasty), coût réduit d'un joueur ciblé (Will Kenrith −2), Kardur, Eon Frolicker, Perch Protection, Innocuous Researcher, Kros (déclencheur non lu).
+- 603.7 déclencheurs retardés : « your next upkeep » lu (pactes et corps autonomes, PR 598 ; retour différé d'un objet exilé, Vanish into Memory, PR 659 ; « you may return it … at the beginning of your next upkeep » d'une créature qui meurt, Breathkeeper Seraph, PR 660) ; reste : objets hors jetons / exil (cartes remises en jeu depuis le cimetière). « Dies this turn » : la créature ciblée ou choisie (« When target creature dies this turn », « Choose another target … ») et « Whenever a creature dies this turn » lus (PR 657) ; restent les objets désignés par l'effet précédent (Ghired's Belligerence « dealt damage this way », T'Pring « that fought this way ») et Reincarnation (« a creature card from its owner's graveyard »). « Until your next turn » : statiques d'un emblème temporaire (PR 655), objets ciblés ou incités (PR 657) ; restent copies (Volrath, Shapesharer, Crystalline Resonance), déclencheurs liés à des objets (Tamiyo, Vraska, Kang Dynasty), coût réduit d'un joueur ciblé (Will Kenrith −2), Kardur, Eon Frolicker, Perch Protection, Innocuous Researcher, Kros (déclencheur non lu).
 - 122.6 marqueur posé juste après l'arrivée, pas comme remplacement d'arrivée (PR 236). 122.6 Captain Marvel, Apex Avenger : « you put » = contrôleur de l'effet en résolution ; marqueurs d'un coût ou posés à l'arrivée ne déclenchent pas (PR 284). 122.6 / 603 « when the tenth +1/+1 counter is put on ».
 - 701.27 Ripples of Potential : choix des permanents mis hors phase avant la prolifération ; permanent sans marqueur possible reste proposé (PR 284).
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372). Demolition Field : bibliothèque mélangée même sans recherche (PR 372).
@@ -107,6 +107,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- 702.95e âme liée : les dons « as long as ~ is paired … » (filtre `PermFilter.paired`) ne revérifient pas, pendant les couches, que les deux permanents sont encore des créatures ; actuel : le don reste si l'une cesse d'être une créature en restant appariée ; attendu : l'appariement prend fin (PR 660).
 - Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
 - Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).

@@ -241,6 +241,7 @@ export interface AbilityReportItem {
 /** Noms français des mots-clés gérés, avec ce que fait le moteur. */
 export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   flying: { name: "Vol", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée." },
+  soulbond: { name: "Âme liée", help: "Peut s'apparier à une autre créature non appariée que tu contrôles quand l'une des deux arrive ; elles le restent tant que tu les contrôles toutes les deux." },
   reach: { name: "Portée", help: "Peut bloquer les créatures avec le vol." },
   vigilance: { name: "Vigilance", help: "Attaquer ne la fait pas s'engager." },
   haste: { name: "Célérité", help: "Peut attaquer et s'engager dès son arrivée." },

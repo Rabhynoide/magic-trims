@@ -140,6 +140,12 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Breathkeeper Seraph (don d'âme liée) : « When this creature dies, you may return it to the battlefield under its owner's control at the
+  // beginning of your next upkeep. » : une capacité retardée (603.7) ; le « may » se décide à sa résolution, la carte doit être encore au cimetière.
+  if ((m = /^(you may )?return (?:it|~) to the battlefield under its owner's control at the beginning of your next upkeep$/i.exec(s))) {
+    result.effects.push({ type: "delayedNextUpkeep", who: "you", body: `${m[1] ? "you may " : ""}return ~ from your graveyard to the battlefield`, yours: true });
+    return true;
+  }
   if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
     result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
     return true;
