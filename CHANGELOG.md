@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Fonds de table : nouveaux fonds « Donjon en pierre » et « Taverne en bois » (images WebP) ; « Mon image… » reste ; les autres fonds (feutrines, ardoise, nuit, couleurs du commandant) sont retirés et un ancien choix revient sur « Par défaut ». Le fond reste propre à chaque PC (PR 664).
 - Sleeves : 32 dos de carte par identité de couleur ; par défaut celui des couleurs du commandant, autre choix ou image importée dans le salon au moment de choisir son deck, vu par tous les joueurs (PR 663).
 - **Deck Ashling, the Limitless** : les 13 dernières cartes sont gérées (100/100), +26 cartes Commander « full ». Moteur 60 (PR 662).
 - Fin de partie : une fois le gagnant connu, plus personne ne peut jouer (le moteur refuse toute action, les commandes disparaissent) ; seuls le journal, la lecture de la table et « Quitter » restent. L'engrenage, « Signaler un bug », « Abandonner » et « Quitter » ont maintenant l'apparence de boutons.
