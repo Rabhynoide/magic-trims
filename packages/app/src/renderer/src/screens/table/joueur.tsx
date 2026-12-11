@@ -259,6 +259,8 @@ export function PlayerArea(props: {
         <div className="side-zones" style={{ "--rows": p.zones.phasedOut?.length > 0 ? 4 : 3 } as React.CSSProperties}>
           <div
             className={`pile ${libraryDrop.className}`}
+            data-zone="library"
+            data-owner={playerId}
             {...libraryDrop.handlers}
             onClick={(e) => {
               const items = libraryTopItems(view, playerId);
@@ -303,6 +305,8 @@ export function PlayerArea(props: {
             view={view}
             cards={p.zones.graveyard}
             label="Cimetière"
+            zone="graveyard"
+            owner={playerId}
             drop={graveDrop}
             onOpen={() => props.onOpenZone({ zone: "graveyard", playerId })}
           />
@@ -310,6 +314,8 @@ export function PlayerArea(props: {
             view={view}
             cards={p.zones.exile}
             label="Exil"
+            zone="exile"
+            owner={playerId}
             drop={exileDrop}
             onOpen={() => props.onOpenZone({ zone: "exile", playerId })}
           />
@@ -494,6 +500,9 @@ export function Pile(props: {
   view: GameView;
   cards: CardView[];
   label: string;
+  /** Zone et propriétaire : repères des animations (cartes qui vont au cimetière ou en exil). */
+  zone?: string;
+  owner?: string;
   /** Sans `drop` : on ne peut rien y déposer (zone hors phase). */
   drop?: ReturnType<typeof useDrop>;
   onOpen: () => void;
@@ -503,6 +512,8 @@ export function Pile(props: {
   return (
     <div
       className={`pile ${props.drop?.className ?? ""}`}
+      data-zone={props.zone}
+      data-owner={props.owner}
       {...(props.drop?.handlers ?? {})}
       onClick={props.onOpen}
       title={`${props.label} : clic pour voir`}
@@ -606,7 +617,7 @@ export function Hand(props: { view: GameView }) {
     );
   const cardsWord = toChoose > 1 ? `les ${toChoose} cartes` : "la carte";
   return (
-    <div className={`hand ${drop.className}`} {...drop.handlers}>
+    <div className={`hand ${drop.className}`} data-zone="hand" {...drop.handlers}>
       {toBottom > 0 ? (
         <div className="mulligan-bar">
           <span>

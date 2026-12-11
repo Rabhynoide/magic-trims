@@ -2,6 +2,8 @@ import { useState } from "react";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
+import { AnimationLayer } from "../components/AnimationLayer";
+import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
 import { useSession } from "../session";
 import { useUi } from "../ui-store";
@@ -31,7 +33,6 @@ export function Table() {
   // 800.4j : le joueur actif est parti pendant son tour ; le suivant dans l'ordre du tour fait avancer les étapes.
   const drivesTurn = isActive || (view.players[view.turn.activePlayerId]?.hasConceded === true && turnDriverId(view) === me);
   const combatUi = useCombatUi(view, isActive);
-  const winners = view.outcome.winners;
   usePrioritySound(view);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
@@ -144,16 +145,11 @@ export function Table() {
         </aside>
       )}
 
-      {winners && (
-        <div className="outcome">
-          {winners.length === 0
-            ? "Tous les joueurs sont éliminés : égalité."
-            : `Victoire de ${winners.map((id) => view.players[id]!.name).join(" et ")} !`}
-        </div>
-      )}
+      <EndScreen view={view} />
       {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
       <TurnClock view={view} />
       <CardZoom view={view} />
+      <AnimationLayer view={view} />
       <Overlays />
     </div>
     </StackTargetsProvider>

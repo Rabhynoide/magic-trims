@@ -2806,3 +2806,79 @@ textarea:focus {
 .zoom-hints {
   opacity: 0.65;
 }
+
+/* Animations de la table (AnimationLayer) : calque au-dessus de tout, sans clic. */
+.anim-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  overflow: hidden;
+}
+.anim-ghost {
+  position: fixed;
+  background-size: cover;
+  background-position: center;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.anim-number {
+  position: fixed;
+  font-size: 28px;
+  font-weight: 800;
+  text-shadow: 0 2px 4px #000, 0 0 8px #000;
+  opacity: 0;
+}
+.anim-number.hurt {
+  color: #ff5a4d;
+}
+.anim-number.heal {
+  color: #6fe08a;
+}
+.anim-number.big {
+  font-size: 40px;
+}
+.end-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.end-screen.anim-full {
+  animation: end-fade 0.5s ease-out;
+}
+.end-screen.anim-full .end-card {
+  animation: end-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+.end-card {
+  text-align: center;
+  background: var(--panel, #1c1a16);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 28px 56px;
+}
+.end-card h2 {
+  margin: 0 0 8px;
+  font-size: 44px;
+}
+.end-screen.victory .end-card h2 {
+  color: var(--accent);
+}
+.end-screen.defeat .end-card h2 {
+  color: #ff5a4d;
+}
+@keyframes end-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes end-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}

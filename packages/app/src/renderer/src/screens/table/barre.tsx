@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
+import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
 import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
@@ -197,6 +198,7 @@ function GearMenu() {
       <div className="gear-list">
         <ManualManaToggle />
         <SoundSettings />
+        <AnimationSettings />
         <CardLanguageSelect label="Langue des cartes" />
       </div>
     </details>
