@@ -130,10 +130,8 @@ function shareCards(cards: GameState["cards"]): GameState["cards"] {
     for (const id in cards) out[id] = watch(freezeDeep(rawCard(cards[id]!)));
     return out;
   }
-  for (const id in cards) {
-    const card = cards[id]!;
-    if (!Object.isFrozen(card)) freezeDeep(card);
-  }
+  // `Object.values` plutôt qu'un accès par clé : la table (~400 cartes) est en mode dictionnaire, chaque accès coûte (#469).
+  for (const card of Object.values(cards)) if (!Object.isFrozen(card)) freezeDeep(card);
   return { ...cards };
 }
 
