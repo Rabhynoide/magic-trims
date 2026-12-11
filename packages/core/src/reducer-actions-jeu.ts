@@ -151,8 +151,8 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     const history = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
     actor.castHistory = { turn: g.turn.number, spells: [...history, record] };
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine: "Creature", spell: record });
-    const paid = payment.spent.length > 0 ? formatMana(payment.spent) : "rien";
-    log(g, actor.id, `${actor.name} lance une carte face cachée (${morphInfo(data, card.faceIndex)!.disguise ? "déguisement" : "morph"}) en payant ${paid}.`);
+    const paid = payment.spent.length > 0 ? formatMana(payment.spent) : "";
+    log(g, actor.id, `${actor.name} lance une carte face cachée (${morphInfo(data, card.faceIndex)!.disguise ? "déguisement" : "morph"}) ${paid ? `en payant ${paid}` : "sans payer de mana"}.`);
   },
 
   turnFaceUp(g, actor, { cardId, payWith, choice }) {
