@@ -130,8 +130,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // « Whenever another creature you control enters, if this creature is unpaired, you may pair it with that creature ».
     if (/^soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
       result.triggers.push(
-        { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false },
-        { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false },
+        { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "self" } },
+        { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "event" } },
       );
       continue;
     }
@@ -521,10 +521,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = selfCounters[3]!.replace(/\b(counters? from) it\b/i, "$1 ~");
       }
       // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
-      const anyCounters = /^if ~ has (\+1\/\+1|-1\/-1|[a-z]+) counters on it, (.+)$/i.exec(body);
+      // Disparition (702.63a-b) : « if this permanent has a time counter on it, remove a time counter from it » (au moins un, au déclenchement et à la résolution, 603.4).
+      const anyCounters = /^if ~ has (?:an? )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on it, (.+)$/i.exec(body);
       if (anyCounters) {
         ifState = { ...ifState, selfCounters: { kind: anyCounters[1]!.toLowerCase(), atLeast: 1 } };
-        body = anyCounters[2]!;
+        body = anyCounters[2]!.replace(/\b(counters? from) it\b/i, "$1 ~");
       }
       // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
       const wasCreature = /^if it was a creature, (.+)$/i.exec(body);

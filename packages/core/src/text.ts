@@ -185,6 +185,9 @@ export const CAN_ATTACK_DESPITE_DEFENDER = "can attack as though it didn't have 
  * Outlast 702.107, Scavenge 702.97, Reinforce 702.77, Fading 702.32, Battle cry 702.91, Afflict 702.130, Dethrone 702.105,
  * Evolve 702.100, Training 702.149). Renvoie `null` si la ligne n'en est pas un.
  */
+/** Disparition (702.63a-b) : capacité d'entretien avec sa condition d'intervention. */
+const VANISHING_UPKEEP = "At the beginning of your upkeep, if this permanent has a time counter on it, remove a time counter from it.";
+
 export function keywordReminderLines(line: string): string[] | null {
   const l = line.replace(/\([^)]*\)/g, "").trim().replace(/\.$/, "");
   let m: RegExpExecArray | null;
@@ -212,10 +215,10 @@ export function keywordReminderLines(line: string): string[] | null {
   if (/^demonstrate$/i.test(l)) return ["When you cast this spell, you may copy it. If you do, choose an opponent to also copy it."];
   if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
-    return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, "At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
+    return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, VANISHING_UPKEEP, "When the last time counter is removed from this permanent, sacrifice this permanent."];
   }
   // 702.63b : « Vanishing » sans nombre (Out of Time) : seulement les deux capacités déclenchées.
-  if (/^vanishing$/i.test(l)) return ["At the beginning of your upkeep, remove a time counter from this permanent.", "When the last time counter is removed from this permanent, sacrifice this permanent."];
+  if (/^vanishing$/i.test(l)) return [VANISHING_UPKEEP, "When the last time counter is removed from this permanent, sacrifice this permanent."];
   if ((m = /^fading (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "fade")} on it.`, "At the beginning of your upkeep, remove a fade counter from this permanent. If you can't, sacrifice it."];
   }

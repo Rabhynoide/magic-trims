@@ -153,11 +153,11 @@ export function modesAlreadyChosen(g: GameState, source: CardInstance | undefine
 
 /**
  * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
- * hasard (700.2) ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
+ * hasard (700.2), ni pour un choix fait à la résolution qui n'est pas un mode (Jinxed Choker, 608.2d), ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
  */
 export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
   const modes = effects.modes;
-  if (!modes || modes.random) return false;
+  if (!modes || modes.random || modes.atResolution) return false;
   if (modes.exclusive && instance.ability && modesAlreadyChosen(g, g.cards[instance.ability.sourceId], modes).length >= modes.list.length) return false;
   return true;
 }
