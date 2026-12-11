@@ -552,7 +552,7 @@ type EffectBase =
    * Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep » : capacité retardée (603.7)
    * qui se déclenche à l'entretien du tour suivant ; `body` est lu comme une capacité déclenchée, « that player » = le joueur `who`.
    */
-  | { type: "delayedNextUpkeep"; who: Who; body: string }
+  | { type: "delayedNextUpkeep"; who: Who; body: string; /** « At the beginning of your next upkeep » (pactes) : le prochain entretien du lanceur, pas celui du tour suivant. */ yours?: boolean }
   /**
    * Animate Dead : « Return enchanted creature card to the battlefield under your control and attach ~ to it » (`target` absent : la carte
    * enchantée au cimetière) ; Necromancy : « it becomes an Aura with "enchant creature put onto the battlefield with ~." Put target creature

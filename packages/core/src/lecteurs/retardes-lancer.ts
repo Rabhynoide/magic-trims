@@ -112,6 +112,21 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Pactes : « At the beginning of your next upkeep, pay {2}{U}{U}. If you don't, you lose the game. » (603.7 : capacité retardée,
+  // au prochain entretien du lanceur ; « If you don't » = « unless you pay »).
+  if ((m = /^at the beginning of your next upkeep, pay ((?:\{[^}]+\})+)$/i.exec(s)) && /^if you don't, you lose the game\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "delayedNextUpkeep", who: "you", body: `you lose the game unless you pay ${m[1]!}`, yours: true });
+    return true;
+  }
+  if (/^if you don't, you lose the game$/i.test(s) && result.effects.at(-1)?.type === "delayedNextUpkeep" && (result.effects.at(-1) as Extract<Effect, { type: "delayedNextUpkeep" }>).yours) return true;
+  // « At the beginning of your next upkeep, discard three cards at random. » : un corps qui se lit seul, comme une capacité d'entretien.
+  if ((m = /^at the beginning of your next upkeep, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its|them|they|this)\b/i.test(m[1]!)) {
+    const ability = parsePermanentAbilities(`At the beginning of your upkeep, ${m[1]!}.`, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      result.effects.push({ type: "delayedNextUpkeep", who: "you", body: m[1]!, yours: true });
+      return true;
+    }
+  }
   if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
     result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
     return true;

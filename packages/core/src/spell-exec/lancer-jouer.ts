@@ -362,13 +362,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const at = live.indexOf(g.turn.activePlayerId);
       const next = live[(at + 1) % live.length] ?? g.turn.activePlayerId;
       (g.delayedTriggers ??= []).push({
-        afterTurn: g.turn.number,
+        // Pactes : « your next upkeep » = le prochain entretien du lanceur (pas celui de l'étape en cours, déjà commencée).
+        ...(effect.yours ? {} : { afterTurn: g.turn.number }),
         text: `At the beginning of your upkeep, ${effect.body}.`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,
         step: "upkeep",
-        playerId: next,
+        playerId: effect.yours ? caster.id : next,
         eventPlayerId: who.id,
       });
       break;
