@@ -1,6 +1,6 @@
-# Deck Ahoy Mateys (Admiral Brass, Unsinkable) : cartes simples
+# Deck Ahoy Mateys (Admiral Brass, Unsinkable)
 
-Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Les cartes délicates du deck sont suivies par l'autre fil.
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Cartes simples (fil Sonnet) puis cartes délicates (fil Opus).
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
@@ -11,3 +11,9 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 107.1a « each player loses a third of their life, rounded up » (Dire Fleet Ravager) | R | `PlayerCount.lifeFraction` | | |
 | 120.3 « Each creature deals 1 damage to its controller » (Rakdos Charm) | R | effet `damageEachCreatureToController` (chaque créature est la source) | | |
 | 700.11 « you descended this turn » (Enterprising Scallywag) | R | `PlayerState.descendedThisTurn`, condition `player` / `descendedThisTurn` | | |
+| 613.1f / 611.2c « target creature … loses all abilities … until end of turn » (Warkite Marauder, Humble) | R | effet `loseAllAbilities` (`modifications.ts`), effet stocké `loseAllAbilities` en couche 6 (`layers.ts`, `maybeStripped`) | | |
+| 613.4b / 611.2a « It has base power and toughness 4/4 » sans durée (Admiral Brass, Unsinkable) | R | `setBasePT.forever` (effet stocké `basePT`, durée `forever`) | | |
+| « target Pirate creature card from your graveyard » (sous-type et type de carte) | R | `parseGraveyardTarget` (`effects-types.ts`) | | |
+| 205.1b « becomes a Pirate in addition to its other types » jusqu'à la fin du tour, avec un mot-clé (Coercive Recruiter) | R | `animate` sur la dernière cible (`lecteurs/animation.ts`) | | |
+| 108.3 « creature you control but don't own » (Don Andres) ; anthem « is a Pirate in addition to its other types » en couche 4 | R | `PermFilter.notOwned` (`statics-filtres.ts`, `statics-comptage.ts`), `anthem.addTypes` appliqué (`layers.ts`) | | |
+| « a noncreature spell you don't own » (Don Andres) | R | `CastFilter.notOwned` (`triggers-lancer.ts`) | | |

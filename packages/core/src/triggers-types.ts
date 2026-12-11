@@ -460,6 +460,8 @@ export interface CastFilter {
   notColors?: string[];
   /** Lancé depuis cette zone (« a spell from your graveyard », « from exile » : Secrets of the Dead, Kami of Celebration). */
   zone?: "graveyard" | "exile";
+  /** Don Andres, the Renegade : « a noncreature spell you don't own » : le lanceur n'est pas le propriétaire de la carte. */
+  notOwned?: boolean;
   /** « a kicked spell » (Roost of Drakes) : lancé avec son coût de kicker (702.33). */
   kicked?: boolean;
   /** « a spell with cascade », « another spell that has convoke » : le sort a ce mot-clé. */

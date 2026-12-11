@@ -90,6 +90,14 @@ export function lireAnimation(c: Lecture): boolean {
       return true;
     }
   }
+  // Coercive Recruiter : « Gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and becomes a Pirate in addition to its other types. »
+  if ((m = /^until end of turn, (?:it|that creature) gains ([a-z, ]+?) and becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
+    const kws = keywordList(m[1]!);
+    if (kws.length > 0 && kws.every((k) => KEYWORD_HELP[k])) {
+      result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: kws, subtypes: [m[2]!] });
+      return true;
+    }
+  }
   // Butch DeLoria : « Put a menace counter on another target creature. It becomes a Rogue in addition to its other types. » (sans durée : pour toujours, 611.2a).
   if ((m = /^(?:it|that creature) becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
     result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], forever: true });
@@ -343,6 +351,25 @@ export function lireAnimation(c: Lecture): boolean {
   if ((m = /^create half X (Food|Treasure|Clue|Blood|Map) tokens, rounded (up|down)$/i.exec(s))) {
     result.effects.push({ type: "namedToken", name: m[1]!, count: { q: { xPaid: true }, half: m[2]!.toLowerCase() as "up" | "down" }, tapped: false });
     return true;
+  }
+  // Warkite Marauder : « target creature defending player controls loses all abilities and has base power and toughness 0/1 until end of turn » (couches 6 et 7b).
+  if ((m = /^target (.+?) loses all abilities(?: and has base power and toughness (\d+)\/(\d+))? until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.includes("creature")) {
+      const t = target({ label: permanentLabel(filter), permanent: filter });
+      result.effects.push({ type: "loseAllAbilities", target: t });
+      if (m[2]) result.effects.push({ type: "setBasePT", target: t, power: parseInt(m[2], 10), toughness: parseInt(m[3]!, 10) });
+      return true;
+    }
+  }
+  // Admiral Brass, Unsinkable : « Return target Pirate creature card … to the battlefield … It has base power and toughness 4/4. » (sans durée : pour toujours, 611.2a).
+  if ((m = /^(?:it|that creature) has base power and toughness (\d+)\/(\d+)$/i.exec(s)) && result.targets.length > 0) {
+    const last = result.effects.at(-1);
+    const t = result.targets.length - 1;
+    if ((last?.type === "fromGraveyard" && last.to === "battlefield" && last.target === t) || result.targets[t]!.permanent?.types.includes("creature")) {
+      result.effects.push({ type: "setBasePT", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), forever: true });
+      return true;
+    }
   }
   // Quandrix Charm : « Target creature has base power and toughness 5/5 until end of turn. » ; Biomass Mutation : « Creatures you control have
   // base power and toughness X/X until end of turn. » (613.4b, couche 7b).

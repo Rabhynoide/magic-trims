@@ -41,6 +41,8 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / from anywhere other than (?:your|their) hand$/i.exec(t))) f.from = "notHand";
     else if ((m = / from (?:your|a) graveyard$/i.exec(t))) f.zone = "graveyard";
     else if ((m = / from exile$/i.exec(t))) f.zone = "exile";
+    // Don Andres, the Renegade : « a noncreature spell you don't own » (son propriétaire n'est pas le lanceur, 108.3).
+    else if ((m = / you don't own$/i.exec(t))) f.notOwned = true;
     else if ((m = / (?:with|that has) (cascade|convoke|flash|flying|delve|improvise|affinity for artifacts)$/i.exec(t))) f.keyword = m[1]!.toLowerCase();
     else if ((m = / that has an Adventure$/i.exec(t))) f.adventure = true;
     else if ((m = / with one or more targets$/i.exec(t))) f.targets = { any: true };
@@ -128,10 +130,11 @@ function parseCastTargets(text: string): CastFilter["targets"] | null {
 /** Ce qui se lit sur l'objet lancé lui-même (kicker, mot-clé, aventure, cibles), pour le filtre et chacune de ses variantes. */
 export function castExtrasMatch(g: GameState, f: CastFilter, spellId: CardInstanceId, controllerId: PlayerId): boolean {
   if (f.anyOf && !f.anyOf.some((x) => castExtrasMatch(g, x, spellId, controllerId))) return false;
-  if (!f.kicked && !f.keyword && !f.adventure && !f.targets) return true;
+  if (!f.kicked && !f.keyword && !f.adventure && !f.targets && !f.notOwned) return true;
   const spell = g.cards[spellId];
   const data = spell && g.cardData[spell.cardId];
   if (!spell || !data) return false;
+  if (f.notOwned && spell.ownerId === controllerId) return false;
   if (f.kicked && !spell.kicked) return false;
   // Mot-clé imprimé, ou donné au sort (TARDIS : cascade, Rassilon : conspiration).
   if (f.keyword && !data.keywords.some((k) => k.toLowerCase() === f.keyword) && !(spell.spellGrants ?? []).some((k) => k.split(" ")[0]!.toLowerCase() === f.keyword)) return false;
