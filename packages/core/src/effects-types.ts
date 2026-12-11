@@ -1216,6 +1216,8 @@ type EffectBase =
   | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
+  /** Waterknot : « tap enchanted creature » (le permanent auquel la source est attachée). */
+  | { type: "tapAttached" }
   /** Malédictions de Commander 2017 : « Each opponent attacking that player does the same » : les effets précédents, pour le joueur attaquant s'il est un adversaire. */
   | { type: "attackerDoesSame"; effects: Effect[] }
   /** Comeuppance (suite de prévention, 615.5) : la source créature reçoit les blessures prévenues (`toCreature`), sinon son contrôleur (`toController`). */
