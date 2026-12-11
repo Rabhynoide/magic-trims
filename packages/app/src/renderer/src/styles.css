@@ -1172,16 +1172,64 @@ textarea:focus {
   z-index: 20;
   bottom: 100%;
   left: 0;
-  width: 280px;
+  width: 400px;
+  max-width: 90vw;
   margin-bottom: 4px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  font-size: 14px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.gear-titre {
+  margin-top: 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+.gear-titre:first-child {
+  margin-top: 0;
+}
+/* Une ligne de réglage : libellé à gauche, contrôle à droite (grille à deux colonnes). */
+.gear-row {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--text);
+}
+.gear-label {
+  min-width: 0;
+}
+.gear-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gear-control input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.gear-control input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.gear-control select,
+.gear-control button {
+  flex: 1;
+  min-width: 0;
+  width: auto;
 }
 /* Boutons à raccourci : largeur et place fixes, le libellé de la touche 1 change avec l'état de la partie. */
 .key-button {

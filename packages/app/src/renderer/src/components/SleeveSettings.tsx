@@ -6,34 +6,46 @@ import { imageToSleeve, SLEEVE_LABELS, sleeveStore } from "../sleeves";
 export function SleeveSettings() {
   const value = useSyncExternalStore(sleeveStore.subscribe, sleeveStore.get);
   const file = useRef<HTMLInputElement>(null);
-  const isPreset = value && (SLEEVE_PRESETS as readonly string[]).includes(value);
+  const isPreset =
+    value && (SLEEVE_PRESETS as readonly string[]).includes(value);
   const pick = async (f: File | undefined) => {
     if (!f) return;
     const image = await imageToSleeve(f).catch(() => null);
     if (image) sleeveStore.set(image);
   };
   return (
-    <span className="inline">
-      <label className="inline" title="Dos de tes cartes, vu par les autres joueurs. Pris en compte à la prochaine partie.">
-        Sleeve
-        <select
-          data-testid="reglage-sleeve"
-          value={value ? (isPreset ? value : "perso") : "brun"}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "perso") file.current?.click();
-            else sleeveStore.set(v === "brun" ? null : v);
-          }}
-        >
-          {SLEEVE_PRESETS.map((id) => (
-            <option key={id} value={id}>
-              {SLEEVE_LABELS[id]}
-            </option>
-          ))}
-          <option value="perso">Mon image…</option>
-        </select>
+    <>
+      <label
+        className="gear-row"
+        title="Dos de tes cartes, vu par les autres joueurs. Pris en compte à la prochaine partie."
+      >
+        <span className="gear-label">Dos des cartes (sleeve)</span>
+        <span className="gear-control">
+          <select
+            data-testid="reglage-sleeve"
+            value={value ? (isPreset ? value : "perso") : "brun"}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "perso") file.current?.click();
+              else sleeveStore.set(v === "brun" ? null : v);
+            }}
+          >
+            {SLEEVE_PRESETS.map((id) => (
+              <option key={id} value={id}>
+                {SLEEVE_LABELS[id]}
+              </option>
+            ))}
+            <option value="perso">Mon image…</option>
+          </select>
+        </span>
       </label>
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
-    </span>
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+    </>
   );
 }
