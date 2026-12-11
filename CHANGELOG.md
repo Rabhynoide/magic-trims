@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Table : effets sonores (pioche, carte jouée, sort, engagement, dégâts, gain de PV, mort, exil, fin de partie), synthétisés et réglables dans l'engrenage (activation + volume séparé du son de priorité) (PR 643).
 - Table : animations de la pioche, des cartes jouées, des sorts qui résolvent, des morts et exils, des chiffres de dégâts et de PV, et nouvel écran de victoire / défaite ; réglage « Animations » (complètes, réduites, aucune) dans l'engrenage (PR 642).
 - Table : les permanents identiques (même carte, même état) sont regroupés en piles avec un compteur ×N, à déplier au clic (PR 641).
 - Zoom des cartes : touche F pour voir l'autre face, T pour la traduction et l'Oracle anglais côte à côte, marqueurs et états affichés sous la carte (PR 640).
