@@ -7,6 +7,7 @@ import { AnimationLayer } from "../components/AnimationLayer";
 import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
 import { backgroundCss, tableBackground } from "../table-bg";
+import { TABLE_BG_IMAGES } from "../table-bg-images";
 import { useSession } from "../session";
 import { useUi } from "../ui-store";
 import { storage } from "../storage";
@@ -38,8 +39,7 @@ export function Table() {
   usePrioritySound(view);
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
   const myZones = view.players[me]!.zones;
-  const identity = [...myZones.command, ...myZones.battlefield, ...myZones.graveyard, ...myZones.exile].flatMap((c) => (!c.hidden && c.isCommander ? (view.cardData[c.cardId]?.colorIdentity ?? []) : []));
-  const fond = backgroundCss(bgPrefs, identity);
+  const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
   // Partie terminée (104.1) : plus aucune commande de jeu, seulement le journal, la lecture de la table et « Quitter ».

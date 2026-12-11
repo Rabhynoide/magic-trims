@@ -1,17 +1,9 @@
 import { useRef, useSyncExternalStore } from "react";
-import {
-  BACKGROUNDS,
-  imageToDataUrl,
-  tableBackground,
-  type BackgroundId,
-} from "../table-bg";
+import { BACKGROUNDS, imageToDataUrl, tableBackground, type BackgroundId } from "../table-bg";
 
-/** Fond de la table (propre à ce PC) : fonds générés ou image du joueur. */
+/** Fond de la table (propre à ce PC) : images fournies ou image du joueur. */
 export function BackgroundSettings() {
-  const prefs = useSyncExternalStore(
-    tableBackground.subscribe,
-    tableBackground.getPrefs,
-  );
+  const prefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
   const file = useRef<HTMLInputElement>(null);
   const pick = async (f: File | undefined) => {
     if (!f) return;
@@ -20,10 +12,7 @@ export function BackgroundSettings() {
   };
   return (
     <>
-      <label
-        className="gear-row"
-        title="Fond de la table, visible par toi seul. « Mon image… » prend un fichier de ton PC."
-      >
+      <label className="gear-row" title="Fond de la table, visible par toi seul. « Mon image… » prend un fichier de ton PC.">
         <span className="gear-label">Fond de table</span>
         <span className="gear-control">
           <select
@@ -43,13 +32,7 @@ export function BackgroundSettings() {
           </select>
         </span>
       </label>
-      <input
-        ref={file}
-        type="file"
-        accept="image/*"
-        hidden
-        onChange={(e) => void pick(e.target.files?.[0])}
-      />
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void pick(e.target.files?.[0])} />
     </>
   );
 }
