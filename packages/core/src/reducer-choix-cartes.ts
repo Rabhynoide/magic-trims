@@ -1050,8 +1050,8 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       const what = effect.permanents ? `carte${count > 1 ? "s" : ""} d'artefact ou d'enchantement non-Aura de valeur de mana ${count} ou moins` : type ? `carte${count > 1 ? "s" : ""} de créature ${type}` : `carte${count > 1 ? "s" : ""} de créature`;
-      card.cardChoice = { index, options, min: effect.count === "X" && !effect.upTo ? count : 0, max: count, label: `Choisis jusqu'à ${count} ${what} de ton cimetière à mettre sur le champ de bataille` };
-      if (effect.count === "X" && !effect.upTo) card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
+      card.cardChoice = { index, options, min: (effect.count === "X" && !effect.upTo) || effect.required ? count : 0, max: count, label: `Choisis jusqu'à ${count} ${what} de ton cimetière à mettre sur le champ de bataille` };
+      if ((effect.count === "X" && !effect.upTo) || effect.required) card.cardChoice.label = `Choisis ${count} ${what} de ton cimetière à mettre sur le champ de bataille`;
       return true;
     }
     // Scarlet Witch : un sort (Héros ou non-créature) parmi les cartes exilées avec la source, lancé sans payer son coût de mana.
@@ -1330,10 +1330,17 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
       if (effect.reveal) announceReveal(g, controller.id, looked);
-      const options = effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
+      // Icon of Ancestry : seules les cartes de créature du type choisi par la source (la capacité garde le type de sa source).
+      const chosen = effect.chosenCreatureType ? (card.chosenType ?? g.cards[card.ability?.sourceId ?? ""]?.chosenType) : undefined;
+      const options = effect.chosenCreatureType
+        ? looked.filter((id) => {
+            const d = g.cardData[g.cards[id]!.cardId];
+            return !!chosen && /\bCreature\b/.test(currentTypeLine(g, g.cards[id]!)) && typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", chosen);
+          })
+        : effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
       const take = digTake(g, controller, effect);
       const max = take === "any" ? options.length : Math.min(take, options.length);
-      const min = take === "any" ? 0 : max;
+      const min = take === "any" || effect.optional ? 0 : max;
       if (options.length === 0 && looked.length > 0) {
         card.cardChoice = { index, options: [], min: 0, max: 0, shown: looked, label: viewLabel(effect.legendary ? "légendaire" : "à prendre", effect.rest) };
         return true;

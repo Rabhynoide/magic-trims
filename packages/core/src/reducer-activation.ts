@@ -367,6 +367,10 @@ export function activateAbility(
     sacrificePermanent(g, card);
     costParts.push("en le sacrifiant");
   }
+  if (cost.libraryBottomSelf) {
+    moveCardTo(g, card.instanceId, "library", "bottom");
+    costParts.push("en la mettant sous sa bibliothèque");
+  }
   if (cost.discardSelf) {
     discardCard(g, card.instanceId);
     costParts.push("en le défaussant");

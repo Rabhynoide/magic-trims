@@ -563,7 +563,7 @@ export interface CardInstance {
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (le tour où elle l'a gagné). */
   jumpStartTurn?: number;
   /** Desdemona : « gains escape until end of turn » (tour du don, nombre d'autres cartes à exiler en plus de son coût de mana). */
-  escapeGrant?: { turn: number; exile: number };
+  escapeGrant?: { turn: number; exile: number; /** Coût de mana donné par l'effet (The Grim Captain's Locker) ; sinon le coût de mana de la carte. */ mana?: string };
   rebound?: PlayerId;
   /** Lancé pour son coût d'évocation : sacrifié en arrivant. */
   evoked?: boolean;

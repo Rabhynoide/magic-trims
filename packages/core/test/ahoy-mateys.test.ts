@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport, parsePermanentAbilities } from "../src/index.js";
+import type { CardData } from "../src/types.js";
 import { advanceUntil, newTestGame } from "./helpers.js";
 import { act, attackWith, mana, put, real, settle, toDamageTrigger, toMain, treasures } from "./ahoy-aide.js";
 import { creatureStats, unblockableBy } from "../src/combat.js";
@@ -223,5 +224,85 @@ describe("Siren Stormtamer", () => {
     };
     expect(essai(true)).toBe("ok");
     expect(essai(false)).toBe("refus");
+  });
+});
+
+describe("Timestream Navigator", () => {
+  it("activable seulement avec la bénédiction de la cité ; se met sous la bibliothèque et donne un tour supplémentaire", () => {
+    let g = toMain(newTestGame(2));
+    let nav: string;
+    [g, nav] = put(g, "p1", real("Timestream Navigator"));
+    g = mana(g, "p1", "UUCC");
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: nav, index: 0 })).toThrow();
+    g = structuredClone(g);
+    g.players.p1!.citysBlessing = true;
+    g = act(g, "p1", { type: "activateAbility", cardId: nav, index: 0 });
+    g = settle(g);
+    const lib = g.players.p1!.zones.library;
+    expect(g.players.p1!.zones.battlefield.includes(nav)).toBe(false);
+    expect(g.cardData[g.cards[lib.at(-1)!]!.cardId]?.name).toBe("Timestream Navigator");
+    expect(g.extraTurns).toEqual(["p1"]);
+  });
+});
+
+describe("Icon of Ancestry", () => {
+  it("regarde les trois cartes du dessus, prend une créature du type choisi, le reste va dessous", () => {
+    let g = toMain(newTestGame(2));
+    let icon: string;
+    [g, icon] = put(g, "p1", real("Icon of Ancestry"));
+    g = structuredClone(g);
+    g.cards[icon]!.chosenType = "Pirate";
+    const top = g.players.p1!.zones.library.slice(0, 3);
+    const dataOf = (id: string, d: Partial<CardData>) => (g.cardData[g.cards[id]!.cardId] = { ...real("Skeleton Crew", { oracleText: "", ...d }), id: g.cards[id]!.cardId });
+    dataOf(top[0]!, { name: "Corsaire", typeLine: "Creature — Human Pirate" });
+    dataOf(top[1]!, { name: "Ours", typeLine: "Creature — Bear" });
+    dataOf(top[2]!, { name: "Terrain", typeLine: "Land" });
+    g = mana(g, "p1", "CCC");
+    g = act(g, "p1", { type: "activateAbility", cardId: icon, index: 0 });
+    g = settle(g);
+    const pending = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(pending.cardChoice!.options).toEqual([top[0]]);
+    g = act(g, "p1", { type: "chooseCards", cardId: pending.instanceId, cardIds: [top[0]!] });
+    g = settle(g);
+    expect(g.players.p1!.zones.hand.includes(top[0]!)).toBe(true);
+    const lib = g.players.p1!.zones.library;
+    expect(lib.slice(-2).sort()).toEqual([top[1]!, top[2]!].sort());
+  });
+});
+
+describe("The Grim Captain's Locker", () => {
+  it("{T} : chaque carte de créature du cimetière gagne l'échappée {3}{B} (exiler quatre autres cartes) jusqu'à la fin du tour", () => {
+    let g = toMain(newTestGame(2));
+    let locker: string, mort: string;
+    [g, locker] = put(g, "p1", real("The Grim Captain's Locker"));
+    [g, mort] = put(g, "p1", real("Skeleton Crew", { name: "Squelette", typeLine: "Creature — Skeleton", oracleText: "", manaCost: "{9}", manaValue: 9 }), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: mort, to: "graveyard", force: true });
+    const autres = g.players.p1!.zones.hand.slice(0, 4);
+    for (const id of autres) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    g = act(g, "p1", { type: "activateAbility", cardId: locker, index: 1 });
+    g = settle(g);
+    expect(g.cards[mort]!.escapeGrant).toMatchObject({ exile: 4, mana: "{3}{B}" });
+    g = mana(g, "p1", "CCCB");
+    g = settle(act(g, "p1", { type: "castSpell", cardId: mort, graveyardCast: "escape", escapeExile: autres }));
+    expect(g.cards[mort]!.zone).toBe("battlefield");
+    expect(autres.every((id) => g.cards[id]!.zone === "exile")).toBe(true);
+  });
+});
+
+describe("Port of Karfell", () => {
+  it("met quatre cartes au cimetière puis remet une créature du cimetière engagée", () => {
+    let g = toMain(newTestGame(2));
+    let port: string, mort: string;
+    [g, port] = put(g, "p1", real("Port of Karfell"));
+    [g, mort] = put(g, "p1", real("Skeleton Crew", { name: "Squelette", typeLine: "Creature — Skeleton", oracleText: "" }), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: mort, to: "graveyard", force: true });
+    g = structuredClone(g);
+    g.cards[port]!.tapped = false;
+    g = mana(g, "p1", "CCCUBB");
+    g = act(g, "p1", { type: "activateAbility", cardId: port, index: 0 });
+    g = settle(g);
+    expect(g.stack.map((id) => g.cards[id]!).some((c) => c.cardChoice)).toBe(false);
+    expect(g.cards[mort]!.zone).toBe("battlefield");
+    expect(g.cards[mort]!.tapped).toBe(true);
   });
 });
