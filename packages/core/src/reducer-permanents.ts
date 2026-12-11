@@ -2,7 +2,7 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, typeLineHasCreatureType } from "./statics.js";
+import { counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { type TurnStep } from "./turn.js";
@@ -161,7 +161,7 @@ export function secretNumberKey(index: number, step: 0 | 1 | 2): number {
  */
 export function tokenShielded(g: GameState, card: CardInstance): boolean {
   if (!V.resolvingTriggerController || card.zone !== "battlefield" || !card.isToken || card.controllerId !== V.resolvingTriggerController || !isCreature(g, card)) return false;
-  const shielded = g.players[card.controllerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "triggersSpareTokens"));
+  const shielded = g.players[card.controllerId]!.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "triggersSpareTokens").some((s) => s.kind === "triggersSpareTokens"));
   if (shielded) log(g, null, `${cardName(g, card)} reste sur le champ de bataille : une capacité déclenchée de son contrôleur ne peut pas sacrifier ou exiler ses jetons de créature.`);
   return shielded;
 }
@@ -336,7 +336,7 @@ function phaseHeld(g: GameState, c: CardInstance): boolean {
 /** Psychic Paper (614.12-like « as … becomes attached ») : l'Équipement vient de s'attacher à une créature : son contrôleur choisit un nom et un type. */
 export function noteAttached(g: GameState, equipment: CardInstance): void {
   if (!equipment.attachedTo || equipment.zone !== "battlefield") return;
-  if (!staticsOf(g, equipment).some((s) => s.kind === "chooseNameTypeOnAttach")) return;
+  if (!staticsOfKind(g, equipment, "chooseNameTypeOnAttach").some((s) => s.kind === "chooseNameTypeOnAttach")) return;
   const host = g.cards[equipment.attachedTo];
   if (!host || !isCreature(g, host)) return;
   g.nameTypeChoice = { cardId: equipment.instanceId, playerId: equipment.controllerId };

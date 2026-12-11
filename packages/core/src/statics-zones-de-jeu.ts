@@ -1,6 +1,6 @@
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
-import { battlefield, staticsOf, staticsOfData } from "./statics-acces.js";
+import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
@@ -10,7 +10,7 @@ import { cardTypeLine } from "./statics-comptage.js";
 export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
   for (const other of Object.values(g.cards)) {
     if (other.zone !== "battlefield" || other.attachedTo !== card.instanceId) continue;
-    if (staticsOf(g, other).some((s) => s.kind === "attackAsHaste")) return true;
+    if (staticsOfKind(g, other, "attackAsHaste").some((s) => s.kind === "attackAsHaste")) return true;
   }
   return false;
 }
@@ -271,7 +271,7 @@ export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData
   const printed = foretellCost(data);
   if (printed || !data || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) return printed;
   for (const c of g.players[playerId]?.zones.battlefield.map((id) => g.cards[id]!) ?? []) {
-    const s = staticsOf(g, c).find((x) => x.kind === "grantForetell");
+    const s = staticsOfKind(g, c, "grantForetell").find((x) => x.kind === "grantForetell");
     if (!s || s.kind !== "grantForetell") continue;
     let left = s.reduction;
     const cost = (data.faces?.[0]?.manaCost ?? data.manaCost).replace(/\{(\d+)\}/g, (_, n: string) => {

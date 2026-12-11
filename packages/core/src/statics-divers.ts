@@ -3,7 +3,7 @@ import { GOADED_BY } from "./text.js";
 import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
-import { battlefield, staticsOf } from "./statics-acces.js";
+import { battlefield, staticsOf, staticsOfKind } from "./statics-acces.js";
 import { COLOR_WORDS } from "./statics-filtres.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
@@ -41,21 +41,21 @@ export function creaturesCantAttack(g: GameState, playerId: PlayerId): boolean {
 
 /** Au plus une créature attaque (bloque) à chaque combat (Silent Arbiter). */
 export function maxOneCreature(g: GameState, attack: boolean): boolean {
-  return battlefield(g).some((c) => staticsOf(g, c).some((s) => s.kind === "maxOne" && s.attack === attack));
+  return battlefield(g).some((c) => staticsOfKind(g, c, "maxOne").some((s) => s.kind === "maxOne" && s.attack === attack));
 }
 
 
 /** 502.3 : le contrôleur peut choisir de ne pas dégager ce permanent (The Pandorica). */
 /** Nombre de capacités de loyauté que ce planeswalker peut activer ce tour (606.3 ; Oath of Teferi, The Chain Veil). */
 export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): number {
-  const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOf(g, o).some((s) => s.kind === "loyaltyTwice"));
+  const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOfKind(g, o, "loyaltyTwice").some((s) => s.kind === "loyaltyTwice"));
   const extra = card.extraLoyalty?.turn === g.turn.number ? card.extraLoyalty.count : 0;
   return (twice ? 2 : 1) + extra;
 }
 
 
 export function mayStayTapped(g: GameState, card: CardInstance): boolean {
-  return staticsOf(g, card).some((s) => s.kind === "mayStayTapped");
+  return staticsOfKind(g, card, "mayStayTapped").some((s) => s.kind === "mayStayTapped");
 }
 
 
@@ -104,7 +104,7 @@ export function evokeOptions(
   let granted: EvokeCost | undefined;
   if (fromHand) {
     for (const c of g.players[playerId]?.zones.battlefield.map((id) => g.cards[id]!) ?? []) {
-      const s = staticsOf(g, c).find((x) => x.kind === "grantEvoke");
+      const s = staticsOfKind(g, c, "grantEvoke").find((x) => x.kind === "grantEvoke");
       if (s && s.kind === "grantEvoke" && typeLineHasCreatureType(typeLine, face?.oracleText ?? data.oracleText, s.subtype)) granted = { mana: s.mana };
     }
   }

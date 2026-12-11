@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -166,10 +166,15 @@ export type CombatKeyword = (typeof COMBAT_KEYWORDS)[number];
 function faceOf(g: GameState, card: CardInstance) {
   const data = g.cardData[card.cardId];
   const face = data?.faces?.[card.faceIndex];
+  // Chaque appel ne lit qu'un champ, tout de suite : la ligne de type et le texte (couches) ne se calculent qu'à la lecture (#469).
   return {
     // La ligne de type et le texte tels que les couches les laissent (613.1d, 613.1f).
-    typeLine: cardTypeLine(g, card),
-    oracleText: lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data?.oracleText ?? ""),
+    get typeLine() {
+      return cardTypeLine(g, card);
+    },
+    get oracleText() {
+      return lostPrintedAbilities(g, card) ? "" : (face?.oracleText ?? data?.oracleText ?? "");
+    },
     power: face?.power ?? data?.power,
     toughness: face?.toughness ?? data?.toughness,
   };
@@ -244,7 +249,7 @@ export function creatureStats(g: GameState, card: CardInstance): { power: number
 
 /** L'endurance imprimée est-elle un nombre (et non « * » ou absente) ? */
 function hasKnownToughness(g: GameState, card: CardInstance): boolean {
-  return card.faceDown || /^-?\d+$/.test(faceOf(g, card).toughness ?? "") || staticsOf(g, card).some((s) => s.kind === "ptEquals");
+  return card.faceDown || /^-?\d+$/.test(faceOf(g, card).toughness ?? "") || staticsOfKind(g, card, "ptEquals").some((s) => s.kind === "ptEquals");
 }
 
 /** Blessures qu'il faut encore infliger pour détruire la créature. */
@@ -297,7 +302,7 @@ export function cantAttack(g: GameState, card: CardInstance): boolean {
 function groupCantAttack(g: GameState, card: CardInstance): boolean {
   for (const p of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield)) {
     const source = g.cards[p]!;
-    if (staticsOf(g, source).some((s) => s.kind === "groupCantAttack" && matchesFilter(g, card, s.filter, source))) return true;
+    if (staticsOfKind(g, source, "groupCantAttack").some((s) => s.kind === "groupCantAttack" && matchesFilter(g, card, s.filter, source))) return true;
   }
   return false;
 }
@@ -363,7 +368,7 @@ export function maxBlockersOf(g: GameState, attacker: CardInstance): number {
 
 /** « ~ can't attack alone » (508.1c). */
 export function cantAttackAlone(g: GameState, card: CardInstance): boolean {
-  return staticsOf(g, card).some((s) => s.kind === "attackAlone");
+  return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone");
 }
 
 /** « ~ can't block alone », « ~ can't attack or block alone » (509.1b) : une autre créature doit aussi bloquer. */
@@ -416,7 +421,7 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
     if (nearest !== defenderId) return `${g.attackDirection.source} : tu ne peux attaquer que l'adversaire le plus proche à ${g.attackDirection.dir === "left" ? "gauche" : "droite"}${nearest ? ` (${g.players[nearest]!.name})` : ""}.`;
   }
   // Port Razer : un joueur déjà attaqué ce tour (par cette créature) ne peut plus l'être.
-  if (card.attackedPlayers?.turn === g.turn.number && card.attackedPlayers.ids.includes(defenderId) && staticsOf(g, card).some((s) => s.kind === "cantAttackAgain")) {
+  if (card.attackedPlayers?.turn === g.turn.number && card.attackedPlayers.ids.includes(defenderId) && staticsOfKind(g, card, "cantAttackAgain").some((s) => s.kind === "cantAttackAgain")) {
     return `${g.cardData[card.cardId]?.name ?? "Cette créature"} ne peut pas attaquer un joueur qu'elle a déjà attaqué ce tour (${defender.name}).`;
   }
   const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId);
@@ -531,7 +536,7 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
   const blockerPower = creatureStats(g, blocker).power;
   for (const id of g.players[attacker.controllerId]?.zones.battlefield ?? []) {
     const source = g.cards[id]!;
-    if (!isCreature(g, source) || !staticsOf(g, source).some((s) => s.kind === "cantBlockYoursWeaker")) continue;
+    if (!isCreature(g, source) || !staticsOfKind(g, source, "cantBlockYoursWeaker").some((s) => s.kind === "cantBlockYoursWeaker")) continue;
     if (blockerPower < creatureStats(g, source).power) return no(`car sa force est inférieure à celle de ${g.cardData[source.cardId]?.name ?? "une créature"}`);
   }
   return null;

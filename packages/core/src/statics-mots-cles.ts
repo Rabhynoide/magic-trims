@@ -298,7 +298,7 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
 /** Lecture anticipée (702.155) : imprimée sur la Saga, ou donnée par Barbara Wright (« Sagas you control have read ahead »). */
 export function hasReadAhead(g: GameState, playerId: PlayerId, oracleText: string): boolean {
   if (/\bRead ahead\b/i.test(oracleText)) return true;
-  return (g.players[playerId]?.zones.battlefield ?? []).some((id) => staticsOf(g, g.cards[id]!).some((st) => st.kind === "sagasReadAhead"));
+  return (g.players[playerId]?.zones.battlefield ?? []).some((id) => staticsOfKind(g, g.cards[id]!, "sagasReadAhead").some((st) => st.kind === "sagasReadAhead"));
 }
 
 

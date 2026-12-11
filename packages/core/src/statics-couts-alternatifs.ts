@@ -1,7 +1,7 @@
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
-import { battlefield, emblems, staticsOf, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type StaticAbility } from "./statics-types.js";
 import { matchesFilter } from "./statics-comptage.js";
 import { staticConditionHolds } from "./statics-conditions.js";
@@ -135,11 +135,11 @@ export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstanc
 
 
 export function doesntUntap(g: GameState, card: CardInstance): boolean {
-  if (staticsOf(g, card).some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
+  if (staticsOfKind(g, card, "doesntUntap").some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
   return battlefield(g).some(
     (other) =>
-      (other.attachedTo === card.instanceId && staticsOf(g, other).some((s) => s.kind === "doesntUntap" && s.attached)) ||
-      staticsOf(g, other).some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
+      (other.attachedTo === card.instanceId && staticsOfKind(g, other, "doesntUntap").some((s) => s.kind === "doesntUntap" && s.attached)) ||
+      staticsOfKind(g, other, "noUntapGroup").some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
   );
 }
 
@@ -168,7 +168,7 @@ export function enterAsByOthers(g: GameState, card: CardInstance): { power: numb
 
 
 export function entersTappedByOthers(g: GameState, card: CardInstance): boolean {
-  return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOf(g, other).some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
+  return battlefield(g).some((other) => other.instanceId !== card.instanceId && staticsOfKind(g, other, "othersEnterTapped").some((s) => s.kind === "othersEnterTapped" && s.filters.some((f) => matchesFilter(g, card, f, other))));
 }
 
 

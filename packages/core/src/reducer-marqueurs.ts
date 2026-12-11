@@ -2,7 +2,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
 import { classLevelText } from "./text.js";
 import { type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, aftermathFace } from "./statics.js";
+import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -470,7 +470,7 @@ function ascendCheck(g: GameState): void {
   for (const p of Object.values(g.players)) {
     if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) continue;
     const hasAscend = p.zones.battlefield.some((id) => {
-      return staticsOf(g, g.cards[id]!).some((s) => s.kind === "ascend");
+      return staticsOfKind(g, g.cards[id]!, "ascend").some((s) => s.kind === "ascend");
     });
     if (hasAscend) grantCitysBlessing(g, p);
   }

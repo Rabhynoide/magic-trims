@@ -647,6 +647,8 @@ interface ReadOnlyCache {
   base?: LayerWorld;
   results: Map<CardInstance, Map<string, CardState>>;
   started?: Map<CardInstance, Started>;
+  /** Calculs qui ne dépendent que de la partie (`memoInScope`). */
+  memo?: Map<string, unknown>;
 }
 
 /**
@@ -727,11 +729,12 @@ export function withLayerScope<T>(g: GameState, fn: () => T): T {
 }
 
 /**
- * Un calcul qui ne dépend que de la partie `g`, mémorisé le temps d'une portée (`withLayerScope`) ou de l'évaluation
- * des couches en cours (la partie ne change pas pendant ce temps) ; recalculé à chaque appel ailleurs.
+ * Un calcul qui ne dépend que de la partie `g`, mémorisé le temps d'une portée (`withLayerScope`), d'une lecture seule
+ * (`withReadOnlyLayers`) ou de l'évaluation des couches en cours (la partie ne change pas pendant ce temps) ; recalculé à chaque appel ailleurs.
  */
 export function memoInScope<T>(g: GameState, key: string, compute: () => T): T {
-  const w = scope !== null && scope.g === g ? scope : evaluating.size > 0 && active !== null && active.g === g ? active : null;
+  // En lecture seule (`withReadOnlyLayers`), la partie ne change pas non plus : le calcul se garde le temps de la lecture.
+  const w = scope !== null && scope.g === g ? scope : evaluating.size > 0 && active !== null && active.g === g ? active : readOnlyFor(g);
   if (!w) return compute();
   const memo = (w.memo ??= new Map());
   if (memo.has(key)) return memo.get(key) as T;

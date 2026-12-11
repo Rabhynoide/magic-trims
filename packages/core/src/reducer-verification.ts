@@ -2,7 +2,7 @@ import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { noLoseAtZeroLife, staticsOf, legendRuleApplies } from "./statics.js";
+import { noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { protectedFromObject, creatureStats, hasLethalDamage, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -101,7 +101,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
       });
     }
     // Nine Lives : exilée à neuf marqueurs.
-    const rule = staticsOf(g, card).find((st) => st.kind === "exileAtCounters");
+    const rule = staticsOfKind(g, card, "exileAtCounters").find((st) => st.kind === "exileAtCounters");
     if (rule && rule.kind === "exileAtCounters" && (card.counters[rule.counter] ?? 0) >= rule.count) {
       const name = cardName(g, card);
       actions.push(() => {
