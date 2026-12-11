@@ -73,6 +73,8 @@ export interface LobbyPlayer {
   schemeCount: number;
   /** Version de son appli (absente pour un bot ou une appli trop ancienne). */
   app?: AppVersion;
+  /** Dos de carte qu'il aura en partie (choisi, sinon celui de l'identité de son commandant) ; absent sans deck. */
+  sleeve?: string;
   /** Bot d'une table en ligne : le joueur dont l'appli le fait jouer en ce moment (absent : personne de connecté). */
   pilotId?: PlayerId;
 }

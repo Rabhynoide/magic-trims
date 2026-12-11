@@ -47,3 +47,30 @@ export async function menuDeCarte(page: Page, instanceId: string): Promise<strin
   await expect(menu).toBeVisible();
   return menu.getByTestId("menu-entree").allTextContents();
 }
+
+/**
+ * Lance l'appli construite sur l'accueil, avec un dossier de données vide et `localStorage` déjà rempli
+ * (decks enregistrés, deck choisi…) : pour tester le salon d'une nouvelle partie.
+ */
+export async function lancerAccueil(stockage: Record<string, unknown>): Promise<AppliLancee> {
+  const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-"));
+  const app = await electron.launch({
+    args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${dossier}`, "--no-sandbox"],
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" },
+  });
+  const page = await app.firstWindow();
+  await page.evaluate((entrees) => {
+    for (const [cle, valeur] of Object.entries(entrees)) localStorage.setItem(cle, JSON.stringify(valeur));
+  }, stockage);
+  await page.reload();
+  await page.getByTestId("nom-joueur").fill("Alice");
+  return {
+    app,
+    page,
+    ids: {},
+    fermer: async () => {
+      await app.close();
+      await rm(dossier, { recursive: true, force: true });
+    },
+  };
+}
