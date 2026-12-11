@@ -527,6 +527,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, selfCounters: { kind: anyCounters[1]!.toLowerCase(), atLeast: 1 } };
         body = anyCounters[2]!.replace(/\b(counters? from) it\b/i, "$1 ~");
       }
+      // Fusion (701.42, 603.4) : « if you both own and control ~ and a creature named Bruna, …, exile them, then meld them » :
+      // condition d'intervention, vérifiée aussi au déclenchement (l'effet `meld` la revérifie à la résolution).
+      const meldIf = /^if you both own and control ~ and (?:a|an) (creature|land|artifact) named (.+?), exile them, then meld them into /i.exec(body);
+      if (meldIf) ifState = { ...ifState, meld: { partner: meldIf[2]!, partnerType: meldIf[1]!.toLowerCase() } };
       // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
       const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
       if (wasCreature && condition?.on === "dies" && condition.self) body = wasCreature[1]!;

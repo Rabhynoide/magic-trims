@@ -589,6 +589,14 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
   }
   if (ifState.echoDue && !g.cards[sourceId]?.echoDue) return false;
   if (ifState.selfCounters && (g.cards[sourceId]?.counters[ifState.selfCounters.kind] ?? 0) < ifState.selfCounters.atLeast) return false;
+  if (ifState.meld) {
+    const mine = (c: CardInstance | undefined): c is CardInstance => !!c && c.zone === "battlefield" && c.ownerId === controllerId && c.controllerId === controllerId && !c.faceDown;
+    const nameOf = (c: CardInstance) => g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name;
+    const src = g.cards[sourceId];
+    const kind = new RegExp(`\\b${ifState.meld.partnerType}\\b`, "i");
+    if (!mine(src)) return false;
+    if (!(g.players[controllerId]?.zones.battlefield ?? []).some((id) => id !== sourceId && mine(g.cards[id]) && nameOf(g.cards[id]!) === ifState.meld!.partner && kind.test(cardTypeLine(g, g.cards[id]!)))) return false;
+  }
   if (ifState.soulbond) {
     // 702.95a : condition d'intervention, vérifiée au déclenchement et à la résolution (603.4).
     const isCre = (c: CardInstance) => /\bCreature\b/.test(cardTypeLine(g, c));

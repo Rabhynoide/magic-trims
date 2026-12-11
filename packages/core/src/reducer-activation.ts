@@ -329,7 +329,7 @@ export function activateAbility(
     ...(crew.length > 0 ? { crewIds: crew.map((c) => c.instanceId) } : {}),
     // Ninjutsu : le joueur (et le planeswalker ou la bataille) qu'attaquait la créature renvoyée.
     ...(cost.sacrificeReturn && sacrificed && g.combat?.attackers[sacrificed.instanceId] ? { attackAs: { player: g.combat.attackers[sacrificed.instanceId]!, ...(g.combat.attackTargets?.[sacrificed.instanceId] ? { target: g.combat.attackTargets[sacrificed.instanceId]! } : {}) } } : {}),
-    ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power) } : {}),
+    ...(cost.station && crew[0] ? { stationPower: Math.max(0, creatureStats(g, crew[0]).power), stationCreatureId: crew[0].instanceId } : {}),
     // Mr. House : « for each mana from Treasures spent to activate this ability ».
     ...(treasureMana > 0 ? { treasureMana } : {}),
   };
