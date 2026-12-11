@@ -52,7 +52,6 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 702.119 émergence : refusée si le sort demande déjà un sacrifice en coût supplémentaire.
 - 702.132 aide : proposée avant le lancer et valable pour le tour, au lieu d'être décidée pendant le lancer.
 - 702.94 miracle : carte révélable jusqu'à la prochaine action, pas seulement à l'instant de la pioche.
-- 702.179 vitesse : « Max speed — {T}: Add … » non lu.
 - 702.171 Seller : coût repris de l'équipage, bonus « crews as though its power were greater » compté aussi.
 - 701.27f Transformer : capacité retardée comptée depuis sa mise sur la pile, pas depuis sa création (PR 592) ; carte transformable reconnue par sa face arrière sans coût (pas de `layout` Scryfall dans `CardData`).
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.

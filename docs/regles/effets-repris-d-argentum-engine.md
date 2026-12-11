@@ -66,5 +66,5 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | 702.103 grâce (bestow) | R | `castAlt: "bestow"`, `bestowData`, `unbestow` (608.3b / 702.103e, f) | | |
 | 702.98 déchaîner, 702.136 émeute | R | `entersWithCounters` (`chosen`, `riot`), `ENTER_COUNTER_CHOICE` (sort qui se résout), `askReplacementChoice` dans `moveCardTo` (toute autre arrivée, PR 601) | | |
 | 702.134 mentor, 702.112 renommée, 702.23 rampage, 702.58 greffe | R | `keywordReminderLines`, `lesserPowerThanSource`, cases `rampage`, `becomeRenowned`, `moveCounterToEvent` | | |
-| 702.179 vitesse, « Start your engines! », « Max speed — » | P | `PlayerState.speed`, `speedUp`, `startEngines`, `keywordReminderLines`, `activated.ts` (`maxSpeed`) | l'augmentation de vitesse est une capacité déclenchée sur la pile (désignation « Speed », effet `increaseSpeed`) ; « Max speed — {T}: Add … » (capacités de mana) n'est pas lu | #231 |
+| 702.179 vitesse, « Start your engines! », « Max speed — » | P | `PlayerState.speed`, `speedUp`, `startEngines`, `keywordReminderLines`, `activated.ts` (`maxSpeed`) | l'augmentation de vitesse est une capacité déclenchée sur la pile (désignation « Speed », effet `increaseSpeed`) ; « Max speed — {T}: Add … » : capacité de mana à la vitesse 4 (`manaOptionsDetailed`, `activateIf`, PR 606) |  |
 

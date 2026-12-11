@@ -104,7 +104,10 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
   if (/\bWastes\b/.test(typeLine) && /\bBasic\b/.test(typeLine)) add(["C"]);
 
   for (const raw of oracleText.split("\n")) {
-    const line = raw.replace(/^\(|\)$/g, "").trim();
+    let line = raw.replace(/^\(|\)$/g, "").trim();
+    // Vitesse maximale (702.179f) : « Max speed — {T}: Add {R}{R}. » ne s'active qu'à la vitesse 4.
+    const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
+    if (maxSpeed) line = line.slice(maxSpeed[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
     const effect = match[2]!.trim();
@@ -115,7 +118,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     life = (match[1] ? Number(match[1]) : 0) + (lost ? Number(lost[1]) : 0);
     noUntapNext = /\b(?:this land|~) doesn't untap during your next untap step\b/i.test(rest);
     only = manaRestriction(line);
-    activateIf = /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
+    activateIf = maxSpeed ? "your speed is 4" : /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
     const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
     insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;
     if (/^two mana in any combination of colors$/i.test(effect)) {
