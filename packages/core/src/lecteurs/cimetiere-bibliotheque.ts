@@ -10,6 +10,7 @@ import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget
 import { parseFlashClasses } from "../statics.js";
 import { OPPONENT_UNTARGETABLE } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
 
 /** Cimetière et dessus de la bibliothèque : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder. */
 export function lireCimetiereBibliotheque(c: Lecture): boolean {
@@ -67,7 +68,7 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   }
   if (/^search your library for a creature card that shares a creature type with the sacrificed creature and has mana value equal to 1 plus that creature's mana value$/i.test(s)) {
     result.effects.push({ type: "searchSharingType", mvPlus: 1 });
-    followUps.push(/^put that card onto the battlefield$/i, /^shuffle$/i);
+    followUps.push(RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP, /^shuffle$/i);
     return true;
   }
   if (/^choose a creature type$/i.test(s) && sentences.indexOf(sentence) === 0) {

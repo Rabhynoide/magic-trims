@@ -5,7 +5,7 @@ import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine } from "./statics-comptage.js";
-import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
+import { RE_EPHEMERE_RITUEL, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
 export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
@@ -74,7 +74,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
 }
 
 
-const HISTORIC = /\b(Artifact|Legendary|Saga)\b/;
+const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
 
 
 /**

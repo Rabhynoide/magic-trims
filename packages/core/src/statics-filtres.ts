@@ -2,6 +2,8 @@ import { ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_B
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
+import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_PIOCHEES_CE_TOUR, RE_LE_NOMBRE_DE } from "./motifs-quantites.js";
+import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
 
 export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
@@ -135,7 +137,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     return f;
   }
   if ((m = /^(.+?) (?:your opponents control|an opponent controls)$/i.exec(t))) return parsePermanentGroup(m[1]!, "opponents");
-  if ((m = /^(.+?) on the battlefield$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
+  if ((m = RE_SUR_LE_CHAMP.exec(t))) return parsePermanentGroup(m[1]!, "all");
   if ((m = /^(?:all|each) (.+)$/i.exec(t))) return parsePermanentGroup(m[1]!, "all");
   // « Nonbasic lands », « Non-Archon creatures » : un groupe sans « you control » parle de tous les permanents.
   if (/^non-?[a-z]+ [a-z]+s$/i.test(t)) return parsePermanentGroup(t, "all");
@@ -150,7 +152,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
 export function parseXValue(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
-  if ((m = /^the number of (.+)$/i.exec(t))) return parseCount(m[1]!);
+  if ((m = RE_LE_NOMBRE_DE.exec(t))) return parseCount(m[1]!);
   if ((m = /^the (greatest|total) (power|toughness) (?:among|of) (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[3]!);
     if (!f || f.types.join() !== "creature") return null;
@@ -168,7 +170,7 @@ export function parseXValue(text: string): CountSpec | null {
 export function parseCount(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
-  if (/^cards? in your hand$/i.test(t)) return { kind: "hand" };
+  if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
   if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
@@ -205,7 +207,7 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
   }
   if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
-  if (/^creatures? in your party$/i.test(t)) return { kind: "party" };
+  if (RE_CREATURES_DU_GROUPE.test(t)) return { kind: "party" };
   if ((m = /^([a-z]+) counters? (you|your opponents) have$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
     return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
   }
@@ -217,7 +219,7 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "devotion", colors: [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => letter[c.toLowerCase()]!) };
   }
   if (/^differently named lands you control$/i.test(t)) return { kind: "namedLands" };
-  if (/^cards? you've drawn this turn$/i.test(t)) return { kind: "drawnThisTurn" };
+  if (RE_CARTES_PIOCHEES_CE_TOUR.test(t)) return { kind: "drawnThisTurn" };
   if ((m = /^(Auras?|Equipment)(?: and (Auras?|Equipment))? attached to (?:it|~)$/.exec(t))) {
     return { kind: "attached", subtypes: [m[1]!, m[2]].filter((s): s is string => !!s).map((s) => s.replace(/s$/, "")) };
   }
@@ -415,7 +417,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.
   const quoted = !noQuoted && /"$/.test(m[2]!) ? quotedGrants(m[2]!) : null;
   if (quoted) {
-    const filters = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean).map((part) => parsePermanentSubject(part.replace(/^each /i, "")));
+    const filters = m[1]!.split(RE_SEPARATEUR_LISTE).filter(Boolean).map((part) => parsePermanentSubject(part.replace(/^each /i, "")));
     const g = quoted.rest ? grant(quoted.rest) : { keywords: [], power: 0, toughness: 0 };
     if (!g || g.addTypes || filters.length === 0 || !filters.every((f): f is PermFilter => !!f)) return null;
     return { kind: "anthem", filters, ...g, grantText: quoted.quotes };
@@ -445,7 +447,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const granted = text[1] ?? text[2]!.replace(/^ward/i, "Ward");
     return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [granted] };
   }
-  const parts = m[1]!.split(/,\s*and\s+|,\s*|\s+and\s+/).filter(Boolean);
+  const parts = m[1]!.split(RE_SEPARATEUR_LISTE).filter(Boolean);
   const filters: PermFilter[] = [];
   let you = false;
   for (const part of parts) {

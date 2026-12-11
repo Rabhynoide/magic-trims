@@ -12,6 +12,7 @@ import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-ty
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { parseKeepGroups } from "./outils.js";
+import { RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN } from "../motifs-phrases.js";
 
 /** Bibliothèque, prévention, effets retardés de fin de tour, choix de chaque joueur : mettre dans la bibliothèque, prévention des blessures, réanimation temporaire, « at the beginning of the next end step », interdictions d'attaque, sacrifices au choix de chaque joueur. */
 export function lirePreventionFinTour(c: Lecture): boolean {
@@ -174,17 +175,17 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     return true;
   }
   // « It gains haste. Sacrifice it at the beginning of the next end step. » : « it » est le jeton créé juste avant (la pompe n'a pas d'objets propres).
-  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget" && ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"].includes(result.effects.at(-2)?.type ?? "")) {
+  if (RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN.test(s) && prev?.type === "pumpTarget" && ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"].includes(result.effects.at(-2)?.type ?? "")) {
     result.effects.push({ type: "delayedAtEnd", action: "sacrifice" });
     return true;
   }
   // Deathknell Kami : « ~ gets +1/+1 until end of turn. Sacrifice it at the beginning of the next end step. » (la source).
-  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpSelf") {
+  if (RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN.test(s) && prev?.type === "pumpSelf") {
     result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: "self" });
     return true;
   }
   // Slave of Bolas, Krovikan Elementalist : « Gain control of target creature. It gains haste. Sacrifice it at the beginning of the next end step. » (la cible).
-  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "pumpTarget") {
+  if (RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN.test(s) && prev?.type === "pumpTarget") {
     const ctl = result.effects.at(-2);
     const target = ctl?.type === "takeControl" && ctl.target !== undefined ? ctl.target : prev.target;
     result.effects.push({ type: "delayedAtEnd", action: "sacrifice", of: { target } });

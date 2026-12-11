@@ -9,6 +9,7 @@ import type { Amount, Effect, PermanentFilter } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 
 /** Défausse, piles, mise hors phase, destructions par valeur de mana : « discard … », « if you do, draw that many », deux piles, rotation, mise hors phase, cascade, suspension, révélation répétée. */
 export function lireDefausseDivers(c: Lecture): boolean {
@@ -61,7 +62,7 @@ export function lireDefausseDivers(c: Lecture): boolean {
     }
   }
   // Aminatou, the Fateshifter −6 : « Choose left or right. Each player gains control of all nonland permanents other than ~ controlled by the next player in the chosen direction. »
-  if (/^choose left or right$/i.test(s)) {
+  if (RE_CHOISIR_GAUCHE_OU_DROITE.test(s)) {
     const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "");
     const rot = /^each player gains control of all (.+?)( other than ~)? controlled by the next player in the chosen direction$/i.exec(next);
     const filter = rot ? parsePermanentFilter(rot[1]!) : null;

@@ -11,6 +11,7 @@ import { countOf, negate, quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { CANT_ATTACK, CANT_BE_REGENERATED, CANT_BLOCK, keywordList } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_EXILER_DESSUS_BIBLIOTHEQUE } from "../motifs-phrases.js";
 
 /** Restrictions de mana, suites sur la cible précédente, votes secrets, bonus X : « Spend this mana only … », « untap it / those creatures », « it gets … », conseils et votes secrets, « gets +X/+X ». */
 export function lireManaSuites(c: Lecture): boolean {
@@ -37,7 +38,7 @@ export function lireManaSuites(c: Lecture): boolean {
     // Tainted Pact : « Exile the top card of your library. You may put that card into your hand unless it has the same name as another card
     // exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first. »
     if (
-      /^exile the top card of your library$/i.test(s) &&
+      RE_EXILER_DESSUS_BIBLIOTHEQUE.test(s) &&
       /^you may put that card into your hand unless it has the same name as another card exiled this way$/i.test(next(1)) &&
       /^repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first$/i.test(next(2))
     ) {

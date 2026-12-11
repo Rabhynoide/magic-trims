@@ -9,6 +9,7 @@ import { parsePermanentFilter } from "./effects-filters.js";
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Effect } from "./effects-types.js";
 import { keywordList } from "./text.js";
+import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE, RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-](?:\\d+|X))\\/([+-](?:\\d+|X))";
 
@@ -18,7 +19,7 @@ export function parseGroupSentence(s: string): Effect[] | null {
     "i",
   ).exec(s);
   if (!m) return null;
-  const leadingDuration = /^until end of turn, /i.test(s);
+  const leadingDuration = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s);
   if (!m[7] && !leadingDuration) return null;
   // Le groupe : pas de cible (« target creatures ») ni de pronom ; le filtre doit se lire en entier.
   if (/\b(?:target|it|they|them|that|those|this|each of|up to)\b/i.test(m[2]!)) return null;
@@ -26,7 +27,7 @@ export function parseGroupSentence(s: string): Effect[] | null {
   if (!filter) return null;
   // Un type de créature seul (« All Zombies », « Zombies you control », « Dragon creatures ») : jamais un nom ou un pronom
   // (« He gains … », « Hercules gains … ») : il faut « all / each », un contrôleur ou le mot « creatures ».
-  const marked = /^(?:until end of turn, )?(?:all|each) /i.test(s) || / (?:you control|your opponents control|an opponent controls|you don't control)$/i.test(m[2]!) || /\b(?:creatures?|permanents?)\b/i.test(m[2]!);
+  const marked = /^(?:until end of turn, )?(?:all|each) /i.test(s) || RE_SUFFIXE_QUI_CONTROLE.test(m[2]!) || /\b(?:creatures?|permanents?)\b/i.test(m[2]!);
   if (filter.subtype && !marked) return null;
   const keywords = keywordList(m[5] ?? m[6] ?? "");
   if (keywords.length === 0 && !m[3]) return null;

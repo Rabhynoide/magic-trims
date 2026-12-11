@@ -17,6 +17,7 @@ import { pairedPartner, sacrificePermanent, secretNumberKey } from "./reducer-pe
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
 import { payMana } from "./reducer-pile.js";
 import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
+import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 /**
  * Un effet qui demande de choisir des cartes (recherche dans la bibliothèque,
@@ -1149,7 +1150,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       const label = effect.filter
-        ? `Tu peux choisir ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}${effect.maxMvSelfPower ? ` de valeur de mana ${source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0} ou moins` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagé(e) et attaquant(e)" : effect.tapped ? " engagé(e)" : ""}`
+        ? `Tu peux choisir ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}${effect.maxMvSelfPower ? ` de valeur de mana ${source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0} ou moins` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagé(e) et attaquant(e)" : effect.tapped ? " engagé(e)" : ""}`
         : effect.land
         ? "Tu peux choisir un terrain de ta main à mettre sur le champ de bataille"
         : effect.any
@@ -1178,7 +1179,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
+      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
@@ -1208,7 +1209,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           card.choices = { ...(card.choices ?? {}), [key]: options };
           continue;
         }
-        card.cardChoice = { index: key, options, min: count, max: count, label: `Choisis ${plural(count, "permanent")} (${permanentLabel(effect.filter).replace(/ que tu contrôles$/, "")}) à sacrifier`, playerId: p.id };
+        card.cardChoice = { index: key, options, min: count, max: count, label: `Choisis ${plural(count, "permanent")} (${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}) à sacrifier`, playerId: p.id };
         log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
         return true;
       }
@@ -1279,7 +1280,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
             card.choices = { ...(card.choices ?? {}), [key]: options };
             continue;
           }
-          const noun = permanentLabel(group.filter).replace(/ que tu contrôles$/, "");
+          const noun = permanentLabel(group.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
           card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera sacrifié`, playerId: p.id };
           log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
           return true;

@@ -5,6 +5,7 @@ import { parseConditionPieces, splitDuring } from "./trigger-pieces.js";
 import type { Zone } from "./types.js";
 import { type TriggerCondition, type Whose } from "./triggers-types.js";
 import { parseCastFilter } from "./triggers-lancer.js";
+import { RE_LA_TENTATION_DE_LANNEAU, RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
 export function whose(text: string): Whose | null {
   const t = text.toLowerCase();
@@ -166,7 +167,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) manifests? dread$/i.exec(t))) return { on: "manifestedDread", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
-  if (/^the ring tempts you$/i.test(t)) return { on: "ringTempted", whose: "you" };
+  if (RE_LA_TENTATION_DE_LANNEAU.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
   if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
   if (/^an opponent loses life during your turn$/i.test(t)) return { on: "speedTrigger" };
@@ -423,7 +424,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "leftGraveyard", batched: m[1]!.toLowerCase() === "one or more", ...(types.length > 0 ? { types } : {}) };
   }
   if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
-  if (/^~ leaves the battlefield$/i.test(t)) return { on: "leaves" };
+  if (RE_SORTIE_DU_CHAMP_DE_BATAILLE.test(t)) return { on: "leaves" };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
   if ((m = /^a creature with an? ([a-z+\/0-9-]+) counter on it (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
     const what = m[2]!.toLowerCase();

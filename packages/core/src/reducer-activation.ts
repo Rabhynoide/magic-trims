@@ -25,6 +25,7 @@ import { V } from "./reducer-variables.js";
 import { payMana } from "./reducer-pile.js";
 import { removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
+import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 export function activateAbility(
   g: GameState,
@@ -183,7 +184,7 @@ export function activateAbility(
     }
     // Krovikan Sorcerer, Sanctum Spirit : « Discard a nonblack / historic card ».
     if (cost.discardFilter && toDiscard.some((c) => !matchesCardInHand(g, c, cost.discardFilter!, actor.id))) {
-      throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(/ que tu contrôles$/, "")}.`);
+      throw new ActionError(`Il faut défausser une carte ${permanentLabel(cost.discardFilter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}.`);
     }
     // Lys Alana Scarblade : « Discard an Elf card ».
     if (cost.discardSubtype && toDiscard.some((c) => !typeLineHasCreatureType(g.cardData[c.cardId]?.typeLine ?? "", g.cardData[c.cardId]?.oracleText ?? "", cost.discardSubtype!))) {
@@ -201,7 +202,7 @@ export function activateAbility(
   let tapped: CardInstance[] = [];
   if (cost.tapOthers) {
     const { count, filter } = cost.tapOthers;
-    const label = permanentLabel(filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "");
+    const label = permanentLabel(filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "").replace(/ dégagé\(e\)$/, "");
     const ids = [...new Set(tapIds)];
     if (ids.length !== tapIds.length || ids.length !== count) throw new ActionError(`Choisis ${count} ${label} dégagé(e)s différents à engager.`);
     tapped = ids.map((id) => getCard(g, id));

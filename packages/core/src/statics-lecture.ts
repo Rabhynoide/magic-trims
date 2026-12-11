@@ -9,6 +9,7 @@ import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnt
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
+import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 
 const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
@@ -517,7 +518,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // 614.1a forme générale (après les formes particulières ci-dessus, pour ne pas changer leurs lectures) ; sans « this turn » (effet résolu).
   {
-    const cond = /^as long as ([^,]+), (if .+)$/i.exec(l) ?? /^(if .+ instead) as long as (.+)$/i.exec(l);
+    const cond = RE_TANT_QUE_SI.exec(l) ?? /^(if .+ instead) as long as (.+)$/i.exec(l);
     const [body, condText] = cond ? (/^as long as/i.test(l) ? [cond[2]!, cond[1]!] : [cond[1]!, cond[2]!]) : [l, undefined];
     const dm = parseDamageModify(body);
     const when = condText ? parseStaticCondition(condText) : undefined;

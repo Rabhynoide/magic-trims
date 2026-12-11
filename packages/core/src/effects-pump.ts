@@ -14,6 +14,7 @@ import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
 import { CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
 
@@ -264,7 +265,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   const filter = parsePermanentFilter(subj.replace(/^(?:all|each) /i, "").replace(/^other /i, ""));
   if (!filter?.types.includes("creature")) return null;
   // Comme pour parseGroupSentence : un type de créature seul doit être marqué (« all », un contrôleur, « creatures »).
-  if (filter.subtype && !(/^(?:all|each) /i.test(subj) || / (?:you control|your opponents control|an opponent controls|you don't control)$/i.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
+  if (filter.subtype && !(/^(?:all|each) /i.test(subj) || RE_SUFFIXE_QUI_CONTROLE.test(subj) || /\bcreatures?\b/i.test(subj))) return null;
   return group(filter, undefined, others);
 
   function group(filter: NonNullable<ReturnType<typeof parsePermanentFilter>>, ofTarget?: number, others = false): Effect[] | null {

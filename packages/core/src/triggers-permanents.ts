@@ -11,6 +11,7 @@ import { parseTriggerConditions, whose } from "./triggers-lecture-conditions.js"
 import { type TriggerCondition } from "./triggers-types.js";
 import { NUMBER_WORDS_AND_DIGITS } from "./triggers-conditions.js";
 import { grantedTextsRead } from "./triggers-acces.js";
+import { RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./motifs-phrases.js";
 
 /** Capacités (déclenchées, activées, statiques) d'une face de permanent. */
 /**
@@ -456,7 +457,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = stillHere[1]!;
       }
       // Animate Dead : « When ~ leaves the battlefield, that creature's controller sacrifices it » : la créature mise sur le champ de bataille par ~ (607.2a).
-      if (condition?.on === "leaves" && /^~ leaves the battlefield$/i.test(m[2]!) && /^that creature's controller sacrifices it$/i.test(body.replace(/\.$/, ""))) body = "the controller of the creature put onto the battlefield with ~ sacrifices it.";
+      if (condition?.on === "leaves" && RE_SORTIE_DU_CHAMP_DE_BATAILLE.test(m[2]!) && /^that creature's controller sacrifices it$/i.test(body.replace(/\.$/, ""))) body = "the controller of the creature put onto the battlefield with ~ sacrifices it.";
       const attackedWith = /^if ~ and at least (\w+) other creatures attacked this combat, (.+)$/i.exec(body);
       if (attackedWith && NUMBER_WORDS_AND_DIGITS(attackedWith[1]!) !== undefined) {
         ifState = { ...ifState, selfAttackedWith: NUMBER_WORDS_AND_DIGITS(attackedWith[1]!)! };

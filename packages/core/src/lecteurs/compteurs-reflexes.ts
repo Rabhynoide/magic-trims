@@ -12,6 +12,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { CANT_BE_BLOCKED, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 
 /** Marqueurs, capacités réflexes et conditions sur la cible : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ». */
 export function lireCompteursReflexes(c: Lecture): boolean {
@@ -127,7 +128,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // Teyo, Geometric Tactician : « Choose left or right. Until your next turn, each player may attack only the nearest opponent in the last chosen direction
   // and planeswalkers controlled by that opponent. »
-  if (/^choose left or right$/i.test(s) && /^until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+  if (RE_CHOISIR_GAUCHE_OU_DROITE.test(s) && /^until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     result.effects.push({ type: "chooseAttackDirection" });
     followUps.push(/^until your next turn, each player may attack only the nearest opponent in the last chosen direction/i);
     return true;

@@ -9,6 +9,7 @@ import { parseCopyExcept } from "../effects-helpers.js";
 import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
 
 /** Fusion, attacher, suspension, révéler jusqu'à, devenir une copie : fusion, attacher ou détacher, marqueurs temps et suspension, « reveal cards until … », « becomes a copy of … », contrer tous les autres sorts. */
 export function lireSuspensionRevelation(c: Lecture): boolean {
@@ -143,7 +144,7 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     return true;
   }
   // Aspiring Champion : « Put that card onto the battlefield, then shuffle the rest into your library. »
-  if (/^put that card onto the battlefield$/i.test(s) && prev?.type === "revealUntil" && /^shuffle the rest into your library\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+  if (RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP.test(s) && prev?.type === "revealUntil" && /^shuffle the rest into your library\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     prev.to = "battlefield";
     prev.shuffleRest = true;
     followUps.push(/^shuffle the rest into your library$/i);
