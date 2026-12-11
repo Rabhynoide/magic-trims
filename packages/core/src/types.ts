@@ -474,6 +474,8 @@ export interface CardInstance {
     alone?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
+    /** « Until the end of your next turn, you may play those cards » (Reckless Impulse) : valable jusqu'au nettoyage du prochain tour du lanceur (`caster`). */
+    untilNextTurnEnd?: boolean;
     /** Unstable Amulet : jouable jusqu'à ce que ce permanent exile une autre carte. */
     untilNextExileBy?: CardInstanceId;
     /** The Day of the Doctor : jouable tant que ce permanent reste sur le champ de bataille. */

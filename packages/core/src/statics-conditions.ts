@@ -67,6 +67,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   }
   // Infusion (Tenured Concocter) : « you gained life this turn ».
   if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
+  // Révolte (Airdrop Aeronauts) : « a permanent left the battlefield under your control this turn ».
+  if (/^a permanent (?:you controlled )?left the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "permanentLeftThisTurn", min: 1 };
   // Raid (Nightsquad Commando) : « you attacked this turn ».
   if (/^you(?:'ve| have)? attacked this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "attackedThisTurn", min: 1 };
   // Windbrisk Heights : « you attacked with three or more creatures this turn » (créatures déclarées attaquantes ce tour, tous combats confondus).
@@ -233,6 +235,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "drawnThisTurn") return p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
         if (cond.stat === "speed") return p.speed ?? 0;
         if (cond.stat === "attackedThisTurn") return p.attackedTurn === g.turn.number ? 1 : 0;
+        if (cond.stat === "permanentLeftThisTurn") return p.leftBattlefieldTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
