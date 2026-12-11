@@ -353,6 +353,8 @@ type TriggerConditionBase =
       perController?: boolean;
       /** Primo, the Unbounded : « creatures you control with base power 0 » (force de base, 208.4). */
       basePower?: number;
+      /** Malcolm, Ramirez DePietro : « one or more Pirates you control deal damage » (type de créature de la source, Changelin compris). */
+      subtype?: string;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
