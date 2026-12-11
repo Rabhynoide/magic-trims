@@ -441,6 +441,24 @@ describe("Deck Hail, Caesar : contrôle, vote, dés et cartes délicates", () =>
     expect(g.log.filter((l) => /connive\)/.test(l.message)).length).toBe(2);
   });
 
+  it("Lethal Scheme : le lanceur choisit l'ordre dans lequel les créatures connivent (701.50c)", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, foe: string, id: string;
+    [g, a] = put(g, "p1", creature("Ours", 2, 2, { colors: ["B"] }));
+    [g, b] = put(g, "p1", creature("Loup", 2, 2, { colors: ["B"] }));
+    [g, foe] = put(g, "p2", creature("Géant", 5, 5));
+    [g, id] = inHand(g, "p1", real("Lethal Scheme", { manaCost: "{2}{B}{B}", manaValue: 4, colors: ["B"] }));
+    g = mana(g, "p1", "BB");
+    g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "card", id: foe }], convoke: [a, b] });
+    g = resolveAll(g);
+    expect(g.replacementChoice?.what).toMatch(/connive maintenant/);
+    const loup = g.replacementChoice!.options.find((o) => o.label === "Loup")!;
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: loup.id }));
+    for (let i = 0; i < 4 && g.replacementChoice; i++) g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: g.replacementChoice.options[0]!.id }));
+    const order = g.log.filter((l) => /connive\)/.test(l.message)).map((l) => /\((\S+) connive\)/.exec(l.message)![1]);
+    expect(order).toEqual(["Loup", "Ours"]);
+  });
+
   it("Stolen Strategy : à l'entretien, la carte du dessus de chaque adversaire est exilée et peut être lancée ce tour", () => {
     let g = toMain(newTestGame(3));
     [g] = put(g, "p1", real("Stolen Strategy", { manaCost: "{4}{R}", manaValue: 5 }));

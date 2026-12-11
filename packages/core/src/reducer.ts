@@ -283,9 +283,19 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
       log(draft, null, "Tout le monde a gardé sa main : la partie commence.");
       log(draft, null, `Tour ${draft.turn.number} : c'est à ${activeNames(draft)}.`);
     }
-    // Le joueur qui devait choisir l'ordre a abandonné : la question n'a plus d'objet.
     // Un lancer gratuit en attente reste valable tant que la carte est en exil, dans la main (« from your hand ») ou au cimetière avec sa permission (Torrential Gearhulk).
-    if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) delete draft.replacementChoice;
+    // 800.4h : un choix que les règles confient au joueur parti (ordre des remplacements, 616.1) revient au joueur suivant dans l'ordre du tour ;
+    // un choix secret (cartes de sa main) n'a plus d'objet.
+    if (draft.replacementChoice && draft.players[draft.replacementChoice.playerId]!.hasConceded) {
+      const gone = draft.replacementChoice.playerId;
+      const at = draft.turnOrder.indexOf(gone);
+      const next = [...draft.turnOrder.slice(at + 1), ...draft.turnOrder.slice(0, at)].find((id) => !draft.players[id]!.hasConceded);
+      if (draft.replacementChoice.secret || !next) delete draft.replacementChoice;
+      else {
+        draft.replacementChoice = { ...draft.replacementChoice, playerId: next };
+        log(draft, null, `${draft.players[gone]!.name} a quitté la partie : ${draft.players[next]!.name} fait son choix (« ${draft.replacementChoice.what} ») à sa place (800.4h).`);
+      }
+    }
     const pendingZone = draft.pendingCast ? draft.cards[draft.pendingCast.cardId]?.zone : undefined;
     if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;

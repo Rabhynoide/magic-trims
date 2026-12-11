@@ -167,4 +167,22 @@ describe("616.1 : le joueur concerné choisit l'ordre", () => {
     expect(done.replacementChoice).toBeUndefined();
     expect(done.players.p2!.life).toBe(life - 4); // (3 − 1) × 2
   });
+
+  it("800.4h : le joueur qui doit choisir quitte la partie, le joueur suivant dans l'ordre du tour choisit à sa place", () => {
+    let g = newTestGame(3);
+    [g] = put(g, "p2", furnace);
+    [g] = put(g, "p2", herb);
+    let bolt: string;
+    [g, bolt] = [structuredClone(g), g.players.p1!.zones.hand[0]!];
+    g.cardData[g.cards[bolt]!.cardId] = fakeCard("Éclair", { typeLine: "Instant", oracleText: "Éclair deals 3 damage to any target.", manaCost: "{R}", id: g.cards[bolt]!.cardId });
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p2" }] });
+    let waiting = g;
+    for (let i = 0; i < 6 && !waiting.replacementChoice && waiting.priority; i++) waiting = act(waiting, waiting.priority.playerId, { type: "passPriority" });
+    expect(waiting.replacementChoice!.playerId).toBe("p2");
+    waiting = act(waiting, "p2", { type: "concede" });
+    expect(waiting.replacementChoice!.playerId).toBe("p3");
+    const done = act(waiting, "p3", { type: "chooseReplacement", optionId: waiting.replacementChoice!.recommended });
+    expect(done.replacementChoice).toBeUndefined();
+  });
 });

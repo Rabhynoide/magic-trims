@@ -107,6 +107,8 @@ export function conditionMatches(
         if (!host || host.zone !== "battlefield" || host.controllerId !== event.playerId) return false;
       }
       if (c.first && (g.turn.upkeeps ?? 1) > 1) return false;
+      // 800.4j : le tour d'un joueur parti continue sans joueur actif : ce n'est l'étape d'aucun adversaire (« each opponent's end step »).
+      if (c.whose === "opponent" && g.players[event.playerId]?.hasConceded) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;

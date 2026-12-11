@@ -45,6 +45,7 @@ const messages = (g: GameState) => g.log.map((e) => e.message);
 const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" });
 
 const bear = fakeCard("Their Bear", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
+const watcher = fakeCard("Dusk Watcher", { typeLine: "Artifact", manaCost: "{2}", manaValue: 2, oracleText: "At the beginning of each opponent's end step, you gain 1 life." });
 const lantern = fakeCard("Dusk Lantern", { typeLine: "Artifact", manaCost: "{2}", manaValue: 2, oracleText: "At the beginning of each end step, you gain 1 life." });
 const muster = fakeCard("Common Muster", { typeLine: "Sorcery", manaCost: "{W}", manaValue: 1, colors: ["W"], oracleText: "Each player creates a 1/1 white Soldier creature token." });
 const fiction = real("Fact or Fiction");
@@ -79,6 +80,16 @@ describe("800.4 : restes du départ d'un joueur", () => {
       g = g.stack.length > 0 ? resolveAll(g) : act(g, g.priority?.playerId ?? "p2", g.priority ? { type: "passPriority" } : { type: "passTurn" });
     }
     expect(g.turn.activePlayerId).toBe("p2");
+  });
+
+  it("800.4j : « each opponent's end step » ne se déclenche pas pendant le tour d'un joueur parti", () => {
+    let g = toMain(newTestGame(3));
+    [g] = put(g, "p2", watcher);
+    g = act(g, "p1", { type: "concede" });
+    const life = g.players.p2!.life;
+    g = act(g, "p2", { type: "nextStep", to: "end" });
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(life);
   });
 
   it("800.4j : le joueur qui reçoit la priorité à la place du joueur actif ne peut pas jouer de rituel", () => {
