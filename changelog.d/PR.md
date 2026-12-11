@@ -1,1 +1,0 @@
-- Les Pirates (et tout autre type de créature) qui blessent : « Whenever one or more Pirates you control deal damage to your opponents / a player » se lit (Malcolm, Francisco). Une capacité par joueur blessé, combat ou non (Ahoy Mateys, 2 cartes de plus gérées). (PR NUM)
