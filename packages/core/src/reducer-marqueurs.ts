@@ -80,12 +80,11 @@ export function checkStateBasedActionsInner(g: GameState): void {
     // Déclencheurs d'état (603.8) : « When you have 20 or more life » (Transcendence) ; pas de nouveau déclenchement
     // tant que la capacité est encore sur la pile (ou en attente d'y être mise).
     // Seulement des événements ajoutés (rien que les couches lisent) : une seule évaluation des couches par permanent.
-    withLayerScope(g, () => {
-      for (const card of Object.values(g.cards)) {
-        if (card.zone !== "battlefield" || card.faceDown) continue;
-        // Les capacités déclenchées vues à travers les couches sont au plus les imprimées (`abilitiesWithLayers`) :
-        // sans déclencheur d'état imprimé, inutile de calculer les couches du permanent.
-        if (!abilitiesOf(g.cardData[card.cardId], card.faceIndex).triggers.some((t) => t.condition.on === "stateHolds" || t.condition.on === "lifeAtLeast")) continue;
+    // Les capacités déclenchées vues à travers les couches sont au plus les imprimées (`abilitiesWithLayers`) :
+    // sans déclencheur d'état imprimé, inutile de calculer les couches du permanent, ni d'ouvrir une portée (#469).
+    const watched = Object.values(g.cards).filter((card) => card.zone === "battlefield" && !card.faceDown && abilitiesOf(g.cardData[card.cardId], card.faceIndex).triggers.some((t) => t.condition.on === "stateHolds" || t.condition.on === "lifeAtLeast"));
+    if (watched.length > 0) withLayerScope(g, () => {
+      for (const card of watched) {
         for (const t of abilitiesOfCard(g, card).triggers) {
           if (t.condition.on === "stateHolds") {
             if (!staticConditionHolds(g, t.condition.condition, card)) continue;
