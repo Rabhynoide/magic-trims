@@ -66,6 +66,8 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
   // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).
   if (/^prevent all damage that would be dealt to (?:him|her) this turn$/i.test(s) && prev?.type === "animate" && prev.self) s = c.s = "Prevent all damage that would be dealt to ~ this turn";
+  // Surge of Salvation : « Prevent all damage that black and/or red sources would deal to creatures you control this turn » : même lecture que « that would be dealt to … by … ».
+  if ((m = /^prevent all (combat |noncombat )?damage that (.+? sources) would deal(?: to (.+?))? this turn$/i.exec(s))) s = c.s = `Prevent all ${m[1] ?? ""}damage that would be dealt${m[3] ? ` to ${m[3]}` : ""} by ${m[2]} this turn`;
   if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
     const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
     const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);

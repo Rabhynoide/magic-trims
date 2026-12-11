@@ -285,6 +285,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
+  // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
+  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of [^.]+?)\.?$/i.exec(text);
+  if (mayBecome) {
+    const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
   // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.

@@ -77,6 +77,13 @@ function preventionApplies(g: GameState, p: DamagePrevention, source: DamageSour
     if (!ok) return false;
   }
   if (p.notControlledBy && source.controllerId === p.notControlledBy) return false;
+  if (p.bySourceColors) {
+    // 609.7 / 615 : la couleur de la source au moment des blessures (une capacité : le permanent qui en est la source ; parti : sa dernière information connue).
+    const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    const colors = source.lastKnown?.colors ?? (obj ? colorsOf(g, obj) : (source.colors ?? []));
+    if (!colors.some((col) => p.bySourceColors!.includes(col))) return false;
+  }
   if (p.byChosen) {
     // 609.7a : la source choisie (permanent, ou sort) ; les capacités d'un permanent comptent comme ses blessures.
     const c = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
@@ -351,7 +358,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
         target.player !== undefined
           ? !!s.you && target.player === c.controllerId
           : !!target.card && !(s.others && target.card.instanceId === c.instanceId) && matchesPermanent(g, target.card, s.filter, c.controllerId);
-      if (hit) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
+      if (!hit) return;
+      const allBut = s.allBut;
+      if (allBut !== undefined) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient toutes les blessures sauf ${allBut}`, (n) => Math.min(n, allBut));
+      else prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
     });
     // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.
     if (c.attachedTo && (c.attachedTo === target.card?.instanceId || c.attachedTo === sourcePermanent?.instanceId)) {

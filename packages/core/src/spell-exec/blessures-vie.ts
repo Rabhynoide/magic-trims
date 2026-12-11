@@ -60,6 +60,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (!by) return;
         if (by.creatures) p.byCreatures = { ...(by.creatures.notType ? { notType: by.creatures.notType } : {}), ...(by.creatures.opponents ? { opponentsOf: caster.id } : {}), ...(by.creatures.filter ? { filter: by.creatures.filter } : {}) };
         if (by.notYours) p.notControlledBy = caster.id;
+        if (by.colors) p.bySourceColors = [...by.colors];
         if (by.self) p.byCardIds = [selfId];
         const t = dest(by.target);
         if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];

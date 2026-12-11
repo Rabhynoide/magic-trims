@@ -23,6 +23,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       caster.uncounterableTurn = g.turn.number;
       log(g, null, `Les sorts de ${caster.name} ne peuvent pas être contrés ce tour-ci.`);
       break;
+    case "playerHexproof":
+      caster.hexproofTurn = g.turn.number;
+      log(g, null, `${caster.name} a la défense talismanique jusqu'à la fin du tour.`);
+      break;
     case "hexproofFromColors": {
       const names: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
       const en: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };

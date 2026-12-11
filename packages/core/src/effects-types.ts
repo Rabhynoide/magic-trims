@@ -1115,7 +1115,7 @@ type EffectBase =
   | { type: "exileTop"; who: Who; count: Amount; faceDown?: boolean; linked?: boolean }
   /** Scarlet Witch : « you may cast a Hero or noncreature spell from among cards exiled with ~ without paying its mana cost » (`types` : l'un ou l'autre). */
   /** Alchemist's Refuge : « You may cast spells this turn as though they had flash » ; `next` : Savage Summoning, « The next creature spell you cast this turn … » (`classes` vide = tous les sorts). */
-  | { type: "flashGrant"; classes: SpellClass[]; next: boolean }
+  | { type: "flashGrant"; classes: SpellClass[]; next: boolean; /** Progenitor's Icon : « The next spell of the chosen type you cast this turn » : le type de créature choisi par la source, lu à la résolution. */ chosenType?: boolean }
   | { type: "castExiledWithFree"; types: string[]; /** Nombre de cartes du dessus de la bibliothèque exilées face cachée (et liées à la source) juste avant le choix. */ exileFirst?: number }
   /**
    * Necropotence : « Put that card into your hand at the beginning of your next end step. » Crée une capacité déclenchée retardée (603.7)
@@ -1459,6 +1459,8 @@ type EffectBase =
   | { type: "noMaxHandSize"; duration: "game" | "nextTurn" }
   /** Veil of Summer : « You and permanents you control gain hexproof from blue and from black until end of turn. » */
   | { type: "hexproofFromColors"; colors: string[] }
+  /** 702.11d : « You gain hexproof until end of turn » (Surge of Salvation : « You and permanents you control gain hexproof until end of turn », suivi d'un `grantAll`). */
+  | { type: "playerHexproof" }
   /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
@@ -1806,6 +1808,8 @@ export interface PreventBy {
   creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
   /** 609.7 : « a [red] source of your choice », « an artifact source of your choice », « a creature of your choice » : choisie à la résolution parmi les objets qui ont ces propriétés. */
   chosen?: ChosenSource;
+  /** Surge of Salvation : « black and/or red sources » (au moins une de ces couleurs, vérifiée au moment des blessures). */
+  colors?: string[];
   self?: boolean;
   target?: number;
 }
