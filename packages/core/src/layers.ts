@@ -373,6 +373,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
+        // Don Andres, the Renegade : « …, and is a Pirate in addition to its other types » (couche 4 : un type de créature en plus).
+        if (s.addTypes && s.addTypes.length > 0) {
+          const add = s.addTypes;
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+        }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
           const texts = s.grantText;
@@ -583,6 +588,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     } else if (e.mod.kind === "basePT") {
       const { power, toughness } = e.mod;
       out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });
+    } else if (e.mod.kind === "loseAllAbilities") {
+      // Une capacité donnée plus tard (horodatage plus récent) s'ajoute après : l'ordre des effets de la couche 6 la garde (613.7).
+      out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
     } else if (e.mod.kind === "ability") {
       const text = e.mod.text;
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, abilities: [...o.abilities, text] }) });
