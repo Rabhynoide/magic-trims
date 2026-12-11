@@ -718,8 +718,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const chosen = self?.chosenPlayers ?? [];
       const other = chosen.find((id) => id !== ability?.eventPlayerId);
       if (other && eventAmount > 0 && g.players[other] && !g.players[other]!.hasConceded) {
-        const lostNow = -changeLife(g, other, -eventAmount);
-        if (lostNow > 0) log(g, null, `${g.players[other]!.name} perd aussi ${lostNow} PV (${sourceName}).`);
+        // `changeLife` journalise déjà la perte (« X perd N PV (vie) ») : pas de seconde ligne.
+        changeLife(g, other, -eventAmount);
       }
       break;
     }

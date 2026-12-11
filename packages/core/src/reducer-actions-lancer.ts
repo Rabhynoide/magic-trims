@@ -769,9 +769,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Aussi pour un permanent : « enters with X +1/+1 counters on it ».
     if (x !== undefined && (effects || xValue > 0)) cast.xValue = xValue;
     emitTargeted(g, cast);
-    const paid = [payment.spent.length > 0 ? formatMana(payment.spent) : "rien", payment.life + lifeX > 0 ? `${payment.life + lifeX} PV` : ""]
-      .filter(Boolean)
-      .join(" et ");
+    const paidParts = [payment.spent.length > 0 ? formatMana(payment.spent) : "", payment.life + lifeX > 0 ? `${payment.life + lifeX} PV` : ""].filter(Boolean);
+    const paid = paidParts.length > 0 ? `en payant ${paidParts.join(" et ")}` : "sans payer de mana";
     // La réduction générique ne dépasse pas le générique du coût (601.2f) : rien à dire quand le coût n'en a pas.
     const genericLeft = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? xValue : 0), 0) + tax;
     const appliedReduction = Math.min(reduction, Math.max(0, genericLeft));
@@ -789,7 +788,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       .filter(Boolean)
       .join(", ");
     const aimed = cast.targets && cast.targets.length > 0 ? ` sur ${cast.targets.map((t) => targetName(g, t)).join(", ")}` : "";
-    log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
+    log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} ${paid}.`);
     // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
     if (casualtyVictim) cast.casualtyPaid = true;
     if (conspired.length > 0) cast.conspirePaid = true;
