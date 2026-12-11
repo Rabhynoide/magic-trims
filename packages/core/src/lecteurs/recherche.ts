@@ -46,13 +46,43 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "search", types: [], to: "exile", reveal: false });
     return true;
   }
-  // Praetor's Grasp : « Search target opponent's library for a card and exile it face down. Then that player shuffles. You may play that card for as long as it remains exiled. »
-  if (/^search target opponent's library for a card and exile it face down$/i.test(s)) {
-    const t = target(playerTarget("target opponent"));
-    result.effects.push({ type: "search", types: [], to: "exile", libraryOf: t, reveal: false });
-    return true;
+  // Fouille de la bibliothèque d'un joueur ou adversaire ciblé (701.19, 608.2c : « that player » = la cible) :
+  // Praetor's Grasp : « Search target opponent's library for a card and exile it face down. Then that player shuffles. »
+  // Extract, Bitter Ordeal : « Search target player's library for a card and exile it. » ; Neverending Torment : « for X cards, where X is … and exile them ».
+  // Bribery, Acquire : « … for a creature card and put that card onto the battlefield under your control. » ; Life's Finale : « … for up to three creature cards and put them into their graveyard ».
+  // Eternal Dominion : « Search target opponent's library for an artifact, creature, enchantment, or land card. Put that card onto the battlefield under your control. »
+  const reLibrary = new RegExp(
+    `^search target (player|opponent)'s library for (?:(up to )?${NUM}) (?:${CARD_TYPE_LIST} )?cards?(?:, where X is (.+?))?(?:,? and|,)? ?(?:(exile (?:it|them)(?: face down)?|(?:then )?put (?:that card|them|it) (?:into their graveyard|onto the battlefield under your control)))?(, then (?:that|the) player shuffles)?$`,
+    "i",
+  );
+  if ((m = reLibrary.exec(s))) {
+    const next = sentences[sentences.indexOf(sentence) + 1] ?? "";
+    const nextPut = /^put (?:that card|it|them) onto the battlefield under your control\.?$/i.exec(next);
+    const action = m[6] ?? (nextPut ? nextPut[0] : undefined);
+    const num = m[3]!.toLowerCase();
+    const q = num === "x" ? (m[5] ? quantityOf(m[5], -1) : undefined) : undefined;
+    if (action && (num !== "x" || q != null)) {
+      const t = target(playerTarget(`target ${m[1]!.toLowerCase()}`));
+      const types = m[4] ? cardTypeList(m[4]) : [];
+      const to = /graveyard/i.test(action) ? "graveyard" : /battlefield/i.test(action) ? "battlefield" : "exile";
+      const n = num === "x" ? undefined : amount(num);
+      result.effects.push({
+        type: "search",
+        types,
+        to,
+        libraryOf: t,
+        reveal: false,
+        ...(to === "exile" && !/face down/i.test(action) ? { faceUp: true } : {}),
+        ...(to === "battlefield" ? { yourControl: true } : {}),
+        ...(q != null ? { countAmount: q } : {}),
+        ...(typeof n === "number" && n > 1 ? { count: n } : {}),
+      });
+      if (nextPut && !m[6]) followUps.push(/^put (?:that card|it|them) onto the battlefield under your control$/i);
+      if (m[7]) result.effects.push({ type: "shuffle", who: { target: t } });
+      return true;
+    }
   }
-  if (/^then that player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
+  if (/^then (?:that|the) player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
     result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
     return true;
   }
