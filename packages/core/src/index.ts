@@ -33,6 +33,7 @@ export * from "./clock.js";
 export * from "./view.js";
 export { autoPassBanner } from "./auto-passage.js";
 export * from "./card-effects.js";
+export * from "./card-faces.js";
 export * from "./rng.js";
 export * from "./deck/parse.js";
 export * from "./deck/archidekt.js";
