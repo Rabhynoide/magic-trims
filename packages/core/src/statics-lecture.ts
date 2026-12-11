@@ -3,7 +3,7 @@ import { parseDamageModify } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
-import { type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
+import { CANT_ATTACK_YOU_ANY, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
 import { enteringWith } from "./statics-mots-cles.js";
@@ -775,6 +775,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^creatures with (flying|trample|menace|haste|deathtouch|reach) can't attack you or planeswalkers you control$/i.exec(l))) return { kind: "cantAttackYouWith", keyword: m[1]!.toLowerCase() };
+  // Chronomantic Escape (« Until your next turn, creatures can't attack you », par un emblème temporaire) : toute force.
+  if (/^creatures can't attack you$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
     return { kind: "cantAttackYou", maxPower: parseInt(m[2]!, 10), ...(m[1] ? { monarch: true } : {}) };
   }

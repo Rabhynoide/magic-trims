@@ -4,7 +4,7 @@
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
-import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind } from "./statics.js";
+import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -432,14 +432,16 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.
   const bond = card.bondedTo?.find((b) => b.player === defenderId && (card.counters[b.counter] ?? 0) > 0);
   if (bond) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers tant qu'elle a un marqueur ${bond.counter}.`;
-  for (const id of defender.zones.battlefield) {
+  // Chronomantic Escape : « Until your next turn, creatures can't attack you » (emblème temporaire du défenseur, 611.2a).
+  for (const id of [...defender.zones.battlefield, ...defender.zones.command]) {
     const source = g.cards[id]!;
-    for (const s of staticsOf(g, source)) {
+    for (const s of staticsOfOrEmblem(g, source)) {
       if (s.kind === "cantAttackYouWith" && hasKeyword(g, card, (s.keyword.charAt(0).toUpperCase() + s.keyword.slice(1)) as CombatKeyword)) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures avec ${s.keyword} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
       if (s.kind === "cantAttackYouNamed" && g.cardData[card.cardId]?.name === s.name && !card.faceDown) return `${g.cardData[source.cardId]?.name ?? "Un permanent"} : les créatures nommées ${s.name} ne peuvent pas attaquer ${defender.name}.`;
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
+      if (s.maxPower === CANT_ATTACK_YOU_ANY) return `${data?.name ?? "Un effet"} : les créatures ne peuvent pas attaquer ${defender.name}.`;
       return `${data?.name ?? "Un permanent"} : les créatures de force ${s.maxPower} ou moins ne peuvent pas attaquer ${defender.name}.`;
     }
   }

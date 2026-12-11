@@ -3,7 +3,7 @@ import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
-import { battlefield, staticsOf, staticsOfData, staticsOfKind } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { matchesFilter } from "./statics-comptage.js";
 import { type CountSpec, type StaticAbility, type StaticCondition } from "./statics-types.js";
 
@@ -19,8 +19,9 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
   for (const s of staticsOf(g, card)) if (s.kind === "combatDuty") out.add(s.duty);
   // Grand Melee, Angler Turtle : « All creatures attack each combat if able. » : donné par un autre permanent.
   if (card.zone === "battlefield") {
-    for (const p of battlefield(g)) {
-      for (const s of staticsOf(g, p)) if (s.kind === "groupDuty" && matchesFilter(g, card, s.filter, p)) out.add(s.duty);
+    // The Akroan War : « Until your next turn, creatures your opponents control attack each combat if able » (emblème temporaire).
+    for (const p of [...battlefield(g), ...emblems(g)]) {
+      for (const s of staticsOfOrEmblem(g, p)) if (s.kind === "groupDuty" && matchesFilter(g, card, s.filter, p)) out.add(s.duty);
     }
   }
   // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
