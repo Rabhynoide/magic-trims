@@ -27,6 +27,18 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Adarkar Valkyrie : « When target creature other than this creature dies this turn, return that card to the battlefield under your control. »
+  // (603.7c : la cible est choisie à l'activation, la capacité retardée ne vaut que pour elle et ce tour).
+  if ((m = /^when (another )?target (.+?)( other than (?:this creature|~))? dies this turn, (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const text = `Whenever a creature dies, ${m[4]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (filter?.types.includes("creature") && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[1] || m[3] ? { another: true } : {}) });
+      result.effects.push({ type: "delayedTrigger", text, once: true, target: t });
+      return true;
+    }
+  }
   // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
   if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
     const that = /^that creature$/i.test(m[2]!);

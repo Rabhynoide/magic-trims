@@ -471,11 +471,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && filter.types.length === 1 && filter.types[0] === "creature") return [{ type: "goad", targets: [], each: filter }];
   }
   if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
-  // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
-  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
+  // Radiation : « each opponent gets two rad counters », « you get a rad counter » ; Kelsien : « you get an experience counter ».
+  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} (rad|experience) counters?$`, "i").exec(s))) {
     const w = (m[1] ?? "you").toLowerCase();
     const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
-    return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
+    return [{ type: "playerCounters", who, kind: m[3]!.toLowerCase(), count: amount(m[2]!) }];
   }
   // Survivor's Med Kit : « Target player loses all rad counters » (122.8 : retirer les marqueurs d'un joueur).
   if ((m = /^(you|each opponent|each player|target player|target opponent) loses? all (rad|poison|energy) counters$/i.exec(s))) {

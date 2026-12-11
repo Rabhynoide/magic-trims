@@ -96,7 +96,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   // Spara's Adjudicators : « Target creature an opponent controls can't attack or block until your next turn » ; Spin Engine : « Target creature can't block this creature this turn ».
   // Gingerbrute : « ~ can't be blocked this turn except by creatures with haste » ; Verdant Outrider : « ~ can't be blocked by creatures with power 2 or less this turn ».
   s = s.replace(/^(.+?) can't be blocked this turn except by (creatures with (?:haste|defender|flying or reach)|[A-Za-z]+s)$/i, "$1 can't be blocked except by $2 this turn");
-  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked by creatures with power 2 or less|can't be blocked except by (?:creatures with (?:haste|defender|flying or reach)|[A-Za-z]+s)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
+  const duty = /^(.+?) (can't (?:attack|block)(?: or block)?(?: (?:this creature|~))?|can't be blocked(?= until your next turn$)|can't be blocked by creatures with power 2 or less|can't be blocked except by (?:creatures with (?:haste|defender|flying or reach)|[A-Za-z]+s)|attacks?)(?: this turn| until your next turn)(?: if able)?$/i.exec(s);
   if (duty && !/\b(?:it|its|that|those|they|them)\b/i.test(duty[1]!) && (!/^attacks?$/i.test(duty[2]!) || /if able$/i.test(s))) {
     const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(duty[1]!) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(duty[1]!);
     const nextT = /until your next turn$/i.test(s);
