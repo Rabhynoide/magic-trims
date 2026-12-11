@@ -587,12 +587,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         else if (sEff.to === "exile") {
           // Face cachée : seul le lanceur voit la carte.
           const exiled = moveCardTo(g, id, "exile", "top");
-          exiled.revealedTo = [caster.id];
+          if (sEff.faceUp) addRevealed(g, exiled, g.turnOrder);
+          else exiled.revealedTo = [caster.id];
           state.exiledThisWay.push(id);
           exiled.exiledWith = ability?.sourceId ?? source.instanceId;
         } else if ((sEff.to === "hand" && !(sEff.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (sEff.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
         else {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
+          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: sEff.yourControl ? caster.id : owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
             // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
             c_noteObject(entered.instanceId);
