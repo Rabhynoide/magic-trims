@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
+import { MusicPlayer } from "../components/MusicPlayer";
 import { AnimationLayer } from "../components/AnimationLayer";
 import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
@@ -155,6 +156,7 @@ export function Table() {
       <TurnClock view={view} />
       <CardZoom view={view} />
       <AnimationLayer view={view} />
+      <MusicPlayer />
       <Overlays />
     </div>
     </StackTargetsProvider>
