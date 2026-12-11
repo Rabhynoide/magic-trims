@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Règles : quand un joueur quitte la partie pendant un choix d'effets de remplacement, le joueur suivant choisit à sa place (800.4h), et « au début de l'étape de fin de chaque adversaire » ne se déclenche plus pendant le tour d'un joueur parti (800.4j) ; Lethal Scheme laisse choisir l'ordre dans lequel les créatures connivent (701.50c) (PR 590)
+- Bots de test des campagnes : ils répondent maintenant aux sorts adverses (Swan Song, Negate, Force of Will…) et lancent Toxic Deluge, Animate Dead et Abhorrent Oculus, jamais joués jusqu'ici (PR 586).
 - Règles : une créature à disparition sans marqueur de temps ne déclenche plus sa capacité d'entretien (702.63b), l'âme liée ne se déclenche que si les deux créatures sont non appariées (702.95a), et le mode d'une capacité activée modale (Survivor's Med Kit) se choisit en l'activant (602.2b) (PR 589)
 - Bots : en fin de partie (dès le tour 24 sur 60), ils acceptent de plus en plus de s'exposer à la riposte et finissent par tout engager au tour 40 : sur 49 parties de la dernière campagne qui n'avaient pas de vainqueur, 15 se terminent désormais (1 avant) (PR 588).
 - Journal de partie : « joue <terrain> » s'écrit avant la carte révélée pour qu'il arrive dégagé, et plus rien n'est écrit après l'annonce de la victoire (une seule annonce pour une victoire alternative) (PR 587)
