@@ -13,6 +13,8 @@
 // Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
 //   --max-tours N (60) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
+// Taux de victoire : à la fin d'une campagne complète à 4 joueurs, met à jour packages/core/src/deck/mesure-campagne.ts (liste des decks de l'appli ;
+//   scripts/bots/taux-victoire.mts) : fichier à commiter ensuite. --sans-taux pour ne pas y toucher.
 // Sortie (un seul dossier à zipper) : rapport.md, problemes.csv, decks.csv, cartes.csv, campagne.jsonl (une ligne par partie), replays/ (parties fautives, rejouables avec parties.mts --rejouer).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
@@ -22,6 +24,7 @@ import { creatureStats, deckSupport, foldName, isCreature, playBotGame, REPLAY_F
 import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
+import { majTauxVictoire } from "./taux-victoire.mts";
 import { chargerSources, LIBELLE_SOURCE, lireSources, type Source } from "./sources.mts";
 
 const args = process.argv.slice(2);
@@ -216,5 +219,6 @@ clearInterval(progression);
 process.stderr.write("\n");
 const incomplet = termines < restants.length;
 ecrireRapport();
+if (!incomplet && !args.includes("--sans-taux")) console.log(majTauxVictoire(outDir));
 if (incomplet) console.log(`Campagne interrompue : ${restants.length - termines} parties restantes. Relance la même commande pour reprendre.`);
 process.exit(0);
