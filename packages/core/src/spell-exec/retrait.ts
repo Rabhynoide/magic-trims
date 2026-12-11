@@ -4,7 +4,7 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
-import { addCounters, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
@@ -78,6 +78,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "delayedBatch": {
+      let returnedToughness = 0;
       for (const id of ability?.batch ?? []) {
         const c = (g.cards[id] && editCard(g, id));
         if (!c) continue;
@@ -103,7 +104,20 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           if (effect.extraCounters) c.enterExtraCounters = [{ kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
           const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
           log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+          // Vanish into Memory : l'endurance de l'objet revenu (pas celle d'avant l'exil) ; pas une créature : 0.
+          if (back.zone === "battlefield" && isCreature(g, back)) returnedToughness += Math.max(0, creatureStats(g, back).toughness);
         }
+      }
+      // « If you do, discard cards equal to that creature's toughness » (608.2c : le joueur choisit pendant la résolution).
+      if (effect.discardToughness && returnedToughness > 0) {
+        const n = Math.min(returnedToughness, caster.zones.hand.length);
+        for (let k = 0; k < n; k++) {
+          const hand = [...caster.zones.hand];
+          const options = hand.map((cid) => ({ id: cid, label: cardName(g, g.cards[cid]!) }));
+          const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(caster.id, `${sourceName} : carte à défausser (${k + 1}/${n})`, options, options[options.length - 1]!.id, true);
+          discardCard(g, pick);
+        }
+        if (n > 0) log(g, null, `${caster.name} défausse ${plural(n, "carte")} (${sourceName}).`);
       }
       break;
     }
@@ -283,7 +297,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
-      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}) });
+      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
