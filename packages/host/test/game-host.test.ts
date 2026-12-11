@@ -168,6 +168,17 @@ describe("salon", () => {
     expect(conns[0]!.last("lobby").lobby.players).toHaveLength(2);
   });
 
+  it("transmet le sleeve choisi aux autres joueurs, après validation", () => {
+    const { conns, welcomes } = setup(2);
+    conns.forEach((c, i) => c.send({ type: "setDeck", deck: fakeDeck(`P${i}`) }));
+    conns[1]!.send({ type: "setSleeve", sleeve: "etoiles" });
+    conns[0]!.send({ type: "setSleeve", sleeve: "https://exemple.fr/dos.png" }); // refusé : pas un motif ni une data URL
+    conns[0]!.send({ type: "start" });
+    const view = conns[0]!.last("state").view;
+    expect(view.players[welcomes[1]!.playerId]!.sleeve).toBe("etoiles");
+    expect(view.players[welcomes[0]!.playerId]!.sleeve).toBeUndefined();
+  });
+
   it("diffuse le chat", () => {
     const { conns } = setup(2);
     conns[1]!.send({ type: "chat", text: "  Salut !  " });

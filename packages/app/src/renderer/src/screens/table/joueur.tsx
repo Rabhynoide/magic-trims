@@ -5,6 +5,7 @@ import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
 import { session, useSession } from "../../session";
+import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
@@ -50,6 +51,7 @@ export function PlayerArea(props: {
   const { view, playerId } = props;
   const p = view.players[playerId]!;
   const isMe = playerId === view.viewerId;
+  const sleeve = sleeveCss(p.sleeve);
   const battlefieldDrop = useDrop({ zone: "battlefield", playerId }, view);
   const commandDrop = useDrop({ zone: "command", playerId }, view);
   const graveDrop = useDrop({ zone: "graveyard", playerId }, view);
@@ -156,6 +158,7 @@ export function PlayerArea(props: {
   return (
     <section
       className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${eliminated ? "eliminated" : ""}`}
+      style={sleeve ? ({ "--sleeve": sleeve } as React.CSSProperties) : undefined}
     >
       <header className={`player-header ${stackTargets.players.has(playerId) ? "stack-targeted" : ""}`} data-player-id={playerId}>
         <strong className="player-name">{p.name}</strong>
