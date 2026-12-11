@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
@@ -126,6 +126,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const c = id ? g.cards[id] : undefined;
       if (!c) break;
       addRevealed(g, c, g.turnOrder);
+      announceReveal(g, caster.id, [c.instanceId]);
       const name = cardName(g, c);
       const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types);
       const to = fits ? effect.match : effect.otherwise;
@@ -141,6 +142,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "revealLandRestGraveyard": {
       const top = caster.zones.library.slice(0, effect.count);
       for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, caster.id, top);
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       for (const id of top) {
         const c = g.cards[id];
@@ -334,6 +336,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const moved = moveCardTo(g, id, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
           names.push(cardName(g, moved));
         }
+        announceReveal(g, caster.id, revealed);
         log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
         const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
         g.rngState = shuffleInPlace(rest, g.rngState);
@@ -403,6 +406,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
         }
       } else log(g, null, `${owner.name} révèle toute sa bibliothèque sans trouver de carte voulue.`);
+      announceReveal(g, owner.id, revealed);
       const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
       if (effect.restExile) {
         for (const x of rest) moveCardTo(g, x, "exile", "top");
@@ -587,6 +591,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (source.revealedHandFirst) break;
       for (const p of whoOf(effect.who)) {
         for (const id of p.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, p.id, p.zones.hand, g.turnOrder, `Main de ${p.name}`);
         log(g, null, `${p.name} révèle sa main : ${p.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
       }
       break;

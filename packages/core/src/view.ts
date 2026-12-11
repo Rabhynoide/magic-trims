@@ -77,6 +77,8 @@ export interface GameView {
   archenemyId?: PlayerId;
   /** Le monarque, s'il y en a un. */
   monarch?: PlayerId;
+  /** Dernière révélation publique à ce joueur (#366) : cartes montrées, avec le joueur qui les révèle. */
+  reveal?: { seq: number; playerId: PlayerId; label?: string; cards: VisibleCardView[] };
   /** L'initiative (725). */
   initiative?: PlayerId;
   /** Jour ou nuit (726). */
@@ -235,6 +237,13 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   };
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
+  if (g.reveal && g.reveal.to.includes(viewerId)) {
+    for (const c of g.reveal.cards) {
+      const data = g.cardData[c.cardId];
+      if (data) cardData[data.id] = data;
+    }
+    view.reveal = { seq: g.reveal.seq, playerId: g.reveal.playerId, ...(g.reveal.label ? { label: g.reveal.label } : {}), cards: g.reveal.cards.map((c) => ({ ...structuredClone(c), hidden: false as const })) };
+  }
   if (g.initiative) view.initiative = g.initiative;
   if (g.dayNight) view.dayNight = g.dayNight;
   if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);

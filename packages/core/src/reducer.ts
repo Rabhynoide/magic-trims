@@ -22,7 +22,7 @@ import { actions_divers } from "./reducer-actions-divers.js";
 import { AUTO_PASS_LIMIT, nextAutoStep, progressKey } from "./auto-passage.js";
 export { type ActionResult, ActionError } from "./reducer-types.js";
 export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, moveCardTo } from "./reducer-zones.js";
-export { shuffleLibrary, shuffleZone, newInstance, addRevealed, emitUnattached, emit, emitEnters, entryReplacement } from "./reducer-instances.js";
+export { shuffleLibrary, shuffleZone, newInstance, addRevealed, announceReveal, emitUnattached, emit, emitEnters, entryReplacement } from "./reducer-instances.js";
 export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTargetSpecs, splitSecondSpell, assignAbilityTargets, targetName, requiredBlocks, PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 export { dealDamage, creatureDamage, lifelinkGain, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createRoleTokens } from "./reducer-degats.js";
 export { applySpellEffects, startLateSurveil, confirmKey, counterTweakOptions, timeTravelRemoveKey, eachCounterKey, timeTravelObjects, digPicksCount, distributeKey, actingPermanent, clashResultKey, voteKey, discardPlayerKey, WORD_OPTION, villainFacingKey, villainKey, VILLAIN_OPTIONS, villainChoosers, votersFrom, copyPerCreatureOptions, voteParticipants, voteOptionsFor, NO_EXTRA_VOTE, NO_CREATURE_VOTE, noncreatureSpellTypes, keepKey, sacrificeKey, eachSearchKey, keepSeatKey, searchZoneKey, searchZones, orderKey, inChosenOrder, graveyardBottomRun, sacrificeOrder, CREATURE_TYPE_OPTION, digPickKey } from "./reducer-effets.js";

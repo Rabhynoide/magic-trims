@@ -1240,6 +1240,39 @@ textarea:focus {
 .choice-dock .targeting-banner > :last-child:not(:first-child) {
   align-self: flex-end;
 }
+.reveal-panel {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 40%;
+  max-height: 90%;
+  overflow: auto;
+  padding: 8px 12px 10px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 1px solid var(--accent);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+}
+.reveal-panel .center-stack-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.reveal-close {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.reveal-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
 .center-stack-box {
   pointer-events: auto;
   display: flex;

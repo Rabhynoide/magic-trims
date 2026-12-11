@@ -10,7 +10,7 @@ import { makeEffectContext } from "./spell-exec/context.js";
 import { BOTTOM_ORDER_LABEL, CREATURE_TYPE_OPTION, NO_CREATURE_VOTE, NO_EXTRA_VOTE, SEARCH_ZONE_OPTIONS, TYPE_FR, VILLAIN_OPTIONS, WORD_OPTION, actingPermanent, apnapRank, applySpellEffects, askBottomOrder, askOrder, clashBottomKey, clashOpponentKey, clashResultKey, confirmKey, conniveKey, copyPerCreatureOptions, counterTweakOptions, creatureTypesInGame, damageSourceCandidates, digPickKey, digPickLabel, digPicksCount, digSeenKey, digTake, discardPlayerKey, distributeKey, eachCounterKey, eachSearchKey, graveyardBottomRun, inChosenOrder, isGraveyardBottom, keepKey, keepSeatKey, noncreatureSpellTypes, orderKey, pileOpponentKey, pilePickKey, pileSplitKey, restWhere, sacrificeKey, sacrificeOrder, searchZoneKey, searchZones, timeTravelObjects, timeTravelRemoveKey, typeFr, viewLabel, villainChoosers, villainExtraTimes, villainFacingKey, villainFacingPlayers, villainKey, voteKey, voteOptionsFor, voteParticipants } from "./reducer-effets.js";
 import { currentTypeLine, faceTypeLine } from "./reducer-mana.js";
 import { atBottomRoom, cardName, drawCards, drawFirstCount, log, names, plural, ventureOptions } from "./reducer-divers.js";
-import { addRevealed } from "./reducer-instances.js";
+import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { discardCard, moveCardTo } from "./reducer-zones.js";
 import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { pairedPartner, sacrificePermanent, secretNumberKey } from "./reducer-permanents.js";
@@ -1089,6 +1089,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.
         if (victim && !card.revealedHandFirst) {
           for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+          announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
           log(g, null, `${victim.name} révèle sa main : ${victim.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
           card.revealedHandFirst = true;
         }
@@ -1157,6 +1158,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     if (effect.type === "revealLandRestGraveyard") {
       const top = controller.zones.library.slice(0, effect.count);
       for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, controller.id, top);
       const lands = top.filter((id) => /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""));
       if (lands.length <= 1) {
         card.choices = { ...(card.choices ?? {}), [index]: lands };
@@ -1323,6 +1325,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     if (effect.type === "digTop") {
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
+      if (effect.reveal) announceReveal(g, controller.id, looked);
       const options = effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
       const take = digTake(g, controller, effect);
       const max = take === "any" ? options.length : Math.min(take, options.length);

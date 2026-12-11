@@ -14,7 +14,7 @@ const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"]
 import { ActionError, type Handler } from "./reducer-types.js";
 import { cardName, log, names, planeswalk, plural, setMonarch, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, canSee, discardCard, getCard, getPlayer, moveCardTo, getCardToEdit } from "./reducer-zones.js";
-import { addRevealed, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
+import { addRevealed, announceReveal, anyNumberSlots, assertHandSizeRespected, assertMulligansDone, assertStackEmpty, emit, emitUnattached, nextActivePlayer, noteLifeLost, priorityUnits, samePriorityUnit, shuffleLibrary } from "./reducer-instances.js";
 import { missingPerPlayerTarget, noteAttached, payLife, requiredTargets, sacrificePermanent, unlessX } from "./reducer-permanents.js";
 import { RESPONSE_STEPS, assertNoResponseWindow, assertTurnDriver, unitWantsToRespond } from "./reducer-mana.js";
 import { advanceTurn, extraPhaseNext, followingStep, passTurn } from "./reducer-tour.js";
@@ -43,6 +43,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     // Le journal est public : on ne nomme les cartes que si elles sont révélées à tous.
     const what = to === "all" ? names.join(", ") : plural(names.length, "carte");
     log(g, actor.id, `${actor.name} révèle ${what} ${audience}.`);
+    announceReveal(g, actor.id, cardIds, targets);
   },
 
   adjustCommanderDamage(g, actor, { playerId, commanderId, delta, affectLife }) {
