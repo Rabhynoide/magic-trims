@@ -230,7 +230,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         if (isLand && !effect.lands) continue;
         if (effect.landsOnly && !isLand) continue;
         if (effect.notTypes?.some((t) => new RegExp(`\\b${t}\\b`, "i").test(faceTypeLine(g, c, 0)))) continue;
-        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, ...(effect.thisTurn ? {} : { lasting: true }), reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
+        c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, ...(effect.thisTurn ? {} : { lasting: true }), reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
       }
       log(g, null, `${caster.name} peut jouer ${effect.landsOnly ? "les terrains" : effect.lands ? "les terrains et lancer les sorts" : "lancer les sorts"} parmi les cartes exilées ainsi${effect.landsOnly || effect.paid ? "" : ", sans payer leur coût"} (${effect.thisTurn ? "ce tour-ci" : "tant qu'elles restent exilées"}).`);
       break;

@@ -82,9 +82,20 @@ const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
+  // The Indomitable : « You may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles. » (permission de la carte elle-même, sans limite par tour).
+  const own = /^You may cast this card from your graveyard as long as you control (\w+) or more tapped (\w+?)s?(?: and\/or (\w+?)s?)?\.?$/im.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  if (own) {
+    const need = NUMBER_WORDS[own[1]!.toLowerCase()] ?? parseInt(own[1]!, 10);
+    const kinds = [own[2]!, own[3]].filter((k): k is string => !!k);
+    const n = g.players[playerId]!.zones.battlefield.filter((id) => {
+      const c = g.cards[id]!;
+      return c.tapped && kinds.some((k) => hasCreatureType(g, c, k) || new RegExp(`\\b${k}\\b`).test(cardTypeLine(g, c)));
+    }).length;
+    if (need && n >= need) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
+  }
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;

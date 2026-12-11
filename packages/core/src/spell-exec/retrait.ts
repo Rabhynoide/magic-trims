@@ -262,7 +262,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           log(g, null, `${name} reviendra quand ${cardName(g, holder)} quittera le champ de bataille.`);
         }
       }
-      if (effect.type === "exile" && moved.zone === "exile") noteObject(moved.instanceId);
+      if (effect.type === "exile" && moved.zone === "exile") {
+        noteObject(moved.instanceId);
+        // Hostage Taker : « exile … target … You may cast that card » : la carte exilée par cet effet (`playExiledFree`).
+        if (!moved.isToken) state.exiledThisWay = [moved.instanceId];
+      }
       if (effect.type === "exile" && effect.returnAtEnd && !moved.isToken) {
         addDelayedAction(g, { action: "returnBattlefield", cardIds: [moved.instanceId], controllerId: caster.id, player: moved.ownerId });
         log(g, null, `${name} reviendra au début de la prochaine étape de fin de ${g.players[moved.ownerId]!.name}.`);

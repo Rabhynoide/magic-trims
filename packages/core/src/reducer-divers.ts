@@ -663,6 +663,7 @@ export function unprepare(g: GameState, card: CardInstance): void {
  * leave the battlefield, exile it instead…" » (sur le sort, puis sur le permanent qu'il devient).
  */
 export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
+  if (gy?.self && !top) return;
   const sourceId = top?.onceSource ?? gy?.sourceId;
   let source = sourceId ? g.cards[sourceId] : undefined;
   if (!source) return;
