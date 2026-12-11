@@ -161,6 +161,8 @@ export interface GraveyardFilter {
   manaValueX?: boolean;
   /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
   putThisTurn?: boolean;
+  /** Ghost of Ramirez DePietro : « that was discarded or put there from a library this turn ». */
+  discardedOrMilledThisTurn?: boolean;
   /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
   permanent?: "any" | "nonland";
   /** « noncreature, nonland card » (Warden of the Eye) : aucun de ces types. */
@@ -196,7 +198,7 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
   text = text
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -208,7 +210,8 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
     ...(notTypes.length > 0 ? { notTypes } : {}),
     ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
-    ...(m[12] ? { putThisTurn: true } : {}),
+    ...(m[12] && /anywhere/.test(m[12]) ? { putThisTurn: true } : {}),
+    ...(m[12] && /discarded/.test(m[12]) ? { discardedOrMilledThisTurn: true } : {}),
     whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless" }[m[2].trim().toLowerCase()]!]: true } : {}),
@@ -680,7 +683,13 @@ type EffectBase =
       tapped?: boolean;
       /** Paladin Elizabeth Taggerdy : « with mana value X or less …, where X is ~'s power » (force de la source au moment du choix). */
       maxMvSelfPower?: boolean;
+      /** Zara, Renegade Recruiter : « look at defending player's hand. You may put a creature card from it onto the battlefield under your control tapped and attacking … » (carte de la main du joueur attaqué). */
+      fromDefenderHand?: boolean;
+      /** Zara : « Return that creature to its owner's hand at the beginning of the next end step. » */
+      returnAtEnd?: boolean;
     }
+  /** Storm Fleet Negotiator : « Parley — each player reveals the top card of their library. For each nonland card revealed this way, you create a Map token. Then each player draws a card. » */
+  | { type: "parleyMaps" }
   /** Explore : « You may play an additional land this turn. » */
   | { type: "extraLand"; count: number }
   /**
