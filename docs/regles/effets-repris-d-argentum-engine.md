@@ -25,7 +25,7 @@ Mécaniques ajoutées en s'inspirant d'[argentum-engine](https://github.com/wing
 | Séparer en deux tas (Fact or Fiction, Steam Augury) | P | `twoPiles`, `orderKey` | — (« on the bottom in any order » : le contrôleur range le tas, PR 353) | |
 | 702.135 afterlife, 702.92 arme vivante, 702.63 disparition, 702.32 estompement, 702.43 modulaire, 702.54 soif de sang, 702.107 survivance, 702.97 récupération, 702.77 renfort, 702.91 cri de guerre, 702.130 affliction, 702.105 détrôner, 702.100 évolution, 702.149 entraînement, 702.164 toxique | P | `keywordReminderLines` (`text.ts`), `statics.ts`, `triggers.ts` | renfort sur un éphémère non lu ; déchaîner, émeute, mentor, renommée, déchaînement (rampage), provocation, greffe : pas encore | #231 |
 | 702.84 exhumation, 702.128 embaumement, 702.129 éternisation, 702.177 épuisement | P | `keywordReminderLines`, `exileIfLeavesBattlefield`, `activated.ts` (`exhaust`) | coûts autres qu'en mana non lus | #231 |
-| 702.27 rachat, 702.66 fouille | P | `kickerInfo.buyback`, `castSpell.delve` | rachat autre qu'en mana non lu | #231 |
+| 702.27 rachat, 702.66 fouille | P | `kickerInfo.buyback`, `castSpell.delve` | rachat « Sacrifice a land » lu (`kickerInfo.sacrifice` + `buyback`, PR 602) ; restent « Sacrifice three Islands », « Discard two cards », « Pay 4 life » | #231 |
 | 702.35 folie | R | `discardCard`, `madnessExiled`, `MADNESS_CAST`, `castPermission.altCost` | | |
 | 702.138 échappée imprimée, « escapes with », « unless it escaped » | R | `escapeCost`, `card.escaped`, `sacrificeSelf.unlessEscaped` | | |
 | 702.81 retracer, 702.133 saut | R | `graveyardCastOption` (`discard`, `discardLand`) | | |
