@@ -71,6 +71,14 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "animate", self: true, keywords: [], types: ["Artifact"] });
     return true;
   }
+  // Belligerent Yearling : « you may have this creature's base power become equal to that creature's power until end of turn ».
+  if ((m = /^(?:you may )?have (?:~|this creature)'s base power become equal to (that creature's|its) power until end of turn$/i.exec(s)) && result.targets.length === 0) {
+    const stat = quantityOf(`${m[1]!} power`, -1);
+    if (stat) {
+      result.effects.push({ type: "setBasePT", selfPowerOnly: true, power: stat });
+      return true;
+    }
+  }
   // Katsumasa, Tezzeret : « If it's not a Vehicle, it has base power and toughness 1/1 [until end of turn]. »
   if ((m = /^if it(?:'s not| isn't) a vehicle, it has base power and toughness (\d+)\/(\d+)(?: until end of turn)?$/i.exec(s)) && prev?.type === "animate") {
     prev.power = parseInt(m[1]!, 10);

@@ -409,6 +409,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
     .replace(/\buntil end of turn, you may cast them\.?$/i, "")
+    // Descendants' Path : « If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost » (choix à la résolution, `revealTopCastSharingType`).
+    .replace(/\bIf it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost\. /i, "")
     // Mysterious Stranger : « You may cast the copy without paying its mana cost » (choix à la résolution, `exileGraveyardTargetsCopyRandom`).
     .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).

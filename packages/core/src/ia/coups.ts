@@ -645,7 +645,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
       if (spec && modesAtCast(effects)) {
         modeLists.length = 0;
         const max = modesMax(spec, controlsCommander(g, playerId));
-        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx));
+        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length === 1 || l.length === spec.list.length));
       }
       for (const modes of modeLists) {
         const flat = effects && modes ? flattenModes(effects, modes) : effects;

@@ -170,6 +170,14 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
     return true;
   }
+  // Gishath : « reveal that many cards from the top of your library » (le nombre de l'événement) puis les prises.
+  if (/^reveal that many cards from the top of your library$/i.test(s) && (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
+    result.effects.push({ type: "digPicks", count: 0, countEvent: true, reveal: true, picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+    for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
+      followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
+    }
+    return true;
+  }
   if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
     (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
     (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {

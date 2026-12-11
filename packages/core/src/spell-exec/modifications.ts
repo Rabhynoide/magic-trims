@@ -132,6 +132,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Mass Diminish : « creatures target player controls » : seulement les permanents de ce joueur (s'il est encore une cible légale).
       const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
       if (effect.ofTarget !== undefined && !ofPlayer) break;
+      if (effect.selfPowerOnly) {
+        // 611.2c : la valeur est fixée à la résolution (608.2h) ; seule la force de base change (couche 7b).
+        if (!src || src.zone !== "battlefield") break;
+        addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power } });
+        log(g, null, `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
+        break;
+      }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));
       if (list.length === 0) break;
       addContinuousEffect(g, { layer: "7b", duration: effect.forever ? { type: "forever" } : effect.untilNextTurn ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });

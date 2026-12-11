@@ -373,6 +373,16 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   // Clockspinning : une carte suspendue en exil (702.62b).
   if (card.zone === "exile") {
     if (spec.suspended && isSuspended(g, card)) return true;
+    // Bronzebeak Foragers : une carte exilée avec la source (607.2a), de valeur de mana X si demandé.
+    if (spec.exiledWithSource) {
+      const holder = sourceId ? (g.cards[sourceId]?.ability?.sourceId ?? sourceId) : undefined;
+      if (!holder || card.exiledWith !== holder || card.faceDown) return false;
+      if (spec.exiledWithSource.manaValueX) {
+        const sx = xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
+        if ((g.cardData[card.cardId]?.manaValue ?? 0) !== sx) return false;
+      }
+      return true;
+    }
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;
     return !!spec.exiledOfEvent && !card.faceDown && !!src?.ability?.eventPlayerId && card.ownerId === src.ability.eventPlayerId;
@@ -399,6 +409,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (!perm || perm.zone !== "battlefield" || (data?.manaValue ?? 0) > creatureStats(g, perm).power) return false;
     }
+    if (f.ofChosenType) {
+      // From the Rubble : le type de créature choisi par la source (ou par le permanent dont vient la capacité) en arrivant.
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const chosen = (src?.ability ? g.cards[src.ability.sourceId] : src)?.chosenType;
+      if (!chosen || !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen)) return false;
+    }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     const colorCount = (data?.colors ?? []).length;
@@ -421,6 +437,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
 /** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
 export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean): number {
+  if (modes.entwine) return modes.list.length;
   return controlsCommander && modes.maxWithCommander ? modes.maxWithCommander : modes.max;
 }
 
@@ -434,13 +451,15 @@ export function modesTargeted(effects: SpellEffects | null | undefined): boolean
  */
 export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
   const modes = effects?.modes;
-  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate);
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate || !!modes.entwine);
 }
 
 /** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
 export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
   const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
-  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate;
+  // Intrication (702.42a) : choisir tous les modes coûte le coût d'intrication en plus.
+  const entwine = effects?.modes?.entwine && (chosen?.length ?? 0) > 1 ? effects.modes.entwine : "";
+  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
 const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];

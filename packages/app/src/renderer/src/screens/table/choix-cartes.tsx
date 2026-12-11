@@ -407,9 +407,9 @@ export function GraveyardTargetPicker(props: { view: GameView }) {
   const { view } = props;
   const { targeting } = useUi();
   const spec = targeting?.specs[targeting.chosen.length];
-  if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent)) return null;
+  if (!targeting || (!spec?.graveyard && !spec?.suspended && !spec?.exiledOfEvent && !spec?.exiledWithSource)) return null;
   // Une carte suspendue (en exil) se choisit aussi dans cette fenêtre, avec les permanents possibles ; Time Reaper : une carte en exil.
-  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : spec.exiledOfEvent ? ["exile"] : ["graveyard"];
+  const zones = spec.suspended ? ["graveyard", "exile", "battlefield"] : (spec.exiledOfEvent || spec.exiledWithSource) ? ["exile"] : ["graveyard"];
   const index = targeting.chosen.length;
   // 115.3 : un objet déjà choisi pour un même mot « target » (ou un même coût) ne peut pas l'être de nouveau.
   const taken = new Set(spec.distinct ? targeting.chosen.map((t) => t.id) : []);

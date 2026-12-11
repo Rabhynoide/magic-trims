@@ -232,6 +232,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Bronzebeak Foragers : « put target card with mana value X exiled with this creature into its owner's graveyard ».
+  if ((m = /^put target card( with mana value X)? exiled with (?:~|this [a-z]+|it) into its owner's graveyard$/i.exec(s))) {
+    result.effects.push({ type: "exiledToGraveyard", target: target({ label: "carte exilée avec cette créature", exiledWithSource: { ...(m[1] ? { manaValueX: true } : {}) } }) });
+    return true;
+  }
   // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
   if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
     const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
@@ -282,6 +287,16 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const t = tf ? (filter ? target({ label: permanentLabel(filter), permanent: filter }) : -1) : result.targets.length - 1;
     if (t >= 0) {
       result.effects.push({ type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      return true;
+    }
+  }
+  // Descendants' Path : révélation du dessus, lancer gratuit s'il partage un type de créature avec une créature que l'on contrôle, sinon (ou si on ne la lance pas) dessous.
+  if (/^reveal the top card of your library$/i.test(s)) {
+    const i = sentences.indexOf(sentence);
+    if (/^if it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost\.?$/i.test(sentences[i + 1]?.trim() ?? "") &&
+      /^if you don't cast it, put it on the bottom of your library\.?$/i.test(sentences[i + 2]?.trim() ?? "")) {
+      result.effects.push({ type: "revealTopCastSharingType" });
+      followUps.push(/^if it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost$/i, /^if you don't cast it, put it on the bottom of your library$/i);
       return true;
     }
   }

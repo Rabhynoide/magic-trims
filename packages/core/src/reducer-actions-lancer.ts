@@ -171,7 +171,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || (modesAtCast(parsedEffects) && modes !== undefined));
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue) : undefined;
     const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");

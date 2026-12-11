@@ -209,7 +209,7 @@ export function TargetingBanner() {
   const index = targeting.chosen.length;
   const spec = targeting.specs[index]!;
   // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (plusieurs d'un coup si elles forment un groupe).
-  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent);
+  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource);
   const group = modal ? targetGroup(targeting.specs, index) : null;
   const where = spec.player ? (spec.permanent ? "une carte ou sur « Cibler » à côté d'un joueur" : "« Cibler » à côté d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
   return (

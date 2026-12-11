@@ -89,9 +89,15 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "namedToken", name, count: amount(m[1]!), tapped: !!m[2] });
     return true;
   }
-  if ((m = /^create (?:a|an|one) (tapped )?(X\/X .+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && quantityOf(m[3]!, -1)) {
+  if ((m = /^create X (tapped )?(.+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && !/^X\//.test(m[2]!) && quantityOf(m[3]!, -1)) {
+    // Ghalta and Mavren : « create X 1/1 white Vampire creature tokens with lifelink, where X is the number of other attacking creatures ».
+    result.effects.push({ type: "token", count: quantityOf(m[3]!, -1)!, token: parseToken(m[2]!)!, tapped: !!m[1] });
+    return true;
+  }
+  if ((m = /^create (?:a|an|one) (tapped and attacking |tapped )?(X\/X .+? tokens?(?: with .+?)?), where X is (.+)$/i.exec(s)) && parseToken(m[2]!) && quantityOf(m[3]!, -1)) {
     // Shark Typhoon : « create an X/X blue Shark creature token with flying, where X is that spell's mana value ».
-    result.effects.push({ type: "token", count: 1, token: parseToken(m[2]!)!, tapped: !!m[1], sizeX: quantityOf(m[3]!, -1)! });
+    // Ghalta and Mavren : « create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures ».
+    result.effects.push({ type: "token", count: 1, token: parseToken(m[2]!)!, tapped: !!m[1], ...(/attacking/i.test(m[1] ?? "") ? { attacking: true } : {}), sizeX: quantityOf(m[3]!, -1)! });
     return true;
   }
   if ((m = /^create (?:a|an|one) (tapped )?(.+? tokens?) for each (.+)$/i.exec(s)) && parseToken(m[2]!) && parsePermanentFilter(m[3]!)) {

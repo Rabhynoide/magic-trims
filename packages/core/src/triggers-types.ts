@@ -364,7 +364,7 @@ type TriggerConditionBase =
   /** Dépenser N (700.14) : « Whenever you expend 4 » (Bark-Knuckle Boxer). */
   | { on: "expend"; n: number }
   /** « Whenever ~ is dealt damage ». */
-  | { on: "damaged"; /** Donna Noble : la source ou la créature appariée avec elle (702.95). */ orPaired?: boolean; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
+  | { on: "damaged"; /** Wrathful Raptors : « a Dinosaur you control is dealt damage » (le permanent blessé répond à ce filtre, de son contrôleur d'après la source). */ permanent?: PermanentFilter; /** Donna Noble : la source ou la créature appariée avec elle (702.95). */ orPaired?: boolean; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
   /**
    * Blessures infligées par une source, une fois par source pour des blessures simultanées (603.2c), la quantité étant le total :
    * « ~ deals damage » (Mourning Thrull), « enchanted creature deals damage » (Armadillo Cloak), « equipped creature deals combat damage » (Umezawa's Jitte),

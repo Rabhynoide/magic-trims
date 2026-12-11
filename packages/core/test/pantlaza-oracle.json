@@ -1,0 +1,121 @@
+[
+ {
+  "name": "Pantlaza, Sun-Favored",
+  "typeLine": "Legendary Creature — Dinosaur",
+  "oracleText": "Whenever Pantlaza or another Dinosaur you control enters, you may discover X, where X is that creature's toughness. Do this only once each turn. (Exile cards from the top of your library until you exile a nonland card with that mana value or less. Cast it without paying its mana cost or put it into your hand. Put the rest on the bottom in a random order.)",
+  "manaCost": "{3}{G}{W}",
+  "manaValue": 5,
+  "colors": [
+   "G",
+   "W"
+  ],
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Belligerent Yearling",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Reach\nWhenever another Dinosaur you control enters, you may have this creature's base power become equal to that creature's power until end of turn.",
+  "manaCost": "{1}{G}",
+  "manaValue": 2,
+  "colors": [
+   "G"
+  ],
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Bronzebeak Foragers",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "When this creature enters, for each opponent, exile up to one target nonland permanent that player controls until this creature leaves the battlefield.\n{X}{W}: Put target card with mana value X exiled with this creature into its owner's graveyard. You gain X life.",
+  "manaCost": "{3}{W}{W}",
+  "manaValue": 5,
+  "colors": [
+   "W"
+  ],
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Regal Behemoth",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Trample\nWhen this creature enters, you become the monarch.\nWhenever you tap a land for mana while you're the monarch, add an additional one mana of any color.",
+  "manaCost": "{4}{G}{G}",
+  "manaValue": 6,
+  "colors": [
+   "G"
+  ],
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Wrathful Raptors",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Trample\nWhenever a Dinosaur you control is dealt damage, it deals that much damage to any target that isn't a Dinosaur.",
+  "manaCost": "{4}{R}{R}",
+  "manaValue": 6,
+  "colors": [
+   "R"
+  ],
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Descendants' Path",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, reveal the top card of your library. If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost. If you don't cast it, put it on the bottom of your library.",
+  "manaCost": "{2}{G}",
+  "manaValue": 3,
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "From the Rubble",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose a creature type.\nAt the beginning of your end step, return target creature card of the chosen type from your graveyard to the battlefield with a finality counter on it. (If a creature with a finality counter on it would die, exile it instead.)",
+  "manaCost": "{2}{W}{B}",
+  "manaValue": 4,
+  "colors": [
+   "W",
+   "B"
+  ]
+ },
+ {
+  "name": "Gishath, Sun's Avatar",
+  "typeLine": "Legendary Creature — Dinosaur Avatar",
+  "oracleText": "Vigilance, trample, haste\nWhenever Gishath deals combat damage to a player, reveal that many cards from the top of your library. Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order.",
+  "manaCost": "{5}{R}{G}{W}",
+  "manaValue": 8,
+  "colors": [
+   "R",
+   "G",
+   "W"
+  ],
+  "power": "7",
+  "toughness": "6"
+ },
+ {
+  "name": "Ghalta and Mavren",
+  "typeLine": "Legendary Creature — Dinosaur Vampire",
+  "oracleText": "Trample\nWhenever you attack, choose one —\n• Create a tapped and attacking X/X green Dinosaur creature token with trample, where X is the greatest power among other attacking creatures.\n• Create X 1/1 white Vampire creature tokens with lifelink, where X is the number of other attacking creatures.",
+  "manaCost": "{4}{G}{W}",
+  "manaValue": 6,
+  "colors": [
+   "G",
+   "W"
+  ],
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Tooth and Nail",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Search your library for up to two creature cards, reveal them, put them into your hand, then shuffle.\n• Put up to two creature cards from your hand onto the battlefield.\nEntwine {2} (Choose both if you pay the entwine cost.)",
+  "manaCost": "{5}{G}{G}",
+  "manaValue": 7,
+  "colors": [
+   "G"
+  ]
+ }
+]
