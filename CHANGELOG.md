@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Six cartes d'Ahoy Mateys gérées de plus : Ghost of Ramirez DePietro, Zara, Broadside Bombardiers (fanfaronnade), Arm-Mounted Anchor, Storm Fleet Negotiator (parley), Gemcutter Buccaneer (+6 cartes Commander gérées, PR 638).
 - Hostage Taker, Ramirez DePietro et The Indomitable sont gérés par le moteur : lancer une carte exilée, ou The Indomitable depuis le cimetière avec trois Pirates et/ou Véhicules engagés (+4 cartes Commander gérées, PR 637).
 - Ahoy Mateys : Timestream Navigator, Icon of Ancestry, The Grim Captain's Locker et Port of Karfell sont gérés (coût « sous la bibliothèque », type de créature choisi, échappée donnée aux créatures du cimetière, retour d'une créature engagée). Commander full 19026 → 19032. (PR 636)
 - Ahoy Mateys : Fathom Fleet Captain, Blood Money, Windfall, Distant Melody, Shared Animosity et Siren Stormtamer sont gérés (« pour chaque … ce faisant », « le plus grand nombre de cartes défaussées », type choisi, contre d'un sort qui vous cible). Commander full 18979 → 18992. (PR 634)
