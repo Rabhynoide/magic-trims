@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bot : il rechoisit correctement les cibles après Bolt Bend / Wyll's Reversal et ne tente plus de payer un « counter unless pays » sans le mana, ce qui bloquait des parties (PR 622).
+- **Interface : boutons du bas fixes** : chaque bouton à raccourci (1 à 6, 0) a sa propre largeur ; le libellé de la touche 1 peut changer sans déplacer les autres boutons, un nom de joueur trop long finit en « … » (texte complet dans l'infobulle). Non vérifié à l'écran Windows (PR 621).
 - **Moteur : 40 cartes de plus gérées** : Révolte et Coven sur les capacités déclenchées (Airdrop Aeronauts, Dawnhart Wardens), « jusqu'à la fin de ton prochain tour, tu peux jouer ces cartes » (Reckless Impulse, Light Up the Stage). Moteur 41 (PR 615).
 - **Moteur : 22 cartes de plus gérées** : Leylines (proposées en début de partie, une fois toutes les mains gardées), Valiant (première fois du tour qu'un de tes sorts ou capacités cible la créature), ingestion. Moteur 40 (PR 614).
 - **Moteur plus rapide** : la copie de la partie avant chaque action est environ 25 % plus rapide (parties identiques). (PR 613)
