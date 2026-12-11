@@ -180,7 +180,8 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     if (!line) continue;
     const parts = line.split(/[,;]\s*/).map((p) => p.trim().toLowerCase());
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
-    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents))*$/.test(p);
+    // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
+    const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
     if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
       known++;
       continue;

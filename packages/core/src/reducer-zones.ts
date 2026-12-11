@@ -4,13 +4,13 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue } from "./statics.js";
+import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
-import { cardName, dayNightBound, log, noteDeath, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
+import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
@@ -825,6 +825,8 @@ export function moveCardTo(
         log(g, null, `${owner.name} obtient un emblème : « ${text} »`);
       }
     }
+    // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
+    if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
     emitEnters(g, entered, from === "stack", spellX, true);
   }
   const result = g.cards[id]!;

@@ -119,6 +119,11 @@ export function entersTapped(data: CardData | undefined, faceIndex: number): boo
 }
 
 
+/** 722.3a : « This creature enters prepared. » */
+export function entersPrepared(data: CardData | undefined, faceIndex: number): boolean {
+  return staticsOfData(data, faceIndex).some((s) => s.kind === "entersPrepared");
+}
+
 /** « doesn't untap during your untap step » : le permanent lui-même, ou une aura / un équipement attaché à lui. */
 /** Les permanents que ce joueur dégage pendant l'étape de dégagement des autres (Drumbellower). */
 export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstance[] {

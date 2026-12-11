@@ -34,6 +34,7 @@ export function entersUntapped(g: GameState, card: CardInstance, choice: boolean
       .reduce((n, id) => n + g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(currentTypeLine(g, g.cards[c]!))).length, 0);
     return lands >= s.unlessOpponentLands;
   }
+  if (s.unlessAnyLifeAtMost !== undefined) return g.turnOrder.some((id) => !g.players[id]!.hasConceded && g.players[id]!.life <= s.unlessAnyLifeAtMost!);
   if (s.unlessControl) {
     const types = s.unlessControl;
     const controls = player.zones.battlefield.some((id) => id !== card.instanceId && types.some((t) => new RegExp(`\\b${t}\\b`).test(currentTypeLine(g, g.cards[id]!))));

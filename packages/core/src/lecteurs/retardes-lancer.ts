@@ -102,10 +102,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
     return true;
   }
   // Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep. » / « You draw a card at the beginning of … ».
-  if ((m = /^(its controller|you) (.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (/^you$/i.test(m[1]!) || result.targets.length > 0)) {
-    const you = /^you$/i.test(m[1]!);
+  // Heal, Gravebind : « Draw a card at the beginning of the next turn's upkeep. » (sans sujet : le lanceur).
+  if ((m = /^(?:(its controller|you) )?((?:may )?draw.+|.+) at the beginning of the next turn's upkeep$/i.exec(s)) && (m[1] ? /^you$/i.test(m[1]) || result.targets.length > 0 : /^draw\b/i.test(m[2]!))) {
+    const you = !m[1] || /^you$/i.test(m[1]!);
     // « may draw up to N » : « up to » laisse déjà le choix de 0 carte.
-    const body = `${you ? "you" : "that player"} ${m[2]!.replace(/^may draw up to /i, you ? "draw up to " : "draws up to ")}`;
+    const body = `${you ? "you" : "that player"} ${m[2]!.replace(/^D/, "d").replace(/^may draw up to /i, you ? "draw up to " : "draws up to ")}`;
     const ability = parsePermanentAbilities(`At the beginning of your upkeep, ${body}.`, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
       result.effects.push({ type: "delayedNextUpkeep", who: you ? "you" : { controllerOf: result.targets.length - 1 }, body });

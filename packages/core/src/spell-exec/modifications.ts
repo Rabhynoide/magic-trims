@@ -158,6 +158,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${cardName(g, liveCard(g, host))} gagne ${sign(effect.power)}/${sign(effect.toughness)} jusqu'à la fin du tour.`);
       break;
     }
+    case "tapAttached": {
+      const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+      if (host?.zone === "battlefield" && !host.tapped) {
+        tapCard(g, host);
+        log(g, null, `${cardName(g, host)} s'engage.`);
+      }
+      break;
+    }
     case "untapAttached": {
       const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (host?.zone === "battlefield" && host.tapped) {

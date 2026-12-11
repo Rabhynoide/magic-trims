@@ -331,7 +331,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return { kind: "entersTapped", unlessBasics: n };
   }
-  if ((m = /^~ enters tapped unless you control an? (\w+)(?:,? or an? (\w+))?$/i.exec(l)) && !/^(?:land|creature|permanent)$/i.test(m[1]!)) {
+  if ((m = /^~ enters tapped unless you control an? (\w+)(?:,? or (?:an? )?(\w+))?$/i.exec(l)) && !/^(?:land|creature|permanent)$/i.test(m[1]!)) {
     const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
     return { kind: "entersTapped", unlessControl: [m[1]!, m[2]].filter((w): w is string => !!w).map(cap) };
   }
@@ -368,6 +368,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return { kind: "entersTapped", unlessOpponents: n };
   }
+  // Abandoned Campground : « This land enters tapped unless a player has 13 or less life. »
+  if ((m = /^~ enters tapped unless a player has (\d+) or less life$/i.exec(l))) return { kind: "entersTapped", unlessAnyLifeAtMost: parseInt(m[1]!, 10) };
+  // 722.3a : « This creature enters prepared. »
+  if (/^~ enters prepared$/i.test(l)) return { kind: "entersPrepared" };
   if ((m = /^~ enters tapped unless your opponents control (\w+) or more lands$/i.exec(l))) {
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return { kind: "entersTapped", unlessOpponentLands: n };

@@ -161,6 +161,8 @@ export type StaticAbility =
     }
   /** Toxique N (702.164) : marqueurs poison en plus pour un joueur blessé au combat. */
   | { kind: "toxic"; n: number }
+  /** 722.3a : « This creature enters prepared. » (Adventurous Eater) : il arrive avec la désignation « préparé » (copie du sort préparé en exil, 722.3c). */
+  | { kind: "entersPrepared" }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
@@ -337,6 +339,8 @@ export type StaticAbility =
       unlessOpponents?: number;
       /** Arena of Glory, Luxury Suite… : dégagé si les adversaires contrôlent au moins ce nombre de terrains. */
       unlessOpponentLands?: number;
+      /** Abandoned Campground : « unless a player has 13 or less life » : dégagé si un joueur encore en jeu a au plus ce nombre de points de vie. */
+      unlessAnyLifeAtMost?: number;
       /** Dragonskull Summit : dégagé si l'on contrôle un terrain d'un de ces types (Swamp, Mountain) ; Temple of the Dragon Queen : ou, à défaut, si l'on révèle (`unlessReveal`). */
       unlessControl?: string[];
       /** Blackcleave Cliffs : dégagé si l'on contrôle au plus ce nombre d'autres terrains. */

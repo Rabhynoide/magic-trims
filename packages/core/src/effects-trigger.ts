@@ -752,6 +752,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^(target opponent|target player) becomes the monarch$/i.exec(s))) return [{ type: "monarch", who: { target: target(playerTarget(m[1]!)) } }];
   if (/^untap ~$/i.test(s)) return [{ type: "untapSelf" }];
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
+  // Waterknot, Claustrophobia : « When this Aura enters, tap enchanted creature. »
+  if (/^tap (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.test(s)) return [{ type: "tapAttached" }];
   // Thaumatic Compass : « Untap target attacking creature … and remove it from combat » (la cible précédente).
   if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
