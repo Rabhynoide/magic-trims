@@ -709,7 +709,8 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
       sources.push(other.controllerId === other.ownerId ? other : { ...other, controllerId: other.ownerId });
       continue;
     }
-    if (other.zone !== "battlefield" || other.faceDown) continue;
+    // Un emblème (zone de commandement) dont un seigneur joue dans les couches (`rawStaticsOf`).
+    if (other.zone !== "battlefield" && other.zone !== "command" || other.faceDown) continue;
     if (hasLayerStatic(rawStaticsOf(g, other))) sources.push(other);
   }
   return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), ...(keepResults ? { results: new Map() } : {}) };

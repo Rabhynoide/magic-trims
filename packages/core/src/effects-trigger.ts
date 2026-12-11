@@ -609,7 +609,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Arlinn, the Pack's Hope : « Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with
   // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
   if ((m = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(s))) {
-    const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
+    // Song of Freyalise : « creatures you control gain "{T}: Add …" » = le seigneur « have » d'un emblème.
+    const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => p.replace(/^((?:other )?creatures you control) gain (?=")/i, "$1 have ")).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
     // Une capacité par ligne (comme le texte d'une carte).
     const text = parts.join("\n");
     if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, untilYourNextTurn: true }];

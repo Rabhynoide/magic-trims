@@ -7,6 +7,9 @@ import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
 
+/** « Creatures can't attack you » : aucune limite de force (statique `cantAttackYou`). */
+export const CANT_ATTACK_YOU_ANY = 1_000_000;
+
 /**
  * Lecture et test des filtres de permanents (« creatures you control »), branchés par `effects-match.ts` au chargement : ce module ne doit pas
  * importer les fichiers `effects-*` (cycle d'import à l'évaluation).
@@ -213,7 +216,7 @@ export type StaticAbility =
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
-  | { kind: "cantAttackYou"; maxPower: number; monarch?: boolean }
+  | { kind: "cantAttackYou"; /** `CANT_ATTACK_YOU_ANY` : toute force (« creatures can't attack you »). */ maxPower: number; monarch?: boolean }
   /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
   | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
