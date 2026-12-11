@@ -574,6 +574,8 @@ export interface PermFilter {
   others?: boolean;
   /** La source seulement (Sylvan Advocate : « this creature and land creatures you control get +2/+2 »). */
   self?: boolean;
+  /** Âme liée (702.95) : la source et sa créature appariée, tant qu'elles le sont. */
+  paired?: boolean;
   legendary?: boolean;
   nonlegendary?: boolean;
   token?: boolean;
