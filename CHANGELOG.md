@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Moteur : 40 cartes de plus gérées** : Révolte et Coven sur les capacités déclenchées (Airdrop Aeronauts, Dawnhart Wardens), « jusqu'à la fin de ton prochain tour, tu peux jouer ces cartes » (Reckless Impulse, Light Up the Stage). Moteur 41 (PR 615).
 - **Moteur : 22 cartes de plus gérées** : Leylines (proposées en début de partie, une fois toutes les mains gardées), Valiant (première fois du tour qu'un de tes sorts ou capacités cible la créature), ingestion. Moteur 40 (PR 614).
 - **Moteur plus rapide** : la copie de la partie avant chaque action est environ 25 % plus rapide (parties identiques). (PR 613)
 - **Moteur : 95 cartes de plus gérées** : renfort (backup), mobilisation, mêlée, Pour Mirrodin !, sunburst et converge, Raid « enters with a +1/+1 counter », tuteurs de Rebelles et de Mercenaires ; correctif : un tuteur « artifact creature card » ou « nonland permanent card » ne propose plus que les cartes qui ont les deux types. Moteur 39 (PR 612).
