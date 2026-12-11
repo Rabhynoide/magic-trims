@@ -24,9 +24,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     case "drawUpTo":
       // Arcane Denial : chaque joueur choisit combien de cartes piocher (de 0 à N), hors pile.
+      // The Second Doctor (« Each opponent who does can't attack you ») : la réponse conseillée (celle des bots) est de ne pas piocher
+      // pour un adversaire qui a une créature capable d'attaquer ; sinon les bots s'interdisaient d'attaquer à chaque tour (#456).
+      const bans = effects.some((e) => e.type === "banAttackThisWay" && e.fromDrew);
       for (const p of whoOf(effect.who)) {
         const options = Array.from({ length: effect.max + 1 }, (_, n) => ({ id: String(n), label: plural(n, "carte") }));
-        const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, String(effect.max)));
+        const attaquant = bans && opponentsOf(g, caster.id).some((o) => o.id === p.id)
+          && p.zones.battlefield.some((id) => { const k = g.cards[id]!; return isCreature(g, k) && creatureStats(g, k).power > 0; });
+        const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, attaquant ? "0" : String(effect.max)));
         if (n > 0) {
           drawCards(g, p, n);
           (state.drewThisWay ??= []).push(p.id);
