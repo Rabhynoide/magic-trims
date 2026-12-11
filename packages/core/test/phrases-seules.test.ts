@@ -227,3 +227,53 @@ describe("Phrases seules (lot 2)", () => {
     expect(hasKeyword(g, g.cards[bear]!, "Flying" as never)).toBe(false);
   });
 });
+
+describe("Phrases seules (lot 3)", () => {
+  const GUARDMOUSE = fakeCard("Veteran Guardmouse", { typeLine: "Creature — Mouse Soldier", manaCost: "{3}{R/W}", power: "3", toughness: "4", colors: ["R", "W"], oracleText: "Valiant — Whenever this creature becomes the target of a spell or ability you control for the first time each turn, it gets +1/+0 and gains first strike until end of turn. Scry 1. (Look at the top card of your library. You may put that card on the bottom.)" });
+  const GUIDE = fakeCard("Ruination Guide", { typeLine: "Creature — Eldrazi Drone", manaCost: "{2}{U}", power: "3", toughness: "2", colors: [], oracleText: "Devoid (This card has no color.)\nIngest (Whenever this creature deals combat damage to a player, that player exiles the top card of their library.)\nOther colorless creatures you control get +1/+0." });
+  const LEYLINE = fakeCard("Leyline of Sanctity", { typeLine: "Enchantment", manaCost: "{2}{W}{W}", colors: ["W"], oracleText: "If this card is in your opening hand, you may begin the game with it on the battlefield.\nYou have hexproof. (You can't be the target of spells or abilities your opponents control.)" });
+  const GIANT_GROWTH = fakeCard("Giant Growth", { typeLine: "Instant", manaCost: "{G}", colors: ["G"], oracleText: "Target creature gets +3/+3 until end of turn." });
+
+  it("les cartes sont gérées", () => {
+    for (const c of [GUARDMOUSE, GUIDE, LEYLINE]) expect(cardSupport(c), c.name).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("Valiant : seulement la première fois du tour qu'un de ses sorts la cible", () => {
+    let g = toMain(newTestGame(2));
+    let m: string, a: string, b: string;
+    [g, m] = put(g, "p1", GUARDMOUSE);
+    [g, a] = inHand(g, "p1", GIANT_GROWTH, 0);
+    [g, b] = inHand(g, "p1", GIANT_GROWTH, 1);
+    g = mana(g, "p1", "GG");
+    g = act(g, "p1", { type: "castSpell", cardId: a, targets: [{ kind: "card", id: m }] });
+    expect(g.stack.length).toBe(2);
+    g = act(g, "p1", { type: "castSpell", cardId: b, targets: [{ kind: "card", id: m }] });
+    expect(g.stack.length).toBe(3);
+  });
+
+  it("Ingest : le joueur blessé exile la carte du dessus de sa bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    let guide: string;
+    [g, guide] = put(g, "p1", GUIDE);
+    const top = g.players.p2!.zones.library[0]!;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: guide, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "combatDamage" }));
+    expect(g.cards[top]!.zone).toBe("exile");
+  });
+
+  it("Leyline of Sanctity : proposée une fois toutes les mains gardées", () => {
+    let g = newTestGame(2);
+    g = structuredClone(g);
+    for (const p of Object.values(g.players)) p.handKept = false;
+    let ley: string;
+    [g, ley] = inHand(g, "p2", LEYLINE);
+    g = act(g, "p1", { type: "keepHand" });
+    g = act(g, "p2", { type: "keepHand" });
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    g = act(g, "p2", { type: "chooseReplacement", optionId: "yes" });
+    expect(g.cards[ley]!.zone).toBe("battlefield");
+    expect(g.openingHandActionsDone).toBe(true);
+  });
+});

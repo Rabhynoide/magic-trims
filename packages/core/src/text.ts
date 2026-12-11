@@ -274,6 +274,8 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^backup (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) {
     return [`When this creature enters, put ${counters(n(m[1]!), "+1/+1")} on target creature. If that's another creature, it gains the following abilities until end of turn.`];
   }
+  // Ingestion (702.115a).
+  if (/^ingest$/i.test(l)) return ["Whenever this creature deals combat damage to a player, that player exiles the top card of their library."];
   // Mêlée (702.121a).
   if (/^melee$/i.test(l)) return ["Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a creature this combat."];
   // Pour Mirrodin ! (702.163a).

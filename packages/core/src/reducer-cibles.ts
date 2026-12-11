@@ -322,7 +322,12 @@ export function emitTargeted(g: GameState, instance: CardInstance): void {
   for (const t of instance.targets ?? []) {
     if (t.kind !== "card" || seen.has(t.id) || g.cards[t.id]?.zone !== "battlefield") continue;
     seen.add(t.id);
-    emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId });
+    // Valiant : combientième fois ce tour ce permanent devient la cible d'un sort ou d'une capacité de ce joueur.
+    const target = editCardOf(g, g.cards[t.id]!);
+    const counts = target.targetedThisTurn?.turn === g.turn.number ? { ...target.targetedThisTurn.by } : {};
+    counts[instance.controllerId] = (counts[instance.controllerId] ?? 0) + 1;
+    target.targetedThisTurn = { turn: g.turn.number, by: counts };
+    emit(g, { type: "targeted", cardId: t.id, playerId: instance.controllerId, spellId: instance.instanceId, nth: counts[instance.controllerId]! });
   }
 }
 

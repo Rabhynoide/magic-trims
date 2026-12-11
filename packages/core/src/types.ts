@@ -577,6 +577,8 @@ export interface CardInstance {
   kickCount?: number;
   /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
   colorsSpent?: number;
+  /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
+  targetedThisTurn?: { turn: number; by: Record<PlayerId, number> };
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
   kickedWith?: string[];
   /** Type choisi en arrivant (« As ~ enters, choose a creature type »). */
@@ -1189,6 +1191,8 @@ export interface GameState {
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
+  /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
+  openingHandActionsDone?: boolean;
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];

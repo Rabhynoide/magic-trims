@@ -1,7 +1,8 @@
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
 import { playersChoosingOpeningHand } from "./modes.js";
 import { manaValueOfCost } from "./triggers.js";
-import { grantedTo } from "./statics.js";
+import { grantedTo, staticsOfData } from "./statics.js";
+import { askReplacementChoice } from "./replacement.js";
 import { PUBLIC_ZONES, type CardInstance } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertCount, cardName, deName, drawCards, handSizeDiscards, log, names, plural, zoneFrom, zoneTo } from "./reducer-divers.js";
@@ -13,6 +14,28 @@ import { payLife, tapCard, untap } from "./reducer-permanents.js";
 import { setRoomDoors, unlockCost } from "./reducer-sorts.js";
 import { assertSorceryTiming, cardManaOptions, tapForMana } from "./reducer-mana.js";
 import { payMana } from "./reducer-pile.js";
+
+/**
+ * 103.6, 103.6a : une fois toutes les mains gardées, le premier joueur puis chaque autre joueur dans l'ordre du tour peut mettre sur le
+ * champ de bataille les cartes de sa main de départ qui le permettent (Leylines). Une question par carte (oui par défaut : bots, chrono).
+ */
+function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
+  if (g.openingHandActionsDone || playersChoosingOpeningHand(g).length > 0) return;
+  g.openingHandActionsDone = true;
+  const order = g.turnOrder.slice(g.turnOrder.indexOf(g.turn.activePlayerId)).concat(g.turnOrder.slice(0, g.turnOrder.indexOf(g.turn.activePlayerId)));
+  for (const pid of order) {
+    const player = g.players[pid]!;
+    if (player.hasConceded) continue;
+    for (const id of [...player.zones.hand]) {
+      const card = g.cards[id]!;
+      if (!staticsOfData(g.cardData[card.cardId], 0).some((st) => st.kind === "openingHandBattlefield")) continue;
+      const name = cardName(g, card);
+      if (askReplacementChoice(pid, `Commencer la partie avec ${name} sur le champ de bataille ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non, la garder en main" }], "yes") !== "yes") continue;
+      moveCardTo(g, id, "battlefield", "top");
+      log(g, pid, `${player.name} commence la partie avec ${name} sur le champ de bataille.`);
+    }
+  }
+}
 
 export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" | "forceKeep" | "discardToHandSize" | "lookAtLibraryTop" | "revealLibraryTop" | "unlockDoor" | "payLifeForMana" | "tapForMana"]: Handler<T> } = {
 
@@ -53,6 +76,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     actor.mulliganBottom = 0;
     if (actor.handKept === false) actor.handKept = true;
     log(g, actor.id, `${actor.name} garde sa main et met ${plural(count, "carte")} au-dessous de sa bibliothèque.`);
+    openingHandActions(g);
   },
 
   keepHand(g, actor) {
@@ -62,6 +86,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     }
     actor.handKept = true;
     log(g, actor.id, `${actor.name} garde sa main (${plural(actor.zones.hand.length, "carte")}).`);
+    openingHandActions(g);
   },
 
   forceKeep(g, actor, { playerId }) {
@@ -82,6 +107,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
       actor.id,
       `${actor.name} fait garder sa main à ${target.name} (${plural(target.zones.hand.length, "carte")}${count > 0 ? `, ${plural(count, "carte")} au-dessous de sa bibliothèque` : ""}).`,
     );
+    openingHandActions(g);
   },
 
   discardToHandSize(g, actor, { cardIds }) {
