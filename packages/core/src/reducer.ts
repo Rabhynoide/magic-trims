@@ -87,6 +87,24 @@ export function tryAction(state: GameState, envelope: ActionEnvelope): ActionRes
   return result;
 }
 
+/**
+ * Comme `tryAction`, mais va au bout des questions d'ordre de remplacement (616.1) avec la réponse recommandée :
+ * une action que le moteur annulerait après la question (paiement impossible, 733) est refusée, pour que le bot
+ * ne la propose pas en boucle (#627).
+ */
+export function tryActionThrough(state: GameState, envelope: ActionEnvelope): ActionResult {
+  let result = tryAction(state, envelope);
+  for (let i = 0; i < 6 && result.ok && result.state.replacementChoice; i++) {
+    const pending = result.state.replacementChoice;
+    const base = cloneState(result.state);
+    delete base.replacementChoice;
+    const replay = applyActionWithAnswers(base, pending.envelope, [...pending.answers, pending.recommended]);
+    if (!replay.ok) return { ok: false, error: replay.error };
+    result = replay;
+    if (!result.state.replacementChoice) break;
+  }
+  return result.ok && result.state.replacementChoice ? tryAction(state, envelope) : result;
+}
 
 /**
  * Applique une action à la partie. Ne modifie jamais `state` : retourne un
