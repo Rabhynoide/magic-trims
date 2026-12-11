@@ -51,7 +51,15 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   const extra = withLayerScope(g, () => {
     const { spells, abilities } = testBotExtras(g, botId);
     // Les sorts d'abord (plus rares), les capacités ensuite ; un choix au hasard dans chaque liste.
-    const pick = (list: GameAction[]) => list[Math.floor(hasard(g, botId, 2) * list.length)];
+    // D'abord une carte (ou capacité) au hasard, puis l'une de ses variantes : sinon les cartes qui ont beaucoup de variantes
+    // (X, cibles, modes) éclipsent celles qui n'en ont qu'une (Approach of the Second Sun, Unwind… restaient presque jamais lancées, #507).
+    const pick = (list: GameAction[]) => {
+      const source = (a: GameAction) => (a as { cardId?: string }).cardId ?? "";
+      const cartes = [...new Set(list.map(source))];
+      const carte = cartes[Math.floor(hasard(g, botId, 7) * cartes.length)];
+      const variantes = list.filter((a) => source(a) === carte);
+      return variantes[Math.floor(hasard(g, botId, 2) * variantes.length)];
+    };
     const choisi = hasard(g, botId, 3) < 0.6 ? (pick(spells) ?? pick(abilities)) : (pick(abilities) ?? pick(spells));
     return choisi && tryAction(g, { actorId: botId, action: choisi }).ok ? choisi : null;
   });
@@ -89,7 +97,10 @@ function reponse(g: GameState, botId: PlayerId): GameAction | null {
     const surPile = new Set(g.stack);
     const vise = spells.filter((a) => a.type === "castSpell" && (a.targets ?? []).some((t) => t.kind === "card" && surPile.has(t.id)));
     const liste = vise.length > 0 ? vise : spells;
-    const a = liste[Math.floor(hasard(g, botId, 6) * liste.length)];
+    const cartes = [...new Set(liste.map((x) => (x as { cardId?: string }).cardId))];
+    const carte = cartes[Math.floor(hasard(g, botId, 8) * cartes.length)];
+    const variantes = liste.filter((x) => (x as { cardId?: string }).cardId === carte);
+    const a = variantes[Math.floor(hasard(g, botId, 6) * variantes.length)];
     return a && tryAction(g, { actorId: botId, action: a }).ok ? a : null;
   });
   if (choisi) b.used++;
