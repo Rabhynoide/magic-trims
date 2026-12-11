@@ -360,7 +360,6 @@ test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, v
   // Transmis à l'hôte : la liste des joueurs (ce que voient les autres) suit.
   await expect(maLigne).toHaveAttribute("data-sleeve", "couleurs-BRG");
   // L'image fournie est bien chargée (fichier embarqué dans l'appli).
-  const fond = await page.getByTestId("apercu-sleeve").evaluate((e) => getComputedStyle(e).backgroundImage);
-  expect(fond).toMatch(/BRG.*\.webp/);
+  await expect(page.getByTestId("apercu-sleeve")).toHaveCSS("background-image", /BRG[^"]*\.webp/);
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-sleeve.png" });
 });
