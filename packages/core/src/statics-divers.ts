@@ -176,7 +176,7 @@ export function unlockReduction(g: GameState, playerId: PlayerId): number {
 export function counterRemovalLocked(g: GameState, card: CardInstance, counter: string): boolean {
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
-      for (const s of staticsOf(g, g.cards[id]!)) {
+      for (const s of staticsOfKind(g, g.cards[id]!, "countersLocked")) {
         if (s.kind !== "countersLocked" || s.counter !== counter) continue;
         if (s.whose === "all" || (s.whose === "you" ? card.controllerId === pid : card.controllerId !== pid && !areTeammates(g, pid, card.controllerId))) return true;
       }

@@ -1,6 +1,6 @@
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
-import { battlefield, staticsOf, staticsOfData } from "./statics-acces.js";
+import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
@@ -20,7 +20,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]!.zones.battlefield) {
       const source = g.cards[id]!;
-      for (const s of staticsOf(g, source)) {
+      for (const s of staticsOfKind(g, source, "costReduction")) {
         if (s.kind !== "costReduction") continue;
         if (pid !== playerId && !s.everyone) continue;
         if (s.nthEachTurn) {

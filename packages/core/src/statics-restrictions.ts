@@ -18,7 +18,7 @@ export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = 
   let mana = "";
   const mine = g.players[defenderId]!.zones.battlefield.map((id) => g.cards[id]!);
   for (const card of mine) {
-    for (const s of staticsOf(g, card)) {
+    for (const s of staticsOfKind(g, card, "attackTax")) {
       if (s.kind !== "attackTax") continue;
       const scope = s.scope ?? "both";
       if (planeswalker ? scope === "player" : scope === "planeswalkers") continue;
@@ -154,7 +154,7 @@ export function castTimingRestriction(g: GameState, playerId: PlayerId): "sorcer
   for (const owner of g.turnOrder) {
     const opponent = owner !== playerId && !areTeammates(g, owner, playerId);
     for (const id of g.players[owner]!.zones.battlefield) {
-      for (const s of staticsOf(g, g.cards[id]!)) {
+      for (const s of staticsOfKind(g, g.cards[id]!, "castTiming")) {
         if (s.kind !== "castTiming") continue;
         if (s.who === "opponents" && !opponent) continue;
         if (s.mode === "sorcery") return "sorcery";
@@ -195,7 +195,7 @@ export function countersForbiddenOn(g: GameState, card: CardInstance): boolean {
   const types = cardTypeLine(g, card).split("—")[0]!;
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]!.zones.battlefield) {
-      for (const s of staticsOf(g, g.cards[id]!)) {
+      for (const s of staticsOfKind(g, g.cards[id]!, "noCountersOn")) {
         if (s.kind === "noCountersOn" && s.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(types))) return true;
       }
     }

@@ -402,11 +402,11 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (!defender) return null;
   const power = creatureStats(g, card).power;
   // Mogg Toady : « ~ can't attack unless you control more creatures than defending player ».
-  for (const s of staticsOf(g, card)) {
+  for (const s of staticsOfKind(g, card, "restriction")) {
     if (s.kind === "restriction" && s.attack && s.unlessMoreCreatures && !controlsMoreCreatures(g, card, defenderId)) return `${defender.name} contrôle autant de créatures que toi, ou plus.`;
   }
   // « ~ can't attack unless defending player controls an Island » (508.1c).
-  for (const s of staticsOf(g, card)) {
+  for (const s of staticsOfKind(g, card, "attackDefender")) {
     if (s.kind !== "attackDefender") continue;
     const has = defender.zones.battlefield.some((id) => matchesFilter(g, g.cards[id]!, s.filter, card));
     if (has === s.unless) continue;
@@ -490,7 +490,7 @@ function blockRestrictionIn(g: GameState, blocker: CardInstance, attacker: CardI
   // « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b).
   for (const p of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield)) {
     const source = g.cards[p]!;
-    for (const s of staticsOf(g, source)) {
+    for (const s of staticsOfKind(g, source, "cantBlockMatch")) {
       if (s.kind !== "cantBlockMatch") continue;
       if (s.subject ? !matchesFilter(g, blocker, s.subject, source) : source.instanceId !== blocker.instanceId) continue;
       const ap = creatureStats(g, attacker).power;
