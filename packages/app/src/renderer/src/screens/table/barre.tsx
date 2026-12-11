@@ -200,14 +200,17 @@ function GearMenu() {
         ⚙
       </summary>
       <div className="gear-list">
+        <div className="gear-titre">Jeu</div>
         <ManualManaToggle />
+        <CardLanguageSelect label="Langue des cartes" grille />
+        <div className="gear-titre">Sons</div>
         <SoundSettings />
         <AudioSettings />
         <MusicSettings />
+        <div className="gear-titre">Apparence</div>
         <AnimationSettings />
         <BackgroundSettings />
         <SleeveSettings />
-        <CardLanguageSelect label="Langue des cartes" />
       </div>
     </details>
   );
