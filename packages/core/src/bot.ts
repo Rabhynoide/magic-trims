@@ -474,7 +474,10 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
   const unblocked = powers.slice(blockers.length).reduce((a, b) => a + b, 0);
   const lethal = unblocked >= g.players[defender]!.life;
   const foePower = foes.reduce((sum, f) => sum + untappedCreatures(g, f).reduce((a, c) => a + Math.max(0, creatureStats(g, c).power), 0), 0);
-  const late = g.turn.number >= 30 && foePower < g.players[botId]!.life;
+  // Fin de partie : plus le tour avance (la limite des campagnes est de 60 tours, tous joueurs confondus), plus le bot
+  // accepte de s'exposer à la riposte (puissance adverse jusqu'à 1,5 puis 3 fois sa vie), jusqu'à tout engager en fin de partie.
+  const exposure = g.turn.number >= 40 ? Infinity : g.turn.number >= 32 ? 3 : g.turn.number >= 24 ? 1.5 : 0;
+  const late = foePower < g.players[botId]!.life * exposure;
   return ready
     .filter((card) => {
       const { power, toughness } = creatureStats(g, card);
