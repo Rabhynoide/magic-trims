@@ -11,7 +11,7 @@ import { editCardOf, liveCard } from "./etat-copie.js";
  * permanent, 613.7a), des effets stockés par les sorts et capacités résolus (`GameState.continuousEffects`), des
  * marqueurs de mot-clé et des champs d'état `animated`, `crewed`, `ptBoost`, `ptSwitches`.
  */
-import { evaluateLayers, type Layer, type LayerEffect } from "./layer-engine.js";
+import { evaluateLayers, evaluateLayersUpTo6, finishLayers, type Layer, type LayerEffect, type LayerProgress } from "./layer-engine.js";
 import { CANT_ATTACK_PLAYER, CANT_ATTACK_SOURCE_CONTROLLER, GOADED, GOADED_BY, oracleLines, selfToTilde, stationText } from "./text.js";
 import { countAtLeast, countValue, type CountSpec, isCreatureSubtype, matchesFilterState, rawStaticsOf, staticConditionHolds, type StaticAbility } from "./statics.js";
 import type { CardInstance, ContinuousEffect, GameState } from "./types.js";
@@ -618,6 +618,8 @@ interface LayerWorld {
   results?: Map<CardInstance, Map<string, CardState>>;
   /** Autres calculs qui ne dépendent que de la partie (`memoInScope`). */
   memo?: Map<string, unknown>;
+  /** Évaluations externes arrêtées après la couche 6 (`characteristicsBeforePT`), seulement dans une portée : voir `Started`. */
+  started?: Map<CardInstance, Started>;
   /**
    * Résultats des évaluations imbriquées (par identifiant, « |6 » pour les couches 1 à 6 seules) : sans eux, un effet
    * qui compte des permanents (« +X/+X, où X est le nombre de créatures légendaires que vous contrôlez », Jodah)
@@ -644,6 +646,19 @@ interface ReadOnlyCache {
   g: GameState;
   base?: LayerWorld;
   results: Map<CardInstance, Map<string, CardState>>;
+  started?: Map<CardInstance, Started>;
+}
+
+/**
+ * Une évaluation externe des couches 1 à 6 d'un permanent (sans valeurs imprimées imposées), gardée pour être finie par
+ * la couche 7 si l'évaluation complète du même permanent est demandée ensuite dans la même portée ou la même lecture
+ * seule (#469) : mêmes effets, même monde après la couche 6, mêmes ensembles fixés, donc même résultat qu'une évaluation
+ * complète, sans refaire les couches 1 à 6 (les actions d'état demandent « créature ? » puis l'endurance).
+ */
+interface Started {
+  progress: LayerProgress<CardState>;
+  effects: Eff[];
+  readsPT: { value: boolean };
 }
 let readOnly: ReadOnlyCache | null = null;
 const readOnlyFor = (g: GameState): ReadOnlyCache | null => (readOnly !== null && readOnly.g === g ? readOnly : null);
@@ -790,16 +805,29 @@ function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upT
     const hit = results.get(resultKey) ?? (resultKey === "|6" ? results.get("") : undefined);
     if (hit) return hit;
   }
+  // Évaluation externe sans valeurs imposées, dans une portée ou en lecture seule : les couches 1 à 6 se gardent (`Started`).
+  const startedIn: Map<CardInstance, Started> | undefined = outermost && printed === undefined ? (resultKey !== undefined ? (w.started ??= new Map()) : readKey !== undefined ? (cache!.started ??= new Map()) : undefined) : undefined;
   evaluating.add(card.instanceId);
   try {
-    const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
-    const world = new Map<string, CardState>();
-    for (const s of sources) world.set(s.instanceId, printedIn(w, s));
-    world.set(card.instanceId, base);
-    // Un filtre qui lit la force ou l'endurance (« creatures with power 4 or greater ») interdit d'écarter des effets de la couche 7.
-    const readsPT = { value: false };
-    const effects = layerEffects(g, card, sources, w, readsPT);
-    const result = (upToAbilities ? evaluateLayers(world, effects.filter((e) => typeof e.layer === "number")) : evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value })).get(card.instanceId) ?? base;
+    const started: Started | undefined = upToAbilities ? undefined : startedIn?.get(card);
+    let result: CardState;
+    if (started) {
+      const { readsPT } = started;
+      result = finishLayers(started.progress, started.effects, { id: card.instanceId, ptOnly: () => !readsPT.value }).get(card.instanceId) ?? base;
+    } else {
+      const sources = w.sourceIds.has(card.instanceId) ? w.sources : [card, ...w.sources];
+      const world = new Map<string, CardState>();
+      for (const s of sources) world.set(s.instanceId, printedIn(w, s));
+      world.set(card.instanceId, base);
+      // Un filtre qui lit la force ou l'endurance (« creatures with power 4 or greater ») interdit d'écarter des effets de la couche 7.
+      const readsPT = { value: false };
+      const effects = layerEffects(g, card, sources, w, readsPT);
+      if (upToAbilities) {
+        const progress = evaluateLayersUpTo6(world, effects);
+        result = progress.world.get(card.instanceId) ?? base;
+        startedIn?.set(card, { progress, effects, readsPT });
+      } else result = evaluateLayers(world, effects, { id: card.instanceId, ptOnly: () => !readsPT.value }).get(card.instanceId) ?? base;
+    }
     if (cacheable) w.nested.set(nestedKey, result);
     if (resultKey !== undefined) results!.set(resultKey, result);
     if (readKey !== undefined) readResults!.set(readKey, result);
@@ -846,7 +874,15 @@ export function characteristicsBeforePT(g: GameState, card: CardInstance): CardS
 
 /** Force et endurance : on part des valeurs imprimées, puis le moteur de couches applique les effets (7a à 7d, 613.4). */
 export function computePT(g: GameState, card: CardInstance, printed: { power: number; toughness: number }): { power: number; toughness: number } {
-  const st = evaluateCard(g, card, { ...(scope && scope.g === g ? printedIn(scope, card) : printedState(g, card)), ...printed });
+  const own = scope && scope.g === g ? printedIn(scope, card) : printedState(g, card);
+  // Les valeurs imposées sont les imprimées (le cas courant, `creatureStats`) : c'est l'évaluation sans valeurs imposées,
+  // dont le résultat se partage alors avec `characteristics` dans une portée ou en lecture seule (#469). Seulement pour une
+  // évaluation externe : une évaluation imbriquée lirait les résultats imbriqués gardés, qui peuvent différer (cycles).
+  if (evaluating.size === 0 && own.power === printed.power && own.toughness === printed.toughness) {
+    const full = evaluateCard(g, card);
+    return { power: full.power, toughness: full.toughness };
+  }
+  const st = evaluateCard(g, card, { ...own, ...printed });
   return { power: st.power, toughness: st.toughness };
 }
 
