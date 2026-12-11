@@ -31,6 +31,8 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };
+  // Constant Mists : « Buyback—Sacrifice a land. » (702.27a : un coût supplémentaire qui n'est pas du mana).
+  if ((m = /^Buyback\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]!, buyback: true };
   if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
   const squad = squadCost(text);
   if (squad) return squad;

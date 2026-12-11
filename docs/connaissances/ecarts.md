@@ -47,7 +47,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
 - 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
-- 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263).
+- 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263) ; rachat « Sacrifice a land » lu (PR 603).
 - 702.160 prototype : combiné seulement avec « sans payer son coût », pas avec un autre coût alternatif (PR 265).
 - 702.119 émergence : refusée si le sort demande déjà un sacrifice en coût supplémentaire.
 - 702.132 aide : proposée avant le lancer et valable pour le tour, au lieu d'être décidée pendant le lancer.
