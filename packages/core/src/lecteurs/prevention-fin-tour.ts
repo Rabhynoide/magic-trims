@@ -289,6 +289,7 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     result.modes = {
       min: 1,
       max: 1,
+      atResolution: true,
       list: [
         { label: `Ajouter un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: 1 }] },
         { label: `Retirer un marqueur ${counterLabel(kind)}`, effects: [{ type: "counterSelf", kind, count: -1 }] },

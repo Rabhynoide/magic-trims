@@ -14,10 +14,10 @@ import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
-import { emitTargeted, splitSecondSpell, targetName } from "./reducer-cibles.js";
+import { emitTargeted, legalModes, modesMin, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { cardName, log, names, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
-import { commanderColorCount, commanderColors, controlsCommander } from "./reducer-sorts.js";
+import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
 import { anyNumberSlots, emit, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { opponentsOf } from "./reducer-degats.js";
@@ -402,6 +402,13 @@ export function activateAbility(
   if (cost.discardX) instance.xValue = toDiscard.length;
   if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
+  // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;
+  // un mode sans cible légale ne peut pas être choisi (sans assez de modes possibles, l'activation est refusée).
+  if (modalAtStack(g, instance, ability.effects)) {
+    if (!ability.effects.modes!.countX && legalModes(g, instance).length < modesMin(ability.effects.modes!)) throw new ActionError(`${name} : aucun mode ne peut être choisi.`);
+    instance.modes = { atStack: true };
+    instance.targets = [];
+  }
   g.stack.push(instance.instanceId);
   emitTargeted(g, instance);
   const aimed = instance.targets.length > 0 ? ` sur ${instance.targets.map((t) => targetName(g, t)).join(", ")}` : "";

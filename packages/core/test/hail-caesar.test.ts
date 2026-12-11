@@ -320,9 +320,9 @@ describe("Deck Hail, Caesar : cimetière, sacrifices et marqueurs", () => {
     g.players.p1!.counters.rad = 3;
     g = mana(g, "p1", "C");
     g = act(g, "p1", { type: "activateAbility", cardId: kit, index: 0 });
-    g = act(g, g.priority!.playerId, { type: "passPriority" });
-    g = act(g, g.priority!.playerId, { type: "passPriority" });
+    // 602.2b : le mode se choisit en activant, avant que quiconque reçoive la priorité.
     const ab = g.stack.map((s) => g.cards[s]!).find((x) => x.modes && !x.modes.chosen)!;
+    expect(ab).toBeDefined();
     g = act(g, "p1", { type: "chooseModes", cardId: ab.instanceId, modes: [2] });
     if (g.stack.some((s) => g.cards[s]!.ability?.needsTargets)) g = act(g, "p1", { type: "chooseTargets", cardId: ab.instanceId, targets: [{ kind: "player", id: "p1" }] });
     g = resolveAll(g);
