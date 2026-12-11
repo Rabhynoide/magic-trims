@@ -3,7 +3,7 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../co
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -564,6 +564,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const t = card(effect.target);
       if (!t || t.zone !== "battlefield" || !t.faceDown) break;
       addRevealed(g, t, g.turnOrder);
+      announceReveal(g, caster.id, [t.instanceId]);
       const name = cardName(g, t);
       log(g, null, `${caster.name} révèle ${name} (face cachée).`);
       if (!effect.mayTurnUpIfCreature || !/\bCreature\b/.test(faceTypeLine(g, t, 0))) break;

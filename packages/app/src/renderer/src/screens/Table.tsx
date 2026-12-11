@@ -13,7 +13,7 @@ import { useTriggerTargets, CopyTargetsBanner, MiracleBanner, AutoPassBanner, De
 import { ScryPanel, TriggerOrderPanel, ReplacementChoicePanel, ManaChoicePanel, LegendRulePanel, CommanderZonePanel, ModesPanel, ModesPrompt, ManaPickPrompt } from "./table/panneaux";
 import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar } from "./table/barre";
-import { SharedZones, CenterStack, Log, ZoneViewer } from "./table/centre";
+import { SharedZones, CenterStack, RevealPanel, Log, ZoneViewer } from "./table/centre";
 
 export function Table() {
   const s = useSession();
@@ -83,6 +83,7 @@ export function Table() {
           {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;
               sans pile, le panneau est seul au centre. */}
           <div className="center-layer">
+            <RevealPanel view={view} />
             <CenterStack view={view} />
             <div className="choice-dock">
               <VoteBanner view={view} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
 import { type CardView, type GameView, type PlayerView, type VisibleCardView, logLineKind, logSegments } from "@magic-trims/core";
 import { Card } from "../../components/Card";
@@ -20,6 +20,33 @@ export function SharedZones(props: { view: GameView }) {
         <span className="zone-label">Plan actif</span>
         {view.plane.map((c) => (
           <Card key={c.instanceId} view={view} card={c} size="small" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Cartes révélées (#366) : montrées à tous à gauche de la pile, jusqu'à ce que le joueur ferme le panneau
+ * (ou qu'une nouvelle révélation arrive). Les cartes viennent de la vue : copies figées au moment de la révélation.
+ */
+export function RevealPanel(props: { view: GameView }) {
+  const { view } = props;
+  const [closed, setClosed] = useState(0);
+  const reveal = view.reveal;
+  if (!reveal || reveal.seq <= closed) return null;
+  const who = view.players[reveal.playerId]?.name ?? "?";
+  return (
+    <div className="reveal-panel" data-testid="reveal-panel" aria-label="Cartes révélées">
+      <div className="center-stack-title">
+        {reveal.label ?? `${who} révèle`}
+        <button type="button" className="reveal-close" aria-label="Fermer" onClick={() => setClosed(reveal.seq)}>
+          ✕
+        </button>
+      </div>
+      <div className="reveal-cards">
+        {reveal.cards.map((c, i) => (
+          <Card key={`${reveal.seq}-${i}`} view={view} card={c} size="medium" />
         ))}
       </div>
     </div>

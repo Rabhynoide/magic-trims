@@ -1091,6 +1091,8 @@ export interface GameState {
    * joueur dont une créature lui inflige des blessures de combat le devient. Absent : personne.
    */
   monarch?: PlayerId;
+  /** Dernière révélation publique (cartes montrées à `to`) : l'interface l'affiche à côté de la pile (#366). `cards` = copies figées au moment de la révélation. */
+  reveal?: { seq: number; playerId: PlayerId; to: PlayerId[]; label?: string; cards: CardInstance[] };
   /** L'initiative (725) : le joueur qui l'a, et l'objet qui porte ses capacités déclenchées. */
   initiative?: PlayerId;
   /** Aminatou's Augury : pour chaque groupe de cartes exilées, les types de carte déjà utilisés pour lancer un sort gratuitement. */

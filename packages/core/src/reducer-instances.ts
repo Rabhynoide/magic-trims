@@ -127,6 +127,14 @@ export function addRevealed(g: GameState, card: CardInstance, players: PlayerId[
 }
 
 
+/** Annonce une révélation publique : l'interface montre les cartes (copies figées) à côté de la pile (#366). */
+export function announceReveal(g: GameState, playerId: PlayerId, cardIds: CardInstanceId[], to: PlayerId[] = g.turnOrder, label?: string): void {
+  const cards = cardIds.map((id) => g.cards[id]).filter((c): c is CardInstance => !!c).map((c) => ({ ...(JSON.parse(JSON.stringify(c)) as CardInstance), revealedTo: [...to] }));
+  if (cards.length === 0) return;
+  g.reveal = { seq: (g.reveal?.seq ?? 0) + 1, playerId, to: [...to], ...(label ? { label } : {}), cards };
+}
+
+
 /**
  * Prochain joueur actif dans l'ordre du tour. En tours partagés, on saute les
  * coéquipiers du joueur actuel : c'est l'équipe suivante qui joue.
