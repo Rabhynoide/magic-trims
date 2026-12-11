@@ -379,6 +379,8 @@ export interface CardInstance {
   stayTapped?: boolean;
   /** Âme liée (702.95) : la créature avec laquelle celle-ci est appariée (tant que le même joueur contrôle les deux). */
   pairedWith?: CardInstanceId;
+  /** 701.27f : nombre de fois où ce permanent s'est transformé (une capacité de lui-même ne le transforme que s'il ne l'a pas fait depuis sa mise sur la pile). */
+  transforms?: number;
   cardChoice?: { index: number; /** Présentation dédiée côté interface : séparation en deux tas, choix d'un tas (cartes de chaque tas dans `piles`), vote (votes déjà exprimés dans `votes`, publics, 701.38), donjon (701.49 : choix du donjon ou de la salle suivante), ordre (401.4 : toutes les options, rangées de la plus haute à la plus basse). */ kind?: "pilesSplit" | "pilesPick" | "vote" | "venture" | "order"; piles?: CardInstanceId[][]; votes?: { name: string; option: string }[]; options: CardInstanceId[]; /** Cartes regardées, montrées à côté des options (non choisissables). */ shown?: CardInstanceId[]; min: number; max: number; label: string; playerId?: PlayerId; perPlayer?: boolean; sameLandType?: boolean; /** Moins de cartes que `max` n'est permis que si c'est une seule carte de ce type (Tezzeret). */ lessIfType?: string; /** Prolifération : les options peuvent être des joueurs (« joueur:<id> »). */ proliferate?: boolean; /** Oui / non (Ad Nauseam : « répéter ? ») : l'unique option est le sort lui-même, la choisir répond « oui ». */ confirm?: boolean; /** Répondre « oui » paie ce coût de mana (« unless its controller pays {3} ») ; un paiement impossible est refusé. */ payMana?: string; /** 609.7a : la source de blessures dont la prévention est choisie (le bot prend une source adverse). */ damageSource?: boolean; /** 800.4g : le joueur qui devait choisir a quitté la partie ; le contrôleur de l'objet choisit (options « joueur:<id> ») qui fait ce choix-là à sa place. */ reassign?: Omit<NonNullable<CardInstance["cardChoice"]>, "reassign"> };
   /** Cartes choisies pour chaque effet (par son index). */
   choices?: Record<number, CardInstanceId[]>;
@@ -649,6 +651,8 @@ export interface LastKnown {
 
 export interface StackAbility {
   sourceId: CardInstanceId;
+  /** 701.27f : nombre de transformations de la source quand la capacité a été mise sur la pile (`CardInstance.transforms`). */
+  sourceTransforms?: number;
   sourceName: string;
   /** Texte de la capacité. */
   text: string;

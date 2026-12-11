@@ -340,7 +340,7 @@ export function flushTriggers(g: GameState): boolean {
     instance.faceIndex = p.faceIndex;
     instance.ownerId = p.controllerId;
     instance.revealedTo = [...g.turnOrder];
-    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex };
+    instance.ability = { sourceId: p.source.instanceId, sourceName, text: trigger.text, index: p.index, faceIndex: p.faceIndex, sourceTransforms: g.cards[p.source.instanceId]?.transforms ?? 0 };
     if (p.grantedText) instance.ability.grantedText = p.grantedText;
     const ev = p.event;
     // 608.2h : l'objet du champ de bataille dont elle vient (aussi quand il est parti avec l'événement : 603.10a).

@@ -149,6 +149,7 @@ export function transformPermanent(g: GameState, card: CardInstance, dayNight = 
   const before = cardName(g, card);
   card = editCardOf(g, card);
   card.faceIndex = card.faceIndex === 0 ? 1 : 0;
+  card.transforms = (card.transforms ?? 0) + 1;
   log(g, null, `${before} se transforme en ${cardName(g, card)}.`);
   // Olag, Ludevic's Hubris : « As this creature transforms into ~, it becomes a copy of a creature card exiled with it, except … » (614.1c).
   const asCopy = staticsOfData(g.cardData[card.cardId], card.faceIndex).find((s) => s.kind === "transformCopyExiled");
