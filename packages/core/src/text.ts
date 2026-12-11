@@ -1,3 +1,4 @@
+import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
 /** Outils de lecture du texte Oracle, sans dépendance au reste du moteur. */
 
 /**
@@ -114,7 +115,7 @@ export const NUMBER_WORDS: Record<string, number> = {
 /** Mots-clés de capacités (noms anglais) en minuscules, séparés par « , » ou « and ». */
 export function keywordList(text: string): string[] {
   return text
-    .split(/,\s*and\s+|,\s*|\s+and\s+/)
+    .split(RE_SEPARATEUR_LISTE)
     .map((k) => k.trim().toLowerCase())
     .filter(Boolean);
 }

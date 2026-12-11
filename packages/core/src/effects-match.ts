@@ -9,7 +9,7 @@ import { areTeammates } from "./modes.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
-import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED } from "./motifs-types.js";
+import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
 
 export function parseSpellFilter(text: string): SpellFilter | null {
   const filter: SpellFilter = { types: [], notTypes: [] };
@@ -114,7 +114,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.multicolored && (facts.colors?.length ?? 0) < 2) return false;
   if (filter.monocolored && facts.colors?.length !== 1) return false;
   if (filter.colorless && (facts.colors?.length ?? 0) > 0) return false;
-  if (filter.historic && !/\b(Artifact|Legendary|Saga)\b/.test(facts.typeLine)) return false;
+  if (filter.historic && !RE_ARTEFACT_LEGENDAIRE_SAGA.test(facts.typeLine)) return false;
   if (filter.basic && !/\bBasic\b/.test(facts.typeLine)) return false;
   if (filter.nontoken && facts.isToken) return false;
   if (filter.token && facts.isToken === false) return false;

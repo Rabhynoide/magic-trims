@@ -12,6 +12,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, keywordList } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE } from "../motifs-phrases.js";
 
 /** Force et endurance, animation : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés. */
 export function lireAnimation(c: Lecture): boolean {
@@ -141,11 +142,11 @@ export function lireAnimation(c: Lecture): boolean {
     keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
     (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X"))
   ) {
-    const timed = /^until end of turn, /i.test(s) || !!m[9];
+    const timed = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s) || !!m[9];
     const who = m[1]!;
     const filter = m[2] ? parsePermanentFilter(m[2]) : null;
     const lastTarget = result.targets.length - 1;
-    const ok = who === "~" ? timed && !/^have /i.test(s.replace(/^until end of turn, /i, "")) : /^that land$/i.test(who) ? lastTarget >= 0 && !timed : !!filter;
+    const ok = who === "~" ? timed && !/^have /i.test(s.replace(RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE, "")) : /^that land$/i.test(who) ? lastTarget >= 0 && !timed : !!filter;
     if (ok) {
       const colors = (m[5] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
       const subtypes = (m[6] ?? "").trim().split(" ").filter(Boolean);

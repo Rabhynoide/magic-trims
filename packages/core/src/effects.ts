@@ -16,6 +16,7 @@ import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { LECTEURS } from "./lecteurs/index.js";
 import { AWAKEN_RE } from "./lecteurs/outils.js";
 import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
+import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 export { selfToTilde };
 export { expandTargetSpecs, graveyardLabel, multiTargetSpecs, specAt, targetGroup } from "./effects-types.js";
@@ -62,7 +63,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const list: NonNullable<SpellEffects["modes"]>["list"] = [];
     const unknownModes: string[] = [];
     for (const line of lines.slice(spreeAt + 1)) {
-      const m = /^\+\s*((?:\{[^}]+\})+)\s*—\s*(.+)$/.exec(line);
+      const m = RE_BONUS_DE_COUT_ET_EFFET.exec(line);
       if (!m) {
         rest.push(line);
         continue;

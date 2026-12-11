@@ -5,6 +5,7 @@
 // `drawReplacement` (`reducer.ts`), qui les rangent dans la file des remplacements (616.1).
 
 import { NUMBER_WORDS } from "./text.js";
+import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
 
 /** Le joueur concerné, du point de vue du contrôleur de l'effet. */
 export type ReplaceWho = "you" | "opponent" | "player";
@@ -76,7 +77,7 @@ export function parseDrawReplace(line: string): { rep: DrawReplace; cond?: strin
   let l = line.trim().replace(/\.$/, "");
   let cond: string | undefined;
   let m: RegExpExecArray | null;
-  if ((m = /^as long as ([^,]+), (if .+)$/i.exec(l))) [cond, l] = [m[1]!, m[2]!];
+  if ((m = RE_TANT_QUE_SI.exec(l))) [cond, l] = [m[1]!, m[2]!];
   if ((m = /^(.+ instead) as long as (.+)$/i.exec(l))) {
     if (cond) return null;
     [l, cond] = [m[1]!, m[2]!];

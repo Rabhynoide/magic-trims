@@ -14,3 +14,5 @@ export const RE_CREATURE_KINDRED = /\b(Creature|Kindred|Tribal)\b/;
 export const RE_TYPE_PERMANENT_NON_TERRAIN = /\b(Creature|Artifact|Enchantment|Planeswalker|Battle)\b/;
 /** Un type de permanent, terrains compris. */
 export const RE_TYPE_PERMANENT = /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/;
+/** Types qui comptent pour « Artifact, Legendary ou Saga » (lignes de types de permanents). */
+export const RE_ARTEFACT_LEGENDAIRE_SAGA = /\b(Artifact|Legendary|Saga)\b/;

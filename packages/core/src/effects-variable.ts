@@ -4,6 +4,7 @@ import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount, parseXValue } from "./statics.js";
 import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
+import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_PIOCHEES_CE_TOUR, RE_LE_NOMBRE_DE } from "./motifs-quantites.js";
 
 /**
  * « the number of creatures you control », « creature on the battlefield »… :
@@ -11,7 +12,7 @@ import { PER_PLAYER, perPlayerCount } from "./effects-subject.js";
  */
 export function countOf(text: string): Amount | null {
   const t = text.trim();
-  if (/^cards? in your hand$/i.test(t)) return "hand";
+  if (RE_CARTES_EN_MAIN.test(t)) return "hand";
   let mc: RegExpExecArray | null;
   // Fountain of Cho : « for each storage counter removed this way » : le nombre retiré en payant le coût (X de la capacité).
   if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
@@ -20,12 +21,12 @@ export function countOf(text: string): Amount | null {
   // Multikicker : « for each time it was kicked ».
   if (/^time (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
   // Groupe (700.8) : « for each creature in your party ».
-  if (/^creatures? in your party$/i.test(t)) return { q: { party: true } };
+  if (RE_CREATURES_DU_GROUPE.test(t)) return { q: { party: true } };
   // Elvish Berserker : « for each creature blocking it », Hunding Gjornersen : « … beyond the first » (les bloqueurs de la source).
   if ((mc = /^creatures? blocking (?:it|~)( beyond the first)?$/i.exec(t))) return { q: { blockingSelf: true, ...(mc[1] ? { beyondFirst: true } : {}) } };
   const way = thisWayOf(t);
   if (way) return { q: { thisWay: way } };
-  const onBattlefield = /^(.+?) on the battlefield$/i.exec(t);
+  const onBattlefield = RE_SUR_LE_CHAMP.exec(t);
   const filter = parsePermanentFilter(onBattlefield ? onBattlefield[1]! : t);
   if (!filter) {
     // Dernier recours : le décompte des effets statiques (domaine, « other creature you control », « opponent you have »…).
@@ -64,7 +65,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
-  if (/^cards? you've drawn this turn$/i.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
+  if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
   if (/^that spell's mana value$/i.test(t)) return { q: { eventSpell: "manaValue" } };
   if (/^that spell's mana value minus the mana spent to cast it$/i.test(t)) return { q: { eventSpell: "underpaid" } };
@@ -109,7 +110,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     const q = quantityOf(m[1]!, lastTarget);
     return q && typeof q === "object" && "q" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
-  if ((m = /^the number of (.+)$/i.exec(t))) return countOf(m[1]!);
+  if ((m = RE_LE_NOMBRE_DE.exec(t))) return countOf(m[1]!);
   if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };
   if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
   // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).

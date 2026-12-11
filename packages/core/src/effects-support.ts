@@ -10,6 +10,7 @@ import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, C
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
+import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
 /** Ce que le moteur sait faire d'une carte. */
 export interface CardSupport {
@@ -340,7 +341,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
       items.push({ title: KEYWORD_HELP.spree!.name, text: KEYWORD_HELP.spree!.help, status: "auto" });
       continue;
     }
-    const spreeMode = spell ? /^\+\s*((?:\{[^}]+\})+)\s*—\s*(.+)$/.exec(line) : null;
+    const spreeMode = spell ? RE_BONUS_DE_COUT_ET_EFFET.exec(line) : null;
     if (spreeMode) {
       const parsed = parseSpellEffects(spreeMode[2]!, name, { alternative: true });
       const status = parsed.effects.length === 0 ? "manual" : parsed.unknown.length === 0 ? "auto" : "partial";

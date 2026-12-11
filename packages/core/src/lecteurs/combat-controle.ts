@@ -11,6 +11,7 @@ import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
 
 /** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
 export function lireCombatControle(c: Lecture): boolean {
@@ -160,7 +161,7 @@ export function lireCombatControle(c: Lecture): boolean {
     followUps.push(/^add an amount of mana of that color equal to your devotion to that color$/i);
     return true;
   }
-  if ((m = /^until your next turn, (.+)$/i.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
+  if ((m = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
     result.effects.push({
       type: "playerUntilNextTurn",
       lifeCantChange: /life total can't change/i.test(m[1]!),

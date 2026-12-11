@@ -12,6 +12,7 @@ import { counterKey } from "./counters.js";
 import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { COLORS } from "./effects-filters.js";
+import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
 export interface ActivationCost {
   /** Coût de mana (« {2}{B}{B} »), vide s'il n'y en a pas. */
@@ -226,7 +227,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       if (m[3] && /exile/i.test(m[4]!)) cost.exileSelf = true;
     }
     else if (/^discard x cards$/i.test(part)) cost.discardX = true;
-    else if (/^discard your hand$/i.test(part)) cost.discardHand = true;
+    else if (RE_DEFAUSSER_SA_MAIN.test(part)) cost.discardHand = true;
     // Ogre Shaman, Greel : « Discard a card at random », « Discard two cards at random ».
     else if ((m = /^discard (a|one|two|three|four) cards? at random$/i.exec(part))) {
       cost.discardCards = { a: 1, one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!;

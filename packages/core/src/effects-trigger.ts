@@ -15,6 +15,7 @@ export function installTriggerTextCheck(check: (text: string) => boolean, static
 /** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
 let staticTextReadable: ((text: string) => boolean) | undefined;
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
+import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BIBLIOTHEQUE, RE_LA_TENTATION_DE_LANNEAU } from "./motifs-phrases.js";
 
 /**
  * Phrases propres aux capacités déclenchées, qui parlent de l'événement
@@ -348,7 +349,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Quilled Greatwurm : « put that many +1/+1 counters on it » (autant que les blessures de l'événement, sur la créature de l'événement).
   if ((m = /^put that many ([+-]1\/[+-]1|\w+) counters on (?:it|that creature)$/i.exec(s)) && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1, times: "event" }];
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
-  if (/^discard your hand$/i.test(s)) return [{ type: "discardHand", who: "you" }];
+  if (RE_DEFAUSSER_SA_MAIN.test(s)) return [{ type: "discardHand", who: "you" }];
   if ((m = new RegExp(`^(?:then )?discard ${NUM} cards unless you discard an? (artifact|creature|land|enchantment|instant|sorcery) card$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
   }
@@ -374,7 +375,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
   }
-  if (/^exile the top card of your library$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
+  if (RE_EXILER_DESSUS_BIBLIOTHEQUE.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];
   // Tibalt, Cosmic Impostor : « Exile the top card of each player's library. »
   if (/^exile the top card of each player's library$/i.test(s)) return [{ type: "exileTop", who: "all", count: 1 }];
   // Stolen Strategy : « exile the top card of each opponent's library ».
@@ -412,7 +413,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile the top card of your library face down$/i.test(s)) return [{ type: "exileTop", who: "you", count: 1, faceDown: true }];
   if (/^put that card into your hand at the beginning of your next end step$/i.test(s)) return [{ type: "delayedToHand" }];
   if (/^each opponent mills cards equal to the number of cards in their hand$/i.test(s)) return [{ type: "mill", who: "opponents", count: "theirHand" }];
-  if (/^the ring tempts you$/i.test(s)) return [{ type: "ringTempts" }];
+  if (RE_LA_TENTATION_DE_LANNEAU.test(s)) return [{ type: "ringTempts" }];
   if (/^transform (?:~|it|him|her)$/i.test(s)) return [{ type: "transformSelf" }];
   if (/^you may transform (?:~|it)$/i.test(s)) return [{ type: "transformSelf", optional: true }];
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
@@ -598,7 +599,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Arlinn, the Pack's Hope : « Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with
   // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
-  if ((m = /^until your next turn, (.+)$/i.exec(s))) {
+  if ((m = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(s))) {
     const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
     // Une capacité par ligne (comme le texte d'une carte).
     const text = parts.join("\n");

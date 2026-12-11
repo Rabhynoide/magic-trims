@@ -9,6 +9,7 @@ import { parseCopyExcept } from "../effects-helpers.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { stackObjectSpec } from "./outils.js";
+import { RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN } from "../motifs-phrases.js";
 
 /** « You may choose new targets for the copy / copies » : phrase de suite d'une copie retardée (avec ou sans point final). */
 const NOUVELLES_CIBLES_COPIE = /^you may choose (?:a )?new targets? for the copy$/i;
@@ -205,7 +206,7 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Cadric, Soul Kindler : « Sacrifice it at the beginning of the next end step. »
-  if (/^sacrifice it at the beginning of the next end step$/i.test(s) && prev?.type === "copyEventCard" && !prev.endStepUnless) {
+  if (RE_SACRIFIER_AU_PROCHAIN_ENTRETIEN_FIN.test(s) && prev?.type === "copyEventCard" && !prev.endStepUnless) {
     prev.sacrificeAtEnd = true;
     return true;
   }
