@@ -821,7 +821,8 @@ textarea:focus {
   grid-template-columns: repeat(2, 1fr);
 }
 .player-area {
-  background: var(--bg-elevated);
+  /* Fond semi-transparent : on devine le fond de table ; les cartes restent opaques. */
+  background: color-mix(in srgb, var(--bg-elevated) 55%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px 8px;
@@ -1128,7 +1129,7 @@ textarea:focus {
 }
 .hand {
   flex: none;
-  background: var(--bg-sunken);
+  background: color-mix(in srgb, var(--bg-sunken) 55%, transparent);
   border-radius: var(--radius);
   padding: 4px 8px;
 }
