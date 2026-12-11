@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Ashling, the Limitless** : les 13 dernières cartes sont gérées (100/100), +26 cartes Commander « full ». Moteur 60 (PR 662).
 - Fin de partie : une fois le gagnant connu, plus personne ne peut jouer (le moteur refuse toute action, les commandes disparaissent) ; seuls le journal, la lecture de la table et « Quitter » restent. L'engrenage, « Signaler un bug », « Abandonner » et « Quitter » ont maintenant l'apparence de boutons.
 - Âme liée : les bonus et capacités donnés aux deux créatures appariées (« both creatures have … », « each of those creatures has … ») sont appliqués ; Breathkeeper Seraph fait revenir la créature morte à ton prochain entretien. +22 cartes Commander gérées (PR 660).
 - Vanish into Memory est gérée : la créature exilée revient au début de ton prochain entretien, puis tu choisis les cartes à défausser selon son endurance une fois revenue. +1 carte Commander gérée (PR 659).
