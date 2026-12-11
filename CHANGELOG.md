@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : « that player » après un joueur ciblé touche bien ce joueur (Diplomacy of the Wastes et Scroll of Griselbrand font perdre la vie à l'adversaire ciblé, Search Warrant compte sa main) (PR 654).
 - L'accueil affiche désormais, après la version du moteur, le nombre de cartes gérées sur le nombre de cartes légales en Commander (19 040 / 32 634) ; la mention « Commander entre amis, jusqu'à 5 joueurs. » disparaît. Rendu Windows non vérifié à l'écran.
 - Lancer un sort dont le nom est traduit (Jet, Fling) : le sacrifice puis la cible sont de nouveau demandés (la lecture du texte recevait le nom français). (PR 652)
 - Menu réglages (engrenage) remis en page : grille libellé/contrôle, sections Jeu / Sons / Apparence (PR 649).

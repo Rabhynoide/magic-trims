@@ -82,7 +82,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
 function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subject: string): Effect[] | null {
   let m: RegExpExecArray | null;
   // Un décompte « they control / in their hand » est propre à chaque joueur touché (`perPlayer`) ; les autres restent ceux du lanceur.
-  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : quantityOf(text, lastTarget()));
+  // « You gain life equal to the number of cards in that player's hand » (Search Warrant) : le pronom désigne un autre joueur que « you »
+  // (la main du joueur de l'événement, reliée ensuite au joueur ciblé par `bindThatPlayer`), jamais un décompte propre à « you ».
+  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? (/^you$/i.test(subject) ? quantityOf(text, -1) : perPlayerCount(text)) : quantityOf(text, lastTarget()));
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
