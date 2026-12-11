@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Lancer un sort dont le nom est traduit (Jet, Fling) : le sacrifice puis la cible sont de nouveau demandés (la lecture du texte recevait le nom français). (PR 652)
 - Menu réglages (engrenage) remis en page : grille libellé/contrôle, sections Jeu / Sons / Apparence (PR 649).
 - Musique d'ambiance (désactivée par défaut) dans l'engrenage : deux morceaux libres de droits intégrés ou les fichiers de ton propre dossier, volume séparé des effets sonores (PR 647).
 - Sleeves : choisis le dos de tes cartes dans l'engrenage (dix motifs dessinés par le code, ou ta propre image réduite) ; les autres joueurs le voient sur ta bibliothèque et ta main, pris en compte à la prochaine partie (PR 646).
