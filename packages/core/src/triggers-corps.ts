@@ -331,6 +331,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
   }
+  // Breathkeeper Seraph : « you may return it … at the beginning of your next upkeep » : le choix appartient à la capacité retardée (603.7),
+  // il se fait à sa résolution ; la capacité « dies » elle-même n'est pas facultative.
+  if (/^you may return (?:it|~) to the battlefield under its owner's control at the beginning of your next upkeep\.?$/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: false };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };

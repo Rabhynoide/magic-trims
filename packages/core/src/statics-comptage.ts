@@ -44,12 +44,25 @@ export function isModified(g: GameState, card: CardInstance): boolean {
 }
 
 
+/**
+ * Âme liée (702.95b) : la source ou sa créature appariée, tant que les deux sont appariées sur le champ de bataille sous le même contrôleur.
+ * Sans test « créature » ici (appelé pendant les couches) : l'appariement prend fin ailleurs quand l'une cesse d'être une créature (702.95e).
+ */
+function pairedWithSource(g: GameState, card: CardInstance, source: { instanceId: string; controllerId: PlayerId }): boolean {
+  const src = g.cards[source.instanceId];
+  const other = src?.pairedWith ? g.cards[src.pairedWith] : undefined;
+  if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield" || other.pairedWith !== src.instanceId || other.controllerId !== src.controllerId) return false;
+  return card.instanceId === src.instanceId || card.instanceId === other.instanceId;
+}
+
+
 /** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
 export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   // Les tests qui ne regardent pas les caractéristiques d'abord : calculer les couches d'un permanent écarté d'avance
   // (« you control » face à un permanent adverse) coûte cher quand un effet compte des permanents (Jodah).
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.self && card.instanceId !== source.instanceId) return false;
+  if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
@@ -76,6 +89,7 @@ function wordRe(t: string): RegExp {
 export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.self) return card.instanceId === source.instanceId;
+  if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;

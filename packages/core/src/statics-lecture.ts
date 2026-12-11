@@ -138,6 +138,13 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
 
 
 function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  // Âme liée (702.95) : « As long as ~ is paired with another creature, both creatures have reach / each of those creatures has "…" / gets +2/+2 » :
+  // un seigneur sur la source et sa créature appariée (filtre `paired`), lu comme « Creatures you control … ».
+  const bond = /^As long as (?:~|this creature) is paired with another creature, (?:both creatures|each of those creatures) (ha(?:s|ve)|gets?) (.+)$/i.exec(line.trim());
+  if (bond) {
+    const read = parseStaticLineRaw(`Creatures you control ${/^ha/i.test(bond[1]!) ? "have" : "get"} ${bond[2]!}`, opts);
+    return read?.kind === "anthem" && !read.condition && !read.when && !read.perCount && !read.player && read.filters.length === 1 ? { ...read, filters: [{ ...read.filters[0]!, paired: true }] } : null;
+  }
   // Skeleton Crew : « Each other creature you control that's a Skeleton or Pirate gets +1/+1. » = « Other Skeletons you control and other Pirates you control get +1/+1. » (liste de sujets = « ou »).
   const orType = /^Each other creature you control that's an? ([A-Z][a-z]+) or ([A-Z][a-z]+) (gets? .+|ha(?:s|ve) .+)$/.exec(line.trim());
   if (orType) return parseStaticLineRaw(`Other ${orType[1]}s you control and other ${orType[2]}s you control ${orType[3]}`, opts);
