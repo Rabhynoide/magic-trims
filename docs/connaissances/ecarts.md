@@ -111,7 +111,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 ## 8. Interface et face cachée (d, S)
 - 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
 - 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) ; « can't attack you or planeswalkers you control » (Sandwurm Convergence) ne protège pas les batailles (PR 423).
-- 508.1d « une seule créature peut attaquer » : obligation non vérifiée dès qu'une autre attaque ; un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
+- 508.1d « une seule créature peut attaquer » : comblé pour l'attaquante (meilleure attaque d'une seule créature, #570) ; un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
 - 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
@@ -119,7 +119,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
 - Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
-- Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; pas de contrôle de « l'attaque la plus obligée » en cas de plusieurs obligations (PR 375).
+- Gideon Jura +2 : une créature qui ne peut attaquer Gideon qu'en payant une taxe n'est pas obligée d'attaquer (508.1d, conforme) ; « l'attaque la plus obligée » est contrôlée seulement avec « une seule créature peut attaquer » (#570), pas quand Gideon et une provocation se disputent la même créature sans cette limite (PR 375).
 - 701.23 Boseiju : recherche de l'adversaire facultative, peut ne rien prendre (conforme au « may », à vérifier avec l'équilibrage) (PR 244).
 - Les autres cas isolés sont rattachés à leur famille ci-dessus. Les mots-clés non lus (prowess, flashback…) relèvent des issues `effet`, pas de ce fichier.
 - Deck Hail, Caesar (PR 480) : V.A.T.S., l'endurance égale des cibles n'est vérifiée qu'au choix des cibles ; Lethal Scheme, les créatures qui ont convoqué connivent dans l'ordre de convocation (701.50c : le joueur choisirait l'ordre) ; Mr. House, seul le mana des Trésors engagés pendant le paiement de l'activation compte (pas un mana de Trésor déjà en réserve).

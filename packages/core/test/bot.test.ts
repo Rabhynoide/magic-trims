@@ -254,6 +254,64 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(action.type === "declareAttackers" && action.attackers.length).toBe(1);
   });
 
+  it("une seule créature peut attaquer, une obligée d'attaquer Gideon et une provoquée : le bot déclare l'attaque qui respecte le plus d'obligations (#570)", () => {
+    let g = keepAllHands(newTestGame(3));
+    const put = (owner: string, card: CardData): string => {
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const kobold = put("p1", fakeCard("Kobold", { typeLine: "Creature — Kobold", manaCost: "{0}", power: "0", toughness: "1" }));
+    const ours = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    const gideon = put("p2", fakeCard("Gideon", { typeLine: "Legendary Planeswalker — Gideon", manaCost: "{3}{W}{W}", loyalty: "6" } as Partial<CardData>));
+    put("p3", fakeCard("Silent Arbiter", { typeLine: "Artifact Creature — Construct", manaCost: "{4}", power: "1", toughness: "5", oracleText: "No more than one creature can attack each combat.\nNo more than one creature can block each combat." }));
+    g.cards[ours]!.goadedBy = ["p3"];
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    const s = r.state;
+    s.forcedAttacks = [{ playerId: "p1", permanentId: gideon, created: 0, turn: s.turn.number, creatureId: kobold }];
+    const declare = (attackers: { cardId: string; defender: string; permanent?: string }[]) => applyAction(s, { actorId: "p1", action: { type: "declareAttackers", attackers } });
+    // La provoquée qui attaque un autre joueur que son provocateur respecte deux obligations (701.15b), le kobold sur Gideon une seule.
+    expect(declare([{ cardId: kobold, defender: "p2", permanent: gideon }]).ok).toBe(false);
+    expect(declare([{ cardId: ours, defender: "p3" }]).ok).toBe(false);
+    expect(declare([]).ok).toBe(false);
+    const best = declare([{ cardId: ours, defender: "p2" }]);
+    expect(best.ok, best.ok ? "" : best.error).toBe(true);
+    const action = chooseBotAction(s, "p1")!;
+    const done = applyAction(s, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+    expect(action).toEqual({ type: "declareAttackers", attackers: [{ cardId: ours, defender: "p2" }] });
+  });
+
+  it("une seule créature peut attaquer et seul le kobold est obligé d'attaquer Gideon : il l'attaque, même sans force (#570)", () => {
+    let g = keepAllHands(newTestGame(3));
+    const put = (owner: string, card: CardData): string => {
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const kobold = put("p1", fakeCard("Kobold", { typeLine: "Creature — Kobold", manaCost: "{0}", power: "0", toughness: "1" }));
+    put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "4", toughness: "4" }));
+    const gideon = put("p2", fakeCard("Gideon", { typeLine: "Legendary Planeswalker — Gideon", manaCost: "{3}{W}{W}", loyalty: "6" } as Partial<CardData>));
+    put("p3", fakeCard("Silent Arbiter", { typeLine: "Artifact Creature — Construct", manaCost: "{4}", power: "1", toughness: "5", oracleText: "No more than one creature can attack each combat.\nNo more than one creature can block each combat." }));
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    const s = r.state;
+    s.forcedAttacks = [{ playerId: "p1", permanentId: gideon, created: 0, turn: s.turn.number, creatureId: kobold }];
+    const action = chooseBotAction(s, "p1")!;
+    const done = applyAction(s, { actorId: "p1", action });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+    expect(action).toEqual({ type: "declareAttackers", attackers: [{ cardId: kobold, defender: "p2", permanent: gideon }] });
+  });
+
   it("provoquées par p2 et p3 limité à une créature : le moteur accepte la meilleure répartition et le bot la déclare", () => {
     let g = keepAllHands(newTestGame(3));
     const put = (owner: string, card: CardData): string => {

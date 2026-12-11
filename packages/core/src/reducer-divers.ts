@@ -366,7 +366,7 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
       const losers = gameLosers(g, opponentsOf(g, player.id), player);
       if (losers.length === 0) continue;
       for (const p of losers) p.lostReason = `${player.name} gagne avec ${rep.via}`;
-      log(g, null, `${player.name} gagne la partie grâce à ${rep.via} !`);
+      logGameEnd(g, `${player.name} gagne la partie grâce à ${rep.via} !`);
       leaveGame(g, losers);
       break;
     }
@@ -470,6 +470,8 @@ export function trueCardName(g: GameState, card: CardInstance): string {
 
 
 export function log(g: GameState, actorId: PlayerId | null, message: string): void {
+  // La partie est finie (104.1) : ce qui se passe encore dans la même action (exils de 800.4a, déclencheurs, étapes) n'est plus écrit.
+  if (g.log[g.log.length - 1]?.final) return;
   // Le nom public d'un objet face cachée commence par un article : « d'une », et une majuscule en tête de phrase.
   if (message.includes(" face cachée")) {
     message = message
@@ -478,6 +480,14 @@ export function log(g: GameState, actorId: PlayerId | null, message: string): vo
   }
   const seq = (g.log[g.log.length - 1]?.seq ?? 0) + 1;
   g.log.push({ seq, actorId, message });
+}
+
+
+/** Annonce la fin de la partie : dernière ligne du journal (une seconde annonce, celle de `leaveGame` après une victoire alternative, est tue). */
+export function logGameEnd(g: GameState, message: string): void {
+  const before = g.log.length;
+  log(g, null, message);
+  if (g.log.length > before) g.log[g.log.length - 1]!.final = true;
 }
 
 

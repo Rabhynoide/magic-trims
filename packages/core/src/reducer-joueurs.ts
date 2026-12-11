@@ -3,7 +3,7 @@ import { areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { staticsOfData } from "./statics.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
-import { cardName, log, names, setMonarch, takeInitiative } from "./reducer-divers.js";
+import { cardName, log, logGameEnd, names, setMonarch, takeInitiative } from "./reducer-divers.js";
 import { emit, nextActivePlayer } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { payMana, resolveTop, syncControl } from "./reducer-pile.js";
@@ -63,7 +63,7 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
   const over = evaluateOutcomeOver(g);
   if (over) {
     const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded).map((id) => g.players[id]!);
-    if (alive.length > 0) log(g, null, `${names(alive)} ${alive.length > 1 ? "gagnent" : "gagne"} la partie.`);
+    if (alive.length > 0) logGameEnd(g, `${names(alive)} ${alive.length > 1 ? "gagnent" : "gagne"} la partie.`);
   }
   // Le monarque quitte la partie : le joueur actif le devient, ou le suivant dans l'ordre du tour si c'est lui qui part (règle 724.4).
   // L'initiative quitte la partie avec son joueur : le joueur actif la prend, ou le suivant (725.4).
