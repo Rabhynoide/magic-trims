@@ -364,12 +364,12 @@ test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, v
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-sleeve.png" });
 });
 
-test("fond de table : seulement « Par défaut », pierre et bois ; l'image est appliquée à la table", async () => {
+test("fond de table : « Par défaut », pierre, bois et image perso ; l'image est appliquée à la table", async () => {
   appli = await lancer(eveil());
   const { page } = appli;
   await page.getByTestId("engrenage").click();
   const choix = page.getByTestId("reglage-fond");
-  await expect(choix.locator("option")).toHaveText(["Par défaut", "Donjon en pierre", "Taverne en bois"]);
+  await expect(choix.locator("option")).toHaveText(["Par défaut", "Donjon en pierre", "Taverne en bois", "Mon image…"]);
   const table = page.getByTestId("table");
   await expect(table).not.toHaveCSS("background-image", /\.webp/);
   await choix.selectOption("wood");
