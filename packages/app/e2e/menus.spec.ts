@@ -219,12 +219,11 @@ test("frise du tour entre les boards : étape en cours, saut d'étape, plus de b
   expect(await placesTouches()).toEqual(placesAvant);
   expect(await coupes()).toEqual([]);
   // Les autres libellés fixes de la touche 1 tiennent aussi dans sa largeur (les noms de joueur peuvent finir en « … »).
-  const tiennent = await appli.page.getByTestId("touche-1").locator(".key-button-label").evaluate((e) => {
+  const coupesTouche1 = await appli.page.getByTestId("touche-1").locator(".key-button-label").evaluate((e) => {
     const libelles = ["OK / Passer", "Passer la priorité", "Passer (pas de réponse)"];
-    const ok = libelles.filter((t) => { e.textContent = t; return e.scrollWidth <= e.clientWidth; });
-    return ok.length === libelles.length;
+    return libelles.filter((t) => { e.textContent = t; return e.scrollWidth > e.clientWidth; }).map((t) => `${t} (${e.scrollWidth} > ${e.clientWidth} px)`);
   });
-  expect(tiennent).toBe(true);
+  expect(coupesTouche1).toEqual([]);
 });
 
 test("bibliothèque, commandement, cimetière et exil : 2 colonnes au format d'une carte (63 × 88)", async () => {

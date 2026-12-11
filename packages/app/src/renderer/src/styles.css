@@ -1159,7 +1159,7 @@ textarea:focus {
   text-align: center;
 }
 /* Largeurs pour le libellé le plus long de chaque touche, avec une marge pour les polices de Windows. */
-.key-button.touche-1 { width: 17em; }
+.key-button.touche-1 { width: 18.5em; }
 .key-button.touche-2 { width: 18em; }
 .key-button.touche-3,
 .key-button.touche-4 { width: 6.5em; }
