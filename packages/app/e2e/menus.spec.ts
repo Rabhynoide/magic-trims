@@ -324,3 +324,12 @@ test("terrains engagés : aucun chevauchement dans la rangée", async () => {
     .toBe(true);
   await appli.page.screenshot({ path: "e2e-captures/terrains-engages.png" });
 });
+
+test("accueil : cartes gérées / légales en Commander après la version, sans l'ancienne devise", async () => {
+  appli = await lancer(cadeau(), async (page) => {
+    await expect(page.getByTestId("cartes-gerees")).toHaveText(/^[\d\s  ]+ \/ [\d\s  ]+ cartes gérées$/);
+    const ligne = page.locator(".home-header p");
+    await expect(ligne).toContainText(/Version .*moteur \d+ · /);
+    await expect(ligne).not.toContainText("Commander entre amis");
+  });
+});
