@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Ahoy Mateys : Admiral Brass, Unsinkable, Coercive Recruiter, Don Andres, the Renegade et Warkite Marauder sont entièrement automatiques (perte de toutes les capacités jusqu'à la fin du tour, force et endurance de base pour toujours, créatures contrôlées mais pas possédées) ; 18 cartes Commander de plus gérées. Moteur 47 (PR 632).
 - Ahoy Mateys : Azure Fleet Admiral, Departed Deckhand, Skeleton Crew, Dire Fleet Ravager, Rakdos Charm et Enterprising Scallywag sont gérés (imblocabilité par le monarque ou sauf par un type, anthem « Skeleton or Pirate », perte du tiers de la vie, « descended »). Commander full 18964 → 18979. (PR 633)
 - Les Pirates (et tout autre type de créature) qui blessent : « Whenever one or more Pirates you control deal damage to your opponents / a player » se lit (Malcolm, Francisco). Une capacité par joueur blessé, combat ou non (Ahoy Mateys, 2 cartes de plus gérées). (PR 631)
 - Correctif : une capacité copiée par Wyll's Reversal (ou Lithoform Engine, Return the Favor…) garde ses cibles, qu'on peut changer ou non ; la partie ne se bloque plus quand le nouveau contrôleur n'a aucune cible légale (PR 630).
