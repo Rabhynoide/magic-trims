@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Moteur plus rapide** : encore moins de recherches des effets qui retirent des capacités (parties identiques). (PR 611)
 - **Moteur : 139 cartes de plus gérées** : Devoid sur les éphémères et rituels, « tap enchanted creature » à l'arrivée d'une Aura (Waterknot), pioche « at the beginning of the next turn's upkeep » sans sujet (Heal), protection contre les artefacts, créatures ou tout, terrains « unless a player has 13 or less life » et « unless you control a Mount or Vehicle », créatures qui arrivent préparées (Adventurous Eater). Moteur 38 (PR 610).
 - **Moteur plus rapide** : les capacités statiques d'un permanent sont retrouvées en une seule recherche (environ 4 % plus rapide, parties identiques). (PR 609)
 - **Moteur plus rapide** : la recherche des effets qui retirent des capacités n'est plus refaite pour chaque permanent (gros plateaux environ 7 % plus rapides, parties identiques). (PR 608)
