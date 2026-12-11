@@ -430,9 +430,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
     return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
   }
-  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
+  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
-    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] ? { extraCounters: true } : {}) }];
+    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
   }
   if (/^increase your speed by 1$/i.test(s)) return [{ type: "increaseSpeed" }];
   if (/^you resolve radiation$/i.test(s)) return [{ type: "radiation" }];
