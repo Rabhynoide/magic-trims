@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Interne : première suite de tests unitaires de l'appli (libellés des menus) (PR 593).
+- Règles : une capacité qui transforme son permanent ne fait rien s'il s'est déjà transformé depuis qu'elle a été mise sur la pile (701.27f) (PR 592)
 - Nettoyage interne : un export inutilisé du moteur est retiré, sans effet en jeu (PR 591).
 - Règles : quand un joueur quitte la partie pendant un choix d'effets de remplacement, le joueur suivant choisit à sa place (800.4h), et « au début de l'étape de fin de chaque adversaire » ne se déclenche plus pendant le tour d'un joueur parti (800.4j) ; Lethal Scheme laisse choisir l'ordre dans lequel les créatures connivent (701.50c) (PR 590)
 - Bots de test des campagnes : ils répondent maintenant aux sorts adverses (Swan Song, Negate, Force of Will…) et lancent Toxic Deluge, Animate Dead et Abhorrent Oculus, jamais joués jusqu'ici (PR 586).
