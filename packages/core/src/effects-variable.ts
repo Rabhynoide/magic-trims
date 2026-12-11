@@ -64,6 +64,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
+  if (/^the greatest number of cards a player discarded this way$/i.test(t)) return { q: { mostDiscarded: true } };
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };
   if (RE_CARTES_PIOCHEES_CE_TOUR.test(t) || /^the number of cards you've drawn this turn$/i.test(t)) return { q: { drawnThisTurn: true } };
   if (/^the number of colors that spell is$/i.test(t)) return { q: { eventSpell: "colors" } };
@@ -353,7 +354,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
  * l'effet précédent. `null` si ce n'est pas une de ces tournures.
  */
 export function thisWayOf(text: string): ThisWay | null {
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];

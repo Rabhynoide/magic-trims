@@ -33,7 +33,8 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "changeTargets", target: target(spec), ...(m[5] ? { toSelf: true } : {}), ...(/^change the target/i.test(m[1]!) ? { mustChange: true } : {}) });
     return true;
   }
-  if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(s)) && /ability/i.test(m[1]!)) {
+  const targetsYours = / that targets you or a creature you control$/i.test(s);
+  if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(targetsYours ? s.replace(/ that targets you or a creature you control$/i, "").replace(/\bspell or ability$/i, "spell or activated or triggered ability") : s)) && /ability/i.test(m[1]!)) {
     // Stifle, Disallow, Tale's End, Consign to Memory : contrer une capacité (et/ou un sort).
     const stackAbility: { activated?: boolean; triggered?: boolean } = {};
     let spell: ReturnType<typeof parseSpellFilter> | undefined;
@@ -54,7 +55,7 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       return true;
     }
     const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
-    result.effects.push({ type: "counter", target: target({ label, stackAbility, ...(spell ? { spell } : {}) }) });
+    result.effects.push({ type: "counter", target: target({ label: targetsYours ? `${label} qui vous cible ou cible l'une de vos créatures` : label, stackAbility, ...(spell ? { spell } : {}), ...(targetsYours ? { targetsYours: true } : {}) }) });
     return true;
   }
   if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {

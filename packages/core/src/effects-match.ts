@@ -352,6 +352,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.triggeredAbility) return !!card.ability && !card.ability.activated && card.controllerId === casterId;
     // Wyll's Reversal : « with one or more targets » ; Radiant Performer : « that targets only a single permanent or player ».
     if (spec.withTargets && !(card.targets?.length)) return false;
+    if (spec.targetsYours && !(card.targets ?? []).some((t) => (t.kind === "player" && t.id === casterId) || (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId && /\bCreature\b/.test(faceData(g, g.cards[t.id]!).typeLine)))) return false;
     if (spec.onlyPermanentOrPlayer) {
       const only = card.targets?.length === 1 ? card.targets[0]! : undefined;
       if (!only || (only.kind === "card" && g.cards[only.id]?.zone !== "battlefield")) return false;

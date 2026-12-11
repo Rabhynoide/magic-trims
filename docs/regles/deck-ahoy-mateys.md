@@ -11,6 +11,12 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 107.1a « each player loses a third of their life, rounded up » (Dire Fleet Ravager) | R | `PlayerCount.lifeFraction` | | |
 | 120.3 « Each creature deals 1 damage to its controller » (Rakdos Charm) | R | effet `damageEachCreatureToController` (chaque créature est la source) | | |
 | 700.11 « you descended this turn » (Enterprising Scallywag) | R | `PlayerState.descendedThisTurn`, condition `player` / `descendedThisTurn` | | |
+| 603.4 « if you control another nontoken Pirate, you may pay {2}. If you do, create … » (Fathom Fleet Captain) | R | `parseTriggerBody` (`condPay`) : paiement optionnel, condition `ifControls` du déclencheur et de l'effet | le paiement est proposé avant la revérification de la condition à la résolution (le joueur peut payer pour rien si la condition tombe entre-temps) | |
+| 701.7 / 111 « For each nontoken creature destroyed this way, create a tapped Treasure token » (Blood Money) | R | synonyme `pour-chaque-creer`, `thisWayOf` (« nontoken » = sans « Token » dans la ligne de type) | | |
+| 701.8 « Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way » (Windfall) | R | `Quantity.mostDiscarded` (`spell-exec/context.ts`) | | |
+| 205.3 « Choose a creature type. Draw a card for each permanent you control of that type » (Distant Melody) | R | synonyme `de-ce-type-choisi` (type choisi en lançant, `chosenType`) | | |
+| 508.2 « it gets +1/+0 for each other attacking creature that shares a creature type with it » (Shared Animosity) | R | `Quantity.sharedTypeAttackers`, `pumpEvent.x` | | |
+| 115 « Counter target spell or ability that targets you or a creature you control » (Siren Stormtamer) | R | `TargetSpec.targetsYours` (`isLegalTarget`) | | |
 | 613.1f / 611.2c « target creature … loses all abilities … until end of turn » (Warkite Marauder, Humble) | R | effet `loseAllAbilities` (`modifications.ts`), effet stocké `loseAllAbilities` en couche 6 (`layers.ts`, `maybeStripped`) | | |
 | 613.4b / 611.2a « It has base power and toughness 4/4 » sans durée (Admiral Brass, Unsinkable) | R | `setBasePT.forever` (effet stocké `basePT`, durée `forever`) | | |
 | « target Pirate creature card from your graveyard » (sous-type et type de carte) | R | `parseGraveyardTarget` (`effects-types.ts`) | | |

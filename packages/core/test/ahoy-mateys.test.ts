@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, parsePermanentAbilities } from "../src/index.js";
 import { advanceUntil, newTestGame } from "./helpers.js";
 import { act, attackWith, mana, put, real, settle, toDamageTrigger, toMain, treasures } from "./ahoy-aide.js";
 import { creatureStats, unblockableBy } from "../src/combat.js";
@@ -109,5 +109,119 @@ describe("Enterprising Scallywag : « descended » (700.11)", () => {
     };
     expect(fin(true)).toBe(1);
     expect(fin(false)).toBe(0);
+  });
+});
+
+describe("Fathom Fleet Captain, Blood Money, Windfall", () => {
+  const lastTreasures = (g: ReturnType<typeof toMain>, p: string) => g.players[p]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && /Treasure/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
+  const bear = (name = "Ours") => real("Skeleton Crew", { name, typeLine: "Creature — Bear", oracleText: "" });
+  const cast = (g: ReturnType<typeof toMain>, card: string, spell: string, cost: string, pool: string) => {
+    g = structuredClone(g);
+    g.cardData[g.cards[card]!.cardId] = { ...real(spell, { manaCost: cost, manaValue: 3 }), id: g.cards[card]!.cardId };
+    g = mana(g, "p1", pool);
+    return settle(act(g, "p1", { type: "castSpell", cardId: card }));
+  };
+  it("Fathom Fleet Captain : paie {2} et crée un jeton Pirate 2/2 seulement avec un autre Pirate non-jeton", () => {
+    const attaque = (autrePirate: boolean) => {
+      let g = toMain(newTestGame(2));
+      let capitaine: string;
+      [g, capitaine] = put(g, "p1", real("Fathom Fleet Captain"));
+      if (autrePirate) [g] = put(g, "p1", real("Malcolm, Keen-Eyed Navigator", { power: "0", toughness: "1" }), 1);
+      g = attackWith(g, "p1", [capitaine], "p2");
+      g = settle(g);
+      const p = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+      g = mana(g, "p1", "CC");
+      if (p) g = act(g, "p1", { type: "decideOptional", cardId: p.instanceId, accept: true });
+      g = settle(g);
+      return g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken && /Pirate/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
+    };
+    expect(attaque(true)).toBe(1);
+    expect(attaque(false)).toBe(0);
+  });
+  it("Blood Money : un Trésor engagé par créature non-jeton détruite", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", bear("A"), 1);
+    [g] = put(g, "p2", bear("B"), 0);
+    [g] = put(g, "p2", bear("C"), 1);
+    g = cast(g, g.players.p1!.zones.hand[0]!, "Blood Money", "{2}{B}{B}", "CCBB");
+    expect(lastTreasures(g, "p1")).toBe(3);
+    expect(g.players.p1!.zones.battlefield.every((id) => g.cards[id]!.tapped)).toBe(true);
+  });
+  it("Windfall : chaque joueur défausse sa main puis pioche autant que le plus gros défausseur", () => {
+    let g = toMain(newTestGame(2));
+    g = structuredClone(g);
+    const p1 = g.players.p1!.zones.hand.length;
+    const p2 = g.players.p2!.zones.hand.length;
+    g = cast(g, g.players.p1!.zones.hand[0]!, "Windfall", "{2}{U}", "CCU");
+    const plus = Math.max(p1 - 1, p2);
+    expect(g.players.p1!.zones.hand.length).toBe(plus);
+    expect(g.players.p2!.zones.hand.length).toBe(plus);
+  });
+});
+
+describe("Distant Melody", () => {
+  it("pioche une carte par permanent du type choisi", () => {
+    let g = toMain(newTestGame(2));
+    g = structuredClone(g);
+    [g] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Bear", oracleText: "" }), 1);
+    [g] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Bear", oracleText: "" }), 2);
+    [g] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Elf", oracleText: "" }), 3);
+    const spell = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[spell]!.cardId] = { ...real("Distant Melody", { manaCost: "{3}{U}", manaValue: 4 }), id: g.cards[spell]!.cardId };
+    g = mana(g, "p1", "CCCU");
+    const avant = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "castSpell", cardId: spell, chosenType: "Bear" } as never);
+    g = settle(g);
+    expect(g.players.p1!.zones.hand.length).toBe(avant - 1 + 2);
+  });
+});
+
+describe("Shared Animosity", () => {
+  it("+1/+0 par autre attaquant qui partage un type de créature avec la créature qui attaque", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, c: string;
+    [g] = put(g, "p1", real("Shared Animosity"), 0);
+    [g, a] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Goblin Pirate", oracleText: "" }), 1);
+    [g, b] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Human Pirate", oracleText: "" }), 2);
+    [g, c] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Bear", oracleText: "" }), 3);
+    g = attackWith(g, "p1", [a, b, c], "p2");
+    g = settle(g);
+    expect(creatureStats(g, g.cards[a]!).power).toBe(4);
+    expect(creatureStats(g, g.cards[b]!).power).toBe(4);
+    expect(creatureStats(g, g.cards[c]!).power).toBe(3);
+  });
+});
+
+describe("Siren Stormtamer", () => {
+  it("lecture : contre un sort ou une capacité qui cible le lanceur ou l'une de ses créatures", () => {
+    expect(cardSupport(real("Siren Stormtamer")).level).toBe("full");
+    const a = parsePermanentAbilities(real("Siren Stormtamer").oracleText!, "Siren Stormtamer", "Creature — Siren Pirate").activated[0]!;
+    const cible = a.effects.targets[0]!;
+    expect(cible.targetsYours).toBe(true);
+    expect(cible.stackAbility).toEqual({ activated: true, triggered: true });
+  });
+  it("jeu : légal contre un sort qui cible notre créature, illégal contre un sort qui cible l'adversaire", () => {
+    const essai = (versAmi: boolean) => {
+      let g = toMain(newTestGame(2));
+      let tamer: string, ami: string, cible: string;
+      [g, tamer] = put(g, "p1", real("Siren Stormtamer"));
+      [g, ami] = put(g, "p1", real("Skeleton Crew", { typeLine: "Creature — Bear", oracleText: "" }), 1);
+      [g, cible] = put(g, "p2", real("Skeleton Crew", { typeLine: "Creature — Bear", oracleText: "" }));
+      // p1 lance un Éclair : la pile contient un sort de p1 qui cible `ami` ou `cible`.
+      const spell = g.players.p1!.zones.hand[0]!;
+      g = structuredClone(g);
+      g.cardData[g.cards[spell]!.cardId] = { ...real("Rakdos Charm"), id: g.cards[spell]!.cardId, name: "Éclair", typeLine: "Instant", oracleText: "Éclair deals 2 damage to any target.", manaCost: "{R}", manaValue: 1 };
+      g = mana(g, "p1", "R");
+      g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: versAmi ? ami : cible }] });
+      g = mana(g, "p1", "U");
+      try {
+        g = act(g, "p1", { type: "activateAbility", cardId: tamer, index: 0, targets: [{ kind: "card", id: spell }] });
+        return "ok";
+      } catch {
+        return "refus";
+      }
+    };
+    expect(essai(true)).toBe("ok");
+    expect(essai(false)).toBe("refus");
   });
 });
