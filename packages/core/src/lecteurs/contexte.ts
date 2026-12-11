@@ -175,6 +175,11 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
     // Comeuppance : « by sources you don't control ».
     if (/^sources you don't control$/i.test(t)) return { by: { notYours: true } };
+    // Surge of Salvation : « black and/or red sources ».
+    if ((mm = /^(white|blue|black|red|green)(?:(?:,? and\/or|,? or) (white|blue|black|red|green))? sources$/i.exec(t))) {
+      const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+      return { by: { colors: [mm[1]!, mm[2]].filter((w): w is string => !!w).map((w) => COLOR[w.toLowerCase()]!) } };
+    }
     const chosen = chosenSource(t);
     if (chosen) return { by: { chosen } };
     if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };

@@ -487,6 +487,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^if a source would deal damage to ~, it deals double that damage to ~ instead$/i.test(l)) return { kind: "doubleDamage", self: true };
   if (/^prevent all damage that would be dealt to you$/i.test(l)) return { kind: "preventToYou" };
   if (/^if a source would deal damage to you or a permanent you control, prevent half that damage, rounded up$/i.test(l)) return { kind: "preventHalfToYours" };
+  // Temple Altisaur : « If a source would deal damage to another Dinosaur you control, prevent all but 1 of that damage. » (615.1a)
+  if ((m = /^if a source would deal damage to (another |other )?(.+? you control), prevent all but (\d+|one|two|three) of that damage$/i.exec(l))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const n = /^\d+$/.test(m[3]!) ? parseInt(m[3]!, 10) : ({ one: 1, two: 2, three: 3 } as Record<string, number>)[m[3]!.toLowerCase()]!;
+    if (filter) return { kind: "preventDamageGroup", filter, allBut: n, ...(m[1] ? { others: true } : {}) };
+  }
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };

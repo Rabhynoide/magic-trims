@@ -120,6 +120,11 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1]!)!, next: false });
     return true;
   }
+  if (/^the next spell of the chosen type you cast this turn can be cast as though it had flash$/i.test(s)) {
+    // Progenitor's Icon : le type de créature choisi en arrivant.
+    result.effects.push({ type: "flashGrant", classes: [], next: true, chosenType: true });
+    return true;
+  }
   if ((m = /^the next (?:(.+?) )?spell you cast this turn can be cast as though it had flash$/i.exec(s)) && parseFlashClasses(m[1] ?? "")) {
     // Savage Summoning : le prochain sort de cette catégorie seulement.
     result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1] ?? "")!, next: true });
