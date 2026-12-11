@@ -10,6 +10,15 @@ import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { stackObjectSpec } from "./outils.js";
 
+/** « You may choose new targets for the copy / copies » : phrase de suite d'une copie retardée (avec ou sans point final). */
+const NOUVELLES_CIBLES_COPIE = /^you may choose (?:a )?new targets? for the copy$/i;
+const NOUVELLES_CIBLES_COPIES = /^you may choose new targets for the copies$/i;
+/** Suite d'une copie sur la pile : « … new targets for the / each copy / copies ». */
+const NOUVELLES_CIBLES_SUITE = /^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i;
+const avecPoint = (re: RegExp): RegExp => new RegExp(`${re.source.slice(0, -1)}\\.?$`, "i");
+const NOUVELLES_CIBLES_COPIE_POINT = avecPoint(NOUVELLES_CIBLES_COPIE);
+const NOUVELLES_CIBLES_COPIES_POINT = avecPoint(NOUVELLES_CIBLES_COPIES);
+
 /** Copies de sorts, de capacités et de permanents : copier un sort ou une capacité (nouvelles cibles), copies retardées, jetons copies et leurs suites (célérité, sacrifice en fin de tour). */
 export function lireCopies(c: Lecture): boolean {
   const { result, target, sentences, followUps } = c;
@@ -62,25 +71,25 @@ export function lireCopies(c: Lecture): boolean {
   }
   // Jaya's Phoenix : « copy the next loyalty ability you activate this turn when you activate it ».
   if (/^copy the next loyalty ability you activate this turn when you activate it$/i.test(s)) {
-    const fresh = /^you may choose (?:a )?new targets? for the copy\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const fresh = NOUVELLES_CIBLES_COPIE_POINT.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
     result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate a loyalty ability, copy that ability.${fresh ? " You may choose new targets for the copy." : ""}`] });
-    if (fresh) followUps.push(/^you may choose (?:a )?new targets? for the copy$/i);
+    if (fresh) followUps.push(NOUVELLES_CIBLES_COPIE);
     return true;
   }
   // Repeated Reverberation : « When you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice. »
   if (/^when you next cast an instant spell, cast a sorcery spell, or activate a loyalty ability this turn, copy that spell or ability twice$/i.test(s)) {
-    const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const fresh = NOUVELLES_CIBLES_COPIES_POINT.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
     const tail = fresh ? " You may choose new targets for the copies." : "";
     result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you cast an instant or sorcery spell, copy that spell twice.${tail}`, `Whenever you activate a loyalty ability, copy that ability twice.${tail}`] });
-    if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+    if (fresh) followUps.push(NOUVELLES_CIBLES_COPIES);
     return true;
   }
   // Leori : « choose a planeswalker type. Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. »
   if (/^choose a planeswalker type$/i.test(s) && /^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
-    const fresh = /^you may choose new targets for the copies\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
+    const fresh = NOUVELLES_CIBLES_COPIES_POINT.test(sentences[sentences.indexOf(sentence) + 2] ?? "");
     result.effects.push({ type: "delayedCopyTriggers", texts: [`Whenever you activate an ability of a {TYPE} planeswalker, copy that ability.${fresh ? " You may choose new targets for the copies." : ""}`], repeat: true, chooseType: true });
     followUps.push(/^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability$/i);
-    if (fresh) followUps.push(/^you may choose new targets for the copies$/i);
+    if (fresh) followUps.push(NOUVELLES_CIBLES_COPIES);
     return true;
   }
   // Return the Favor : « Copy target instant spell, sorcery spell, activated ability, or triggered ability. » (707.10)
@@ -104,7 +113,7 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
-  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
+  if (NOUVELLES_CIBLES_SUITE.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
     prev.newTargets = true;
     return true;
   }
@@ -113,7 +122,7 @@ export function lireCopies(c: Lecture): boolean {
     result.effects.push({ type: "delayedCopyCast", types: ["instant", "sorcery"] });
     return true;
   }
-  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "delayedCopyCast") {
+  if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "delayedCopyCast") {
     prev.newTargets = true;
     return true;
   }
@@ -134,7 +143,7 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
-  if (/^you may choose (?:a )?new targets? for (?:the|each) cop(?:y|ies)$/i.test(s) && prev?.type === "copySpell") {
+  if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "copySpell") {
     prev.newTargets = true;
     return true;
   }
