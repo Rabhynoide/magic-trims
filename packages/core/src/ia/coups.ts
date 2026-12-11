@@ -370,13 +370,15 @@ function stackChoices(ctx: Ctx): boolean {
   }
 
   // Copie d'un sort dont il peut changer les cibles (707.10c) : les mêmes, ou d'autres.
-  const copy = stack.find((c) => c.newTargets && c.controllerId === playerId);
+  // 115.7 : le joueur qui change les cibles (`retargetBy`) les choisit ; la légalité se lit du point de vue du contrôleur du sort.
+  const copy = stack.find((c) => c.newTargets && (c.retargetBy ?? c.controllerId) === playerId);
   if (copy) {
+    const viewer = copy.retargetBy !== undefined ? copy.controllerId : playerId;
     // Mysterious Stranger : une copie lancée sans cibles doit en choisir.
     if ((copy.targets ?? []).length > 0) offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
     const specs = stackTargetSpecs(g, copy);
     if (specs.length > 0) {
-      for (const targets of targetSequences(ctx, expand(g, specs, playerId), playerId, copy.instanceId)) {
+      for (const targets of targetSequences(ctx, expand(g, specs, viewer), viewer, copy.instanceId)) {
         offer(ctx, { type: "chooseTargets", cardId: copy.instanceId, targets });
       }
     }

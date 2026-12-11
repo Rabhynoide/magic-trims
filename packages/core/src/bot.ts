@@ -14,7 +14,7 @@ import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
-import { exchangePairLegal } from "./reducer-cibles.js";
+import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
@@ -230,8 +230,24 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   }
 
   // Ses copies de sorts dont il peut changer les cibles : il garde les mêmes.
-  const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId);
-  if (copy) return { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] };
+  // 115.7 : c'est le joueur qui change les cibles (`retargetBy`, Bolt Bend, Wyll's Reversal) qui les choisit, pas le contrôleur du sort.
+  const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && (c.retargetBy ?? c.controllerId) === botId);
+  if (copy) {
+    const kept = copy.targets ?? [];
+    // « Change the target » (115.7a) : une autre cible légale si elle existe (légalité du point de vue du contrôleur du sort).
+    if (copy.mustChange && kept.length === 1) {
+      const spec = stackTargetSpecs(g, copy)[0];
+      if (spec) {
+        const others: Target[] = [
+          ...g.turnOrder.map((id) => ({ kind: "player", id }) as Target),
+          ...Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack" || c.zone === "graveyard").map((c) => ({ kind: "card", id: c.instanceId }) as Target),
+        ];
+        const other = others.find((t) => !(t.kind === kept[0]!.kind && t.id === kept[0]!.id) && t.id !== copy.instanceId && isLegalTarget(g, spec, t, copy.controllerId, copy.instanceId));
+        if (other) return { type: "chooseTargets", cardId: copy.instanceId, targets: [other] };
+      }
+    }
+    return { type: "chooseTargets", cardId: copy.instanceId, targets: kept };
+  }
 
   // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir).
   const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === botId);
@@ -248,6 +264,11 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   const picking = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && (c.cardChoice.playerId ?? c.controllerId) === botId);
   if (picking) {
     const choice = picking.cardChoice!;
+    // « Counter unless pays » (118.3) : ne payer que si le mana disponible couvre le coût, sinon ne rien payer (le sort est contré).
+    if (choice.payMana) {
+      const pay: GameAction = { type: "chooseCards", cardId: picking.instanceId, cardIds: choice.options.slice(0, 1) };
+      return accepted(g, botId, pay) ? pay : { type: "chooseCards", cardId: picking.instanceId, cardIds: [] };
+    }
     // Prolifération : il ne fait croître que ce qui est à lui (jamais les marqueurs poison ou -1/-1 d'un adversaire… ni les siens).
     if (choice.proliferate) {
       const mine = choice.options.filter((id) => g.cards[id]?.controllerId === botId && !Object.keys(g.cards[id]!.counters).some((k) => k === "-1/-1" || k === "poison"));
