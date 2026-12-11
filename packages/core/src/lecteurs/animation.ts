@@ -4,13 +4,13 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés.
  * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
  */
-import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
-import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, keywordList } from "../text.js";
+import { ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, NUMBER_WORDS, keywordList } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE } from "../motifs-phrases.js";
 
@@ -373,12 +373,25 @@ export function lireAnimation(c: Lecture): boolean {
   }
   // Quandrix Charm : « Target creature has base power and toughness 5/5 until end of turn. » ; Biomass Mutation : « Creatures you control have
   // base power and toughness X/X until end of turn. » (613.4b, couche 7b).
-  if ((m = /^(target (.+?) has|(.+?) have) base power and toughness (\d+|X)\/(\d+|X) until end of turn$/i.exec(s))) {
-    const filter = parsePermanentFilter((m[2] ?? m[3])!);
-    if (filter && filter.types.includes("creature")) {
-      const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
-      if (m[2]) result.effects.push({ type: "setBasePT", target: target({ label: permanentLabel(filter), permanent: filter }), power: pt(m[4]!), toughness: pt(m[5]!) });
-      else result.effects.push({ type: "setBasePT", filter, power: pt(m[4]!), toughness: pt(m[5]!) });
+  // Mass Diminish : « Creatures target player controls have base power and toughness 1/1 until your next turn » ; Will Kenrith : « up to two target
+  // creatures each have base power and toughness 0/3 and lose all abilities until your next turn » (couches 6 et 7b, 611.2a).
+  if ((m = /^(target (.+?) has|(?:(up to )?(one|two|three) target (.+?)s each have)|(.+?) have) base power and toughness (\d+|X)\/(\d+|X)( and loses? all abilities)? (until end of turn|until your next turn)$/i.exec(s.replace(/^until your next turn, (.+)$/i, "$1 until your next turn")))) {
+    const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
+    const next = /next turn/i.test(m[10]!) ? { untilNextTurn: true } : {};
+    const ofPlayer = m[6] ? /^(?:all |each )?(.+?) target (player|opponent) controls?$/i.exec(m[6]) : null;
+    const filter = parsePermanentFilter(ofPlayer ? ofPlayer[1]!.replace(/^creatures$/i, "creature") : (m[2] ?? m[5] ?? m[6])!);
+    const count = m[4] ? NUMBER_WORDS[m[4].toLowerCase()]! : 1;
+    if (filter && filter.types.includes("creature") && !(ofPlayer && filter.controller) && (!m[9] || !m[6])) {
+      if (m[2] || m[4]) {
+        for (let k = 0; k < count; k++) {
+          const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { distinct: true } : {}), ...(m[3] ? { upTo: true } : {}) });
+          if (m[9]) result.effects.push({ type: "loseAllAbilities", target: t, ...next });
+          result.effects.push({ type: "setBasePT", target: t, power: pt(m[7]!), toughness: pt(m[8]!), ...next });
+        }
+      } else {
+        result.effects.push({ type: "setBasePT", filter, power: pt(m[7]!), toughness: pt(m[8]!), ...next, ...(ofPlayer ? { ofTarget: result.targets.length } : {}) });
+        if (ofPlayer) target(playerTarget(ofPlayer[2]!));
+      }
       return true;
     }
   }

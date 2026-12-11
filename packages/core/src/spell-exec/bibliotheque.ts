@@ -176,7 +176,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const had = p.counters[effect.kind] ?? 0;
           if (had <= 0) continue;
           p.counters[effect.kind] = 0;
-          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
         }
         break;
       }
@@ -186,7 +186,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const got = effect.kind === "energy" ? gainEnergy(g, p, n) : n;
         if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
         if (got <= 0) continue;
-        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
       }
       break;
     }

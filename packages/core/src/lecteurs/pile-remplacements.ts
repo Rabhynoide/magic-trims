@@ -65,10 +65,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
     followUps.push(/^each copy targets a different one of those permanents and players$/i);
     return true;
   }
-  if ((m = /^choose target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+  // Cryptek : « Choose another target artifact creature you control. » (la source exclue).
+  if ((m = /^choose (another )?target (.+?)( other than (?:this creature|~))?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
     if (filter) {
-      target({ label: permanentLabel(filter), permanent: filter });
+      target({ label: permanentLabel(filter), permanent: filter, ...(m[1] || m[3] ? { another: true } : {}) });
       return true;
     }
   }

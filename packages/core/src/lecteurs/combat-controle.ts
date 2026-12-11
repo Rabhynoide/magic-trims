@@ -96,6 +96,13 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "monarchIfDies", target: (result.effects.at(-1) as Extract<Effect, { type: "fight" }>).b, ifCommander: !!m[1] });
     return true;
   }
+  // Taunt from the Rampart : « Goad all creatures your opponents control. Until your next turn, those creatures can't block. » : les créatures
+  // incitées, fixées à la résolution (611.2c) comme celles de « goad all ».
+  const prevGoad = result.effects.at(-1);
+  if ((m = /^(?:until your next turn, those creatures can't block|those creatures can't block (this turn|until your next turn))$/i.exec(s)) && prevGoad?.type === "goad" && prevGoad.each && prevGoad.targets.length === 0) {
+    result.effects.push({ type: "grantAll", filter: prevGoad.each, keywords: [CANT_BLOCK], power: 0, toughness: 0, ...(/this turn/i.test(m[1] ?? "") ? {} : { untilNextTurn: true }) });
+    return true;
+  }
   if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Sontaran General : une cible par adversaire ; « Those creatures can't block this turn » : les mêmes cibles.
     const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
