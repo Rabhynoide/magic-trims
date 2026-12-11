@@ -205,6 +205,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${cardName(g, c)} gagne l'échappée jusqu'à la fin du tour (son coût de mana et ${plural(effect.exile, "autre carte exilée", "autres cartes exilées")} de son cimetière).`);
       break;
     }
+    case "grantEscapeAll": {
+      let n = 0;
+      for (const id of [...caster.zones.graveyard]) {
+        const c = g.cards[id]!;
+        if (!typeLineMatches(currentTypeLine(g, c), effect.types)) continue;
+        editCard(g, id).escapeGrant = { turn: g.turn.number, exile: effect.exile, mana: effect.mana };
+        n++;
+      }
+      if (n > 0) log(g, null, `${plural(n, "carte")} de ${caster.name} au cimetière gagne${n > 1 ? "nt" : ""} l'échappée jusqu'à la fin du tour (${effect.mana}, ${plural(effect.exile, "autre carte exilée", "autres cartes exilées")}).`);
+      break;
+    }
     case "grantJumpStart": {
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;

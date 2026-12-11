@@ -33,6 +33,8 @@ export interface ActivationCost {
   discardSelf?: boolean;
   /** Exiler la carte, de son cimetière (encore) ou du champ de bataille (Plaza of Heroes). */
   exileSelf?: boolean;
+  /** Timestream Navigator : « Put this creature on the bottom of its owner's library » (coût : la source quitte le champ de bataille). */
+  libraryBottomSelf?: boolean;
   /**
    * Fabrication (702.167a) : les matériaux à exiler parmi ses permanents (autres que la source) et les cartes de son cimetière.
    * `exact` : exactement `count` ; sinon `count` ou plus. `types` : un de ces types ; `subtype` : ce sous-type.
@@ -166,6 +168,7 @@ function parseActivationCost(text: string): ActivationCost | null {
     else if ((m = /^pay (\d+) life$/i.exec(part))) cost.life += parseInt(m[1]!, 10);
     else if (/^pay life equal to the number of colors in your commanders' color identity$/i.test(part)) cost.lifeCommanderColors = true;
     else if (/^sacrifice ~$/i.test(part)) cost.sacrificeSelf = true;
+    else if (/^put ~ on the bottom of its owner's library$/i.test(part)) cost.libraryBottomSelf = true;
     else if (/^exert ~$/i.test(part)) cost.exert = true;
     // Stalking Leonin : « Reveal the player you chose » (le joueur choisi en secret ; une seule fois).
     else if (/^reveal the player you chose$/i.test(part)) cost.revealSecretPlayer = true;

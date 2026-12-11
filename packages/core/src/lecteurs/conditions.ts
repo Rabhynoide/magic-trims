@@ -180,6 +180,14 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // The Grim Captain's Locker : « Until end of turn, each creature card in your graveyard gains "Escape—{3}{B}, Exile four other cards from your graveyard." »
+  if ((m = /^until end of turn, each (creature|artifact|enchantment|land|planeswalker|permanent|nonland) cards? in your graveyard gains "Escape\s*[—–-]\s*((?:\{[^}]+\})+), exile (\w+) other cards from your graveyard\.?"$/i.exec(s))) {
+    const n = NUMBER_WORDS[m[3]!.toLowerCase()];
+    if (n) {
+      result.effects.push({ type: "grantEscapeAll", types: m[1]!.toLowerCase() === "nonland" ? ["nonland"] : m[1]!.toLowerCase() === "permanent" ? ["permanent"] : [m[1]!.toLowerCase()], mana: m[2]!, exile: n });
+      return true;
+    }
+  }
   // Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn ».
   if ((m = /^target (.+? card) in your graveyard gains jump-start until end of turn$/i.exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);

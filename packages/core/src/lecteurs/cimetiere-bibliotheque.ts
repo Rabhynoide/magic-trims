@@ -86,6 +86,11 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`).
     return true;
   }
+  // Port of Karfell : « Mill four cards, then return a creature card from your graveyard to the battlefield tapped. » (choisie à la résolution).
+  if ((m = /^(?:then )?return a creature card from your graveyard to the battlefield( tapped)?$/i.exec(s))) {
+    result.effects.push({ type: "returnCards", count: 1, required: true, ...(m[1] ? { tapped: true } : {}) });
+    return true;
+  }
   if ((m = new RegExp(`^return (up to )?${NUM} creature cards of that type from your graveyard to the battlefield$`, "i").exec(s))) {
     result.effects.push({ type: "returnCards", count: amount(m[2]!) as number, chosenType: true });
     if (/^if (?:this spell|~) was foretold, return all creature cards of that type from your graveyard to the battlefield instead\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
@@ -172,6 +177,14 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.at(-1)?.type === "mill") {
     // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».
     result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
+    return true;
+  }
+  // Icon of Ancestry : « Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order. »
+  if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number" &&
+    /^you may reveal a creature card of the chosen type from among them and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^put the rest on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+    result.effects.push({ type: "digTop", count: amount(m[1]!) as number, take: 1, reveal: false, rest: "bottom", randomOrder: true, chosenCreatureType: true, optional: true });
+    followUps.push(/^you may reveal a creature card of the chosen type from among them and put it into your hand$/i, /^put the rest on the bottom of your library in a random order$/i);
     return true;
   }
   if ((m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&

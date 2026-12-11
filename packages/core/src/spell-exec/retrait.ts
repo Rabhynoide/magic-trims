@@ -203,7 +203,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
       const names: string[] = [];
       for (const id of chosen) {
-        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
         if (effect.bigX && (source.xValue ?? 0) >= 6) entered.animated = { power: 4, toughness: 4, forever: true };
         if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of each end step, sacrifice this permanent.");
         names.push(cardName(g, entered));

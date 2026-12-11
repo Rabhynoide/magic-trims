@@ -334,7 +334,7 @@ export function graveyardCastOption(
   const printed = escapeCost(data, 0);
   if (printed) return { mana: printed.mana, reason: "échappée", exile: false, escapeN: printed.n };
   // Desdemona : l'échappée donnée à cette carte jusqu'à la fin du tour.
-  if (card.escapeGrant?.turn === g.turn.number) return { mana: data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: card.escapeGrant.exile };
+  if (card.escapeGrant?.turn === g.turn.number) return { mana: card.escapeGrant.mana ?? data.faces?.[0]?.manaCost ?? data.manaCost, reason: "échappée", exile: false, escapeN: card.escapeGrant.exile };
   const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
   const n = escapeGranted(g, actor.id, typeLine);
   if (!n || /\bLand\b/.test(typeLine)) throw new ActionError(`${name} n'a pas l'échappée (escape).`);
