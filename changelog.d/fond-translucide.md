@@ -1,1 +1,0 @@
-- Le fond de la main et des zones de jeu de chaque joueur est semi-transparent : on devine le fond de table, les cartes restent opaques (non vérifié à l'écran Windows).
