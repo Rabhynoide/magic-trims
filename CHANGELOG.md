@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Règles : une créature à émeute ou déchaîner remise en jeu autrement qu'en la lançant (réanimée, clignotée) laisse aussi choisir le marqueur +1/+1 (ou la célérité) ; un commandant sous une pile mutée qui irait en main ou dans la bibliothèque peut aller dans la zone de commandement (PR 601)
+- **Moteur plus rapide** : les caractéristiques d'un permanent déjà calculées jusqu'à la couche 6 ne sont plus refaites pour sa force et son endurance (environ 15 % d'évaluations des couches en moins, parties identiques). (PR 599)
+- Plus de révélations s'affichent au centre de la table : pile révélée, explorer, duel de révélations, main révélée à défausser, Hurkyl, Horn (PR 0).
 - Nouveau : les pactes (Pact of Negation, Slaughter Pact, Summoner's Pact, Intervention Pact, Pact of the Titan) demandent de payer à ton prochain entretien, sinon tu perds la partie ; « At the beginning of your next upkeep, … » est lu (Casey Jones, Vigilante) ; 6 cartes Commander de plus gérées (PR 598)
 - Les cartes révélées (main révélée, « révèle jusqu'à », carte du dessus…) s'affichent désormais au centre de la table, à gauche de la pile, en plus du journal (PR 597).
 - Interne : le lecteur de copies partage ses phrases « nouvelles cibles », sans changement en jeu (PR 596).
