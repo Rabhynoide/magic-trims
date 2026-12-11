@@ -1,1 +1,0 @@
-- Ahoy Mateys : Azure Fleet Admiral, Departed Deckhand, Skeleton Crew, Dire Fleet Ravager, Rakdos Charm et Enterprising Scallywag sont gérés (imblocabilité par le monarque ou sauf par un type, anthem « Skeleton or Pirate », perte du tiers de la vie, « descended »). Commander full 18964 → 18979. (PR PRNUM)
