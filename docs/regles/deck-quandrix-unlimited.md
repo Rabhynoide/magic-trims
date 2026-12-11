@@ -4,7 +4,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
-| 722.3 préparé : copie du sort en exil, lançable tant que le permanent reste préparé ; la lancer le « dé-prépare » | P | `prepare` / `unprepare` / `prepareSpellFace` (`reducer.ts`), effet `becomePrepared`, statique `entersPrepared` (« This creature enters prepared », appliqué dans `moveCardTo` avant le déclenchement d'arrivée, PR 609), `castPermission.whileOnBattlefield` | la copie réutilise l'identifiant de la carte avec la face 1 | #231 |
+| 722.3 préparé : copie du sort en exil, lançable tant que le permanent reste préparé ; la lancer le « dé-prépare » | P | `prepare` / `unprepare` / `prepareSpellFace` (`reducer.ts`), effet `becomePrepared`, statique `entersPrepared` (« This creature enters prepared », appliqué dans `moveCardTo` avant le déclenchement d'arrivée, PR 610), `castPermission.whileOnBattlefield` | la copie réutilise l'identifiant de la carte avec la face 1 | #231 |
 | 701.10e doubler les marqueurs = en mettre autant (remplacements compris) ; 701.34 proliférer X fois | P | `doubleCounters`, `proliferate.times` (`jetons-marqueurs.ts`, via `addCounters`) | choix des X proliférations faits avant leurs effets (les options ne voient pas les marqueurs ajoutés entre-temps) | #231 |
 | 601.2b/c X des sorts : « up to X targets », « X target », « with mana value X », « X can't be greater than the number of players » ; 107.3m X repris par la capacité d'arrivée | R | `TargetSpec.maxX` / `exactX`, `PermanentFilter.manaValueX`, `SpellEffects.maxXPlayers`, `card.xValue` | | |
 | 601.2d répartir N ou X marqueurs entre des cibles au lancement | R | `countersDivided` (emplacements de cible répétés) | | |
