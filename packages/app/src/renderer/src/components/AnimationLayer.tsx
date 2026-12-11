@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { GameView } from "@magic-trims/core";
 import { animationPrefs, type AnimationLevel } from "../animations";
+import { audio } from "../sfx";
+import { sfxBatch } from "../sfx-map";
 import { diffSnapshots, snapshot, type AnimEvent, type AnimSnapshot } from "../animations-diff";
 
 interface Seen {
@@ -34,18 +36,24 @@ export function AnimationLayer(props: { view: GameView }) {
 
   useLayoutEffect(() => {
     const snap = snapshot(view);
-    const events = level === "off" || document.hidden ? [] : diffSnapshots(prev.current, snap);
+    const events = document.hidden ? [] : diffSnapshots(prev.current, snap);
     prev.current = snap;
     const host = layer.current;
-    if (host && events.length) for (const e of events) play(host, e, level, seen.current, view.viewerId);
+    // Sons : mêmes événements que les animations, indépendants de leur niveau.
+    for (const s of sfxBatch(events)) audio.play(s);
+    if (host && level !== "off" && events.length) for (const e of events) play(host, e, level, seen.current, view.viewerId);
     // Positions après ce rendu : base des animations de départ de la prochaine vue.
     const next = new Map<string, Seen>();
+    let tapped = false;
     for (const el of document.querySelectorAll<HTMLElement>(CARD_SELECTOR)) {
       const id = el.dataset.instanceId;
       if (!id) continue;
+      const before = seen.current.get(id);
+      if (before && !before.tapped && el.classList.contains("tapped")) tapped = true;
       next.set(id, { rect: el.getBoundingClientRect(), img: el.querySelector("img")?.getAttribute("src") ?? null, tapped: el.classList.contains("tapped") });
     }
     seen.current = next;
+    if (tapped && !document.hidden) audio.play("tap");
   }, [view, level]);
 
   return <div ref={layer} className="anim-layer" aria-hidden="true" />;
