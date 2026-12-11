@@ -383,13 +383,16 @@ describe("Bot et obligations d'attaque (508.1d)", () => {
     expect(r.ok, r.ok ? "" : r.error).toBe(true);
   });
 
-  it("lancer proposé au bot pendant que l'ordre des déclencheurs d'un autre attend : personne ne reste bloqué", () => {
+  it("lancer proposé au bot pendant que l'ordre des déclencheurs d'un autre attend : le lancer d'abord, personne ne reste bloqué (603.3, #626)", () => {
     const g = structuredClone(keepAllHands(newTestGame(2)));
     const spell = g.players.p1!.zones.hand[0]!;
     g.pendingCast = { cardId: spell, playerId: "p1", declined: "bottom" } as never;
     g.triggerOrder = [{ playerId: "p2", ids: [] }];
-    expect(chooseBotAction(g, "p1")).toBeNull();
-    expect(chooseBotAction(g, "p2")).toMatchObject({ type: "orderTriggers" });
+    expect(chooseBotAction(g, "p2")).toBeNull();
+    const act = chooseBotAction(g, "p1");
+    expect(act).toMatchObject({ type: expect.stringMatching(/^(castSpell|declineCast)$/) });
+    const r = applyAction(g, { actorId: "p1", action: act! });
+    expect(r.ok, r.ok ? "" : r.error).toBe(true);
   });
 });
 

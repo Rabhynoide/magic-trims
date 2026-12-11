@@ -5,6 +5,7 @@ import { cardSupport } from "../src/effects.js";
 import { cardName } from "../src/reducer.js";
 import { applyAction } from "./preparation.js";
 import { nextRandom } from "../src/rng.js";
+import { stackDecision } from "../src/bot.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, keepTriggerOrder, newTestGame } from "./helpers.js";
 import deck from "./delina-dures-oracle.json" with { type: "json" };
@@ -242,8 +243,9 @@ describe("Delina, Wild Mage : cartes délicates", () => {
     g = act(g, "p1", { type: "castSpell", cardId: favor, modes: [0], targets: [{ kind: "card", id: ability }] });
     g = resolveAll(g);
     // La copie (contrôlée par p1) peut changer de cible : p1 vise p2.
-    const copy = g.stack.find((id) => g.cards[id]!.ability?.needsTargets);
+    const copy = g.stack.find((id) => g.cards[id]!.ability && g.cards[id]!.newTargets);
     expect(copy).toBeDefined();
+    expect(g.cards[copy!]!.targets).toEqual([{ kind: "player", id: "p1" }]);
     g = act(g, "p1", { type: "chooseTargets", cardId: copy!, targets: [{ kind: "player", id: "p2" }] });
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(39);
@@ -275,6 +277,38 @@ describe("Delina, Wild Mage : cartes délicates", () => {
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(36);
     expect(g.players.p1!.life).toBe(40);
+  });
+
+  it("Wyll's Reversal sur une capacité « target creature you control » d'un adversaire : la copie garde sa cible, sans blocage (#625)", () => {
+    let g = toMain(newTestGame(2));
+    let blesser: string, elf: string, reversal: string;
+    [g, blesser] = put(g, "p2", fakeCard("Bénisseur", { typeLine: "Creature — Cleric", manaCost: "{W}", power: "1", toughness: "1", oracleText: "{T}: Put a +1/+1 counter on target creature you control." }));
+    [g, elf] = put(g, "p2", bear("Elfe"), 1);
+    [g, reversal] = inHand(g, "p1", real("Wyll's Reversal"));
+    g = act(g, "p2", { type: "activateAbility", cardId: blesser, index: 0, targets: [{ kind: "card", id: elf }] });
+    const ability = g.stack.at(-1)!;
+    g = act(g, "p2", { type: "passPriority" });
+    g = mana(g, "p1", "CCR");
+    g = act(g, "p1", { type: "castSpell", cardId: reversal, targets: [{ kind: "card", id: ability }] });
+    // p1 ne contrôle aucune créature : 15 + 0 = 15.
+    g.rngState = seedFor([15]);
+    g = resolveAll(g);
+    // L'original : p1 peut changer ses cibles (115.7), il les garde.
+    expect(g.cards[ability]!.newTargets).toBe(true);
+    g = act(g, "p1", { type: "chooseTargets", cardId: ability, targets: [{ kind: "card", id: elf }] });
+    // 707.10 : la copie, contrôlée par p1, garde la cible de l'original (pas de cibles effacées).
+    const copy = g.stack.find((id) => id !== ability && g.cards[id]!.ability);
+    expect(copy).toBeDefined();
+    expect(g.cards[copy!]!.controllerId).toBe("p1");
+    expect(g.cards[copy!]!.ability?.needsTargets).toBeFalsy();
+    expect(g.cards[copy!]!.targets).toEqual([{ kind: "card", id: elf }]);
+    // Le bot de p1 propose de garder la cible (aucune autre n'est légale pour lui).
+    expect(stackDecision(g, "p1")).toEqual({ type: "chooseTargets", cardId: copy, targets: [{ kind: "card", id: elf }] });
+    g = act(g, "p1", stackDecision(g, "p1")!);
+    g = resolveAll(g);
+    // 608.2b : la copie n'a plus de cible légale (la créature n'est pas à p1) et ne fait rien ; l'original se résout.
+    expect(g.stack.length).toBe(0);
+    expect(g.cards[elf]!.counters?.["+1/+1"] ?? 0).toBe(1);
   });
 
   it("Radiant Performer : une copie du sort pour chaque autre permanent ou joueur qu'il pourrait cibler", () => {

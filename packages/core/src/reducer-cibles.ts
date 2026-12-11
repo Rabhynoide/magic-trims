@@ -194,7 +194,9 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   if (card.zone !== "stack") throw new ActionError("Cette copie n'est plus sur la pile.");
   if ((card.retargetBy ?? card.controllerId) !== actor.id) throw new ActionError("Seul le joueur qui change les cibles les choisit.");
   const fresh = !!card.freshTargets;
-  const specs = fresh ? expandTargetSpecs(stackTargetSpecs(g, card), opponentsOf(g, actor.id).length, anyNumberSlots(g)) : stackTargetSpecs(g, card);
+  const raw = stackTargetSpecs(g, card);
+  // « For each opponent » : des cibles déjà développées (copie d'une capacité qui vise chaque adversaire).
+  const specs = fresh || (card.targets?.length ?? 0) > raw.length ? expandTargetSpecs(raw, opponentsOf(g, card.controllerId).length, anyNumberSlots(g)) : raw;
   if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
   if (fresh) {
     const dup = targetSetError(g, stackTargetSpecs(g, card), targets);

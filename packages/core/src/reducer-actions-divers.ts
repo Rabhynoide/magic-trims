@@ -134,7 +134,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
 
   chooseTargets(g, actor, { cardId, targets }) {
     const card = getCardToEdit(g, cardId);
-    if (card.newTargets && (!card.ability || card.retargetBy !== undefined)) return chooseCopyTargets(g, actor, card, targets);
+    if (card.newTargets) return chooseCopyTargets(g, actor, card, targets);
     let ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
@@ -340,7 +340,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     // Chandra, Torch of Defiance : « If you don't, Chandra deals 2 damage to each opponent » (fin de la même résolution).
     const src = pending.onDecline ? g.cards[pending.onDecline.sourceId] : undefined;
     if (pending.onDecline && src) applySpellEffects(g, src, pending.onDecline.effects, [], []);
-    promoteCastQueue(g, pending.playerId, pending.queue);
+    promoteCastQueue(g, pending.playerId, pending.queue, pending.stackBefore);
   },
 
   commanderZone(g, actor, { cardId, accept }) {

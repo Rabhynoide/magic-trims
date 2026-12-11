@@ -793,6 +793,44 @@ describe("Guff Rewrites History", () => {
   });
 });
 
+describe("Guff Rewrites History : déclencheurs « whenever you cast » pendant les lancers gratuits (603.3, #626)", () => {
+  it("le lancer gratuit d'un autre joueur n'attend pas l'ordre des déclencheurs : l'ordre est demandé après les deux lancers", () => {
+    let g = toMain(newTestGame(2));
+    const rock = (name: string) => fakeCard(name, { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 });
+    let mine: string, theirs: string;
+    [g] = put(g, "p1", fakeCard("Chantre", { typeLine: "Enchantment", oracleText: "Whenever you cast a noncreature spell, you gain 1 life." }), 1);
+    [g] = put(g, "p1", fakeCard("Scribe", { typeLine: "Enchantment", oracleText: "Whenever you cast a noncreature spell, you gain 2 life." }), 2);
+    [g, mine] = put(g, "p1", rock("Rocher A"), 3);
+    [g, theirs] = put(g, "p2", bear("Ours B"), 0);
+    // p1 ne retrouve que des artefacts (sorts non-créatures), p2 seulement des terrains puis son ours.
+    for (const id of g.players.p1!.zones.library) g.cardData[g.cards[id]!.cardId] = { ...rock("Rocher"), id: g.cards[id]!.cardId };
+    for (const id of g.players.p2!.zones.library) g.cardData[g.cards[id]!.cardId] = { ...land(), id: g.cards[id]!.cardId };
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Guff Rewrites History"));
+    g = mana(g, "p1", "CCCR");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [card(g, mine), card(g, theirs)] });
+    g = settle(g);
+    expect(g.pendingCast?.playerId).toBe("p1");
+    const mineFound = g.pendingCast!.cardId;
+    g = act(g, "p1", { type: "castSpell", cardId: mineFound });
+    // Deux capacités « whenever you cast » de p1 : leur ordre attend la fin de la résolution ; p2 lance d'abord.
+    expect(g.pendingCast?.playerId).toBe("p2");
+    expect(stackDecision(g, "p1")).toBeNull();
+    const found = g.pendingCast!.cardId;
+    g = act(g, "p2", { type: "castSpell", cardId: found });
+    expect(g.pendingCast).toBeUndefined();
+    expect(g.triggerOrder?.[0]?.playerId).toBe("p1");
+    // Les capacités se résolvent avant les deux sorts lancés pendant la résolution (608.2g, 603.3).
+    const top = g.stack.slice(-2).map((id) => g.cards[id]!);
+    expect(top.every((c) => c.ability)).toBe(true);
+    g = settle(g);
+    // 3 pour Guff Rewrites History, 3 pour le Rocher lancé pendant sa résolution.
+    expect(g.players.p1!.life).toBe(46);
+    expect(g.cards[mineFound]!.zone).toBe("battlefield");
+    expect(g.cards[found]!.zone).toBe("battlefield");
+  });
+});
+
 describe("Guff Rewrites History : une cible par joueur (601.2c)", () => {
   it("un joueur qui contrôle un permanent valide ne peut pas être laissé sans cible", () => {
     let g = toMain(newTestGame(2));

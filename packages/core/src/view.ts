@@ -246,7 +246,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
   }
   if (g.initiative) view.initiative = g.initiative;
   if (g.dayNight) view.dayNight = g.dayNight;
-  if (g.triggerOrder?.length) view.triggerOrder = structuredClone(g.triggerOrder);
+  // 603.3 : l'ordre se choisit après le lancer en attente (#626).
+  if (g.triggerOrder?.length && !g.pendingCast) view.triggerOrder = structuredClone(g.triggerOrder);
   if (g.pendingCast) {
     const pending = g.pendingCast;
     const castFirst = (pending.queue ?? []).filter((id) => (g.cards[id]?.castPermission?.caster ?? pending.playerId) === pending.playerId);

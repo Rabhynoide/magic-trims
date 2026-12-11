@@ -64,16 +64,15 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Psychic Paper : le nom et le type de la créature équipée, sans changement.
   if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
+  // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
+  // Avant l'ordre des capacités déclenchées : elles ne vont sur la pile qu'à la fin de la résolution (603.3, #626).
+  if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
+  if (g.pendingCast) return null;
+
   // Capacités déclenchées simultanées : le bot garde l'ordre actuel ; les autres actions attendent.
-  // Avant le lancement en cours de résolution : un autre joueur peut attendre cet ordre (déclencheurs « quand tu lances »)
-  // pendant que la proposition de lancer est déjà ouverte, et le moteur refuse tout le reste tant qu'il manque.
   const order = g.triggerOrder?.find((o) => o.playerId === botId);
   if (order) return { type: "orderTriggers", ids: [...order.ids] };
   if (g.triggerOrder?.length) return null;
-
-  // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
-  if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
-  if (g.pendingCast) return null;
 
   // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
   if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };

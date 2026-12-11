@@ -20,11 +20,10 @@ function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: 
   copy.targets = (targetsOverride ?? original.targets ?? []).map((t) => ({ ...t }));
   if (original.modes) copy.modes = structuredClone(original.modes);
   if (original.choices) copy.choices = structuredClone(original.choices);
-  // « You may choose new targets for the copies » : le contrôleur les choisit (il peut reprendre les mêmes).
-  if (newTargets && (original.targets ?? []).length > 0) {
-    copy.targets = [];
-    copy.ability!.needsTargets = true;
-  }
+  // 707.10 : la copie reprend les cibles de l'original. 707.10c / 115.7 : « you may choose new targets for the copy »
+  // est facultatif ; le contrôleur de la copie garde ou change les cibles (une cible changée doit être légale, une cible
+  // gardée reste même illégale pour lui, et la copie est retirée à la résolution sans cible légale, 608.2b).
+  if (newTargets && copy.targets.length > 0) copy.newTargets = true;
   g.stack.push(copy.instanceId);
   return copy;
 }

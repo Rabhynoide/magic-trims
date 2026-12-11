@@ -109,7 +109,9 @@ describe("Changer les cibles et copier (mécaniques rares d'argentum)", () => {
     g = act(g, "p1", { type: "activateAbility", cardId: engine, index: 0, targets: [{ kind: "card", id: ab }] });
     g = pass(pass(g));
     const copy = g.stack.find((id) => id !== ab)!;
-    expect(g.cards[copy]!.ability?.needsTargets).toBe(true);
+    // 707.10 : la copie garde la cible de l'original, son contrôleur peut la changer (707.10c).
+    expect(g.cards[copy]!.newTargets).toBe(true);
+    expect(g.cards[copy]!.targets).toEqual([{ kind: "card", id: a }]);
     g = act(g, "p1", { type: "chooseTargets", cardId: copy, targets: [{ kind: "card", id: b }] });
     g = resolveAll(g);
     expect(g.cards[a]!.zone).toBe("graveyard");
@@ -160,7 +162,7 @@ describe("Changer les cibles et copier (mécaniques rares d'argentum)", () => {
     g = pass(pass(g));
     expect(g.cards[trig]!.ability?.awaitingDecision).toBe(true);
     g = act(g, "p1", { type: "decideOptional", cardId: trig, accept: true });
-    const copy = g.stack.find((id) => id !== g.stack[0] && g.cards[id]!.ability?.needsTargets);
+    const copy = g.stack.find((id) => id !== g.stack[0] && g.cards[id]!.newTargets);
     expect(copy, JSON.stringify(g.log.slice(-5))).toBeTruthy();
     g = resolveAll(act(g, "p1", { type: "chooseTargets", cardId: copy!, targets: [{ kind: "card", id: b }] }));
     expect(g.cards[a]!.zone).toBe("graveyard");
