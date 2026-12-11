@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Interne : le lecteur de copies partage ses phrases « nouvelles cibles », sans changement en jeu (PR 596).
+- Règles : la fusion (Graf Rats, Gisela) ne se déclenche plus si l'autre carte manque (condition vérifiée au déclenchement, 603.4), et la station compte la force de la créature engagée au moment où la capacité se résout (702.184a) (PR 595)
+- Bots de test des campagnes : Aether Gale (six cibles distinctes) est enfin lancé, et le bot choisit d'abord une carte puis sa variante, ce qui fait jouer plus souvent Approach of the Second Sun, Unwind, Return the Favor… (PR 594).
 - Interne : première suite de tests unitaires de l'appli (libellés des menus) (PR 593).
 - Règles : une capacité qui transforme son permanent ne fait rien s'il s'est déjà transformé depuis qu'elle a été mise sur la pile (701.27f) (PR 592)
 - Nettoyage interne : un export inutilisé du moteur est retiré, sans effet en jeu (PR 591).
