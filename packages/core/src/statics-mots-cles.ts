@@ -5,7 +5,7 @@ import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfData, staticsOfKind } from "./statics-acces.js";
 import { matchesFilter } from "./statics-comptage.js";
-import { type CountSpec, type StaticAbility } from "./statics-types.js";
+import { type CountSpec, type StaticAbility, type StaticCondition } from "./statics-types.js";
 
 /** Les mots-clés (minuscules) que les effets (couche 6) donnent à ce permanent : seigneurs, Auras, Équipements, sorts, marqueurs. */
 export function grantedTo(g: GameState, card: CardInstance): { keywords: string[] } {
@@ -166,8 +166,8 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
 
 /** Le permanent arrive-t-il engagé (« This land enters tapped ») ? Sans `g`, toute condition compte comme non remplie. */
 /** Les marqueurs avec lesquels le permanent arrive (« enters with X +1/+1 counters on it »). */
-export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand" }[] {
-  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}), ...(s.kickedWith ? { kickedWith: s.kickedWith } : {}), ...(s.keywords ? { keywords: s.keywords } : {}), ...(s.abilities ? { abilities: s.abilities } : {}), ...(s.each ? { each: s.each } : {}) }] : []));
+export function entersWithCounters(data: CardData | undefined, faceIndex: number): { counter: string; count: number | "X" | "kicks" | "colorsSpent"; per?: CountSpec; kickedWith?: string; keywords?: string[]; abilities?: string[]; each?: number; condition?: "kicked" | "revolt" | "bloodthirst" | "escaped" | "chosen" | "riot" | "castFromHand"; when?: StaticCondition }[] {
+  return staticsOfData(data, faceIndex).flatMap((s) => (s.kind === "entersWithCounters" ? [{ counter: s.counter, count: s.count, ...(s.per ? { per: s.per } : {}), ...(s.condition ? { condition: s.condition } : {}), ...(s.kickedWith ? { kickedWith: s.kickedWith } : {}), ...(s.keywords ? { keywords: s.keywords } : {}), ...(s.abilities ? { abilities: s.abilities } : {}), ...(s.each ? { each: s.each } : {}), ...(s.when ? { when: s.when } : {}) }] : []));
 }
 
 

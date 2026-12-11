@@ -230,6 +230,8 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
   if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  // Melee (702.121a) : « opponent you attacked with a creature this combat » (combat en cours seulement).
+  if (/^opponents? you attacked(?: with a creature)? this combat$/i.test(t)) return { kind: "opponents", attackedThisCombat: true };
   if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };
   if ((m = /^opponents? who (drew (\w+) or more cards|had (\w+) or more lands enter the battlefield under their control) this turn$/i.exec(t))) {
     const n = numberOf((m[2] ?? m[3])!);

@@ -662,6 +662,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     cast.stormCount = stormCount;
     if (payment.riders.length > 0) applyCommanderManaRiders(g, actor, cast, payment.riders);
     usePlayPermission(g, actor, cast, topCast, gyPlay);
+    // Sunburst, converge (702.44a) : couleurs de mana dépensées (le mana incolore ne compte pas).
+    const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
+    if (colorsSpent > 0) cast.colorsSpent = colorsSpent;
+    else delete cast.colorsSpent;
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;

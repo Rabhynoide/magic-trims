@@ -90,6 +90,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "vous-regardez", example: "Target creature gets +2/+0 until end of turn and you scry 1.", from: /(^|\band )you scry\b/gi, to: "$1scry" },
   { id: "vous-pouvez-jusqu-a-un", example: "If you cast this spell during your main phase, you may exile up to one other target artifact or enchantment.", from: /(^|, )you may (destroy|exile|tap|untap|return) up to one\b/gi, to: "$1$2 up to one" },
   { id: "pour-chaque-adversaire-creez", example: "For each opponent, you create a 1/1 white Human Soldier creature token.", from: /^for each opponent, (?:you )?create (a|an|one) ([^.,]+? token)(\.?)$/i, to: "create $1 $2 for each opponent you have$3" },
+  { id: "jeton-engage-attaquant", example: "Whenever this creature attacks, create a tapped and attacking 1/1 red Warrior creature token.", from: /\bcreate (a|an|one) tapped and attacking ([^.,"]+? token)\b/gi, to: "create $1 $2 that's tapped and attacking" },
+  { id: "jetons-engages-attaquants", example: "Create two tapped and attacking 1/1 red Goblin creature tokens.", from: /\bcreate (two|three|four|five|x|\d+) tapped and attacking ([^.,"]+? tokens)\b/gi, to: "create $1 $2 that are tapped and attacking" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

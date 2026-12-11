@@ -265,6 +265,19 @@ export function keywordReminderLines(line: string): string[] | null {
   if ((m = /^scavenge ((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[1]!}, Exile this card from your graveyard: Put a number of +1/+1 counters equal to this card's power on target creature. Activate only as a sorcery.`];
   }
+  // Mobilisation (702.181a) : jetons Guerrier 1/1 rouges engagés et attaquants, sacrifiés à l'étape de fin suivante.
+  if ((m = /^mobilize (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) {
+    const k = n(m[1]!);
+    return [k === 1 ? "Whenever this creature attacks, create a 1/1 red Warrior creature token that's tapped and attacking. Sacrifice it at the beginning of the next end step." : `Whenever this creature attacks, create ${words(k)} 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.`];
+  }
+  // Renfort (702.165a) : les capacités qui suivent la ligne sont données à une autre créature ciblée (effet `backupGrant`).
+  if ((m = /^backup (\w+)$/i.exec(l)) && Number.isInteger(n(m[1]!)) && n(m[1]!) > 0) {
+    return [`When this creature enters, put ${counters(n(m[1]!), "+1/+1")} on target creature. If that's another creature, it gains the following abilities until end of turn.`];
+  }
+  // Mêlée (702.121a).
+  if (/^melee$/i.test(l)) return ["Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked with a creature this combat."];
+  // Pour Mirrodin ! (702.163a).
+  if (/^for mirrodin!$/i.test(l)) return ["When this Equipment enters, create a 2/2 red Rebel creature token, then attach this Equipment to it."];
   if ((m = /^reinforce (\w+)\s*[—-]\s*((?:\{[^}]+\})+)$/i.exec(l))) {
     return [`${m[2]!}, Discard this card: Put ${/^x$/i.test(m[1]!) ? "X +1/+1 counters" : counters(n(m[1]!), "+1/+1")} on target creature.`];
   }

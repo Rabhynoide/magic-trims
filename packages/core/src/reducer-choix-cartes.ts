@@ -16,7 +16,6 @@ import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { pairedPartner, sacrificePermanent, secretNumberKey } from "./reducer-permanents.js";
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
 import { payMana } from "./reducer-pile.js";
-import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 /**
@@ -1564,12 +1563,8 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     const typeOk = (id: CardInstanceId, types: string[]) => {
       const data = g.cardData[g.cards[id]!.cardId];
       const typeLine = (data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "").toLowerCase();
-      return (
-        types.length === 0 ||
-        types.some((t) =>
-          t === "nonland" ? !/\bland\b/.test(typeLine) : t === "permanent" ? !RE_EPHEMERE_RITUEL_MIN.test(typeLine) : new RegExp(`\\b${t}\\b`).test(typeLine),
-        )
-      );
+      // « artifact creature », « rebel permanent » : chaque mot d'une entrée doit convenir (`typeLineMatches`) ; les entrées sont des « ou ».
+      return typeLineMatches(typeLine, types);
     };
     let options: CardInstanceId[] = [];
     let label = "";
