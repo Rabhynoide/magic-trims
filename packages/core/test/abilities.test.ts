@@ -361,6 +361,27 @@ describe("Cartes Sheoldred restantes", () => {
     expect(g.players.p2!.zones.hand.length).toBe(hand + Math.ceil(library / 2));
     expect(g.players.p2!.life).toBe(19);
   });
+
+  it("Peer into the Abyss avec deux permanents qui se déclenchent à chaque pioche : aucune capacité perdue au-delà de 50 (603.3, #619)", () => {
+    let g = toMain(newTestGame(2));
+    let peer: string;
+    const watcher = (name: string) => fakeCard(name, { typeLine: "Enchantment", manaCost: "{B}", oracleText: "Whenever an opponent draws a card, you gain 1 life." });
+    [g] = put(g, "p1", watcher("Guetteur A"));
+    [g] = put(g, "p1", watcher("Guetteur B"));
+    [g, peer] = inHand(g, "p1", real("Peer into the Abyss"));
+    g = mana(g, "p1", "BBBBBBB");
+    const library = g.players.p2!.zones.library.length;
+    const draws = Math.ceil(library / 2);
+    expect(draws * 2).toBeGreaterThan(50);
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: peer, targets: [{ kind: "player", id: "p2" }] });
+    for (let i = 0; i < 10 && !g.triggerOrder?.length; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.log.some((l) => /Trop de capacités/.test(l.message))).toBe(false);
+    if (g.triggerOrder?.length) g = act(g, "p1", { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+    expect(g.stack.length).toBe(draws * 2);
+    g = resolveAll(g, 2000);
+    expect(g.players.p1!.life).toBe(life + draws * 2);
+  });
 });
 
 describe("Regard, Wound Reflection, Teferi's Puzzle Box", () => {
@@ -453,6 +474,32 @@ describe("Coût alternatif, retours sur le champ de bataille, auras", () => {
     expect(g.cards[victim]!.zone).toBe("exile");
     expect(g.players.p3!.zones.hand.length).toBe(hand + 1);
     expect(g.cards[mastery]!.alternative).toBeUndefined();
+  });
+
+  it("Baleful Mastery payée {1}{B} puis copiée : la copie garde ses 2 cibles et l'adversaire choisi pioche (707.10, #618)", () => {
+    let g = toMain(newTestGame(3));
+    let victim: string, victim2: string, mastery: string, twincast: string;
+    [g, victim] = put(g, "p2", real("Sheoldred, the Apocalypse"));
+    [g, victim2] = put(g, "p2", bear("Ours"));
+    [g, mastery] = inHand(g, "p1", real("Baleful Mastery", { manaCost: "{3}{B}" }));
+    [g, twincast] = inHand(g, "p1", fakeCard("Double lancer", { typeLine: "Instant", manaCost: "{U}{U}", oracleText: "Copy target instant or sorcery spell. You may choose new targets for the copy." }), 1);
+    g = mana(g, "p1", "BB");
+    const hand3 = g.players.p3!.zones.hand.length;
+    const hand2 = g.players.p2!.zones.hand.length;
+    g = act(g, "p1", { type: "castSpell", cardId: mastery, alternative: true, targets: [{ kind: "player", id: "p3" }, { kind: "card", id: victim }] });
+    g = mana(g, "p1", "UU");
+    g = act(g, "p1", { type: "castSpell", cardId: twincast, targets: [{ kind: "card", id: mastery }] });
+    for (let i = 0; i < 10 && !g.stack.some((id) => g.cards[id]!.newTargets); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    const copy = g.stack.find((id) => g.cards[id]!.newTargets);
+    expect(copy).toBeDefined();
+    expect(g.cards[copy!]!.alternative).toBe(true);
+    // Nouvelles cibles : p2 pioche, l'Ours est exilé.
+    g = act(g, "p1", { type: "chooseTargets", cardId: copy!, targets: [{ kind: "player", id: "p2" }, { kind: "card", id: victim2 }] });
+    g = resolveAll(g);
+    expect(g.cards[victim2]!.zone).toBe("exile");
+    expect(g.cards[victim]!.zone).toBe("exile");
+    expect(g.players.p2!.zones.hand.length).toBe(hand2 + 1);
+    expect(g.players.p3!.zones.hand.length).toBe(hand3 + 1);
   });
 
   it("Malakir Rebirth : la créature revient engagée quand elle meurt ce tour-ci", () => {
