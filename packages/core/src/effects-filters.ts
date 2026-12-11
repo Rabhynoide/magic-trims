@@ -438,6 +438,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(quiet[1]!);
     return inner && !inner.quietThisTurn ? { ...inner, quietThisTurn: true } : null;
   }
+  // Admiral Beckett Brass : « nonland permanent controlled by a player who was dealt combat damage by three or more Pirates this turn ».
+  const hurtBy = /^(.+?) controlled by a player who was dealt combat damage by (\w+) or more ([A-Z][a-z]+) this turn$/.exec(t);
+  if (hurtBy && NUMBERS[hurtBy[2]!.toLowerCase()]) {
+    const inner = parsePermanentFilter(hurtBy[1]!);
+    return inner && !inner.controller ? { ...inner, controllerCombatDamagedBy: { subtype: singularSubtypeName(hurtBy[3]!), min: NUMBERS[hurtBy[2]!.toLowerCase()]! } } : null;
+  }
   // Fatal Blow : « creature (an opponent controls) that was dealt damage this turn ».
   const dmg = /^(.+?) that was dealt damage this turn$/i.exec(t);
   if (dmg) {
@@ -563,6 +569,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";
+  if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
   else if (f.enteredThisTurn) label += " arrivé(e) ce tour";
   if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];

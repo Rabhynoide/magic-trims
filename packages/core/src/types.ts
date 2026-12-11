@@ -459,6 +459,8 @@ export interface CardInstance {
     exileInstead?: boolean;
     /** Opposition Agent : le mana peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
     anyColor?: boolean;
+    /** Dire Fleet Daredevil : le mana de n'importe quel type (couleurs et incolore) peut être dépensé pour la lancer. */
+    anyType?: boolean;
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
@@ -792,6 +794,8 @@ export interface PlayerState {
   damagedTurn?: number;
   /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
   damageTakenThisTurn?: { turn: number; total: number };
+  /** Admiral Beckett Brass : les sources qui lui ont infligé des blessures de combat ce tour, chacune une fois, avec ses types de créature à ce moment-là (« * » : changelin). */
+  combatDamagedBy?: { turn: number; sources: { id: CardInstanceId; subtypes: string[] }[] };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
   /** Terrains arrivés sous son contrôle ce tour (Smuggler's Share). */

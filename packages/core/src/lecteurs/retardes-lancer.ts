@@ -154,7 +154,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
   }
   if (/^if (?:that spell|a spell cast this way) would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
     const last = result.effects.at(-1);
-    if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree" || last?.type === "castGraveyardFree" || last?.type === "castFromGraveyardTurn") {
+    if (last?.type === "delayedCastExiled" || last?.type === "castEventCardFree" || last?.type === "castGraveyardFree" || last?.type === "castFromGraveyardTurn" || (last?.type === "playExiledThisTurn" && last.castOnly)) {
       last.exileInstead = true;
       return true;
     }

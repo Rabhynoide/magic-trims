@@ -288,6 +288,8 @@ export interface PermanentFilter {
   modified?: boolean;
   /** « that was dealt damage this turn » (Fatal Blow, Stingblade Assassin) : a reçu des blessures ce tour (`CardInstance.lastDamagedTurn`). */
   damagedThisTurn?: boolean;
+  /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
+  controllerCombatDamagedBy?: { subtype: string; min: number };
   /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour). */
   commander?: boolean;
   enteredThisTurn?: boolean;
@@ -1054,7 +1056,7 @@ type EffectBase =
   | { type: "lookSplit"; count: number }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
-  | { type: "playExiledThisTurn"; /** Reckless Impulse : « Until the end of your next turn, you may play those cards. » */ untilNextTurnEnd?: boolean; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean }
+  | { type: "playExiledThisTurn"; /** Reckless Impulse : « Until the end of your next turn, you may play those cards. » */ untilNextTurnEnd?: boolean; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean; /** Dire Fleet Daredevil : « mana of any type can be spent to cast that spell » (aussi {C}). */ anyType?: boolean; /** Dire Fleet Daredevil : « If that spell would be put into a graveyard, exile it instead » (614.1a). */ exileInstead?: boolean }
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */
@@ -1459,6 +1461,10 @@ type EffectBase =
   | { type: "revealPerType"; count: number }
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
   | { type: "exileGraveyardCard"; target: number }
+  /** King Narfi's Betrayal : « you may exile a creature or planeswalker card from each graveyard » (choix à la résolution, au plus une par cimetière, liée à la source). */
+  | { type: "exileFromEachGraveyardChoose"; types: string[] }
+  /** King Narfi's Betrayal : « Until end of turn, you may cast spells from among cards exiled with this Saga » (607.2a). */
+  | { type: "castExiledWithThisTurn"; anyColor?: boolean }
   /** Lightning Helix-like : « If that creature would die this turn, exile it instead. » (remplacement 614, la cible de l'effet précédent). */
   | { type: "exileIfDies"; target: number; /** « a creature dealt damage this way » : seulement si cette cible a reçu des blessures de l'objet. */ ifDealt?: boolean }
   /** 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III). */

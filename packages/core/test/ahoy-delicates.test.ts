@@ -64,7 +64,8 @@ const pt = (g: GameState, id: string) => {
   return `${s.power}/${s.toughness}`;
 };
 
-const DELICATES = ["Admiral Brass, Unsinkable", "Coercive Recruiter", "Don Andres, the Renegade", "Warkite Marauder"];
+const DELICATES = ["Admiral Brass, Unsinkable", "Coercive Recruiter", "Don Andres, the Renegade", "Warkite Marauder", "Dire Fleet Daredevil", "King Narfi's Betrayal", "Admiral Beckett Brass", "Breeches, Brazen Plunderer"];
+const shock = () => fakeCard("Choc", { typeLine: "Instant", oracleText: "Choc deals 2 damage to any target.", manaCost: "{R}", manaValue: 1, colors: ["R"] });
 
 describe("Ahoy Mateys : cartes délicates", () => {
   it("les cartes traitées sont entièrement gérées", () => {
@@ -173,5 +174,100 @@ describe("Ahoy Mateys : cartes délicates", () => {
     const treasures = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Treasure");
     expect(treasures.length).toBe(2);
     expect(treasures.every((id) => g.cards[id]!.tapped)).toBe(true);
+  });
+
+  it("Dire Fleet Daredevil : l'éphémère exilé du cimetière adverse se lance ce tour avec du mana de n'importe quel type, puis est exilé", () => {
+    let g = toMain(newTestGame(2));
+    let bolt: string, dd: string;
+    [g, bolt] = inHand(g, "p2", shock());
+    g = act(g, "p2", { type: "moveCard", cardId: bolt, to: "graveyard", force: true });
+    [g, dd] = inHand(g, "p1", real("Dire Fleet Daredevil", { manaCost: "{1}{R}", manaValue: 2, power: "2", toughness: "1" }));
+    g = mana(g, "p1", "RC");
+    g = act(g, "p1", { type: "castSpell", cardId: dd, targets: [] });
+    g = settle(g, 60, () => [card(bolt)]);
+    expect(g.cards[bolt]!.zone).toBe("exile");
+    expect(g.cards[bolt]!.castPermission?.caster).toBe("p1");
+    // Mana incolore pour un coût {R} : « mana of any type ».
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p2" }] });
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(38);
+    expect(g.cards[bolt]!.zone).toBe("exile");
+  });
+
+  it("King Narfi's Betrayal : I meule et exile au plus une créature par cimetière ; II permet de les lancer ce tour avec du mana de n'importe quelle couleur", () => {
+    let g = toMain(newTestGame(2));
+    let saga: string, theirs: string;
+    [g, theirs] = inHand(g, "p2", bear("Ours adverse"));
+    g = act(g, "p2", { type: "moveCard", cardId: theirs, to: "graveyard", force: true });
+    [g, saga] = put(g, "p1", real("King Narfi's Betrayal"));
+    g = settle(g);
+    const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
+    expect(choosing?.cardChoice?.options).toContain(theirs);
+    g = act(g, "p1", { type: "chooseCards", cardId: choosing!.instanceId, cardIds: [theirs] });
+    g = settle(g);
+    expect(g.cards[theirs]!.zone).toBe("exile");
+    expect(g.cards[theirs]!.exiledWith).toBe(saga);
+    expect(g.players.p1!.zones.graveyard.length + g.players.p2!.zones.graveyard.length).toBeGreaterThanOrEqual(7);
+    // Chapitre II au tour suivant de p1 : l'Ours se lance avec du mana rouge (« as though it were mana of any color »).
+    g = endTurn(g, "p1");
+    g = endTurn(settle(g), "p2");
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = settle(act(g, "p1", { type: "nextStep" }));
+    g = settle(g);
+    expect(g.cards[saga]!.counters.lore).toBe(2);
+    expect(g.cards[theirs]!.castPermission?.caster).toBe("p1");
+    g = mana(g, "p1", "RR");
+    g = act(g, "p1", { type: "castSpell", cardId: theirs, targets: [] });
+    g = settle(g);
+    expect(g.cards[theirs]!.zone).toBe("battlefield");
+    expect(g.cards[theirs]!.controllerId).toBe("p1");
+  });
+  it("Admiral Beckett Brass : à l'étape de fin, contrôle d'un permanent non-terrain d'un joueur blessé au combat par trois Pirates ce tour", () => {
+    let g = toMain(newTestGame(3));
+    let theirs: string;
+    [g] = put(g, "p1", real("Admiral Beckett Brass", { power: "3", toughness: "3" }));
+    const pirates: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      let id: string;
+      [g, id] = put(g, "p1", bear(`Pirate ${i}`, "Creature — Human Pirate", { power: "1", toughness: "1" }), 0);
+      pirates.push(id);
+    }
+    [g, theirs] = put(g, "p2", fakeCard("Relique", { typeLine: "Artifact", oracleText: "", manaCost: "{2}", manaValue: 2 }));
+    [g] = put(g, "p3", fakeCard("Autre relique", { typeLine: "Artifact", oracleText: "", manaCost: "{2}", manaValue: 2 }));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: pirates.map((cardId) => ({ cardId, defender: "p2" })) });
+    for (let i = 0; i < 10 && g.turn.step !== "end"; i++) {
+      g = settle(g);
+      if (g.turn.step !== "end") g = act(g, g.priority?.playerId ?? "p1", { type: "nextStep" });
+    }
+    expect(g.players.p2!.combatDamagedBy?.sources.length).toBe(3);
+    // Seul le permanent de p2 est une cible légale (p3 n'a pas été blessé).
+    // Seul le permanent de p2 est une cible légale (p3 n'a pas été blessé) : la cible est prise d'office.
+    expect(g.stack.map((id) => g.cards[id]!).find((c) => c.ability)?.targets).toEqual([card(theirs)]);
+    g = settle(g, 60, () => [card(theirs)]);
+    expect(g.cards[theirs]!.controllerId).toBe("p1");
+    g = endTurn(settle(g), "p1");
+    expect(g.cards[theirs]!.controllerId).toBe("p1");
+  });
+
+  it("Breeches : des Pirates blessent deux adversaires, la carte du dessus de chacun est exilée et jouable ce tour", () => {
+    let g = toMain(newTestGame(3));
+    let a: string, b: string;
+    [g] = put(g, "p1", real("Breeches, Brazen Plunderer", { power: "3", toughness: "3" }));
+    [g, a] = put(g, "p1", bear("Pirate A", "Creature — Human Pirate"), 0);
+    [g, b] = put(g, "p1", bear("Pirate B", "Creature — Human Pirate"), 0);
+    const top2 = g.players.p2!.zones.library[0]!;
+    const top3 = g.players.p3!.zones.library[0]!;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p3" }] });
+    for (let i = 0; i < 10 && g.turn.step !== "main2"; i++) {
+      g = settle(g);
+      if (g.turn.step !== "main2") g = act(g, g.priority?.playerId ?? "p1", { type: "nextStep" });
+    }
+    g = settle(g);
+    for (const id of [top2, top3]) {
+      expect(g.cards[id]!.zone).toBe("exile");
+      expect(g.cards[id]!.castPermission).toMatchObject({ caster: "p1", lands: true, anyColor: true, turn: g.turn.number });
+    }
   });
 });

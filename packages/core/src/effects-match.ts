@@ -150,6 +150,12 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.modified && !isModified(g, card)) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
   if (filter.damagedThisTurn && card.lastDamagedTurn !== g.turn.number) return false;
+  if (filter.controllerCombatDamagedBy) {
+    const hurt = g.players[card.controllerId]?.combatDamagedBy;
+    const want = filter.controllerCombatDamagedBy;
+    const n = hurt?.turn === g.turn.number ? hurt.sources.filter((s) => s.subtypes.includes(want.subtype) || s.subtypes.includes("*")).length : 0;
+    if (n < want.min) return false;
+  }
   if (filter.commander && !card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;

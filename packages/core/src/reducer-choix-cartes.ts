@@ -1480,6 +1480,26 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       card.cardChoice = { index, options, min: 0, max: 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront exilées, à mettre sur le champ de bataille` };
       return true;
     }
+    // King Narfi's Betrayal : après « Each player mills four cards », au plus une carte du type demandé par cimetière (les cartes qui seront meulées comprises, révélées).
+    if (effect.type === "exileFromEachGraveyardChoose") {
+      const mill = effects[index - 1];
+      const n = mill?.type === "mill" && mill.who === "all" && typeof mill.count === "number" ? mill.count : 0;
+      const options: CardInstanceId[] = [];
+      for (const pid of g.turnOrder) {
+        const p = g.players[pid]!;
+        if (p.hasConceded) continue;
+        const milled = p.zones.library.slice(0, n);
+        for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
+        options.push(...[...p.zones.graveyard, ...milled].filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types)));
+      }
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      const owners = new Set(options.map((id) => g.cards[id]!.ownerId));
+      card.cardChoice = { index, options, min: 0, max: owners.size, perPlayer: true, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) de chaque cimetière (cartes meulées comprises)` };
+      return true;
+    }
     if (effect.type === "takeMilled") {
       const mill = effects[index - 1];
       const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;

@@ -27,7 +27,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Effets repris d'argentum-engine (PR #263) | `docs/regles/effets-repris-d-argentum-engine.md` | 60 |
 | Deck Captain America, Team Leader | `docs/regles/deck-captain-america-team-leader.md` | 24 |
 | Deck Creative Energy (Satya, Aetherflux Genius, PR 372) | `docs/regles/deck-creative-energy.md` | 12 |
-| Deck Ahoy Mateys (Admiral Brass, Unsinkable : cartes simples et délicates) | `docs/regles/deck-ahoy-mateys.md` | 13 |
+| Deck Ahoy Mateys (Admiral Brass, Unsinkable : cartes simples et délicates) | `docs/regles/deck-ahoy-mateys.md` | 18 |
 | Deck Planeswalker Party (Commodore Guff, PR 375) | `docs/regles/deck-planeswalker-party.md` | 10 |
 | Deck Quandrix Unlimited (Zimone, Infinite Analyst, PR 377) | `docs/regles/deck-quandrix-unlimited.md` | 9 |
 | Deck From Cute to Brute (Esika, God of the Tree, PR 400) | `docs/regles/deck-from-cute-to-brute.md` | 10 |

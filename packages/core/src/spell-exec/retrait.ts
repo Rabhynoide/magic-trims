@@ -3,7 +3,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
-import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
+import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
 import { addCounters, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
@@ -806,7 +806,38 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const moved = moveCardTo(g, c.instanceId, "exile", "top");
       // « cards exiled with ~ » (406.6, 607.2a) : exilée par une capacité de ce permanent (Trove Warden).
       if (ability && moved.zone === "exile") moved.exiledWith = ability.sourceId;
+      // Dire Fleet Daredevil : « You may cast it this turn » (la carte exilée ainsi).
+      if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
       log(g, null, `${caster.name} exile ${cardName(g, c)} du cimetière de ${g.players[c.ownerId]!.name} (${sourceName}).`);
+      break;
+    }
+    case "exileFromEachGraveyardChoose": {
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
+      const seen = new Set<string>();
+      for (const id of chosen) {
+        const owner = g.cards[id]!.ownerId;
+        if (seen.has(owner)) continue;
+        seen.add(owner);
+        const moved = moveCardTo(g, id, "exile", "top");
+        // « cards exiled with this Saga » (607.2a).
+        if (moved.zone === "exile") {
+          editCardOf(g, moved).exiledWith = ability?.sourceId ?? source.instanceId;
+          state.exiledThisWay.push(moved.instanceId);
+        }
+        log(g, null, `${caster.name} exile ${cardName(g, moved)} du cimetière de ${g.players[owner]!.name} (${sourceName}).`);
+      }
+      break;
+    }
+    case "castExiledWithThisTurn": {
+      const by = ability?.sourceId ?? source.instanceId;
+      const names: string[] = [];
+      for (const c of Object.values(g.cards)) {
+        if (c.zone !== "exile" || c.exiledWith !== by || c.faceDown) continue;
+        if (/\bLand\b/.test(currentTypeLine(g, c))) continue;
+        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.anyColor ? { anyColor: true } : {}) };
+        names.push(cardName(g, c));
+      }
+      log(g, null, names.length > 0 ? `${caster.name} peut lancer ce tour : ${names.join(", ")} (${sourceName}).` : `${sourceName} : aucune carte exilée à lancer.`);
       break;
     }
     case "exiledToHandUnlessCast": {
