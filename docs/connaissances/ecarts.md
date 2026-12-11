@@ -10,8 +10,8 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 8 | G/d | M | 2 |
-| 3 | Mots-clés et coûts alternatifs partiels | 16 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 12 | G/d | M | 2 |
+| 3 | Mots-clés et coûts alternatifs partiels | 17 | d (G pour kicker, morph) | L | 3 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
@@ -56,6 +56,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 701.27f Transformer : capacité retardée comptée depuis sa mise sur la pile, pas depuis sa création (PR 592) ; carte transformable reconnue par sa face arrière sans coût (pas de `layout` Scryfall dans `CardData`).
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
 - 601.2f ordre hausses puis baisses de coût pour le mana coloré.
+- 707.10 copie d'un sort payé avec son coût alternatif : la copie perd le choix du coût (`alternative`), ses cibles sont refusées (Baleful Mastery copiée par Return the Favor) ; attendu : la copie garde les choix du lancement. Campagne 3, #618.
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
@@ -70,6 +71,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
+- 603.3 plafond de 50 capacités déclenchées par action (`MAX_TRIGGERS_PER_ACTION`) : au-delà, les suivantes sont ignorées (Peer into the Abyss qui fait piocher ~40 cartes avec Sheoldred, the Apocalypse ou Fate Unraveler) ; attendu : toutes sur la pile. Campagne 3, #619.
 
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
