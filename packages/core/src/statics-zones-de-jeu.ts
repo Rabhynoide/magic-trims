@@ -5,6 +5,7 @@ import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { cardTypeLine } from "./statics-comptage.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Une aura ou un équipement permet-il à cette créature d'attaquer comme si elle avait la célérité (Instill Energy) ? */
 export function canAttackAsThoughHaste(g: GameState, card: CardInstance): boolean {
@@ -91,7 +92,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       if (s.kind !== "playFromGraveyard") continue;
       if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
-      if (s.permanentOnly && /\b(Instant|Sorcery)\b/.test(typeLine)) continue;
+      if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
       return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
     }
   }
@@ -289,7 +290,7 @@ export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData
 export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
-  if (data && /\b(Instant|Sorcery)\b/.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
+  if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
 }

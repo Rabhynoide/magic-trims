@@ -9,6 +9,7 @@ import { escapeCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./st
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Ce que le moteur sait faire d'une carte. */
 export interface CardSupport {
@@ -159,7 +160,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
 }
 
 function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
-  if (/\b(Instant|Sorcery)\b/.test(typeLine)) {
+  if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     const parsed = parseSpellEffects(oracleText, name, { alternative: true });
     // Surcharge : le sort doit être géré avec et sans.
     const normal = parsed.overload || parsed.awaken ? parseSpellEffects(oracleText, name) : null;
@@ -307,7 +308,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
   const oracleText = face?.oracleText ?? data.oracleText;
   const name = face?.name ?? data.name;
   const items: AbilityReportItem[] = [];
-  const spell = /\b(Instant|Sorcery)\b/.test(typeLine);
+  const spell = RE_EPHEMERE_RITUEL.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
   for (const raw of joinModes(oracleText).split("\n").map((r) => r.replace(/^\d+\+ \| /, ""))) {
     const line = raw.replace(/\([^)]*\)/g, "").trim();

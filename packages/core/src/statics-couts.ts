@@ -3,6 +3,7 @@ import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { battlefield, staticsOf, staticsOfData } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
 export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): number {
@@ -107,14 +108,14 @@ export function selfCostReduction(g: GameState, playerId: PlayerId, card: CardIn
 export function typeLineHasCreatureType(typeLine: string, oracleText: string, subtype: string): boolean {
   // « Time Lord » (un seul type, 205.3m) : ni « Time » ni « Lord ».
   if (new RegExp(/^time lord$/i.test(subtype) ? "\\bTime Lord\\b" : `(?<!Time )\\b${subtype}\\b(?! Lord)`, "i").test(typeLine)) return true;
-  return isCreatureSubtype(subtype) && /\b(Creature|Kindred|Tribal)\b/.test(typeLine) && /^Changeling\b/m.test(oracleText);
+  return isCreatureSubtype(subtype) && RE_CREATURE_KINDRED.test(typeLine) && /^Changeling\b/m.test(oracleText);
 }
 
 
 /** Deux cartes partagent-elles un type de créature (Changelin compris) ? */
 export function sharesCreatureType(a: { typeLine: string; oracleText: string }, b: { typeLine: string; oracleText: string }): boolean {
-  const types = (t: string) => (/\b(Creature|Kindred|Tribal)\b/.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
-  const changeling = (c: { typeLine: string; oracleText: string }) => /\b(Creature|Kindred|Tribal)\b/.test(c.typeLine) && /^Changeling\b/m.test(c.oracleText);
+  const types = (t: string) => (RE_CREATURE_KINDRED.test(t) ? (t.split("—")[1] ?? "").split("//")[0]!.trim().replace(/\bTime Lord\b/g, "Time_Lord").split(/\s+/).filter(Boolean) : []);
+  const changeling = (c: { typeLine: string; oracleText: string }) => RE_CREATURE_KINDRED.test(c.typeLine) && /^Changeling\b/m.test(c.oracleText);
   const ta = types(a.typeLine);
   const tb = types(b.typeLine);
   if (changeling(a) && (changeling(b) || tb.length > 0)) return true;

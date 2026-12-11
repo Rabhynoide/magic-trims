@@ -1,6 +1,7 @@
 /** Lecture des filtres de permanents et des listes de types (« creature or land you control »). */
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, DigPick, PermanentFilter, TargetSpec } from "./effects-types.js";
+import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
 
 const NUMBERS: Record<string, number> = {
   a: 1,
@@ -54,7 +55,7 @@ export function typeLineMatches(typeLine: string, types: string[]): boolean {
     types.some((t) =>
       t.split(" ").every((w) =>
         w === "permanent"
-          ? !/\b(?:instant|sorcery)\b/.test(line)
+          ? !RE_EPHEMERE_RITUEL_MIN.test(line)
           : w.startsWith("non")
             ? !new RegExp(`\\b${w.replace(/^non-?/, "")}\\b`).test(line)
             : new RegExp(`\\b${w}\\b`).test(line),

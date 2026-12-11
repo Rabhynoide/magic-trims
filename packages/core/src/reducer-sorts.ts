@@ -16,6 +16,7 @@ import { phaseOut } from "./reducer-permanents.js";
 import { insertAt, moveCardTo, removeFromZone, zoneList } from "./reducer-zones.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { emitTargeted } from "./reducer-cibles.js";
+import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
 
 /** Les modes choisis, triés, s'ils respectent « Choose two — » et compagnie. */
 export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: number[], withCommander: boolean, x = 0): number[] {
@@ -84,7 +85,7 @@ export function noteAbilityResolution(g: GameState, ability: CardInstance["abili
 export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
   if (card.zone !== "battlefield" || !card.faceDown) return false;
   const tl = faceTypeLine(g, card, 0);
-  if (/\b(?:Instant|Sorcery)\b/.test(tl)) {
+  if (RE_EPHEMERE_RITUEL.test(tl)) {
     addRevealed(g, card, g.turnOrder);
     // addRevealed écrit dans une copie (editCard) : relire la carte à jour.
     const revealed = g.cards[card.instanceId]!;

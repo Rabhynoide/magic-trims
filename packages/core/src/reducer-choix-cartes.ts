@@ -16,6 +16,7 @@ import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { pairedPartner, sacrificePermanent, secretNumberKey } from "./reducer-permanents.js";
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
 import { payMana } from "./reducer-pile.js";
+import { RE_EPHEMERE_RITUEL_MIN } from "./motifs-types.js";
 
 /**
  * Un effet qui demande de choisir des cartes (recherche dans la bibliothèque,
@@ -1565,7 +1566,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       return (
         types.length === 0 ||
         types.some((t) =>
-          t === "nonland" ? !/\bland\b/.test(typeLine) : t === "permanent" ? !/\b(?:instant|sorcery)\b/.test(typeLine) : new RegExp(`\\b${t}\\b`).test(typeLine),
+          t === "nonland" ? !/\bland\b/.test(typeLine) : t === "permanent" ? !RE_EPHEMERE_RITUEL_MIN.test(typeLine) : new RegExp(`\\b${t}\\b`).test(typeLine),
         )
       );
     };
