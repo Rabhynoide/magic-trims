@@ -466,21 +466,21 @@ function spreadAttacks(g: GameState, botId: PlayerId, attackers: BotAttack[], ok
 }
 
 function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
-  const defender = [...foes].sort((a, b) => g.players[a]!.life - g.players[b]!.life)[0]!;
-  const blockers = untappedCreatures(g, defender);
   const ready = attackersOf(g, botId);
-  // Sans fin de partie en vue (campagne de bots : 13 parties sur 440 à 60 tours, deux bots prudents face à face) : quand les
-  // blocages ne peuvent plus empêcher les dégâts mortels, ou très tard dans la partie, il attaque avec tout ce qu'il peut sans se mettre en danger.
-  const powers = ready.filter((c) => !cantAttackPlayer(g, c, defender)).map((c) => creatureStats(g, c).power).filter((p) => p > 0).sort((a, b) => b - a);
-  const unblocked = powers.slice(blockers.length).reduce((a, b) => a + b, 0);
-  const lethal = unblocked >= g.players[defender]!.life;
   const foePower = foes.reduce((sum, f) => sum + untappedCreatures(g, f).reduce((a, c) => a + Math.max(0, creatureStats(g, c).power), 0), 0);
   // Fin de partie : plus le tour avance (la limite des campagnes est de 60 tours, tous joueurs confondus), plus le bot
   // accepte de s'exposer à la riposte (puissance adverse jusqu'à 1,5 puis 3 fois sa vie), jusqu'à tout engager en fin de partie.
   const exposure = g.turn.number >= 40 ? Infinity : g.turn.number >= 32 ? 3 : g.turn.number >= 24 ? 1.5 : 0;
   const late = foePower < g.players[botId]!.life * exposure;
-  return ready
-    .filter((card) => {
+  // Une attaque contre un adversaire : les créatures qu'on peut y engager, et si elle est mortelle pour lui.
+  const attackOn = (defender: PlayerId) => {
+    const blockers = untappedCreatures(g, defender);
+    // Sans fin de partie en vue (campagne de bots : 13 parties sur 440 à 60 tours, deux bots prudents face à face) : quand les
+    // blocages ne peuvent plus empêcher les dégâts mortels, ou très tard dans la partie, il attaque avec tout ce qu'il peut sans se mettre en danger.
+    const powers = ready.filter((c) => !cantAttackPlayer(g, c, defender)).map((c) => creatureStats(g, c).power).filter((p) => p > 0).sort((a, b) => b - a);
+    const unblocked = powers.slice(blockers.length).reduce((a, b) => a + b, 0);
+    const lethal = unblocked >= g.players[defender]!.life;
+    const sent = ready.filter((card) => {
       const { power, toughness } = creatureStats(g, card);
       if (power <= 0 || cantAttackPlayer(g, card, defender)) return false;
       if (lethal || late) return true;
@@ -491,8 +491,15 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
         const s = creatureStats(g, b);
         return (s.power >= toughness || hasKeyword(g, b, "Deathtouch")) && s.toughness > power;
       });
-    })
-    .map((card) => ({ cardId: card.instanceId, defender }));
+    });
+    return { defender, sent, lethal, damage: sent.reduce((n, c) => n + Math.max(0, creatureStats(g, c).power), 0) };
+  };
+  // L'adversaire le plus faible (moins de points de vie) d'abord ; mais si l'attaque contre lui est trop risquée (rien ne peut
+  // attaquer sans mourir) alors qu'un autre adversaire est ouvert, on attaque celui qui encaisse le plus (une partie à quatre
+  // restait figée parce que le plus faible était bien gardé alors que les autres n'avaient aucun bloqueur).
+  const options = [...foes].sort((a, b) => g.players[a]!.life - g.players[b]!.life).map(attackOn);
+  const best = options.find((o) => o.lethal) ?? options.reduce((m, o) => (o.damage > m.damage * 1.5 || (m.sent.length === 0 && o.sent.length > 0) ? o : m));
+  return best.sent.map((card) => ({ cardId: card.instanceId, defender: best.defender }));
 }
 
 /** Ses créatures qui peuvent attaquer maintenant. */

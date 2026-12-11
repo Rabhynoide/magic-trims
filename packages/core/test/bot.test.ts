@@ -423,4 +423,25 @@ describe("Bot en fin de partie : sortir des impasses (#456)", () => {
     const { g, bear } = setup(45);
     expect(chooseBotAction(g, "p1")).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
   });
+
+  it("à trois : si le plus faible est bien gardé, attaque l'adversaire sans bloqueur plutôt que de rester figé", () => {
+    let g = newTestGame(3);
+    const put = (owner: string, card: CardData): string => {
+      g = structuredClone(g);
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const bear = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    put("p2", fakeCard("Mur", { typeLine: "Creature — Wall", manaCost: "{2}", power: "3", toughness: "3" }));
+    g.players.p2!.life = 10;
+    g.turn.number = 5;
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!r.ok) throw new Error(r.error);
+    expect(chooseBotAction(r.state, "p1")).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p3" }] });
+  });
 });
