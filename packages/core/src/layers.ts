@@ -383,6 +383,15 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
         }
+        // Gemcutter Buccaneer : un Trésor devenu Équipement qui a reçu « Equipped creature gets +2/+0 » : la créature équipée reçoit le bonus (couche 7c).
+        // Le Trésor n'est pas une source de couches : on cherche, parmi les permanents attachés à cette créature, ceux que le filtre de la source touche.
+        for (const t of s.grantText ?? []) {
+          const eq = /^Equipped creature gets ([+-]\d+)\/([+-]\d+)\.?$/i.exec(t);
+          if (!eq) continue;
+          const [dp, dt] = [parseInt(eq[1]!, 10), parseInt(eq[2]!, 10)];
+          const attached = () => Object.values(g.cards).filter((e) => e.zone === "battlefield" && e.attachedTo === card.instanceId && e.instanceId !== src.instanceId && s.filters.some((f) => matchesFilterState(g, e, printedState(g, e), f, src)));
+          out.push({ id: `${id}:equipped:${t}`, layer: "7c", timestamp, exists, affects: () => (attached().length > 0 ? [card.instanceId] : []), apply: addPt(dp, dt) });
+        }
         if (s.power !== 0 || s.toughness !== 0) {
           out.push({
             id: `${id}:pt`,

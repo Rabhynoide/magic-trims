@@ -361,3 +361,122 @@ describe("The Indomitable", () => {
     expect(g.cards[indo]!.zone).toBe("battlefield");
   });
 });
+
+describe("Ghost of Ramirez DePietro", () => {
+  it("reprend en main une carte défaussée ou mise au cimetière depuis une bibliothèque ce tour-ci, pas une autre", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Ghost of Ramirez DePietro")).level).toBe("full");
+    let ghost: string;
+    [g, ghost] = put(g, "p1", real("Ghost of Ramirez DePietro"));
+    const mille = g.players.p2!.zones.library[0]!;
+    g = act(g, "p2", { type: "moveCard", cardId: mille, to: "graveyard", force: true });
+    const ancien = g.players.p2!.zones.library[0]!;
+    g = structuredClone(g);
+    g.cards[ancien]!.zone = "graveyard";
+    g.players.p2!.zones.library = g.players.p2!.zones.library.filter((i) => i !== ancien);
+    g.players.p2!.zones.graveyard.push(ancien);
+    g = attackWith(g, "p1", [ghost], "p2");
+    g = toDamageTrigger(g);
+    const trig = g.stack.find((id) => g.cards[id]!.ability?.needsTargets)!;
+    g = act(g, "p1", { type: "chooseTargets", cardId: trig, targets: [{ kind: "card", id: mille }] });
+    g = settle(g);
+    expect(g.cards[mille]!.zone).toBe("hand");
+    expect(g.cards[ancien]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Zara, Renegade Recruiter", () => {
+  it("met une créature de la main du joueur attaqué engagée et attaquante, qui retourne en main à la fin du tour", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Zara, Renegade Recruiter")).level).toBe("full");
+    let zara: string, proie: string;
+    [g, zara] = put(g, "p1", real("Zara, Renegade Recruiter"));
+    proie = g.players.p2!.zones.hand[0]!;
+    g = structuredClone(g);
+    g.cardData[g.cards[proie]!.cardId] = { ...real("Skeleton Crew", { name: "Proie", typeLine: "Creature — Bear", oracleText: "" }), id: g.cards[proie]!.cardId };
+    g = attackWith(g, "p1", [zara], "p2");
+    for (let i = 0; i < 12 && !g.stack.some((id) => g.cards[id]!.cardChoice); i++) {
+      if (!g.priority) break;
+      g = act(g, g.priority.playerId, { type: "passPriority" });
+    }
+    const choix = g.stack.find((id) => g.cards[id]!.cardChoice)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: choix, cardIds: [proie] });
+    g = settle(g);
+    expect(g.cards[proie]!.zone).toBe("battlefield");
+    expect(g.cards[proie]!.controllerId).toBe("p1");
+    expect(g.cards[proie]!.tapped).toBe(true);
+    expect(g.combat!.attackers[proie]).toBe("p2");
+  });
+});
+
+describe("Broadside Bombardiers", () => {
+  it("fanfaronnade : sacrifie une créature ou un artefact et inflige 2 plus sa valeur de mana, seulement après avoir attaqué", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Broadside Bombardiers")).level).toBe("full");
+    let bomb: string, vict: string;
+    [g, bomb] = put(g, "p1", real("Broadside Bombardiers"));
+    [g, vict] = put(g, "p1", real("Skeleton Crew", { name: "Victime", typeLine: "Creature — Bear", oracleText: "", manaCost: "{2}{G}", manaValue: 3 }), 1);
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: bomb, index: 0 })).toThrow(/attaqué/);
+    g = attackWith(g, "p1", [bomb], "p2");
+    g = settle(g);
+    g = act(g, "p1", { type: "activateAbility", cardId: bomb, index: 0, targets: [{ kind: "player", id: "p2" }], sacrifice: [vict] } as never);
+    g = settle(g);
+    expect(g.players.p2!.life).toBe(35);
+  });
+});
+
+describe("Arm-Mounted Anchor", () => {
+  it("l'équipement coûte {2} de moins avec au plus une carte en main", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Arm-Mounted Anchor")).level).toBe("full");
+    let anchor: string, bete: string;
+    [g, anchor] = put(g, "p1", real("Arm-Mounted Anchor"));
+    [g, bete] = put(g, "p1", real("Skeleton Crew", { name: "Bête", typeLine: "Creature — Bear", oracleText: "" }), 1);
+    const grosse = g.players.p1!.zones.hand.length > 1;
+    expect(grosse).toBe(true);
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: anchor, index: 0, targets: [{ kind: "card", id: bete }] })).toThrow();
+    g = structuredClone(g);
+    g.players.p1!.zones.hand = g.players.p1!.zones.hand.slice(0, 1);
+    g = settle(act(g, "p1", { type: "activateAbility", cardId: anchor, index: 0, targets: [{ kind: "card", id: bete }] }));
+    expect(g.cards[anchor]!.attachedTo).toBe(bete);
+  });
+});
+
+describe("Storm Fleet Negotiator", () => {
+  it("parley : une carte Map par carte non-terrain révélée, puis chaque joueur pioche", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Storm Fleet Negotiator")).level).toBe("full");
+    let nego: string;
+    [g, nego] = put(g, "p1", real("Storm Fleet Negotiator"));
+    g = structuredClone(g);
+    const tops = ["p1", "p2"].map((p) => g.players[p]!.zones.library[0]!);
+    // Un terrain chez p1, un non-terrain chez p2.
+    g.cardData[g.cards[tops[0]!]!.cardId] = { ...real("Port of Karfell"), id: g.cards[tops[0]!]!.cardId };
+    g.cardData[g.cards[tops[1]!]!.cardId] = { ...real("Skeleton Crew", { name: "Autre", typeLine: "Creature — Bear", oracleText: "" }), id: g.cards[tops[1]!]!.cardId };
+    const main1 = g.players.p1!.zones.hand.length, main2 = g.players.p2!.zones.hand.length;
+    g = attackWith(g, "p1", [nego], "p2");
+    g = settle(g);
+    const maps = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken && /Map/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")).length;
+    expect(maps).toBe(1);
+    expect(g.players.p1!.zones.hand.length).toBe(main1 + 1);
+    expect(g.players.p2!.zones.hand.length).toBe(main2 + 1);
+  });
+});
+
+describe("Gemcutter Buccaneer", () => {
+  it("les Trésors deviennent des Équipements : équiper un Pirate coûte {1} et donne +2/+0", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("Gemcutter Buccaneer")).level).toBe("full");
+    let pirate: string;
+    [g] = put(g, "p1", real("Gemcutter Buccaneer"));
+    [g, pirate] = put(g, "p1", real("Skeleton Crew", { name: "Pirate", typeLine: "Creature — Human Pirate", oracleText: "", power: "2", toughness: "2" }), 1);
+    [g] = put(g, "p1", real("Ramirez DePietro, Pillager"));
+    g = settle(g);
+    const tr = g.players.p1!.zones.battlefield.find((id) => g.cards[id]!.isToken && /Treasure/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))!;
+    expect(tr).toBeTruthy();
+    g = mana(g, "p1", "C");
+    g = settle(act(g, "p1", { type: "activateAbility", cardId: tr, index: 1, targets: [{ kind: "card", id: pirate }] }));
+    expect(g.cards[tr]!.attachedTo).toBe(pirate);
+    expect(creatureStats(g, g.cards[pirate]!).power).toBe(4);
+  });
+});

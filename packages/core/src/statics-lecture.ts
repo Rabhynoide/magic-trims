@@ -1070,6 +1070,11 @@ function parseLayered(l: string): StaticAbility | null {
     const filter = parsePermanentSubject(m[1]!);
     return filter ? { kind: "layered", filters: [filter], loseAbilities: true, basePT: { power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) } } : null;
   }
+  // Gemcutter Buccaneer : « Treasures you control are Equipment in addition to their other types and have "Equipped creature gets +2/+0," equip Pirate {1}, and equip {3}. »
+  if ((m = /^(.+? you control) are Equipment in addition to their other types and have "(Equipped creature gets [+-]\d+\/[+-]\d+),?",? (equip [^,]+?(?: \{[^}]+\})+), and (equip (?:\{[^}]+\})+)$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, addTypes: ["Equipment"], grantText: [`${m[2]!}.`, m[3]!.replace(/^equip/, "Equip"), m[4]!.replace(/^equip/, "Equip")] } : null;
+  }
   // Secret Arcade : « Nonland permanents you control and permanent spells you control are enchantments in addition to their other types. »
   if ((m = /^(.+?) and permanent spells you control are (artifacts|enchantments) in addition to their other types$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);

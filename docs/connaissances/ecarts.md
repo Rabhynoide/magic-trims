@@ -87,6 +87,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 502.3 « choose not to untap » : choix d'avance (option de menu), attendu pendant l'étape de dégagement (PR 368).
 - Fear of Sleep Paralysis : seul le retrait par le dégagement bloqué ; retrait manuel non bloqué (PR 363).
 - Aminatou −6 : « left / right » = sens de l'ordre du tour, pas de sièges réels (PR 362).
+- 603.4 Fathom Fleet Captain : le coût facultatif {2} se paie avant la revérification de la condition à la résolution (PR 634). Icon of Ancestry : la carte prise n'est pas annoncée aux adversaires (PR 636). Zara : le défenseur de la créature mise en jeu est celui que Zara attaque, sans choix (PR 638).
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)

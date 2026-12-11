@@ -350,7 +350,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^put that many ([+-]1\/[+-]1|\w+) counters on (?:it|that creature)$/i.exec(s)) && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1, times: "event" }];
   if (/^(?:you )?draw an additional card$/i.test(s)) return [{ type: "draw", who: "you", count: 1 }];
   if (RE_DEFAUSSER_SA_MAIN.test(s)) return [{ type: "discardHand", who: "you" }];
-  if ((m = new RegExp(`^(?:then )?discard ${NUM} cards unless you discard an? (artifact|creature|land|enchantment|instant|sorcery) card$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+  if ((m = new RegExp(`^(?:then )?discard ${NUM} cards unless you discard an? (artifact|creature|land|enchantment|instant|sorcery|(?!non)[a-z]+) card$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardChoose", count: amount(m[1]!) as number, unlessType: m[2]!.toLowerCase() }];
   }
   if ((m = new RegExp(`^discard ${NUM} cards?$`, "i").exec(s)) && typeof amount(m[1]!) === "number") return [{ type: "discardChoose", count: amount(m[1]!) as number }];

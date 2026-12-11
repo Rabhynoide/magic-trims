@@ -87,7 +87,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   // Demon of Fate's Design : « the sacrificed enchantment's mana value ».
   if (/^the sacrificed (?:creature|artifact|enchantment|permanent|land)'s mana value$/i.test(t)) return { q: { sacrificed: "manaValue" } };
   // Eldritch Evolution : « 2 plus the sacrificed creature's mana value ».
-  if ((m = /^(\w+) plus the sacrificed creature's mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+  if ((m = /^(\w+) plus the sacrificed (?:creature|artifact|permanent|enchantment|land)'s mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
     return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
   }
   // Traverse Eternity : « the greatest mana value among historic permanents you control ».

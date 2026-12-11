@@ -286,6 +286,8 @@ export interface CardInstance {
   damageDealtTurn?: { turn: number; moves: number; amount: number };
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
+  /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
+  graveyardCause?: { turn: number; kind: "library" | "discard" };
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
   blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */

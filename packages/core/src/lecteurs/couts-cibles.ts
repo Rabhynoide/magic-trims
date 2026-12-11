@@ -271,6 +271,19 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "shuffleEventCard" });
     return true;
   }
+  // Storm Fleet Negotiator : « Parley — each player reveals the top card of their library. For each nonland card revealed this way, you create a Map token. Then each player draws a card. »
+  if (/^(?:parley — )?each player reveals the top card of their library$/i.test(s) && /^for each nonland card revealed this way, you create a Map token$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "")) && /^then each player draws a card$/i.test((sentences[sentences.indexOf(sentence) + 2] ?? "").replace(/\.$/, ""))) {
+    result.effects.push({ type: "parleyMaps" });
+    followUps.push(/^for each nonland card revealed this way, you create a Map token$/i, /^then each player draws a card$/i);
+    return true;
+  }
+  // Zara, Renegade Recruiter : regarder la main du joueur attaqué, y prendre une créature qui arrive engagée et attaquante, renvoyée en main à la prochaine étape de fin.
+  if (/^look at defending player's hand$/i.test(s) && /^you may put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) return true;
+  if (/^you may put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control$/i.test(s) && /^return that creature to its owner's hand at the beginning of the next end step$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    result.effects.push({ type: "putFromHand", haste: false, sacrificeAtEnd: false, attacking: true, fromDefenderHand: true, returnAtEnd: true });
+    followUps.push(/^return that creature to its owner's hand at the beginning of the next end step$/i);
+    return true;
+  }
   if ((m = /^(?:you may )?put (an?|any number of) (?:(\w+) )?creature cards? (with lesser power )?from your hand onto the battlefield( tapped and attacking)?$/i.exec(s))) {
     // Soulstoke (« an Elemental creature card »), Last March (« any number of creature cards »), Shadowfax (« with lesser power … tapped and attacking »).
     const any = /^any/i.test(m[1]!);

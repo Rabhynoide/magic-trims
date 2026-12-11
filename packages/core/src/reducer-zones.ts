@@ -137,7 +137,10 @@ export function discardCard(g: GameState, cardId: CardInstanceId): void {
     }
   }
   const moved = moveCardTo(g, cardId, "graveyard", "top");
-  if (moved.zone === "graveyard") emit(g, { type: "discarded", playerId, cardId });
+  if (moved.zone === "graveyard") {
+    editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "discard" };
+    emit(g, { type: "discarded", playerId, cardId });
+  }
 }
 
 
@@ -737,7 +740,11 @@ export function moveCardTo(
   card.zone = to;
   // Out of Time, The Moment : les permanents hors phase « jusqu'à ce que ~ quitte le champ de bataille » reviennent.
   if (from === "battlefield" && to !== "battlefield") releasePhased(g, card);
-  if (to === "graveyard" && from !== "graveyard") card.graveyardTurn = g.turn.number;
+  if (to === "graveyard" && from !== "graveyard") {
+    card.graveyardTurn = g.turn.number;
+    if (from === "library") card.graveyardCause = { turn: g.turn.number, kind: "library" };
+    else delete card.graveyardCause;
+  }
   if (to === "battlefield" && from !== "battlefield") {
     card.timestamp = nextTimestamp(g);
     card.baseControllerId = card.controllerId;

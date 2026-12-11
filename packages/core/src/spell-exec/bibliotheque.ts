@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
@@ -440,10 +440,35 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const p of opponentsOf(g, caster.id)) dealDamage(g, cardName(g, hit), { kind: "player", id: p.id }, power, { ...c.damageFrom, controllerId: hit.controllerId, spell: false, sourceId: hit.instanceId, colors: [] });
       break;
     }
+    case "parleyMaps": {
+      // Parley : chaque joueur révèle le dessus de sa bibliothèque ; une Carte (Map) par carte non-terrain ; puis chacun pioche.
+      let nonland = 0;
+      for (const pid of g.turnOrder) {
+        const p = g.players[pid]!;
+        if (p.hasConceded) continue;
+        const top = p.zones.library[0];
+        if (!top) continue;
+        const c = g.cards[top]!;
+        addRevealed(g, c, g.turnOrder);
+        announceReveal(g, pid, [top]);
+        const data = g.cardData[c.cardId];
+        const isLand = /\bLand\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "");
+        if (!isLand) nonland += 1;
+        log(g, null, `${p.name} révèle ${cardName(g, c)}${isLand ? "" : " (non-terrain)"}.`);
+      }
+      if (nonland > 0) createNamedTokens(g, caster, "Map", nonland, false);
+      for (const pid of g.turnOrder) {
+        const p = g.players[pid]!;
+        if (!p.hasConceded) drawCards(g, p, 1);
+      }
+      break;
+    }
     case "putFromHand": {
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
-      const defender = effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
+      // Zara : le joueur (ou le contrôleur du planeswalker) que la source attaque, sans question.
+      const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
+      const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
       for (const id of effect.any ? chosen : chosen.slice(0, 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
@@ -451,7 +476,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         if (effect.haste) grantKeywords(g, entered, ["haste"]);
         if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");
         if (effect.attacking || effect.tapped) entered.tapped = true;
-        if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = defender;
+        if (defender && g.combat && entered.zone === "battlefield") g.combat.attackers[entered.instanceId] = zaraTarget ?? defender;
+        if (effect.returnAtEnd && entered.zone === "battlefield") addDelayedAction(g, { action: "returnHand", cardIds: [entered.instanceId], controllerId: caster.id, player: "any" });
         const how = effect.haste ? " avec la célérité" : defender && g.combat ? `, engagé(e) et attaquant ${g.players[defender]!.name}` : effect.attacking ? ", engagé(e)" : "";
         log(g, null, `${caster.name} met ${cardName(g, entered)} sur le champ de bataille${how}.`);
       }

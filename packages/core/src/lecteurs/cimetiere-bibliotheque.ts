@@ -49,6 +49,15 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^return it to your hand$/i);
     return true;
   }
+  // Ghost of Ramirez DePietro : « choose up to one target card in a graveyard that was discarded or put there from a library this turn. Put that card into its owner's hand. »
+  if ((m = /^choose (up to one )?(target (?:.+ )?card in a graveyard that was discarded or put there from a library this turn)$/i.exec(s)) &&
+    parseGraveyardTarget(m[2]!) &&
+    /^put that card into its owner's hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parseGraveyardTarget(m[2]!)!;
+    result.effects.push({ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }), to: "hand" });
+    followUps.push(/^put that card into its owner's hand$/i);
+    return true;
+  }
   if ((m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
     parseGraveyardTarget(m[1]!) &&
     /^you may cast that card this turn\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {

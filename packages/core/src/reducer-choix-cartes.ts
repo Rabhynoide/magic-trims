@@ -1134,7 +1134,15 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       // Shadowfax : force inférieure à celle de la source (au moment du choix ; 0 si elle a quitté le champ).
       const source = card.ability ? g.cards[card.ability.sourceId] : undefined;
       const maxPower = effect.lesserPower ? (source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0) : Infinity;
-      const options = controller.zones.hand.filter((id) => {
+      // Zara : la main du joueur attaqué (regardée par le contrôleur de la capacité).
+      const defenderHand = (): typeof controller.zones.hand => {
+        const target = card.ability && g.combat ? g.combat.attackers[card.ability.sourceId] : undefined;
+        const pid = target && g.players[target] ? target : target ? g.cards[target]?.controllerId : undefined;
+        const hand = pid && pid !== controller.id ? g.players[pid]!.zones.hand : [];
+        for (const id of hand) addRevealed(g, g.cards[id]!, [controller.id]);
+        return hand;
+      };
+      const options = (effect.fromDefenderHand ? defenderHand() : controller.zones.hand).filter((id) => {
         const d = g.cardData[g.cards[id]!.cardId];
         const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
         if (effect.maxMvSelfPower && (d?.manaValue ?? 0) > (source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0)) return false;

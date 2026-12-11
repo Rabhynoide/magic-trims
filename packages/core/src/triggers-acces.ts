@@ -21,6 +21,8 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
     if (/^\{T\}: Add [^.]+\.?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     const sub = parsePermanentAbilities(text, "~");
+    // Gemcutter Buccaneer : « Equipped creature gets +2/+0 » donné à un Trésor devenu Équipement (statique de l'équipement).
+    if (/^Equipped creature gets [+-]\d+\/[+-]\d+\.?$/i.test(text) && sub.unknown.length === 0 && sub.statics.length === 1 && sub.triggers.length + sub.activated.length === 0) return true;
     if (sub.unknown.length > 0 || sub.statics.length > 0 || sub.triggers.length + sub.activated.length !== 1) return false;
     if (sub.triggers.some((t) => t.effects.unknown.length > 0)) return false;
     return sub.activated.every((a) => a.effects.unknown.length === 0 && (a.effects.effects.length > 0 || !!a.effects.modes));

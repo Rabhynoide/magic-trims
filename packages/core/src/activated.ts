@@ -93,6 +93,8 @@ export interface ActivationCost {
   station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
   reduction?: { amount: number; per: PermanentFilter };
+  /** Arm-Mounted Anchor : « This ability costs {2} less to activate if you have one or fewer cards in hand. » */
+  handReduction?: { amount: number; maxCards: number };
 }
 
 export interface ActivatedAbility {
@@ -138,6 +140,8 @@ export interface ActivatedAbility {
   maxSpeed?: boolean;
   /** Reconfigurer : « Activate only if this permanent is attached to a creature » (702.151a). */
   ifAttached?: boolean;
+  /** Fanfaronnade (702.142a) : seulement si cette créature a attaqué ce tour (une fois par tour). */
+  boast?: boolean;
   /** « Activate only if you control three or more artifacts. » (Inventors' Fair, Spire of Industry) */
   ifControls?: { filter: PermanentFilter; atLeast: number };
   /** « Activate only if there are four or more card types among cards in your graveyard » (Balustrade Wurm), « if you have no cards in hand » (Ragamuffyn) : toute condition lue par `parseStaticCondition`, vérifiée à l'activation (602.5b). */
@@ -302,6 +306,12 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     const inner = parseActivatedLine(maxSpeed[1]!, false);
     return inner ? { ...inner, text: line, maxSpeed: true } : null;
   }
+  // Fanfaronnade (702.142a) : « Boast — cost: effect » ne s'active que si la créature a attaqué ce tour, et une fois par tour.
+  const boast = /^Boast\s*(?:—|-)\s*(.+)$/i.exec(line);
+  if (boast) {
+    const inner = parseActivatedLine(boast[1]!, false);
+    return inner ? { ...inner, text: line, boast: true, oncePerTurn: true } : null;
+  }
   const powerUp = /^Power-up\s*(?:—|-)\s*(.+)$/i.exec(line);
   if (powerUp) {
     const inner = parseActivatedLine(powerUp[1]!, false);
@@ -457,14 +467,14 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     };
   }
   // « Equip {2} », et l'équipement restreint : « Equip Shaman, Warlock, or Wizard {1} », « Equip legendary creature {3} ».
-  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)$/i.exec(line);
+  const equip = /^Equip(?: ([^{]+?))? (\{[^}]+\}(?:\{[^}]+\})*)(?:\. This ability costs \{(\d+)\} less to activate if you have (one or fewer|no) cards in hand\.?)?$/i.exec(line);
   if (equip) {
     const restriction = equip[1] ? equipFilter(equip[1]) : { types: ["creature"], notTypes: [], controller: "you" as const };
     if (!restriction) return null;
     return {
       text: line,
       costText: equip[2]!,
-      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false },
+      cost: { mana: equip[2]!.replace(/\{0\}/g, ""), tap: false, life: 0, sacrificeSelf: false, ...(equip[3] ? { handReduction: { amount: parseInt(equip[3], 10), maxCards: /^no/i.test(equip[4]!) ? 0 : 1 } } : {}) },
       effects: {
         targets: [{ label: permanentLabel(restriction), permanent: restriction }],
         effects: [{ type: "attach", target: 0 }],
