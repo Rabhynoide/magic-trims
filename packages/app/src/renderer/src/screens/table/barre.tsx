@@ -4,6 +4,7 @@ import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { BackgroundSettings } from "../../components/BackgroundSettings";
 import { SleeveSettings } from "../../components/SleeveSettings";
+import { MusicSettings } from "../../components/MusicSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
@@ -202,6 +203,7 @@ function GearMenu() {
         <ManualManaToggle />
         <SoundSettings />
         <AudioSettings />
+        <MusicSettings />
         <AnimationSettings />
         <BackgroundSettings />
         <SleeveSettings />

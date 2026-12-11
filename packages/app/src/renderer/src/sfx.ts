@@ -16,9 +16,11 @@ export interface AudioPrefs {
   music: boolean;
   /** 0 à 1. */
   musicVolume: number;
+  /** Morceaux intégrés (CC0) ou fichiers du dossier choisi par le joueur. */
+  musicSource: "integree" | "dossier";
 }
 
-const DEFAULTS: AudioPrefs = { effects: true, effectsVolume: 0.5, music: false, musicVolume: 0.3 };
+const DEFAULTS: AudioPrefs = { effects: true, effectsVolume: 0.5, music: false, musicVolume: 0.3, musicSource: "integree" };
 
 const clamp = (n: unknown, d: number) => (typeof n === "number" && isFinite(n) ? Math.min(1, Math.max(0, n)) : d);
 
@@ -31,6 +33,7 @@ function load(): AudioPrefs {
       effectsVolume: clamp(p.effectsVolume, DEFAULTS.effectsVolume),
       music: typeof p.music === "boolean" ? p.music : DEFAULTS.music,
       musicVolume: clamp(p.musicVolume, DEFAULTS.musicVolume),
+      musicSource: p.musicSource === "dossier" ? "dossier" : "integree",
     };
   } catch {
     return DEFAULTS;
