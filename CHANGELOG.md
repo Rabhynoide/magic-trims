@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Zoom des cartes : touche F pour voir l'autre face, T pour la traduction et l'Oracle anglais côte à côte, marqueurs et états affichés sous la carte (PR 640).
 - **Campagnes de bots : le bot « test » ne se sabote plus** : il ne vise plus ses propres permanents ou lui-même avec un effet hostile, ne lance plus un balayage sur un plateau qui lui appartient surtout, ne paie plus de vie sous 25 PV pour une capacité et ne sacrifie plus ses permanents non-jetons que rarement. Sur 40 parties, Kotori passe de 8 à 15 victoires (Child of Alara de 0 à 1). Moteur 52 (PR 639).
 - Six cartes d'Ahoy Mateys gérées de plus : Ghost of Ramirez DePietro, Zara, Broadside Bombardiers (fanfaronnade), Arm-Mounted Anchor, Storm Fleet Negotiator (parley), Gemcutter Buccaneer (+6 cartes Commander gérées, PR 638).
 - Hostage Taker, Ramirez DePietro et The Indomitable sont gérés par le moteur : lancer une carte exilée, ou The Indomitable depuis le cimetière avec trois Pirates et/ou Véhicules engagés (+4 cartes Commander gérées, PR 637).
