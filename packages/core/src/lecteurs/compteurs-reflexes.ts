@@ -214,6 +214,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, cardType: m[1]!.toLowerCase() } };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
+  // Thieving Skydiver : « If that artifact is an Equipment, attach it to ~ » (le permanent visé, sur le champ de bataille).
+  if ((m = /^if that (?:artifact|permanent) is an? (Equipment|Vehicle|Aura), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.permanent) {
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, cardType: m[1]!.toLowerCase() } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).
   if ((m = /^if it's an? ([A-Za-z]+), (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets[result.targets.length - 1]!.graveyard) {
     c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length - 1, subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() } };

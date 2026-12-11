@@ -1213,6 +1213,8 @@ type EffectBase =
   | { type: "meld"; partner: string; partnerType: string; into: string }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
+  /** Thieving Skydiver : « If that artifact is an Equipment, attach it to ~ » (l'Équipement visé s'attache à la source). */
+  | { type: "attachTargetToSelf"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */
   | { type: "attachEvent" }
   /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */

@@ -43,7 +43,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
-- 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
+- 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem). Comblés le 12/12 : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), kicker « instead » de Sadistic Sacrament.
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
 - 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
 - 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263) ; rachat « Sacrifice a land » lu (PR 603).

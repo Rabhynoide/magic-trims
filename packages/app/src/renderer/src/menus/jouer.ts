@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -319,8 +319,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             escalateTap.push(...chosen);
           }
           let targets: Target[] | undefined;
-          if (effects && effects.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+          // Kicker (702.33g) : les cibles d'une partie qui n'a lieu que si le sort est kické (ou seulement s'il ne l'est pas) en dépendent.
+          const kickOptions = Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0)?.options : undefined;
+          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
+          const aimed = effects ? kickerEffects(effects, { kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
+          if (aimed && aimed.targets.length > 0) {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(aimed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
             if (!chosen) return;
             targets = chosen;
           }

@@ -486,14 +486,9 @@ function targetsUsed(value: unknown, into = new Set<number>()): Set<number> {
   return into;
 }
 
-/**
- * Cadeau (702.174k, m) : les effets du sort selon que le cadeau a été promis ou non. Les effets qui n'auront pas lieu sont retirés,
- * ainsi que les cibles qu'eux seuls emploient : on ne choisit les cibles de « If the gift was promised, … » que si le cadeau est promis,
- * et celles de la phrase remplacée par « … instead » que s'il ne l'est pas (Into the Flood Maw).
- */
-export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
-  if (!effects.gift) return effects;
-  const keep = effects.effects.filter((e) => !(promised ? e.ifNotGift : e.ifGift));
+/** Retire les effets qui n'auront pas lieu, ainsi que les cibles qu'eux seuls emploient (les numéros des autres cibles sont recalés). */
+function dropEffects(effects: SpellEffects, keepIt: (e: SpellEffects["effects"][number]) => boolean): SpellEffects {
+  const keep = effects.effects.filter(keepIt);
   if (keep.length === effects.effects.length) return effects;
   const used = new Set<number>();
   for (const e of keep) targetsUsed(e, used);
@@ -503,6 +498,36 @@ export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffe
   const index = (i: number) => i - [...dropped].filter((d) => d < i).length;
   const targets = effects.targets.flatMap((t, i) => (dropped.has(i) ? [] : [t.ofPlayer !== undefined ? { ...t, ofPlayer: index(t.ofPlayer) } : t]));
   return { ...effects, targets, effects: keep.map((e) => mapTargets(e, index)) };
+}
+
+/**
+ * Cadeau (702.174k, m) : les effets du sort selon que le cadeau a été promis ou non. Les effets qui n'auront pas lieu sont retirés,
+ * ainsi que les cibles qu'eux seuls emploient : on ne choisit les cibles de « If the gift was promised, … » que si le cadeau est promis,
+ * et celles de la phrase remplacée par « … instead » que s'il ne l'est pas (Into the Flood Maw).
+ */
+export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
+  if (!effects.gift) return effects;
+  return dropEffects(effects, (e) => !(promised ? e.ifNotGift : e.ifGift));
+}
+
+/** Le kicker payé d'un sort (702.33d) : s'il l'a été, combien de fois, et avec quels coûts (702.33b). */
+export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith">;
+
+/**
+ * Kicker (702.33g, 601.2c) : les effets du sort selon le kicker payé. Les cibles d'une partie qui n'a d'effet que si le sort a été kické
+ * ne se choisissent que s'il l'a été (Rushing River : « If ~ was kicked, return another target … ») ; celles de la phrase remplacée
+ * par « If ~ was kicked, … instead » que s'il ne l'a pas été (Tear Asunder). Les effets et les cibles qui n'auront pas lieu sont retirés.
+ */
+export function kickerEffects(effects: SpellEffects, kick: KickState): SpellEffects {
+  if (!effects.effects.some((e) => e.ifKicked || e.ifKickedWith || e.ifNotKicked)) return effects;
+  const holds = (e: SpellEffects["effects"][number]) => {
+    if (e.ifNotKicked && kick.kicked) return false;
+    if (!e.ifKicked && !e.ifKickedWith) return true;
+    if (!kick.kicked) return false;
+    if (e.ifKickedWith && !(kick.kickedWith ?? []).some((k) => k.toUpperCase() === e.ifKickedWith!.toUpperCase())) return false;
+    return !e.ifKickedTimes || (kick.kickCount ?? 1) >= e.ifKickedTimes;
+  };
+  return dropEffects(effects, holds);
 }
 
 /** Les effets et les cibles du sort avec ceux des modes choisis, dans l'ordre imprimé. */
@@ -521,13 +546,13 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
 }
 
 /** Effets d'une carte sur sa face visible, s'il s'agit d'un éphémère ou d'un rituel. */
-export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo): SpellEffects | null {
+export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo, kick: KickState = card): SpellEffects | null {
   const data = g.cardData[card.cardId];
   if (!data) return null;
   const face = data.faces?.[faceIndex];
   const typeLine = face?.typeLine ?? data.typeLine;
   if (!RE_EPHEMERE_RITUEL.test(typeLine)) return null;
-  return giftEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), gift);
+  return giftEffects(kickerEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), kick), gift);
 }
 
 /** Valeur d'un nombre d'effet, avec la valeur de X choisie au lancement. */

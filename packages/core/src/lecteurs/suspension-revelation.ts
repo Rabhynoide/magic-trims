@@ -28,6 +28,11 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "attach", target: target({ label: "autre créature que vous contrôlez", permanent: filter, another: true }) });
     return true;
   }
+  // Thieving Skydiver : « attach it to ~ » (l'Équipement visé juste avant, sous condition « If that artifact is an Equipment »).
+  if (/^attach it to ~$/i.test(s) && c.pendingTargetIs?.cond.cardType === "equipment") {
+    result.effects.push({ type: "attachTargetToSelf", target: c.pendingTargetIs.cond.target });
+    return true;
+  }
   if (/^unattach ~$/i.test(s)) {
     result.effects.push({ type: "unattachSelf" });
     return true;

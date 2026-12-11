@@ -254,6 +254,8 @@ export interface KickerInfo {
   mana?: string;
   /** Multikicker : le coût peut être payé autant de fois que le joueur le veut. */
   multi?: boolean;
+  /** Thieving Skydiver : « Kicker {X}. X can't be 0. » (601.2b : X vaut au moins 1 si le kicker est payé). */
+  minX?: number;
   /** « Kicker—Sacrifice a creature » : le filtre (texte) du permanent à sacrifier. */
   sacrifice?: string;
   /** « Kicker—Tap an untapped Vampire you control » : le filtre (texte) du permanent à engager. */
