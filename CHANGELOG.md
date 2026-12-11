@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Nouveau : les pactes (Pact of Negation, Slaughter Pact, Summoner's Pact, Intervention Pact, Pact of the Titan) demandent de payer à ton prochain entretien, sinon tu perds la partie ; « At the beginning of your next upkeep, … » est lu (Casey Jones, Vigilante) ; 6 cartes Commander de plus gérées (PR 598)
+- Les cartes révélées (main révélée, « révèle jusqu'à », carte du dessus…) s'affichent désormais au centre de la table, à gauche de la pile, en plus du journal (PR 597).
 - Interne : le lecteur de copies partage ses phrases « nouvelles cibles », sans changement en jeu (PR 596).
 - Règles : la fusion (Graf Rats, Gisela) ne se déclenche plus si l'autre carte manque (condition vérifiée au déclenchement, 603.4), et la station compte la force de la créature engagée au moment où la capacité se résout (702.184a) (PR 595)
 - Bots de test des campagnes : Aether Gale (six cibles distinctes) est enfin lancé, et le bot choisit d'abord une carte puis sa variante, ce qui fait jouer plus souvent Approach of the Second Sun, Unwind, Return the Favor… (PR 594).
