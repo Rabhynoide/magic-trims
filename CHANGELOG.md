@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bots : à plusieurs adversaires, le bot attaque celui qui est ouvert quand le plus faible est trop bien gardé, au lieu de ne rien attaquer (reste de #456, moteur 36). (PR 605)
+- Dédoublonnage des phrases et fragments de quantité lus à l'identique par plusieurs lecteurs (aucun changement de comportement) (PR 604).
 - Nouveau : rachat « sacrifier un terrain » (Constant Mists, Pegasus Stampede, Reaping the Rewards) ; 3 cartes Commander de plus gérées (PR 603)
 - Dédoublonnage des motifs de lignes de types dans le moteur (aucun changement de comportement) (PR 602).
 - Règles : une créature à émeute ou déchaîner remise en jeu autrement qu'en la lançant (réanimée, clignotée) laisse aussi choisir le marqueur +1/+1 (ou la célérité) ; un commandant sous une pile mutée qui irait en main ou dans la bibliothèque peut aller dans la zone de commandement (PR 601)
