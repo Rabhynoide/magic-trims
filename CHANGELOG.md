@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : une capacité copiée par Wyll's Reversal (ou Lithoform Engine, Return the Favor…) garde ses cibles, qu'on peut changer ou non ; la partie ne se bloque plus quand le nouveau contrôleur n'a aucune cible légale (PR 630).
+- Correctif : avec Guff Rewrites History, l'ordre des capacités déclenchées est demandé après les lancers gratuits de tous les joueurs, au lieu de bloquer la partie (PR 630).
 - Bot : il ne relance plus en boucle un sort que le moteur annule après une question de prévention (partie à 20 000 actions, #627).
 - Liste des decks : taux de victoire mis à jour d'après la campagne de bots 4 du 2026-12-11 (PR 628).
 - La liste des decks affiche les taux de victoire de la dernière campagne de bots (23 decks), mis à jour automatiquement après chaque campagne (PR 624).
