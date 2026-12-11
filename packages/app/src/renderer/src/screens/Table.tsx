@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { AnimationLayer } from "../components/AnimationLayer";
 import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
+import { backgroundCss, tableBackground } from "../table-bg";
 import { useSession } from "../session";
 import { useUi } from "../ui-store";
 import { storage } from "../storage";
@@ -34,6 +35,10 @@ export function Table() {
   const drivesTurn = isActive || (view.players[view.turn.activePlayerId]?.hasConceded === true && turnDriverId(view) === me);
   const combatUi = useCombatUi(view, isActive);
   usePrioritySound(view);
+  const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
+  const myZones = view.players[me]!.zones;
+  const identity = [...myZones.command, ...myZones.battlefield, ...myZones.graveyard, ...myZones.exile].flatMap((c) => (!c.hidden && c.isCommander ? (view.cardData[c.cardId]?.colorIdentity ?? []) : []));
+  const fond = backgroundCss(bgPrefs, identity);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
 
@@ -43,7 +48,7 @@ export function Table() {
       className={`table ${targeting ? "targeting" : ""} ${logOpen ? "" : "log-closed"}`}
       style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
     >
-      <div className="table-main" data-testid="table">
+      <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
         <TargetingBanner />
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
