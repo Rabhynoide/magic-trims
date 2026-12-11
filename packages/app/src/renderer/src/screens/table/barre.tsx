@@ -167,10 +167,22 @@ function useShortcutAvailable(kind: "oui" | "non"): boolean {
   return available;
 }
 
+/**
+ * Bouton à raccourci de la barre du bas. Largeur fixe par touche (`.touche-N` dans styles.css) :
+ * un libellé qui change (touche 1) ne déplace pas les autres boutons ; un libellé trop long
+ * (nom de joueur) finit en « … », le texte complet reste dans l'infobulle.
+ */
 function KeyButton(props: { touche: string; label: string; title: string; primary?: boolean; disabled?: boolean; onClick?: () => void; testid: string }) {
   return (
-    <button className={`key-button ${props.primary ? "primary" : ""}`} disabled={props.disabled} title={props.title} onClick={props.onClick} data-testid={props.testid}>
-      <kbd>{props.touche}</kbd> {props.label}
+    <button
+      className={`key-button touche-${props.touche} ${props.primary ? "primary" : ""}`}
+      disabled={props.disabled}
+      title={`${props.label} : ${props.title}`}
+      onClick={props.onClick}
+      data-testid={props.testid}
+    >
+      <kbd>{props.touche}</kbd>
+      <span className="key-button-label">{props.label}</span>
     </button>
   );
 }
