@@ -7,6 +7,7 @@ import { lifeSharers } from "../modes.js";
 import { PROLIFERATE_PLAYER, addCounters, addRevealed, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
+import { apnapRank } from "../reducer-effets.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
 
@@ -500,11 +501,24 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     case "connive": {
       if (effect.on === "convokers") {
-        // 701.50c : chaque créature qui a convoqué le sort connive l'une après l'autre (ici dans l'ordre de convocation ;
-        // une créature partie connive quand même, son dernier contrôleur connu étant le lanceur, 701.50b).
-        for (const entry of source.convokedBy ?? []) {
+        // 701.50c : chaque créature qui a convoqué le sort connive l'une après l'autre : le premier joueur dans l'ordre APNAP
+        // qui en contrôle encore choisit celle qui connive, et ainsi de suite (une créature partie connive quand même,
+        // son dernier contrôleur connu étant le lanceur, 701.50b).
+        const controllerOf = (entry: { id?: CardInstanceId }) => {
+          const c = entry.id ? g.cards[entry.id] : undefined;
+          return c?.zone === "battlefield" ? c.controllerId : caster.id;
+        };
+        const remaining = [...(source.convokedBy ?? [])];
+        while (remaining.length > 0) {
+          const chooser = remaining.map(controllerOf).sort((a, b) => apnapRank(g, a) - apnapRank(g, b))[0]!;
+          const mine = remaining.map((entry, i) => ({ entry, i })).filter(({ entry }) => controllerOf(entry) === chooser);
+          const labelOf = (entry: { id?: CardInstanceId }) => (entry.id && g.cards[entry.id] ? cardName(g, g.cards[entry.id]!) : "une créature");
+          const pickAt = mine.length === 1 || mine.every(({ entry }) => entry.id === mine[0]!.entry.id)
+            ? mine[0]!.i
+            : Number(askReplacementChoice(chooser, "Choisis la créature qui connive maintenant (701.50c)", mine.map(({ entry, i }) => ({ id: String(i), label: labelOf(entry) })), String(mine[0]!.i)));
+          const entry = remaining.splice(pickAt, 1)[0]!;
           const who = entry.id ? g.cards[entry.id] : undefined;
-          const p = g.players[who?.zone === "battlefield" ? who.controllerId : caster.id]!;
+          const p = g.players[controllerOf(entry)]!;
           const label = who ? cardName(g, who) : "une créature";
           drawCards(g, p, 1);
           const hand = [...p.zones.hand];
