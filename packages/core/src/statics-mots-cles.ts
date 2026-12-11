@@ -244,13 +244,6 @@ export function isSuspended(g: GameState, card: CardInstance): boolean {
 }
 
 
-/** Le coût de kicker en mana (« Kicker {3} »), ou `null`. Voir `kickerInfo` pour le multikicker et les coûts autres que du mana. */
-export function kickerCost(data: CardData | undefined, faceIndex = 0): string | null {
-  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
-  return /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text)?.[1] ?? null;
-}
-
-
 /**
  * Le kicker d'une carte (702.33) : un coût en mana (« Kicker {2} »), répétable (« Multikicker {B} », 702.33c), ou un coût
  * autre que du mana (« Kicker—Sacrifice a creature », « Kicker—Tap an untapped Vampire you control »).
