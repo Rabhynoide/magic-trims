@@ -6,7 +6,7 @@ import { formatMana, parseManaCost } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
-import { hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -182,6 +182,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Snuff Out : le coût alternatif en PV demande de contrôler un permanent (un Marais) et d'avoir assez de PV (119.4).
     if (alternative && effects?.alternativeIfControls && !actor.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfControls!, actor.id))) {
       throw new ActionError(`Il faut contrôler un(e) ${permanentLabel({ ...effects.alternativeIfControls, controller: undefined })} pour lancer ce sort à ce coût.`);
+    }
+    if (alternative && effects?.alternativeIfOnBattlefield && g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfOnBattlefield!.filter, actor.id)).length < effects.alternativeIfOnBattlefield.atLeast) {
+      throw new ActionError(`Il faut au moins ${effects.alternativeIfOnBattlefield.atLeast} ${permanentLabel(effects.alternativeIfOnBattlefield.filter)} sur le champ de bataille pour lancer ce sort à ce coût.`);
     }
     if (alternative && effects?.alternativeLife && actor.life < effects.alternativeLife) throw new ActionError(`Tu n'as pas assez de points de vie (${effects.alternativeLife} à payer).`);
     // « Cast ~ only during combat / if you've cast another spell this turn » (Angelic Favor, Illusory Angel) : lu sur la carte, vaut aussi depuis la main.
@@ -506,6 +509,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "payLife":
           if (actor.life < cost.amount) throw new ActionError(`Tu n'as pas assez de points de vie pour lancer ${name}.`);
           break;
+        case "beholdExile": {
+          cards = need(1, `${cost.subtype} à exiler (permanent que tu contrôles ou carte de ta main)`);
+          const c = cards[0]!;
+          const fits = (c.zone === "hand" && c.ownerId === actor.id) || (c.zone === "battlefield" && c.controllerId === actor.id);
+          const data = g.cardData[c.cardId];
+          if (c.instanceId === card.instanceId || !fits || !typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", cost.subtype)) {
+            throw new ActionError(`${cardName(g, c)} ne convient pas : il faut un(e) ${cost.subtype} que tu contrôles ou dans ta main.`);
+          }
+          break;
+        }
         case "reveal": {
           cards = need(1, `carte ${cost.subtype} de ta main à révéler`);
           if (cards[0]!.zone !== "hand" || cards[0]!.ownerId !== actor.id || !new RegExp(`\\b${cost.subtype}\\b`).test(currentTypeLine(g, cards[0]!))) throw new ActionError(`Révèle une carte ${cost.subtype} de ta main.`);
@@ -535,7 +548,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}) }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
@@ -584,6 +597,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "reveal":
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
+          break;
+        case "beholdExile":
+          for (const c of cards) {
+            const exiled = moveCardTo(g, c.instanceId, "exile", "top");
+            if (exiled.zone === "exile") editCardOf(g, exiled).exiledWith = card.instanceId;
+          }
+          log(g, actor.id, `${actor.name} exile ${list} pour lancer ${name}.`);
           break;
       }
     }
@@ -666,6 +686,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
     if (colorsSpent > 0) cast.colorsSpent = colorsSpent;
     else delete cast.colorsSpent;
+    // « if {B}{B} was spent to cast it » : le mana dépensé reste noté sur le permanent (603.4, vérifié au déclenchement).
+    cast.manaSpentCast = payment.spent.filter((t) => /^[WUBRGC]$/.test(t)).join("");
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;

@@ -178,5 +178,10 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.effects.push({ type: "exiledWithToBottom" });
     return true;
   }
+  // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).
+  if (/^return the exiled card to its owner's hand$/i.test(s)) {
+    result.effects.push({ type: "returnExiledToHand" });
+    return true;
+  }
   return false;
 }

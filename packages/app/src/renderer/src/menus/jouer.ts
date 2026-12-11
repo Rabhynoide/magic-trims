@@ -305,7 +305,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               }
             }
             const spec = extraCostSpec(cost);
-            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" ? 1 : 0;
+            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" || cost.kind === "beholdExile" ? 1 : 0;
             const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
             if (!cards) return;
             extraCosts.push({ cards });

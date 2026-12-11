@@ -162,6 +162,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     return n === undefined ? null : { kind: "count", count, min: n };
   }
+  // Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you ».
+  if ((m = /^an opponent has more (life|cards in hand) than you$/i.exec(t))) return { kind: "opponentHasMore", stat: /^life$/i.test(m[1]!) ? "life" : "hand" };
   // Hagra Mauling : « an opponent controls no basic lands ».
   if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
     const filter = parsePermanentSubject(`${pluralize(m[1]!)} you control`);
@@ -219,7 +221,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
@@ -271,6 +273,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       const mine = count(source.controllerId);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
+    }
+    case "opponentHasMore": {
+      const stat = (id: PlayerId) => (cond.stat === "life" ? g.players[id]!.life : g.players[id]!.zones.hand.length);
+      const mine = stat(source.controllerId);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && stat(id) > mine);
     }
     case "opponentControlsNo": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);

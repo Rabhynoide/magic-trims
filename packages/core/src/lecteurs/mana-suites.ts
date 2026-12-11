@@ -84,6 +84,17 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Ashling, Rimebound : « Add two mana of any one color. Spend this mana only to cast spells with mana value 4 or greater. » (la couleur est choisie à la résolution).
+  if ((m = /^spend this mana only to cast spells with mana value (\d+) or greater$/i.exec(s)) && result.effects.at(-1)?.type === "manaAny") {
+    const last = result.effects.pop() as Extract<Effect, { type: "manaAny" }>;
+    if (typeof last.count !== "number" || last.identity) {
+      result.effects.push(last);
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "manaCombo", count: last.count, allowed: ["W", "U", "B", "R", "G"], sameColor: true, restrictMinMv: parseInt(m[1]!, 10) });
+    return true;
+  }
   // Jeskai Ascendancy, Valley Floodcaller : « … get +1/+1 until end of turn. Untap those creatures. » / « Untap them. »
   if (/^untap (?:those creatures|them)$/i.test(s)) {
     const last = result.effects.at(-1);

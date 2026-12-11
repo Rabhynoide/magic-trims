@@ -202,10 +202,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (!historic && !/^[A-Z]/.test(m[2]!)) return null;
     return { kind: "grantSpellKeyword", keyword: m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1).toLowerCase(), types: [], notTypes: [], ...(historic ? { historic: true } : { subtype: m[2]! }), ...(m[3] ? { firstEachTurn: true } : {}) };
   }
-  // Silverquill Lecturer : « Creature spells you cast have demonstrate » (702.144a, capacité déclenchée du sort).
-  if ((m = /^((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spells you cast have (demonstrate)$/i.exec(l))) {
+  // Silverquill Lecturer : « Creature spells you cast have demonstrate » ; Eirdu : « Creature spells you cast have convoke » (702.144a, capacité déclenchée du sort).
+  if ((m = /^((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spells you cast have (demonstrate|convoke)$/i.exec(l))) {
     const type = m[1]?.trim().toLowerCase();
-    return { kind: "grantSpellKeyword", keyword: "Demonstrate", types: type && !type.startsWith("non") ? [type] : [], notTypes: type?.startsWith("non") ? [type.slice(3)] : [] };
+    return { kind: "grantSpellKeyword", keyword: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1).toLowerCase(), types: type && !type.startsWith("non") ? [type] : [], notTypes: type?.startsWith("non") ? [type.slice(3)] : [] };
   }
   if (/^sagas you control have read ahead$/i.test(l)) return { kind: "sagasReadAhead" };
   // Jo Grant : « Each historic card in your hand has cycling {2}{W}. »
@@ -628,6 +628,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (rider && /^when you do/i.test(rider)) return null;
     return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
   }
+  // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
+  if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };
+  }
   // Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. »
   if ((m = /^if you would planeswalk, instead look at the top (two|three) cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk$/i.exec(l)) && m[1]!.toLowerCase() === "two") return { kind: "planeswalkLook", count: 2 };
   // Sakashima (permanents), Cadric (tokens), Council of Reeds (creatures).
@@ -874,6 +878,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Battle of Hoover Dam : « choose NCR or Legion » (un nom en capitales).
   if ((m = /^As ~ enters, choose ([A-Z][A-Za-z]+) or ([A-Z][A-Za-z]+)\.?(?: •.*)?$/.exec(l))) return { kind: "chooseType", what: "option", options: [m[1]!, m[2]!] };
+  // Eclipsed Realms : « As this land enters, choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk. » (un type de créature parmi une liste).
+  if ((m = /^As ~ enters, choose ([A-Z][A-Za-z]+(?:, [A-Z][A-Za-z]+)+,? or [A-Z][A-Za-z]+)$/.exec(l))) {
+    return { kind: "chooseType", what: "option", options: m[1]!.split(/,? or |, /).map((o) => o.trim()) };
+  }
   if (/^as ~ enters, choose artifact, creature, enchantment, instant, or sorcery$/i.test(l)) return { kind: "chooseType", what: "card" };
   if (/^as ~ enters, choose a color$/i.test(l)) return { kind: "chooseType", what: "color" };
   if ((m = /^as (?:~|it) enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) };

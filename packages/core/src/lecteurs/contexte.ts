@@ -34,6 +34,8 @@ interface EtatLecture {
   pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null;
   pendingGraveyard: { from: number; cond: NonNullable<Effect["ifGraveyard"]> } | null;
   pendingMainPhase: number | null;
+  /** Beza : « Create a Treasure token if an opponent controls more lands than you » : condition lue par `parseStaticCondition`, vérifiée à la résolution (`ifCond`). */
+  pendingCond: { from: number; cond: NonNullable<Effect["ifCond"]> } | null;
   pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null;
   pendingKicked: number | null;
   pendingKickedWith: { with?: string; times?: number };
@@ -88,6 +90,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     pendingIf: null,
     pendingGraveyard: null,
     pendingMainPhase: null,
+    pendingCond: null,
     pendingDesignation: null,
     pendingKicked: null,
     pendingKickedWith: {},
@@ -342,6 +345,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingXAtLeast = null;
     c.pendingIf = null;
     c.pendingMainPhase = null;
+    if (c.pendingCond) for (const e of result.effects.slice(c.pendingCond.from)) e.ifCond = c.pendingCond.cond;
+    c.pendingCond = null;
     if (c.pendingDesignation) for (const e of result.effects.slice(c.pendingDesignation.from)) e.ifDesignation = c.pendingDesignation.cond;
     c.pendingDesignation = null;
     if (c.pendingKicked !== null)
@@ -405,7 +410,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     result.unknown.length = snap.unknown;
     c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
     c.pendingPrevented = null;
-    c.pendingMainPhase = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
+    c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
     c.pendingKickedWith = {};
   };
   // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).

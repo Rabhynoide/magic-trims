@@ -58,6 +58,8 @@ export interface ManaRestriction {
   anyAbility?: boolean;
   /** Elementalist's Palette : « Spend this mana only on costs that contain {X} » (sort ou capacité). */
   xCost?: boolean;
+  /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */
+  minMv?: number;
 }
 
 /** Un choix de mana : le mana produit, sa restriction, et l'effet de la capacité sur son contrôleur (605.3 : il s'applique à l'activation). */
@@ -230,8 +232,9 @@ const CARD_TYPE_FR: Record<string, string> = { Artifact: "artefact", Creature: "
  * Libellé français de la restriction d'un mana, pour le journal et la réserve : ce que le mana permet vraiment de payer.
  * Vibranium (« can't be spent to cast a nonartifact spell ») : « sorts d'artefact ou capacités ».
  */
-export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean }): string {
+export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean; minMv?: number }): string {
   if (r.xCost) return "coûts avec {X}";
+  if (r.minMv !== undefined) return `sorts de valeur de mana ${r.minMv} ou plus`;
   const fr = CARD_TYPE_FR[r.subtype];
   const kind = !r.subtype ? "du type choisi" : fr ? (/^[aeéiou]/.test(fr) ? `d'${fr}` : `de ${fr}`) : `de type ${r.subtype}`;
   if (r.anyAbility) return `sorts ${kind} ou capacités`;

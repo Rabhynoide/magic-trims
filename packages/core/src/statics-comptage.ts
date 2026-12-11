@@ -214,9 +214,9 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
       const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
       const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
-      const fromGraveyard = me.zones.graveyard
+      const fromGraveyard = (spec.graveyardNotTypes ? me.zones.graveyard : [])
         .map((id) => g.cards[id]!)
-        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .filter((c) => !spec.graveyardNotTypes!.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
         .map(mv);
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }

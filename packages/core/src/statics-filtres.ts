@@ -164,6 +164,11 @@ export function parseXValue(text: string): CountSpec | null {
     if (!f || f.types.join() !== "creature") return null;
     return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
   }
+  // Sunderflock : « the greatest mana value among Elementals you control ».
+  if ((m = /^the greatest mana value among (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f ? { kind: "greatestManaValue", permanents: f } : null;
+  }
   if ((m = /^the total mana value of (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);
     return f ? { kind: "manaValue", filter: f } : null;

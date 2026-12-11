@@ -255,5 +255,7 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   }
   if ((mm = /^pay (\d+) life$/i.exec(body))) return withMana({ kind: "payLife", amount: parseInt(mm[1]!, 10) });
   if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) return withMana({ kind: "reveal", subtype: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() });
+  // Champion of the Path : « behold an Elemental and exile it » (701.4a : un permanent que tu contrôles ou une carte de ta main).
+  if ((mm = /^behold an? ([A-Z][A-Za-z]+) and exile it$/.exec(body))) return withMana({ kind: "beholdExile", subtype: mm[1]! });
   return null;
 }
