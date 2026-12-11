@@ -12,7 +12,7 @@ import { activePlayers } from "./reducer-verification.js";
 import { PHASE_END_STEPS } from "./reducer-tour.js";
 import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
-import { addRevealed, emit } from "./reducer-instances.js";
+import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
@@ -180,6 +180,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
         const typeLine = data?.typeLine ?? "";
         if (/\bCreature\b/.test(typeLine) && typeLineHasCreatureType(typeLine, data?.oracleText ?? "", horn.chosenType)) {
           addRevealed(g, top, g.turnOrder);
+          announceReveal(g, p.id, [top.instanceId]);
           moveCardTo(g, top.instanceId, "hand", "top");
           log(g, null, `${p.name} révèle ${cardName(g, liveCard(g, top))} avec ${cardName(g, horn)} et le met dans sa main.`);
         } else {

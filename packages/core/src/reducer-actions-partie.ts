@@ -6,7 +6,7 @@ import { PUBLIC_ZONES, type CardInstance } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertCount, cardName, deName, drawCards, handSizeDiscards, log, names, plural, zoneFrom, zoneTo } from "./reducer-divers.js";
 import { assertCanHandle, discardCard, getCard, getPlayer, isVisibleToAll, moveCardTo } from "./reducer-zones.js";
-import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
+import { addRevealed, announceReveal, emit, shuffleLibrary } from "./reducer-instances.js";
 import { activePlayers } from "./reducer-verification.js";
 import { passTurn } from "./reducer-tour.js";
 import { payLife, tapCard, untap } from "./reducer-permanents.js";
@@ -111,6 +111,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     assertCount(count);
     const ids = actor.zones.library.slice(0, count);
     for (const id of ids) addRevealed(g, g.cards[id]!, g.turnOrder);
+    announceReveal(g, actor.id, ids);
     log(
       g,
       actor.id,

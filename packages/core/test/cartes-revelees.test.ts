@@ -24,4 +24,11 @@ describe("Cartes révélées (#366) : la vue les montre à côté de la pile", (
     expect(v.seq).toBe(1);
     expect(v.cards).toHaveLength(1);
   });
+
+  it("révéler le dessus de sa bibliothèque montre les cartes à tous", () => {
+    const g: GameState = newTestGame(2);
+    const r = applyAction(g, { actorId: "p1", action: { type: "revealLibraryTop", count: 2 } });
+    if (!r.ok) throw new Error(String(r.error));
+    expect(viewFor(r.state, "p2").reveal?.cards).toHaveLength(2);
+  });
 });
