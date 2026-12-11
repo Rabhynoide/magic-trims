@@ -350,6 +350,15 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn" || e.type === "playExiledFree")) return { effects: parsed, optional: false };
   }
+  // Dire Fleet Daredevil : « exile target instant or sorcery card from an opponent's graveyard. You may cast it this turn, … » : chaque « may » est la
+  // permission de lancer (`playExiledThisTurn`), pas un effet facultatif.
+  // King Narfi's Betrayal : « Then you may exile a creature or planeswalker card from each graveyard » (choix à la résolution) ; « Until end of turn, you may
+  // cast spells from among cards exiled with this Saga » (permission).
+  if (/\bmay\b/i.test(text) && text.split(/(?<=\.)\s+/).every((sent) => !/\bmay\b/i.test(sent) || /^(?:until end of turn, )?you may (?:cast|play) (?:it|that card|those cards|them|spells from among cards exiled with)\b/i.test(sent) || /^(?:then )?you may exile an? [a-z ,]+ card from each graveyard\.?$/i.test(sent))) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    const handlesMay = (e: { type: string }) => e.type === "playExiledThisTurn" || e.type === "exileFromEachGraveyardChoose" || e.type === "castExiledWithThisTurn";
+    if (parsed.unknown.length === 0 && parsed.effects.some(handlesMay)) return { effects: parsed, optional: false };
+  }
   // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
   if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
     // Cult of Skaro : « choose one at random — • Thay — … » (modes nommés, tirés au hasard).

@@ -20,6 +20,17 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   let m: RegExpExecArray | null;
   let dig: RegExpExecArray | null;
   let picked: ReturnType<typeof parseDigPicks>;
+  // King Narfi's Betrayal : « Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard. »
+  // (choix à la résolution, au plus une carte par cimetière ; liée à la source pour « cards exiled with this Saga », 607.2a).
+  if ((m = /^(?:then )?you may exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
+    result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[1]!.toLowerCase().split(/,? or |, /).filter(Boolean) });
+    return true;
+  }
+  // King Narfi's Betrayal : « Until end of turn, you may cast spells from among cards exiled with this Saga, and you may spend mana as though it were mana of any color to cast those spells. »
+  if ((m = /^until end of turn, you may cast spells from among cards exiled with (?:~|this [a-z]+)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(s))) {
+    result.effects.push({ type: "castExiledWithThisTurn", ...(m[1] ? { anyColor: true } : {}) });
+    return true;
+  }
   if ((m = /^choose (target .+ card in your graveyard)$/i.exec(s)) &&
     parseGraveyardTarget(m[1]!) &&
     /^if you haven't cast a spell this turn, you may cast that card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&

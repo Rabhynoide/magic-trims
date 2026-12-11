@@ -518,7 +518,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Échappée : on exile d'autres cartes de son cimetière en plus du coût de mana.
     const escaped = gyCast?.escapeN ? escapeCards(g, actor, card, escapeExile ?? [], gyCast.escapeN) : [];
     // Opposition Agent : le mana se dépense comme s'il était de n'importe quelle couleur (tout symbole coloré devient générique).
-    const payableCost = permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
+    const payableCost = permission?.anyType ? paidCost.replace(/\{[^}]*[WUBRGC][^}]*\}/g, "{1}") : permission?.anyColor ? paidCost.replace(/\{[^}]*[WUBRG][^}]*\}/g, "{1}") : paidCost;
     // Aide (702.132a) : un autre joueur paie une part du coût générique total (après réductions).
     let assisted = 0;
     if (assist && assist.amount > 0) {
