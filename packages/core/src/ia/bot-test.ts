@@ -6,7 +6,7 @@
  * Le bot simple et les autres bots ne sont pas touchés (le coût n'existe qu'avec `--ia test`).
  */
 import type { GameAction } from "../actions.js";
-import { chooseBotAction } from "../bot.js";
+import { chooseBotAction, holdsManaForAttackTax } from "../bot.js";
 import { isActivePlayer } from "../modes.js";
 import { withLayerScope } from "../layers.js";
 import { tryAction } from "../reducer.js";
@@ -96,6 +96,8 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   } else {
     if (g.turn.step !== "main1" && g.turn.step !== "main2") return base;
     if (!isActivePlayer(g, botId) || activeTurnControl(g)?.controlledId === botId) return base;
+    // Mana gardé pour une taxe d'attaque (comme le bot simple) : les coups au hasard attendent la seconde phase principale.
+    if (holdsManaForAttackTax(g, botId)) return base;
     // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
     if (base?.type === "playLand") return base;
     const passe = base?.type === "nextStep";
