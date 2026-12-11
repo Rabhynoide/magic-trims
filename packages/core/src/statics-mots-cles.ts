@@ -115,7 +115,7 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
  */
 export function legendRuleApplies(g: GameState, card: CardInstance): boolean {
   for (const id of g.players[card.controllerId]!.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "noLegendRule")) {
       if (s.kind === "noLegendRule" && (!s.tokensOnly || card.isToken) && (!s.creaturesOnly || isCreature(g, card))) return false;
     }
   }
