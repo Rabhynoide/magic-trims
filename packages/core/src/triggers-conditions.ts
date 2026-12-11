@@ -385,6 +385,10 @@ export function conditionMatches(
         const dealer = g.cards[event.cardId];
         if (!dealer || !permanentMatches(g, dealer, c)) return false;
       }
+      if (c.subtype) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || !hasCreatureType(g, dealer, c.subtype)) return false;
+      }
       // « equipped creature … you draw » : la créature équipée peut être à un autre joueur.
       const creatureOk = c.attached || whoseMatches(g, c.creature, source.controllerId, event.controllerId);
       return creatureOk && whoseMatches(g, c.player, source.controllerId, event.playerId);

@@ -72,3 +72,11 @@ describe("synonymes de phrase", () => {
     expect(cardSupport({ name: "Exemple", typeLine: "Creature — Bird", oracleText: "When this creature enters or dies, surveil 1." } as any).level).toBe("full");
   });
 });
+
+describe("synonyme « for each opponent dealt damage » (Malcolm)", () => {
+  it("Malcolm, Keen-Eyed Navigator : un Trésor par adversaire blessé, lu sans phrase inconnue", () => {
+    const a = parsePermanentAbilities("Whenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage.", "Malcolm, Keen-Eyed Navigator", "Legendary Creature — Siren Pirate");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers[0]!.condition).toMatchObject({ on: "combatDamage", subtype: "Pirate", player: "opponent", batched: true });
+  });
+});

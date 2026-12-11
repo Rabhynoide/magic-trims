@@ -233,14 +233,14 @@ export function flushTriggers(g: GameState): boolean {
             for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch] });
             return;
           }
-          if (trigger.condition.on === "combatDamage" && trigger.condition.batched && event.type === "combatDamage") {
+          if (trigger.condition.on === "combatDamage" && trigger.condition.batched && (event.type === "combatDamage" || event.type === "playerDamage")) {
             const perController = trigger.condition.perController;
             // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
-            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && p.event.type === "combatDamage" && (perController ? p.event.controllerId === event.controllerId : p.event.playerId === event.playerId));
+            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (p.event.type === "combatDamage" || p.event.type === "playerDamage") && (perController ? p.event.controllerId === event.controllerId : p.event.playerId === event.playerId));
             if (already.length > 0) {
               for (const p of already) {
                 if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
-                if (p.event.type === "combatDamage") p.event = { ...p.event, amount: p.event.amount + event.amount };
+                if (p.event.type === "combatDamage" || p.event.type === "playerDamage") p.event = { ...p.event, amount: p.event.amount + event.amount };
               }
               return;
             }
