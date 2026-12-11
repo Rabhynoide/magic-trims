@@ -306,3 +306,58 @@ describe("Port of Karfell", () => {
     expect(g.cards[mort]!.tapped).toBe(true);
   });
 });
+
+describe("Exil et lancer : Hostage Taker, Ramirez DePietro", () => {
+  it("Hostage Taker : exile la créature adverse, on la lance avec du mana de n'importe quel type ; elle revient si Hostage Taker part", () => {
+    let g = toMain(newTestGame(2));
+    let victime: string, taker: string;
+    [g, victime] = put(g, "p2", real("Skeleton Crew", { name: "Victime", typeLine: "Creature — Bear", oracleText: "", manaCost: "{1}{G}", manaValue: 2 }));
+    g = structuredClone(g);
+    taker = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[taker]!.cardId] = { ...real("Hostage Taker", { manaCost: "{2}{U}{B}", manaValue: 4 }), id: g.cards[taker]!.cardId };
+    g = mana(g, "p1", "CCUB");
+    g = act(g, "p1", { type: "castSpell", cardId: taker });
+    g = settle(g);
+    expect(g.cards[victime]!.zone).toBe("exile");
+    g = mana(g, "p1", "RR");
+    g = settle(act(g, "p1", { type: "castSpell", cardId: victime }));
+    expect(g.cards[victime]!.zone).toBe("battlefield");
+    expect(g.cards[victime]!.controllerId).toBe("p1");
+  });
+  it("Ramirez DePietro : exile la carte du dessus du joueur blessé et permet de la lancer", () => {
+    let g = toMain(newTestGame(2));
+    let ramirez: string;
+    [g, ramirez] = put(g, "p1", real("Ramirez DePietro, Pillager"));
+    g = settle(g);
+    const dessus = g.players.p2!.zones.library[0]!;
+    g = structuredClone(g);
+    g.cardData[g.cards[dessus]!.cardId] = { ...real("Skeleton Crew", { name: "Prise", typeLine: "Creature — Bear", oracleText: "", manaCost: "{1}", manaValue: 1 }), id: g.cards[dessus]!.cardId };
+    g = settle(attackWith(g, "p1", [ramirez], "p2"));
+    g = settle(toDamageTrigger(g));
+    expect(g.cards[dessus]!.zone).toBe("exile");
+    expect(g.cards[dessus]!.castPermission?.lasting).toBe(true);
+    expect(g.cards[dessus]!.castPermission?.caster).toBe("p1");
+  });
+});
+
+describe("The Indomitable", () => {
+  it("se lance depuis le cimetière seulement avec trois Pirates et/ou Véhicules engagés", () => {
+    let g = toMain(newTestGame(2));
+    expect(cardSupport(real("The Indomitable")).level).toBe("full");
+    let indo: string;
+    [g, indo] = put(g, "p1", real("The Indomitable", { manaCost: "{2}{U}{U}", manaValue: 4 }));
+    g = act(g, "p1", { type: "moveCard", cardId: indo, to: "graveyard", force: true });
+    const pirates: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      let id: string;
+      [g, id] = put(g, "p1", real("Skeleton Crew", { name: `Pirate${i}`, typeLine: "Creature — Human Pirate", oracleText: "" }), 1);
+      pirates.push(id);
+    }
+    g = mana(g, "p1", "CCUU");
+    expect(() => act(g, "p1", { type: "castSpell", cardId: indo })).toThrow();
+    g = structuredClone(g);
+    for (const id of pirates) g.cards[id]!.tapped = true;
+    g = settle(act(g, "p1", { type: "castSpell", cardId: indo }));
+    expect(g.cards[indo]!.zone).toBe("battlefield");
+  });
+});

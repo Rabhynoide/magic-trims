@@ -409,6 +409,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Cosima (Omenkeel) : le joueur exile « that many » cartes ; le contrôleur peut jouer les terrains parmi elles tant qu'elles restent exilées.
   if (/^that player exiles that many cards from the top of their library$/i.test(s)) return [{ type: "exileTop", who: "event", count: "event" }];
   if (/^you may play lands from among those cards for as long as they remain exiled$/i.test(s)) return [{ type: "playExiledFree", lands: true, landsOnly: true }];
+  // Hostage Taker, Ramirez DePietro : « You may cast that card for as long as it remains exiled[, and mana of any type can be spent to cast that spell]. » (payé au coût normal).
+  if ((m = /^you may cast (?:that card|it) for as long as it remains exiled(, and mana of any type can be spent to cast (?:that|it) spell)?$/i.exec(s))) return [{ type: "playExiledFree", lands: false, paid: true, ...(m[1] ? { anyType: true } : {}) }];
   // Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards without paying their mana costs. »
   if ((m = /^until end of turn, you may cast (non(creature|land|artifact|enchantment|instant|sorcery|planeswalker) )?spells from among (?:those cards|them|the exiled cards|cards exiled this way) without paying their mana costs?$/i.exec(s))) {
     return [{ type: "playExiledFree", lands: false, thisTurn: true, ...(m[2] ? { notTypes: [m[2].toLowerCase()] } : {}) }];

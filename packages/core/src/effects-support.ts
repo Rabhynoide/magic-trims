@@ -95,6 +95,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
   if (/^You may cast this card from your graveyard by removing (?:two|three|four|five|six|seven|eight|nine|ten|\d+) counters from among creatures you control in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en retirant des marqueurs", status: "auto" };
+  if (/^You may cast this card from your graveyard as long as you control \w+ or more tapped \w+?s?(?: and\/or \w+?s?)?\.?$/i.test(line)) return { title: "Lancer depuis le cimetière si assez de permanents engagés", status: "auto" };
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   // « Partner with X » : la paire est vérifiée au deck ; à l'arrivée, un joueur ciblé peut chercher le partenaire (capacité déclenchée, triggers.ts).
   if (/^Partner with [^.]+$/i.test(line)) return { title: "Partenaire avec", status: "auto" };
