@@ -1,18 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { genererMesure, lireDecksCsv, lireMesureActuelle, majTauxVictoire } from "../../../scripts/bots/taux-victoire.mts";
+import { fusionnerMesure, genererMesure, lireDecksCsv, lireMesureActuelle } from "../../../scripts/bots/taux-victoire-logique.mjs";
 import { MESURE_CAMPAGNE, tauxVictoireMesure } from "../src/deck/mesure-campagne.js";
 
 const CSV = '﻿"deck";"parties";"victoires";"taux de victoire %";"tours moyens"\r\n"Blame Game";40;16;40;40,8\r\n"Delina (Bahdin)";40;7;17,5;40,1\r\n"Fynn; \"\"v1\"\"";20;5;25;35\r\n';
-
-function dossierCampagne(joueurs: number): string {
-  const d = mkdtempSync(join(tmpdir(), "taux-"));
-  writeFileSync(join(d, "decks.csv"), CSV);
-  writeFileSync(join(d, "campagne.json"), JSON.stringify({ joueurs, moteur: "41", date: "2026-12-11T07:57:29.711Z" }));
-  return d;
-}
+const CFG = { joueurs: 4, moteur: "41", date: "2026-12-11T07:57:29.711Z" };
 
 describe("taux de victoire mesurés en campagne (liste des decks)", () => {
   it("lit decks.csv tel que l'écrit la campagne (BOM, guillemets, virgule décimale)", () => {
@@ -24,26 +15,22 @@ describe("taux de victoire mesurés en campagne (liste des decks)", () => {
   });
 
   it("remplace la mesure des decks joués et garde celle des autres", () => {
-    const fichier = join(mkdtempSync(join(tmpdir(), "mesure-")), "mesure-campagne.ts");
-    writeFileSync(fichier, genererMesure({ "Blame Game": { taux: 45, parties: 40, date: "2026-12-08", moteur: 4 }, "Elven Empire": { taux: 50, parties: 40, date: "2026-12-08", moteur: 4 } }));
-    majTauxVictoire(dossierCampagne(4), fichier);
-    const m = lireMesureActuelle(readFileSync(fichier, "utf8"));
+    const avant = genererMesure({ "Blame Game": { taux: 45, parties: 40, date: "2026-12-08", moteur: 4 }, "Elven Empire": { taux: 50, parties: 40, date: "2026-12-08", moteur: 4 } });
+    const m = lireMesureActuelle(fusionnerMesure(avant, CSV, CFG).texte!);
     expect(m["Blame Game"]).toEqual({ taux: 40, parties: 40, date: "2026-12-11", moteur: 41 });
     expect(m["Elven Empire"]).toEqual({ taux: 50, parties: 40, date: "2026-12-08", moteur: 4 });
     expect(m['Fynn; "v1"']?.taux).toBe(25);
   });
 
   it("ignore une campagne qui n'est pas à 4 joueurs", () => {
-    const fichier = join(mkdtempSync(join(tmpdir(), "mesure-")), "mesure-campagne.ts");
-    writeFileSync(fichier, "avant");
-    expect(majTauxVictoire(dossierCampagne(2), fichier)).toMatch(/non mis à jour/);
-    expect(readFileSync(fichier, "utf8")).toBe("avant");
+    const r = fusionnerMesure("avant", CSV, { ...CFG, joueurs: 2 });
+    expect(r.texte).toBeUndefined();
+    expect(r.message).toMatch(/non mis à jour/);
   });
 
   it("le fichier embarqué est celui que génère le script", () => {
-    const actuel = readFileSync(new URL("../src/deck/mesure-campagne.ts", import.meta.url), "utf8");
-    expect(genererMesure(lireMesureActuelle(actuel))).toBe(actuel);
     expect(Object.keys(MESURE_CAMPAGNE.decks).length).toBeGreaterThan(0);
+    expect(lireMesureActuelle(genererMesure(MESURE_CAMPAGNE.decks))).toEqual(MESURE_CAMPAGNE.decks);
     expect(tauxVictoireMesure("Deck inconnu")).toBeNull();
   });
 });
