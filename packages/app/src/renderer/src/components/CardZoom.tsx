@@ -1,5 +1,6 @@
-import type { GameView } from "@magic-trims/core";
-import { cardData, cardImage, cardName, cardText } from "../cards";
+import { useEffect, useState } from "react";
+import { counterLabel, faceTexts, otherFaceIndex, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { cardData, cardImage, cardName } from "../cards";
 import { useUi } from "../ui-store";
 import { AbilityPanel } from "./AbilityPanel";
 
@@ -13,35 +14,107 @@ export function zoomSize(): { width: number; height: number } {
 const GAP = 12;
 export const ZOOM_PANEL = 250;
 
-/** La carte survolée, agrandie à côté d'elle. */
+/** Marqueurs et états présents sur la carte (marqueurs, blessures, engagement, attachement). */
+export function cardMarkers(card: VisibleCardView): string[] {
+  const out = Object.entries(card.counters ?? {})
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${counterLabel(k)}`);
+  if (card.damage) out.push(`${card.damage} blessure${card.damage > 1 ? "s" : ""}`);
+  if (card.tapped) out.push("engagée");
+  if (card.summoningSick) out.push("mal d'invocation");
+  if (card.regenerationShield) out.push("bouclier de régénération");
+  return out;
+}
+
+/**
+ * La carte survolée, agrandie à côté d'elle. Pendant le survol : F = voir l'autre
+ * face (cartes double face), T = texte traduit et Oracle anglais côte à côte.
+ */
 export function CardZoom(props: { view: GameView }) {
   const { zoom } = useUi();
-  if (!zoom || zoom.card.hidden) return null;
-  const { card, rect } = zoom;
-  const img = cardImage(props.view, card, "normal");
+  const [flipped, setFlipped] = useState(false);
+  const [texts, setTexts] = useState(false);
+  const zoomed = zoom && !zoom.card.hidden ? zoom.card : null;
+  const key = zoomed?.instanceId ?? null;
+
+  // Une autre carte survolée : retour à l'affichage normal.
+  useEffect(() => {
+    setFlipped(false);
+    setTexts(false);
+  }, [key]);
+
+  useEffect(() => {
+    if (!zoomed) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")) return;
+      const k = e.key.toLowerCase();
+      if (k === "f") setFlipped((f) => !f);
+      else if (k === "t") setTexts((t) => !t);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomed]);
+
+  if (!zoom || !zoomed) return null;
+  const { rect } = zoom;
+  const card = zoomed as VisibleCardView;
   const data = cardData(props.view, card);
+  // Une carte face cachée ne montre jamais son autre face (ni sa vraie identité).
+  const other = data && !card.faceDown ? otherFaceIndex(data, card.faceIndex) : null;
+  const showOther = flipped && other !== null;
+  const shown: VisibleCardView = showOther ? { ...card, faceIndex: other, effects: [] } : card;
+  const img = cardImage(props.view, shown, "normal");
   if (!img && !data) return null;
 
   const { left, top, panelLeft } = zoomLayout(rect);
   const { width, height } = zoomSize();
-  const text = data ? cardText(data, card.faceIndex) : null;
+  const ft = data ? faceTexts(data, shown.faceIndex) : null;
+  const markers = showOther ? [] : cardMarkers(card);
+  const hints = [other !== null ? `F : ${showOther ? "face d'origine" : "autre face"}` : "", data ? `T : ${texts ? "image" : "textes"}` : ""].filter(Boolean).join(" · ");
 
   return (
     <>
-      <AbilityPanel view={props.view} card={card} className="zoom-abilities" style={{ left: panelLeft, top, width: ZOOM_PANEL }} />
-      <div className="card-zoom" style={{ left, top, width, height: img ? height : "auto" }}>
-        {img ? (
-          <img src={img} alt={cardName(props.view, card)} />
+      <AbilityPanel view={props.view} card={shown} className="zoom-abilities" style={{ left: panelLeft, top, width: ZOOM_PANEL }} />
+      <div className="card-zoom" style={{ left, top, width, height: img && !texts ? height : "auto", minHeight: texts ? height : undefined }}>
+        {texts && ft ? (
+          <div className="zoom-texts">
+            <div className="zoom-text-col">
+              <h4>{ft.translated ? "Traduction" : "Traduction indisponible"}</h4>
+              {ft.translated ? <FaceBlock text={ft.translated} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} /> : <p className="muted">Cette impression n'a pas de texte traduit : texte anglais ci-contre.</p>}
+            </div>
+            <div className="zoom-text-col">
+              <h4>Oracle (anglais)</h4>
+              <FaceBlock text={ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
+            </div>
+          </div>
+        ) : img ? (
+          <img src={img} alt={cardName(props.view, shown)} />
         ) : (
-          text && (
+          ft && (
             <div className="preview-text">
-              <strong>{text.name}</strong> {data?.manaCost}
-              <div>{text.typeLine}</div>
-              <p>{text.oracleText}</p>
+              <FaceBlock text={ft.translated ?? ft.english} cost={data?.faces?.[shown.faceIndex]?.manaCost ?? data?.manaCost} />
             </div>
           )
         )}
       </div>
+      {(markers.length > 0 || hints) && (
+        <div className="zoom-markers" style={{ left, top: top + height + 6, width }}>
+          {markers.length > 0 && <div data-testid="zoom-markers">Marqueurs : {markers.join(" · ")}</div>}
+          {hints && <div className="zoom-hints">{hints}</div>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function FaceBlock(props: { text: { name: string; typeLine: string; oracleText: string }; cost: string | undefined }) {
+  return (
+    <>
+      <strong>{props.text.name}</strong> {props.cost}
+      <div>{props.text.typeLine}</div>
+      <p>{props.text.oracleText}</p>
     </>
   );
 }
