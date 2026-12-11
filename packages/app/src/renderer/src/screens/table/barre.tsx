@@ -279,6 +279,17 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, canAuto, auto]);
 
+  if (view.outcome.winners) {
+    return (
+      <div className="toolbar" data-testid="barre-fin">
+        <GearMenu />
+        <span className="spacer" />
+        <BugReportButton className="" />
+        <QuitButton />
+      </div>
+    );
+  }
+
   return (
     <div className="toolbar">
       <KeyButton touche="1" primary label={okLabel} title={okTitle} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
@@ -306,31 +317,37 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
       )}
       <span className="spacer" />
-      <BugReportButton />
+      <BugReportButton className="" />
       <button
-        className="link danger"
+        className="danger"
         onClick={() => {
           if (!me.hasConceded && confirm("Abandonner la partie ?")) void act({ type: "concede" });
         }}
       >
         Abandonner
       </button>
-      <button
-        className="link"
-        onClick={() => {
-          const host = session.state.isHost;
-          if (
-            confirm(
-              host
-                ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
-                : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
-            )
-          )
-            session.leave();
-        }}
-      >
-        Quitter
-      </button>
+      <QuitButton />
     </div>
+  );
+}
+
+/** Quitter la table (aussi possible une fois la partie terminée). */
+function QuitButton() {
+  return (
+    <button
+      onClick={() => {
+        const host = session.state.isHost;
+        if (
+          confirm(
+            host
+              ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
+              : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
+          )
+        )
+          session.leave();
+      }}
+    >
+      Quitter
+    </button>
   );
 }
