@@ -277,3 +277,56 @@ describe("Phrases seules (lot 3)", () => {
     expect(g.openingHandActionsDone).toBe(true);
   });
 });
+
+describe("Phrases seules (lot 4)", () => {
+  const AERONAUTS = fakeCard("Airdrop Aeronauts", { typeLine: "Creature — Dwarf Scout", manaCost: "{3}{W}{W}", power: "4", toughness: "3", colors: ["W"], oracleText: "Flying\nRevolt — When this creature enters, if a permanent left the battlefield under your control this turn, you gain 5 life." });
+  const WARDENS = fakeCard("Dawnhart Wardens", { typeLine: "Creature — Human Warlock", manaCost: "{1}{G}{W}", power: "3", toughness: "3", colors: ["G", "W"], oracleText: "Vigilance\nCoven — At the beginning of combat on your turn, if you control three or more creatures with different powers, creatures you control get +1/+0 until end of turn." });
+  const IMPULSE = fakeCard("Reckless Impulse", { typeLine: "Sorcery", manaCost: "{1}{R}", colors: ["R"], oracleText: "Exile the top two cards of your library. Until the end of your next turn, you may play those cards." });
+
+  it("les cartes sont gérées", () => {
+    for (const c of [AERONAUTS, WARDENS, IMPULSE]) expect(cardSupport(c), c.name).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("Révolte : 5 PV seulement si un permanent a quitté le champ de bataille sous son contrôle ce tour", () => {
+    let g = toMain(newTestGame(2));
+    let a: string;
+    [g, a] = inHand(g, "p1", AERONAUTS);
+    g = mana(g, "p1", "WWCCC");
+    const life = g.players.p1!.life;
+    expect(resolveAll(act(g, "p1", { type: "castSpell", cardId: a })).players.p1!.life).toBe(life);
+    const revolt = structuredClone(g);
+    revolt.players.p1!.leftBattlefieldTurn = revolt.turn.number;
+    expect(resolveAll(act(revolt, "p1", { type: "castSpell", cardId: a })).players.p1!.life).toBe(life + 5);
+  });
+
+  it("Coven : +1/+0 au début du combat avec trois forces différentes", () => {
+    let g = toMain(newTestGame(2));
+    let w: string, bear: string;
+    [g, w] = put(g, "p1", WARDENS);
+    [g, bear] = put(g, "p1", BEAR, 1);
+    const alone = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    expect(creatureStats(alone, alone.cards[w]!).power).toBe(3);
+    [g] = put(g, "p1", fakeCard("Ornithopter", { typeLine: "Artifact Creature — Thopter", power: "0", toughness: "2", colors: [], oracleText: "Flying" }), 2);
+    g = resolveAll(act(g, "p1", { type: "nextStep", to: "beginCombat" }));
+    expect(creatureStats(g, g.cards[w]!).power).toBe(4);
+    expect(creatureStats(g, g.cards[bear]!).power).toBe(3);
+  });
+
+  it("Reckless Impulse : les cartes restent jouables jusqu'à la fin du prochain tour du lanceur", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", IMPULSE);
+    const top = g.players.p1!.zones.library.slice(0, 2);
+    g = mana(g, "p1", "RR");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    for (const id of top) expect(g.cards[id]!.castPermission?.untilNextTurnEnd).toBe(true);
+    g = resolveAll(endTurn(g, "p1"));
+    for (const id of top) expect(g.cards[id]!.castPermission).toBeTruthy();
+    g = resolveAll(endTurn(g, "p2"));
+    expect(g.turn.activePlayerId).toBe("p1");
+    for (const id of top) expect(g.cards[id]!.castPermission).toBeTruthy();
+    g = resolveAll(endTurn(g, "p1"));
+    for (const id of top) expect(g.cards[id]!.castPermission).toBeUndefined();
+  });
+});
+

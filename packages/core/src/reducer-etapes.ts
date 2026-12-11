@@ -287,6 +287,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
           sacrificePermanent(g, card);
         }
       }
+      // « Until the end of your next turn, you may play … » : la permission finit au nettoyage du prochain tour du lanceur.
+      for (const card of Object.values(g.cards)) {
+        const p = card.castPermission;
+        if (!p?.untilNextTurnEnd || p.caster !== g.turn.activePlayerId || g.turn.number <= p.turn) continue;
+        delete editCardOf(g, card).castPermission;
+      }
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
       for (let card of Object.values(g.cards)) {
         // Copie à l'écriture : seulement les cartes qui ont quelque chose à effacer.
