@@ -48,7 +48,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
   let once: { id: CardInstanceId; text?: string } | undefined;
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
-    for (const s of staticsOf(g, source)) {
+    for (const s of staticsOfKind(g, source, "playFromTop")) {
       if (s.kind !== "playFromTop") continue;
       if (land && !s.lands) continue;
       if (!land && s.noSpells) continue;
@@ -88,7 +88,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
-    for (const s of staticsOf(g, source)) {
+    for (const s of staticsOfKind(g, source, "playFromGraveyard")) {
       if (s.kind !== "playFromGraveyard") continue;
       if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;

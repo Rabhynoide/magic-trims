@@ -24,7 +24,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
     }
   }
   // Khârn : « ~ attacks or blocks each combat if able » : les deux obligations (lues ensemble par parsePermanentAbilities).
-  for (const s of staticsOf(g, card)) {
+  for (const s of staticsOfKind(g, card, "attacksOrBlocks")) {
     if (s.kind !== "attacksOrBlocks") continue;
     out.add(ATTACKS_EACH_COMBAT);
     out.add(BLOCKS_EACH_COMBAT);
@@ -41,7 +41,7 @@ export function combatDuties(g: GameState, card: CardInstance): Set<string> {
 export function crewCost(g: GameState, card: CardInstance, printed: number): number {
   let best = printed;
   for (const other of battlefield(g)) {
-    for (const s of staticsOf(g, other)) {
+    for (const s of staticsOfKind(g, other, "grantCrew")) {
       if (s.kind === "grantCrew" && matchesFilter(g, card, s.filter, other)) best = Math.min(best, s.crew);
     }
   }
@@ -56,7 +56,7 @@ export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine:
   const done = player.activatedTypes?.turn === g.turn.number ? player.activatedTypes.types : [];
   let total = 0;
   for (const id of player.zones.battlefield) {
-    for (const s of staticsOf(g, g.cards[id]!)) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "abilityCostReduction")) {
       if (s.kind !== "abilityCostReduction") continue;
       if (!new RegExp(`\\b${s.type}\\b`, "i").test(typeLine) || done.includes(s.type)) continue;
       total += s.amount;
@@ -99,7 +99,7 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   if (owner?.uncounterableTurn === g.turn.number) return true;
   const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");
   for (const id of owner?.zones.battlefield ?? []) {
-    for (const s of staticsOf(g, g.cards[id]!)) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "uncounterable")) {
       if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature)) continue;
       if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
       return true;
@@ -149,7 +149,7 @@ export function maxHandSizeOf(g: GameState, playerId: PlayerId): number {
     if (g.players[controllerId]!.hasConceded) continue;
     for (const id of g.players[controllerId]!.zones.battlefield) {
       const card = g.cards[id]!;
-      for (const s of staticsOf(g, card)) {
+      for (const s of staticsOfKind(g, card, "maxHandSize")) {
         if (s.kind !== "maxHandSize" || (s.who === "you" ? controllerId !== playerId : controllerId === playerId)) continue;
         effects.push({ timestamp: card.timestamp ?? 0, ...(s.set !== undefined ? { set: s.set } : {}), ...(s.delta !== undefined ? { delta: s.delta } : {}) });
       }
