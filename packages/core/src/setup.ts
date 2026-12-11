@@ -3,6 +3,7 @@ import { emptyPool } from "./mana.js";
 import { GAME_MODES } from "./modes.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
+import { cleanSleeve } from "./sleeve.js";
 import type { CardData, GameModeType, GameSettings, GameState, PlayerId, PlayerState, PriorityStops } from "./types.js";
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -30,6 +31,8 @@ export interface NewGamePlayer {
   schemes?: CardData[];
   /** Arrêts pour répondre pendant le tour des autres (aucun pour un bot). */
   priorityStops?: PriorityStops;
+  /** Dos de carte (`cleanSleeve`). */
+  sleeve?: string;
 }
 
 export interface NewGameOptions {
@@ -139,6 +142,7 @@ export function createGame(options: NewGameOptions): GameState {
     const player: PlayerState = {
       id: p.id,
       name: p.name,
+      ...(cleanSleeve(p.sleeve) ? { sleeve: cleanSleeve(p.sleeve)! } : {}),
       life: p.id === archenemyId ? settings.archenemyLife : settings.startingLife,
       poison: 0,
       commanderDamage: {},

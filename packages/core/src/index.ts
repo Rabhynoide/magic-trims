@@ -15,6 +15,7 @@ export {
   type ActionResult,
 } from "./reducer.js";
 export * from "./setup.js";
+export * from "./sleeve.js";
 export * from "./modes.js";
 export * from "./turn.js";
 export * from "./playable.js";

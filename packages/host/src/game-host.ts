@@ -47,6 +47,7 @@ import {
   type ResolvedDeck,
   type ServerMessage,
   chunkTranslations,
+  cleanSleeve,
   cleanTranslations,
   TranslationPool,
 } from "@magic-trims/core";
@@ -91,6 +92,8 @@ interface HostedPlayer {
   deck: ResolvedDeck | null;
   /** Prêt à jouer (deck choisi) ; retiré quand le deck change. */
   ready?: boolean;
+  /** Dos de carte choisi (validé par `cleanSleeve`). */
+  sleeve?: string;
   schemes: CardData[];
   connId: string | null;
   /** Joueur tenu par l'ordinateur (pas de connexion). */
@@ -359,6 +362,12 @@ export class GameHost {
       switch (msg.type) {
         case "setDeck":
           return this.setDeck(player, msg.deck, msg.schemes);
+        case "setSleeve": {
+          const sleeve = cleanSleeve(msg.sleeve);
+          if (sleeve) player.sleeve = sleeve;
+          else delete player.sleeve;
+          return this.changed();
+        }
         case "setReady":
           return this.setReady(player, msg.ready);
         case "configure":
@@ -553,6 +562,7 @@ export class GameHost {
           name: p.name,
           deck: p.deck!,
           schemes: p.schemes,
+          ...(p.sleeve ? { sleeve: p.sleeve } : {}),
           // Un bot ne répond jamais : on ne l'attend pas pendant le tour des autres.
           ...(p.isBot ? { priorityStops: [] } : {}),
         })),
@@ -1374,7 +1384,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "botAction", "ping"];
+  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

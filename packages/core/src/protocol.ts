@@ -121,6 +121,8 @@ export type ClientMessage =
   | { type: "setDeck"; deck: ResolvedDeck; schemes?: CardData[] }
   /** Indique qu'on est prêt (impossible sans deck ; changer de deck retire le statut). */
   | { type: "setReady"; ready: boolean }
+  /** Dos de carte (sleeve) du joueur, vu des autres (`cleanSleeve`) ; `null` : dos par défaut. */
+  | { type: "setSleeve"; sleeve: string | null }
   /** Hôte seulement. */
   | { type: "configure"; config: LobbyConfig; planarDeck?: CardData[] }
   /** Hôte seulement. */

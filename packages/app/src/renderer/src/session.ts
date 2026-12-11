@@ -16,6 +16,7 @@ import {
 import type { HostInfo } from "../../shared/api";
 import { localizer } from "./localization";
 import { storage } from "./storage";
+import { sleeveStore } from "./sleeves";
 
 export interface ChatLine {
   fromName: string;
@@ -173,6 +174,8 @@ class Session {
     client.on("welcome", (w) => {
       storage.setSession({ url, token: w.token, name, isHost: w.isHost });
       this.set({ connected: true, connecting: false, playerId: w.playerId, isHost: w.isHost });
+      // Dos de carte choisi (rien à envoyer pour le dos par défaut : un hôte plus ancien ne connaît pas ce message).
+      if (sleeveStore.get()) client.setSleeve(sleeveStore.get());
     });
     client.on("lobby", (lobby) => {
       this.set({ lobby, screen: lobby.started ? (this.state.view ? "game" : this.state.screen) : "lobby" });

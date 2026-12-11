@@ -741,6 +741,8 @@ export interface StackAbility {
 export interface PlayerState {
   id: PlayerId;
   name: string;
+  /** Dos de carte choisi par ce joueur (`sleeve.ts`), vu de tous ; affichage seulement. */
+  sleeve?: string;
   life: number;
   poison: number;
   /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */

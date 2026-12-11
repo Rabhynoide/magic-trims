@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { GameView } from "@magic-trims/core";
 import { animationPrefs, type AnimationLevel } from "../animations";
+import { sleeveCss } from "../sleeves";
 import { audio } from "../sfx";
 import { sfxBatch } from "../sfx-map";
 import { diffSnapshots, snapshot, type AnimEvent, type AnimSnapshot } from "../animations-diff";
@@ -41,7 +42,7 @@ export function AnimationLayer(props: { view: GameView }) {
     const host = layer.current;
     // Sons : mêmes événements que les animations, indépendants de leur niveau.
     for (const s of sfxBatch(events)) audio.play(s);
-    if (host && level !== "off" && events.length) for (const e of events) play(host, e, level, seen.current, view.viewerId);
+    if (host && level !== "off" && events.length) for (const e of events) play(host, e, level, seen.current, view.viewerId, (id) => view.players[id]?.sleeve);
     // Positions après ce rendu : base des animations de départ de la prochaine vue.
     const next = new Map<string, Seen>();
     let tapped = false;
@@ -79,7 +80,7 @@ function run(el: HTMLElement, frames: Keyframe[], ms: number, remove = true): vo
   a.oncancel = () => remove && el.remove();
 }
 
-function play(host: HTMLElement, e: AnimEvent, level: AnimationLevel, seen: Map<string, Seen>, viewerId: string): void {
+function play(host: HTMLElement, e: AnimEvent, level: AnimationLevel, seen: Map<string, Seen>, viewerId: string, sleeveOf: (id: string) => string | undefined): void {
   const full = level === "full";
   switch (e.kind) {
     case "draw": {
@@ -92,6 +93,8 @@ function play(host: HTMLElement, e: AnimEvent, level: AnimationLevel, seen: Map<
       for (let i = 0; i < e.count; i++) {
         const g = document.createElement("div");
         g.className = "anim-ghost card-back";
+        const sl = sleeveCss(sleeveOf(e.playerId));
+        if (sl) g.style.setProperty("--sleeve", sl);
         g.style.cssText = `left:${start.x - 30}px;top:${start.y - 42}px;width:60px;height:84px;`;
         host.appendChild(g);
         g.animate([{ transform: "scale(1)", opacity: 1 }, { transform: `translate(${end.x - start.x}px, ${end.y - start.y}px) scale(0.8)`, opacity: 0.2 }], {

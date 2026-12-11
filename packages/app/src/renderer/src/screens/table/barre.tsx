@@ -3,6 +3,7 @@ import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priori
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { BackgroundSettings } from "../../components/BackgroundSettings";
+import { SleeveSettings } from "../../components/SleeveSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
@@ -203,6 +204,7 @@ function GearMenu() {
         <AudioSettings />
         <AnimationSettings />
         <BackgroundSettings />
+        <SleeveSettings />
         <CardLanguageSelect label="Langue des cartes" />
       </div>
     </details>

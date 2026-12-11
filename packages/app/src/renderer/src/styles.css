@@ -565,9 +565,9 @@ textarea:focus {
   margin: 0 calc((var(--card-h) - var(--card-w)) / 2);
 }
 .card-back {
+  /* --sleeve : dos choisi par le joueur à qui appartiennent les cartes (sleeves.ts). */
   background:
-    radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%),
-    linear-gradient(135deg, #3b2a1a, #1e140c);
+    var(--sleeve, radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%), linear-gradient(135deg, #3b2a1a, #1e140c));
   border: 2px solid #0c0906;
   color: var(--text);
   font-size: 11px;
