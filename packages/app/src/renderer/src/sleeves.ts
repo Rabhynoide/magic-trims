@@ -1,11 +1,30 @@
 /**
- * Sleeves : dos de carte (propre à chaque joueur, vu par les autres). Les motifs sont dessinés en CSS : aucune
- * ressource officielle de Magic. Un sleeve « perso » est une petite image du joueur (60 Ko au plus, transmise aux autres).
+ * Sleeves : dos de carte (propre à chaque joueur, vu par les autres). Images fournies par identité de couleur
+ * (`assets/sleeves/<WUBRG>.webp`, réduites à 368 × 512), motifs dessinés en CSS, ou image du joueur (60 Ko au plus,
+ * transmise aux autres). Le choix se fait par deck, dans le salon ; sans choix : l'identité du commandant.
  */
-import { cleanSleeve, SLEEVE_MAX_LENGTH, SLEEVE_PRESETS } from "@magic-trims/core";
+import { cleanSleeve, SLEEVE_IDENTITIES, SLEEVE_MAX_LENGTH, SLEEVE_PRESETS } from "@magic-trims/core";
 
+const IMAGES = import.meta.glob<string>("./assets/sleeves/*.webp", { eager: true, query: "?url", import: "default" });
+
+/** URL de l'image fournie pour une identité (`WU`, `C`…). */
+export function identityImage(id: string): string | undefined {
+  return IMAGES[`./assets/sleeves/${id}.webp`];
+}
+
+const NOMS: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+
+/** « Blanc-bleu (WU) », « Incolore », « Cinq couleurs (WUBRG) ». */
+export function identityLabel(id: string): string {
+  if (id === "C") return "Incolore";
+  if (id.length === 5) return "Cinq couleurs (WUBRG)";
+  const nom = [...id].map((c) => NOMS[c]).join("-");
+  return `${nom[0]!.toUpperCase()}${nom.slice(1)} (${id})`;
+}
+
+export { SLEEVE_IDENTITIES };
 export const SLEEVE_LABELS: Record<(typeof SLEEVE_PRESETS)[number], string> = {
-  brun: "Brun (par défaut)",
+  brun: "Brun",
   bleu: "Bleu",
   rouge: "Rouge",
   vert: "Vert",
@@ -37,46 +56,45 @@ export function sleeveCss(value: string | undefined | null): string | null {
   const v = cleanSleeve(value);
   if (!v) return null;
   if (v.startsWith("data:")) return `url("${v}") center / cover no-repeat`;
+  if (v.startsWith("couleurs-")) {
+    const url = identityImage(v.slice("couleurs-".length));
+    return url ? `url("${url}") center / cover no-repeat` : null;
+  }
   return CSS[v as keyof typeof CSS] ?? null;
 }
 
-const KEY = "magic-trims.sleeve";
+const KEY = "magic-trims.sleeves-decks";
 
-class SleeveStore {
-  value: string | null = (() => {
-    try {
-      return cleanSleeve(localStorage.getItem(KEY)) ?? null;
-    } catch {
-      return null;
-    }
-  })();
-  private listeners = new Set<() => void>();
-  subscribe = (l: () => void) => {
-    this.listeners.add(l);
-    return () => {
-      this.listeners.delete(l);
-    };
-  };
-  get = () => this.value;
-  set(value: string | null): void {
-    this.value = value;
-    try {
-      if (value) localStorage.setItem(KEY, value);
-      else localStorage.removeItem(KEY);
-    } catch {
-      // Valable pour cette session seulement.
-    }
-    for (const l of this.listeners) l();
+/** Sleeve choisi pour chaque deck (identifiant du deck → valeur) ; absent : celui de l'identité du commandant. */
+function readChoices(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
+    return raw && typeof raw === "object" ? (raw as Record<string, string>) : {};
+  } catch {
+    return {};
   }
 }
 
-export const sleeveStore = new SleeveStore();
+export function deckSleeve(deckId: string): string | null {
+  return cleanSleeve(readChoices()[deckId]) ?? null;
+}
 
-/** Réduit une image (140 × 200, JPEG) jusqu'à tenir dans la taille permise ; null si ce n'est pas une image. */
+export function setDeckSleeve(deckId: string, value: string | null): void {
+  const choices = readChoices();
+  if (value) choices[deckId] = value;
+  else delete choices[deckId];
+  try {
+    localStorage.setItem(KEY, JSON.stringify(choices));
+  } catch {
+    // Stockage plein : valable pour cette session seulement.
+  }
+}
+
+/** Réduit une image (200 × 280 au plus, JPEG) jusqu'à tenir dans la taille permise ; null si ce n'est pas une image. */
 export async function imageToSleeve(file: File): Promise<string | null> {
   if (!file.type.startsWith("image/")) return null;
   const bmp = await createImageBitmap(file);
-  for (const [w, h, q] of [[140, 200, 0.85], [140, 200, 0.6], [100, 143, 0.5]] as const) {
+  for (const [w, h, q] of [[200, 280, 0.85], [200, 280, 0.7], [160, 224, 0.6], [140, 196, 0.5]] as const) {
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;

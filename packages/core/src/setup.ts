@@ -3,7 +3,7 @@ import { emptyPool } from "./mana.js";
 import { GAME_MODES } from "./modes.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
-import { cleanSleeve } from "./sleeve.js";
+import { cleanSleeve, defaultSleeve } from "./sleeve.js";
 import type { CardData, GameModeType, GameSettings, GameState, PlayerId, PlayerState, PriorityStops } from "./types.js";
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -31,7 +31,7 @@ export interface NewGamePlayer {
   schemes?: CardData[];
   /** Arrêts pour répondre pendant le tour des autres (aucun pour un bot). */
   priorityStops?: PriorityStops;
-  /** Dos de carte (`cleanSleeve`). */
+  /** Dos de carte (`cleanSleeve`) ; absent : celui de l'identité de couleur du commandant (`defaultSleeve`). */
   sleeve?: string;
 }
 
@@ -142,7 +142,8 @@ export function createGame(options: NewGameOptions): GameState {
     const player: PlayerState = {
       id: p.id,
       name: p.name,
-      ...(cleanSleeve(p.sleeve) ? { sleeve: cleanSleeve(p.sleeve)! } : {}),
+      // Sans choix du joueur : le sleeve de l'identité de couleur de son commandant.
+      sleeve: cleanSleeve(p.sleeve) ?? defaultSleeve(p.deck),
       life: p.id === archenemyId ? settings.archenemyLife : settings.startingLife,
       poison: 0,
       commanderDamage: {},

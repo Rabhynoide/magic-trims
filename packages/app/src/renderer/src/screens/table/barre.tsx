@@ -3,7 +3,6 @@ import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priori
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { BackgroundSettings } from "../../components/BackgroundSettings";
-import { SleeveSettings } from "../../components/SleeveSettings";
 import { MusicSettings } from "../../components/MusicSettings";
 import { AudioSettings } from "../../components/AudioSettings";
 import { AnimationSettings } from "../../components/AnimationSettings";
@@ -210,7 +209,6 @@ function GearMenu() {
         <div className="gear-titre">Apparence</div>
         <AnimationSettings />
         <BackgroundSettings />
-        <SleeveSettings />
       </div>
     </details>
   );

@@ -48,6 +48,7 @@ import {
   type ServerMessage,
   chunkTranslations,
   cleanSleeve,
+  defaultSleeve,
   cleanTranslations,
   TranslationPool,
 } from "@magic-trims/core";
@@ -366,6 +367,8 @@ export class GameHost {
           const sleeve = cleanSleeve(msg.sleeve);
           if (sleeve) player.sleeve = sleeve;
           else delete player.sleeve;
+          // Au salon, les autres voient tout de suite le dos choisi ; en partie, il vaudra pour la suivante.
+          if (!this.started) this.broadcastLobby();
           return this.changed();
         }
         case "setReady":
@@ -1076,6 +1079,7 @@ export class GameHost {
           ready: p.isHost || p.isBot === true || p.ready === true,
           schemeCount: p.schemes.length,
           ...(p.app ? { app: { ...p.app } } : {}),
+          ...(p.sleeve ? { sleeve: p.sleeve } : p.deck ? { sleeve: defaultSleeve(p.deck) } : {}),
         };
       }),
       config: structuredClone(this.config),

@@ -176,7 +176,29 @@ describe("salon", () => {
     conns[0]!.send({ type: "start" });
     const view = conns[0]!.last("state").view;
     expect(view.players[welcomes[1]!.playerId]!.sleeve).toBe("etoiles");
-    expect(view.players[welcomes[0]!.playerId]!.sleeve).toBeUndefined();
+    // Refusé : il garde le sleeve de l'identité de couleur de son commandant (incolore ici).
+    expect(view.players[welcomes[0]!.playerId]!.sleeve).toBe("couleurs-C");
+  });
+
+  it("sleeve par défaut : identité de couleur du commandant, montré au salon puis en partie (bots compris)", () => {
+    const { conns, welcomes } = setup(2);
+    const deck = fakeDeck("P0");
+    deck.commanders[0]!.colorIdentity = ["G", "W"];
+    conns[0]!.send({ type: "setDeck", deck });
+    conns[1]!.send({ type: "setDeck", deck: fakeDeck("P1") });
+    conns[1]!.send({ type: "setSleeve", sleeve: "couleurs-UB" });
+    const bot = fakeDeck("Bot");
+    bot.commanders[0]!.colorIdentity = ["R"];
+    conns[0]!.send({ type: "addBot", deck: bot });
+    const lobby = conns[0]!.last("lobby").lobby;
+    expect(lobby.players.map((p) => p.sleeve)).toEqual(["couleurs-WG", "couleurs-UB", "couleurs-R"]);
+    conns[1]!.send({ type: "setSleeve", sleeve: null });
+    expect(conns[0]!.last("lobby").lobby.players[1]!.sleeve).toBe("couleurs-C");
+    conns[1]!.send({ type: "setSleeve", sleeve: "couleurs-UB" });
+    conns[0]!.send({ type: "start" });
+    const view = conns[1]!.last("state").view;
+    expect(view.players[welcomes[0]!.playerId]!.sleeve).toBe("couleurs-WG");
+    expect(view.players[welcomes[1]!.playerId]!.sleeve).toBe("couleurs-UB");
   });
 
   it("diffuse le chat", () => {

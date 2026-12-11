@@ -354,6 +354,30 @@ textarea:focus {
   color: var(--text-dim);
   font-size: 14px;
 }
+/* Sleeves (dos de carte) : aperçu au format d'une carte, coins arrondis comme sur la table. */
+.sleeve-thumb {
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 25px;
+  border-radius: 2px;
+  border: 1px solid #0c0906;
+  background: radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%), linear-gradient(135deg, #3b2a1a, #1e140c);
+}
+.sleeve-picker {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.sleeve-picker .sleeve-thumb {
+  width: 63px;
+  height: 88px;
+  border-radius: 4px;
+}
+.sleeve-picker .field {
+  flex: 1;
+}
 .chat-panel {
   display: flex;
   flex-direction: column;
