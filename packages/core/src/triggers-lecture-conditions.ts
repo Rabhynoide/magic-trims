@@ -356,6 +356,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
   }
+  // Malcolm, Ramirez DePietro, Francisco : « one or more Pirates you control deal (combat) damage to a player / your opponents » : une capacité par joueur blessé.
+  if ((m = /^one or more (nontoken )?([A-Z][a-z]+)s you control deal (combat )?damage to (a player|your opponents|an opponent)$/.exec(t))) {
+    return {
+      on: "combatDamage", self: false, creature: "you", player: m[4] === "a player" ? "any" : "opponent", batched: true, subtype: m[2]!,
+      ...(!m[3] ? { anyDamage: true } : {}), ...(m[1] ? { nontoken: true } : {}),
+    };
+  }
   if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
   }

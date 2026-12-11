@@ -1,0 +1,442 @@
+[
+ {
+  "name": "Admiral Brass, Unsinkable",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "When Admiral Brass enters, mill four cards.\nAt the beginning of combat on your turn, you may return target Pirate creature card from your graveyard to the battlefield with a finality counter on it. It has base power and toughness 4/4. It gains haste until end of turn. (If a creature with a finality counter on it would die, exile it instead.)"
+ },
+ {
+  "name": "Admiral Beckett Brass",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "Other Pirates you control get +1/+1.\nAt the beginning of your end step, gain control of target nonland permanent controlled by a player who was dealt combat damage by three or more Pirates this turn."
+ },
+ {
+  "name": "Amphin Mutineer",
+  "typeLine": "Creature — Salamander Pirate",
+  "oracleText": "When this creature enters, exile up to one target non-Salamander creature. That creature's controller creates a 4/3 blue Salamander Warrior creature token.\nEncore {4}{U}{U} ({4}{U}{U}, Exile this card from your graveyard: For each opponent, create a token copy that attacks that opponent this turn if able. They gain haste. Sacrifice them at the beginning of the next end step. Activate only as a sorcery.)"
+ },
+ {
+  "name": "Angrath's Marauders",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "If a source you control would deal damage to a permanent or player, it deals double that damage to that permanent or player instead."
+ },
+ {
+  "name": "Azure Fleet Admiral",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "When this creature enters, you become the monarch.\nThis creature can't be blocked by creatures the monarch controls."
+ },
+ {
+  "name": "Breeches, Brazen Plunderer",
+  "typeLine": "Legendary Creature — Goblin Pirate",
+  "oracleText": "Menace\nWhenever one or more Pirates you control deal damage to your opponents, exile the top card of each of those opponents' libraries. You may play those cards this turn, and you may spend mana as though it were mana of any color to cast those spells.\nPartner (You can have two commanders if both have partner.)"
+ },
+ {
+  "name": "Broadside Bombardiers",
+  "typeLine": "Creature — Goblin Pirate",
+  "oracleText": "Menace, haste\nBoast — Sacrifice another creature or artifact: This creature deals damage equal to 2 plus the sacrificed permanent's mana value to any target. (Activate only if this creature attacked this turn and only once each turn.)"
+ },
+ {
+  "name": "Captain Lannery Storm",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "Haste\nWhenever Captain Lannery Storm attacks, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nWhenever you sacrifice a Treasure, Captain Lannery Storm gets +1/+0 until end of turn."
+ },
+ {
+  "name": "Captivating Crew",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "{3}{R}: Gain control of target creature an opponent controls until end of turn. Untap that creature. It gains haste until end of turn. Activate only as a sorcery."
+ },
+ {
+  "name": "Coercive Recruiter",
+  "typeLine": "Creature — Orc Pirate",
+  "oracleText": "Whenever this creature or another Pirate you control enters, gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and becomes a Pirate in addition to its other types."
+ },
+ {
+  "name": "Corsair Captain",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "When this creature enters, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nOther Pirates you control get +1/+1."
+ },
+ {
+  "name": "Daring Saboteur",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "{2}{U}: This creature can't be blocked this turn.\nWhenever this creature deals combat damage to a player, you may draw a card. If you do, discard a card."
+ },
+ {
+  "name": "Departed Deckhand",
+  "typeLine": "Creature — Spirit Pirate",
+  "oracleText": "When this creature becomes the target of a spell, sacrifice it.\nThis creature can't be blocked except by Spirits.\n{3}{U}: Another target creature you control can't be blocked this turn except by Spirits."
+ },
+ {
+  "name": "Dire Fleet Daredevil",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "First strike\nWhen this creature enters, exile target instant or sorcery card from an opponent's graveyard. You may cast it this turn, and mana of any type can be spent to cast that spell. If that spell would be put into a graveyard, exile it instead."
+ },
+ {
+  "name": "Dire Fleet Ravager",
+  "typeLine": "Creature — Orc Pirate Wizard",
+  "oracleText": "Menace, deathtouch\nWhen this creature enters, each player loses a third of their life, rounded up."
+ },
+ {
+  "name": "Don Andres, the Renegade",
+  "typeLine": "Legendary Creature — Vampire Pirate",
+  "oracleText": "Each creature you control but don't own gets +2/+2, has menace and deathtouch, and is a Pirate in addition to its other types.\nWhenever you cast a noncreature spell you don't own, create two tapped Treasure tokens."
+ },
+ {
+  "name": "Enterprising Scallywag",
+  "typeLine": "Creature — Goblin Pirate",
+  "oracleText": "At the beginning of your end step, if you descended this turn, create a Treasure token. (You descended if a permanent card was put into your graveyard from anywhere.)"
+ },
+ {
+  "name": "Fathom Fleet Captain",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "Menace\nWhenever this creature attacks, if you control another nontoken Pirate, you may pay {2}. If you do, create a 2/2 black Pirate creature token with menace."
+ },
+ {
+  "name": "Francisco, Fowl Marauder",
+  "typeLine": "Legendary Creature — Bird Pirate",
+  "oracleText": "Flying\nFrancisco can't block.\nWhenever one or more Pirates you control deal damage to a player, Francisco explores.\nPartner (You can have two commanders if both have partner.)"
+ },
+ {
+  "name": "Gemcutter Buccaneer",
+  "typeLine": "Creature — Orc Pirate Artificer",
+  "oracleText": "Whenever this creature or another Pirate you control enters, create a tapped Treasure token.\nTreasures you control are Equipment in addition to their other types and have \"Equipped creature gets +2/+0,\" equip Pirate {1}, and equip {3}."
+ },
+ {
+  "name": "Ghost of Ramirez DePietro",
+  "typeLine": "Legendary Creature — Spirit Pirate",
+  "oracleText": "Ghost of Ramirez DePietro can't be blocked by creatures with toughness 3 or greater.\nWhenever Ghost of Ramirez DePietro deals combat damage to a player, choose up to one target card in a graveyard that was discarded or put there from a library this turn. Put that card into its owner's hand.\nPartner (You can have two commanders if both have partner.)"
+ },
+ {
+  "name": "Hostage Taker",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "When this creature enters, exile another target creature or artifact until this creature leaves the battlefield. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell."
+ },
+ {
+  "name": "Kari Zev, Skyship Raider",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "First strike, menace\nWhenever Kari Zev attacks, create Ragavan, a legendary 2/1 red Monkey creature token. Ragavan enters tapped and attacking. Exile that token at end of combat."
+ },
+ {
+  "name": "Malcolm, Keen-Eyed Navigator",
+  "typeLine": "Legendary Creature — Siren Pirate",
+  "oracleText": "Flying\nWhenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")\nPartner (You can have two commanders if both have partner.)"
+ },
+ {
+  "name": "Merchant Raiders",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "Whenever this creature or another Pirate you control enters, tap up to one target creature. That creature doesn't untap during its controller's untap step for as long as you control this creature."
+ },
+ {
+  "name": "Pitiless Plunderer",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "Whenever another creature you control dies, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")"
+ },
+ {
+  "name": "Port Razer",
+  "typeLine": "Creature — Orc Pirate",
+  "oracleText": "Whenever this creature deals combat damage to a player, untap each creature you control. After this phase, there is an additional combat phase.\nThis creature can't attack a player it has already attacked this turn."
+ },
+ {
+  "name": "Ramirez DePietro, Pillager",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "When Ramirez DePietro enters, you lose 2 life and create two Treasure tokens.\nWhenever one or more Pirates you control deal combat damage to a player, exile the top card of that player's library. You may cast that card for as long as it remains exiled."
+ },
+ {
+  "name": "Siren Stormtamer",
+  "typeLine": "Creature — Siren Pirate Wizard",
+  "oracleText": "Flying\n{U}, Sacrifice this creature: Counter target spell or ability that targets you or a creature you control."
+ },
+ {
+  "name": "Skeleton Crew",
+  "typeLine": "Creature — Skeleton Pirate",
+  "oracleText": "Each other creature you control that's a Skeleton or Pirate gets +1/+1.\nWhenever one or more creature cards leave your graveyard, create a 2/2 black Skeleton Pirate creature token. (This ability triggers only from the battlefield.)\n{5}{B}: Return this card from your graveyard to the battlefield tapped."
+ },
+ {
+  "name": "Spectral Sailor",
+  "typeLine": "Creature — Spirit Pirate",
+  "oracleText": "Flash (You may cast this spell any time you could cast an instant.)\nFlying\n{3}{U}: Draw a card."
+ },
+ {
+  "name": "Storm Fleet Negotiator",
+  "typeLine": "Creature — Siren Pirate",
+  "oracleText": "Flying\nParley — Whenever this creature attacks, each player reveals the top card of their library. For each nonland card revealed this way, you create a Map token. Then each player draws a card. (A Map token is an artifact with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\")"
+ },
+ {
+  "name": "Timestream Navigator",
+  "typeLine": "Creature — Human Pirate Wizard",
+  "oracleText": "Ascend (If you control ten or more permanents, you get the city's blessing for the rest of the game.)\n{2}{U}{U}, {T}, Put this creature on the bottom of its owner's library: Take an extra turn after this one. Activate only if you have the city's blessing."
+ },
+ {
+  "name": "Warkite Marauder",
+  "typeLine": "Creature — Human Pirate",
+  "oracleText": "Flying\nWhenever this creature attacks, target creature defending player controls loses all abilities and has base power and toughness 0/1 until end of turn."
+ },
+ {
+  "name": "Zara, Renegade Recruiter",
+  "typeLine": "Legendary Creature — Human Pirate",
+  "oracleText": "Flying\nWhenever Zara attacks, look at defending player's hand. You may put a creature card from it onto the battlefield under your control tapped and attacking that player or a planeswalker they control. Return that creature to its owner's hand at the beginning of the next end step."
+ },
+ {
+  "name": "Chaos Warp",
+  "typeLine": "Instant",
+  "oracleText": "The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield."
+ },
+ {
+  "name": "Evacuation",
+  "typeLine": "Instant",
+  "oracleText": "Return all creatures to their owners' hands."
+ },
+ {
+  "name": "Lethal Scheme",
+  "typeLine": "Instant",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nDestroy target creature or planeswalker. Each creature that convoked this spell connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)"
+ },
+ {
+  "name": "Prismari Command",
+  "typeLine": "Instant",
+  "oracleText": "Choose two —\n• Prismari Command deals 2 damage to any target.\n• Target player draws two cards, then discards two cards.\n• Target player creates a Treasure token.\n• Destroy target artifact."
+ },
+ {
+  "name": "Rakdos Charm",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Exile target player's graveyard.\n• Destroy target artifact.\n• Each creature deals 1 damage to its controller."
+ },
+ {
+  "name": "Blasphemous Act",
+  "typeLine": "Sorcery",
+  "oracleText": "This spell costs {1} less to cast for each creature on the battlefield.\nBlasphemous Act deals 13 damage to each creature."
+ },
+ {
+  "name": "Blood Money",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. For each nontoken creature destroyed this way, you create a tapped Treasure token."
+ },
+ {
+  "name": "Distant Melody",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose a creature type. Draw a card for each permanent you control of that type."
+ },
+ {
+  "name": "Faithless Looting",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw two cards, then discard two cards.\nFlashback {2}{R} (You may cast this card from your graveyard for its flashback cost. Then exile it.)"
+ },
+ {
+  "name": "Feed the Swarm",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy target creature or enchantment an opponent controls. You lose life equal to that permanent's mana value."
+ },
+ {
+  "name": "Windfall",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player discards their hand, then draws cards equal to the greatest number of cards a player discarded this way."
+ },
+ {
+  "name": "Arcane Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Arm-Mounted Anchor",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +2/+2 and has menace.\nWhenever equipped creature deals combat damage to a player, draw two cards. Then discard two cards unless you discard a Pirate card.\nEquip {2}. This ability costs {2} less to activate if you have one or fewer cards in hand."
+ },
+ {
+  "name": "Bident of Thassa",
+  "typeLine": "Legendary Enchantment Artifact",
+  "oracleText": "Whenever a creature you control deals combat damage to a player, you may draw a card.\n{1}{U}, {T}: Creatures your opponents control attack this turn if able."
+ },
+ {
+  "name": "Commander's Sphere",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.\nSacrifice this artifact: Draw a card."
+ },
+ {
+  "name": "Dimir Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {U}{B}."
+ },
+ {
+  "name": "Herald's Horn",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nCreature spells you cast of the chosen type cost {1} less to cast.\nAt the beginning of your upkeep, look at the top card of your library. If it's a creature card of the chosen type, you may reveal it and put it into your hand."
+ },
+ {
+  "name": "Icon of Ancestry",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\n{3}, {T}: Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order."
+ },
+ {
+  "name": "Izzet Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {U}{R}."
+ },
+ {
+  "name": "Rakdos Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}: Add {B}{R}."
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}."
+ },
+ {
+  "name": "The Grim Captain's Locker",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "{T}: Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)\n{T}: Until end of turn, each creature card in your graveyard gains \"Escape—{3}{B}, Exile four other cards from your graveyard.\" (You may cast a card with escape from your graveyard for its escape cost.)"
+ },
+ {
+  "name": "The Indomitable",
+  "typeLine": "Legendary Artifact — Vehicle",
+  "oracleText": "Trample\nWhenever a creature you control deals combat damage to a player, draw a card.\nCrew 3\nYou may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles."
+ },
+ {
+  "name": "Vanquisher's Banner",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nCreatures you control of the chosen type get +1/+1.\nWhenever you cast a creature spell of the chosen type, draw a card."
+ },
+ {
+  "name": "Wayfarer's Bauble",
+  "typeLine": "Artifact",
+  "oracleText": "{2}, {T}, Sacrifice this artifact: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Black Market Connections",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your first main phase, choose one or more —\n• Sell Contraband — Create a Treasure token. You lose 1 life.\n• Buy Information — Draw a card. You lose 2 life.\n• Hire a Mercenary — Create a 3/2 colorless Shapeshifter creature token with changeling. You lose 3 life. (It is every creature type.)"
+ },
+ {
+  "name": "King Narfi's Betrayal",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Each player mills four cards. Then you may exile a creature or planeswalker card from each graveyard.\nII, III — Until end of turn, you may cast spells from among cards exiled with this Saga, and you may spend mana as though it were mana of any color to cast those spells."
+ },
+ {
+  "name": "Shared Animosity",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control attacks, it gets +1/+0 until end of turn for each other attacking creature that shares a creature type with it."
+ },
+ {
+  "name": "Choked Estuary",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal an Island or Swamp card from your hand. If you don't, this land enters tapped.\n{T}: Add {U} or {B}."
+ },
+ {
+  "name": "Command Tower",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Crumbling Necropolis",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {U}, {B}, or {R}."
+ },
+ {
+  "name": "Desolate Lighthouse",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}{U}{R}, {T}: Draw a card, then discard a card."
+ },
+ {
+  "name": "Evolving Wilds",
+  "typeLine": "Land",
+  "oracleText": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Exotic Orchard",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce."
+ },
+ {
+  "name": "Foreboding Ruins",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Swamp or Mountain card from your hand. If you don't, this land enters tapped.\n{T}: Add {B} or {R}."
+ },
+ {
+  "name": "Frostboil Snarl",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped.\n{T}: Add {U} or {R}."
+ },
+ {
+  "name": "Geier Reach Sanitarium",
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {C}.\n{2}, {T}: Each player draws a card, then discards a card."
+ },
+ {
+  "name": "Island",
+  "typeLine": "Basic Land — Island",
+  "oracleText": "({T}: Add {U}.)"
+ },
+ {
+  "name": "Mountain",
+  "typeLine": "Basic Land — Mountain",
+  "oracleText": "({T}: Add {R}.)"
+ },
+ {
+  "name": "Nephalia Drownyard",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}{U}{B}, {T}: Target player mills three cards."
+ },
+ {
+  "name": "Path of Ancestry",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add one mana of any color in your commander's color identity. When that mana is spent to cast a creature spell that shares a creature type with your commander, scry 1. (Look at the top card of your library. You may put that card on the bottom.)"
+ },
+ {
+  "name": "Port of Karfell",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {U}.\n{3}{U}{B}{B}, {T}, Sacrifice this land: Mill four cards, then return a creature card from your graveyard to the battlefield tapped. (To mill a card, put the top card of your library into your graveyard.)"
+ },
+ {
+  "name": "Rogue's Passage",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{4}, {T}: Target creature can't be blocked this turn."
+ },
+ {
+  "name": "Secluded Courtyard",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type or activate an ability of a creature source of the chosen type."
+ },
+ {
+  "name": "Smoldering Marsh",
+  "typeLine": "Land — Swamp Mountain",
+  "oracleText": "({T}: Add {B} or {R}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ {
+  "name": "Sulfur Falls",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control an Island or a Mountain.\n{T}: Add {U} or {R}."
+ },
+ {
+  "name": "Sunken Hollow",
+  "typeLine": "Land — Island Swamp",
+  "oracleText": "({T}: Add {U} or {B}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Terramorphic Expanse",
+  "typeLine": "Land",
+  "oracleText": "{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Thriving Bluff",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped. As it enters, choose a color other than red.\n{T}: Add {R} or one mana of the chosen color."
+ },
+ {
+  "name": "Thriving Isle",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped. As it enters, choose a color other than blue.\n{T}: Add {U} or one mana of the chosen color."
+ },
+ {
+  "name": "Thriving Moor",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped. As it enters, choose a color other than black.\n{T}: Add {B} or one mana of the chosen color."
+ },
+ {
+  "name": "Unclaimed Territory",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, choose a creature type.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type."
+ }
+]

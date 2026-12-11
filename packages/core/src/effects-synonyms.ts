@@ -86,6 +86,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   },
   { id: "cible-autre-que-soi", example: "Whenever a land you control enters, you may exile target nonland permanent other than this creature.", from: /\btarget ([a-z -]+?) other than ~/gi, to: "another target $1" },
   { id: "chacun-de-vos-adversaires", example: "Destroy all Dalek creatures and each of your opponents loses life equal to the total power of Daleks that died this turn.", from: /\beach of your opponents\b/gi, to: "each opponent" },
+  // Le déclencheur « one or more Pirates … deal damage to your opponents » se déclenche une fois par adversaire blessé (603.2c) : « for each opponent dealt damage » vaut donc 1 par capacité.
+  { id: "pour-chaque-adversaire-blesse", example: "Whenever one or more Pirates you control deal damage to your opponents, you create a Treasure token for each opponent dealt damage.", from: / for each opponent dealt damage\b/gi, to: "" },
   { id: "vous-creez", example: "That player faces a villainous choice — They lose 4 life, or you create a token that's a copy of that card.", from: /^you create\b/i, to: "create" },
   { id: "vous-regardez", example: "Target creature gets +2/+0 until end of turn and you scry 1.", from: /(^|\band )you scry\b/gi, to: "$1scry" },
   { id: "vous-pouvez-jusqu-a-un", example: "If you cast this spell during your main phase, you may exile up to one other target artifact or enchantment.", from: /(^|, )you may (destroy|exile|tap|untap|return) up to one\b/gi, to: "$1$2 up to one" },
