@@ -683,6 +683,8 @@ export interface StackAbility {
   attackAs?: { player: PlayerId; target?: CardInstanceId };
   /** Station : la force de la créature engagée en payant le coût (dernière information connue). */
   stationPower?: number;
+  /** Station (702.184a) : la créature engagée ; sa force est lue à la résolution (sa dernière force connue, `stationPower`, si elle a quitté le champ de bataille). */
+  stationCreatureId?: CardInstanceId;
   eventFaceIndex?: number;
   eventZone?: Zone;
   /** Mechtitan : la source liée au jeton qui part (cartes exilées avec elle). */

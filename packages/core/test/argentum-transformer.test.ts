@@ -130,6 +130,21 @@ describe("Station (lot 8 argentum)", () => {
   });
 });
 
+describe("Station : force lue à la résolution (702.184a)", () => {
+  it("la créature engagée grandit avant la résolution : autant de marqueurs que sa force à ce moment", () => {
+    let g = toMain(newTestGame(2));
+    let ship: string, a: string, pump: string;
+    [g, ship] = put(g, "p1", real("Wedgelight Rammer"));
+    g = resolveAll(g);
+    [g, a] = put(g, "p1", fakeCard("Hill Giant", { typeLine: "Creature — Giant", manaCost: "{3}{R}", power: "5", toughness: "3" }));
+    [g, pump] = inHand(g, "p1", fakeCard("Giant Growth", { typeLine: "Instant", manaCost: "{G}", colors: ["G"], oracleText: "Target creature gets +3/+3 until end of turn." }));
+    g = act(g, "p1", { type: "activateAbility", cardId: ship, index: 0, crew: [a] });
+    g = act(mana(g, "p1", "G"), "p1", { type: "castSpell", cardId: pump, targets: [{ kind: "card", id: a }] });
+    g = resolveAll(g);
+    expect(g.cards[ship]!.counters["charge"]).toBe(8);
+  });
+});
+
 describe("Fabrication (lot 8 argentum)", () => {
   it("Tithing Blade : exile une créature du cimetière, revient transformée", () => {
     expect(cardSupport(real("Tithing Blade // Consuming Sepulcher"))).toEqual({ level: "full", unknown: [] });

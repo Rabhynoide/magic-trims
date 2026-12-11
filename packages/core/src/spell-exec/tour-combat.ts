@@ -300,7 +300,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "station":
       if (self?.zone === "battlefield") {
-        const n = addCounters(g, self, "charge", ability?.stationPower ?? 0);
+        // 702.184a : la force de la créature engagée quand la capacité se résout (sa dernière force connue si elle est partie).
+        const tapped = ability?.stationCreatureId ? g.cards[ability.stationCreatureId] : undefined;
+        const power = tapped?.zone === "battlefield" && isCreature(g, tapped) ? Math.max(0, creatureStats(g, tapped).power) : (ability?.stationPower ?? 0);
+        const n = addCounters(g, self, "charge", power);
         log(g, null, `${cardName(g, self)} reçoit ${plural(n, "marqueur")} de charge (${self.counters["charge"] ?? 0} au total).`);
       }
       break;

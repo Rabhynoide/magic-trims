@@ -56,8 +56,6 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 702.179 vitesse : « Max speed — {T}: Add … » non lu.
 - 702.171 Seller : coût repris de l'équipage, bonus « crews as though its power were greater » compté aussi.
 - 702.140 Mutation : commandant sous un permanent muté qui irait en main / bibliothèque sans choix de la zone de commandement.
-- Station : force de la créature engagée lue au paiement, pas à la résolution.
-- 701.42 Fusion : « if you both own and control … » vérifié à la résolution, pas au déclenchement (603.4).
 - 701.27f Transformer : capacité retardée comptée depuis sa mise sur la pile, pas depuis sa création (PR 592) ; carte transformable reconnue par sa face arrière sans coût (pas de `layout` Scryfall dans `CardData`).
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
 - 601.2f ordre hausses puis baisses de coût pour le mana coloré.

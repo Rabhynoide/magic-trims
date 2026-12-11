@@ -79,6 +79,15 @@ describe("Mutation (lot 8 argentum)", () => {
 });
 
 describe("Fusion (lot 8 argentum)", () => {
+  it("701.42 / 603.4 : sans Midnight Scavengers, la capacité de Graf Rats ne se déclenche pas (condition d'intervention)", () => {
+    let g = toMain(newTestGame(2));
+    let rats: string;
+    [g, rats] = put(g, "p1", real("Graf Rats"));
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
+    expect(g.stack.filter((id) => g.cards[id]!.ability?.sourceId === rats).length).toBe(0);
+  });
+
   it("Graf Rats et Midnight Scavengers fusionnent en Chittering Host, qui part avec ses deux cartes", () => {
     for (const name of ["Graf Rats", "Midnight Scavengers"]) expect(cardSupport(real(name)), name).toEqual({ level: "full", unknown: [] });
     let g = toMain(newTestGame(2));
