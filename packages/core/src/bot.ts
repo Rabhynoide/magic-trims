@@ -13,7 +13,7 @@ import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, tryAction, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
+import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -49,7 +49,7 @@ function accepted(g: GameState, playerId: PlayerId, action: GameAction): boolean
   // (`refusalWithoutCopy`). Gelé au premier essai seulement : la plupart des choix du bot n'en font aucun.
   freezeState(g);
   const control = activeTurnControl(g);
-  return tryAction(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
+  return tryActionThrough(g, { actorId: control?.controlledId === playerId ? control.controllerId : playerId, action }).ok;
 }
 
 function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
