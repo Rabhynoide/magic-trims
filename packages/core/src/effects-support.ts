@@ -59,6 +59,8 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
   [/^Friends forever$/i, "Amis pour toujours"],
   [/^Choose a Background$/i, "Choisissez un historique"],
   [/^Doctor's companion$/i, "Compagnon du Docteur"],
+  // Jegantha : « Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost. » (702.139a : capacité qui ne joue qu'en dehors de la partie, pour construire le deck).
+  [/^Companion\s*[—–-]\s*.+$/i, "Compagnon"],
   [/^.+ can be your commander\.?$/i, "Peut être votre commandant"],
 ];
 

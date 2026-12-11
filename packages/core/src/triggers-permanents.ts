@@ -560,6 +560,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         if (wasKicked[2]) ifKickedTimes = 2;
         body = wasKicked[3]!;
       }
+      // Incarnations (Deceit, Emptiness, Vibrance) : « if {B}{B} was spent to cast it, … » (intervening if, 603.4).
+      let ifManaSpent: string | undefined;
+      const manaWasSpent = /^if ((?:\{[WUBRGC]\})+) was spent to cast (?:it|~|this (?:spell|creature|permanent|artifact))(?:,| and) (.+)$/i.exec(body);
+      if (manaWasSpent && condition?.on === "enters" && condition.self) {
+        ifManaSpent = [...manaWasSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
+        body = manaWasSpent[2]!;
+      }
       let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
@@ -646,6 +653,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
+        ...(ifManaSpent ? { ifManaSpent } : {}),
       });
       continue;
     }

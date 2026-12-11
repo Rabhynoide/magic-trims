@@ -396,6 +396,12 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       delete g.pendingMana;
       return;
     }
+    if (pending.restrictMinMv !== undefined) {
+      for (const m of mana) (actor.restrictedMana ??= []).push({ mana: m, subtype: "", abilities: false, minMv: pending.restrictMinMv });
+      log(g, actor.id, `${actor.name} ajoute ${formatMana(mana)} (${pending.sourceName} ; réservé aux sorts de valeur de mana ${pending.restrictMinMv} ou plus).`);
+      delete g.pendingMana;
+      return;
+    }
     for (const m of mana) actor.manaPool[m] += 1;
     if (pending.persist) {
       const keep = actor.manaPersist?.turn === g.turn.number ? actor.manaPersist.mana : emptyPool();

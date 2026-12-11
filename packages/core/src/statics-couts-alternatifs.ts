@@ -22,6 +22,17 @@ export function kickConditionHolds(card: Pick<CardInstance, "kicked" | "kickCoun
 }
 
 
+/** « if {B}{B} was spent to cast it » : le mana dépensé contient au moins ces symboles (601.2h). */
+export function manaSpentHolds(spent: string | undefined, needed: string): boolean {
+  const left = (spent ?? "").split("");
+  for (const s of needed) {
+    const i = left.indexOf(s);
+    if (i < 0) return false;
+    left.splice(i, 1);
+  }
+  return true;
+}
+
 export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInfo | null {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
   let m: RegExpExecArray | null;

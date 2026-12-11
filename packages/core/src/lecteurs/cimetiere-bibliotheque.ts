@@ -188,6 +188,16 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
     return true;
   }
+  // Gathering Stone : « Look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard. »
+  if (/^look at the top card of your library$/i.test(s) &&
+    /^if it's a card of the chosen type, you may reveal it and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const next = sentences[sentences.indexOf(sentence) + 2] ?? "";
+    const gy = /^if you don't put the card into your hand, you may put it into your graveyard\.?$/i.test(next);
+    result.effects.push({ type: "lookTopChosen", mayGraveyard: gy });
+    followUps.push(/^if it's a card of the chosen type, you may reveal it and put it into your hand$/i);
+    if (gy) followUps.push(/^if you don't put the card into your hand, you may put it into your graveyard$/i);
+    return true;
+  }
   // Icon of Ancestry : « Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order. »
   if ((m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number" &&
     /^you may reveal a creature card of the chosen type from among them and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&

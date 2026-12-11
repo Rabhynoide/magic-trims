@@ -1333,6 +1333,34 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       };
       return true;
     }
+    // Gathering Stone : la carte du dessus, si elle est du type choisi, peut aller en main ; sinon (ou si on la laisse) au cimetière.
+    if (effect.type === "lookTopChosen") {
+      if (card.choices?.[index]) continue;
+      const topId = controller.zones.library[0];
+      const top = topId ? g.cards[topId] : undefined;
+      if (!top) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      addRevealed(g, top, [controller.id]);
+      const chosen = card.chosenType ?? g.cards[card.ability?.sourceId ?? ""]?.chosenType;
+      const data = g.cardData[top.cardId];
+      const matches = !!chosen && typeLineHasCreatureType(currentTypeLine(g, top), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen);
+      const handKey = digPickKey(index, 0);
+      const gyKey = digPickKey(index, 1);
+      const name = cardName(g, top);
+      if (matches && !card.choices?.[handKey]) {
+        card.cardChoice = { index: handKey, options: [top.instanceId], min: 0, max: 1, shown: [top.instanceId], label: `Révéler ${name} et la mettre dans ta main ?`, confirm: true };
+        return true;
+      }
+      const toHand = card.choices?.[handKey] ?? [];
+      if (toHand.length === 0 && effect.mayGraveyard && !card.choices?.[gyKey]) {
+        card.cardChoice = { index: gyKey, options: [top.instanceId], min: 0, max: 1, shown: [top.instanceId], label: `Mettre ${name} dans ton cimetière ?`, confirm: true };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [top.instanceId] };
+      continue;
+    }
     // Stock Up, Dihada −3 : les cartes à prendre parmi celles du dessus.
     if (effect.type === "digTop") {
       const looked = controller.zones.library.slice(0, effect.count);

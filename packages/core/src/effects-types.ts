@@ -1024,7 +1024,7 @@ type EffectBase =
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
-  | { type: "manaCombo"; count: Amount; allowed: string[]; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean; /** Interplanar Beacon : « two mana of different colors ». */ distinct?: boolean; /** « Spend this mana only to cast planeswalker spells » : type de sort permis (comme manaPer.restrict). */ restrict?: string }
+  | { type: "manaCombo"; count: Amount; allowed: string[]; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean; /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */ restrictMinMv?: number; /** Interplanar Beacon : « two mana of different colors ». */ distinct?: boolean; /** « Spend this mana only to cast planeswalker spells » : type de sort permis (comme manaPer.restrict). */ restrict?: string }
   /**
    * « Return ~ from your graveyard to your hand. » ; `anyZone` : « Return ~ to its owner's hand » (Research the Deep : le sort en
    * cours de résolution ; Ringskipper : la carte au cimetière ; un permanent sur le champ de bataille).
@@ -1069,6 +1069,8 @@ type EffectBase =
    */
   /** Flow State : « If there is an instant card and a sorcery card in your graveyard, instead put two of them into your hand » (`takeIf` : types présents au cimetière, nombre de cartes prises alors). */
   | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; /** Icon of Ancestry : « You may reveal a creature card of the chosen type from among them » (seulement une carte de créature du type choisi par la source ; `optional` : on peut ne rien prendre). */ chosenCreatureType?: boolean; optional?: boolean; reveal: boolean; /** `top` : Diabolic Vision, « the rest on top of your library in any order ». */ rest: "bottom" | "graveyard" | "top"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
+  /** Gathering Stone : « look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard. » (type choisi par la source) */
+  | { type: "lookTopChosen"; mayGraveyard: boolean }
   /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
   | { type: "lookSplit"; count: number }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
@@ -1225,6 +1227,8 @@ type EffectBase =
   | { type: "tap"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Nyssa of Traken). */ each?: boolean }
   /** Trial of a Time Lord : « the owner of each card exiled with this Saga puts that card on the bottom of their library » (401.4 : chaque propriétaire range les siennes). */
   | { type: "exiledWithToBottom" }
+  /** Champion of the Path : « When this creature leaves the battlefield, return the exiled card to its owner's hand » (la carte exilée comme coût, liée à la source par `exiledWith`). */
+  | { type: "returnExiledToHand" }
   /** The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. » (un choix par permanent qui a des marqueurs, à la résolution). */
   | { type: "extraCounterKindEach"; filter: PermanentFilter }
   /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
@@ -1800,6 +1804,8 @@ export type AdditionalCost = (
   | { kind: "tapMany"; count: number; filter: PermanentFilter }
   | { kind: "payLife"; amount: number }
   | { kind: "reveal"; subtype: string }
+  /** Champion of the Path (701.4a) : « behold an Elemental and exile it » : une carte de la main ou un permanent que tu contrôles de ce type, exilé(e) (lié(e) au sort par `exiledWith`). */
+  | { kind: "beholdExile"; subtype: string }
 ) & { orMana?: string };
 
 export interface SpellEffects {
@@ -1825,6 +1831,8 @@ export interface SpellEffects {
   /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
   alternativeLife?: number;
   alternativeIfControls?: PermanentFilter;
+  /** Blasphemous Edict : « You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield » (tous les joueurs). */
+  alternativeIfOnBattlefield?: { filter: PermanentFilter; atLeast: number };
   /** Invigorate : « you may have an opponent gain 3 life » (coût alternatif : un adversaire choisi par le lanceur gagne ces PV). */
   alternativeOpponentLife?: number;
   /** Force of Vigor : « you may exile a green card from your hand rather than pay ~'s mana cost » (couleur exigée, en lettre). */

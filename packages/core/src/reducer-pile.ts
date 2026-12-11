@@ -198,7 +198,7 @@ export function payMana(
   extraGeneric: number,
   excludeId: CardInstanceId | undefined,
   what: string,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean },
+  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number },
   payWith?: ManaSource[],
 ): { spent: ManaType[]; life: number; riders: NonNullable<PlayerState["manaRiders"]> } {
   const cost = parseManaCost(costText);

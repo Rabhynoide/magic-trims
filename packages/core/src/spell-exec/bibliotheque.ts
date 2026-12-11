@@ -54,6 +54,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} mélange son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
       }
       break;
+    case "returnExiledToHand": {
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      for (const id of ids) {
+        const name = cardName(g, g.cards[id]!);
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
     case "exiledWithToBottom": {
       const holder = ability?.sourceId ?? source.instanceId;
       const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
@@ -977,6 +987,23 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       g.rngState = shuffleInPlace(rest, g.rngState);
       for (const id of rest) moveCardTo(g, id, "library", "bottom");
       log(g, null, `${caster.name} révèle ${plural(looked.length, "carte")} : ${picked.length > 0 ? `${plural(picked.length, "carte")} en main` : "aucune en main"}, le reste au-dessous de sa bibliothèque dans un ordre aléatoire.`);
+      break;
+    }
+    case "lookTopChosen": {
+      const i = effects.indexOf(effect);
+      const topId = caster.zones.library[0];
+      if (!topId || (source.choices?.[i] ?? [])[0] !== topId) break;
+      const top = g.cards[topId]!;
+      const name = cardName(g, top);
+      if ((source.choices?.[digPickKey(i, 0)] ?? []).includes(topId)) {
+        addRevealed(g, top, g.turnOrder);
+        announceReveal(g, caster.id, [topId]);
+        moveCardTo(g, topId, "hand", "top");
+        log(g, null, `${caster.name} révèle ${name} et la met dans sa main.`);
+      } else if ((source.choices?.[digPickKey(i, 1)] ?? []).includes(topId)) {
+        moveCardTo(g, topId, "graveyard", "top");
+        log(g, null, `${caster.name} met ${name} dans son cimetière.`);
+      } else log(g, null, `${caster.name} regarde la carte du dessus de sa bibliothèque et la laisse.`);
       break;
     }
     case "digTop": {

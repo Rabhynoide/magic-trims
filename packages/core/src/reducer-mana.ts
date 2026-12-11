@@ -79,7 +79,7 @@ export function findManaSource(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean },
+  spell?: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number },
   xCost = false,
 ): { card: CardInstance; choice: number } | null {
   // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
@@ -92,7 +92,7 @@ function findManaSourceIn(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
   xCost: boolean,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
@@ -131,7 +131,7 @@ export function manaSurelyShort(
   x: number,
   extraGeneric: number,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
   xCost: boolean,
 ): boolean {
   // Minimum à payer en mana (`payFromPool`) : chaque symbole coloré ou hybride, et le générique s'il reste positif.
@@ -398,9 +398,11 @@ const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|
 
 
 /** Ce mana réservé peut-il payer ce sort (ou cette capacité) ? */
-export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined, xCost = false): boolean {
+export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined, xCost = false): boolean {
   // Elementalist's Palette : seulement pour un coût qui contient {X} (601.2f : celui du sort ou de la capacité).
   if (r.xCost) return xCost;
+  // Ashling, Rimebound : seulement un sort dont la valeur de mana est au moins celle-ci (pas une capacité).
+  if (r.minMv !== undefined) return !!spell && !spell.ability && (spell.manaValue ?? 0) >= r.minMv;
   if (!spell || !r.subtype) return false;
   if (spell.ability && r.anyAbility) return true;
   if (spell.ability && !r.abilities) return false;

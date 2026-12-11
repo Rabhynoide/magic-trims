@@ -11,6 +11,7 @@ import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { giftEffect } from "./outils.js";
+import { parseStaticCondition } from "../statics.js";
 
 /** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
 export function lireConditions(c: Lecture): boolean {
@@ -18,6 +19,7 @@ export function lireConditions(c: Lecture): boolean {
   let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  let cond: ReturnType<typeof parseStaticCondition> = null;
   // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
   if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
     const last = [...result.effects].reverse().find((e) => e.type === "search");
@@ -286,6 +288,11 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
+  if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
   if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
     c.pendingFromHand = result.effects.length;
@@ -305,6 +312,12 @@ export function lireConditions(c: Lecture): boolean {
   ) {
     result.effects.push({ type: "counterAll", filter: previous.filter, kind: "+1/+1", count: 1 });
     if (m[1]) result.effects.push({ type: "grantAll", filter: previous.filter, keywords: keywordList(m[1]) });
+    return true;
+  }
+  // Blasphemous Edict : « You may pay {B} rather than pay ~'s mana cost if there are thirteen or more creatures on the battlefield. »
+  if ((m = new RegExp(`^you may pay ((?:\\{[^}]+\\})+) rather than pay ~'s mana cost if there are ${NUM} or more ([a-z ]+) on the battlefield$`, "i").exec(s)) && typeof amount(m[2]!) === "number" && parsePermanentFilter(m[3]!)) {
+    result.alternativeCost = m[1]!;
+    result.alternativeIfOnBattlefield = { filter: parsePermanentFilter(m[3]!)!, atLeast: amount(m[2]!) as number };
     return true;
   }
   if ((m = /^you may pay ((?:\{[^}]+\})+) rather than pay ~'s mana cost$/i.exec(s))) {

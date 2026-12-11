@@ -375,6 +375,8 @@ export interface CardInstance {
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   /** One with the Multiverse, Demon of Fate's Design : tour où son coût alternatif « once during each of your turns » a servi. */
   altGrantTurn?: number;
+  /** Muldrotha : les types de permanent déjà joués depuis le cimetière grâce à ce permanent, ce tour. */
+  graveyardTypesUsed?: { turn: number; types: string[] };
   /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
   chosenNameType?: { name: string; type: string };
   /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
@@ -585,6 +587,8 @@ export interface CardInstance {
   kickCount?: number;
   /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
   colorsSpent?: number;
+  /** Mana dépensé pour lancer ce permanent (symboles W U B R G C, « if {W}{W} was spent to cast it », 603.4) ; suit le permanent sur le champ de bataille. */
+  manaSpentCast?: string;
   /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
   targetedThisTurn?: { turn: number; by: Record<PlayerId, number> };
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
@@ -870,7 +874,7 @@ export interface PlayerState {
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
-  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean }[];
+  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean; /** Ashling, Rimebound : sorts de valeur de mana au moins égale. */ minMv?: number }[];
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
@@ -1164,7 +1168,7 @@ export interface GameState {
   /** 704.5j : les légendes gardées par les joueurs qui ont déjà choisi ; les autres partent avec les autres actions d'état du passage, une fois que chacun a choisi (704.3). */
   legendKept?: CardInstanceId[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
-  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string };
+  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string; /** Ashling, Rimebound : réservé aux sorts de valeur de mana au moins égale. */ restrictMinMv?: number };
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
