@@ -212,6 +212,9 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     };
   }
   if (pay) return { effects: parseSpellEffects(cap(pay[2]!), "~"), optional: true, payMana: pay[1]! };
+  // Fathom Fleet Captain : « if you control another nontoken Pirate, you may pay {2}. If you do, create … » : la condition passe devant l'effet payé (revérifiée à la résolution, 603.4).
+  const condPay = /^(if you control (?:an?|another) [^,]+), you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
+  if (condPay) return { effects: parseSpellEffects(`${condPay[1]!}, ${condPay[3]!}`, "~"), optional: true, payMana: condPay[2]! };
   // Risen Reef, Cream of the Crop, Selvala : des « may » au milieu du texte.
   const fixed = (effect: Effect, optional = false) => ({ effects: { targets: [], effects: [effect], unknown: [] }, optional });
   if (/^look at the top card of your library\. If it's a land card, you may put it onto the battlefield tapped\. If you don't put the card onto the battlefield, put it into your hand\.?$/i.test(text)) {

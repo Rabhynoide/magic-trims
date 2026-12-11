@@ -40,6 +40,8 @@ export interface TargetSpec {
   singleTarget?: boolean;
   /** Wyll's Reversal : « target spell or ability with one or more targets ». */
   withTargets?: boolean;
+  /** Siren Stormtamer : « target spell or ability that targets you or a creature you control » (une des cibles est le lanceur ou une de ses créatures). */
+  targetsYours?: boolean;
   /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
   onlyPermanentOrPlayer?: boolean;
   /** « up to one target » : la cible peut être omise. */
@@ -383,6 +385,10 @@ export type Quantity =
   | { manaValueOf: number }
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
   | { commonType: true }
+  /** Windfall : « the greatest number of cards a player discarded this way » (le plus grand nombre de cartes défaussées par un joueur, par l'effet précédent). */
+  | { mostDiscarded: true }
+  /** Shared Animosity : « each other attacking creature that shares a creature type with it » (la créature de l'événement). */
+  | { sharedTypeAttackers: true }
   /** Groupe (700.8) : « the number of creatures in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien, chaque créature n'en remplissant qu'un). */
   | { party: true }
   /** The Master of Keys : « mill twice X cards » (le X payé, multiplié par `times`). */

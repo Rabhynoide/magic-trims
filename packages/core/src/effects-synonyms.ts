@@ -73,6 +73,10 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».
+  { id: "pour-chaque-creer", example: "For each nontoken creature destroyed this way, you create a tapped Treasure token.", from: /^For each ((?:[a-z-]+ )*(?:creature|permanent|card)s? \w+ this way), (?:you )?create (.+)$/i, to: "create $2 for each $1" },
+  // Distant Melody : « Choose a creature type. Draw a card for each permanent you control of that type. » : le type choisi en lançant le sort.
+  { id: "de-ce-type-choisi", example: "Draw a card for each permanent you control of that type.", from: /\b(you control|you own) of that type\b/gi, to: "$1 of the chosen type" },
   { id: "un-ou-deux", example: "Tap one or two target creatures.", from: /\bone or two\b/gi, to: "up to two" },
   { id: "ce-montant", example: "Whenever a source you control deals noncombat damage to an opponent, this creature deals that amount of damage to target creature that player controls.", from: /\bthat amount of damage\b/gi, to: "that much damage" },
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },

@@ -4,7 +4,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
-import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, typeLineHasCreatureType } from "../statics.js";
+import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 
@@ -159,6 +159,23 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("evenDice" in q) return (state.diceResults ?? []).filter((r) => r % 2 === 0).length;
         if ("sacrificed" in q) return Math.max(0, (state.sacrificedStats ?? ability?.sacrificedStats ?? source.sacrificedStats ?? (ability ? g.cards[ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0);
         if ("commonType" in q) return greatestCommonTypeCount(g, caster.id);
+        if ("sharedTypeAttackers" in q) {
+          const me = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+          if (!me || !g.combat) return 0;
+          const info = (c: CardInstance) => ({ typeLine: cardTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" });
+          return Object.keys(g.combat.attackers).filter((id) => id !== me.instanceId && g.cards[id]?.zone === "battlefield" && sharesCreatureType(info(g.cards[id]!), info(me))).length;
+        }
+        if ("mostDiscarded" in q) {
+          // Windfall : le plus grand nombre de cartes défaussées « this way » par un même joueur (le dernier effet qui a défaussé).
+          for (let i = state.current; i >= 0; i--) {
+            const found = (state.moves[i] ?? []).filter((m) => m.from === "hand" && m.to === "graveyard");
+            if (found.length === 0) continue;
+            const per = new Map<string, number>();
+            for (const m of found) per.set(g.cards[m.cardId]?.ownerId ?? "", (per.get(g.cards[m.cardId]?.ownerId ?? "") ?? 0) + 1);
+            return Math.max(...per.values());
+          }
+          return 0;
+        }
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
         if ("commanderCasts" in q) {
