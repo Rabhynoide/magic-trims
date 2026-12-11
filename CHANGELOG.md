@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- La liste des decks affiche les taux de victoire de la dernière campagne de bots (23 decks), mis à jour automatiquement après chaque campagne (PR 624).
 - Correctif : une copie d'un sort lancé pour son coût alternatif (Baleful Mastery payée {1}{B}) garde ce choix et ses deux cibles, comme les autres choix du lancement (Bargain, évocation…) (PR 623).
 - Correctif : au-delà de 50 capacités déclenchées d'un coup (Peer into the Abyss avec Sheoldred), les suivantes ne sont plus ignorées (PR 623).
 - Bot : il rechoisit correctement les cibles après Bolt Bend / Wyll's Reversal et ne tente plus de payer un « counter unless pays » sans le mana, ce qui bloquait des parties (PR 622).
