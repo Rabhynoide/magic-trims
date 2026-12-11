@@ -775,6 +775,14 @@ export function moveCardTo(
   if (splitting) splitMerged(g, card, to, position);
   // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
   if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
+  // « Descended » (700.11) : une carte de permanent (pas un jeton) arrive dans le cimetière de son propriétaire, d'où que ce soit.
+  if (to === "graveyard" && from !== "graveyard" && !card.isToken && RE_TYPE_PERMANENT.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
+    const owner = g.players[card.ownerId];
+    if (owner) {
+      const n = owner.descendedThisTurn?.turn === g.turn.number ? owner.descendedThisTurn.count : 0;
+      owner.descendedThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+  }
   // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).
   if (from === "graveyard" && to !== "graveyard") {
     const data = g.cardData[card.cardId];

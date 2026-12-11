@@ -4,7 +4,7 @@
  * et mots-clés conférés par un effet statique d'un autre permanent. Lecture seule : rien ici ne change la partie.
  */
 import { characteristics } from "./layers.js";
-import { CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
+import { CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_ATTACK_PLAYER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, GOADED_BY, OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardInstance, ContinuousEffect, EffectDuration, GameState } from "./types.js";
 
 /** Un effet affiché sur une carte. */
@@ -63,6 +63,7 @@ function keywordLabelFr(keyword: string): string {
   if (k.startsWith(CANT_ATTACK_PLAYER)) return "Ne peut pas attaquer le contrôleur de l'Aura ni ses planeswalkers";
   if (k.startsWith(OPPONENT_UNTARGETABLE)) return "Ne peut pas être ciblée par ses adversaires";
   if (k.startsWith(CANT_BLOCK_PREFIX)) return "Ne peut pas bloquer une créature précise";
+  if (k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX)) return `Imblocable sauf par ${k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length)}`;
   const protection = /^protection from (.+)$/.exec(k);
   if (protection) return `Protection contre ${protection[1]}`;
   const hexproof = /^hexproof from (.+)$/.exec(k);

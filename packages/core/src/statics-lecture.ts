@@ -138,6 +138,9 @@ export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {})
 
 
 function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  // Skeleton Crew : « Each other creature you control that's a Skeleton or Pirate gets +1/+1. » = « Other Skeletons you control and other Pirates you control get +1/+1. » (liste de sujets = « ou »).
+  const orType = /^Each other creature you control that's an? ([A-Z][a-z]+) or ([A-Z][a-z]+) (gets? .+|ha(?:s|ve) .+)$/.exec(line.trim());
+  if (orType) return parseStaticLineRaw(`Other ${orType[1]}s you control and other ${orType[2]}s you control ${orType[3]}`, opts);
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;

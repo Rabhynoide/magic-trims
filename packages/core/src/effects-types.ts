@@ -337,7 +337,8 @@ export interface SpellFilter {
 }
 
 /** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
-export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] };
+/** `lifeFraction` : Dire Fleet Ravager, « a third of their life, rounded up » (107.1a) : ⌈vie / n⌉ (0 si la vie est négative). */
+export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number };
 
 /** Un nombre : fixe, ou X (choisi au lancement). */
 /**
@@ -816,6 +817,8 @@ type EffectBase =
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
   | { type: "damageSelf"; target?: number; each?: PermanentFilter }
   /** Heat of Battle, Dingus Staff : « ~ deals N damage to that creature's controller » (la créature de l'événement, sans cible). */
+  /** Rakdos Charm : « Each creature deals 1 damage to its controller » (chaque créature est la source de ses propres blessures, 120.3). */
+  | { type: "damageEachCreatureToController"; amount: Amount }
   | { type: "damageEventController"; amount: Amount; /** Vengeful Ancestor : « it deals 1 damage to its controller » : la créature de l'événement est la source. */ fromEvent?: boolean }
   /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
   /**
