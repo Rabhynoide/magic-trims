@@ -18,7 +18,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { deckSupport, foldName, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
+import { creatureStats, deckSupport, foldName, isCreature, playBotGame, REPLAY_FORMAT, type BotKind, type SimDeck } from "../../packages/core/src/index.ts";
 import { allPreconSpecs, engineCommit, engineVersion, listSpec, loadDecks, newSlot, runGame, type Header } from "./commun.mts";
 import { construireRapport, type Enregistrement } from "./campagne-rapport.mts";
 import { readdirSync } from "node:fs";
@@ -149,6 +149,12 @@ if (refaire) {
   console.log(`${j.cle} : fin ${result.end}${result.detail ? ` — ${result.detail}` : ""}${result.crash ? `\n${result.crash.slice(0, 1500)}` : ""}`);
   const refusNonAttendus = result.refusals.filter((r) => !r.waiting);
   if (refusNonAttendus.length) console.log(`Refus du bot (hors attente d'un autre joueur) : ${refusNonAttendus.length}\n${refusNonAttendus.slice(0, 5).map((r) => `  tour ${r.turn}, ${r.playerId} : ${r.action} : ${r.error}`).join("\n")}`);
+  // Bilan des plateaux : pour comprendre pourquoi une partie n'a pas de vainqueur (vie, créatures et puissance, main, terrains).
+  for (const id of state.turnOrder) {
+    const pl = state.players[id]!;
+    const cs = pl.zones.battlefield.map((c) => state.cards[c]!).filter((c) => isCreature(state, c));
+    console.log(`Bilan ${pl.name}${pl.life <= 0 ? " (éliminé)" : ""} : ${pl.life} PV, ${cs.length} créatures (puissance ${cs.reduce((n, c) => n + Math.max(0, creatureStats(state, c).power), 0)}, ${cs.filter((c) => !c.tapped).length} dégagées), ${pl.zones.battlefield.length} permanents, main ${pl.zones.hand.length}, bibliothèque ${pl.zones.library.length}`);
+  }
   console.log(`Fin du journal :\n${state.log.slice(-Number(opt("lignes") ?? 30)).map((e) => `  ${e.message}`).join("\n")}`);
   process.exit(0);
 }
