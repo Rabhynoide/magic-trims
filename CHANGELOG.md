@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : une copie d'un sort lancé pour son coût alternatif (Baleful Mastery payée {1}{B}) garde ce choix et ses deux cibles, comme les autres choix du lancement (Bargain, évocation…) (PR 623).
+- Correctif : au-delà de 50 capacités déclenchées d'un coup (Peer into the Abyss avec Sheoldred), les suivantes ne sont plus ignorées (PR 623).
 - Bot : il rechoisit correctement les cibles après Bolt Bend / Wyll's Reversal et ne tente plus de payer un « counter unless pays » sans le mana, ce qui bloquait des parties (PR 622).
 - **Interface : boutons du bas fixes** : chaque bouton à raccourci (1 à 6, 0) a sa propre largeur ; le libellé de la touche 1 peut changer sans déplacer les autres boutons, un nom de joueur trop long finit en « … » (texte complet dans l'infobulle). Non vérifié à l'écran Windows (PR 621).
 - **Moteur : 40 cartes de plus gérées** : Révolte et Coven sur les capacités déclenchées (Airdrop Aeronauts, Dawnhart Wardens), « jusqu'à la fin de ton prochain tour, tu peux jouer ces cartes » (Reckless Impulse, Light Up the Stage). Moteur 41 (PR 615).
