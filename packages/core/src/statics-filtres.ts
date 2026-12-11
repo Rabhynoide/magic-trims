@@ -131,6 +131,11 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   }
   // Folk Hero : « Commander creatures you own ».
   if (/^commander creatures you own$/i.test(t)) return { types: ["creature"], commander: true, owned: true, whose: "all" };
+  // Don Andres, the Renegade : « Each creature you control but don't own » (contrôlée, mais d'un autre propriétaire, 108.3).
+  if ((m = /^(.+?) you control but don't own$/i.exec(t))) {
+    const f = parsePermanentGroup(m[1]!, "you");
+    return f ? { ...f, notOwned: true } : null;
+  }
   if ((m = /^(.+?) you control( of the chosen type)?$/i.exec(t))) {
     const f = parsePermanentGroup(m[1]!, "you");
     if (f && m[2]) f.chosenType = true;
@@ -413,7 +418,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

@@ -70,6 +70,8 @@ export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] 
 function maybeStripped(g: GameState, card: CardInstance): boolean {
   // Hunted by The Family : « … and loses all abilities » par un effet ponctuel (champ `animated`).
   if (card.animated?.loseAbilities) return true;
+  // Warkite Marauder : un effet stocké « loses all abilities » (couche 6).
+  if (g.continuousEffects?.some((e) => e.mod.kind === "loseAllAbilities" && e.affected.includes(card.instanceId))) return true;
   const s = memoInScope(g, "strippers", () => strippers(g));
   return s.any || s.becomesOn.has(card.instanceId);
 }

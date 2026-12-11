@@ -131,8 +131,16 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId));
       if (list.length === 0) break;
-      addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
-      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness} jusqu'à la fin du tour.`);
+      addContinuousEffect(g, { layer: "7b", duration: { type: effect.forever ? "forever" : "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      break;
+    }
+    case "loseAllAbilities": {
+      // 613.1f : couche 6 ; l'objet touché est fixé à la résolution (611.2c).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      addContinuousEffect(g, { layer: 6, duration: { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseAllAbilities" } });
+      log(g, null, `${cardName(g, c)} perd toutes ses capacités jusqu'à la fin du tour.`);
       break;
     }
     case "switchPT": {

@@ -91,6 +91,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
   if (filter.owned && card.ownerId !== source.controllerId) return false;
+  if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;

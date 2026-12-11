@@ -34,6 +34,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Blast from the Past (Sarah Jane Smith et The Fourth Doctor, PR 429) | `docs/regles/deck-blast-from-the-past.md` | 11 |
 | Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461 et suivantes) | `docs/regles/deck-hail-caesar.md` | 17 |
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
+| Deck Ahoy Mateys (Admiral Brass, Unsinkable, cartes délicates) | `docs/regles/deck-ahoy-mateys.md` | 6 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir
