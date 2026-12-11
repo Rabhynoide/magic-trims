@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "./preparation.js";
 import type { GameAction } from "./preparation.js";
 import { chooseBotAction, chooseTestAction, testBotExtras } from "../src/index.js";
+import { tryAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
 
@@ -211,4 +212,69 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
     }
     expect(lances.size).toBeGreaterThan(0);
   });
+
+  // Terrains de la couleur donnée, pour les sorts qui ne se paient pas en {G}.
+  function terrainsDe(g: GameState, playerId: string, couleur: string, n: number, sauf: string[] = []): GameState {
+    const land = fakeCard("Terrain", { typeLine: "Basic Land", oracleText: `({T}: Add {${couleur}}.)`, manaCost: "" });
+    for (const c of [...g.players[playerId]!.zones.hand.filter((x) => !sauf.includes(x)), ...g.players[playerId]!.zones.library].slice(0, n)) {
+      g.cardData[g.cards[c]!.cardId] = { ...land, id: g.cards[c]!.cardId };
+      g = act(g, playerId, { type: "moveCard", cardId: c, to: "battlefield", force: true });
+    }
+    return g;
+  }
+
+  it("Aether Gale : six cibles (permanents non-terrains) choisies parmi tous les joueurs (#507)", () => {
+    const gale = fakeCard("Aether Gale", { typeLine: "Sorcery", manaCost: "{3}{U}{U}", oracleText: "Return six target nonland permanents to their owners' hands." });
+    let g = act(newTestGame(3), "p1", { type: "nextStep", to: "main1" });
+    let id: string;
+    [g, id] = inZone(g, "p1", gale, "hand");
+    // Six permanents non-terrains : trois chez p1, trois chez p2.
+    const ours = fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" });
+    for (const [pid, n] of [["p1", 3], ["p2", 3]] as const) {
+      for (const c of g.players[pid]!.zones.hand.filter((x) => x !== id).slice(0, n)) {
+        g.cardData[g.cards[c]!.cardId] = { ...ours, id: g.cards[c]!.cardId };
+        g = act(g, pid, { type: "moveCard", cardId: c, to: "battlefield", force: true });
+      }
+    }
+    g = terrainsDe(g, "p1", "U", 5, [id]);
+    const bf = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((c) => !/Land/.test(g.cardData[g.cards[c]!.cardId]!.typeLine));
+    const lancers = testBotExtras(g, "p1").spells.filter((a) => a.type === "castSpell" && a.cardId === id);
+    expect(lancers.length).toBeGreaterThan(0);
+    expect(new Set((lancers[0] as { targets: { id: string }[] }).targets.map((t) => t.id)).size).toBe(6);
+    expect(tryAction(g, { actorId: "p1", action: lancers[0]! }).ok).toBe(true);
+  });
+
+  const reversal = fakeCard("Wyll's Reversal", {
+    typeLine: "Instant", manaCost: "{2}{R}", oracleText: "Choose target spell or ability with one or more targets. Roll a d20 and add the greatest power among creatures you control.\n1—14 | You may choose new targets for that spell or ability.\n15+ | You may choose new targets for that spell or ability. Then copy it. You may choose new targets for the copy.",
+  });
+  const faveur = fakeCard("Return the Favor", {
+    typeLine: "Instant", manaCost: "{R}{R}", oracleText: "Spree (Choose one or more additional costs.)\n+ {1} — Copy target instant spell, sorcery spell, activated ability, or triggered ability. You may choose new targets for the copy.\n+ {1} — Change the target of target spell or ability with a single target.",
+  });
+  for (const [carte, nom] of [[reversal, "Wyll's Reversal"], [faveur, "Return the Favor"]] as const) {
+    it(`${nom} : répond à un sort adverse qui a une cible (#507)`, () => {
+      const bolt2 = fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", oracleText: "Éclair deals 3 damage to any target." });
+      let g = act(newTestGame(3), "p1", { type: "nextStep", to: "main1" });
+      let id: string;
+      [g, id] = inZone(g, "p2", carte, "hand");
+      let eclair: string;
+      [g, eclair] = inZone(g, "p1", bolt2, "hand");
+      g = terrainsDe(g, "p1", "R", 1, [eclair]);
+      g = terrainsDe(g, "p2", "R", 4, [id]);
+      g = act(g, "p1", { type: "castSpell", cardId: eclair, targets: [{ kind: "player", id: "p3" }] });
+      g = act(g, "p1", { type: "passPriority" });
+      expect(g.priority?.playerId).toBe("p2");
+      const { spells } = testBotExtras(g, "p2");
+      const propose = spells.filter((a) => a.type === "castSpell" && a.cardId === id);
+      expect(propose.length, JSON.stringify(spells)).toBeGreaterThan(0);
+      let repondu = false;
+      for (let version = 0; version < 40; version++) {
+        const h = structuredClone(g);
+        h.id = `partie-faveur-${version}`;
+        h.version = version;
+        const a = chooseTestAction(h, "p2");
+        if (a?.type === "castSpell" && a.cardId === id) repondu = true;
+      }
+      expect(repondu).toBe(true);
+    });
+  }
 });

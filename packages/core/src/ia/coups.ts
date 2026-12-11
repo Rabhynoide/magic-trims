@@ -188,6 +188,8 @@ function targetCandidates(g: GameState, spec: TargetSpec, casterId: PlayerId, so
  * légal par emplacement ; les emplacements facultatifs (« up to », « any number ») peuvent rester vides, à partir
  * du premier vide. Bornées par `limit`.
  */
+const specKey = (s: TargetSpec): string => JSON.stringify({ ...s, upTo: undefined });
+
 function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sourceId: string | undefined, x?: number): Target[][] {
   if (specs.length === 0) return [[]];
   const { g, limit } = ctx;
@@ -213,7 +215,8 @@ function targetSequences(ctx: Ctx, specs: TargetSpec[], casterId: PlayerId, sour
     }
     for (const t of candidates(spec)) {
       // Même objet deux fois pour une même spécification développée : seulement si elle le permet (blessures réparties).
-      if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && specs[j] === spec)) continue;
+      // Emplacements « distincts » issus d'un même mot « target » (Aether Gale : « six target nonland permanents », 115.3) : jamais deux fois le même objet.
+      if (!spec.repeatable && picked.some((p, j) => p.kind === t.kind && p.id === t.id && (specs[j] === spec || (spec.distinct && specs[j]!.distinct && specKey(specs[j]!) === specKey(spec))))) continue;
       picked.push(t);
       const go = rec(i + 1);
       picked.pop();
