@@ -1076,6 +1076,46 @@ textarea:focus {
   border-top: 1px dashed var(--border);
   padding-top: 6px;
 }
+/* Pile de permanents identiques : l'exemplaire du dessus, des bords décalés derrière et un compteur. */
+.card-pile {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+.card-pile:not(.open) {
+  margin: 0 5px 5px 0;
+}
+.card-pile:not(.open) .card {
+  box-shadow:
+    3px 3px 0 0 var(--bg-sunken),
+    3px 3px 0 1px var(--border),
+    6px 6px 0 0 var(--bg-sunken),
+    6px 6px 0 1px var(--border);
+}
+.pile-count {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 3;
+  padding: 0 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #111;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.card-pile.open {
+  outline: 1px dashed var(--border);
+  outline-offset: 2px;
+  padding: 2px;
+}
 /* Taille des cartes calculée selon le remplissage (battlefieldCardWidth), au format 63 × 88. */
 .battlefield .card {
   --card-w: var(--bf-card-w, 74px);

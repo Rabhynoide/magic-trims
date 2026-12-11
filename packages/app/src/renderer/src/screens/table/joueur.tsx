@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStackTargets } from "../../components/StackTargets";
-import { MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
+import { playableIds, MANA_LABELS, MANA_TYPES, manaRestrictionLabel, TURN_TIMER_WARNING_SECONDS, playersChoosingOpeningHand, counterLabel, starEnemies, battlefieldCardWidth, type CardView, type GameView, type PlayerId, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
@@ -9,6 +9,7 @@ import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
 import { type CombatUi } from "./combat";
 import { DungeonBadge } from "./choix-cartes";
+import { groupIdentical, type PermanentGroup } from "./piles";
 
 /**
  * Chrono de réflexion (option de la partie) : une pastille flottante, qui ne touche pas à la mise en
@@ -62,7 +63,7 @@ export function PlayerArea(props: {
   const priority = hasPriority(view, playerId);
   const eliminated = view.outcome.eliminated[playerId];
   const size = props.compact ? "tiny" : "small";
-  const { targeting } = useUi();
+  const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
   const playerTarget = targeting?.specs[targeting.chosen.length]?.player && !p.hasConceded;
 
@@ -76,10 +77,34 @@ export function PlayerArea(props: {
   const others = battlefield.filter((c) => battlefieldRow(view, c) === "others");
   const lands = battlefield.filter((c) => battlefieldRow(view, c) === "lands");
 
+  // Permanents identiques (même carte, même état visible) : une pile avec un compteur « ×N », comme MTG Arena.
+  // Pendant un choix de cibles, de permanents ou la préparation du combat, rien n'est regroupé : chaque exemplaire reste choisissable.
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const grouping = !targeting && !boardPick && !props.combat.mode;
+  const playable = grouping ? playableIds(view) : new Set<string>();
+  const pileOf = (cards: CardView[]) =>
+    groupIdentical(
+      cards,
+      (c) => {
+        const id = c.instanceId;
+        if (!id || stackTargets.cards.has(id) || attachmentsOf(id).length > 0) return null;
+        const label = props.combat.cardProps(c);
+        if (label.combat || label.onSelect) return null;
+        return playable.has(id) ? "jouable" : "";
+      },
+      grouping,
+    );
+  const creatureGroups = pileOf(creatures);
+  const otherGroups = pileOf(others);
+  const landGroups = pileOf(lands);
+
   // Taille des cartes : la plus grande qui laisse chaque rangée tenir sur une ligne (demande du user).
   const [battlefieldRef, battlefieldBox] = useElementSize<HTMLDivElement>();
-  const rowCount = (cards: CardView[]) => ({ count: cards.length, tapped: cards.filter((c) => c.tapped).length });
-  const cardWidth = battlefieldCardWidth(battlefieldBox.width - 2, battlefieldBox.height - 2, [rowCount(creatures), rowCount(others), rowCount(lands)], {
+  const rowCount = (groups: PermanentGroup[]) => {
+    const shown = groups.flatMap((g) => (unfolded.has(g.key) ? g.cards : [g.cards[0]!]));
+    return { count: shown.length, tapped: shown.filter((c) => c.tapped).length };
+  };
+  const cardWidth = battlefieldCardWidth(battlefieldBox.width - 2, battlefieldBox.height - 2, [rowCount(creatureGroups), rowCount(otherGroups), rowCount(landGroups)], {
     max: props.compact ? 130 : 160,
   });
   // Image en haute définition quand la carte est grande.
@@ -102,6 +127,31 @@ export function PlayerArea(props: {
       {...(targeting ? targetProps(view, targeting, c) : props.combat.cardProps(c))}
     />
   );
+
+  const toggleUnfolded = (key: string) =>
+    setUnfolded((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const renderGroup = (g: PermanentGroup) => {
+    if (g.cards.length === 1) return renderCard(g.cards[0]!);
+    const open = unfolded.has(g.key);
+    return (
+      <div key={g.key} className={`card-pile ${open ? "open" : ""}`}>
+        {open ? g.cards.map(renderCard) : renderCard(g.cards[0]!)}
+        <button
+          type="button"
+          className="pile-count"
+          data-testid="pile-compteur"
+          title={open ? "Replier la pile" : `${g.cards.length} exemplaires identiques : clique pour les déplier`}
+          onClick={() => toggleUnfolded(g.key)}
+        >
+          {open ? "▾" : `×${g.cards.length}`}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <section
@@ -281,17 +331,17 @@ export function PlayerArea(props: {
         >
           {creatures.length > 0 && (
             <div className="battlefield-row creatures" title="Créatures">
-              {creatures.map(renderCard)}
+              {creatureGroups.map(renderGroup)}
             </div>
           )}
           {others.length > 0 && (
             <div className="battlefield-row others" title="Artefacts, enchantements, planeswalkers…">
-              {others.map(renderCard)}
+              {otherGroups.map(renderGroup)}
             </div>
           )}
           {lands.length > 0 && (
             <div className="battlefield-row lands" title="Terrains">
-              {lands.map(renderCard)}
+              {landGroups.map(renderGroup)}
             </div>
           )}
           {battlefield.length === 0 && <span className="zone-label">Champ de bataille</span>}
