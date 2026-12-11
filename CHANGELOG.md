@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Bot : il ne relance plus en boucle un sort que le moteur annule après une question de prévention (partie à 20 000 actions, #627).
 - Liste des decks : taux de victoire mis à jour d'après la campagne de bots 4 du 2026-12-11 (PR 628).
 - La liste des decks affiche les taux de victoire de la dernière campagne de bots (23 decks), mis à jour automatiquement après chaque campagne (PR 624).
 - Correctif : une copie d'un sort lancé pour son coût alternatif (Baleful Mastery payée {1}{B}) garde ce choix et ses deux cibles, comme les autres choix du lancement (Bargain, évocation…) (PR 623).

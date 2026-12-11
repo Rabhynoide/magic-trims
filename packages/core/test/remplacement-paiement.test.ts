@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
+import { chooseBotAction } from "../src/bot.js";
+import { tryActionThrough } from "../src/reducer.js";
 import { act, inHand, put, toMain } from "./argentum-helpers.js";
 
 // #505 : un choix de remplacement posé pendant le paiement d'un sort (blessure d'un Talisman payée en lançant).
@@ -52,5 +54,17 @@ describe("Remplacement pendant le paiement d'un sort (#505)", () => {
     expect(g.log.at(-1)!.message).toMatch(/annulée/);
     // La partie continue : le joueur peut encore agir.
     g = act(g, "p1", { type: "nextStep" });
+  });
+
+  it("le bot ne relance pas un sort que le moteur annulerait après la question (#627)", () => {
+    let { g } = setup();
+    let spell: string;
+    g = structuredClone(g);
+    g.damagePreventions = [{ sourceName: "Bouclier", controllerId: "p1", remaining: 2, toPlayers: ["p1"] }];
+    [g, spell] = inHand(g, "p1", BLUE_RED);
+    const cast = { type: "castSpell" as const, cardId: spell };
+    expect(tryActionThrough(g, { actorId: "p1", action: cast }).ok).toBe(false);
+    const choice = chooseBotAction(g, "p1");
+    expect(choice).not.toEqual(expect.objectContaining(cast));
   });
 });

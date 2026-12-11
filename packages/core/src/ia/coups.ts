@@ -26,7 +26,7 @@ import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
 import type { ManaType } from "../mana.js";
 import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
-import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction } from "../reducer.js";
+import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
 import { crewCost, crewPower, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
@@ -87,7 +87,7 @@ function offer(ctx: Ctx, action: GameAction): boolean {
   if (ctx.seen.has(key)) return false;
   ctx.seen.add(key);
   if (ctx.validate) {
-    if (!tryAction(ctx.g, { actorId: ctx.actorId, action }).ok) return false;
+    if (!tryActionThrough(ctx.g, { actorId: ctx.actorId, action }).ok) return false;
   } else {
     // Sans validation complète : on écarte quand même les refus visibles sans copier la partie (timing, priorité, mana).
     const refusal = refusalWithoutCopy(ctx.g, { actorId: ctx.actorId, action });
