@@ -224,7 +224,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     if (choosingHands && !OPENING_HAND_ACTIONS.has(envelope.action.type)) {
       throw new ActionError("La partie commence quand tout le monde a gardé sa main de départ.");
     }
-    if (draft.triggerOrder?.length && !TRIGGER_ORDER_ACTIONS.has(envelope.action.type)) {
+    // 603.3 / 608.2g : les capacités déclenchées pendant une résolution qui fait lancer un sort (Guff Rewrites History, cascade…)
+    // ne vont sur la pile, et leur ordre ne se choisit (603.3b), qu'à la fin de la résolution, quand un joueur recevrait la priorité :
+    // pendant le lancer en attente, l'ordre attend (le lancer d'abord, puis l'ordre de toutes les capacités).
+    const castFirst = !!draft.pendingCast && PENDING_CAST_ACTIONS.has(envelope.action.type);
+    if (draft.triggerOrder?.length && !TRIGGER_ORDER_ACTIONS.has(envelope.action.type) && !castFirst) {
       const waiting = draft.triggerOrder.map((o) => draft.players[o.playerId]!.name).join(", ");
       throw new ActionError(`En attente de l'ordre des capacités déclenchées de ${waiting}.`);
     }
@@ -300,7 +304,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
-      if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue);
+      if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore);
     }
     if (!draft.pendingCast) offerRebound(draft);
     pruneDamagePending(draft);

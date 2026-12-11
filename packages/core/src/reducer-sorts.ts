@@ -224,14 +224,17 @@ export function placeUnderNewTriggers(g: GameState, cardId: CardInstanceId, befo
 
 
 /** Improvisation Capstone : propose la carte suivante de la file (« any number of spells »), s'il en reste en exil. */
-export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined): void {
+export function promoteCastQueue(g: GameState, playerId: PlayerId, queue: CardInstanceId[] | undefined, stackBefore?: CardInstanceId[]): void {
+  // 608.2g / 603.3 : les sorts déjà lancés pendant la même résolution restent sous les capacités déclenchées depuis l'offre ;
+  // le suivant se place au-dessus d'eux, mais sous ces capacités.
+  const before = stackBefore ? g.stack.filter((id) => stackBefore.includes(id) || !g.cards[id]?.ability) : undefined;
   const rest = [...(queue ?? [])];
   while (rest.length > 0) {
     const id = rest.shift()!;
     const c = g.cards[id];
     if (c && c.zone === "exile" && c.castPermission) {
       // Guff Rewrites History : chaque joueur peut lancer sa carte : la permission dit qui la lance.
-      g.pendingCast = { cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
+      g.pendingCast = { ...(before ? { stackBefore: before } : {}), cardId: id, playerId: c.castPermission.caster ?? playerId, declined: "stay", ...(rest.length > 0 ? { queue: rest } : {}) };
       return;
     }
   }
