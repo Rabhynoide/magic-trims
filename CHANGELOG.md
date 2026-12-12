@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Redirections de blessures (Pariah, Heroic Sacrifice, en-Kor…) : quand une prévention ou une modification s'applique aussi, le joueur touché choisit laquelle passe d'abord (règle 616.1). Boucliers répartis entre plusieurs cibles (Embolden, Remedy, Angel of Salvation) et préventions des sources « de la couleur de ton choix » (Prismatic Strands, Avacyn) : +4 cartes Commander gérées (PR 689).
 - Capacités réflexes : corps non-Dragon, « it gets … power 2 or less » et « until the end of your next turn, you may play » lus : 21 cartes gérées de plus (PR 688).
 - **Corrompu, expérience, « moitié de tes PV » et marqueurs en coût** : lecture des capacités Corrompu (poison chez un adversaire), des marqueurs d'expérience, de « perd la moitié de ses PV », de « an opponent lost life this turn » et du coût « Put a -1/-1 counter on this creature ». 37 cartes Commander gérées en plus. Moteur 73 (PR 684).
 - Coûts (zone d'origine, tour, mot-clé), seigneurs sans « you control », couleur choisie, « loses flying », mana « any combination of », dégager puis +N/+N : +47 cartes Commander full, 0 baisse. Moteur 72 (PR 686).
