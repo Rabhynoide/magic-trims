@@ -472,7 +472,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -684,7 +684,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
       // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
       if (manaRiderLine(tilde)) continue;
-      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer" || (e.type === "manaCombo" && typeof e.count !== "number" && e.count !== "X"))) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

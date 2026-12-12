@@ -23,7 +23,7 @@ import { anyNumberSlots, emit, newInstance, samePriorityUnit } from "./reducer-i
 import { opponentsOf } from "./reducer-degats.js";
 import { V } from "./reducer-variables.js";
 import { payMana } from "./reducer-pile.js";
-import { removeCounters, setCounter } from "./reducer-marqueurs.js";
+import { addCounters, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
@@ -292,6 +292,7 @@ export function activateAbility(
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
+  if (cost.putCounter) addCounters(g, card, cost.putCounter.kind, cost.putCounter.count);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
   if (cost.revealSecretPlayer && card.secretPlayer) {

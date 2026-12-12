@@ -87,6 +87,8 @@ export interface ActivationCost {
   /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
   /** Stalking Leonin : « Reveal the player you chose ». */
   revealSecretPlayer?: boolean;
+  /** Barrenton Medic : « Put a -1/-1 counter on this creature: Untap this creature. » (coût : poser des marqueurs sur la source). */
+  putCounter?: { kind: string; count: number };
   removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -219,6 +221,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       const count = m[1] ? (words[m[1].toLowerCase()] ?? parseInt(m[1], 10)) : 1;
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
+    }
+    // Barrenton Medic : « Put a -1/-1 counter on ~ » en coût.
+    else if ((m = /^put (a|an|one|two|three) ([\w+/-]+) counters? on ~$/i.exec(part))) {
+      cost.putCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]! };
     }
     // Khalni Heart Expedition : « Remove three quest counters from this enchantment and sacrifice it ».
     // Trenzalore Clocktower : « Remove twelve time counters from ~ and exile it ».

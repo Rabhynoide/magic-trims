@@ -97,6 +97,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 122.1 Solemnity : ajustements manuels de marqueurs refusés en partie (jeu manuel retiré) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
+- 605.3b Axebane Guardian : « {T}: Add X mana in any combination of colors, where X is … » (X dynamique) passe par la pile au lieu d'être une capacité de mana sans pile ; même cas pour tout mana « manaCombo » à quantité variable (PR de ce lot, issue #68).
 - 118 coûts « pay {E} » : voir famille 2.
 
 ## 8. Interface et face cachée (d, S)

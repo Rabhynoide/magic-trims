@@ -6,13 +6,13 @@ import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -32,6 +32,9 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (before !== s.nthEachTurn - 1) continue;
         }
         if (s.withX && !spell.hasX) continue;
+        if (s.fromZone === "graveyard" ? spell.zone !== "graveyard" : s.fromZone === "notHand" && (!spell.zone || spell.zone === "hand")) continue;
+        if (s.turn && (g.turn.activePlayerId === playerId) !== (s.turn === "yours")) continue;
+        if (s.keyword && !new RegExp(`(?:^|, )${s.keyword}\\b`, "im").test(spell.oracleText ?? "")) continue;
         if (s.firstEachTurn) {
           const history = g.players[playerId]?.castHistory;
           const already = (history?.turn === g.turn.number ? history.spells : []).some((r) => {

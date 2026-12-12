@@ -54,7 +54,8 @@ export function damageTarget(text: string): TargetSpec | null {
   }
   // Craig Boone : « up to one target creature ».
   const m = /^(up to one )?(another )?target (.+)$/.exec(t);
-  const filter = m && parsePermanentFilter(m[3]!);
+  // « target non-Dragon creature » (Glorybringer) : le sous-type exclu garde sa majuscule (même longueur qu'en minuscules).
+  const filter = m && parsePermanentFilter(text.slice(text.length - m[3]!.length));
   // Duggan : « another target creature » (pas la source, 115.10).
   return filter ? { label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}), ...(m[1] ? { upTo: true } : {}) } : null;
 }
