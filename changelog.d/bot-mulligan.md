@@ -1,0 +1,1 @@
+- Le bot fait un mulligan avec une main de départ injouable (au plus un terrain, ou au plus un sort), jusqu'à deux fois (PR à venir).
