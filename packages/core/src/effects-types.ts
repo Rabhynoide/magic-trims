@@ -638,6 +638,8 @@ type EffectBase =
   | { type: "hideaway"; count: number }
   /** « You may play the exiled card without paying its mana cost » : la carte cachée par la source (702.75b). */
   | { type: "playHideaway" }
+  /** Dauthi Voidwalker : « Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost. » (choix à la résolution). */
+  | { type: "playChosenExiledFree"; counter: string }
   /** Cavalier of Gales : « shuffle it into its owner's library ». */
   | { type: "shuffleEventCard" }
   /** Cavalier of Gales : mettre N cartes de sa main sur le dessus de sa bibliothèque. */
@@ -1662,6 +1664,8 @@ type EffectBase =
   | { type: "mill"; who: Who; count: Amount | "theirHand" }
   /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
   | { type: "untapLands"; count: number }
+  /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
+  | { type: "untapChosen"; filter: PermanentFilter }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
   | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**

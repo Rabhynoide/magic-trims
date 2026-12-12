@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Kitsa, Otterball Elite",
+    "typeLine": "Legendary Creature — Otter Wizard",
+    "oracleText": "Vigilance\nProwess (Whenever you cast a noncreature spell, this creature gets +1/+1 until end of turn.)\n{T}: Draw a card, then discard a card.\n{2}, {T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy. Activate only if Kitsa's power is 3 or greater.",
+    "manaCost": "{1}{U}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "3"
+  },
+  {
+    "name": "White Plume Adventurer",
+    "typeLine": "Creature — Orc Cleric",
+    "oracleText": "When this creature enters, you take the initiative.\nAt the beginning of each opponent's upkeep, untap a creature you control. If you've completed a dungeon, untap all creatures you control instead.",
+    "manaCost": "{2}{W}",
+    "manaValue": 3.0,
+    "power": "3",
+    "toughness": "3"
+  },
+  {
+    "name": "Likeness Looter",
+    "typeLine": "Creature — Faerie Shapeshifter",
+    "oracleText": "Flying\n{T}: Draw a card, then discard a card.\n{X}: This creature becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability. Activate only as a sorcery.",
+    "manaCost": "{U}{B}",
+    "manaValue": 2.0,
+    "power": "1",
+    "toughness": "1"
+  },
+  {
+    "name": "Dauthi Voidwalker",
+    "typeLine": "Creature — Dauthi Rogue",
+    "oracleText": "Shadow (This creature can block or be blocked by only creatures with shadow.)\nIf a card would be put into an opponent's graveyard from anywhere, instead exile it with a void counter on it.\n{T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost.",
+    "manaCost": "{B}{B}",
+    "manaValue": 2.0,
+    "power": "3",
+    "toughness": "2"
+  }
+]

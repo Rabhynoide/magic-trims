@@ -457,8 +457,10 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const src = card(effect.target);
       // Saheeli, Sublime Artificer : une autre cible devient la copie (sinon, la source elle-même).
       let self = effect.who !== undefined ? (legal[effect.who] ? card(effect.who) : undefined) : c.self;
-      if (!self || self.zone !== "battlefield" || !src || src.zone !== "battlefield") break;
-      const values = copiable(g, src);
+      // Likeness Looter : une carte de cimetière se copie avec ses valeurs imprimées (707.2, face avant d'une carte double, 712.8a).
+      const fromGraveyard = src?.zone === "graveyard";
+      if (!self || self.zone !== "battlefield" || !src || (src.zone !== "battlefield" && !fromGraveyard)) break;
+      const values = fromGraveyard ? { dataId: src.cardId, faceIndex: 0 } : copiable(g, src);
       let except = effect.except ?? {};
       // Thespian's Stage : « except it has this ability » : la ligne de la capacité activée qui fait la copie (prise dans le texte d'origine).
       if (except.thisAbility) {

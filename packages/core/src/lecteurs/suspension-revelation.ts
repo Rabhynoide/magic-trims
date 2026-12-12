@@ -6,6 +6,7 @@
  */
 import { escapeRe, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
+import { graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -206,6 +207,17 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
   if (/^~ becomes a copy of (?:that creature|it) for as long as (?:that creature|it) remains tapped$/i.test(s) && result.targets.at(-1)?.permanent) {
     result.effects.push({ type: "becomeCopy", target: result.targets.length - 1, whileTapped: true });
     return true;
+  }
+  // Likeness Looter : « This creature becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability. »
+  // (707.2 : les valeurs copiables de la carte, prises dans le cimetière ; la copie dure tant que la source reste sur le champ de bataille.)
+  if ((m = /^~ becomes a copy of (target .+? card)( with mana value X)? (?:in|from) your graveyard( with mana value X)?(?:, except (.+))?$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`${m[1]!}${m[2] ?? m[3] ?? ""} in your graveyard`);
+    const except = m[4] ? parseCopyExcept(m[4]) : undefined;
+    if (filter && except !== null) {
+      const t = target({ label: graveyardLabel(filter), graveyard: filter });
+      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), forever: true });
+      return true;
+    }
   }
   // Mirage Mirror : « ~ becomes a copy of target artifact, creature, enchantment, or land until end of turn. »
   // Mindlink Mech : « until end of turn, ~ becomes a copy of target nonlegendary creature that crewed it this turn, except it's 4/3, … ».

@@ -118,6 +118,8 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     if (!text) return out;
   }
   text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));
+  // Likeness Looter : « it has flying and this ability » (deux choses données par un même « has »).
+  text = text.replace(/^(it has [a-z ]+?) and this ability$/i, "$1 and it has this ability");
   for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains|s starting loyalty) )|, (?=it(?:'s| has|s starting loyalty) )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
