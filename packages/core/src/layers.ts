@@ -296,6 +296,13 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     }
     return ids;
   };
+  /** `matching` pour un seul objet (la dépendance ne réexamine que les objets changés : `affectsOne`). */
+  const matchingOne = (w: ReadonlyMap<string, CardState>, id: string, filters: Parameters<typeof matchesFilterState>[3][], src: CardInstance): boolean => {
+    if (filters.some((f) => f.stat)) readsPT.value = true;
+    const st = w.get(id);
+    const real = g.cards[id];
+    return !!st && !!real && filters.some((f) => matchesFilterState(g, real, st, f, src));
+  };
   const notStripped = (id: string) => (w: ReadonlyMap<string, CardState>) => !(w.get(id)?.noPrinted ?? false);
 
   for (const src of sources) {
@@ -375,15 +382,17 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.when && !staticConditionHolds(g, s.when, src)) return [];
           return matching(w, s.filters, src);
         };
+        const appliesOne = (w: ReadonlyMap<string, CardState>, oid: string) =>
+          (!s.condition || atLeast(s.condition.count, src, s.condition.min)) && (!s.when || staticConditionHolds(g, s.when, src)) && matchingOne(w, oid, s.filters, src);
         // Don Andres, the Renegade : « …, and is a Pirate in addition to its other types » (couche 4 : un type de créature en plus).
         if (s.addTypes && s.addTypes.length > 0) {
           const add = s.addTypes;
-          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+          out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
-        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
+        if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: addKeywords(sourceKeywords(s.keywords, src)) });
         if (s.grantText) {
           const texts = s.grantText;
-          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
+          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts.filter((t) => !o.abilities.includes(t))] }) });
         }
         // Gemcutter Buccaneer : un Trésor devenu Équipement qui a reçu « Equipped creature gets +2/+0 » : la créature équipée reçoit le bonus (couche 7c).
         // Le Trésor n'est pas une source de couches : on cherche, parmi les permanents attachés à cette créature, ceux que le filtre de la source touche.
@@ -401,7 +410,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             layer: "7c",
             timestamp,
             exists,
-            affects: applies,
+            affects: applies, affectsOne: appliesOne,
             apply: (o) => {
               const times = s.perCount ? count(s.perCount, src) : 1;
               return addPt(s.power * times, s.toughness * times)(o);
@@ -410,6 +419,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         }
       } else if (s.kind === "layered") {
         const applies = (w: ReadonlyMap<string, CardState>) => (s.when && !staticConditionHolds(g, s.when, src) ? [] : matching(w, s.filters, src));
+        const appliesOne = (w: ReadonlyMap<string, CardState>, oid: string) => (!s.when || staticConditionHolds(g, s.when, src)) && matchingOne(w, oid, s.filters, src);
         const chosen = src.chosenType;
         const addSubtypes = s.addSubtypes === "basicLandTypes" ? BASIC_LAND_TYPES : s.addSubtypes === "chosen" ? (chosen ? [chosen] : []) : (s.addSubtypes ?? []);
         if (s.addTypes || addSubtypes.length > 0 || s.setSubtypes) {
@@ -419,7 +429,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             layer: 4,
             timestamp,
             exists,
-            affects: applies,
+            affects: applies, affectsOne: appliesOne,
             // Un terrain dont le sous-type devient un type de terrain de base perd ses capacités imprimées (305.7).
             what: (o) => [o.types, s.setSubtypes],
             apply: (o) => {
@@ -437,19 +447,19 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.loseKeywords) {
           const gone = s.loseKeywords;
           const forbid = s.forbid;
-          out.push({ id: `${id}:perd`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => loseKeywords(gone)({ ...o, ...(forbid ? { forbid: [...(o.forbid ?? []), ...lower(gone)] } : {}) }) });
+          out.push({ id: `${id}:perd`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => loseKeywords(gone)({ ...o, ...(forbid ? { forbid: [...(o.forbid ?? []), ...lower(gone)] } : {}) }) });
         }
-        if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+        if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
         if (s.basePT === "manaValue") {
           // La valeur de mana de chaque objet touché (202.3), lue en continu.
           const mv = (cid: string) => {
             const c = g.cards[cid];
             return !c || c.faceDown ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0);
           };
-          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o, _w, cid) => ({ ...o, power: mv(cid), toughness: mv(cid) }) });
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o, _w, cid) => ({ ...o, power: mv(cid), toughness: mv(cid) }) });
         } else if (s.basePT) {
           const { power, toughness } = s.basePT;
-          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, apply: (o) => ({ ...o, power, toughness }) });
+          out.push({ id: `${id}:base`, group, layer: "7b", timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, power, toughness }) });
         }
       } else if (s.kind === "becomes") {
         const host = src.attachedTo;
@@ -846,7 +856,12 @@ function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upT
       // Un filtre qui lit la force ou l'endurance (« creatures with power 4 or greater ») interdit d'écarter des effets de la couche 7.
       const readsPT = { value: false };
       const effects = layerEffects(g, card, sources, w, readsPT);
-      if (upToAbilities) {
+      if (!w.sourceIds.has(card.instanceId) && untouchedByAll(world, effects, card.instanceId)) {
+        // Aucun effet ne touche ce permanent dans le monde de départ : aucun ne le touchera ensuite (voir `untouchedByAll`),
+        // ses caractéristiques restent les imprimées. Évite de refaire tout le calcul des dépendances entre les effets des
+        // sources pour chacun des centaines de jetons qu'un décompte parcourt (Trésors et Jodah : #670).
+        result = base;
+      } else if (upToAbilities) {
         const progress = evaluateLayersUpTo6(world, effects);
         result = progress.world.get(card.instanceId) ?? base;
         startedIn?.set(card, { progress, effects, readsPT });
@@ -860,6 +875,18 @@ function evaluateCard(g: GameState, card: CardInstance, printed?: CardState, upT
     evaluating.delete(card.instanceId);
     if (evaluating.size === 0) active = null;
   }
+}
+
+/**
+ * Aucun effet ne touche l'objet `id` dans le monde de départ ? Alors aucun ne le touchera après les autres : l'état d'un
+ * objet ne change que par un effet qui le touche, et ce qu'un effet touche ne dépend, pour cet objet, que de l'état de
+ * l'objet lui-même (filtres, hôte d'un équipement ou d'une Aura), de la partie (conditions, décomptes) ou de listes
+ * fixes ; un effet qui cesse d'exister (source privée de ses capacités) ne revient pas. Prudent : un effet qui le touche,
+ * même sans exister encore, renvoie au calcul complet.
+ */
+function untouchedByAll(world: ReadonlyMap<string, CardState>, effects: Eff[], id: string): boolean {
+  for (const e of effects) if (e.affectsOne ? e.affectsOne(world, id) : e.affects(world).includes(id)) return false;
+  return true;
 }
 
 /** Force et endurance de base (208.4, 613.4) : après les couches 7a et 7b, sans les modifications (7c) ni les échanges (7d). Primo, the Unbounded. */

@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Parties à des centaines de jetons (Trésors d'Old Gnawbone avec Jodah) : le moteur ne ralentit plus au point de sembler figé, décisions du bot jusqu'à 10 fois plus rapides, parties inchangées (PR 694).
 - Jet de dé visuel : un dé roule ~1 s au centre de la table puis s'arrête sur le résultat du journal (plusieurs dés, modificateur, dé ignoré gérés ; réglage Animations respecté) (PR 693).
 - Bloom Tender et Faeburrow Elder : le mana « une couleur par couleur parmi tes permanents » est maintenant une vraie capacité de mana, plus laissée à la main (PR 692).
 - Correctif : l'encart des capacités n'affiche plus « à la main » sur une carte entièrement gérée (Bargain de Beseech the Mirror, Recyclage, Convocation, Dépourvu, protections… : 835 cartes concernées) ; une carte non gérée montre toujours ce qui manque (PR 691).

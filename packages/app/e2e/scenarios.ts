@@ -55,6 +55,7 @@ export const CARTES = {
     ],
   }),
   oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
+  lanceur: oracle("Pièce du caveau", "Artifact", "{2}", "{T}: Flip a coin. If you win the flip, you gain 1 life.", { manaValue: 2 }),
   rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
   sentinelle: oracle("Sentinelle du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, target opponent loses 1 life.", { manaValue: 1 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
@@ -243,6 +244,22 @@ export function cibleAuto(): Scenario {
   ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
   g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
   return { game: g, ids: { sentinelle } };
+}
+
+/** Un artefact « {T}: Flip a coin » en jeu : son activation affiche la pièce au centre de la table. */
+export function jetPiece(): Scenario {
+  let g = base(2);
+  let lanceur: string;
+  ({ g, id: lanceur } = enJeu(g, "p1", CARTES.lanceur));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { lanceur } };
+}
+
+/** Planechase activé : le bouton « Dé planaire » de la barre affiche le dé planaire au centre de la table. */
+export function dePlanaire(): Scenario {
+  const g = base(2);
+  g.settings.planechase = true;
+  return { game: g, ids: {} };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */

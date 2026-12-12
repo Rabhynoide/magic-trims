@@ -23,6 +23,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 - `jetDe()` : artefact « {T}: Roll a d20 » ; Bruno a `setAutoPass: endStep`, donc la capacité se résout dès qu'Alice passe la priorité (un seul joueur est piloté). Test du dé visuel (`data-testid="de-visuel"`, `data-etat` roule / arrete, `data-resultats`).
 - `cibleAuto()` : enchantement « At the beginning of combat on your turn, target opponent loses 1 life. » : une seule cible légale, choisie d'office. Test de la visée automatique (`data-testid="cible-auto"`, `data-source`, `data-cibles`, attribut `data-auto-vise` = `source` / `cible` sur le plateau).
 
+- `jetPiece()` (artefact « {T}: Flip a coin… », `data-testid="piece-visuelle"`) et `dePlanaire()` (Planechase activé, bouton « Dé planaire », `data-testid="de-planaire"`, `data-face`).
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.

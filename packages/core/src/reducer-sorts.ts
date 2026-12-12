@@ -6,7 +6,7 @@ import { type ManaType } from "./mana.js";
 import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
 import { colorsOfCost, manaValueOfCost } from "./triggers.js";
 import { unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
-import { addContinuousEffect, nextTimestamp } from "./layers.js";
+import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
@@ -46,14 +46,15 @@ export function commanderColorCount(g: GameState, playerId: PlayerId): number {
 
 /** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
 export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
-  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => {
+  // Lue pour chaque source de mana : un seul parcours des cartes par état gelé ou par portée des couches (#670).
+  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => memoInScope(g, `couleurs-commandant:${playerId}`, () => {
     const colors = new Set<string>();
     for (const c of Object.values(g.cards)) {
       if (!c.isCommander || c.ownerId !== playerId) continue;
       for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
     }
     return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
-  });
+  }));
 }
 
 
