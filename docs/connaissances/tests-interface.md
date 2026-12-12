@@ -22,6 +22,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 
 - `jetDe()` : artefact « {T}: Roll a d20 » ; Bruno a `setAutoPass: endStep`, donc la capacité se résout dès qu'Alice passe la priorité (un seul joueur est piloté). Test du dé visuel (`data-testid="de-visuel"`, `data-etat` roule / arrete, `data-resultats`).
 
+- `jetons()` : un Soldat, un Trésor et un jeton sans équivalent officiel ; test des vrais visuels (`img[src]` Scryfall pour les deux premiers, `.card-back` pour le troisième).
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.

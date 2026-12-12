@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -396,4 +396,15 @@ test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journa
   await expect(page.locator(".turn-band-event")).toContainText(`d20 → ${resultat}`);
   await expect(de.locator("text")).toHaveText(resultat!);
   await page.screenshot({ path: "e2e-captures/jet-de.png" });
+});
+
+test("jetons : le vrai visuel officiel quand il existe, le visuel générique sinon", async () => {
+  appli = await lancer(jetons());
+  const { page } = appli;
+  const jeton = (nom: string) => page.locator(`[data-testid="carte"][data-card-name="${nom}"]`).first();
+  // Les images officielles sont celles de Scryfall (Soldier, Treasure) ; le 13/13 vert n'existe pas : pas d'image, le nom générique.
+  await expect(jeton("Soldier").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
+  await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
+  await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
+  await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
 });
