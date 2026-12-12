@@ -1,1 +1,0 @@
-- Miracle : le bandeau Oui/Non de la capacité reste visible même si l'on clique sur un autre sort, et son texte est expliqué en français (PR à venir, issue #698).
