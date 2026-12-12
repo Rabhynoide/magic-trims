@@ -15,7 +15,7 @@ const GAP = 12;
 export const ZOOM_PANEL = 250;
 
 /** Marqueurs et états présents sur la carte (marqueurs, blessures, engagement, attachement). */
-export function cardMarkers(card: VisibleCardView): string[] {
+function cardMarkers(card: VisibleCardView): string[] {
   const out = Object.entries(card.counters ?? {})
     .filter(([, n]) => n > 0)
     .map(([k, n]) => `${n} ${counterLabel(k)}`);

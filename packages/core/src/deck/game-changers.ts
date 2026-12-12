@@ -8,7 +8,7 @@
  * 2026-02-09 (ajouts : Farewell, Biorhythm). Page officielle :
  * https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-february-9-2026
  */
-export const GAME_CHANGERS_DATE = "2026-02-09";
+const GAME_CHANGERS_DATE = "2026-02-09";
 
 export const GAME_CHANGERS: readonly string[] = [
   "Ad Nauseam", "Ancient Tomb", "Aura Shards", "Biorhythm", "Bolas's Citadel", "Braids, Cabal Minion",

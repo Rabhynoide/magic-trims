@@ -56,6 +56,8 @@ export interface TargetSpec {
   suspended?: boolean;
   /** Time Reaper : « target face-up card they own in exile » : une carte face visible en exil, possédée par le joueur de l'événement. */
   exiledOfEvent?: boolean;
+  /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
+  exiledWithSource?: { manaValueX?: boolean };
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « For each player, choose target … that player controls » (Guff Rewrites History) : un exemplaire par joueur, vous compris (une cible au plus par joueur). */
@@ -169,6 +171,8 @@ export interface GraveyardFilter {
   notTypes?: string[];
   /** « Aura or Equipment card » (Brotherhood Outcast) : au moins un de ces sous-types. */
   subtypes?: string[];
+  /** From the Rubble : « creature card of the chosen type » (le type de créature choisi par la source en arrivant). */
+  ofChosenType?: boolean;
   /** Desdemona : « that's an artifact or that has mana value 3 or less » (l'un ou l'autre). */
   typeOrMaxMv?: { type: string; maxManaValue: number };
 }
@@ -179,11 +183,20 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${type}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
+  return `carte${f.legendary ? " légendaire" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
 }
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
+  // From the Rubble : « target creature card of the chosen type from your graveyard » : le type choisi se lit sur la source à la résolution.
+  if (/ card of the chosen type (?:from|in) /.test(text)) {
+    const inner = parseGraveyardTargetBase(text.replace(" card of the chosen type", " card"));
+    return inner ? { ...inner, ofChosenType: true } : null;
+  }
+  return parseGraveyardTargetBase(text);
+}
+
+function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
   // Admiral Brass, Unsinkable : « target Pirate creature card from your graveyard » (sous-type et type de carte à la fois).
   const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*)( creature| artifact)? card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
@@ -300,6 +313,8 @@ export interface PermanentFilter {
   enteredThisTurn?: boolean;
   /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
   quietThisTurn?: boolean;
+  /** « creatures that attacked this turn » (Waves of Aggression) : déclarées attaquantes ce tour (`attackedTurn`). */
+  attackedThisTurn?: boolean;
   /** The Curse of Fenric : « creature named Fenric » (nom actuel, après les couches). */
   named?: string;
   /** Nelly Borca, Hot Pursuit : « suspected creatures », « goaded creature », « goaded and/or suspected creatures » (701.15, 701.60). */
@@ -654,7 +669,7 @@ type EffectBase =
   | { type: "grantEscape"; target: number; exile: number }
   /** The Grim Captain's Locker : « Until end of turn, each creature card in your graveyard gains "Escape—{3}{B}, Exile four other cards from your graveyard." » (702.138). */
   | { type: "grantEscapeAll"; types: string[]; mana: string; exile: number }
-  | { type: "discardChoose"; count: number; drawFirst?: Amount; unlessType?: string; /** Wonderscape Sage : rien à défausser si le terrain du coût avait un type de terrain non de base (`sacrificedNonbasicLandType`). */ unlessCostNonbasicLand?: true; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
+  | { type: "discardChoose"; count: number; /** Illuminate History : « Discard any number of cards » (`count` vaut 99, au plus la main). */ anyNumber?: boolean; drawFirst?: Amount; unlessType?: string; /** Wonderscape Sage : rien à défausser si le terrain du coût avait un type de terrain non de base (`sacrificedNonbasicLandType`). */ unlessCostNonbasicLand?: true; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }
   /** Heart-Shaped Herb : on peut sacrifier une créature, qui revient sous le contrôle de son propriétaire avec des marqueurs ; on devient le monarque. */
   | { type: "sacrificeReturn"; counters: number; monarch: boolean }
   /** Spirit-Sister's Call : « Choose target permanent card in your graveyard. You may sacrifice a permanent that shares a card type with the chosen card. If you do, return the chosen card … to the battlefield » (`exileIfLeaves` : « it gains "If this permanent would leave the battlefield, exile it instead…" »). */
@@ -675,6 +690,8 @@ type EffectBase =
       haste: boolean;
       sacrificeAtEnd: boolean;
       any?: boolean;
+      /** Tooth and Nail : « up to two creature cards » (au plus ce nombre de cartes de créature). */
+      upTo?: number;
       lesserPower?: boolean;
       attacking?: boolean;
       /** Elvish Pioneer, Curzon Dax, Goblin Lackey : « a basic land card », « a creature card with mana value 3 or less », « a Goblin permanent card » de sa main (filtre sur la carte). */
@@ -796,6 +813,10 @@ type EffectBase =
   | { type: "copySelfOrLandType"; target: number; landSubtype: string }
   /** Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. » */
   | { type: "exiledToBottom"; target: number; gainLife?: number }
+  /** Descendants' Path : « reveal the top card of your library. If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost. If you don't cast it, put it on the bottom of your library. » */
+  | { type: "revealTopCastSharingType" }
+  /** Bronzebeak Foragers : « put target card … exiled with this creature into its owner's graveyard » (la carte exilée et liée à la source). */
+  | { type: "exiledToGraveyard"; target: number }
   /** Vislor Turlough : un adversaire choisi en prend le contrôle (ou non : « you may ») ; provoquée tant qu'il la contrôle. */
   | { type: "donateSelfGoaded" }
   | { type: "phaseOut"; target: number; /** « any number of target » : tous les objets visés à partir de cet indice. */ fromIndex?: boolean; /** « until ~ leaves the battlefield » (The Moment) ; `tapped` : « can't phase in for as long as ~ remains tapped » (The Pandorica). */ until?: "leaves" | "tapped" }
@@ -1117,7 +1138,7 @@ type EffectBase =
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
-  | { type: "digPicks"; count: number; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
+  | { type: "digPicks"; count: number; /** Gishath : « reveal that many cards » (le nombre de l'événement, ici les blessures de combat infligées). */ countEvent?: boolean; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
   /**
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
@@ -1145,11 +1166,11 @@ type EffectBase =
   /** `player` : « each creature target player controls » (Collective Effort) : numéro de la cible joueur. */
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number; other?: boolean }
   /** Seize the Day : « Untap target creature. » */
-  | { type: "untapTarget"; target: number }
+  | { type: "untapTarget"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Colossal Heroics : « Untap those creatures »). */ each?: boolean }
   /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
   /** `player` : Naya Charm, « Tap all creatures target player controls » (n° de la cible joueur). */
-  | { type: "tapAll"; filter: PermanentFilter; player?: number }
-  | { type: "untapAll"; filter: PermanentFilter; player?: number }
+  | { type: "tapAll"; filter: PermanentFilter; player?: number; /** Shrieking Mogg : « tap all other creatures » (sauf la source). */ exceptSelf?: boolean }
+  | { type: "untapAll"; filter: PermanentFilter; player?: number; exceptSelf?: boolean }
   /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
   | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
   /**
@@ -1194,6 +1215,8 @@ type EffectBase =
   | { type: "meld"; partner: string; partnerType: string; into: string }
   /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
   | { type: "attachEventTo"; target: number }
+  /** Thieving Skydiver : « If that artifact is an Equipment, attach it to ~ » (l'Équipement visé s'attache à la source). */
+  | { type: "attachTargetToSelf"; target: number }
   /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */
   | { type: "attachEvent" }
   /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */
@@ -1345,7 +1368,7 @@ type EffectBase =
    * « Creatures you control have base power and toughness X/X » ; Tanazir Quandrix : « … become equal to ~'s power and toughness »
    * (`fromSource`, valeurs lues à la résolution, 608.2h ; `exceptSelf` : « other creatures »).
    */
-  | { type: "setBasePT"; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Admiral Brass, Unsinkable : « It has base power and toughness 4/4. » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Mass Diminish, Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number }
+  | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Admiral Brass, Unsinkable : « It has base power and toughness 4/4. » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Mass Diminish, Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number }
   /** Warkite Marauder : « target creature … loses all abilities … until end of turn » (couche 6, 613.1f ; effet stocké, 611.2c). */
   | { type: "loseAllAbilities"; target: number; /** Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean }
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
@@ -1855,7 +1878,7 @@ export interface SpellEffects {
   /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
   /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
   escalate?: { mana?: string; tap?: PermanentFilter };
-  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; /** Jinxed Choker : « put a counter on ~ or remove one from it » : pas un sort modal (700.2), le choix se fait à la résolution (608.2d). */ atResolution?: boolean; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; /** Jinxed Choker : « put a counter on ~ or remove one from it » : pas un sort modal (700.2), le choix se fait à la résolution (608.2d). */ atResolution?: boolean; /** Intrication (702.42) : coût payé pour choisir tous les modes à la place d'un seul (« Entwine {2} »). */ entwine?: string; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
   effects: Effect[];
   /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
   paradigm?: boolean;
@@ -1881,6 +1904,9 @@ export interface DigPick {
   all?: boolean;
   /** « with mana value 3 or less » (Wilfred Mott). */
   maxMv?: number;
+  /** Gishath : « any number of Dinosaur creature cards from among them » (un sous-type de créature, autant de cartes que l'on veut). */
+  subtype?: string;
+  any?: boolean;
 }
 
 /** Ce qu'une copie a de différent (« except it's not legendary and it's a 2/2 black Zombie… »). */

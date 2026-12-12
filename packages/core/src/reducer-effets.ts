@@ -279,6 +279,9 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
     if (first.surveil && first.count > 0) {
       card.scry = { count: 0, surveil: true, done: true };
       noteSurveil(g, player);
+    } else if (!first.surveil && first.count > 0 && !first.topOnly && !first.keepOne) {
+      card.scry = { count: 0, done: true };
+      noteScry(g, player);
     }
     return false;
   }
@@ -322,6 +325,12 @@ export function surveilExtra(g: GameState, playerId: PlayerId): number {
 export const lateSurveilPending = (card: CardInstance | undefined): boolean => Boolean(card?.scry?.after && !card.scry.done && card.zone === "stack");
 
 
+/** Un joueur vient de regarder (scry) : « Whenever you scry » (Matoya, Saheeli, Consul of Oversight). */
+export function noteScry(g: GameState, player: PlayerState): void {
+  emit(g, { type: "scried", playerId: player.id });
+}
+
+
 /** Un joueur vient de surveiller : compte de ce tour, puis « Whenever you surveil » (Dimir Spybug, Whispering Snitch). */
 export function noteSurveil(g: GameState, player: PlayerState): void {
   const before = player.surveilsThisTurn?.turn === g.turn.number ? player.surveilsThisTurn.count : 0;
@@ -361,6 +370,7 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
 /** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
 export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
   if (effect.countX) return Math.max(0, card.xValue ?? 0);
+  if (effect.countEvent) return Math.max(0, card.ability?.eventAmount ?? 0);
   if (!effect.countersOnSelf) return effect.count;
   const src = card.ability ? g.cards[card.ability.sourceId] : card;
   return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);
@@ -725,6 +735,7 @@ export const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).jo
 
 export function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
   if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+  if (pick.any) return `Choisis les cartes (${pick.subtype ? `${pick.types.map(typeFr).join(" ou ")} ${pick.subtype}` : pick.types.map(typeFr).join(" ou ")}) à mettre sur le champ de bataille, autant que tu veux (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
   const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
   return `Tu peux choisir une carte (${pick.types.map(typeFr).join(" ou ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
 }

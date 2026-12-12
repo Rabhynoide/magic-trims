@@ -20,7 +20,7 @@ import type { GameAction } from "../actions.js";
 import { activeTurnControl } from "../clock.js";
 import { canAttack, canBlock, cantBlock, creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, spellEffectsOf, type Target } from "../effects.js";
-import { flattenModes, modesAtCast, modesMax } from "../effects-match.js";
+import { flattenModes, kickerEffects, modesAtCast, modesMax } from "../effects-match.js";
 import { expandTargetSpecs, type AdditionalCost, type TargetSpec } from "../effects-types.js";
 import { matchesPermanent } from "../effects-match.js";
 import { freezeState } from "../etat-copie.js";
@@ -28,7 +28,7 @@ import type { ManaType } from "../mana.js";
 import { isActivePlayer, playersChoosingOpeningHand } from "../modes.js";
 import { abilityEffects, controlsCommander, stackTargetSpecs, handSizeDiscards, legalModes, refusalWithoutCopy, tryAction, tryActionThrough } from "../reducer.js";
 import { auraTarget, printedAdditionalCost } from "../effects-support.js";
-import { typeLineHasCreatureType, crewCost, crewPower, mutateTarget } from "../statics.js";
+import { typeLineHasCreatureType, crewCost, crewPower, kickerInfo, mutateTarget } from "../statics.js";
 import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.js";
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
@@ -639,16 +639,18 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
   for (const face of faces) {
     for (const way of ways) {
       const faceIndex = face ?? card.faceIndex;
-      const effects = spellEffectsOf(g, card, faceIndex, way.alternative ?? false);
+      // Kicker (702.33g) : les cibles dépendent du kicker payé ou non.
+      const kick = { kicked: !!way.kicked, kickCount: way.kicked ? 1 : 0 };
+      const effects = spellEffectsOf(g, card, faceIndex, way.alternative ?? false, false, kick);
       const spec = effects?.modes;
       const modeLists: (number[] | undefined)[] = [undefined];
       if (spec && modesAtCast(effects)) {
         modeLists.length = 0;
         const max = modesMax(spec, controlsCommander(g, playerId));
-        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx));
+        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length === 1 || l.length === spec.list.length));
       }
       for (const modes of modeLists) {
-        const flat = effects && modes ? flattenModes(effects, modes) : effects;
+        const flat = effects && modes ? kickerEffects(flattenModes(effects, modes), kick) : effects;
         let specs = flat?.targets ?? [];
         // Aura (303.4a) et mutation (702.140a) : la cible se choisit en lançant le sort.
         if (!flat) {
@@ -658,7 +660,9 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
           if (aura?.permanent || aura?.player || aura?.graveyard) specs = [aura];
         }
         if (way.castAlt === "mutate") specs = [mutateTarget()];
-        for (const x of xs) {
+        // Kicker {X} (Verdeloth, Thieving Skydiver) : X se choisit seulement si le kicker est payé, petit et non nul.
+        const kickX = !!way.kicked && !hasX && /\{X\}/.test(kickerInfo(data, faceIndex)?.mana ?? "");
+        for (const x of kickX ? Array.from({ length: Math.min(3, availableManaUpperBound(g, playerId)) }, (_, i) => i + 1) : xs) {
           const seqs = targetSequences(ctx, expand(g, specs, playerId), playerId, card.instanceId, x);
           for (const targets of seqs) {
             const action: Cast = {

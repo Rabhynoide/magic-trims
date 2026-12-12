@@ -443,9 +443,9 @@ export function names(players: PlayerState[]): string {
 
 
 /** Nom public d'un permanent face cachée (708.2 : il n'a pas de nom ; seul son contrôleur connaît la face, 708.5-708.6). */
-export const FACE_DOWN_PERMANENT_NAME = "une créature face cachée";
+const FACE_DOWN_PERMANENT_NAME = "une créature face cachée";
 /** Nom public d'un sort face cachée sur la pile (morph, déguisement : 708.4). */
-export const FACE_DOWN_SPELL_NAME = "un sort face cachée";
+const FACE_DOWN_SPELL_NAME = "un sort face cachée";
 
 /**
  * Le nom d'une carte tel que tous les joueurs le voient (journal, libellés de choix, messages envoyés à chaque client).

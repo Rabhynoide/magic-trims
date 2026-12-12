@@ -158,6 +158,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   }
   if (filter.commander && !card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
+  if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
@@ -373,6 +374,16 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   // Clockspinning : une carte suspendue en exil (702.62b).
   if (card.zone === "exile") {
     if (spec.suspended && isSuspended(g, card)) return true;
+    // Bronzebeak Foragers : une carte exilée avec la source (607.2a), de valeur de mana X si demandé.
+    if (spec.exiledWithSource) {
+      const holder = sourceId ? (g.cards[sourceId]?.ability?.sourceId ?? sourceId) : undefined;
+      if (!holder || card.exiledWith !== holder || card.faceDown) return false;
+      if (spec.exiledWithSource.manaValueX) {
+        const sx = xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
+        if ((g.cardData[card.cardId]?.manaValue ?? 0) !== sx) return false;
+      }
+      return true;
+    }
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;
     return !!spec.exiledOfEvent && !card.faceDown && !!src?.ability?.eventPlayerId && card.ownerId === src.ability.eventPlayerId;
@@ -399,6 +410,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
       if (!perm || perm.zone !== "battlefield" || (data?.manaValue ?? 0) > creatureStats(g, perm).power) return false;
     }
+    if (f.ofChosenType) {
+      // From the Rubble : le type de créature choisi par la source (ou par le permanent dont vient la capacité) en arrivant.
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const chosen = (src?.ability ? g.cards[src.ability.sourceId] : src)?.chosenType;
+      if (!chosen || !typeLineHasCreatureType(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen)) return false;
+    }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     const colorCount = (data?.colors ?? []).length;
@@ -421,6 +438,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
 /** Les modes ont-ils des cibles (et se choisissent donc en lançant le sort ou en mettant la capacité sur la pile) ? */
 /** Le nombre maximal de modes, selon que le lanceur contrôle un commandant. */
 export function modesMax(modes: NonNullable<SpellEffects["modes"]>, controlsCommander: boolean): number {
+  if (modes.entwine) return modes.list.length;
   return controlsCommander && modes.maxWithCommander ? modes.maxWithCommander : modes.max;
 }
 
@@ -434,13 +452,15 @@ export function modesTargeted(effects: SpellEffects | null | undefined): boolean
  */
 export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
   const modes = effects?.modes;
-  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate);
+  return !!modes && (modesTargeted(effects) || modes.maxWithCommander !== undefined || modes.list.some((m) => m.cost) || !!effects?.escalate || !!modes.entwine);
 }
 
 /** Le coût supplémentaire des modes choisis (Spree), « {2}{1} ». */
 export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
   const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
-  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate;
+  // Intrication (702.42a) : choisir tous les modes coûte le coût d'intrication en plus.
+  const entwine = effects?.modes?.entwine && (chosen?.length ?? 0) > 1 ? effects.modes.entwine : "";
+  return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
 const TARGET_KEYS = ["target", "player", "permanent", "a", "b", "controllerOf"];
@@ -467,14 +487,9 @@ function targetsUsed(value: unknown, into = new Set<number>()): Set<number> {
   return into;
 }
 
-/**
- * Cadeau (702.174k, m) : les effets du sort selon que le cadeau a été promis ou non. Les effets qui n'auront pas lieu sont retirés,
- * ainsi que les cibles qu'eux seuls emploient : on ne choisit les cibles de « If the gift was promised, … » que si le cadeau est promis,
- * et celles de la phrase remplacée par « … instead » que s'il ne l'est pas (Into the Flood Maw).
- */
-export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
-  if (!effects.gift) return effects;
-  const keep = effects.effects.filter((e) => !(promised ? e.ifNotGift : e.ifGift));
+/** Retire les effets qui n'auront pas lieu, ainsi que les cibles qu'eux seuls emploient (les numéros des autres cibles sont recalés). */
+function dropEffects(effects: SpellEffects, keepIt: (e: SpellEffects["effects"][number]) => boolean): SpellEffects {
+  const keep = effects.effects.filter(keepIt);
   if (keep.length === effects.effects.length) return effects;
   const used = new Set<number>();
   for (const e of keep) targetsUsed(e, used);
@@ -484,6 +499,36 @@ export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffe
   const index = (i: number) => i - [...dropped].filter((d) => d < i).length;
   const targets = effects.targets.flatMap((t, i) => (dropped.has(i) ? [] : [t.ofPlayer !== undefined ? { ...t, ofPlayer: index(t.ofPlayer) } : t]));
   return { ...effects, targets, effects: keep.map((e) => mapTargets(e, index)) };
+}
+
+/**
+ * Cadeau (702.174k, m) : les effets du sort selon que le cadeau a été promis ou non. Les effets qui n'auront pas lieu sont retirés,
+ * ainsi que les cibles qu'eux seuls emploient : on ne choisit les cibles de « If the gift was promised, … » que si le cadeau est promis,
+ * et celles de la phrase remplacée par « … instead » que s'il ne l'est pas (Into the Flood Maw).
+ */
+export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
+  if (!effects.gift) return effects;
+  return dropEffects(effects, (e) => !(promised ? e.ifNotGift : e.ifGift));
+}
+
+/** Le kicker payé d'un sort (702.33d) : s'il l'a été, combien de fois, et avec quels coûts (702.33b). */
+export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith">;
+
+/**
+ * Kicker (702.33g, 601.2c) : les effets du sort selon le kicker payé. Les cibles d'une partie qui n'a d'effet que si le sort a été kické
+ * ne se choisissent que s'il l'a été (Rushing River : « If ~ was kicked, return another target … ») ; celles de la phrase remplacée
+ * par « If ~ was kicked, … instead » que s'il ne l'a pas été (Tear Asunder). Les effets et les cibles qui n'auront pas lieu sont retirés.
+ */
+export function kickerEffects(effects: SpellEffects, kick: KickState): SpellEffects {
+  if (!effects.effects.some((e) => e.ifKicked || e.ifKickedWith || e.ifNotKicked)) return effects;
+  const holds = (e: SpellEffects["effects"][number]) => {
+    if (e.ifNotKicked && kick.kicked) return false;
+    if (!e.ifKicked && !e.ifKickedWith) return true;
+    if (!kick.kicked) return false;
+    if (e.ifKickedWith && !(kick.kickedWith ?? []).some((k) => k.toUpperCase() === e.ifKickedWith!.toUpperCase())) return false;
+    return !e.ifKickedTimes || (kick.kickCount ?? 1) >= e.ifKickedTimes;
+  };
+  return dropEffects(effects, holds);
 }
 
 /** Les effets et les cibles du sort avec ceux des modes choisis, dans l'ordre imprimé. */
@@ -502,13 +547,13 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
 }
 
 /** Effets d'une carte sur sa face visible, s'il s'agit d'un éphémère ou d'un rituel. */
-export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo): SpellEffects | null {
+export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo, kick: KickState = card): SpellEffects | null {
   const data = g.cardData[card.cardId];
   if (!data) return null;
   const face = data.faces?.[faceIndex];
   const typeLine = face?.typeLine ?? data.typeLine;
   if (!RE_EPHEMERE_RITUEL.test(typeLine)) return null;
-  return giftEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), gift);
+  return giftEffects(kickerEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), kick), gift);
 }
 
 /** Valeur d'un nombre d'effet, avec la valeur de X choisie au lancement. */

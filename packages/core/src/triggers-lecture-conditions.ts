@@ -179,6 +179,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
@@ -336,12 +337,15 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Wrathful Raptors : « a Dinosaur you control is dealt damage » (tout permanent à vous qui répond au filtre, ~ compris).
+  if ((m = /^an? (.+? you control) is dealt damage$/i.exec(t)) && parsePermanentFilterText(m[1]!)) return { on: "damaged", permanent: parsePermanentFilterText(m[1]!)! };
   // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
   if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
   if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
     return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
   }
+  if ((m = /^~ is dealt (\d+) or more damage$/i.exec(t))) return { on: "damaged", minAmount: parseInt(m[1]!, 10) };
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
   // Midnight Clock : « the twelfth hour counter ».
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {

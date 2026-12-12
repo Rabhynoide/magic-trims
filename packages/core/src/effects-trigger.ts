@@ -33,6 +33,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const n = (m[1] ? (/three/i.test(m[1]) ? 3 : 2) : 1) + (m[2] ? 1 : 0);
     return Array.from({ length: n }, () => ({ type: "timeTravel" as const }));
   }
+  // Panther Pounce : « Target player investigates. » ; Wernog : « each opponent investigates » (joueur ciblé ou groupe).
+  if ((m = /^(target player|target opponent|each opponent|each player)(?: may)? investigates?$/i.exec(s)) && !/may/i.test(s)) {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w === "target player" ? "target player" : "target opponent")) };
+    return [{ type: "investigate", count: 1, who }];
+  }
+  // Officious Interrogation : « Investigate X times, where X is the total number of creatures those players control. »
+  if ((m = /^investigate X times, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "investigate", count: quantityOf(m[1]!, -1)! }];
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
@@ -77,7 +85,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "connive", on }];
   }
   // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
-  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && (typeof amount(m[2]!) === "number" || /^x$/i.test(m[2]!))) {
     const w = m[1]?.toLowerCase();
     return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
   }
@@ -308,8 +316,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && !filter.controller) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, player: target(playerTarget("target player")) }];
   }
   if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
-    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter }];
+    // Shrieking Mogg : « tap all other creatures » (sauf la source).
+    const other = /^other /i.test(m[2]!);
+    const filter = parsePermanentFilter(other ? m[2]!.slice(6) : m[2]!);
+    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, ...(other ? { exceptSelf: true } : {}) }];
   }
   // « Tap up to two target creatures. », « Untap two target lands. » : une cible par nombre (facultatives avec « up to »).
   if ((m = new RegExp(`^(tap|untap) (up to )?${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[3]!) === "number" && (amount(m[3]!) as number) > 1) {

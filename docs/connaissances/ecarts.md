@@ -43,7 +43,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
-- 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
+- 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem). Comblés le 12/12 : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), kicker « instead » de Sadistic Sacrament.
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
 - 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
 - 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263) ; rachat « Sacrifice a land » lu (PR 603).
@@ -121,3 +121,4 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Fins de familles (PR 529) : Watcher of Hours, « Whenever you remove a time counter from this card while it's exiled » se déclenche pour tout marqueur de temps retiré en exil, même par l'effet d'un adversaire (en pratique, seul son propriétaire en retire, 702.62a) ; Enhanced Surveillance, les deux cartes en plus sont toujours regardées (le « may » n'est pas proposé ; on peut les remettre dessus dans le même ordre, sans effet sur la partie).
 
 - Ashling, the Limitless (moteur 60) : « if {X}{X} was spent to cast it » n'est vérifié qu'à la mise sur la pile du déclencheur (603.4 demande aussi la vérification à la résolution) ; Muldrotha : le type consommé est choisi au moment de jouer la carte (601.2) ; interface « behold » non testée dans l'appli.
+- Pantlaza, cartes simples (moteur 62) : Belligerent Yearling lit la force du Dinosaure arrivé à la résolution (sans dernière information s'il est parti) ; Regal Behemoth pose la question de la couleur à chaque engagement, y compris pendant un paiement automatique ; Descendants' Path met dessous toute carte non lancée, même si la condition (créature partageant un type) n'est pas remplie (lecture littérale de « If you don't cast it »).

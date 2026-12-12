@@ -136,6 +136,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Mass Diminish : « creatures target player controls » : seulement les permanents de ce joueur (s'il est encore une cible légale).
       const ofPlayer = effect.ofTarget !== undefined ? player(effect.ofTarget) : undefined;
       if (effect.ofTarget !== undefined && !ofPlayer) break;
+      if (effect.selfPowerOnly) {
+        // 611.2c : la valeur est fixée à la résolution (608.2h) ; seule la force de base change (couche 7b).
+        if (!src || src.zone !== "battlefield") break;
+        addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power } });
+        log(g, null, `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
+        break;
+      }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));
       if (list.length === 0) break;
       addContinuousEffect(g, { layer: "7b", duration: effect.forever ? { type: "forever" } : effect.untilNextTurn ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
@@ -210,10 +217,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "untapTarget": {
-      const c = card(effect.target);
-      if (c && c.zone === "battlefield" && c.tapped) {
-        untap(g, c);
-        log(g, null, `${cardName(g, c)} se dégage.`);
+      for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
+        if (c && c.zone === "battlefield" && c.tapped) {
+          untap(g, c);
+          log(g, null, `${cardName(g, c)} se dégage.`);
+        }
       }
       break;
     }
@@ -255,6 +263,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (effect.player !== undefined && !owner) break;
       for (const c of allMatching(effect.filter)) {
         if (owner && c.controllerId !== owner.id) continue;
+        if (effect.exceptSelf && c.instanceId === self?.instanceId) continue;
         if (tapping && !c.tapped) {
           tapCard(g, c);
           done.push(cardName(g, c));
@@ -436,6 +445,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       emitUnattached(g, self, before);
       self.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, self)} se détache et redevient une créature.`);
+      break;
+    }
+    case "attachTargetToSelf": {
+      // 301.5c : un Équipement ne s'attache qu'à une créature ; il change seulement de place s'il n'est pas déjà attaché à la source.
+      let e = card(effect.target);
+      if (!e || e.zone !== "battlefield" || !self || self.zone !== "battlefield" || !isCreature(g, self) || e.attachedTo === self.instanceId) break;
+      const before = e.attachedTo;
+      e = editCardOf(g, e);
+      e.attachedTo = self.instanceId;
+      emitUnattached(g, e, before);
+      e.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, e)} est attaché(e) à ${cardName(g, self)}.`);
+      noteAttached(g, e);
       break;
     }
     case "attachAllEquipment": {

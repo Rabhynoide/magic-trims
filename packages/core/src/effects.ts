@@ -23,7 +23,7 @@ export { expandTargetSpecs, graveyardLabel, multiTargetSpecs, specAt, targetGrou
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { duplicateTargetError, targetSetError, flattenModes, giftEffects, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
+export { duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -40,6 +40,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const rest = oracleText.split("\n").filter((l) => !/^escalate\b/i.test(l.trim())).join("\n");
       return { ...parseSpellEffects(rest, cardName, options), escalate };
     }
+  }
+  // Intrication (702.42) : « Entwine {2} » se lit à part ; le reste du texte est un sort modal ordinaire dont on peut choisir tous les modes.
+  const entwineLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").map((l) => /^entwine (\{[^\n]+\})\s*$/i.exec(l.trim())).find(Boolean);
+  if (entwineLine) {
+    const rest = oracleText.split("\n").filter((l) => !/^entwine \{/i.test(l.trim())).join("\n");
+    const parsed = parseSpellEffects(rest, cardName, options);
+    if (parsed.modes) parsed.modes.entwine = entwineLine[1]!;
+    return parsed;
   }
   // Surcharge : le coût alternatif change le texte du sort, qui n'a alors plus de cible.
   const overload = overloadCost(oracleText);

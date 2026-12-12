@@ -12,7 +12,7 @@ import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 
 /** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
-export function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
+function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
   const last = view.log.length > 0 ? view.log[view.log.length - 1]!.seq : 0;
   const seen = useRef(last);
   const [event, setEvent] = useState<(TableEvent & { key: number }) | null>(null);

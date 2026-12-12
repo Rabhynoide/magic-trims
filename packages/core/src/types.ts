@@ -206,7 +206,7 @@ type EffectMod =
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
   | { kind: "replaceCreatureType"; from: string; to: string }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
-  | { kind: "basePT"; power: number; toughness: number }
+  | { kind: "basePT"; power?: number; toughness?: number }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
   | { kind: "loseAllAbilities" };
 

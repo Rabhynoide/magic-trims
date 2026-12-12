@@ -13,6 +13,7 @@ import { lifeLocked, payLife, tapCard } from "./reducer-permanents.js";
 import { dealDamage, opponentsOf } from "./reducer-degats.js";
 import { commanderColors } from "./reducer-sorts.js";
 import { priorityUnits } from "./reducer-instances.js";
+import { askReplacementChoice } from "./replacement.js";
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
 function manaTapSick(g: GameState, card: CardInstance): boolean {
@@ -51,6 +52,11 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const extra: ManaType[] = [];
   for (const e of effects) {
     if (e.add.kind === "mana") extra.push(e.add.mana);
+    // Regal Behemoth : « one mana of any color » : la couleur est choisie par le joueur qui engage (605.3a).
+    else if (e.add.kind === "anyColor") {
+      const pick = askReplacementChoice(owner.id, `${cardName(g, card)} : un mana supplémentaire de la couleur de ton choix`, (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ id: c, label: formatMana([c]) })), mana.find((m) => m !== "C") ?? "G");
+      extra.push(pick as ManaType);
+    }
     // « one mana of any type that land produced » : le type le plus produit.
     else if (e.add.kind === "sameType" && mana.length > 0) extra.push([...mana].sort((a, b) => mana.filter((m) => m === b).length - mana.filter((m) => m === a).length)[0]!);
   }
@@ -194,6 +200,7 @@ export function manaSurelyShort(
       else {
         extra += 1;
         if (e.add.kind === "mana") colors.add(e.add.mana);
+        else if (e.add.kind === "anyColor") for (const c of ["W", "U", "B", "R", "G"] as ManaType[]) colors.add(c);
       }
     }
     let amount = most * factor + extra;
@@ -408,6 +415,7 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): Ma
         const effect = manaTapEffect(line);
         if (!effect || !manaTapSourceFits(effect, typeLine)) continue;
         if (effect.who === "you" && other.controllerId !== tapper) continue;
+        if (effect.monarch && g.monarch !== other.controllerId) continue;
         effects.push(effect);
       }
     }

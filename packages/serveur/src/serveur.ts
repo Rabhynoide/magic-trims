@@ -66,7 +66,7 @@ export interface ServeurOptions extends ServeurConfig {
  * ne joueraient pas les mêmes règles. Rend le message à afficher, ou `null` (version absente : appli ancienne,
  * laissée passer comme avant).
  */
-export function engineProblem(engine: number | undefined): string | null {
+function engineProblem(engine: number | undefined): string | null {
   if (engine === undefined || engine === ENGINE_VERSION) return null;
   return engine < ENGINE_VERSION
     ? `Ton appli n'a pas la même version des règles que le serveur (appli ${engine}, serveur ${ENGINE_VERSION}) : mets l'appli à jour pour jouer en ligne.`

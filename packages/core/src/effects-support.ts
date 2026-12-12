@@ -105,6 +105,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).
+  if (/^Kicker (?:\{[^}]+\})*\{X\}(?:\{[^}]+\})*\. X can't be 0\.?$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
   if (/^Squad\b/.test(line) && squadCost(line)) return { title: "Escouade", status: "auto" };
