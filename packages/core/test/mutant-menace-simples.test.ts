@@ -180,7 +180,7 @@ describe("Radiation", () => {
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
     g = resolveAll(g);
     g = advanceUntil(g, (s) => s.turn.step === "declareBlockers");
-    expect(refuse(g, "p2", { type: "declareBlockers", blocks: [{ blockerId: blocker, attackerId: a }] })).toMatch(/bloqu/i);
+    expect(refuse(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: a }] })).toMatch(/bloqu/i);
   });
 
   it("Contaminated Drink : pioche X cartes puis reçoit la moitié de X (arrondie au-dessus) en marqueurs rad", () => {
