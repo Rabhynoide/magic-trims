@@ -481,6 +481,8 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "monstrous":
       return c.on === "monstrous" && event.cardId === source.instanceId;
+    case "evolves":
+      return c.on === "evolves" && event.cardId === source.instanceId;
     case "discarded": {
       if (c.on !== "discarded" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.notSelf && event.cardId === source.instanceId) return false;

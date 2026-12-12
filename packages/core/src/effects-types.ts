@@ -182,6 +182,8 @@ export interface GraveyardFilter {
   putThisTurn?: boolean;
   /** Ghost of Ramirez DePietro : « that was discarded or put there from a library this turn ». */
   discardedOrMilledThisTurn?: boolean;
+  /** The Master, Transcendent : « that was milled this turn » (meulée ce tour-ci, 701.17). */
+  milledThisTurn?: boolean;
   /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
   permanent?: "any" | "nonland";
   /** « noncreature, nonland card » (Warden of the Eye) : aucun de ces types. */
@@ -200,7 +202,7 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}`;
+  return `carte${f.legendary ? " légendaire" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
@@ -228,7 +230,7 @@ function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   text = text
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn| that was milled this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -242,6 +244,7 @@ function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     ...(m[6] ? { maxManaValueSelfPower: true } : {}),
     ...(m[12] && /anywhere/.test(m[12]) ? { putThisTurn: true } : {}),
     ...(m[12] && /discarded/.test(m[12]) ? { discardedOrMilledThisTurn: true } : {}),
+    ...(m[12] && /milled/.test(m[12]) ? { milledThisTurn: true } : {}),
     whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless" }[m[2].trim().toLowerCase()]!]: true } : {}),
@@ -946,7 +949,7 @@ type EffectBase =
   /** 722.3a : « ~ becomes prepared » (Striding Shotcaller, Yavimaya Bloomsage) : désignation « préparé », copie du sort préparé en exil (722.3c). */
   | { type: "becomePrepared" }
   | { type: "counterAttached"; kind: string; count: number; double?: boolean }
-  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean }
+  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean; /** Évolution (702.100d) : des marqueurs mis ainsi font « évoluer » la source (événement `evolves`). */ evolve?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
@@ -1600,7 +1603,7 @@ type EffectBase =
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
   /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
   /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
-  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Yore-Tiller Nephilim : « tapped and attacking ». */ attacking?: boolean; /** Evil Reawakened : « with two additional +1/+1 counters on it ». */ counters?: { kind: string; n: number }; /** « under your control » (carte d'un autre cimetière) ; sinon la carte arrive sous le contrôle de son propriétaire (110.2). */ yourControl?: boolean; /** Emeria Shepherd : « If that land is a Plains, you may return that … card to the battlefield instead » (sous-type du permanent de l'événement). */ battlefieldIfEvent?: string }
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** The Master, Transcendent : « It's a green Mutant with base power and toughness 3/3. (It loses its other colors and creature types.) » : couleurs (couche 5), types de créature (couche 4) et F/E de base (7b) du permanent arrivé, sans fin. */ becomes?: { colors?: string[]; creatureTypes?: string[]; power?: number; toughness?: number }; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Yore-Tiller Nephilim : « tapped and attacking ». */ attacking?: boolean; /** Evil Reawakened : « with two additional +1/+1 counters on it ». */ counters?: { kind: string; n: number }; /** « under your control » (carte d'un autre cimetière) ; sinon la carte arrive sous le contrôle de son propriétaire (110.2). */ yourControl?: boolean; /** Emeria Shepherd : « If that land is a Plains, you may return that … card to the battlefield instead » (sous-type du permanent de l'événement). */ battlefieldIfEvent?: string }
   /** Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield » / « Put all creature cards from all graveyards onto the battlefield under your control » (aucun choix, aucune cible). */
   | { type: "graveyardAll"; filter: GraveyardFilter; to: "battlefield" | "hand"; tapped?: boolean; yourControl?: boolean; /** Hourglass of the Lost : « with mana value X » (le X payé). */ manaValueX?: boolean }
   /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */

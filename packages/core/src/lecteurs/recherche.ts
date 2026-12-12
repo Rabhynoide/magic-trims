@@ -265,6 +265,15 @@ export function lireRecherche(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).faceDownAs = { types: ["Land"], subtypes: [m[1]!], power: 0, toughness: 0, notCreature: true };
     return true;
   }
+  // The Master, Transcendent : « Put target creature card … onto the battlefield under your control. It's a green Mutant with base power and toughness 3/3. »
+  if ((m = /^it's an? (?:(white|blue|black|red|green) )?((?:[A-Z][a-z]+ ?)*?) ?(?:creature )?with base power and toughness (\d+)\/(\d+)$/.exec(s.replace(/^It/, "it"))) && result.effects.at(-1)?.type === "fromGraveyard" && (result.effects.at(-1) as { to: string }).to === "battlefield") {
+    const types = m[2]!.trim() ? m[2]!.trim().split(" ") : [];
+    if (types.every((t) => isCreatureSubtype(t)) && (m[1] || types.length > 0)) {
+      const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+      (result.effects.at(-1) as Extract<Effect, { type: "fromGraveyard" }>).becomes = { ...(m[1] ? { colors: [COLOR[m[1]]!] } : {}), ...(types.length ? { creatureTypes: types } : {}), power: parseInt(m[3]!, 10), toughness: parseInt(m[4]!, 10) };
+      return true;
+    }
+  }
   // Otherworldly Escort : « … return it to the battlefield … It's a Spirit Detective. » (le rappel « It's no longer a Human » est retiré).
   if ((m = /^it's an? ((?:[A-Z][a-z]+ ?)+)$/i.exec(s)) && result.effects.at(-1)?.type === "returnEventCard" && m[1]!.trim().split(" ").every((t) => isCreatureSubtype(t))) {
     (result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>).setCreatureTypes = m[1]!.trim().split(" ");

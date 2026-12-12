@@ -607,6 +607,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     } else if (e.mod.kind === "removeCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => !types.includes(t)), subtypes: types.includes("Creature") ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes }) });
+    } else if (e.mod.kind === "setColors") {
+      const colors = e.mod.colors;
+      out.push({ id: e.id, layer: 5, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });
     } else if (e.mod.kind === "basePT") {
       const { power, toughness } = e.mod;
       out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power: power ?? o.power, toughness: toughness ?? o.toughness }) });

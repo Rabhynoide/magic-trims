@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
@@ -717,7 +717,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         let milled = 0;
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
           const id = p.zones.library[0]!;
-          moveCardTo(g, id, "graveyard", "top");
+          millTop(g, p);
           state.milledThisWay.push(id);
           milled++;
         }
@@ -761,6 +761,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           c_noteObject(entered.instanceId);
           if (effect.haste) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
           if (effect.exileIfLeaves) entered.exileIfLeavesBattlefield = true;
+          // The Master, Transcendent : « It's a green Mutant with base power and toughness 3/3 » (couches 4, 5 et 7b, 613.1).
+          const b = effect.becomes;
+          if (b) {
+            const at = [entered.instanceId];
+            if (b.creatureTypes) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: at, mod: { kind: "addSubtypes", subtypes: b.creatureTypes, replaceCreatureTypes: true } });
+            if (b.colors) addContinuousEffect(g, { layer: 5, duration: { type: "forever" }, affected: at, mod: { kind: "setColors", colors: b.colors } });
+            if (b.power !== undefined) addContinuousEffect(g, { layer: "7b", duration: { type: "forever" }, affected: at, mod: { kind: "basePT", power: b.power, toughness: b.toughness } });
+          }
         }
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${g.players[entered.controllerId]?.name ?? caster.name}${effect.finality ? " avec un marqueur de finalité" : ""}.`);
       }
