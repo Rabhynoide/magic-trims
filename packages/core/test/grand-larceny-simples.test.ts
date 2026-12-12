@@ -90,9 +90,7 @@ function attackAndHit(g: GameState, id: string, pick?: Parameters<typeof settle>
 /** Les noms des dernières cartes de la bibliothèque (une carte qui change de zone change d'identifiant). */
 const libNames = (g: GameState, playerId: string, from: number) => g.players[playerId]!.zones.library.slice(from).map((id) => g.cardData[g.cards[id]!.cardId]!.name);
 
-/** Les six cartes « jouer … tant qu'elle reste exilée » attendent la brique de l'autre fil (cartes délicates) : elles s'ajoutent au test ensuite. */
-const EN_ATTENTE = ["Dream-Thief's Bandana", "Thief of Sanity", "Gonti, Canny Acquisitor", "Savvy Trader", "Heartless Conscription", "Gonti, Lord of Luxury"];
-const SIMPLES = (deck as OracleCard[]).map((c) => c.name).filter((n) => !EN_ATTENTE.includes(n));
+const SIMPLES = (deck as OracleCard[]).map((c) => c.name);
 
 describe("Grand Larceny : cartes simples", () => {
   it("toutes les cartes sont entièrement gérées", () => {
@@ -416,5 +414,49 @@ describe("Grand Larceny : cartes simples", () => {
     g = act(g, "p1", { type: "foretell", cardId: sage });
     expect(zoneOf(g, sage)).toBe("exile");
     expect(g.cards[sage]!.castPermission?.foretell).toBe("{4}{U}");
+  });
+
+  it("Savvy Trader : exile une carte de permanent de notre cimetière, qu'on peut jouer tant qu'elle reste exilée", () => {
+    let g = toMain(newTestGame(2));
+    let dead: string;
+    [g, dead] = inHand(g, "p1", bear("Défunt"), 0);
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard" });
+    let trader: string;
+    [g, trader] = inHand(g, "p1", real("Savvy Trader", { power: "1", toughness: "3" }), 0);
+    g = mana(g, "p1", "WWWWWWG");
+    g = act(g, "p1", { type: "castSpell", cardId: trader, targets: [] });
+    g = settle(g, 60, () => [{ kind: "card", id: dead }]);
+    expect(zoneOf(g, dead)).toBe("exile");
+    expect(g.cards[dead]!.castPermission).toMatchObject({ caster: "p1", lasting: true });
+  });
+
+  it("Heartless Conscription : exile toutes les créatures, que le lanceur peut jouer tant qu'elles restent exilées, avec du mana de n'importe quel type", () => {
+    let g = toMain(newTestGame(2));
+    let mine: string, theirs: string, conscription: string;
+    [g, mine] = put(g, "p1", bear("À moi"));
+    [g, theirs] = put(g, "p2", bear("À lui"));
+    [g, conscription] = inHand(g, "p1", real("Heartless Conscription"), 0);
+    g = mana(g, "p1", "BBBBBBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: conscription, targets: [] });
+    g = settle(g);
+    for (const id of [mine, theirs]) {
+      expect(zoneOf(g, id)).toBe("exile");
+      expect(g.cards[id]!.castPermission).toMatchObject({ caster: "p1", lasting: true, anyType: true });
+    }
+  });
+
+  it("Dream-Thief's Bandana : au premier coup, la carte du dessus de la bibliothèque est exilée face cachée et jouable avec du mana de n'importe quel type", () => {
+    let g = toMain(newTestGame(2));
+    let bandana: string, host: string, top: string;
+    [g, host] = put(g, "p1", bear("Porteur"));
+    [g, bandana] = put(g, "p1", real("Dream-Thief's Bandana"));
+    g = act(g, "p1", { type: "attach", cardId: bandana, targetId: host });
+    [g, top] = libSet(g, "p2", 0, bear("Dessus"));
+    g = attackAndHit(g, host);
+    const exiled = Object.values(g.cards).find((c) => c.zone === "exile" && g.cardData[c.cardId]!.name === "Dessus");
+    expect(exiled).toBeTruthy();
+    expect(exiled!.faceDown).toBe(true);
+    expect(exiled!.castPermission).toMatchObject({ caster: "p1", lasting: true, anyType: true });
+    expect(top).toBeTruthy();
   });
 });

@@ -167,7 +167,13 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Brainstealer Dragon, Cunning Rhetoric, Siphon Insight : « You may play those cards for as long as they remain exiled[, and you may spend mana as though
   // it were mana of any color to cast it] » après un exil du dessus d'une bibliothèque (la sienne ou celle d'un adversaire, face cachée comprise).
-  if ((m = /^you may (?:look at and )?play (?:that card|those cards|them|it|the exiled cards?) for as long as (?:it remains|they remain) exiled(?:,? and (?:(you may spend mana as though it were mana of any color)|(mana of any type can be spent)) to cast (?:that spell|it|them|those spells))?$/i.exec(s)) && result.effects.some((e) => e.type === "exileTop" || e.type === "lookTopExileOne")) {
+  // Savvy Trader (« exile target permanent card from your graveyard. You may play that card … »), Heartless Conscription (« For each card exiled this way, you may play that card … »),
+  // Dream-Thief's Bandana (« For as long as it remains exiled, you may play it, and mana of any type can be spent to cast that spell »).
+  const ANY = "(?:,? and (?:(you may spend mana as though it were mana of any color)|(mana of any type can be spent)) to cast (?:that spell|it|them|those spells))?";
+  if (
+    (m = new RegExp(`^(?:for each card exiled this way, )?you may (?:look at and )?play (?:that card|those cards|them|it|the exiled cards?) for as long as (?:it remains|they remain) exiled${ANY}$`, "i").exec(s) ?? new RegExp(`^for as long as (?:it remains|they remain) exiled, you may (?:look at and )?play (?:that card|those cards|them|it)${ANY}$`, "i").exec(s)) &&
+    result.effects.some((e) => e.type === "exileTop" || e.type === "lookTopExileOne" || e.type === "exile" || e.type === "exileAll" || e.type === "exileGraveyardCard")
+  ) {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true, ...(m[1] ? { anyColor: true } : {}), ...(m[2] ? { anyType: true } : {}) });
     return true;
   }

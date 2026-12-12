@@ -444,7 +444,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const c = g.cards[listed.instanceId];
         if (!c || c.zone !== "battlefield") continue;
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "exile", "top");
+        const moved = moveCardTo(g, c.instanceId, "exile", "top");
+        // Heartless Conscription : « For each card exiled this way, you may play that card … ».
+        if (moved.zone === "exile" && !moved.isToken) state.exiledThisWay.push(moved.instanceId);
         log(g, null, `${name} est exilé(e).`);
       }
       break;
