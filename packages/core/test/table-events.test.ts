@@ -29,4 +29,10 @@ describe("Événements publics de la table", () => {
   it("le reste du journal est ignoré", () => {
     expect(tableEventFromLog("Alice pioche une carte.")).toBeNull();
   });
+
+  it("reconnaît chaque jet d'une même résolution (l'interface les montre l'un après l'autre)", () => {
+    const messages = ["Alice lance un d20 : 17.", "Alice crée un jeton copie.", "Alice lance un d20 : 5."];
+    const events = messages.map((m) => tableEventFromLog(m)).filter(Boolean);
+    expect(events.map((e) => e!.value)).toEqual([17, 5]);
+  });
 });
