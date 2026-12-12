@@ -123,11 +123,11 @@ describe("Seigneurs et bonus (#55, #56)", () => {
     let o: string;
     [g, o] = put(g, "p1", OISEAU);
     [g, s] = put(g, "p1", STARFORGED, 1);
-    expect(hasKeyword(g, g.cards[o]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[o]!, "Flying")).toBe(true);
     g = structuredClone(g);
     g.cards[s]!.attachedTo = o;
     expect(creatureStats(g, g.cards[o]!)).toMatchObject({ power: 4, toughness: 4 });
-    expect(hasKeyword(g, g.cards[o]!, "flying")).toBe(false);
+    expect(hasKeyword(g, g.cards[o]!, "Flying")).toBe(false);
   });
 
   it("Javelin of Lightning : seulement pendant son tour", () => {
@@ -141,10 +141,10 @@ describe("Seigneurs et bonus (#55, #56)", () => {
     g.cards[j]!.attachedTo = o;
     expect(g.turn.activePlayerId).toBe("p1");
     expect(creatureStats(g, g.cards[o]!)).toMatchObject({ power: 4, toughness: 2 });
-    expect(hasKeyword(g, g.cards[o]!, "first strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[o]!, "First strike")).toBe(true);
     g.turn.activePlayerId = "p2";
     expect(creatureStats(g, g.cards[o]!)).toMatchObject({ power: 2, toughness: 2 });
-    expect(hasKeyword(g, g.cards[o]!, "first strike")).toBe(false);
+    expect(hasKeyword(g, g.cards[o]!, "First strike")).toBe(false);
   });
 });
 
