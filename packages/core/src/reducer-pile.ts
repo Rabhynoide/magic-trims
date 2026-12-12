@@ -8,9 +8,8 @@ import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuo
 import { isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { resolveAbility, targetName } from "./reducer-cibles.js";
-import { cardName, log, plural } from "./reducer-divers.js";
-import { askReplacementChoice } from "./replacement.js";
-import { cardManaOptions, cardManaRestrictions, currentTypeLine, faceTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
+import { cardName, log } from "./reducer-divers.js";
+import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
 import { COPY_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
 import { getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
@@ -105,32 +104,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // 616.1c : avec Essence of the Wild, la créature arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
     const start = { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
     const forcedCopy = !!asCopy && entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start));
-    if (asCopy?.graveyardPair && !forcedCopy) {
-      // The Mimeoplasm (614.1c) : le joueur choisit pendant la résolution s'il exile deux cartes de créature des cimetières, laquelle il copie, puis l'autre.
-      const pool = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard).filter((cid) => /\bCreature\b/.test(faceTypeLine(g, g.cards[cid]!, 0)));
-      const label = (cid: string) => `${cardName(g, g.cards[cid]!)} (cimetière de ${g.players[g.cards[cid]!.ownerId]!.name})`;
-      const powerOf = (cid: string) => {
-        const d = g.cardData[g.cards[cid]!.cardId];
-        const n = Number(d?.faces?.[0]?.power ?? d?.power);
-        return Number.isFinite(n) ? Math.max(0, n) : 0;
-      };
-      if (pool.length >= 2 && askReplacementChoice(card.controllerId, `${name} : exiler deux cartes de créature des cimetières pour arriver en copie de l'une d'elles ?`, [{ id: "yes", label: "Exiler deux cartes" }, { id: "no", label: "Arriver sans copier" }], "yes") === "yes") {
-        const best = [...pool].sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0))[0]!;
-        const copiedId = askReplacementChoice(card.controllerId, `${name} : quelle carte copier ?`, pool.map((cid) => ({ id: cid, cardId: cid, label: label(cid) })), best);
-        const rest = pool.filter((cid) => cid !== copiedId);
-        const strongest = [...rest].sort((a, b) => powerOf(b) - powerOf(a))[0]!;
-        const otherId = askReplacementChoice(card.controllerId, `${name} : quelle autre carte exiler (sa force donne les marqueurs +1/+1) ?`, rest.map((cid) => ({ id: cid, cardId: cid, label: `${label(cid)}, force ${powerOf(cid)}` })), strongest);
-        const copied = g.cards[copiedId]!;
-        const counters = powerOf(otherId);
-        copyDataId = enterCopyData(g, card.cardId, copied.cardId, 0, false);
-        const copiedName = cardName(g, copied);
-        const otherName = cardName(g, g.cards[otherId]!);
-        moveCardTo(g, copiedId, "exile", "top");
-        moveCardTo(g, otherId, "exile", "top");
-        if (counters > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: counters }];
-        log(g, null, `${name} exile ${copiedName} et ${otherName} des cimetières : elle arrive en copie de ${copiedName} avec ${plural(counters, "marqueur +1/+1 de plus", "marqueurs +1/+1 de plus")}.`);
-      }
-    } else if (asCopy && !forcedCopy) {
+    if (asCopy && !asCopy.graveyardPair && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = asCopy.exileCounter

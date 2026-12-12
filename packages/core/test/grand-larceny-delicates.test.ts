@@ -197,6 +197,25 @@ describe("Grand Larceny, cartes délicates", () => {
     expect(g.cards[small]!.zone).toBe("exile");
   });
 
+  it("The Mimeoplasm : le remplacement s'applique aussi quand il revient du cimetière, et une force « * » se lit avec sa caractéristique définie (604.3)", () => {
+    let g = toMain(newTestGame(2));
+    let big: string, goyf: string, mimeo: string;
+    [g, big] = inGraveyard(g, "p2", bear("Géant", { power: "5", toughness: "6", manaValue: 6 }));
+    [g, goyf] = inGraveyard(g, "p2", fakeCard("Tarmogoyf", { typeLine: "Creature — Lhurgoyf", manaCost: "{1}{G}", manaValue: 2, power: "*", toughness: "1+*", oracleText: "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1." }));
+    [g] = inGraveyard(g, "p1", fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", oracleText: "Éclair deals 3 damage to any target." }));
+    [g, mimeo] = inGraveyard(g, "p1", real("The Mimeoplasm", { manaValue: 5 }));
+    g = cast(g, "p1", fakeCard("Réanimation", { typeLine: "Sorcery", manaCost: "{B}", oracleText: "Return target creature card from your graveyard to the battlefield." }), "B", [{ kind: "card", id: mimeo }]);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "yes" });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: big });
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: goyf }));
+    expect(g.cards[mimeo]!.zone).toBe("battlefield");
+    expect(g.cardData[g.cards[mimeo]!.cardId]!.name).toBe("Géant");
+    // Créature et éphémère dans les cimetières (la Mimeoplasm qui arrive n'y est plus) : Tarmogoyf a 2 de force.
+    expect(g.cards[mimeo]!.counters["+1/+1"]).toBe(2);
+    expect(g.cards[goyf]!.zone).toBe("exile");
+  });
+
   it("The Mimeoplasm : le joueur peut refuser, et sans deux cartes de créature il arrive tel quel", () => {
     let g = toMain(newTestGame(2));
     let one: string;
