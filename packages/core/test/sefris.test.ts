@@ -318,10 +318,8 @@ describe("Sefris of the Hidden Ways : cartes simples", () => {
     [g, theirs] = put(g, "p2", bear("Ours adverse"));
     g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
     g = settle(g, 60, () => [card(theirs)]);
-    const kw = (k: string) => (g.cards[theirs]!.grantedKeywords ?? []).some((x: { keyword?: string } | string) => (typeof x === "string" ? x : x.keyword) === k);
-    expect(kw("can't attack") || hasKeyword(g, g.cards[theirs]!, "can't attack")).toBe(true);
-    expect(kw("can't block") || hasKeyword(g, g.cards[theirs]!, "can't block")).toBe(true);
-    expect(kw("can't activate abilities") || hasKeyword(g, g.cards[theirs]!, "can't activate abilities")).toBe(true);
+    const granted = (g.continuousEffects ?? []).filter((e) => e.affected.includes(theirs) && e.mod.kind === "keywords").flatMap((e) => (e.mod as { keywords: string[] }).keywords);
+    expect(granted).toEqual(expect.arrayContaining(["can't attack", "can't block", "can't activate abilities"]));
   });
 
   it("Linvala : sans groupe complet, la capacité de début de combat ne fait rien", () => {
@@ -332,7 +330,7 @@ describe("Sefris of the Hidden Ways : cartes simples", () => {
     g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
     g = settle(g, 60, () => [card(theirs)]);
     expect(g.stack.length).toBe(0);
-    expect(hasKeyword(g, g.cards[theirs]!, "can't attack")).toBe(false);
+    expect((g.continuousEffects ?? []).some((e) => e.affected.includes(theirs))).toBe(false);
   });
 
   it("Malcolm : à quatre marqueurs chœur ou plus, la carte défaussée peut être lancée sans payer son coût ; avant, non", () => {
