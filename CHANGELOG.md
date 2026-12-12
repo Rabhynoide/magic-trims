@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les jets de dé d'une même capacité (par exemple le d20 de Delina qui relance) sont tous montrés à l'écran, l'un après l'autre, au lieu du seul dernier (PR 708).
+- Le bot fait un mulligan avec une main de départ injouable (au plus un terrain, ou au plus un sort), jusqu'à deux fois (PR 704).
 - Mutant Menace, cartes délicates (suite) : Watchful Radstag (un jeton copie de lui-même chaque fois qu'il évolue), The Master, Transcendent (met sous ton contrôle une créature meulée ce tour, qui devient une Mutant verte 3/3) et Nuclear Fallout (deux fois -X/-X à chaque créature) sont gérées : +5 cartes Commander gérées (PR 706).
 - Le relais « Forum Discord vers issues » est maintenant lancé toutes les 15 minutes par le serveur maison (jeton GitHub réglé dans la pile), car le planning de GitHub sautait presque tous ses passages. (PR 705)
 - Mutant Menace, cartes délicates : Winding Constrictor (un marqueur de plus sur tes artefacts et créatures, et sur toi : rad, poison, énergie…), Bloatfly Swarm (les blessures sont prévenues et retirent ses marqueurs +1/+1, chaque joueur reçoit autant de rad) et Mutational Advantage (hexproof, indestructible et blessures prévenues pour tes permanents avec des marqueurs) sont gérées : +11 cartes Commander gérées (PR 703).
