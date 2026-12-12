@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Jet de dé visuel : un dé roule ~1 s au centre de la table puis s'arrête sur le résultat du journal (plusieurs dés, modificateur, dé ignoré gérés ; réglage Animations respecté) (PR 693).
+- Bloom Tender et Faeburrow Elder : le mana « une couleur par couleur parmi tes permanents » est maintenant une vraie capacité de mana, plus laissée à la main (PR 692).
 - Correctif : l'encart des capacités n'affiche plus « à la main » sur une carte entièrement gérée (Bargain de Beseech the Mirror, Recyclage, Convocation, Dépourvu, protections… : 835 cartes concernées) ; une carte non gérée montre toujours ce qui manque (PR 691).
 - Correctif du bot : le choix de mana (Ashling…) passe avant le choix de commandant d'un autre joueur, fin des blocages après Culling Ritual ; invariant des Salles corrigé, fausses alertes « cartes perdues » en moins (PR 690).
 - Terrains, tours et phases de combat supplémentaires : « attacks for the first time each turn », « untap it », « They gain … » après un dégagement, « if it's the first combat phase / your main phase », deux ou trois tours, jusqu'à trois terrains, « each player may play … during each of their turns », « If a player would begin an extra turn… ». +19 cartes Commander gérées (Karlach, Aurelia, Tifa, Finest Hour, Genji Glove, Storm Cauldron, Ugin's Nexus…) (PR 683).
