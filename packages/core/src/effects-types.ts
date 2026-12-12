@@ -380,7 +380,7 @@ export interface SpellFilter {
 
 /** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
 /** `lifeFraction` : Dire Fleet Ravager, « a third of their life, rounded up » (107.1a) : ⌈vie / n⌉ (0 si la vie est négative). */
-export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number };
+export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number; /** « rounded down » (107.1a) au lieu de « rounded up ». */ down?: boolean };
 
 /** Un nombre : fixe, ou X (choisi au lancement). */
 /**

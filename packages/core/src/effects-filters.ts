@@ -285,7 +285,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, withoutKw.index);
   }
   // « creature with flying ».
-  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow)$/.exec(t);
+  const withKw = / with (flying|reach|trample|haste|vigilance|deathtouch|lifelink|menace|first strike|double strike|hexproof|indestructible|defender|infect|wither|shroud|fear|intimidate|skulk|shadow|toxic|flash|prowess|annihilator)$/.exec(t);
   if (withKw) {
     filter.withKeyword = withKw[1]!;
     t = t.slice(0, withKw.index);

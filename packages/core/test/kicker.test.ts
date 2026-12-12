@@ -219,9 +219,9 @@ describe("Kicker à coût autre que du mana (702.33a)", () => {
     [g, bear] = put(g, "p1", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2" }), 2);
     [g, bt] = inHand(g, "p1", real("Blood Tribute", { manaCost: "{3}{B}{B}", manaValue: 5, colors: ["B"] }));
     g = mana(g, "p1", "CCCBB");
-    expect(refuse(g, "p1", { type: "castSpell", cardId: bt, kicked: true })).toMatch(/engager/);
-    expect(refuse(g, "p1", { type: "castSpell", cardId: bt, kicked: true, tapCost: bear })).toMatch(/engager/);
-    g = act(g, "p1", { type: "castSpell", cardId: bt, kicked: true, tapCost: vamp });
+    expect(refuse(g, "p1", { type: "castSpell", cardId: bt, kicked: true, targets: [{ kind: "player", id: "p2" }] })).toMatch(/engager/);
+    expect(refuse(g, "p1", { type: "castSpell", cardId: bt, kicked: true, tapCost: bear, targets: [{ kind: "player", id: "p2" }] })).toMatch(/engager/);
+    g = act(g, "p1", { type: "castSpell", cardId: bt, kicked: true, tapCost: vamp, targets: [{ kind: "player", id: "p2" }] });
     expect(g.cards[vamp]!.tapped).toBe(true);
     expect(g.cards[bt]!.kicked).toBe(true);
   });
