@@ -4,6 +4,7 @@ import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
 import { MusicPlayer } from "../components/MusicPlayer";
 import { AnimationLayer } from "../components/AnimationLayer";
+import { AutoAim } from "../components/AutoAim";
 import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
 import { backgroundCss, tableBackground } from "../table-bg";
@@ -162,6 +163,7 @@ export function Table() {
       <TurnClock view={view} />
       <CardZoom view={view} />
       <AnimationLayer view={view} />
+      <AutoAim view={view} />
       <MusicPlayer />
       <Overlays />
     </div>

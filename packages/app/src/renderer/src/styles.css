@@ -3033,3 +3033,62 @@ textarea:focus {
     scale: 0.6;
   }
 }
+
+/* Cibles choisies d'office (AutoAim) : flèche source → cible, cible qui pulse, bande nommant la visée */
+.auto-aim-arrows line {
+  stroke: #ffd34a;
+  stroke-width: 4;
+  stroke-dasharray: none;
+  animation: auto-aim-draw 0.35s ease-out;
+}
+.auto-aim-band {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 905;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  animation: die-roll-in 0.15s ease-out;
+}
+.auto-aim-line {
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid #ffd34a;
+  background: rgba(20, 20, 24, 0.92);
+  font-size: 14px;
+}
+.auto-aim-source,
+.auto-aim-targets {
+  font-weight: 700;
+}
+.auto-aim-targets {
+  color: #ffd34a;
+}
+.auto-aim-note {
+  opacity: 0.7;
+  font-size: 12px;
+}
+[data-auto-vise="cible"] {
+  outline: 3px solid #ffd34a;
+  outline-offset: 2px;
+  animation: auto-aim-pulse 0.7s ease-in-out 3;
+}
+[data-auto-vise="source"] {
+  outline: 2px dashed #ffd34a;
+  outline-offset: 2px;
+}
+@keyframes auto-aim-pulse {
+  50% {
+    outline-color: #ff5a4a;
+    box-shadow: 0 0 18px 6px rgba(255, 211, 74, 0.8);
+  }
+}
+@keyframes auto-aim-draw {
+  from {
+    opacity: 0;
+  }
+}

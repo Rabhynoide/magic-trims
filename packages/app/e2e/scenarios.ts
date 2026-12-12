@@ -56,6 +56,7 @@ export const CARTES = {
   }),
   oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
   rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
+  sentinelle: oracle("Sentinelle du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, target opponent loses 1 life.", { manaValue: 1 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -233,6 +234,15 @@ export function jetDe(): Scenario {
   // Bruno (seul adversaire, non piloté) passe la priorité tout seul : la capacité se résout dès qu'Alice passe.
   g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
   return { game: g, ids: { rouleur } };
+}
+
+/** Un enchantement dont la capacité déclenchée n'a qu'une cible légale (le seul adversaire) : le moteur la choisit d'office. */
+export function cibleAuto(): Scenario {
+  let g = base(2);
+  let sentinelle: string;
+  ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { sentinelle } };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
