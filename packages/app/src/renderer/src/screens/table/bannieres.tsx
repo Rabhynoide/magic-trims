@@ -177,7 +177,7 @@ export function DecisionBanner(props: { view: GameView }) {
         <strong>{sourceName}</strong> :{" "}
         <ManaText text={unless
           ? `« ${shownText} » : payer ${[unless.mana ? `${unless.mana}${unless.xPower ? ` (X = force de ${sourceName})` : ""}` : "", unless.life ? `${unless.life} PV` : "", unless.discard ? (unless.discardRandom ? "une carte défaussée au hasard" : "une carte défaussée") : "", unless.permanent ? `${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"} un(e) ${permanentLabel(unless.permanent.filter)}` : "", unless.exileGraveyard ? (unless.exileGraveyard.top ? `exiler la carte ${unless.exileGraveyard.type ?? ""} du dessus de ton cimetière` : "exiler une carte de ton cimetière") : "", unless.removeCounter ? `retirer un marqueur ${unless.removeCounter}` : ""].filter(Boolean).join(", ")}${unless.perAge ? " par marqueur d'âge" : ""} pour l'empêcher ?`
-          : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
+          : ability.text === "Exploit" ? "exploitation, sacrifier une créature ?" : trigger?.effects.effects.some((e) => e.type === "miracleCast") ? `lancer cette carte pour son coût de miracle (tu paieras le coût ensuite) ? Réponds Oui ou Non avant de payer ou de passer.` : `« ${shownText} »${trigger?.payMana ? ` (payer ${trigger.payMana})` : ""}${trigger?.payLife ? ` (payer ${trigger.payLife} PV)` : ""}. Tu le fais ?`} />
       </span>
       <span className="decision-buttons">
         {trigger?.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && e.faceChoice) ? (

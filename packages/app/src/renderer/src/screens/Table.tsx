@@ -101,7 +101,7 @@ export function Table() {
             <CenterStack view={view} />
             {!ended && <div className="choice-dock">
               <VoteBanner view={view} />
-              {!targeting && <DecisionBanner view={view} />}
+              <DecisionBanner view={view} />
               {!targeting && <CopyTargetsBanner view={view} />}
               {!targeting && <MiracleBanner view={view} />}
               {!targeting && <CastPermissionBanner view={view} />}
