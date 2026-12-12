@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, targetSetError } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
-import { abilitiesOf } from "../src/triggers.js";
+import { abilitiesOf, abilitiesOfCard } from "../src/triggers.js";
+import { cardTypeLine, selfCostReduction } from "../src/statics.js";
 import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deck from "./mutant-menace-simples-oracle.json" with { type: "json" };
@@ -51,6 +52,11 @@ function resolveAll(g: GameState, max = 100, pick?: (c: GameState["cards"][strin
   for (let i = 0; i < max; i++) {
     if (g.triggerOrder?.length) {
       g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      continue;
+    }
+    const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (deciding) {
+      g = act(g, deciding.ability!.decider ?? deciding.controllerId, { type: "decideOptional", cardId: deciding.instanceId, accept: false });
       continue;
     }
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
@@ -316,5 +322,147 @@ describe("Marqueurs +1/+1 et filtres Mutant / Zombie", () => {
     g = act(g, "p1", { type: "moveCard", cardId: z, to: "graveyard", force: true });
     g = resolveAll(g);
     expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+  });
+});
+
+describe("Autres cartes simples", () => {
+  it("Fraying Sanity : à chaque étape de fin, le joueur enchanté meule autant de cartes qu'il en a mis au cimetière ce tour", () => {
+    let g = toMain(newTestGame(2));
+    let curse: string;
+    [g, curse] = put(g, "p1", real("Fraying Sanity"));
+    g = structuredClone(g);
+    g.cards[curse]!.attachedPlayer = "p2";
+    // p2 a déjà mis 2 cartes au cimetière ce tour.
+    g.players.p2!.toGraveyardThisTurn = { turn: g.turn.number, count: 2 };
+    const before = g.players.p2!.zones.graveyard.length;
+    g = resolveAll(advanceUntil(g, (s) => s.turn.step === "end" && s.stack.length > 0));
+    expect(g.players.p2!.zones.graveyard.length - before).toBe(2);
+  });
+
+  it("Tato Farmer : met sur le champ de bataille un terrain meulé ce tour, pas un terrain qui y était avant", () => {
+    let g = toMain(newTestGame(2));
+    let tato: string;
+    [g, tato] = put(g, "p1", real("Tato Farmer"));
+    g = resolveAll(g);
+    delete g.cards[tato]!.summoningSick;
+    g = stack(g, "p2", ["Land", "Creature — Bear", "Land"]);
+    g = castMill(g);
+    const milledLand = g.players.p2!.milledThisTurn!.ids.find((id) => /Land/.test(g.cardData[g.cards[id]!.cardId]!.typeLine))!;
+    const ability = abilityIndex(g, tato, "milled this turn");
+    g = act(g, "p1", { type: "activateAbility", cardId: tato, index: ability, targets: [{ kind: "card", id: milledLand }] });
+    g = resolveAll(g);
+    expect(g.cards[milledLand]!.zone).toBe("battlefield");
+    expect(g.cards[milledLand]!.tapped).toBe(true);
+    expect(g.cards[milledLand]!.controllerId).toBe("p1");
+  });
+
+  it("Raul : lance un sort meulé ce tour depuis son cimetière, une seule fois par tour", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Raul, Trouble Shooter"));
+    g = resolveAll(g);
+    g = stack(g, "p1", ["Instant", "Instant", "Land"]);
+    g = castMill(g, "p1");
+    const milled = g.players.p1!.milledThisTurn!.ids;
+    const [first, second] = milled.filter((id) => /Instant/.test(g.cardData[g.cards[id]!.cardId]!.typeLine));
+    // Une carte qui n'a pas été meulée ce tour ne peut pas être lancée de cette façon.
+    let old: string;
+    [g, old] = inHand(g, "p1", fakeCard("Ancien", { typeLine: "Instant", manaCost: "", manaValue: 0 }), 0);
+    g = act(g, "p1", { type: "moveCard", cardId: old, to: "graveyard", force: true });
+    expect(refuse(g, "p1", { type: "castSpell", cardId: old })).toBeTruthy();
+    g = structuredClone(g);
+    g.cardData[g.cards[first!]!.cardId] = { ...g.cardData[g.cards[first!]!.cardId]!, manaCost: "", manaValue: 0 };
+    g = act(g, "p1", { type: "castSpell", cardId: first! });
+    expect(g.stack).toContain(first);
+    expect(refuse(g, "p1", { type: "castSpell", cardId: second! })).toBeTruthy();
+  });
+
+  it("Rampaging Yao Guai : la valeur de mana totale des cibles ne peut pas dépasser X", () => {
+    const g0 = toMain(newTestGame(2));
+    let [g, y] = put(g0, "p1", real("Rampaging Yao Guai"));
+    let a: string, b: string;
+    [g, a] = put(g, "p2", fakeCard("Gros artefact", { typeLine: "Artifact", manaCost: "{3}", manaValue: 3 }));
+    [g, b] = put(g, "p2", fakeCard("Enchantement", { typeLine: "Enchantment", manaCost: "{2}", manaValue: 2 }));
+    expect(y).toBeDefined();
+    const specs = [{ label: "x", permanent: { types: ["artifact", "enchantment"], notTypes: [] }, anyNumber: true, totalMvAtMostX: true }] as never;
+    expect(targetSetError(g, specs, [{ kind: "card", id: a }, { kind: "card", id: b }], 4)).toMatch(/dépasse X/);
+    expect(targetSetError(g, specs, [{ kind: "card", id: a }, { kind: "card", id: b }], 5)).toBeNull();
+  });
+
+  it("Nesting Grounds : déplace un marqueur d'un permanent sur un autre", () => {
+    let g = toMain(newTestGame(2));
+    let land: string, a: string, b: string;
+    [g, land] = put(g, "p1", real("Nesting Grounds"));
+    [g, a] = put(g, "p1", bear("A"));
+    [g, b] = put(g, "p1", bear("B"));
+    g = setCounters(resolveAll(g), a, "+1/+1", 2);
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "activateAbility", cardId: land, index: abilityIndex(g, land, "Move a counter"), targets: [{ kind: "card", id: a }, { kind: "card", id: b }] });
+    g = resolveAll(g);
+    expect([cnt(g, a), cnt(g, b)]).toEqual([1, 1]);
+  });
+
+  it("Young Deathclaws : les créatures du cimetière ont la récupération au coût de mana de la carte", () => {
+    let g = toMain(newTestGame(2));
+    let y: string, dead: string;
+    [g, y] = put(g, "p1", real("Young Deathclaws"));
+    [g, dead] = put(g, "p1", fakeCard("Grosse", { typeLine: "Creature — Bear", power: "5", toughness: "5", manaCost: "{3}{G}", manaValue: 4 }));
+    g = act(g, "p1", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    expect(y).toBeDefined();
+    expect(abilitiesOfCard(g, g.cards[dead]!).activated.some((a) => /Exile this card from your graveyard/.test(a.text) && a.zone === "graveyard")).toBe(true);
+  });
+
+  it("Lumbering Megasloth : coûte {1} de moins par marqueur sur les joueurs et les permanents", () => {
+    let g = toMain(newTestGame(2));
+    let a: string;
+    [g, a] = put(g, "p1", bear("A"));
+    g = setCounters(g, a, "+1/+1", 3);
+    g.players.p2!.counters.rad = 2;
+    const card = g.cards[g.players.p1!.zones.hand[0]!]!;
+    g.cardData[card.cardId] = { ...real("Lumbering Megasloth"), id: card.cardId };
+    expect(selfCostReduction(g, "p1", card, 0)).toBe(5);
+  });
+
+  it("Alpha Deathclaw : détruit un permanent en arrivant (et en devenant monstrueux)", () => {
+    expect(abilitiesOf(real("Alpha Deathclaw"), 0).triggers.map((t) => t.condition.on).sort()).toEqual(["enters", "monstrous"]);
+  });
+
+  it("Harold and Bob : en mourant, revient comme Aura sur une Forêt qui produit trois mana et deux marqueurs rad", () => {
+    let g = toMain(newTestGame(2));
+    let hb: string, forest: string;
+    [g, forest] = put(g, "p1", fakeCard("Forêt", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)" }));
+    [g, hb] = put(g, "p1", real("Harold and Bob, First Numens"));
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "moveCard", cardId: hb, to: "graveyard", force: true });
+    g = resolveAll(g);
+    expect(g.cards[hb]!.zone).toBe("battlefield");
+    expect(g.cards[hb]!.attachedTo).toBe(forest);
+    expect(cardTypeLine(g, g.cards[hb]!)).toMatch(/Aura/);
+    expect(cardTypeLine(g, g.cards[hb]!)).not.toMatch(/Creature/);
+  });
+
+  it("Nuka-Nuke Launcher : l'adversaire reçoit deux marqueurs rad à chaque sort lancé jusqu'à la fin de son prochain tour", () => {
+    let g = toMain(newTestGame(2));
+    let eq: string, c: string;
+    [g, eq] = put(g, "p1", real("Nuka-Nuke Launcher"));
+    [g, c] = put(g, "p1", bear("Porteur"));
+    g = resolveAll(g);
+    g = structuredClone(g);
+    g.cards[eq]!.attachedTo = c;
+    g = attackAndHit(g, c);
+    expect(g.delayedTriggers?.some((d) => d.untilTurnOf?.playerId === "p2")).toBe(true);
+    // Tour de p2 : il lance un sort et reçoit deux marqueurs.
+    g = endTurn(g, "p1");
+    let spell: string;
+    [g, spell] = inHand(g, "p2", fakeCard("Idée", { typeLine: "Instant", oracleText: "Draw a card.", manaCost: "{U}", manaValue: 1 }), 0);
+    g = mana(g, "p2", "U");
+    g = act(g, "p2", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    expect(rad(g, "p2")).toBe(2);
+    // Après la fin de son tour, la capacité disparaît.
+    g = structuredClone(g);
+    g.players.p2!.zones.hand = g.players.p2!.zones.hand.slice(0, 5);
+    g = endTurn(g, "p2");
+    g = advanceUntil(g, (s) => s.turn.number > 3);
+    expect(g.delayedTriggers?.some((d) => d.untilTurnOf) ?? false).toBe(false);
   });
 });
