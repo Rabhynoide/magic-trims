@@ -12,6 +12,16 @@ win:
     - target: nsis
       arch: [x64]
   artifactName: MagicTrims-Setup-${version}.exe
+# Mac : .dmg universel (Intel + Apple Silicon), NON signé (pas de compte
+# développeur Apple) : pas de mise à jour automatique, l'appli prévient
+# seulement qu'une nouvelle version existe (voir main/updater.ts, docs/mac.md).
+mac:
+  target:
+    - target: dmg
+      arch: [universal]
+  category: public.app-category.games
+  identity: null
+  artifactName: MagicTrims-${version}-mac.dmg
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
