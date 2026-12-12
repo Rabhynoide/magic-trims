@@ -332,6 +332,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       }));
     }
   }
+  // Twiddle, Puppet Strings, Hidden Strings : « You may tap or untap target creature » (choix à la résolution) ; « another target permanent » (pas la même cible).
+  if ((m = /^(?:you )?(?:may )?tap or untap (another )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "tapOrUntap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
+  }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   // Ty Lee : « Tap up to one target creature. » (cible facultative).
   // Zygon Infiltrator : « Tap another target creature » (pas la source).
