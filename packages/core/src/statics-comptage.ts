@@ -202,6 +202,11 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return 0; // lu permanent par permanent par la couche 7c (layers.ts)
     case "suspended":
       return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
+    case "countersEverywhere":
+      return (
+        Object.values(g.players).reduce((n, p) => n + (p.hasConceded ? 0 : Object.values(p.counters).reduce((m, v) => m + (v ?? 0), 0) + (p.poison ?? 0)), 0) +
+        Object.values(g.cards).reduce((n, c) => n + (c.zone === "battlefield" ? Object.values(c.counters).reduce((m, v) => m + (v ?? 0), 0) : 0), 0)
+      );
     case "countersAmong":
       return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (c.counters[spec.counter] ?? 0), 0);
     case "sum":

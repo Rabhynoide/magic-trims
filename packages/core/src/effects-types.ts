@@ -68,6 +68,8 @@ export interface TargetSpec {
   anyNumber?: boolean;
   /** V.A.T.S. : « any number of target creatures with equal toughness » (contrainte sur l'ensemble des cibles, 601.2c). */
   sameToughness?: boolean;
+  /** Rampaging Yao Guai : « any number of target artifacts and/or enchantments with total mana value X or less » (X : le X de la source). */
+  totalMvAtMostX?: boolean;
   /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
   max?: number;
   /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */

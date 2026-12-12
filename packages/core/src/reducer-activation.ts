@@ -242,7 +242,7 @@ export function activateAbility(
   targets.forEach((t, i) => {
     if (!isLegalTarget(g, specs[i]!, t, actor.id, card.instanceId, xPaid)) throw new ActionError(`Cible invalide : il faut un(e) ${specs[i]!.label}.`);
   });
-  const duplicate = targetSetError(g, specs, targets);
+  const duplicate = targetSetError(g, specs, targets, xPaid);
   if (duplicate) throw new ActionError(duplicate);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");

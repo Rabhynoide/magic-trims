@@ -153,7 +153,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       const spec = specAt(effects.targets, i)!;
       if (!isLegalTarget(g, spec, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
     });
-    const dup = targetSetError(g, effects.targets, targets);
+    const dup = targetSetError(g, effects.targets, targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
     if (!exchangePairLegal(g, effects, (i) => (targets[i] ? [targets[i]!] : []))) throw new ActionError("Ces deux cibles ne respectent pas la condition de l'échange.");
     card.targets = targets.map((t) => ({ ...t }));

@@ -13,7 +13,7 @@ import { ActionError } from "./reducer-types.js";
 import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { entersUntapped, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
+import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { addCounters, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
@@ -786,8 +786,10 @@ export function moveCardTo(
   if (radForTapped) {
     card.tapped = true;
     const owner = g.players[card.controllerId]!;
-    owner.counters.rad = (owner.counters.rad ?? 0) + radForTapped;
-    log(g, owner.id, `${owner.name} choisit de jouer ${cardName(g, card)} engagé et reçoit ${radForTapped} marqueurs de radiation.`);
+    // Winding Constrictor et consorts : le nombre de marqueurs reçus peut être remplacé (614.1a).
+    const got = playerCounterCount(g, owner, "rad", radForTapped);
+    owner.counters.rad = (owner.counters.rad ?? 0) + got;
+    log(g, owner.id, `${owner.name} choisit de jouer ${cardName(g, card)} engagé et reçoit ${got} marqueurs de radiation.`);
   }
   // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;

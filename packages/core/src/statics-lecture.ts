@@ -677,6 +677,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (rider && /^when you do/i.test(rider)) return null;
     return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
   }
+  // Raul, Trouble Shooter : « Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn. »
+  if (/^once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn$/i.test(l)) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, milledThisTurn: true };
+  }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };

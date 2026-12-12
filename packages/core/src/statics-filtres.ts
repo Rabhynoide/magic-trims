@@ -185,6 +185,7 @@ export function parseCount(text: string): CountSpec | null {
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
+  if (/^counters? among players and permanents$/i.test(t)) return { kind: "countersEverywhere" };
   if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
     const f = parsePermanentSubject(m[2]!);
     if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };

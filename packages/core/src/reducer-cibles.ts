@@ -200,7 +200,7 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   const specs = fresh || (card.targets?.length ?? 0) > raw.length ? expandTargetSpecs(raw, opponentsOf(g, card.controllerId).length, anyNumberSlots(g)) : raw;
   if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
   if (fresh) {
-    const dup = targetSetError(g, stackTargetSpecs(g, card), targets);
+    const dup = targetSetError(g, stackTargetSpecs(g, card), targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
   }
   // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).

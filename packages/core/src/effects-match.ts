@@ -243,12 +243,17 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
 }
 
 /** Les cibles d'un même sort ou capacité forment-elles un ensemble valable ? Pas de doublon (115.3), et les cartes de cimetière dans le même cimetière si la cible l'exige (« from a single graveyard », « from their graveyard »). `null` si tout va bien. */
-export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[]): string | null {
+export function targetSetError(g: GameState, specs: TargetSpec[], targets: Target[], x?: number): string | null {
   const dup = duplicateTargetError(specs, targets);
   if (dup) return dup;
   // V.A.T.S. : « any number of target creatures with equal toughness ».
   const same = targets.flatMap((t, i) => (specAt(specs, i)?.sameToughness && t.kind === "card" && g.cards[t.id] ? [creatureStats(g, g.cards[t.id]!).toughness] : []));
   if (same.some((v) => v !== same[0])) return "Les créatures visées doivent avoir la même endurance.";
+  // Rampaging Yao Guai : la valeur de mana totale des cibles ne dépasse pas X.
+  if (x !== undefined && specs.some((s) => s.totalMvAtMostX)) {
+    const total = targets.reduce((n, t, i) => n + (specAt(specs, i)?.totalMvAtMostX && t.kind === "card" && g.cards[t.id] ? (g.cardData[g.cards[t.id]!.cardId]?.manaValue ?? 0) : 0), 0);
+    if (total > x) return `La valeur de mana totale des cibles (${total}) dépasse X (${x}).`;
+  }
   let single: string | undefined;
   for (let i = 0; i < targets.length; i++) {
     const spec = specAt(specs, i);
