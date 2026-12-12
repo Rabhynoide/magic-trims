@@ -58,6 +58,10 @@ export type TriggerEvent =
   | { type: "manifestedDread"; playerId: PlayerId; cardId?: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
   | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  /** Cartes meulées (701.17) en une instruction : `amount` = les cartes non-terrain (The Wise Mothman, Mirelurk Queen), `total` = toutes. */
+  | { type: "milled"; playerId: PlayerId; amount: number; total: number; cardIds: CardInstanceId[] }
+  /** Une carte meulée (Glowing One : « a player mills a nonland card ») ; un événement par carte. */
+  | { type: "milledCard"; playerId: PlayerId; cardId: CardInstanceId; land: boolean }
   /** Le joueur paie le coût d'un sort : le mana dépensé ce tour pour lancer des sorts passe de `before` à `after` (dépenser N, 700.14). */
   | { type: "manaSpentCasting"; playerId: PlayerId; before: number; after: number }
   /** Une carte quitte le cimetière de son propriétaire `playerId` (603.10a : ses types sont ceux qu'elle avait au cimetière). */
@@ -229,6 +233,8 @@ type TriggerConditionBase =
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
   /** `cardType` : « you discard a land card », « a noncreature, nonland card » (la carte défaussée a ces types, mots séparés par « , ») ; `notSelf` : « cycle or discard another card » (pas la source). */
+  /** « Whenever one or more nonland cards are milled » (`each` = « a player mills a nonland card » : une fois par carte). */
+  | { on: "milled"; whose: Whose; nonland?: boolean; each?: boolean }
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean; /** Worldspine Wurm : « When ~ is put into a graveyard from anywhere » (la carte elle-même, capacité qui fonctionne depuis le cimetière). */ selfOnly?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }

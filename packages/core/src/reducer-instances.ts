@@ -271,7 +271,23 @@ export function emit(g: GameState, event: TriggerEvent): void {
     hit.damageTakenThisTurn = { turn: g.turn.number, total: (hit.damageTakenThisTurn?.turn === g.turn.number ? hit.damageTakenThisTurn.total : 0) + event.amount };
   }
   if ((event.type === "attacks" || event.type === "enters") && g.cards[event.cardId]) noteTurnSeen(g, g.cards[event.cardId]!, event.type === "attacks" ? "attacked" : "entered");
+  if (event.type === "toGraveyard" && g.players[event.playerId]) {
+    const p = g.players[event.playerId]!;
+    p.toGraveyardThisTurn = { turn: g.turn.number, count: (p.toGraveyardThisTurn?.turn === g.turn.number ? p.toGraveyardThisTurn.count : 0) + 1 };
+  }
+  if (event.type === "milled" && g.players[event.playerId]) {
+    const p = g.players[event.playerId]!;
+    p.milledThisTurn = { turn: g.turn.number, ids: [...(p.milledThisTurn?.turn === g.turn.number ? p.milledThisTurn.ids : []), ...event.cardIds] };
+  }
   (g.events ??= []).push(event);
+}
+
+/** Annonce les cartes meulées d'un joueur (701.17) : un événement groupé, puis un par carte (déclencheurs « one or more » et « a player mills a card »). */
+export function emitMilled(g: GameState, playerId: PlayerId, cardIds: CardInstanceId[]): void {
+  if (cardIds.length === 0) return;
+  const isLand = (id: CardInstanceId) => /\bLand\b/.test(currentTypeLine(g, g.cards[id]!));
+  emit(g, { type: "milled", playerId, amount: cardIds.filter((id) => !isLand(id)).length, total: cardIds.length, cardIds });
+  for (const id of cardIds) emit(g, { type: "milledCard", playerId, cardId: id, land: isLand(id) });
 }
 
 

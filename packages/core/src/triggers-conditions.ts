@@ -303,6 +303,10 @@ export function conditionMatches(
       }
       return c.attached ? !!event.cardId && g.cards[source.instanceId]?.attachedTo === event.cardId : event.cardId === source.instanceId;
     }
+    case "milled":
+      return c.on === "milled" && !c.each && whoseMatches(g, c.whose, source.controllerId, event.playerId) && (!c.nonland || event.amount > 0);
+    case "milledCard":
+      return c.on === "milled" && !!c.each && whoseMatches(g, c.whose, source.controllerId, event.playerId) && (!c.nonland || !event.land);
     case "toGraveyard": {
       if (c.on !== "toGraveyard" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.selfOnly) return event.cardId === source.instanceId;

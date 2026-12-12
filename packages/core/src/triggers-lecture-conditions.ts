@@ -202,6 +202,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
   // Sefris of the Hidden Ways : « one or more creature cards are put into your graveyard from anywhere ».
   if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into (graveyards|your graveyard|an opponent's graveyard) from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: /^your/i.test(m[2]!) ? "you" : /^an opp/i.test(m[2]!) ? "opponent" : "any", cardType: m[1]!.toLowerCase(), batched: true };
+  // Glowing One : « a player mills a nonland card » (une fois par carte) ; The Wise Mothman, Mirelurk Queen : « one or more nonland cards are milled ».
+  if ((m = /^(you|an opponent|a player) mills? an? (nonland )?card$/i.exec(t))) return { on: "milled", whose: whose(m[1]!)!, each: true, ...(m[2] ? { nonland: true } : {}) };
+  if ((m = /^one or more (nonland )?cards are milled$/i.exec(t))) return { on: "milled", whose: "any", ...(m[1] ? { nonland: true } : {}) };
   if (/^~ is put into a graveyard from anywhere$/i.test(t)) return { on: "toGraveyard", whose: "any", selfOnly: true };
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
