@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -376,4 +376,24 @@ test("fond de table : « Par défaut », pierre, bois et image perso ; l'image e
   await expect(table).toHaveCSS("background-image", /wood[^"]*\.webp/);
   await choix.selectOption("stone");
   await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
+});
+
+test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journal", async () => {
+  appli = await lancer(jetDe());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.rouleur!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  // La capacité est sur la pile : Alice passe la priorité, l'adversaire aussi (bot ou scénario), elle se résout.
+  await page.getByRole("button", { name: /Passer la priorité/ }).first().click();
+  const de = page.getByTestId("de-visuel");
+  await expect(de).toBeVisible();
+  await expect(de).toHaveAttribute("data-faces", "20");
+  await expect(de).toHaveAttribute("data-etat", "roule");
+  await expect(de).toHaveAttribute("data-etat", "arrete");
+  // Le chiffre affiché est celui que le moteur a tiré et écrit dans la bande de la table.
+  const resultat = await de.getAttribute("data-resultats");
+  expect(resultat).toMatch(/^\d+$/);
+  await expect(page.locator(".turn-band-event")).toContainText(`d20 → ${resultat}`);
+  await expect(de.locator("text")).toHaveText(resultat!);
+  await page.screenshot({ path: "e2e-captures/jet-de.png" });
 });
