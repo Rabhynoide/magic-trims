@@ -22,6 +22,16 @@ export function lireManaSuites(c: Lecture): boolean {
   {
     const at = sentences.indexOf(sentence);
     const next = (k: number) => (sentences[at + k] ?? "").replace(/\.$/, "");
+    // Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability until end of turn. »
+    if ((m = /^choose ([a-z ]+?) or ([a-z ]+)$/i.exec(s)) && KEYWORD_HELP[m[1]!.toLowerCase()] && KEYWORD_HELP[m[2]!.toLowerCase()]) {
+      const grant = /^(creatures you control|each creature you control|all creatures you control) gains? that ability until end of turn$/i.exec(next(1));
+      const filter = grant ? parsePermanentFilter("creature you control") : null;
+      if (grant && filter) {
+        result.effects.push({ type: "grantAll", filter, keywords: [], chooseKeyword: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] });
+        followUps.push(new RegExp(`^${escapeRe(next(1))}$`, "i"));
+        return true;
+      }
+    }
     // Demonic Consultation : « Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library
     // until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. »
     if (

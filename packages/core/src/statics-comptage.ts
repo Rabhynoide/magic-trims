@@ -198,6 +198,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
       return source.counters[spec.counter] ?? 0;
+    case "ownCounters":
+      return 0; // lu permanent par permanent par la couche 7c (layers.ts)
     case "suspended":
       return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
     case "countersAmong":

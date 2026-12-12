@@ -199,7 +199,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
   }
   // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
-  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into graveyards from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: "any", cardType: m[1]!.toLowerCase(), batched: true };
+  // Sefris of the Hidden Ways : « one or more creature cards are put into your graveyard from anywhere ».
+  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into (graveyards|your graveyard|an opponent's graveyard) from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: /^your/i.test(m[2]!) ? "you" : /^an opp/i.test(m[2]!) ? "opponent" : "any", cardType: m[1]!.toLowerCase(), batched: true };
   if (/^~ is put into a graveyard from anywhere$/i.test(t)) return { on: "toGraveyard", whose: "any", selfOnly: true };
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
@@ -338,6 +339,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Rona, Herald of Invasion : « a source deals damage to ~ » (« that source's controller » : le contrôleur de la source, `eventPlayerId`).
+  if (/^a source deals damage to ~$/i.test(t)) return { on: "damaged", sourceController: true };
   // Wrathful Raptors : « a Dinosaur you control is dealt damage » (tout permanent à vous qui répond au filtre, ~ compris).
   if ((m = /^an? (.+? you control) is dealt damage$/i.exec(t)) && parsePermanentFilterText(m[1]!)) return { on: "damaged", permanent: parsePermanentFilterText(m[1]!)! };
   // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».

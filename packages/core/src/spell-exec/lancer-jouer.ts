@@ -95,6 +95,47 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, suspendCost ? `${caster.name} peut lancer ${cardName(g, c)} de sa main en payant son coût de suspension ${suspendCost} (${sourceName}).` : `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "exileHandRandom": {
+      for (const p of whoOf(effect.who)) {
+        if (p.zones.hand.length === 0) {
+          log(g, null, `${p.name} n'a aucune carte en main à exiler.`);
+          continue;
+        }
+        const r = nextRandom(g.rngState);
+        g.rngState = r.state;
+        const id = p.zones.hand[Math.floor(r.value * p.zones.hand.length)]!;
+        const moved = moveCardTo(g, id, "exile", "top");
+        state.lastExiled = { id: moved.instanceId, zone: "exile" };
+        state.exiledThisWay.push(moved.instanceId);
+        log(g, null, `${p.name} exile ${cardName(g, moved)} de sa main, au hasard (${sourceName}).`);
+      }
+      break;
+    }
+    case "castLastFree": {
+      // Malcolm : la carte défaussée (au cimetière) ; Rona : la carte exilée au hasard. Sans carte, ou si elle a bougé : rien.
+      const id = effect.from === "discarded" ? (state.discardedThisWay ?? []).at(-1) : state.exiledThisWay.at(-1);
+      let c = id ? g.cards[id] : undefined;
+      const zone = effect.from === "discarded" ? "graveyard" : "exile";
+      if (!c || c.zone !== zone) break;
+      if (/\bLand\b/.test(faceTypeLine(g, c, 0))) {
+        // Un terrain ne se lance pas ; Rona peut le mettre sur le champ de bataille sous le contrôle du lanceur (ce n'est pas jouer un terrain).
+        if (!effect.landToBattlefield) {
+          log(g, null, `${cardName(g, c)} est un terrain : il ne peut pas être lancé (${sourceName}).`);
+          break;
+        }
+        if (askReplacementChoice(caster.id, `${sourceName} : mettre ${cardName(g, c)} sur le champ de bataille sous ton contrôle ?`, [{ id: "oui", label: "Le mettre sur le champ de bataille" }, { id: "non", label: "Le laisser exilé" }], "oui") === "oui") {
+          const name = cardName(g, c);
+          moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+          log(g, null, `${caster.name} met ${name} sur le champ de bataille sous son contrôle (${sourceName}).`);
+        }
+        break;
+      }
+      c = editCardOf(g, c);
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
     case "extraLand": {
       const prev = caster.extraLands?.turn === g.turn.number ? caster.extraLands.count : 0;
       caster.extraLands = { turn: g.turn.number, count: prev + effect.count };

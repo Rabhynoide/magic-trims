@@ -85,9 +85,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const restText = joined ? (joined[2] ?? sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/^"\s*/, "").replace(/\.$/, "") : "";
     const becomeAura = !!joined && /^becomes/i.test(joined[1]!);
     let mm: RegExpExecArray | null;
-    if (joined && !becomeAura && /^return enchanted creature card to the battlefield under your control and attach ~ to it$/i.test(restText)) {
-      result.effects.push({ type: "reanimateAttach" });
-      if (!joined[2]) followUps.push(/^"?\s*return enchanted creature card to the battlefield under your control and attach ~ to it$/i);
+    // Dance of the Dead : « Put enchanted creature card onto the battlefield tapped under your control and attach ~ to it. »
+    const reanimated = joined && !becomeAura ? /^(?:return|put) enchanted creature card (?:to|onto) the battlefield( tapped)? under your control and attach ~ to it$/i.exec(restText) : null;
+    if (joined && reanimated) {
+      result.effects.push({ type: "reanimateAttach", ...(reanimated[1] ? { tapped: true } : {}) });
+      if (!joined[2]) followUps.push(/^"?\s*(?:return|put) enchanted creature card (?:to|onto) the battlefield(?: tapped)? under your control and attach ~ to it$/i);
       return true;
     }
     const gy = joined && becomeAura && (mm = /^put (target .+? card from a graveyard) onto the battlefield under your control and attach ~ to it$/i.exec(restText)) ? parseGraveyardTarget(mm[1]!) : null;
@@ -169,6 +171,25 @@ export function lireRetardesLancer(c: Lecture): boolean {
       result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
       return true;
     }
+  }
+  // Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (la carte défaussée par la phrase précédente).
+  if (/^you may cast the discarded card without paying its mana cost$/i.test(s) && result.effects.some((e) => e.type === "discardChoose")) {
+    result.effects.push({ type: "castLastFree", from: "discarded" });
+    return true;
+  }
+  // Rona, Herald of Invasion : « that source's controller exiles a card from their hand at random. If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. »
+  if (/^that source's controller exiles a card from their hand at random$/i.test(s)) {
+    result.effects.push({ type: "exileHandRandom", who: "event" });
+    return true;
+  }
+  if (
+    /^if it's a land card, you may put it onto the battlefield under your control$/i.test(s) &&
+    result.effects.at(-1)?.type === "exileHandRandom" &&
+    /^otherwise, you may cast it without paying its mana cost$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, ""))
+  ) {
+    result.effects.push({ type: "castLastFree", from: "exiled", landToBattlefield: true });
+    followUps.push(/^otherwise, you may cast it without paying its mana cost$/i);
+    return true;
   }
   if (/^if (?:that spell|a spell cast this way) would be put into (?:your|a|their|its owner.s) graveyard, exile it instead$/i.test(s)) {
     const last = result.effects.at(-1);

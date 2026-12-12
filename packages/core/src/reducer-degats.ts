@@ -172,7 +172,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }
   const partner = pairedPartner(g, card);
-  emit(g, { type: "damaged", cardId: card.instanceId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
+  emit(g, { type: "damaged", cardId: card.instanceId, sourceControllerId: from.controllerId, amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: card.lastDamagedTurn !== g.turn.number, ...(from.combat ? { combat: true } : {}), ...(!card.faceDown ? { was: { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex } } : {}) });
   card.lastDamagedTurn = g.turn.number;
   log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${cardName(g, card)}.`);
   return amount;

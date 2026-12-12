@@ -263,6 +263,8 @@ export interface TriggeredAbility {
   ifKickedTimes?: number;
   /** « When ~ enters, if {B}{B} was spent to cast it, … » (cycle des Incarnations) : au moins ces symboles de mana dépensés pour le lancer (« BB »). */
   ifManaSpent?: string;
+  /** Boromir, Warden of the Tower : « Whenever an opponent casts a spell, if no mana was spent to cast it, … » : aucun mana dépensé pour le sort de l'événement. */
+  ifEventNoMana?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";

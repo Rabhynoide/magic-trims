@@ -168,6 +168,11 @@ export function lireRegardMelange(c: Lecture): boolean {
     prev.orSacrifice = true;
     return true;
   }
+  // Plaguecrafter : « Each player who can't discards a card. » (après « each player sacrifices a creature or planeswalker »).
+  if ((m = /^each player who can't discards? (a|one|two|\d+) cards?$/i.exec(s)) && prev?.type === "sacrificeMany" && prev.who === "all") {
+    result.effects.push({ type: "discardPlayers", who: "all", count: amount(m[1]!) as number, ifCantSacrifice: true });
+    return true;
+  }
   if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {
     const parts = (splitPropositions(m[1]!) ?? [m[1]!]).map((p) => parseSpellEffects(p.charAt(0).toUpperCase() + p.slice(1), "~"));
     if (parts.every((p) => p.unknown.length === 0 && p.targets.length === 0 && p.effects.length > 0)) {

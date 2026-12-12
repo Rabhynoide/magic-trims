@@ -190,6 +190,8 @@ export function parseCount(text: string): CountSpec | null {
     if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
   }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
+  if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
   // Butch DeLoria : « for each other Rogue and/or Snake you control ».
   if ((m = /^((?:other )?[a-z]+|(?:other )?[A-Z][a-z]+) and\/or ([A-Z][a-z]+) you control$/.exec(t))) {
@@ -408,6 +410,8 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 export function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Toxrill : « Creatures you don't control » (sans équipes : les permanents des adversaires).
+  line = line.replace(/\b(creatures|permanents|artifacts|enchantments|lands) you don't control\b/i, "$1 your opponents control");
   // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).
   const bare = /^((?:other )?(?:(?:white|blue|black|red|green|non[a-z]+) )?(?:creatures|lands|artifacts|enchantments))( with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|defender))? (gets? .+|ha(?:s|ve) .+)$/i.exec(line);
   if (bare) return parseAnthem(`${bare[1]!} on the battlefield${bare[2] ?? ""} ${bare[3]!}`, noQuoted);

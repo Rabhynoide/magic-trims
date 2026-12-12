@@ -568,6 +568,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifManaSpent = [...manaWasSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
         body = manaWasSpent[2]!;
       }
+      // Boromir, Warden of the Tower : « if no mana was spent to cast it, … » (le sort de l'événement, intervening if 603.4).
+      let ifEventNoMana = false;
+      const noManaSpent = /^if no mana was spent to cast (?:it|that spell), (.+)$/i.exec(body);
+      if (noManaSpent && condition?.on === "cast") {
+        ifEventNoMana = true;
+        body = noManaSpent[1]!;
+      }
       let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
@@ -655,6 +662,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
         ...(ifManaSpent ? { ifManaSpent } : {}),
+        ...(ifEventNoMana ? { ifEventNoMana } : {}),
       });
       continue;
     }

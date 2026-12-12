@@ -61,6 +61,8 @@ export function lireConditions(c: Lecture): boolean {
     if (m[1]) result.alternativeNotYourTurn = true;
     return true;
   }
+  // Vohar : « If you discarded an instant or sorcery card this way, … » se lit comme « If an instant or sorcery card was discarded this way, … ».
+  s = c.s = s.replace(/^if you (discarded|exiled|sacrificed|milled) (?:an?|one or more) (.+? cards?) this way, /i, "If a $2 was $1 this way, ");
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   if ((m = /^if (?:a|an|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
     const way = thisWayOf(`${m[1]!} ${m[2]!}${m[3] ?? ""} this way`);
@@ -274,7 +276,8 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
     const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
     const not = !!m[1];
-    let body = m[2]!;
+    // Rilsa Rael : « that creature also gets +5/+0 » : « also » ne change rien (la phrase précédente a déjà la même cible).
+    let body = m[2]!.replace(/^(that creature|it) also (?=gets? |gains? |has |have )/i, "$1 ");
     const instead = /^instead,? (.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
     if (instead) {
       body = instead[1]!;

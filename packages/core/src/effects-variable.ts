@@ -367,6 +367,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
  * l'effet précédent. `null` si ce n'est pas une de ces tournures.
  */
 export function thisWayOf(text: string): ThisWay | null {
+  // Vohar : « an instant or sorcery card » : l'un ou l'autre type suffit (`anyTypes`).
+  const either = /^(instant or sorcery |creature or planeswalker |artifact or creature |artifact or enchantment )(?=cards? )/i.exec(text.trim());
+  if (either) {
+    const rest = thisWayOf(text.trim().slice(either[0].length));
+    if (!rest) return null;
+    return { ...rest, anyTypes: either[1]!.trim().split(" or ").map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()) };
+  }
   const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];

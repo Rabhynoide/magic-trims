@@ -24,6 +24,8 @@ function unlessFilter(text: string): PermanentFilter | null {
 
 
 export interface Unless {
+  /** Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature » : l'effet n'a lieu que si le payeur a payé (au lieu de « unless »). */
+  ifPaid?: boolean;
   payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController";
   mana?: string;
   life?: number;
@@ -134,6 +136,9 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Smothering Tithe : « that player may pay {2}. If the player doesn't, you create a Treasure token. »
   const tithe = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:doesn't|don't), (.+)$/i.exec(bare);
   if (tithe) return { effects: parseSpellEffects(cap(tithe[2]!), "~"), optional: false, unless: { payer: "event", mana: tithe[1]! } };
+  // Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature. » (l'effet suit le paiement).
+  const danceOfTheDead = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:does|do), (.+)$/i.exec(bare);
+  if (danceOfTheDead) return { effects: parseSpellEffects(cap(danceOfTheDead[2]!), "~"), optional: false, unless: { payer: "event", mana: danceOfTheDead[1]!, ifPaid: true } };
   // Solitary Confinement : « sacrifice ~ unless you discard a card ».
   const discard = /^(.+) unless you discard a card$/i.exec(bare);
   if (discard) return { effects: parseSpellEffects(cap(discard[1]!), "~"), optional: false, unless: { payer: "you", discard: 1 } };
@@ -446,6 +451,10 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\. If they guessed wrong, you may cast it without paying its mana cost\./i, ".")
     // Gathering Stone : « If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't …, you may put it into your graveyard » (choix à la résolution, `lookTopChosen`).
     .replace(/\bIf it's a card of the chosen type, you may reveal it and put it into your hand\.(?: If you don't put the card into your hand, you may put it into your graveyard\.?)?$/i, "")
+    // Malcolm : « If there are four or more chorus counters on ~, you may cast the discarded card without paying its mana cost » (choix de lancer à la résolution, `castLastFree`).
+    .replace(/\bIf there are \w+ or more [a-z]+ counters on ~, you may cast the discarded card without paying its mana cost\.?$/i, "")
+    // Rona : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost » (choix à la résolution, `castLastFree`).
+    .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

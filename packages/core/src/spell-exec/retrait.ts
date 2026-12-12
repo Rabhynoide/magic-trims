@@ -649,7 +649,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "sacrificeMany": {
+      state.sacrificeUnable = [];
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
+        if (!p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id))) state.sacrificeUnable.push(p.id);
         for (const id of source.choices?.[sacrificeKey(effects.indexOf(effect), seat)] ?? []) {
           const c = g.cards[id];
           if (!c || c.zone !== "battlefield" || c.controllerId !== p.id) continue;

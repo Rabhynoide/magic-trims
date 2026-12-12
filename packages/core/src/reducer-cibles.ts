@@ -129,8 +129,9 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     ability.unlessPaid = false;
     if (trigger.unless.echo && g.cards[ability.sourceId]) delete g.cards[ability.sourceId]!.echoDue;
   }
-  if (ability.unlessPaid) {
-    log(g, null, `La capacité de ${ability.sourceName} ne fait rien (le coût a été payé).`);
+  // Dance of the Dead (`ifPaid`) : l'effet n'a lieu que si le coût a été payé.
+  if (trigger?.unless?.ifPaid ? ability.unlessPaid === false : ability.unlessPaid) {
+    log(g, null, `La capacité de ${ability.sourceName} ne fait rien (${trigger?.unless?.ifPaid ? "le coût n'a pas été payé" : "le coût a été payé"}).`);
     moveCardTo(g, card.instanceId, "graveyard", "top");
     return;
   }
