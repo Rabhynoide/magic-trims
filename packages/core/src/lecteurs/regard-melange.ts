@@ -90,6 +90,11 @@ export function lireRegardMelange(c: Lecture): boolean {
     result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)! });
     return true;
   }
+  // Cerebral Download : « Surveil X, where X is the number of artifacts you control. »
+  if ((m = /^surveil X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
+    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)!, surveil: true });
+    return true;
+  }
   if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
     // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
     const n = amount(m[1]!);

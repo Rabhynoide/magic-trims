@@ -27,6 +27,7 @@ export type TriggerEvent =
   | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
+  | { type: "scried"; playerId: PlayerId }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
   | { type: "investigated"; playerId: PlayerId }
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
@@ -235,6 +236,8 @@ type TriggerConditionBase =
   | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean; /** Unbound Flourishing : « an ability with {X} in its activation cost ». */ hasX?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
+  /** « Whenever you scry » ; avec `orSurveil` : « Whenever you scry or surveil » (Matoya, Saheeli, Consul of Oversight). */
+  | { on: "scried"; whose: Whose; orSurveil?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }

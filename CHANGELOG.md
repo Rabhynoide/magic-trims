@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Nettoyage interne : 37 exports inutilisés retirés, aucun changement pour le joueur (PR 673).
 - Taux de victoire de la liste des decks mis à jour avec la campagne bots du 2026-12-11 (31 decks, 1240 parties, moteur 60).
 - Journal : plus de ligne en double pour Sower of Discord, et « sans payer de mana » à la place de « en payant rien » (PR 667).
 - Deck Pantlaza, cartes simples : Tooth and Nail et l'intrication (un mode ou tous les modes en payant le coût), Pantlaza (découvrir X), Belligerent Yearling, Wrathful Raptors, Regal Behemoth (mana de la couleur choisie pour le monarque), From the Rubble, Gishath, Ghalta and Mavren, Bronzebeak Foragers et Descendants' Path sont désormais gérées ; les jetons « Create X … tokens, where X is … » sont aussi mieux lus. 52 cartes Commander gérées de plus (PR 666).

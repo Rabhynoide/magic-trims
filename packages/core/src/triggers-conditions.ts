@@ -458,7 +458,10 @@ export function conditionMatches(
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "manifestedDread":
       return c.on === "manifestedDread" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "scried":
+      return c.on === "scried" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "surveilled":
+      if (c.on === "scried") return Boolean(c.orSurveil) && whoseMatches(g, c.whose, source.controllerId, event.playerId);
       if (c.on !== "surveilled") return false;
       if (c.first && event.nth !== 1) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
