@@ -9,6 +9,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
@@ -929,6 +930,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
       break;
     }
+    case "mayPayCost":
+      applyMayPayCost(c, effect);
+      break;
     case "sacrifice": {
       const picked = source.choices?.[effects.indexOf(effect)]?.[0];
       const chosenId = ability?.choice ?? picked;
