@@ -135,6 +135,23 @@ export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
   return specs[i] ?? (last?.perOpponent || last?.perPlayer || last?.anyNumber ? last : undefined);
 }
 
+/** Un coût payé pendant la résolution (`mayPayCost`), lu par `resolutionCostOf` (activated.ts) : seulement des parties sans mana. */
+export interface ResolutionCost {
+  /** Texte du coût, pour le journal et la question (« sacrifier une créature »). */
+  text: string;
+  /** Engager la source (« you may tap him »). */
+  tapSelf?: boolean;
+  life?: number;
+  energy?: number;
+  sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
+  /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
+  tapOthers?: { filter: PermanentFilter; count: number };
+  exileFromGraveyard?: { filter: GraveyardFilter; count: number };
+  discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };
+  /** Marqueurs retirés de la source (« remove two oil counters from it »). */
+  removeCounter?: { kind: string; count: number };
+}
+
 export interface GraveyardFilter {
   /** Au moins un de ces types (vide : n'importe quelle carte). */
   types: string[];
@@ -1189,6 +1206,11 @@ type EffectBase =
       /** Primordial Hydra : « on ~ » (`self`) ; Fractal Harness : « on it » (la créature de l'événement, `event`). */
       on?: "self" | "event";
     }
+  /**
+   * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant
+   * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
+   */
+  | { type: "mayPayCost"; cost: ResolutionCost }
   /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
   | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Dream Eater : « When you do, you may … » (le contrôleur choisit à la résolution). */ optional?: true; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */

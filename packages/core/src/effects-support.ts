@@ -101,6 +101,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   // « Partner with X » : la paire est vérifiée au deck ; à l'arrivée, un joueur ciblé peut chercher le partenaire (capacité déclenchée, triggers.ts).
   if (/^Partner with [^.]+$/i.test(line)) return { title: "Partenaire avec", status: "auto" };
+  // Épuiser (701.43) : « You may exert this creature as it attacks. » se choisit en déclarant les attaquants (`declareAttackers`, `mayExert`).
+  if (/^You may exert (?:this creature|~|[A-Z][^.]*?) as (?:it|he|she|they) attacks?\.?$/.test(line)) return { title: "Épuiser", status: "auto" };
+
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
