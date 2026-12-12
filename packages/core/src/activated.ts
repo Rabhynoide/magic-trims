@@ -11,6 +11,7 @@ import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
+import type { ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
 import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
@@ -293,6 +294,57 @@ function parseActivationCost(text: string): ActivationCost | null {
     } else return null;
   }
   return cost;
+}
+
+/**
+ * 603.12 / 608.2c : le coût d'un « you may <coût>. When you do, … » payé pendant la résolution (`mayPayCost`) : « tap two untapped creatures you control »,
+ * « sacrifice another creature », « exile two cards from your graveyard », « discard a creature card », « remove two oil counters from it », « pay 2 life »,
+ * « pay {E}{E} », « tap him », reliés par « and ». `null` si une partie n'est pas comprise ou demande du mana (payé autrement, `payMana` des déclencheurs).
+ */
+export function resolutionCostOf(text: string): ResolutionCost | null {
+  const t = text.trim().replace(/\.$/, "");
+  if (/\{(?!E\})[^}]+\}/.test(t)) return null;
+  const parts = t.split(/,? and |, /i).map((p) => p.trim().replace(/ from (?:it|him|her|this creature|this artifact|this permanent)$/i, " from ~"));
+  const out: ResolutionCost = { text: t };
+  for (const part of parts) {
+    if (/^tap (?:~|it|him|her|this creature)$/i.test(part)) {
+      out.tapSelf = true;
+      continue;
+    }
+    // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
+    const another = /^tap another untapped (.+? you control)$/i.exec(part);
+    if (another) {
+      const filter = parsePermanentFilterText(another[1]!);
+      if (!filter || out.tapOthers) return null;
+      out.tapOthers = { count: 1, filter: { ...filter, controller: "you", state: "untapped" } };
+      continue;
+    }
+    const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapAttached || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.exileFromGraveyard?.countX || c.removeCounter?.any) return null;
+    if (c.life) out.life = (out.life ?? 0) + c.life;
+    if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
+    if (c.sacrifice) {
+      if (out.sacrifice) return null;
+      out.sacrifice = { filter: c.sacrifice, count: c.sacrificeCount ?? 1, ...(c.sacrificeOther ? { another: true } : {}) };
+    }
+    if (c.tapOthers) {
+      if (out.tapOthers) return null;
+      out.tapOthers = c.tapOthers;
+    }
+    if (c.exileFromGraveyard) {
+      if (out.exileFromGraveyard) return null;
+      out.exileFromGraveyard = { filter: c.exileFromGraveyard.filter, count: c.exileFromGraveyard.count };
+    }
+    if (c.discardCards) {
+      if (out.discard) return null;
+      out.discard = { count: c.discardCards, ...(c.discardType ? { type: c.discardType } : {}), ...(c.discardSubtype ? { subtype: c.discardSubtype } : {}), ...(c.discardFilter ? { filter: c.discardFilter } : {}) };
+    }
+    if (c.removeCounter) {
+      if (out.removeCounter) return null;
+      out.removeCounter = { kind: c.removeCounter.kind, count: c.removeCounter.count };
+    }
+  }
+  return Object.keys(out).length > 1 ? out : null;
 }
 
 /**
