@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetPiece, dePlanaire, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -396,4 +396,31 @@ test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journa
   await expect(page.locator(".turn-band-event")).toContainText(`d20 → ${resultat}`);
   await expect(de.locator("text")).toHaveText(resultat!);
   await page.screenshot({ path: "e2e-captures/jet-de.png" });
+});
+
+test("pile ou face visuel : la pièce tourne puis s'arrête sur l'issue du journal", async () => {
+  appli = await lancer(jetPiece());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.lanceur!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  await page.getByRole("button", { name: /Passer la priorité/ }).first().click();
+  const piece = page.getByTestId("piece-visuelle");
+  await expect(piece).toBeVisible();
+  await expect(piece).toHaveAttribute("data-etat", "roule");
+  await expect(piece).toHaveAttribute("data-etat", "arrete");
+  const resultat = await piece.getAttribute("data-resultat");
+  await expect(page.locator(".turn-band-event")).toContainText(resultat === "gagne" ? "gagné" : "perdu");
+});
+
+test("dé planaire visuel : le cube roule puis montre la face tirée", async () => {
+  appli = await lancer(dePlanaire());
+  const { page } = appli;
+  await page.getByRole("button", { name: "Dé planaire" }).click();
+  const de = page.getByTestId("de-planaire");
+  await expect(de).toBeVisible();
+  await expect(de).toHaveAttribute("data-etat", "roule");
+  await expect(de).toHaveAttribute("data-etat", "arrete");
+  const face = await de.getAttribute("data-face");
+  expect(["planeswalk", "chaos", "blank"]).toContain(face);
+  await expect(page.locator(".turn-band-event")).toContainText("dé planaire");
 });

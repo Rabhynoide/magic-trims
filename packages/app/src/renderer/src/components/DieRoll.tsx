@@ -3,9 +3,27 @@ import type { TableEvent } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
 
 /** Durée du roulé selon le réglage d'animations (« Aucune » : le résultat s'affiche tout de suite). */
-const ROLL_MS = { full: 1000, reduced: 300, off: 0 } as const;
+export const ROLL_MS = { full: 1000, reduced: 300, off: 0 } as const;
 
 /** Nombre de côtés du polygone qui représente le dé (0 : rond, pour les dés sans forme usuelle). */
+/** Vrai pendant la durée du roulé (selon le réglage d'animations), faux ensuite ; `tick` avance pour les chiffres décoratifs. */
+export function useRolling(): { rolling: boolean; tick: number } {
+  const level = useSyncExternalStore(animationPrefs.subscribe, animationPrefs.getLevel);
+  const duration = ROLL_MS[level];
+  const [rolling, setRolling] = useState(duration > 0);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (duration === 0) return setRolling(false);
+    const stop = setTimeout(() => setRolling(false), duration);
+    const spin = setInterval(() => setTick((t) => t + 1), 70);
+    return () => {
+      clearTimeout(stop);
+      clearInterval(spin);
+    };
+  }, [duration]);
+  return { rolling, tick };
+}
+
 function polygonSides(faces: number): number {
   return { 4: 3, 6: 4, 8: 4, 10: 5, 12: 5, 20: 6 }[faces] ?? 0;
 }
@@ -38,21 +56,9 @@ function Die(props: { faces: number; shown: number; rolling: boolean }) {
  */
 export function DieRoll(props: { event: TableEvent }) {
   const { event } = props;
-  const level = useSyncExternalStore(animationPrefs.subscribe, animationPrefs.getLevel);
   const faces = event.sides ?? 6;
   const results = (event.values ?? (event.value !== undefined ? [event.value] : [])).slice(0, 12);
-  const duration = ROLL_MS[level];
-  const [rolling, setRolling] = useState(duration > 0);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (duration === 0) return setRolling(false);
-    const stop = setTimeout(() => setRolling(false), duration);
-    const spin = setInterval(() => setTick((t) => t + 1), 70);
-    return () => {
-      clearTimeout(stop);
-      clearInterval(spin);
-    };
-  }, [duration]);
+  const { rolling, tick } = useRolling();
   if (results.length === 0) return null;
   return (
     <div className="die-roll" data-testid="de-visuel" data-etat={rolling ? "roule" : "arrete"} data-faces={faces} data-resultats={results.join(",")} role="img" aria-label={event.text}>
@@ -63,6 +69,46 @@ export function DieRoll(props: { event: TableEvent }) {
         ))}
       </div>
       {!rolling && event.total !== undefined && <div className="die-roll-total" data-testid="de-total">= {event.total}</div>}
+    </div>
+  );
+}
+
+/**
+ * Pile ou face visuel : une pièce tourne sur elle-même environ une seconde, puis s'arrête sur
+ * l'issue écrite dans le journal (gagné ou perdu). Le journal ne dit pas pile ou face : la pièce
+ * montre seulement le résultat pour le joueur qui lance.
+ */
+export function CoinFlip(props: { event: TableEvent }) {
+  const { event } = props;
+  const { rolling } = useRolling();
+  const won = event.won === true;
+  return (
+    <div className="die-roll" data-testid="piece-visuelle" data-etat={rolling ? "roule" : "arrete"} data-resultat={won ? "gagne" : "perdu"} role="img" aria-label={event.text}>
+      <div className={`coin-flip ${rolling ? "rolling" : won ? "won" : "lost"}`}>{rolling ? "🪙" : won ? "✓" : "✗"}</div>
+      {!rolling && <div className="die-roll-total">{won ? "Gagné" : "Perdu"}</div>}
+    </div>
+  );
+}
+
+const PLANAR_SYMBOLS = { planeswalk: "🌀", chaos: "⚡", blank: "" } as const;
+
+/** Dé planaire : un cube à six faces qui roule, puis montre le symbole obtenu (planeswalk, chaos ou face vierge). */
+export function PlanarDieRoll(props: { event: TableEvent }) {
+  const { event } = props;
+  const { rolling, tick } = useRolling();
+  const face = event.face ?? "blank";
+  const cycle = ["🌀", "⚡", "", "", "", ""];
+  return (
+    <div className="die-roll" data-testid="de-planaire" data-etat={rolling ? "roule" : "arrete"} data-face={face} role="img" aria-label={event.text}>
+      <div className="die-roll-dice">
+        <svg className={`die-roll-die ${rolling ? "rolling" : ""}`} viewBox="0 0 100 100" aria-hidden="true">
+          <polygon points={points(4, Math.PI / 4)} strokeLinejoin="round" />
+          <text x="50" y="50" textAnchor="middle" dominantBaseline="central" className={rolling ? "" : "die-roll-value"}>
+            {rolling ? cycle[(tick * 5) % 6] : PLANAR_SYMBOLS[face]}
+          </text>
+        </svg>
+      </div>
+      {!rolling && <div className="die-roll-total">{face === "planeswalk" ? "Planeswalk !" : face === "chaos" ? "Chaos !" : "Face vierge"}</div>}
     </div>
   );
 }

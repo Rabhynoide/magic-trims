@@ -18,6 +18,11 @@ describe("Événements publics de la table", () => {
     expect(tableEventFromLog("Alice lance 3 d6 : 2, 5, 6.")).toMatchObject({ kind: "die", sides: 6, values: [2, 5, 6], value: 6 });
     expect(tableEventFromLog("Alice lance un dé à 12 faces : 7.")).toMatchObject({ kind: "die", sides: 12, values: [7] });
   });
+  it("dé planaire", () => {
+    expect(tableEventFromLog("Alice lance le dé planaire : planeswalk !")).toMatchObject({ kind: "planar", face: "planeswalk" });
+    expect(tableEventFromLog("Alice lance le dé planaire (coût : {1}) : chaos (Plan X) !")).toMatchObject({ kind: "planar", face: "chaos" });
+    expect(tableEventFromLog("Alice lance le dé planaire : rien.")).toMatchObject({ kind: "planar", face: "blank" });
+  });
   it("vote", () => {
     expect(tableEventFromLog("Résultat du vote : sprout 2, harvest 1.")).toMatchObject({ kind: "vote", text: "Vote : sprout 2, harvest 1" });
   });
