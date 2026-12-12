@@ -258,7 +258,7 @@ export function activateAbility(
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
   const reducedMana = cost.reduction
-    ? reduceGenericCost(cost.mana, cost.reduction.amount * actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per, actor.id)).length)
+    ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
     : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
   const reducedAbility = abilityReduction > 0 ? reduceGenericCost(handReduced, abilityReduction) : handReduced;

@@ -280,7 +280,15 @@ export function flushTriggers(g: GameState): boolean {
   if (g.delayedTriggers?.length) {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
-    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number || !!d.untilTurnOf);
+    // Nuka-Nuke Launcher : « until the end of defending player's next turn » : la capacité vit jusqu'à la fin du premier tour de ce joueur après sa création.
+    g.delayedTriggers = g.delayedTriggers.flatMap((d) => {
+      const u = d.untilTurnOf;
+      if (!u) return [d];
+      const started = u.turn ?? (g.turn.number > u.after && g.turn.activePlayerId === u.playerId ? g.turn.number : undefined);
+      if (started !== undefined && g.turn.number > started) return [];
+      return [started === u.turn ? d : { ...d, untilTurnOf: { ...u, turn: started } }];
+    });
     g.delayedTriggers.forEach((d, i) => {
       // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
       if (d.step === "event") {

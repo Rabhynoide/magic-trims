@@ -6,7 +6,7 @@ import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { abilitiesOf } from "../src/triggers.js";
 import type { CardData, GameState } from "../src/types.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import deck from "./mutant-menace-simples-oracle.json" with { type: "json" };
 
 // Deck Mutant Menace (commandant The Wise Mothman) : cartes « simples » du Prompt moteur, avec leur texte Oracle exact.
@@ -131,5 +131,83 @@ describe("Cartes meulées (événement « milled »)", () => {
     g = stack(g, "p2", ["Land", "Land", "Land"]);
     g = castMill(g);
     expect(g.cards[q]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+});
+
+/** p1 attaque p2 avec la créature `id` et on va jusqu'après les blessures de combat. */
+function attackAndHit(g: GameState, id: string): GameState {
+  g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+  g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: id, defender: "p2" }] });
+  return resolveAll(advanceUntil(g, (s) => s.turn.step === "combatDamage" || s.turn.step === "endCombat"));
+}
+const rad = (g: GameState, p: string) => g.players[p]!.counters.rad ?? 0;
+
+describe("Radiation", () => {
+  it("Infesting Radroach : autant de marqueurs rad que de blessures de combat", () => {
+    let g = toMain(newTestGame(2));
+    let r: string;
+    [g, r] = put(g, "p1", real("Infesting Radroach"));
+    g = attackAndHit(g, r);
+    expect(rad(g, "p2")).toBe(g.cardData[g.cards[r]!.cardId]!.power === "2" ? 2 : Number(g.cardData[g.cards[r]!.cardId]!.power));
+  });
+
+  it("Vexing Radgull : deux marqueurs sans radiation, sinon prolifération", () => {
+    let g = toMain(newTestGame(2));
+    let r: string;
+    [g, r] = put(g, "p1", real("Vexing Radgull"));
+    const first = attackAndHit(g, r);
+    expect(rad(first, "p2")).toBe(2);
+    // Avec déjà de la radiation : prolifération (le choix est demandé), pas deux marqueurs de plus.
+    g.players.p2!.counters.rad = 1;
+    // La prolifération demande un choix (pas de marqueur de plus automatique).
+    expect(() => attackAndHit(g, r)).toThrow(/choisir/);
+  });
+
+  it("Nightkin Ambusher : impossible à bloquer si le défenseur a un marqueur rad", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, blocker: string;
+    [g, a] = put(g, "p1", real("Nightkin Ambusher"));
+    g = resolveAll(g);
+    [g, blocker] = put(g, "p2", bear("Bloqueur"));
+    g.players.p2!.counters.rad = 1;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }] });
+    g = resolveAll(g);
+    g = advanceUntil(g, (s) => s.turn.step === "declareBlockers");
+    expect(refuse(g, "p2", { type: "declareBlockers", blocks: [{ blockerId: blocker, attackerId: a }] })).toMatch(/bloqu/i);
+  });
+
+  it("Contaminated Drink : pioche X cartes puis reçoit la moitié de X (arrondie au-dessus) en marqueurs rad", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Contaminated Drink"), 1);
+    g = mana(g, "p1", "UUUUUUUBBBBBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, x: 5 });
+    g = resolveAll(g);
+    expect(rad(g, "p1")).toBe(3);
+  });
+
+  it("Strong : la radiation fait gagner des PV au lieu d'en faire perdre", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Strong, the Brutish Thespian"));
+    g = resolveAll(g);
+    g.players.p1!.counters.rad = 2;
+    g = stack(g, "p1", ["Creature — Bear", "Creature — Bear", "Creature — Bear"]);
+    const before = g.players.p1!.life;
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    g = resolveAll(advanceUntil(g, (s) => s.turn.activePlayerId === "p1" && s.turn.step === "main1" && s.stack.length > 0));
+    expect(g.players.p1!.life).toBeGreaterThan(before);
+  });
+
+  it("Mariposa Military Base : jouée engagée, elle donne deux marqueurs rad ; sinon dégagée sans radiation", () => {
+    for (const tapped of [false, true]) {
+      let g = toMain(newTestGame(2));
+      let land: string;
+      [g, land] = inHand(g, "p1", real("Mariposa Military Base"), 0);
+      g = act(g, "p1", { type: "playLand", cardId: land, ...(tapped ? { untap: true } : {}) });
+      expect(g.cards[land]!.tapped).toBe(tapped);
+      expect(rad(g, "p1")).toBe(tapped ? 2 : 0);
+    }
   });
 });

@@ -348,6 +348,8 @@ export type StaticAbility =
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
   | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
+  /** Mariposa Military Base : « You may have this land enter tapped. If you do, you get two rad counters. » (le joueur choisit en jouant le terrain). */
+  | { kind: "entersTappedForRad"; count: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";

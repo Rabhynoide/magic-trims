@@ -95,7 +95,7 @@ export interface ActivationCost {
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
   station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
-  reduction?: { amount: number; per: PermanentFilter };
+  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string };
   /** Arm-Mounted Anchor : « This ability costs {2} less to activate if you have one or fewer cards in hand. » */
   handReduction?: { amount: number; maxCards: number };
 }
@@ -603,7 +603,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
   }
   const reduction = /\s*This ability costs \{(\d+)\} less to activate for each ([^.]+)\.?$/i.exec(body);
-  if (reduction) {
+  const perCounter = reduction && /^(rad|poison|experience|energy) counter you have$/i.exec(reduction[2]!);
+  if (reduction && perCounter) {
+    cost.reduction = { amount: parseInt(reduction[1]!, 10), perPlayerCounter: perCounter[1]!.toLowerCase() };
+    body = body.slice(0, reduction.index);
+  } else if (reduction) {
     const per = parsePermanentFilterText(reduction[2]!);
     if (!per) return null;
     cost.reduction = { amount: parseInt(reduction[1]!, 10), per };
