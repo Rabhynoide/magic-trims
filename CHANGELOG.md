@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Kicker : seules les cibles de la partie qui aura lieu sont demandées (Tear Asunder, Jilt, Rushing River…) ; Thieving Skydiver et Sadistic Sacrament gérés ; 19 177 cartes Commander gérées (PR 675).
 - Regard et surveillance : « Whenever you scry », « Whenever you scry or surveil » (Matoya, Saheeli, Diviner of Victory…) et « Surveil X, where X is… » (Cerebral Download) ; +13 cartes Commander gérées (PR 674).
 - Nettoyage interne : 37 exports inutilisés retirés, aucun changement pour le joueur (PR 673).
 - Taux de victoire de la liste des decks mis à jour avec la campagne bots du 2026-12-11 (31 decks, 1240 parties, moteur 60).
