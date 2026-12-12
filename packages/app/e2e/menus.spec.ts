@@ -407,6 +407,8 @@ test("jetons : le vrai visuel officiel quand il existe, le visuel générique si
   await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
   await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
   await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
+});
+
 test("pile ou face visuel : la pièce tourne puis s'arrête sur l'issue du journal", async () => {
   appli = await lancer(jetPiece());
   const { page } = appli;
