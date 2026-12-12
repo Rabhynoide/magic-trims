@@ -505,6 +505,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^put (?:the same number and kind of|its) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
+  // The Locust God, Rienne : « return it to its owner's hand at the beginning of the next end step » (603.7 : capacité retardée sur la carte de l'événement, au cimetière).
+  // Tiana, Ship's Caretaker : « you may return that card … » (le choix à la résolution de la capacité retardée).
+  // Rakalite : « Return ~ to its owner's hand at the beginning of the next end step » (la source) ; après une cible : cette cible (Barbarian Guides).
+  if ((m = /^(you may )?return (it|~) to its owner's hand at the beginning of the next end step$/i.exec(s))) {
+    if (m[2] === "~") return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: "self" }];
+    if (lastTarget() >= 0) return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: { target: lastTarget() } }];
+    return [{ type: "eventCardToHandAtEnd", ...(m[1] ? { optional: true as const } : {}) }];
+  }
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
