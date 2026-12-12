@@ -16,7 +16,7 @@ describe("mana de chaque couleur parmi les permanents (#671)", () => {
     [g, id] = put(g, "p1", bloom());
     g = act(g, "p1", { type: "tapForMana", cardId: id });
     expect(g.players["p1"]!.manaPool.G).toBe(1);
-    expect(g.log.some((l) => /à la main/.test(l.text))).toBe(false);
+    expect(g.log.some((l) => /à la main/.test(l.message))).toBe(false);
   });
 
   it("avec des permanents rouge et bleu : {G}{R}{U}, rien pour l'incolore", () => {
