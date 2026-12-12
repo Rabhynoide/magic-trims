@@ -291,7 +291,7 @@ export function conditionMatches(
     case "crewed":
       return c.on === "crewed" && event.cardId === source.instanceId && (!c.first || event.first);
     case "damaged": {
-      if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat)) return false;
+      if (c.on !== "damaged" || (c.first && !event.first) || (c.combat && !event.combat) || (c.minAmount && event.amount < c.minAmount)) return false;
       if (c.orPaired && event.cardId !== source.instanceId && event.pairedWith === source.instanceId) return true;
       if (c.permanent) {
         // Wrathful Raptors : le permanent blessé (même mort de ces blessures : dernière information connue, 603.10a / 603.2).
