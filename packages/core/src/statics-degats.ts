@@ -333,12 +333,12 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   })();
   if (target.card) {
     staticsOf(g, target.card).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.toSelf && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : undefined);
+      if (s.kind === "preventDamage" && s.toSelf && (!s.when || staticConditionHolds(g, s.when, target.card!)) && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : undefined);
     });
   }
   if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
     staticsOf(g, sourcePermanent).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.bySelf && (!s.combat || source.combat) && (!s.toCreatures || (!!target.card && isCreature(g, target.card)))) {
+      if (s.kind === "preventDamage" && s.bySelf && (!s.when || staticConditionHolds(g, s.when, sourcePermanent)) && (!s.combat || source.combat) && (!s.toCreatures || (!!target.card && isCreature(g, target.card)))) {
         const hit = target.card;
         prevent(`preventDamageBy:${sourcePermanent.instanceId}:${i}`, `${nm(g, sourcePermanent)} : prévient les blessures qu'elle inflige`, () => 0, s.shuffleTarget && hit ? () => { editCardOf(g, hit).shuffleIntoLibrary = true; } : undefined);
       }
@@ -353,7 +353,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       });
     }
     staticsOf(g, c).forEach((s, i) => {
-      if (s.kind !== "preventDamageGroup" || (s.combat && !source.combat) || (s.noncombat && source.combat)) return;
+      if (s.kind !== "preventDamageGroup" || (s.when && !staticConditionHolds(g, s.when, c)) || (s.combat && !source.combat) || (s.noncombat && source.combat)) return;
       const hit =
         target.player !== undefined
           ? !!s.you && target.player === c.controllerId
@@ -366,7 +366,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.
     if (c.attachedTo && (c.attachedTo === target.card?.instanceId || c.attachedTo === sourcePermanent?.instanceId)) {
       staticsOf(g, c).forEach((s, i) => {
-        if (s.kind !== "preventDamageAttached" || (s.combat && !source.combat)) return;
+        if (s.kind !== "preventDamageAttached" || (s.when && !staticConditionHolds(g, s.when, c)) || (s.combat && !source.combat)) return;
         if ((s.to && c.attachedTo === target.card?.instanceId) || (s.by && !source.spell && c.attachedTo === sourcePermanent?.instanceId)) {
           prevent(`preventDamageAttached:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
         }
@@ -379,7 +379,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     if (playerProtectedFrom(g, target.player, source.controllerId)) prevent("protection", "Protection du joueur", () => 0);
     for (let c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
-        if (s.kind === "preventToYou") {
+        if (s.kind === "preventToYou" && (!s.when || staticConditionHolds(g, s.when, c))) {
           c = editCardOf(g, c);
           prevent(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);
         } else if (s.kind === "doubleDamage" && !s.self) add(`doubleDamage:${c.instanceId}:${i}`, `${nm(g, c)} : blessures doublées`, (n) => n * 2);

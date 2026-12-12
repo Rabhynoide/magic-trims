@@ -378,10 +378,10 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
         continue;
       }
       // Natural Order : « green creature » (une couleur exigée).
-      if (COLORS[mod] && CARD_TYPES.includes(base)) {
+      if (COLORS[mod] && (CARD_TYPES.includes(base) || base === "permanent")) {
         (filter.colors ??= []).push(COLORS[mod]!);
         w = base;
-      } else if (mod.startsWith("non") && COLORS[mod.slice(3)] && CARD_TYPES.includes(base)) {
+      } else if (mod.startsWith("non") && COLORS[mod.slice(3)] && (CARD_TYPES.includes(base) || base === "permanent")) {
         // Snuff Out : « nonblack creature » (une couleur exclue).
         (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
         w = base;

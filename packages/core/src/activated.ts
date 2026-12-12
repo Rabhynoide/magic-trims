@@ -671,7 +671,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
   const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo";

@@ -376,3 +376,53 @@ describe("Blessures qui ne peuvent pas être prévenues (615.12)", () => {
     }
   });
 });
+
+const INKSHIELD = oracle("Inkshield", "Instant", "{3}{W}{B}", "Prevent all combat damage that would be dealt to you this turn. For each 1 damage prevented this way, create a 2/1 white and black Inkling creature token with flying.");
+const SHOCK = fakeCard("Choc", { typeLine: "Instant", manaCost: "{R}", manaValue: 1, colors: ["R"], oracleText: "Choc deals 2 damage to any target." });
+
+describe("Prévention : jetons par blessure prévenue et préventions conditionnelles (615)", () => {
+  it("Inkshield : un jeton Inkling par blessure de combat prévenue", () => {
+    expect(cardSupport(INKSHIELD)).toMatchObject({ level: "full", unknown: [] });
+    let g = newTestGame(2);
+    let bear: string, shield: string;
+    [g, bear] = put(g, "p1", creature("Ours", ["G"], "3"));
+    [g, shield] = inHand(g, "p2", INKSHIELD);
+    g = attack(g, [bear]);
+    g = mana(g, "p2", "WBCCC");
+    g = castAndChoose(g, shield, {});
+    g = resolveAll(g);
+    expect(g.players.p2!.life).toBe(40);
+    const inklings = g.players.p2!.zones.battlefield.filter((id) => g.cards[id]!.isToken);
+    expect(inklings).toHaveLength(3);
+  });
+
+  it("« As long as … , prevent all damage that would be dealt to ~ » : seulement quand la condition est remplie", () => {
+    const ward = fakeCard("Gardien", { typeLine: "Creature — Soldier", power: "2", toughness: "2", oracleText: "As long as you control an artifact, prevent all damage that would be dealt to this creature." });
+    expect(cardSupport(ward)).toMatchObject({ level: "full", unknown: [] });
+    const relic = fakeCard("Relique", { typeLine: "Artifact", oracleText: "" });
+    for (const withArtifact of [true, false]) {
+      let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+      let w: string, shock: string;
+      [g, w] = put(g, "p1", ward);
+      if (withArtifact) g = put(g, "p1", relic, 1)[0];
+      [g, shock] = inHand(g, "p1", SHOCK, 2);
+      g = mana(g, "p1", "R");
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: shock, targets: [{ kind: "card", id: w }] }));
+      expect(g.cards[w]!.zone, `artefact : ${withArtifact}`).toBe(withArtifact ? "battlefield" : "graveyard");
+    }
+  });
+
+  it("« During your turn, prevent all damage that would be dealt to you » : pendant le tour de son contrôleur seulement", () => {
+    const sanctuary = fakeCard("Sanctuaire", { typeLine: "Enchantment", oracleText: "During your turn, prevent all damage that would be dealt to you." });
+    expect(cardSupport(sanctuary)).toMatchObject({ level: "full", unknown: [] });
+    for (const owner of ["p1", "p2"]) {
+      let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+      let shock: string;
+      g = put(g, owner, sanctuary)[0];
+      [g, shock] = inHand(g, "p1", SHOCK, 1);
+      g = mana(g, "p1", "R");
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: shock, targets: [{ kind: "player", id: owner }] }));
+      expect(g.players[owner]!.life, owner).toBe(owner === "p1" ? 40 : 38);
+    }
+  });
+});
