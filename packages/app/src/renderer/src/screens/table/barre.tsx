@@ -10,6 +10,7 @@ import { session } from "../../session";
 import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
+import { DieRoll } from "../../components/DieRoll";
 
 /** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
 function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
@@ -123,6 +124,7 @@ export function TurnBand(props: { view: GameView; isActive: boolean }) {
           }),
         )}
       </span>
+      {event?.kind === "die" && <DieRoll key={event.key} event={event} />}
       {event && (
         <span className="turn-band-event" key={event.key} role="status">
           {event.kind === "coin" && <span className="coin">🪙 </span>}

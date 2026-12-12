@@ -55,6 +55,7 @@ export const CARTES = {
     ],
   }),
   oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
+  rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -222,6 +223,16 @@ export function payerPvMana(): Scenario {
   const g = base(2);
   g.players.p1!.lifeForMana = g.turn.number;
   return { game: g, ids: {} };
+}
+
+/** Un artefact « {T}: Roll a d20 » en jeu : son activation affiche le dé visuel au centre de la table. */
+export function jetDe(): Scenario {
+  let g = base(2);
+  let rouleur: string;
+  ({ g, id: rouleur } = enJeu(g, "p1", CARTES.rouleur));
+  // Bruno (seul adversaire, non piloté) passe la priorité tout seul : la capacité se résout dès qu'Alice passe.
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { rouleur } };
 }
 
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */

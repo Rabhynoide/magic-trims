@@ -18,6 +18,10 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 - **Repères** : `data-testid` en français : `carte` (avec `data-instance-id`, `data-card-name`), `menu-contextuel`, `menu-entree`, `badge-effet`, `marqueur`, `table`, `cartes-connues`, `nom-joueur`, `reprendre-partie`, `nouvelle-partie`.
 - **Nouveau test** : ajouter une fonction de scénario (texte Oracle exact), un `test(...)` dans `e2e/menus.spec.ts`, avec `menuDeCarte(page, id)` pour lire les entrées d'un menu.
 
+## Scénarios utiles
+
+- `jetDe()` : artefact « {T}: Roll a d20 » ; Bruno a `setAutoPass: endStep`, donc la capacité se résout dès qu'Alice passe la priorité (un seul joueur est piloté). Test du dé visuel (`data-testid="de-visuel"`, `data-etat` roule / arrete, `data-resultats`).
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.
