@@ -92,6 +92,7 @@ Données (`/data`) : `central.sqlite` (+ `-wal`, `-shm`), `tables/<id>.json` (r�
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | obligatoires | Application Discord (sans elles : 503 partout) |
 | `ADMIN_KEY` | aucune | Clé d'administration, 24 caractères au moins |
 | `DISCORD_WEBHOOK_URL` / `_RESULTS_` / `_DECKS_` / `_BUGS_WEBHOOK_URL` | aucun | Annonces : table ouverte, résultat, deck partagé, post du forum des bugs (webhook créé **sur le forum**). Aucune mention possible ; webhook en échec = journalisé seulement |
+| `MAGIC_TRIMS_RELAIS_GITHUB_JETON` / `_DEPOT` / `_INTERVALLE` | aucun / `Rabhynoide/magic-trims` / `15` min | Le cron de GitHub saute presque tous ses passages : le serveur lance lui-même le workflow « Forum Discord vers issues » (`workflow_dispatch`, branche `main`). Jeton GitHub « fine-grained » limité à ce dépôt, permission **Actions : écriture** seulement. Sans jeton : rien (le cron reste en secours) |
 | `DISCORD_BUGS_TAG_IDS` | aucun | Étiquettes du forum posées sur chaque post (virgules) |
 | `MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR`, `_ROLES` | aucun | Connexion à `/admin` par Discord : identifiants du serveur et des rôles autorisés |
 | `MAGIC_TRIMS_WATCHTOWER_URL`, `_JETON` | aucun | Sans eux, `/admin` signale seulement les nouvelles versions |
