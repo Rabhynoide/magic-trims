@@ -2,7 +2,7 @@ import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
 import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
-import { withLayerScope, characteristicsBeforePT } from "./layers.js";
+import { withLayerScope, characteristicsBeforePT, memoInScope } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { STEP_LABELS, type TurnStep } from "./turn.js";
 import { type AutoPass, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState, type PriorityStops } from "./types.js";
@@ -261,8 +261,10 @@ export function cardManaRestrictions(g: GameState, card: CardInstance): (ManaRes
  */
 function cardManaDetailed(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
   // Sur un état gelé (essais de coups des bots), le résultat ne change plus : un calcul par carte et par état.
+  // Dans une portée des couches (recherche d'une source de mana), la partie ne change pas non plus : un calcul par carte,
+  // sinon chaque symbole à payer relit tous les permanents (des centaines de Trésors : #670).
   if (textOverride !== undefined) return cardManaDetailedCalc(g, card, textOverride);
-  return memoEtatGele(g, card, () => cardManaDetailedCalc(g, card));
+  return memoEtatGele(g, card, () => (g.cards[card.instanceId] === card ? memoInScope(g, `mana:${card.instanceId}`, () => cardManaDetailedCalc(g, card)) : cardManaDetailedCalc(g, card)));
 }
 
 function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: string): ManaOption[] {
@@ -365,9 +367,9 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
 
 
 
-/** Les « donne une capacité de mana » écrites sur les permanents, dans l'ordre des joueurs (un seul parcours par état gelé). */
+/** Les « donne une capacité de mana » écrites sur les permanents, dans l'ordre des joueurs (un seul parcours par état gelé ou par portée des couches). */
 function manaGrantsOnBattlefield(g: GameState): { other: CardInstance; grant: NonNullable<ReturnType<typeof grantedManaAbility>> }[] {
-  return memoEtatGele(g, "dons-de-mana", () => {
+  return memoEtatGele(g, "dons-de-mana", () => memoInScope(g, "dons-de-mana", () => {
     const out: { other: CardInstance; grant: NonNullable<ReturnType<typeof grantedManaAbility>> }[] = [];
     for (const pid of g.turnOrder) {
       for (const id of g.players[pid]?.zones.battlefield ?? []) {
@@ -383,7 +385,7 @@ function manaGrantsOnBattlefield(g: GameState): { other: CardInstance; grant: No
       }
     }
     return out;
-  });
+  }));
 }
 
 /** Les capacités de mana que d'autres permanents donnent à celui-ci (« Lands you control have "…" », « Enchanted land has "…" »). */
