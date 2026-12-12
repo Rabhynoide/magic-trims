@@ -485,6 +485,14 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(atk[1]!);
     return inner && !inner.attackingYou && !inner.state ? { ...inner, attackingYou: atk[2] ? "youOrPlaneswalker" : "you" } : null;
   }
+  // Hancock, Vault 12 : « creature you control that's a Zombie or Mutant » = « Zombie or Mutant creature you control » (sous-types, un ou plusieurs).
+  const thatsA = /^(other |another )?(creatures?|permanents?) (you control|an opponent controls|you don't control)? ?that(?:'s| are) (?:an? )?([A-Z][a-z]+(?:(?:,| or)(?: or)? [A-Z][a-z]+)*?)s?$/.exec(t);
+  if (thatsA && /^[A-Z]/.test(thatsA[4]!)) {
+    const kinds = thatsA[4]!.split(/,? or |, /).map((w) => w.replace(/s$/, ""));
+    if (kinds.every((w) => /^[A-Z][a-z]+$/.test(w))) {
+      return parsePermanentFilter(`${thatsA[1] ?? ""}${kinds.join(" or ")} ${thatsA[2]!.replace(/s$/, "")}${thatsA[3] ? ` ${thatsA[3]}` : ""}`);
+    }
+  }
   // Otherworldly Escort : « creature that dealt damage to you this turn ».
   const dealt = /^(.+?) that dealt damage to you this turn$/i.exec(t);
   if (dealt) {

@@ -683,6 +683,20 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "counterChoose": {
+      // Find // Finality : le contrôleur choisit parmi les permanents qui conviennent, à la résolution (il peut aussi n'en choisir aucun si « may »).
+      const options = allMatching(effect.filter).filter((c) => c.controllerId === caster.id);
+      if (options.length === 0) break;
+      const none = { id: "none", label: "Aucune créature" };
+      const picks = [...(effect.optional ? [none] : []), ...options.map((c) => ({ id: c.instanceId, label: cardName(g, c) }))];
+      const pick = picks.length === 1 ? picks[0]!.id : askReplacementChoice(caster.id, `${sourceName} : sur quelle créature mettre ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} ?`, picks, options[0]!.instanceId);
+      const chosen = options.find((c) => c.instanceId === pick);
+      if (chosen && addCounters(g, chosen, effect.kind, effect.count) > 0) {
+        (state.counteredThisWay ??= []).push({ id: chosen.instanceId, kind: effect.kind });
+        log(g, null, `${cardName(g, chosen)} reçoit ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+      }
+      break;
+    }
     case "counterTarget":
     case "counterAll": {
       // Collective Effort : « each creature target player controls » (la cible joueur choisie, encore légale).

@@ -452,6 +452,8 @@ export type Quantity =
   | { tappedThisWay: true }
   /** Razorfield Ripper : « the amount of {E} you have » (marqueurs du contrôleur, à la résolution). */
   | { playerCounter: string }
+  /** Vault 12 : « the total number of rad counters among players » (tous les joueurs encore en jeu). */
+  | { playerCounterTotal: string }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -594,6 +596,10 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** Lily Bowen : « … if its power is 16 or less » (`max`) / « Otherwise, … » (`over`) : la force de la source de la capacité à la résolution. */
+  ifSelfPower?: { max?: number; over?: number };
+  /** Marcus, Mutant Mayor : « draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it » : la créature de l'événement a (ou non, `not`) un marqueur de ce genre à la résolution. */
+  ifEventHasCounter?: { kind: string; not?: boolean };
   /** Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate » : le joueur de l'événement n'a aucun marqueur de radiation (`none`) ou en a (`some`), vérifié à la résolution. */
   ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
@@ -1205,6 +1211,8 @@ type EffectBase =
   | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
   | { type: "biteAll"; source: number }
+  /** Find // Finality : « You may put two +1/+1 counters on a creature you control » : la créature est choisie à la résolution (pas une cible). */
+  | { type: "counterChoose"; filter: PermanentFilter; kind: string; count: number; optional?: boolean }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
   /** `player` : « each creature target player controls » (Collective Effort) : numéro de la cible joueur. */
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number; other?: boolean }
@@ -1427,6 +1435,8 @@ type EffectBase =
   /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
   | { type: "counterBatch"; kind: string; count: number }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
+  /** Lily Bowen : « remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way » (la source). */
+  | { type: "removeCountersKeepGain"; kind: string; keep: number; gain: number }
   | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
   | { type: "shareKeywords"; keywords: string[] }

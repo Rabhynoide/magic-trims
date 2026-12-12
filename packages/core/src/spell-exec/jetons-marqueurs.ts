@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -217,6 +217,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (put > 0) parts.push(`${cardName(g, liveCard(g, c))} (${put})`);
       }
       if (parts.length > 0) log(g, null, `Marqueurs ${counterLabel(effect.kind)} répartis : ${parts.join(", ")}.`);
+      break;
+    }
+    case "removeCountersKeepGain": {
+      // Lily Bowen : retire tous les marqueurs sauf `keep`, puis gagne `gain` PV par marqueur retiré.
+      if (!self || self.zone !== "battlefield") break;
+      const removed = removeCounters(g, self, effect.kind, Math.max(0, (self.counters[effect.kind] ?? 0) - effect.keep));
+      if (removed > 0) {
+        log(g, null, `${cardName(g, self)} perd ${plural(removed, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        changeLife(g, caster.id, removed * effect.gain);
+      }
       break;
     }
     case "doubleCounters": {

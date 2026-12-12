@@ -197,7 +197,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "exiledWith":
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
     case "selfCounters":
-      return source.counters[spec.counter] ?? 0;
+      return spec.counter === "*" ? Object.values(source.counters).reduce((n, v) => n + (v ?? 0), 0) : (source.counters[spec.counter] ?? 0);
     case "ownCounters":
       return 0; // lu permanent par permanent par la couche 7c (layers.ts)
     case "suspended":

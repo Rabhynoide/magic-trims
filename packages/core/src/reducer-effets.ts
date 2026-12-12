@@ -175,6 +175,15 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
+    if (effect.ifSelfPower) {
+      const me = g.cards[source.ability?.sourceId ?? source.instanceId];
+      const power = me ? creatureStats(g, me).power : 0;
+      if ((effect.ifSelfPower.max !== undefined && power > effect.ifSelfPower.max) || (effect.ifSelfPower.over !== undefined && power <= effect.ifSelfPower.over)) continue;
+    }
+    if (effect.ifEventHasCounter) {
+      const ev = g.cards[source.ability?.eventCardId ?? ""];
+      if (((ev?.counters[effect.ifEventHasCounter.kind] ?? 0) > 0) === !!effect.ifEventHasCounter.not) continue;
+    }
     if (effect.ifEventPlayerRad) {
       const hit = g.players[source.ability?.eventPlayerId ?? ""];
       if (((hit?.counters.rad ?? 0) > 0) !== (effect.ifEventPlayerRad === "some")) continue;
