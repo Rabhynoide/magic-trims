@@ -2,6 +2,7 @@ import { editCard, editCardOf } from "../etat-copie.js";
 import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
+import { counterLabel } from "../counters.js";
 import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
@@ -223,6 +224,21 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ${effect.untilNextTurnEnd ? "jusqu'à la fin de son prochain tour" : "ce tour"} : ${names.join(", ")} (${sourceName}).`);
+      break;
+    }
+    case "playChosenExiledFree": {
+      // Dauthi Voidwalker : une carte exilée possédée par un adversaire, avec le marqueur ; jouable ce tour sans payer son coût de mana
+      // (un terrain se joue avec le jeu de terrain du tour, 305.2 ; un sort suit son rythme habituel).
+      const opponents = new Set(opponentsOf(g, caster.id).map((p) => p.id));
+      const options = Object.values(g.cards).filter((o) => o.zone === "exile" && !o.faceDown && opponents.has(o.ownerId) && (o.counters[effect.counter] ?? 0) > 0);
+      if (options.length === 0) {
+        log(g, null, `${sourceName} : aucune carte exilée d'un adversaire n'a de marqueur ${counterLabel(effect.counter)}.`);
+        break;
+      }
+      const pickId = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle carte exilée veux-tu pouvoir jouer ce tour sans payer son coût ?`, options.map((o) => ({ id: o.instanceId, label: cardName(g, o) })), options[0]!.instanceId);
+      const c = editCard(g, pickId);
+      c.castPermission = { free: true, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
+      log(g, null, `${caster.name} choisit ${cardName(g, c)} : il peut la jouer ce tour sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "playExiledFree": {

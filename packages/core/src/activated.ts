@@ -655,7 +655,9 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   let activateIf: StaticCondition | undefined;
   {
     const gen = /\s*Activate only (?:(as a sorcery|during your turn|during your upkeep) and only )?if (.+?)(?: and only (as a sorcery|during your turn|once each turn))?\.?$/i.exec(body);
-    const cond = gen ? parseStaticCondition(gen[2]!) : null;
+    // Kitsa, Otterball Elite : « Activate only if ~'s power is 3 or greater » (force de la source à l'activation).
+    const selfPower = gen ? /^(?:~|this creature)'s power is (\d+) or greater$/i.exec(gen[2]!.trim()) : null;
+    const cond = gen ? (selfPower ? { kind: "selfPower" as const, min: parseInt(selfPower[1]!, 10) } : parseStaticCondition(gen[2]!)) : null;
     if (gen && cond) {
       activateIf = cond;
       for (const w of [gen[1], gen[3]]) {

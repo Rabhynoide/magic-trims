@@ -27,6 +27,12 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
   for (const [index, effect] of effects.entries()) {
     // Kicker (702.33) : un effet réservé au sort avec ou sans kicker ne demande rien s'il n'aura pas lieu (Grow from the Ashes).
     if (!card.ability && (!kickConditionHolds(card, effect) || (effect.ifNotKicked && card.kicked))) continue;
+    // Monarque, initiative, donjon terminé (« If you've completed a dungeon, untap all creatures you control instead ») : un effet qui n'aura pas lieu ne demande rien.
+    if (effect.ifDesignation) {
+      const d = effect.ifDesignation;
+      const has = d.which === "monarch" ? g.monarch === controller.id : d.which === "initiative" ? g.initiative === controller.id : (controller.completedDungeons?.length ?? 0) > 0;
+      if (has === !!d.not) continue;
+    }
     // Choix scélérat : un effet d'une option que personne n'a prise ne demande rien (ses choix viennent après ceux du choix scélérat).
     if (effect.villain && card.choices?.[effect.villain.index] && villainChoosers(g, card, { villain: effect.villain.index, option: effect.villain.option }).length === 0) continue;
     // Numa : une fois les cibles choisies, le joueur attribue chaque marqueur au-delà du premier de chaque cible.
@@ -874,6 +880,16 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} un(e) ${permanentLabel(effect.filter)} qui reçoit un marqueur ${effect.kind}` };
+      return true;
+    }
+    // White Plume Adventurer : « Untap a creature you control » : la créature est choisie à la résolution (sans ciblage).
+    if (effect.type === "untapChosen") {
+      const options = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length <= 1) {
+        card.choices = { ...(card.choices ?? {}), [index]: options };
+        continue;
+      }
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis un(e) ${permanentLabel(effect.filter)} à dégager` };
       return true;
     }
     if (effect.type === "chooseAttackDirection") {

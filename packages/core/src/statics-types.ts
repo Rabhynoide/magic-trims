@@ -45,6 +45,8 @@ export interface GraveyardReplace {
   /** « from anywhere » ; sinon seulement depuis le champ de bataille. */
   anywhere?: boolean;
   to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle";
+  /** Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est mis sur la carte exilée, 122.1). */
+  counter?: string;
 }
 
 
@@ -60,7 +62,14 @@ const GY_DEST: Record<string, GraveyardReplace["to"]> = {
 
 /** « If X would die [this turn], exile it instead », « If X would be put into a graveyard [from anywhere], … instead » ; `turn` : « this turn ». */
 export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace; turn: boolean } | null {
-  const s = sentence.trim().replace(/\.$/, "");
+  let s = sentence.trim().replace(/\.$/, "");
+  // Dauthi Voidwalker : « …, instead exile it with a void counter on it » = « …, exile it instead » plus un marqueur sur la carte exilée.
+  let counter: string | undefined;
+  const withCounter = /^(.+), instead exile it with an? ([a-z]+) counter on it$/i.exec(s);
+  if (withCounter) {
+    s = `${withCounter[1]!}, exile it instead`;
+    counter = withCounter[2]!.toLowerCase();
+  }
   const dest = Object.keys(GY_DEST).join("|").replace(/\+/g, "\\+");
   let m = new RegExp(`^if (.+?) would die( this turn)?, (${dest}) instead$`, "i").exec(s);
   let dies = false;
@@ -83,7 +92,7 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
     turn = !!m[4];
     to = GY_DEST[m[5]!.toLowerCase()]!;
   }
-  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to };
+  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to, ...(counter ? { counter } : {}) };
   if (/^(?:~|this creature|this permanent|this artifact|this enchantment)$/i.test(subject)) return owner ? null : { rep: { self: true, ...base }, turn };
   let k: RegExpExecArray | null;
   if ((k = /^an? (.+?) dealt damage by (~|this creature|enchanted creature|equipped creature) this turn$/i.exec(subject))) {
@@ -732,5 +741,7 @@ export type StaticCondition =
   | { kind: "opponentHasMore"; stat: "life" | "hand" }
   /** Hagra Mauling : « an opponent controls no basic lands » (un adversaire suffit ; le filtre est lu « you control » et compté chez chaque adversaire). */
   | { kind: "opponentControlsNo"; filter: PermFilter }
+  /** Kitsa, Otterball Elite : « Activate only if ~'s power is 3 or greater » (lue seulement pour une capacité activée, 602.5b : pas dans un statique de la source, qui dépendrait de sa propre force). */
+  | { kind: "selfPower"; min: number; max?: number }
   /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
   | { kind: "compare"; a: CountSpec; b: CountSpec };

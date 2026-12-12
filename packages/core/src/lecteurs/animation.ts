@@ -2,7 +2,7 @@
  * Force et endurance, animation
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : inverser force et endurance, « becomes a N/N … creature », force et endurance de base, prolifération multiple, marqueurs déplacés ou retirés.
- * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
+ * Effets produits : `switchPT`, `grantAll`, `pumpSelf`, `damageAttacked`, `token`, `animate`, `draw`, `proliferate`, `revealUntil`, `untapThisWay`, `eachPlayerTokenExiledPower`, `moveAllCounters`, `removeAllCounters`, `counterChosen`, `untapChosen`, `chooseParity`, `bounceAll`, `life`, `namedToken`, `setBasePT`.
  */
 import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
@@ -332,6 +332,14 @@ export function lireAnimation(c: Lecture): boolean {
   if (/^draw a card for each counter removed this way$/i.test(s) && result.effects.at(-1)?.type === "removeAllCounters") {
     result.effects.push({ type: "draw", who: "you", count: { q: { countersRemoved: true } } });
     return true;
+  }
+  // White Plume Adventurer : « Untap a creature you control. » (aucune cible : choisie à la résolution).
+  if ((m = /^untap (?:an?|another) ([^,]+?)$/i.exec(s)) && !/\btarget\b/i.test(m[1]!) && !/^(?:lands?|permanents?)\b/i.test(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.length > 0) {
+      result.effects.push({ type: "untapChosen", filter });
+      return true;
+    }
   }
   // Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (aucune cible : choisie à la résolution).
   if ((m = /^(you may )?put an? (\+1\/\+1|-1\/-1) counter on an? (creature|creature you control|permanent you control|artifact or creature you control)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {

@@ -16,6 +16,7 @@ import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { addCounters, setClassLevel } from "./reducer-marqueurs.js";
+import { counterLabel } from "./counters.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
 import { zoneBatchOf } from "./reducer-effets.js";
@@ -240,13 +241,18 @@ export function moveCardTo(
   // Benevolent Geist, marqueur de finalité, statiques `graveyardReplace` (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano)
   // et effets « this turn » (Malicious Eclipse).
   let shuffleAfter = false;
+  const exileCounters: string[] = [];
   if (to === "graveyard" && !card.ability && !card.spellCopy) {
     type GyEvent = { to: Zone; position: "top" | "bottom" | number; shuffle?: boolean };
     const reps: Replacement<GyEvent>[] = [];
     const destLabel: Record<GraveyardReplace["to"], string> = { exile: "exilé(e) à la place", libraryTop: "mis(e) sur la bibliothèque de son propriétaire à la place", libraryBottom: "mis(e) sous la bibliothèque de son propriétaire à la place", libraryShuffle: "mélangé(e) dans la bibliothèque de son propriétaire à la place" };
     const destEvent = (t: GraveyardReplace["to"]): GyEvent => (t === "exile" ? { to: "exile", position: "top" } : { to: "library", position: t === "libraryBottom" ? "bottom" : "top", ...(t === "libraryShuffle" ? { shuffle: true } : {}) });
-    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean) =>
-      reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => log(g, null, `${cardName(g, card)} est ${destLabel[t]}.`) });
+    const push = (id: string, label: string, t: GraveyardReplace["to"], self: boolean, counter?: string) =>
+      reps.push({ id, label, ...(self ? { self: true } : {}), applies: (e) => e.to === "graveyard", apply: () => destEvent(t), commit: () => {
+        log(g, null, `${cardName(g, card)} est ${destLabel[t]}${counter ? ` avec un marqueur ${counterLabel(counter)}` : ""}.`);
+        // Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est posé sur la carte une fois en exil).
+        if (counter) exileCounters.push(counter);
+      } });
     const own = from === "battlefield" ? staticsOf(g, card) : staticsOfData(g.cardData[card.cardId], card.faceIndex);
     if (!card.isToken && own.some((s) => s.kind === "exileInsteadOfGraveyard")) push("exil-à-la-place", `${cardName(g, card)} : exilé(e) à la place`, "exile", true);
     // « If that creature would die this turn, exile it instead » (Puncturing Blow, Anger of the Gods : 614.1a, dans la file 616.1).
@@ -277,7 +283,7 @@ export function moveCardTo(
     for (const holder of g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield.map((cid) => g.cards[cid]!))) {
       staticsOf(g, holder).forEach((s, i) => {
         if (s.kind === "graveyardReplace" && !s.rep.self && fits(s.rep, holder.controllerId, holder)) {
-          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}`, s.rep.to, false);
+          push(`${holder.instanceId}:${i}`, `${cardName(g, holder)} : ${destLabel[s.rep.to]}${s.rep.counter ? ` avec un marqueur ${counterLabel(s.rep.counter)}` : ""}`, s.rep.to, false, s.rep.counter);
           // Valentin : « When you do, … » (603.12) : la capacité réflexe de ce permanent, si ce remplacement s'applique.
           if (s.rep.to === "exile") {
             const last = reps.at(-1)!;
@@ -849,6 +855,10 @@ export function moveCardTo(
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
     emitEnters(g, entered, from === "stack", spellX, true);
+  }
+  if (exileCounters.length > 0 && g.cards[id]?.zone === "exile") {
+    const exiled = editCard(g, id);
+    for (const k of exileCounters) exiled.counters[k] = (exiled.counters[k] ?? 0) + 1;
   }
   const result = g.cards[id]!;
   if (from !== to) delete result.commanderDeclined;

@@ -276,6 +276,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "creatureDied":
       return g.creatureDiedTurn === g.turn.number;
+    case "selfPower":
+      return source.zone === "battlefield" && isCreature(g, source) && creatureStats(g, source).power >= cond.min;
     case "coven": {
       // Coven : trois créatures ou plus aux forces toutes différentes (trois valeurs distinctes suffisent).
       const powers = new Set(g.players[source.controllerId]!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => isCreature(g, c)).map((c) => creatureStats(g, c).power));

@@ -1,7 +1,7 @@
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
 import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
-import { type Effect, KEYWORD_HELP } from "../effects.js";
+import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
 import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
@@ -34,6 +34,13 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // 611.2c : seulement les permanents qu'il contrôle maintenant.
       for (const id of caster.zones.battlefield) grantKeywords(g, g.cards[id]!, effect.colors.map((c) => `hexproof from ${en[c]}`));
       log(g, null, `${caster.name} et ses permanents ont la défense talismanique contre ${effect.colors.map((c) => names[c]).join(" et ")} jusqu'à la fin du tour.`);
+      break;
+    }
+    case "untapChosen": {
+      const picked = (source.choices?.[effects.indexOf(effect)] ?? []).map((id) => g.cards[id]).find((x) => x?.zone === "battlefield" && matchesPermanent(g, x, effect.filter, caster.id));
+      if (!picked) break;
+      untap(g, picked);
+      log(g, null, `${caster.name} dégage ${cardName(g, liveCard(g, picked))}.`);
       break;
     }
     case "untapLands": {
