@@ -21,3 +21,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-09 | Hail, Caesar / Caesar, Legion's Emperor (PR 461, 473, 478, 480 : une PR par famille) | Opus | 1 | ≈ 12 h | 36 / 36 du deck (+131 Commander full) | oui (avec `prompt-moteur` et `oracle-reconstitue`) |
 | 2026-12-12 | Sefris of the Hidden Ways, cartes simples (12 cartes) | Sonnet | 1 | ≈ 1 h | 12 / 12 (+27 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-12 | Mutant Menace, cartes simples (27 cartes, PR 709) | Sonnet | 1 | ≈ 6 h | 27 / 27 (+34 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-12 | Grand Larceny (cartes simples 27 + délicates 6, PR 713, 712 et suivante) | Sonnet + Opus | 2 | ≈ 2 h (simples), ≈ 1 h (délicates) | 33 / 33 (+55 simples, +14 délicates Commander full) | oui (avec `prompt-moteur`) |

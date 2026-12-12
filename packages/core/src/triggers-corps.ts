@@ -385,6 +385,11 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledThisTurn" || e.type === "playExiledFree")) return { effects: parsed, optional: false };
   }
+  // Dream-Thief's Bandana : « look at the top card of their library, then exile it face down. For as long as it remains exiled, you may play it, and mana of any type can be spent to cast that spell. »
+  if (/\bexile it face down\. For as long as (?:it remains|they remain) exiled, you may (?:look at and )?play (?:it|them|that card)(?:, and mana of any type can be spent to cast (?:that spell|it|them|those spells))?\.?$/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "playExiledFree")) return { effects: parsed, optional: false };
+  }
   // Dire Fleet Daredevil : « exile target instant or sorcery card from an opponent's graveyard. You may cast it this turn, … » : chaque « may » est la
   // permission de lancer (`playExiledThisTurn`), pas un effet facultatif.
   // King Narfi's Betrayal : « Then you may exile a creature or planeswalker card from each graveyard » (choix à la résolution) ; « Until end of turn, you may
