@@ -345,6 +345,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
     return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
   }
+  if ((m = /^~ is dealt (\d+) or more damage$/i.exec(t))) return { on: "damaged", minAmount: parseInt(m[1]!, 10) };
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
   // Midnight Clock : « the twelfth hour counter ».
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
