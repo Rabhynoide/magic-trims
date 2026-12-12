@@ -301,11 +301,15 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
-  if ((m = /^until end of turn, (.+? you control) gain "(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(.+? you control) gain "(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
+  // Predators' Hour : « Until end of turn, creatures you control gain menace and "Whenever this creature deals combat damage …" » (mots-clés, puis la capacité).
+  if ((m = /^until end of turn, (.+? you control) gain (?:([a-z ,]+?) and )?"(When(?:ever)? .+?)\.?"\.?$/i.exec(sentence.trim()) ?? /^(.+? you control) gain (?:([a-z ,]+?) and )?"(When(?:ever)? .+?)\.?" until end of turn\.?$/i.exec(sentence.trim()))) {
     const filter = parsePermanentFilter(m[1]!);
-    const text = selfToTilde(`${m[2]!}.`, cardName);
+    const text = selfToTilde(`${m[3]!}.`, cardName);
     const granted = parsePermanentAbilities(text, cardName);
-    if (filter && granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+    const keywords = m[2] ? keywordList(m[2]) : [];
+    const kwOk = keywords.every((k) => /^(?:menace|flying|trample|haste|deathtouch|lifelink|vigilance|first strike|double strike|hexproof|indestructible|reach)$/.test(k));
+    if (filter && kwOk && granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
+      if (keywords.length > 0) result.effects.push({ type: "grantAll", filter, keywords });
       result.effects.push({ type: "grantTriggerAll", filter, text });
       return true;
     }

@@ -30,6 +30,16 @@ describe("synonymes de ligne", () => {
     expect(a.unknown).toEqual([]);
     expect(a.triggers.map((t) => t.condition.on)).toEqual(["cast", "activated"]);
   });
+  it("Brainstealer Dragon : « If you cast a spell this way, you may spend mana as though … » rejoint la permission de jouer les cartes exilées", () => {
+    const a = parsePermanentAbilities("At the beginning of your end step, exile the top card of each opponent's library. You may play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.", "Exemple", "Creature — Dragon");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers[0]!.effects.effects.at(-1)).toMatchObject({ type: "playExiledFree", paid: true, anyColor: true });
+  });
+  it("Brainstealer Dragon : dans un déclencheur d'arrivée, « its mana value » est celle du permanent arrivé", () => {
+    const a = parsePermanentAbilities("Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.", "Exemple", "Creature — Dragon");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers[0]!.effects.effects[0]).toMatchObject({ type: "life", who: "event", amount: { q: { eventManaValue: true }, negative: true } });
+  });
   it("rewriteLine : une seule ligne quand rien ne s'applique", () => {
     expect(rewriteLine("Flying")).toEqual(["Flying"]);
   });

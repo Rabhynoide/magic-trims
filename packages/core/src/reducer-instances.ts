@@ -468,6 +468,8 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
         const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
         if ((!st.enteringTypes || st.enteringTypes.some((t) => new RegExp(`\\b${t}\\b`).test(tl))) && (!st.enteringYours || entered?.controllerId === doubler.controllerId)) extra++;
       }
+      // Felix Five-Boots : l'événement est une créature de son contrôleur qui inflige des blessures de combat à un joueur.
+      if (st.combatDamageToPlayer && ((event.type === "combatDamage" && event.controllerId === doubler.controllerId) || (event.type === "damageDealt" && event.combat && event.playerId !== undefined && event.controllerId === doubler.controllerId))) extra++;
       // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
       if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;

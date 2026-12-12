@@ -56,6 +56,12 @@ export function conditionMatches(
       }
       if (c.orSelf && event.cardId === source.instanceId) return true;
       if (c.another && event.cardId === source.instanceId) return false;
+      if (c.ownedByOpponent || c.nonland) {
+        const entered = g.cards[event.cardId];
+        if (!entered || entered.zone !== "battlefield") return false;
+        if (c.nonland && event.land) return false;
+        if (c.ownedByOpponent && !whoseMatches(g, "opponent", source.controllerId, entered.ownerId)) return false;
+      }
       if (c.chosenType) {
         const chosen = g.cards[source.instanceId]?.chosenType;
         const entered = g.cards[event.cardId];

@@ -1144,6 +1144,11 @@ type EffectBase =
   | { type: "lookTopChosen"; mayGraveyard: boolean }
   /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
   | { type: "lookSplit"; count: number }
+  /**
+   * Siphon Insight, Gonti, Thief of Sanity : regarder les N cartes du dessus de la bibliothèque d'un joueur (`who` : cible ou joueur de l'événement),
+   * en exiler une (face cachée si `faceDown` : seul celui qui l'exile la voit), le reste dessous (`randomOrder`) ou au cimetière ; suivi de `playExiledFree`.
+   */
+  | { type: "lookTopExileOne"; who: Who; count: number; faceDown: boolean; rest: "bottom" | "graveyard"; randomOrder?: boolean }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
   | { type: "playExiledThisTurn"; /** Reckless Impulse : « Until the end of your next turn, you may play those cards. » */ untilNextTurnEnd?: boolean; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean; /** Dire Fleet Daredevil : « mana of any type can be spent to cast that spell » (aussi {C}). */ anyType?: boolean; /** Dire Fleet Daredevil : « If that spell would be put into a graveyard, exile it instead » (614.1a). */ exileInstead?: boolean }
@@ -1185,7 +1190,7 @@ type EffectBase =
   | { type: "toHandAtEndOfCombat"; of?: { target: number }; /** Wall of Tears : « blocks a creature, return that creature » : la créature bloquée par la source de l'événement. */ blocked?: true }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
   /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
-  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Hostage Taker : « mana of any type can be spent to cast that spell ». */ anyType?: boolean; /** Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards … » : ce tour seulement, et seulement ces sorts. */ thisTurn?: boolean; notTypes?: string[]; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
+  | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Hostage Taker : « mana of any type can be spent to cast that spell ». */ anyType?: boolean; /** Brainstealer Dragon, Cunning Rhetoric : « you may spend mana as though it were mana of any color to cast it ». */ anyColor?: boolean; /** Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards … » : ce tour seulement, et seulement ces sorts. */ thisTurn?: boolean; notTypes?: string[]; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
   /**

@@ -1068,6 +1068,28 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (effect.treasurePerRest) createNamedTokens(g, caster, "Treasure", rest.length, false);
       break;
     }
+    case "lookTopExileOne": {
+      // 701.?? / 406.3 : le lanceur regarde les cartes (le propriétaire ne les voit pas), en exile une face cachée, puis le reste part dessous ou au cimetière.
+      state.exiledThisWay = [];
+      for (const p of whoOf(effect.who)) {
+        const looked = p.zones.library.slice(0, effect.count);
+        if (looked.length === 0) {
+          log(g, null, `${sourceName} : la bibliothèque de ${p.name} est vide.`);
+          continue;
+        }
+        const pick = looked.length === 1 ? looked[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte de ${p.name} exiler${effect.faceDown ? " face cachée" : ""} ?`, looked.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), looked[0]!, true);
+        const exiled = moveCardTo(g, pick, "exile", "top", effect.faceDown ? { faceDown: true } : {});
+        if (ability && exiled.zone === "exile") exiled.exiledWith = ability.sourceId;
+        if (effect.faceDown) exiled.revealedTo = [caster.id];
+        else addRevealed(g, exiled, g.turnOrder);
+        state.exiledThisWay.push(exiled.instanceId);
+        const rest = looked.filter((id) => id !== pick);
+        if (effect.rest === "graveyard") for (const id of rest) moveCardTo(g, id, "graveyard", "top");
+        else for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
+        log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} du dessus de la bibliothèque de ${p.name} et en exile une${effect.faceDown ? " face cachée" : ` (${cardName(g, exiled)})`}${rest.length > 0 ? `, ${plural(rest.length, "autre")} ${effect.rest === "graveyard" ? "au cimetière" : "dessous"}` : ""}.`);
+      }
+      break;
+    }
     case "lookSplit": {
       const looked = caster.zones.library.slice(0, effect.count);
       const i = effects.indexOf(effect);
@@ -1166,11 +1188,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const p of whoOf(effect.who)) {
         const n = amountOf(effect.count);
         for (let i = 0; i < n && p.zones.library.length > 0; i++) {
-          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top", effect.faceDown && p.id !== caster.id ? { faceDown: true } : {});
           // 406.6, 607.2a : une carte exilée par une capacité d'un permanent lui est liée (« cards exiled with ~ », Tibalt).
           if (effect.linked) c.exiledWith = ability?.sourceId ?? source.instanceId;
           else if (ability && c.zone === "exile") c.exiledWith = ability.sourceId;
-          if (effect.faceDown) c.revealedTo = [p.id];
+          if (effect.faceDown) c.revealedTo = [caster.id];
           else addRevealed(g, c, g.turnOrder);
           state.exiledThisWay.push(c.instanceId);
         }

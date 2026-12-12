@@ -225,6 +225,9 @@ type TriggerConditionBase =
       chosenType?: boolean;
       /** Era of Innovation : « an artifact or Artificer you control enters » : les `types` ou ce sous-type de créature. */
       orSubtype?: string;
+      /** Brainstealer Dragon : « a nonland permanent an opponent owns enters the battlefield under your control » (propriétaire adverse ; « they » = ce propriétaire). */
+      nonland?: boolean;
+      ownedByOpponent?: boolean;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */

@@ -1,0 +1,44 @@
+[
+ {
+  "name": "Brainstealer Dragon",
+  "typeLine": "Creature — Dragon Horror",
+  "oracleText": "Flying\nAt the beginning of your end step, exile the top card of each opponent's library. You may play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.\nWhenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.",
+  "manaCost": "{5}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Predators' Hour",
+  "typeLine": "Sorcery",
+  "oracleText": "Until end of turn, creatures you control gain menace and \"Whenever this creature deals combat damage to a player, exile the top card of that player's library face down. You may look at and play that card for as long as it remains exiled, and you may spend mana as though it were mana of any color to cast that spell.\"",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "The Mimeoplasm",
+  "typeLine": "Legendary Creature — Ooze",
+  "oracleText": "As The Mimeoplasm enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.",
+  "manaCost": "{2}{B}{G}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Felix Five-Boots",
+  "typeLine": "Legendary Creature — Ooze Rogue",
+  "oracleText": "Menace, ward {2}\nIf a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+  "manaCost": "{2}{B}{G}{U}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Siphon Insight",
+  "typeLine": "Instant",
+  "oracleText": "Look at the top two cards of target opponent's library. Exile one of them face down and put the other on the bottom of that library. You may play the exiled card for as long as it remains exiled, and you may spend mana as though it were mana of any color to cast that spell.\nFlashback {1}{U}{B}",
+  "manaCost": "{U}{B}"
+ },
+ {
+  "name": "Cunning Rhetoric",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever an opponent attacks you and/or one or more planeswalkers you control, exile the top card of that player's library. You may play that card for as long as it remains exiled, and you may spend mana as though it were mana of any color to cast it.",
+  "manaCost": "{2}{B}"
+ }
+]

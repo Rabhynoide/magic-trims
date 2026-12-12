@@ -416,8 +416,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Ragavan : « exile the top card of that player's library » (le joueur de l'événement : celui qui a subi les blessures).
   // Breeches, Brazen Plunderer : « exile the top card of each of those opponents' libraries » : le déclencheur « one or more Pirates … deal damage to your
   // opponents » se déclenche une fois par adversaire blessé (603.2c), donc « those opponents » est le joueur de l'événement.
-  if ((m = new RegExp(`^exile the top (card|${NUM} cards) of (?:that player's library|each of those opponents' libraries)$`, "i").exec(s))) {
-    return [{ type: "exileTop", who: "event", count: m[1]!.toLowerCase() === "card" ? 1 : (amount(m[2]!) as number) }];
+  if ((m = new RegExp(`^exile the top (card|${NUM} cards) of (?:that player's library|each of those opponents' libraries)( face down)?$`, "i").exec(s))) {
+    return [{ type: "exileTop", who: "event", count: m[1]!.toLowerCase() === "card" ? 1 : (amount(m[2]!) as number), ...(m[3] ? { faceDown: true } : {}) }];
   }
   if ((m = /^exile the top card of (target opponent|target player)'s library$/i.exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[1]!)) }, count: 1 }];

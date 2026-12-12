@@ -65,6 +65,8 @@ export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): bo
   if (card.zone === "hand") {
     return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
   }
+  // 406.3 : une carte exilée face cachée depuis la bibliothèque d'un autre joueur (Siphon Insight, Gonti) n'est vue que de ceux à qui elle est montrée.
+  if (card.faceDown && card.zone === "exile" && card.revealedTo.length > 0) return false;
   if (card.faceDown) return card.controllerId === viewerId;
   return true;
 }

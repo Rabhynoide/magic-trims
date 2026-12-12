@@ -716,6 +716,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(nontoken )?creatures you control enter as a copy of (~|this creature|enchanted creature)$/i.exec(l))) {
     return { kind: "othersEnterAsCopy", of: /enchanted/i.test(m[2]!) ? "enchanted" : "self", nontoken: !!m[1] };
   }
+  // The Mimeoplasm : « As ~ enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of
+  // additional +1/+1 counters on it equal to the power of the other card. » (614.1c : remplacement d'arrivée, l'exil en fait partie).
+  if (/^as ~ enters, you may exile two creature cards from graveyards\. if you do, it enters as a copy of one of those cards with a number of additional \+1\/\+1 counters on it equal to the power of the other card$/i.test(l)) {
+    return { kind: "enterAsCopy", yours: false, keepOthers: false, graveyardPair: true };
+  }
   // The Master, Formed Anew : « You may have The Master enter as a copy of a creature card in exile with a takeover counter on it. »
   if ((m = /^you may have (?:~|[A-Z][\w-]*(?: [A-Z][\w-]*)*) enter as a copy of a creature card in exile with an? ([a-z]+) counter on it$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
     return { kind: "enterAsCopy", yours: false, keepOthers: false, exileCounter: m[1]! };
@@ -909,6 +914,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Annie Joins Up : « If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time. »
   if (/^if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", legendaryCreature: true };
+  }
+  // Felix Five-Boots : « If a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, … » (603.2d).
+  if (/^if a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", combatDamageToPlayer: true };
   }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };

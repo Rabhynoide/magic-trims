@@ -27,6 +27,22 @@ interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // Un déclencheur d'arrivée sans cible : « its mana value » est celle du permanent arrivé (603.2, l'objet de l'événement).
+    id: "arrivee-sa-valeur-de-mana",
+    example: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.",
+    from: /^(Whenever an? [^,."]+? enters(?: the battlefield)?(?: under your control)?, (?:they|its owner|its controller|that player) loses? life equal to) its mana value\.$/i,
+    to: "$1 that permanent's mana value.",
+    force: true,
+  },
+  {
+    // « If you cast a spell this way, you may spend mana as though it were mana of any color to cast it » : la permission précédente, pour ces sorts (609.4b).
+    id: "jouer-exile-mana-toute-couleur",
+    example: "At the beginning of your end step, exile the top card of each opponent's library. You may play those cards for as long as they remain exiled. If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+    from: /^(.+\bYou may play (?:those cards|that card|them) for as long as (?:they remain|it remains) exiled)\. If you cast a spell this way, you may spend mana as though it were mana of any color to cast (?:it|that spell)\.$/i,
+    to: "$1, and you may spend mana as though it were mana of any color to cast those spells.",
+    force: true,
+  },
+  {
     // La composition de l'attaque ne change pas entre le déclenchement et la résolution : la condition « if » devient celle du déclencheur.
     id: "attaque-deux-creatures-ou-plus",
     example: "Whenever an opponent attacks with creatures, if two or more of those creatures are attacking you and/or planeswalkers you control, draw a card.",
