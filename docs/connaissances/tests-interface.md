@@ -21,6 +21,7 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 ## Scénarios utiles
 
 - `jetDe()` : artefact « {T}: Roll a d20 » ; Bruno a `setAutoPass: endStep`, donc la capacité se résout dès qu'Alice passe la priorité (un seul joueur est piloté). Test du dé visuel (`data-testid="de-visuel"`, `data-etat` roule / arrete, `data-resultats`).
+- `jetPiece()` (artefact « {T}: Flip a coin… », `data-testid="piece-visuelle"`) et `dePlanaire()` (Planechase activé, bouton « Dé planaire », `data-testid="de-planaire"`, `data-face`).
 
 ## Économie de tokens
 
