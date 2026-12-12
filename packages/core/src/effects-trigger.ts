@@ -33,6 +33,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const n = (m[1] ? (/three/i.test(m[1]) ? 3 : 2) : 1) + (m[2] ? 1 : 0);
     return Array.from({ length: n }, () => ({ type: "timeTravel" as const }));
   }
+  // Panther Pounce : « Target player investigates. » ; Wernog : « each opponent investigates » (joueur ciblé ou groupe).
+  if ((m = /^(target player|target opponent|each opponent|each player)(?: may)? investigates?$/i.exec(s)) && !/may/i.test(s)) {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w === "target player" ? "target player" : "target opponent")) };
+    return [{ type: "investigate", count: 1, who }];
+  }
+  // Officious Interrogation : « Investigate X times, where X is the total number of creatures those players control. »
+  if ((m = /^investigate X times, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "investigate", count: quantityOf(m[1]!, -1)! }];
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
