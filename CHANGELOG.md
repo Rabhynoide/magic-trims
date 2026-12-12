@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les jetons créés affichent l'image du vrai jeton officiel quand il existe (repli sur le visuel générique sinon) (PR 697).
 - Cibles choisies d'office (une seule cible légale d'une capacité déclenchée) : flèche, contour et bande nommant source et cible pendant ~3 s pour tous les joueurs (PR 695).
 - Les lancers de pièce et le dé planaire sont animés au centre de la table, comme le dé : la pièce tourne puis montre Gagné ou Perdu, le dé planaire roule puis montre planeswalk, chaos ou face vierge (PR 696).
 - Parties à des centaines de jetons (Trésors d'Old Gnawbone avec Jodah) : le moteur ne ralentit plus au point de sembler figé, décisions du bot jusqu'à 10 fois plus rapides, parties inchangées (PR 694).
