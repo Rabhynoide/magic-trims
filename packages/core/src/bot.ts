@@ -56,6 +56,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
+  // Mana « any combination » : le bot prend la première couleur permise. Le moteur l'exige avant tout autre choix, même celui d'un commandant (#669).
+  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
+
   // Commandant : le bot le remet toujours dans la zone de commandement (903.9).
   const mine = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
@@ -77,10 +81,6 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
   if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;
-
-  // Mana « any combination » : le bot prend la première couleur permise.
-  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
-  if (g.pendingMana) return null;
 
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);

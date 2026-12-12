@@ -448,3 +448,14 @@ describe("Bot en fin de partie : sortir des impasses (#456)", () => {
     expect(chooseBotAction(r.state, "p1")).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p3" }] });
   });
 });
+
+describe("choix de mana avant choix de commandant (#669)", () => {
+  it("le bot qui doit répartir son mana répond, l'autre attend (Culling Ritual avec Ashling)", () => {
+    const g = structuredClone(newTestGame(3));
+    const cmd = g.players.p1!.zones.command[0]!;
+    g.commanderChoices = [{ cardId: cmd, zone: "graveyard", ownerId: "p1" }];
+    g.pendingMana = { playerId: "p3", count: 2, allowed: ["B", "G"], sourceName: "Ashling" };
+    expect(chooseBotAction(g, "p3")).toEqual({ type: "chooseMana", mana: ["B", "B"] });
+    expect(chooseBotAction(g, "p1")).toBeNull();
+  });
+});

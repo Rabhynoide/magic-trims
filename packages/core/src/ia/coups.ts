@@ -258,6 +258,10 @@ function collect(ctx: Ctx): void {
   }
   if (playersChoosingOpeningHand(g).length > 0) return;
 
+  // Le moteur exige le choix de mana avant tout autre (#669).
+  if (g.pendingMana?.playerId === playerId) return manaChoices(ctx);
+  if (g.pendingMana) return;
+
   const cmd = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
   if (cmd) return offerAll(ctx, [true, false].map((accept) => ({ type: "commanderZone", cardId: cmd.cardId, accept }) as GameAction));
   if (g.commanderChoices?.length) return;
@@ -282,9 +286,6 @@ function collect(ctx: Ctx): void {
     return offerAll(ctx, g.replacementChoice.options.map((o) => ({ type: "chooseReplacement", optionId: o.id }) as GameAction));
   }
   if (g.replacementChoice) return;
-
-  if (g.pendingMana?.playerId === playerId) return manaChoices(ctx);
-  if (g.pendingMana) return;
 
   const order = g.triggerOrder?.find((o) => o.playerId === playerId);
   if (order) {
