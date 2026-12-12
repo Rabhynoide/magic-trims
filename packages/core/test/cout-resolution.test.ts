@@ -29,7 +29,7 @@ const toMain = (g: GameState) => act(g, "p1", { type: "nextStep", to: "main1" })
 const reflexOnStack = (g: GameState) => g.stack.find((id) => g.cards[id]!.ability?.reflexive);
 /** Passe la priorité jusqu'à une question de résolution, une capacité réflexe à cibler ou une pile vide. */
 function untilAsked(g: GameState, max = 20): GameState {
-  for (let i = 0; i < max && !g.replacementChoice && g.stack.length > 0 && !(reflexOnStack(g) && g.cards[reflexOnStack(g)!]!.ability?.awaitingTargets); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  for (let i = 0; i < max && !g.replacementChoice && g.stack.length > 0 && !reflexOnStack(g); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
   return g;
 }
 function resolveAll(g: GameState, max = 30): GameState {
