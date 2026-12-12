@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -162,6 +162,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           return [
             { label: `Jouer ${f.name} dégagé (${how})`, disabled: !offer.possible, onClick: play(true) },
             { label: `Jouer ${f.name} engagé`, onClick: play(false) },
+          ];
+        }
+        // Mariposa Military Base : « You may have this land enter tapped. If you do, you get two rad counters. »
+        const rad = state && instance ? entersTappedForRad(state.cardData[instance.cardId], f.face ?? 0) : undefined;
+        if (rad) {
+          return [
+            { label: `Jouer ${f.name}`, onClick: play(false) },
+            { label: `Jouer ${f.name} engagé (recevoir ${rad} marqueurs de radiation)`, onClick: play(true) },
           ];
         }
         return [{ label: `Jouer ${f.name}`, onClick: play(false) }];

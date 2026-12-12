@@ -253,6 +253,8 @@ export interface TriggeredAbility {
   ifNoCounters?: string;
   /** Otherworldly Escort : « When this creature dies, if it's not a Spirit » (sous-types en partant, 603.10a). */
   ifDiedNotSubtype?: string;
+  /** Jason Bright : « if its power was different from its base power » (la créature morte). */
+  ifPowerChanged?: boolean;
   /** « if it had counters on it » (Host of the Hereafter, Buzzard-Wasp Colony) : la créature morte avait au moins un marqueur (dernière information connue). */
   ifHadCounters?: boolean;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */

@@ -314,6 +314,15 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "eachPlayerTokenExiledPower", token: parseToken(m[1]!)!, kind: m[2]! });
     return true;
   }
+  // Nesting Grounds : « Move a counter from target permanent you control onto a second target permanent. » ; « Move a +1/+1 counter from target creature onto another target creature. »
+  if ((m = /^move an? (counter|[+\-\/\d]+ counter|[a-z]+ counter) from target (.+?) onto (?:another|a second) target (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[3]!)) {
+    const a = parsePermanentFilter(m[2]!)!;
+    const b = parsePermanentFilter(m[3]!)!;
+    const from = target({ label: permanentLabel(a), permanent: a, distinct: true });
+    const kind = /^counter$/i.test(m[1]!) ? undefined : m[1]!.replace(/ counter$/i, "").toLowerCase();
+    result.effects.push({ type: "moveCounter", from, to: target({ label: permanentLabel(b), permanent: b, distinct: true }), ...(kind ? { kind } : {}) });
+    return true;
+  }
   // Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. »
   if ((m = /^move all counters from target (.+?) onto another target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
     const a = parsePermanentFilter(m[1]!)!;

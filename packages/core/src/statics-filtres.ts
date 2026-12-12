@@ -185,11 +185,14 @@ export function parseCount(text: string): CountSpec | null {
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
+  if (/^counters? among players and permanents$/i.test(t)) return { kind: "countersEverywhere" };
   if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
     const f = parsePermanentSubject(m[2]!);
     if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
   }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
+  // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
+  if (/^counters on (?:~|it|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».

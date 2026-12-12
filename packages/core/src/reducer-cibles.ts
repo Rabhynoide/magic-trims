@@ -200,7 +200,7 @@ export function chooseCopyTargets(g: GameState, actor: PlayerState, card: CardIn
   const specs = fresh || (card.targets?.length ?? 0) > raw.length ? expandTargetSpecs(raw, opponentsOf(g, card.controllerId).length, anyNumberSlots(g)) : raw;
   if (fresh ? targets.length < requiredTargets(specs) || targets.length > specs.length : targets.length !== (card.targets?.length ?? 0) || targets.length > specs.length) throw new ActionError("Nombre de cibles invalide.");
   if (fresh) {
-    const dup = targetSetError(g, stackTargetSpecs(g, card), targets);
+    const dup = targetSetError(g, stackTargetSpecs(g, card), targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
   }
   // Le contrôleur du sort reste celui pour qui la cible est légale (« you control » se lit de son point de vue).
@@ -268,7 +268,8 @@ export function splitSecondSpell(g: GameState): string | undefined {
 
 
 /** Marshal's Anthem : les cibles « up to X, where X is the number of times ~ was kicked » (aucune quand X = 0). */
-export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[]): TargetSpec[] {
+export function kickedTargetSpecs(g: GameState, sourceId: CardInstanceId, specs: TargetSpec[], eventAmount = 0): TargetSpec[] {
+  if (specs.some((s) => s.maxEventAmount)) specs = eventAmount > 0 ? specs.map((s) => (s.maxEventAmount ? { ...s, max: eventAmount } : s)) : specs.filter((s) => !s.maxEventAmount);
   if (!specs.some((s) => s.maxKicks)) return specs;
   const src = g.cards[sourceId];
   const kicks = src?.kickCount ?? (src?.kicked ? 1 : 0);
@@ -283,8 +284,8 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
     return true;
   }
   // Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked » (X fixé maintenant ; 0 : aucune cible).
-  if (specs.some((s) => s.maxKicks)) {
-    specs = kickedTargetSpecs(g, ability.sourceId, specs);
+  if (specs.some((s) => s.maxKicks || s.maxEventAmount)) {
+    specs = kickedTargetSpecs(g, ability.sourceId, specs, ability.eventAmount ?? 0);
     if (specs.length === 0) {
       instance.targets = [];
       return true;

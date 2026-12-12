@@ -239,6 +239,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
   }
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
+  // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
+  if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }
@@ -251,6 +253,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^players have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSizeAll" };
   if (/^~ enters tapped$/i.test(l)) return { kind: "entersTapped" };
+  if ((m = /^you may have ~ enter tapped\. if you do, you get (a|one|two|three|four|five|\d+) rad counters?$/i.exec(l))) return { kind: "entersTappedForRad", count: /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : m[1]!.toLowerCase() === "a" ? 1 : NUMBER_WORDS[m[1]!.toLowerCase()]! };
   // Spider-Woman (Authority of the Consuls, Blind Hunter) : « Artifacts and creatures your opponents control enter tapped. »
   if ((m = /^(.+?) enter tapped$/i.exec(l)) && !/~|\bthey\b|\bit\b/i.test(m[1]!)) {
     const whose = / your opponents control$/i.test(m[1]!) ? "opponents" : / you control$/i.test(m[1]!) ? "you" : null;
@@ -525,6 +528,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
   if (/^if you would draw a card while your library has no cards in it, you win the game instead$/i.test(l)) return { kind: "drawEmptyWins" };
   if (/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/i.test(l)) return { kind: "stealDraws" };
+  if (/^you gain life rather than lose life from radiation$/i.test(l)) return { kind: "radiationGains" };
   {
     const lg = parseLifeGainReplace(l);
     const when = lg?.cond ? parseStaticCondition(lg.cond) : undefined;
@@ -675,6 +679,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (rider && /^when you do/i.test(rider)) return null;
     return { kind: "playFromGraveyard", historic: true, permanentOnly: !!m[2], once, exileIfLeaves: !!rider };
   }
+  // Raul, Trouble Shooter : « Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn. »
+  if (/^once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn$/i.test(l)) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, milledThisTurn: true };
+  }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };
@@ -787,6 +795,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Bouncing Beebles, Scrapdiver Serpent : « ~ can't be blocked as long as defending player controls an artifact » ; Dream Prowler : « … as long as it's attacking alone ».
   if ((m = /^~ can't be blocked as long as (.+)$/i.exec(l))) {
     const def = /^defending player controls an? (.+)$/i.exec(m[1]!);
+    const defCounter = /^defending player has an? (rad|poison|experience|energy) counter$/i.exec(m[1]!);
+    if (defCounter) return { kind: "cantBeBlocked", defenderCounter: defCounter[1]!.toLowerCase() };
     if (def) {
       const filter = parsePermanentGroup(def[1]!, "all");
       if (filter) return { kind: "cantBeBlocked", defenderControls: filter };

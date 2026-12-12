@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -167,6 +167,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "moveCounter": {
+      const a = card(effect.from);
+      const b = card(effect.to);
+      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a.instanceId === b.instanceId) break;
+      const kinds = Object.keys(a.counters).filter((k) => (a.counters[k] ?? 0) > 0 && (!effect.kind || k === effect.kind));
+      if (kinds.length === 0) break;
+      const kind = kinds.length === 1 ? kinds[0]! : askReplacementChoice(caster.id, `${sourceName} : quel marqueur déplacer de ${cardName(g, a)} ?`, kinds.map((k) => ({ id: k, label: `Marqueur ${counterLabel(k)}` })), kinds[0]!);
+      const n = removeCounters(g, a, kind, 1);
+      const put = n > 0 ? addCounters(g, b, kind, n) : 0;
+      if (n > 0) log(g, null, `Un marqueur ${counterLabel(kind)} passe de ${cardName(g, a)} sur ${cardName(g, b)}${put !== n ? " (non posé)" : ""}.`);
+      break;
+    }
     case "moveAllCounters": {
       const a = card(effect.from);
       const b = card(effect.to);
@@ -217,6 +229,16 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         if (put > 0) parts.push(`${cardName(g, liveCard(g, c))} (${put})`);
       }
       if (parts.length > 0) log(g, null, `Marqueurs ${counterLabel(effect.kind)} répartis : ${parts.join(", ")}.`);
+      break;
+    }
+    case "removeCountersKeepGain": {
+      // Lily Bowen : retire tous les marqueurs sauf `keep`, puis gagne `gain` PV par marqueur retiré.
+      if (!self || self.zone !== "battlefield") break;
+      const removed = removeCounters(g, self, effect.kind, Math.max(0, (self.counters[effect.kind] ?? 0) - effect.keep));
+      if (removed > 0) {
+        log(g, null, `${cardName(g, self)} perd ${plural(removed, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        changeLife(g, caster.id, removed * effect.gain);
+      }
       break;
     }
     case "doubleCounters": {

@@ -206,6 +206,10 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && (event.type !== "dies" || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
+          if (trigger.ifPowerChanged) {
+            const base = event.type === "dies" ? Number((g.cardData[event.dataId]?.faces?.[event.faceIndex] ?? g.cardData[event.dataId])?.power) : NaN;
+            if (event.type !== "dies" || !event.stats || Number.isNaN(base) || event.stats.power === base) return;
+          }
           if (trigger.ifDiedNotSubtype && (event.type !== "dies" || (event.subtypes ?? []).includes(trigger.ifDiedNotSubtype))) return;
           if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
@@ -280,7 +284,15 @@ export function flushTriggers(g: GameState): boolean {
   if (g.delayedTriggers?.length) {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
-    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number || !!d.untilTurnOf);
+    // Nuka-Nuke Launcher : « until the end of defending player's next turn » : la capacité vit jusqu'à la fin du premier tour de ce joueur après sa création.
+    g.delayedTriggers = g.delayedTriggers.flatMap((d) => {
+      const u = d.untilTurnOf;
+      if (!u) return [d];
+      const started = u.turn ?? (g.turn.number > u.after && g.turn.activePlayerId === u.playerId ? g.turn.number : undefined);
+      if (started !== undefined && g.turn.number > started) return [];
+      return [started === u.turn ? d : { ...d, untilTurnOf: { ...u, turn: started } }];
+    });
     g.delayedTriggers.forEach((d, i) => {
       // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
       if (d.step === "event") {

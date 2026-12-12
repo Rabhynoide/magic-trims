@@ -1,0 +1,216 @@
+[
+ {
+  "name": "Infesting Radroach",
+  "typeLine": "Creature — Insect Mutant",
+  "oracleText": "Flying\nThis creature can't block.\nWhenever this creature deals combat damage to a player, they get that many rad counters.\nWhenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand.",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Alpha Deathclaw",
+  "typeLine": "Creature — Lizard Mutant",
+  "oracleText": "Menace, trample\nWhen this creature enters or becomes monstrous, destroy target permanent.\n{5}{B}{G}: Monstrosity 4. (If this creature isn't monstrous, put four +1/+1 counters on it and it becomes monstrous.)",
+  "manaCost": "{4}{B}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Mirelurk Queen",
+  "typeLine": "Creature — Crab Mutant",
+  "oracleText": "Vigilance\nWhen this creature enters, target player gets two rad counters.\nWhenever one or more nonland cards are milled, draw a card, then put a +1/+1 counter on this creature. This ability triggers only once each turn.",
+  "manaCost": "{4}{U}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Find // Finality",
+  "typeLine": "Sorcery // Sorcery",
+  "oracleText": "Return up to two target creature cards from your graveyard to your hand.\n//\nYou may put two +1/+1 counters on a creature you control. Then all creatures get -4/-4 until end of turn.",
+  "manaCost": "{B/G}{B/G} // {4}{B}{G}",
+  "faces": [
+   {
+    "name": "Find",
+    "typeLine": "Sorcery",
+    "oracleText": "Return up to two target creature cards from your graveyard to your hand.",
+    "manaCost": "{B/G}{B/G}"
+   },
+   {
+    "name": "Finality",
+    "typeLine": "Sorcery",
+    "oracleText": "You may put two +1/+1 counters on a creature you control. Then all creatures get -4/-4 until end of turn.",
+    "manaCost": "{4}{B}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Nightkin Ambusher",
+  "typeLine": "Creature — Mutant Warrior",
+  "oracleText": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nWhen this creature enters, target player gets four rad counters.\nThis creature can't be blocked as long as defending player has a rad counter.",
+  "manaCost": "{2}{U}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Vexing Radgull",
+  "typeLine": "Creature — Bird Mutant",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Jason Bright, Glowing Prophet",
+  "typeLine": "Legendary Creature — Zombie Mutant Advisor",
+  "oracleText": "Whenever a Zombie or Mutant you control dies, if its power was different from its base power, draw a card.\nCome Fly With Me — {2}, Sacrifice a creature: Put a +1/+1 counter on target creature you control. It gains flying until end of turn.",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Lumbering Megasloth",
+  "typeLine": "Creature — Sloth Mutant",
+  "oracleText": "This spell costs {1} less to cast for each counter among players and permanents.\nTrample\nThis creature enters tapped.",
+  "manaCost": "{10}{G}{G}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Lily Bowen, Raging Grandma",
+  "typeLine": "Legendary Creature — Mutant Warrior",
+  "oracleText": "Vigilance\nLily Bowen enters with two +1/+1 counters on it.\nAt the beginning of your upkeep, double the number of +1/+1 counters on Lily Bowen if its power is 16 or less. Otherwise, remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way.",
+  "manaCost": "{3}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Tato Farmer",
+  "typeLine": "Creature — Zombie Mutant Peasant",
+  "oracleText": "Landfall — Whenever a land you control enters, you may get two rad counters.\n{T}: Put target land card in a graveyard that was milled this turn onto the battlefield tapped under your control.",
+  "manaCost": "{2}{G}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "The Wise Mothman",
+  "typeLine": "Legendary Creature — Insect Mutant",
+  "oracleText": "Flying\nWhenever The Wise Mothman enters or attacks, each player gets a rad counter.\nWhenever one or more nonland cards are milled, put a +1/+1 counter on each of up to X target creatures, where X is the number of nonland cards milled this way.",
+  "manaCost": "{1}{B}{G}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Nuka-Nuke Launcher",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +3/+0 and has intimidate. (It can't be blocked except by artifact creatures and/or creatures that share a color with it.)\nWhenever equipped creature attacks, until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell.\nEquip {3}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Fraying Sanity",
+  "typeLine": "Enchantment — Aura Curse",
+  "oracleText": "Enchant player\nAt the beginning of each end step, enchanted player mills X cards, where X is the number of cards put into their graveyard from anywhere this turn.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Hancock, Ghoulish Mayor",
+  "typeLine": "Legendary Creature — Zombie Mutant Advisor",
+  "oracleText": "Each other creature you control that's a Zombie or Mutant gets +X/+X, where X is the number of counters on Hancock.\nUndying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Agent Frank Horrigan",
+  "typeLine": "Legendary Creature — Mutant Warrior",
+  "oracleText": "Trample\nAgent Frank Horrigan has indestructible as long as it attacked this turn.\nWhenever Agent Frank Horrigan enters or attacks, proliferate twice. (To proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{5}{B}{G}",
+  "power": "8",
+  "toughness": "6"
+ },
+ {
+  "name": "Glowing One",
+  "typeLine": "Creature — Zombie Mutant",
+  "oracleText": "Deathtouch\nWhenever this creature deals combat damage to a player, they get four rad counters.\nWhenever a player mills a nonland card, you gain 1 life.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Vault 12: The Necropolis",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Each player gets three rad counters.\nII — Create X 2/2 black Zombie Mutant creature tokens, where X is the total number of rad counters among players.\nIII — Put two +1/+1 counters on each creature you control that's a Zombie or Mutant.",
+  "manaCost": "{4}{B}{B}"
+ },
+ {
+  "name": "Marcus, Mutant Mayor",
+  "typeLine": "Legendary Creature — Mutant Advisor",
+  "oracleText": "Vigilance, trample\nWhenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it.",
+  "manaCost": "{3}{G}{U}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Harold and Bob, First Numens",
+  "typeLine": "Legendary Creature — Treefolk Mutant",
+  "oracleText": "Reach, vigilance\nWhen Harold and Bob dies, if it was a creature, return it to the battlefield. It's an Aura enchantment with enchant Forest you control and \"Enchanted Forest has '{T}: Add three mana of any one color. You get two rad counters.'\" Harold and Bob loses all other abilities.",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Raul, Trouble Shooter",
+  "typeLine": "Legendary Creature — Zombie Mutant Rogue",
+  "oracleText": "Once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn.\n{T}: Each player mills a card. (They each put the top card of their library into their graveyard.)",
+  "manaCost": "{1}{U}{B}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Nesting Grounds",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{1}, {T}: Move a counter from target permanent you control onto a second target permanent. Activate only as a sorcery."
+ },
+ {
+  "name": "Rampaging Yao Guai",
+  "typeLine": "Creature — Bear Mutant",
+  "oracleText": "Vigilance, trample\nThis creature enters with X +1/+1 counters on it.\nWhen this creature enters, destroy any number of target artifacts and/or enchantments with total mana value X or less.",
+  "manaCost": "{X}{G}{G}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Screeching Scorchbeast",
+  "typeLine": "Creature — Bat Mutant",
+  "oracleText": "Flying, menace\nWhenever this creature attacks, each player gets two rad counters.\nWhenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens. Do this only once each turn.",
+  "manaCost": "{4}{B}{B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Contaminated Drink",
+  "typeLine": "Instant",
+  "oracleText": "Draw X cards, then you get half X rad counters, rounded up.",
+  "manaCost": "{X}{U}{B}"
+ },
+ {
+  "name": "Strong, the Brutish Thespian",
+  "typeLine": "Legendary Creature — Mutant Berserker",
+  "oracleText": "Ward {2}\nEnrage — Whenever Strong is dealt damage, you get three rad counters and put three +1/+1 counters on Strong.\nYou gain life rather than lose life from radiation.",
+  "manaCost": "{4}{G}{G}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Mariposa Military Base",
+  "typeLine": "Land",
+  "oracleText": "You may have this land enter tapped. If you do, you get two rad counters.\n{T}: Add {C}.\n{5}, {T}: Draw a card. This ability costs {1} less to activate for each rad counter you have."
+ },
+ {
+  "name": "Young Deathclaws",
+  "typeLine": "Creature — Lizard Mutant",
+  "oracleText": "Menace (This creature can't be blocked except by two or more creatures.)\nEach creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. (Exile a creature card from your graveyard and pay its mana cost: Put a number of +1/+1 counters equal to that card's power on target creature. Scavenge only as a sorcery.)",
+  "manaCost": "{2}{B}{G}",
+  "power": "4",
+  "toughness": "2"
+ }
+]

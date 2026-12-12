@@ -64,6 +64,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
       return true;
     }
   }
+  // Rampaging Yao Guai : « destroy any number of target artifacts and/or enchantments with total mana value X or less ».
+  if ((m = /^destroy any number of target (.+?) with total mana value X or less$/i.exec(s)) && parsePermanentFilter(m[1]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))) {
+    const filter = parsePermanentFilter(m[1]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))!;
+    result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, totalMvAtMostX: true }), fromIndex: true });
+    return true;
+  }
   // V.A.T.S. : « Choose any number of target creatures with equal toughness. Destroy the chosen creatures. »
   if ((m = /^choose any number of target (.+?)s with equal toughness$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
     const filter = parsePermanentFilter(m[1]!)!;

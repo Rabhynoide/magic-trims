@@ -200,6 +200,13 @@ export function entersTappedStatic(data: CardData | undefined, faceIndex: number
 }
 
 
+/** Mariposa Military Base : le nombre de marqueurs de radiation reçus si le joueur choisit de faire arriver le terrain engagé, ou `undefined`. */
+export function entersTappedForRad(data: CardData | undefined, faceIndex: number): number | undefined {
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "entersTappedForRad");
+  return s?.kind === "entersTappedForRad" ? s.count : undefined;
+}
+
+
 /** Le choix proposé au joueur pour que le terrain arrive dégagé (révéler une carte, payer des PV), ou null. */
 export function entersUntappedChoice(g: GameState, playerId: PlayerId, card: CardInstance, faceIndex: number): { reveal?: string; life?: number; possible: boolean } | null {
   const s = entersTappedStatic(g.cardData[card.cardId], faceIndex);

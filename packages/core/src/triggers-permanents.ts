@@ -329,9 +329,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
     const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
-    const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
+    const both = m && /^~ enters or (?:attacks|transforms into ~|becomes monstrous)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
-      const second: TriggerCondition = /transforms/i.test(m![2]!) ? { on: "transformed" } : { on: "combat", attacks: true, blocks: false };
+      const second: TriggerCondition = /transforms/i.test(m![2]!) ? { on: "transformed" } : /monstrous/i.test(m![2]!) ? { on: "monstrous" } : { on: "combat", attacks: true, blocks: false };
       for (const condition of [{ on: "enters", self: true, another: false, creature: false, whose: "you" }, second] as TriggerCondition[]) {
         result.triggers.push({ text: line, condition, effects: both.effects, ifUntapped: false, optional: both.optional });
       }
@@ -404,7 +404,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (notMana && condition?.on === "activated") body = notMana[1]!;
       // Jocasta : « if this card is in your graveyard, you may return it … » : la capacité fonctionne depuis le cimetière (fromGraveyard).
       const inGraveyard = /^if ~ is in your graveyard, (.+)$/i.exec(body);
-      if (inGraveyard) body = inGraveyard[1]!;
+      // Infesting Radroach : « if this creature is in your graveyard, you may return it to your hand » : « it » est la source, et la capacité fonctionne depuis le cimetière.
+      if (inGraveyard) body = inGraveyard[1]!.replace(/^(you may )?return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2");
+      const fromGraveyardBody = !!inGraveyard && /return ~ from your graveyard to your hand\.?$/i.test(body);
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {
@@ -493,6 +495,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (notKind && condition?.on === "countersPut") {
         ifState = { ...ifState, eventNotSubtype: notKind[1]! };
         body = notKind[2]!;
+      }
+      // Jason Bright : « if its power was different from its base power » (force en partant ≠ force de base, dernière information connue).
+      let ifPowerChanged = false;
+      const powerChanged = /^if its power was different from its base power, (.+)$/i.exec(body);
+      if (powerChanged && condition?.on === "dies") {
+        ifPowerChanged = true;
+        body = powerChanged[1]!;
       }
       let ifDiedNotSubtype: string | undefined;
       if (notKind && condition?.on === "dies" && condition.self) {
@@ -655,11 +664,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
         ...(ifDiedNotSubtype ? { ifDiedNotSubtype } : {}),
+        ...(ifPowerChanged ? { ifPowerChanged } : {}),
         ...(ifHadCounters ? { ifHadCounters } : {}),
         ...(ifKicked ? { ifKicked } : {}),
         ...(ifKickedWith ? { ifKickedWith } : {}),

@@ -198,6 +198,8 @@ export type StaticAbility =
       when?: StaticCondition;
       /** Bouncing Beebles : « as long as defending player controls an artifact » (le joueur défenseur contrôle un tel permanent). */
       defenderControls?: PermFilter;
+      /** Nightkin Ambusher : « as long as defending player has a rad counter » (le joueur défenseur a au moins un marqueur de ce genre). */
+      defenderCounter?: string;
     }
   /**
    * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
@@ -342,10 +344,14 @@ export type StaticAbility =
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
   | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
+  /** Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. » (702.97 : capacité donnée aux cartes du cimetière du contrôleur). */
+  | { kind: "graveyardScavenge"; types: string[] }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
   | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
+  /** Mariposa Military Base : « You may have this land enter tapped. If you do, you get two rad counters. » (le joueur choisit en jouant le terrain). */
+  | { kind: "entersTappedForRad"; count: number }
   /** « This land enters tapped. » */
   | {
       kind: "entersTapped";
@@ -435,6 +441,8 @@ export type StaticAbility =
   | { kind: "stealDraws" }
   /** 614.1a gain de vie remplacé (Rhox Faithmender, Angel of Vitality, Tainted Remedy, Sulfuric Vortex, Lich), appliqué par `changeLife`. */
   | { kind: "lifeGainReplace"; rep: LifeGainReplace; when?: StaticCondition }
+  /** Strong, the Brutish Thespian : « You gain life rather than lose life from radiation » (614.1a : remplace la perte de PV de la radiation de son contrôleur). */
+  | { kind: "radiationGains" }
   /** 614.11 pioche remplacée (Thought Reflection, Alhammarret's Archive, Obstinate Familiar, Blood Scrivener), appliquée par `drawReplacement`. */
   | { kind: "drawReplace"; rep: DrawReplace; when?: StaticCondition }
   /**
@@ -536,7 +544,7 @@ export type StaticAbility =
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
   | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
   /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
-  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean; /** Muldrotha : « you may play a land and cast a permanent spell of each permanent type from your graveyard » : une fois par type de permanent (`graveyardTypesUsed` de la source), pas une fois par tour. */ perType?: boolean }
+  | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean; /** Muldrotha : « you may play a land and cast a permanent spell of each permanent type from your graveyard » : une fois par type de permanent (`graveyardTypesUsed` de la source), pas une fois par tour. */ perType?: boolean; /** Raul, Trouble Shooter : « cast a spell from among cards in your graveyard that were milled this turn » (sorts seulement, cartes meulées ce tour). */ milledThisTurn?: boolean }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */
   | { kind: "exileInsteadOfGraveyard" }
   /** 614.1a / 614.6 « would die / would be put into a graveyard … instead » (Possessed Skaab, Vren, Rest in Peace, Darksteel Colossus, Kumano) : `graveyard-replace`. */
@@ -711,7 +719,9 @@ export type CountSpec =
   /** Rose Tyler : « suspended card you own » (702.62b). */
   | { kind: "suspended" }
   /** Kate Stewart : « time counters among permanents you control ». */
-  | { kind: "countersAmong"; counter: string; filter: PermFilter };
+  | { kind: "countersAmong"; counter: string; filter: PermFilter }
+  /** Lumbering Megasloth : « each counter among players and permanents » (tous les marqueurs, de tous les genres, sur les joueurs et sur les permanents). */
+  | { kind: "countersEverywhere" };
 
 
 /**
@@ -724,7 +734,7 @@ export type StaticCondition =
   | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
-  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" }
+  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

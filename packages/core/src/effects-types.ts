@@ -68,6 +68,8 @@ export interface TargetSpec {
   anyNumber?: boolean;
   /** V.A.T.S. : « any number of target creatures with equal toughness » (contrainte sur l'ensemble des cibles, 601.2c). */
   sameToughness?: boolean;
+  /** Rampaging Yao Guai : « any number of target artifacts and/or enchantments with total mana value X or less » (X : le X de la source). */
+  totalMvAtMostX?: boolean;
   /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
   max?: number;
   /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
@@ -78,6 +80,8 @@ export interface TargetSpec {
   maxEvent?: boolean;
   /** Avec `anyNumber` : au plus autant de cibles que de paiements du kicker de la source (Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked »), fixé en mettant la capacité sur la pile. */
   maxKicks?: boolean;
+  /** The Wise Mothman : « up to X target creatures, where X is the number of nonland cards milled this way » (X = le nombre de l'événement du déclencheur, fixé quand la capacité va sur la pile). */
+  maxEventAmount?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -450,6 +454,10 @@ export type Quantity =
   | { tappedThisWay: true }
   /** Razorfield Ripper : « the amount of {E} you have » (marqueurs du contrôleur, à la résolution). */
   | { playerCounter: string }
+  /** Vault 12 : « the total number of rad counters among players » (tous les joueurs encore en jeu). */
+  | { playerCounterTotal: string }
+  /** Fraying Sanity : « the number of cards put into their graveyard from anywhere this turn » (le joueur enchanté par l'Aura source). */
+  | { toGraveyardThisTurnOfEnchanted: true }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -514,7 +522,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
 export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };
@@ -592,6 +600,12 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** Lily Bowen : « … if its power is 16 or less » (`max`) / « Otherwise, … » (`over`) : la force de la source de la capacité à la résolution. */
+  ifSelfPower?: { max?: number; over?: number };
+  /** Marcus, Mutant Mayor : « draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it » : la créature de l'événement a (ou non, `not`) un marqueur de ce genre à la résolution. */
+  ifEventHasCounter?: { kind: string; not?: boolean };
+  /** Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate » : le joueur de l'événement n'a aucun marqueur de radiation (`none`) ou en a (`some`), vérifié à la résolution. */
+  ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
 };
@@ -871,6 +885,8 @@ type EffectBase =
   | { type: "eachPlayerTokenExiledPower"; token: TokenSpec; kind: string }
   /** Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. » (122.5 : retirés puis mis). */
   | { type: "moveAllCounters"; from: number; to: number }
+  /** Nesting Grounds : « Move a counter from target permanent you control onto a second target permanent » (le genre de marqueur est choisi à la résolution s'il y en a plusieurs ; `kind` : genre imposé). */
+  | { type: "moveCounter"; from: number; to: number; kind?: string }
   /** Nexus Mentality : « Remove all counters from target nonland permanent you control. » (le nombre retiré sert à « for each counter removed this way »). */
   | { type: "removeAllCounters"; target: number }
   /** Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (sans ciblage : le permanent est choisi à la résolution ; `optional` : « you may »). */
@@ -1201,6 +1217,8 @@ type EffectBase =
   | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
   | { type: "biteAll"; source: number }
+  /** Find // Finality : « You may put two +1/+1 counters on a creature you control » : la créature est choisie à la résolution (pas une cible). */
+  | { type: "counterChoose"; filter: PermanentFilter; kind: string; count: number; optional?: boolean }
   /** « Put a +1/+1 counter on each Plant creature you control. » */
   /** `player` : « each creature target player controls » (Collective Effort) : numéro de la cible joueur. */
   | { type: "counterAll"; filter: PermanentFilter; kind: string; count: number; player?: number; other?: boolean }
@@ -1423,6 +1441,8 @@ type EffectBase =
   /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
   | { type: "counterBatch"; kind: string; count: number }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
+  /** Lily Bowen : « remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way » (la source). */
+  | { type: "removeCountersKeepGain"; kind: string; keep: number; gain: number }
   | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
   /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
   | { type: "shareKeywords"; keywords: string[] }
@@ -1515,7 +1535,7 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[] }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[]; /** Harold and Bob : « It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '…'". ~ loses all other abilities. » : revient en Aura attachée à un permanent du filtre, qui reçoit `grant` tant que l'Aura le reste. */ asAura?: { enchant: PermanentFilter; grant: string } }
   /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
   | { type: "grantReboundEvent" }
   /**
@@ -1568,7 +1588,7 @@ type EffectBase =
    * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
-  | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
+  | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
   /**
    * Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (`from: "discarded"` : la carte défaussée par l'effet précédent, restée au cimetière) ;
    * Rona, Herald of Invasion : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. » (`from: "exiled"`, `landToBattlefield` : la carte exilée par l'effet précédent).

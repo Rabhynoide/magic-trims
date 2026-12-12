@@ -27,6 +27,15 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Nuka-Nuke Launcher : « until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell » (capacité retardée jusqu'à la fin du prochain tour de ce joueur, 603.7).
+  if ((m = /^until the end of defending player's next turn, that player (gets .+?) whenever they cast a spell$/i.exec(s))) {
+    const text = `Whenever a player casts a spell, that player ${m[1]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: false, untilTurnOf: "defending" });
+      return true;
+    }
+  }
   // Adarkar Valkyrie : « When target creature other than this creature dies this turn, return that card to the battlefield under your control. »
   // (603.7c : la cible est choisie à l'activation, la capacité retardée ne vaut que pour elle et ce tour).
   if ((m = /^when (another )?target (.+?)( other than (?:this creature|~))? dies this turn, (.+)$/i.exec(s))) {

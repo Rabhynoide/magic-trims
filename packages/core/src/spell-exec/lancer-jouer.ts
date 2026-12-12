@@ -407,15 +407,18 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
       const tp = effect.targetPlayer !== undefined ? targets[effect.targetPlayer] : undefined;
       if (effect.targetPlayer !== undefined && (tp?.kind !== "player" || !legal[effect.targetPlayer])) break;
+      const until = effect.untilTurnOf ? whoOf(effect.untilTurnOf)[0] : undefined;
+      if (effect.untilTurnOf && !until) break;
       (g.delayedTriggers ??= []).push({
         ...(tp ? { onlyPlayer: tp.id } : {}),
+        ...(until ? { onlyPlayer: until.id, untilTurnOf: { playerId: until.id, after: g.turn.number } } : {}),
         text: effect.text,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: t?.kind === "card" ? t.id : source.instanceId,
         step: "event",
         playerId: caster.id,
-        turn: g.turn.number,
+        ...(until ? {} : { turn: g.turn.number }),
         ...(t ? { onlyCard: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });

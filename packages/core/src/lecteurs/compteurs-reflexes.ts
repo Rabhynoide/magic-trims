@@ -21,6 +21,25 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Lily Bowen, Raging Grandma : « double the number of +1/+1 counters on ~ if its power is 16 or less. Otherwise, remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way. »
+  if ((m = /^double the number of (\+1\/\+1) counters on ~ if its power is (\d+) or less$/i.exec(s)) && /^otherwise, remove all but one \+1\/\+1 counter from it$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "")) && /^(?:then )?you gain 1 life for each \+1\/\+1 counter removed this way$/i.test((sentences[sentences.indexOf(sentence) + 2] ?? "").replace(/\.$/, ""))) {
+    const limit = parseInt(m[2]!, 10);
+    result.effects.push({ type: "doubleCounters", on: "self", kind: m[1]!, ifSelfPower: { max: limit } }, { type: "removeCountersKeepGain", kind: m[1]!, keep: 1, gain: 1, ifSelfPower: { over: limit } });
+    followUps.push(/^otherwise, remove all but one \+1\/\+1 counter from it$/i, /^(?:then )?you gain 1 life for each \+1\/\+1 counter removed this way$/i);
+    return true;
+  }
+  // Marcus, Mutant Mayor : « draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it. »
+  if (/^draw a card if that creature has a \+1\/\+1 counter on it$/i.test(s) && /^if it doesn't, put a \+1\/\+1 counter on it\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "draw", who: "you", count: 1, ifEventHasCounter: { kind: "+1/+1" } }, { type: "counterEvent", kind: "+1/+1", count: 1, ifEventHasCounter: { kind: "+1/+1", not: true } });
+    followUps.push(/^if it doesn't, put a \+1\/\+1 counter on it$/i);
+    return true;
+  }
+  // Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate. »
+  if ((m = new RegExp(`^that player gets ${NUM} rad counters if they don't have any rad counters$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && /^otherwise, proliferate\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "playerCounters", who: "event", kind: "rad", count: amount(m[1]!), ifEventPlayerRad: "none" }, { type: "proliferate", ifEventPlayerRad: "some" });
+    followUps.push(/^otherwise, proliferate$/i);
+    return true;
+  }
   // The Curse of Fenric : « For each player, destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates a 3/3 green Mutant creature token with deathtouch. »
   if ((m = /^for each player, destroy up to one target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;

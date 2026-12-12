@@ -63,6 +63,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : null;
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
+  if (/^the number of cards put into their graveyard from anywhere this turn$/i.test(t)) return { q: { toGraveyardThisTurnOfEnchanted: true } };
+  {
+    const total = /^the total number of (rad|poison|experience) counters among (?:all )?players$/i.exec(t);
+    if (total) return { q: { playerCounterTotal: total[1]!.toLowerCase() } };
+  }
   if (/^the greatest number of creatures you control that have a creature type in common$/i.test(t)) return { q: { commonType: true } };
   if (/^the greatest number of cards a player discarded this way$/i.test(t)) return { q: { mostDiscarded: true } };
   if (/^the number of creatures in your party$/i.test(t)) return { q: { party: true } };

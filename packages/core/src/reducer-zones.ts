@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
@@ -13,7 +13,7 @@ import { ActionError } from "./reducer-types.js";
 import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
 import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { entersUntapped, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
+import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { addCounters, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
@@ -780,6 +780,16 @@ export function moveCardTo(
   // « This land enters tapped », éventuellement « unless … ».
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTapped(g.cardData[card.cardId], card.faceIndex)) {
     card.tapped = !entersUntapped(g, card, options.untapChoice ?? false);
+  }
+  // Mariposa Military Base : « You may have this land enter tapped. If you do, you get two rad counters. »
+  const radForTapped = to === "battlefield" && from !== "battlefield" && !card.faceDown && options.untapChoice ? entersTappedForRad(g.cardData[card.cardId], card.faceIndex) : undefined;
+  if (radForTapped) {
+    card.tapped = true;
+    const owner = g.players[card.controllerId]!;
+    // Winding Constrictor et consorts : le nombre de marqueurs reçus peut être remplacé (614.1a).
+    const got = playerCounterCount(g, owner, "rad", radForTapped);
+    owner.counters.rad = (owner.counters.rad ?? 0) + got;
+    log(g, owner.id, `${owner.name} choisit de jouer ${cardName(g, card)} engagé et reçoit ${got} marqueurs de radiation.`);
   }
   // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;

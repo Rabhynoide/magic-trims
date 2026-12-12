@@ -232,7 +232,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         }
       });
     }
-    const duplicate = effects ? targetSetError(g, effects.targets, chosen) : null;
+    const duplicate = effects ? targetSetError(g, effects.targets, chosen, xValue) : null;
     if (duplicate) throw new ActionError(duplicate);
     // Une aura enchante ce qu'on choisit en la lançant (« Enchant creature you control »).
     const auraSpec = !effects ? auraTarget(typeLine, faceData?.oracleText ?? data.oracleText) : null;

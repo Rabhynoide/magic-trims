@@ -327,6 +327,10 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
   return staticsOf(g, attacker).some((s) => {
     if (s.kind !== "cantBeBlocked") return false;
     if (s.when && !staticConditionHolds(g, s.when, attacker)) return false;
+    if (s.defenderCounter) {
+      const defender = g.players[g.combat?.attackers[attacker.instanceId] ?? blocker?.controllerId ?? ""];
+      if (!defender || (defender.counters[s.defenderCounter] ?? 0) <= 0) return false;
+    }
     if (s.defenderControls) {
       // Bouncing Beebles : « as long as defending player controls an artifact » : le joueur attaqué, ou le contrôleur du bloqueur.
       const defender = g.players[g.combat?.attackers[attacker.instanceId] ?? blocker?.controllerId ?? ""];

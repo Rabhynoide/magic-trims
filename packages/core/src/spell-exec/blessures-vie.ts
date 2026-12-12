@@ -3,9 +3,9 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
-import { extraDiceFor, sharesCreatureType } from "../statics.js";
+import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
 import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
@@ -526,17 +526,22 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (rad <= 0) break;
       let nonland = 0;
       const milled: string[] = [];
+      const milledIds: string[] = [];
       for (let i = 0; i < rad && caster.zones.library.length > 0; i++) {
         const m = millTop(g, caster)!;
         milled.push(cardName(g, m));
+        milledIds.push(m.instanceId);
         if (!/\bLand\b/.test(currentTypeLine(g, m))) nonland++;
       }
+      emitMilled(g, caster.id, milledIds);
       log(g, null, `Radiation : ${caster.name} meule ${milled.length > 0 ? milled.join(", ") : "aucune carte"}.`);
       if (nonland > 0) {
-        changeLife(g, caster.id, -nonland);
+        // Strong, the Brutish Thespian : les PV sont gagnés au lieu d'être perdus.
+        const gains = caster.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((s) => s.kind === "radiationGains"));
+        changeLife(g, caster.id, gains ? nonland : -nonland);
         caster.counters.rad = Math.max(0, (caster.counters.rad ?? 0) - nonland);
         if (caster.counters.rad <= 0) delete caster.counters.rad;
-        log(g, null, `${caster.name} perd ${nonland} PV et retire ${plural(nonland, "marqueur")} de radiation.`);
+        log(g, null, `${caster.name} ${gains ? "gagne" : "perd"} ${nonland} PV et retire ${plural(nonland, "marqueur")} de radiation.`);
       }
       break;
     }

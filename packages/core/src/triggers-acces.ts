@@ -1,6 +1,6 @@
 import { manaOptionsDetailed } from "./mana.js";
 import { type SpellEffects } from "./effects.js";
-import { handGrantedAbilities } from "./statics.js";
+import { handGrantedAbilities, graveyardGrantedAbilities } from "./statics.js";
 import { characteristicsBeforePT, layeredAbilityLines } from "./layers.js";
 import type { CardData, CardInstance, GameState, StackAbility } from "./types.js";
 import { parsePermanentAbilities } from "./triggers-permanents.js";
@@ -92,6 +92,10 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
   // Jo Grant : une carte en main peut gagner une capacité (recyclage) d'un permanent de son propriétaire.
   if (card.zone === "hand") {
     const given = handGrantedAbilities(g, card);
+    if (given.length > 0) return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, { noPrinted: false, abilities: given });
+  }
+  if (card.zone === "graveyard") {
+    const given = graveyardGrantedAbilities(g, card);
     if (given.length > 0) return abilitiesWithLayers(g.cardData[card.cardId], card.faceIndex, { noPrinted: false, abilities: given });
   }
   const st = card.zone === "battlefield" && !card.faceDown ? characteristicsBeforePT(g, card) : undefined;

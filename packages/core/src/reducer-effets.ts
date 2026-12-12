@@ -175,6 +175,19 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
+    if (effect.ifSelfPower) {
+      const me = g.cards[source.ability?.sourceId ?? source.instanceId];
+      const power = me ? creatureStats(g, me).power : 0;
+      if ((effect.ifSelfPower.max !== undefined && power > effect.ifSelfPower.max) || (effect.ifSelfPower.over !== undefined && power <= effect.ifSelfPower.over)) continue;
+    }
+    if (effect.ifEventHasCounter) {
+      const ev = g.cards[source.ability?.eventCardId ?? ""];
+      if (((ev?.counters[effect.ifEventHasCounter.kind] ?? 0) > 0) === !!effect.ifEventHasCounter.not) continue;
+    }
+    if (effect.ifEventPlayerRad) {
+      const hit = g.players[source.ability?.eventPlayerId ?? ""];
+      if (((hit?.counters.rad ?? 0) > 0) !== (effect.ifEventPlayerRad === "some")) continue;
+    }
     if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
@@ -461,7 +474,10 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   } else if (facing === "gift") players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
-  else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
+  else if (facing === "enchanted") {
+    const src = card.ability ? g.cards[card.ability.sourceId] : card;
+    players = live(src?.attachedPlayer ? g.players[src.attachedPlayer] : undefined);
+  } else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
   else if ("controllerOf" in facing) players = live(targetCard(facing.controllerOf) ? g.players[targetCard(facing.controllerOf)!.controllerId] : undefined);
   else players = [];
   return [...players].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));

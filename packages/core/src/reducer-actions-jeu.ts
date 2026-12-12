@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
+import { cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
@@ -43,8 +43,10 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (chosen) card.chosenType = chosen;
     if (untap) {
       const offer = entersUntappedChoice(g, actor.id, card, faceIndex);
-      if (!offer) throw new ActionError(`${cardName(g, card)} n'a pas de choix pour arriver dégagé.`);
-      if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
+      if (!offer && entersTappedForRad(g.cardData[card.cardId], faceIndex)) {
+        // Mariposa Military Base : le choix est de jouer le terrain engagé (et de recevoir la radiation).
+      } else if (!offer) throw new ActionError(`${cardName(g, card)} n'a pas de choix pour arriver dégagé.`);
+      else if (!offer.possible) throw new ActionError(offer.life ? `Pas assez de points de vie pour payer ${offer.life} PV.` : `Tu n'as pas de carte ${offer.reveal} à révéler.`);
     }
     card.faceIndex = faceIndex;
     // Le terrain est joué avant d'arriver : « joue Game Trail » précède « révèle Forest : Game Trail arrive dégagé ».
