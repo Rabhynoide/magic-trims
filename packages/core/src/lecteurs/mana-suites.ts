@@ -176,6 +176,17 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number });
     return true;
   }
+  // Synchronized Strike, Fancy Footwork : « Untap up to two target creatures. They each get +2/+2 until end of turn. » (les cibles qui viennent d'être dégagées).
+  if ((m = /^(?:they each|those creatures each|they|those creatures) gets? ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapTarget") {
+    const untapped: number[] = [];
+    for (let i = result.effects.length - 1; i >= 0; i--) {
+      const e = result.effects[i]!;
+      if (e.type !== "untapTarget") break;
+      untapped.unshift(e.target);
+    }
+    for (const t of untapped) result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), keywords: [] });
+    return true;
+  }
   // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).
   if ((m = /^(they|those creatures|it|that creature) (?:also )?gains? ([a-z ,]+?) until end of turn$/i.exec(s))) {
     const last = result.effects.at(-1);
