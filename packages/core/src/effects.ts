@@ -89,14 +89,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   // « Choose one or more — • Sell Contraband — Create a Treasure token. … • … »
   // Akroma's Will : « Choose one. If you control a commander as you cast this spell, you may choose both instead. • … »
-  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
+  const modal = /^(.*?)\bchoose (one|two|three|four|five|one or more|one or both|any number|x|up to one)(?: that hasn't been chosen(?: this turn)?| at random)?(?: ?(?:—|-)|(\. if you control a commander as you cast (?:this spell|~), you may choose both instead\.)|(\. you may choose the same mode more than once\.))\s*(•.+)$/is.exec(
     joinModes(oracleText).replace(/\([^)]*\)/g, ""),
   );
   if (modal) {
     const before = modal[1]!.trim();
     const result = before ? parseSpellEffects(before, cardName, options) : { targets: [], effects: [], unknown: [] };
     const kind = modal[2]!.toLowerCase();
-    const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" ? 0 : 1;
+    const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" || kind === "up to one" ? 0 : 1;
     const list: { label: string; effects: Effect[]; targets?: TargetSpec[] }[] = [];
     const bullets = modal[5]!.split("•").map((b) => b.trim()).filter(Boolean);
     for (const bullet of bullets) {
@@ -107,7 +107,8 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       list.push({ label: bullet.split("\n")[0]!.trim(), effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
-    const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;
+    // Hullbreaker Horror : « choose up to one — » (aucun mode ou un seul).
+    const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : kind === "up to one" ? 1 : min;
     result.modes = { min: kind === "x" ? 0 : min, max, list, ...(kind === "x" ? { countX: true } : {}), ...(/\bchoose one at random\b/i.test(oracleText) ? { random: true } : {}), ...(modal[3] ? { maxWithCommander: list.length } : {}), ...(modal[4] ? { repeat: true } : {}), ...(/choose one that hasn't been chosen/i.test(oracleText) ? { exclusive: true } : {}), ...(/choose one that hasn't been chosen this turn/i.test(oracleText) ? { exclusiveThisTurn: true } : {}) };
     return result;
   }

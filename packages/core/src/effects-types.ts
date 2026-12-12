@@ -376,6 +376,8 @@ export interface SpellFilter {
   colorless?: boolean;
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
+  /** Hullbreaker Horror : « target spell you don't control ». */
+  notYouControl?: boolean;
 }
 
 /** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */

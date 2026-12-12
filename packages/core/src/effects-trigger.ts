@@ -68,10 +68,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return Array.from({ length: n }, () => ({ type: "detain" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true, distinct: true } : {}) }) }));
   }
   // Ashiok's Erasure, Spell Queller : « exile target spell (with mana value 4 or less) » ; Take It Back : « return target spell to its owner's hand ».
-  if ((m = /^(exile|return) target (?:(.+) )?spell(?: with mana value (\d+) or less)?( to its owner's hand)?$/i.exec(s)) && (m[1]!.toLowerCase() === "exile") === !m[4]) {
+  // Hullbreaker Horror : « Return target spell you don't control to its owner's hand. »
+  if ((m = /^(exile|return) target (?:(.+) )?spell( you don't control)?(?: with mana value (\d+) or less)?( to its owner's hand)?$/i.exec(s)) && (m[1]!.toLowerCase() === "exile") === !m[5]) {
     const spec = m[2] ? parseSpellFilter(m[2]) : { types: [], notTypes: [] };
     if (spec) {
-      const filter = m[3] ? { ...spec, maxManaValue: parseInt(m[3], 10) } : spec;
+      const filter = { ...spec, ...(m[4] ? { maxManaValue: parseInt(m[4], 10) } : {}), ...(m[3] ? { notYouControl: true } : {}) };
       return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand" }];
     }
   }

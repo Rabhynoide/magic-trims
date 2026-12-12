@@ -43,6 +43,7 @@ export function spellLabel(f: SpellFilter): string {
   if (f.types.length === 0 && f.notTypes.length === 2 && f.notTypes.includes("instant") && f.notTypes.includes("sorcery")) return "sort de permanent";
   if (f.types.length > 0) label += ` ${f.types.map((t) => labels[t]).join(" ou ")}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => t).join(", non-")}`;
+  if (f.notYouControl) label += " que tu ne contrôles pas";
   return label;
 }
 
@@ -362,6 +363,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId);
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
+    if (spec.spell.notYouControl && card.controllerId === casterId) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.maxManaValue !== undefined) {

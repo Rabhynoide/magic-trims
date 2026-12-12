@@ -386,7 +386,7 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     if (parsed.unknown.length === 0 && parsed.effects.some(handlesMay)) return { effects: parsed, optional: false };
   }
   // Silverback Elder : un mode « Look at the top five cards … You may put a land card from among them … » : le « may » est porté par l'effet (prise facultative).
-  if (/^choose (?:one|two|one or more|one or both)\b/i.test(text)) {
+  if (/^choose (?:one|two|one or more|one or both|up to one)\b/i.test(text)) {
     // Cult of Skaro : « choose one at random — • Thay — … » (modes nommés, tirés au hasard).
     const parsed = parseSpellEffects(cap(text), "~");
     // Scaretiller : « You may put a land card from your hand onto the battlefield tapped » (`putFromHand` : choix facultatif).
