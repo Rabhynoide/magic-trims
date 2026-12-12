@@ -158,6 +158,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   }
   if (filter.commander && !card.isCommander) return false;
   if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
+  if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;

@@ -120,6 +120,39 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Sudden Spinnerets, Gift of the Viper, Crypsis : « … Untap it. » ; Colossal Heroics, Triton Tactics : « … Untap those creatures. » : les cibles de l'effet précédent
+  // (sauf prise de contrôle, lue par son lecteur : `takeControl.untap`) (une cible de permanent ; pour « those creatures », toutes celles des derniers effets, ou la cible « n'importe quel nombre » `each`).
+  if ((m = /^untap (that creature|it|those creatures|them)$/i.exec(s)) && !/^takeControl|^gainControl|^fight|^bite|^attach/.test(result.effects.at(-1)?.type ?? "")) {
+    const plural = /^(?:those|them)/i.test(m[1]!);
+    const tail: { target: number; each?: boolean }[] = [];
+    for (let i = result.effects.length - 1; i >= 0; i--) {
+      const e = result.effects[i] as { type: string; target?: number; each?: boolean };
+      if (typeof e.target !== "number" || !result.targets[e.target]?.permanent) break;
+      tail.push({ target: e.target, ...(e.each ? { each: true } : {}) });
+      if (!plural) break;
+    }
+    if (tail.length > 0 && (plural || result.targets[tail[0]!.target]?.permanent)) {
+      const seen = new Set<number>();
+      for (const t of tail.reverse()) {
+        if (seen.has(t.target)) continue;
+        seen.add(t.target);
+        result.effects.push({ type: "untapTarget", target: t.target, ...(t.each ? { each: true } : {}) });
+      }
+      return true;
+    }
+  }
+  // Dream Trawler, Iron-Shield Elf : « This creature gains hexproof until end of turn. Tap it. » : le même objet.
+  if (/^tap (?:that creature|it)$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "pumpSelf") {
+      result.effects.push({ type: "tapSelf" });
+      return true;
+    }
+    if (last?.type === "pumpTarget") {
+      result.effects.push({ type: "tap", target: last.target });
+      return true;
+    }
+  }
   // Engulfing Flames : « ~ deals X damage to target creature. It can't be regenerated this turn. » : la dernière cible.
   if (/^(?:it|that creature) can't be regenerated this turn$/i.test(s) && result.targets.at(-1)?.permanent) {
     result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_REGENERATED] });

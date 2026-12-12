@@ -441,6 +441,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(quiet[1]!);
     return inner && !inner.quietThisTurn ? { ...inner, quietThisTurn: true } : null;
   }
+  // Waves of Aggression, Own the Day : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1).
+  const attacked = /^(.+?) that attacked this turn$/i.exec(t);
+  if (attacked) {
+    const inner = parsePermanentFilter(attacked[1]!);
+    return inner && !inner.attackedThisTurn ? { ...inner, attackedThisTurn: true } : null;
+  }
   // Admiral Beckett Brass : « nonland permanent controlled by a player who was dealt combat damage by three or more Pirates this turn ».
   const hurtBy = /^(.+?) controlled by a player who was dealt combat damage by (\w+) or more ([A-Z][a-z]+) this turn$/.exec(t);
   if (hurtBy && NUMBERS[hurtBy[2]!.toLowerCase()]) {

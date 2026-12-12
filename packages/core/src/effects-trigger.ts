@@ -316,8 +316,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && !filter.controller) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, player: target(playerTarget("target player")) }];
   }
   if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
-    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter }];
+    // Shrieking Mogg : « tap all other creatures » (sauf la source).
+    const other = /^other /i.test(m[2]!);
+    const filter = parsePermanentFilter(other ? m[2]!.slice(6) : m[2]!);
+    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, ...(other ? { exceptSelf: true } : {}) }];
   }
   // « Tap up to two target creatures. », « Untap two target lands. » : une cible par nombre (facultatives avec « up to »).
   if ((m = new RegExp(`^(tap|untap) (up to )?${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[3]!) === "number" && (amount(m[3]!) as number) > 1) {
