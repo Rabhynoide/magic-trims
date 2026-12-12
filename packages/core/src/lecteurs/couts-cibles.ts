@@ -103,6 +103,14 @@ export function lireCoutsCibles(c: Lecture): boolean {
       return true;
     }
   }
+  // Nuclear Fallout : « Each creature gets twice -X/-X until end of turn. » (deux fois le X payé.)
+  if ((m = /^(?:all|each) (.+?) gets? twice ([+-])X\/([+-])X until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.includes("creature")) {
+      result.effects.push({ type: "grantAll", filter, keywords: [], power: m[2] === "-" ? "-X" : "X", toughness: m[3] === "-" ? "-X" : "X", xFrom: { q: { xPaid: true }, times: 2 } });
+      return true;
+    }
+  }
   // « All creatures get -X/-X until end of turn. »
   if ((m = /^all (.+?) get ([+-](?:\d+|X))\/([+-](?:\d+|X)) until end of turn$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

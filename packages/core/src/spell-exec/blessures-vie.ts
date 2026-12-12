@@ -3,7 +3,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { extraDiceFor, sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -527,7 +527,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       let nonland = 0;
       const milled: string[] = [];
       for (let i = 0; i < rad && caster.zones.library.length > 0; i++) {
-        const m = moveCardTo(g, caster.zones.library[0]!, "graveyard", "top");
+        const m = millTop(g, caster)!;
         milled.push(cardName(g, m));
         if (!/\bLand\b/.test(currentTypeLine(g, m))) nonland++;
       }

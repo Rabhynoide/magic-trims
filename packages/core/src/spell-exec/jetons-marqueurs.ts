@@ -450,6 +450,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         count = addCounters(g, self, effect.kind, count);
         if (count === 0) break;
         log(g, null, `${cardName(g, self)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        if (effect.evolve) emit(g, { type: "evolves", cardId: self.instanceId });
         break;
       }
       // Fading : pas de marqueur à retirer → le permanent est sacrifié.

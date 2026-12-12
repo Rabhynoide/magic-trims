@@ -145,6 +145,16 @@ export function discardCard(g: GameState, cardId: CardInstanceId): void {
 }
 
 
+/** Meuler (701.17a) : la carte du dessus de la bibliothèque va au cimetière, notée « milled this turn » (The Master, Transcendent). */
+export function millTop(g: GameState, player: PlayerState): CardInstance | undefined {
+  const id = player.zones.library[0];
+  if (!id) return undefined;
+  const moved = moveCardTo(g, id, "graveyard", "top");
+  if (moved.zone === "graveyard") editCardOf(g, moved).graveyardCause = { turn: g.turn.number, kind: "mill" };
+  return g.cards[id];
+}
+
+
 /**
  * « If this would enter, you may discard a land card instead » / « sacrifice a Swamp instead » : le joueur paie (il choisit la carte, ou refuse quand c'est facultatif).
  * Retourne vrai si le coût est payé : la carte arrive alors sur le champ de bataille. Sans coût payé, elle va au cimetière de son propriétaire.

@@ -633,6 +633,10 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.unknown.push(line);
         continue;
       }
+      // 702.100d : la créature « évolue » quand sa capacité d'évolution met des marqueurs +1/+1 sur elle (« Whenever this creature evolves »).
+      // Watchful Radstag : « Whenever this creature evolves, create a token that's a copy of it » : « it » est la source.
+      if (condition.on === "evolves") parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "copyEventCard" && !e.except && !e.haste ? { type: "copySelf" as const } : e));
+      if (ifState?.evolve) parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "counterSelf" && e.kind === "+1/+1" && e.count > 0 ? { ...e, evolve: true } : e));
       // « Whenever equipped creature attacks, … it gets +X/+X » : « it » est la créature qui attaque, pas la source.
       if (condition.on === "combat" && condition.attached && /\bit gets\b/i.test(body)) {
         parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "pumpSelf" ? { ...e, type: "pumpEvent" as const } : e)) as typeof parsed.effects.effects;
