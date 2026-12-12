@@ -976,6 +976,12 @@ export interface LogEntry {
   message: string;
   /** Annonce de la fin de la partie (104.1) : plus rien n'est écrit après (retours d'exil, déclencheurs, étapes). */
   final?: true;
+  /**
+   * Cibles choisies d'office par le moteur (une seule cible légale) pour une capacité déclenchée :
+   * l'interface les montre quelques instants (flèche de la source vers les cibles), même si la capacité
+   * se résout aussitôt et ne reste jamais sur la pile à l'écran. Ce sont des cibles publiques (celles de la pile).
+   */
+  aim?: { sourceId: string; targets: Target[] };
 }
 
 export type GameModeType = "freeForAll" | "duel" | "teams" | "twoHeadedGiant" | "star" | "archenemy";

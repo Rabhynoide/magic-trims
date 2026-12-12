@@ -6,7 +6,7 @@ import { DUNGEON_TEXTS, INITIATIVE_TEXT, VENTURE_DUNGEONS, dungeonRooms } from "
 import { characteristicsBeforePT } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
-import { type CardData, type CardInstance, type CardInstanceId, type GameState, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
+import { type CardData, type CardInstance, type CardInstanceId, type GameState, type LogEntry, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
 import { addRevealed, emit, newInstance } from "./reducer-instances.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
@@ -471,7 +471,7 @@ export function trueCardName(g: GameState, card: CardInstance): string {
 }
 
 
-export function log(g: GameState, actorId: PlayerId | null, message: string): void {
+export function log(g: GameState, actorId: PlayerId | null, message: string, aim?: LogEntry["aim"]): void {
   // La partie est finie (104.1) : ce qui se passe encore dans la même action (exils de 800.4a, déclencheurs, étapes) n'est plus écrit.
   if (g.log[g.log.length - 1]?.final) return;
   // Le nom public d'un objet face cachée commence par un article : « d'une », et une majuscule en tête de phrase.
@@ -481,7 +481,7 @@ export function log(g: GameState, actorId: PlayerId | null, message: string): vo
       .replace(/(^|[.!?]\s+)(une créature|un sort) face cachée/g, (_, head: string, what: string) => `${head}${what.charAt(0).toUpperCase()}${what.slice(1)} face cachée`);
   }
   const seq = (g.log[g.log.length - 1]?.seq ?? 0) + 1;
-  g.log.push({ seq, actorId, message });
+  g.log.push(aim ? { seq, actorId, message, aim } : { seq, actorId, message });
 }
 
 

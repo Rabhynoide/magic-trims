@@ -3,7 +3,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetPiece, dePlanaire, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -396,6 +397,23 @@ test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journa
   await expect(page.locator(".turn-band-event")).toContainText(`d20 → ${resultat}`);
   await expect(de.locator("text")).toHaveText(resultat!);
   await page.screenshot({ path: "e2e-captures/jet-de.png" });
+});
+
+test("cible choisie d'office : la source, la cible et la bande s'affichent même si la capacité se résout aussitôt", async () => {
+  appli = await lancer(cibleAuto());
+  const { page } = appli;
+  await page.getByRole("button", { name: /Passer/ }).first().click();
+  const bande = page.getByTestId("cible-auto");
+  await expect(bande).toBeVisible();
+  await expect(bande).toContainText("Sentinelle du caveau");
+  await expect(bande).toContainText("seule cible possible");
+  await expect(bande.locator(".auto-aim-line")).toHaveAttribute("data-source", appli.ids.sentinelle!);
+  // La source du plateau est cernée et l'adversaire visé aussi (même si la pile est déjà vide).
+  await expect(page.locator(`[data-instance-id="${appli.ids.sentinelle}"]`).first()).toHaveAttribute("data-auto-vise", "source");
+  await expect(page.locator("[data-player-id][data-auto-vise=cible]")).toHaveCount(1);
+  await page.screenshot({ path: "e2e-captures/cible-auto.png" });
+  // Elle disparaît d'elle-même.
+  await expect(bande).toBeHidden({ timeout: 6000 });
 });
 
 test("pile ou face visuel : la pièce tourne puis s'arrête sur l'issue du journal", async () => {
