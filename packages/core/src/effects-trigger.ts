@@ -14,7 +14,7 @@ export function installTriggerTextCheck(check: (text: string) => boolean, static
 }
 /** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
 let staticTextReadable: ((text: string) => boolean) | undefined;
-import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
+import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BIBLIOTHEQUE, RE_LA_TENTATION_DE_LANNEAU } from "./motifs-phrases.js";
 
 /**
@@ -694,6 +694,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».
   if ((m = /^~ (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: m[1] ? parseInt(m[1], 10) : 0, toughness: m[2] ? parseInt(m[2], 10) : 0, keywords: [CANT_BE_BLOCKED] }];
+  }
+  // Rhonas's Stalwart : « it gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » (la créature de l'événement, ou la source).
+  if ((m = /^(~|it) gets ([+-]\d+)\/([+-]\d+) until end of turn and can't be blocked by creatures with power 2 or less this turn$/i.exec(s)) && (m[1] === "~" || lastTarget() < 0)) {
+    return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [CANT_BE_BLOCKED_POWER_LE_2] }];
   }
   // « ~ gains double strike and trample until end of turn » (Okoye), « that creature gets +1/+1 and gains trample until end of turn » (M'Baku).
   // « That creature gains haste » seul reste aux effets qui le complètent (Incandescent Soulstoke).
