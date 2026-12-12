@@ -270,7 +270,9 @@ export type StaticAbility =
       /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
       withX?: boolean;
       /** « Spells you cast from your graveyard » / « from anywhere other than your hand » : zone d'origine du sort. */
-      fromZone?: "graveyard" | "notHand";
+      fromZone?: "graveyard" | "notHand" | "exile" | "graveyardOrExile";
+      /** Gonti, Canny Acquisitor : « Spells you cast but don't own » : le lanceur n'est pas le propriétaire de la carte. */
+      notOwned?: boolean;
       /** « During your turn, … » / « During turns other than yours, … ». */
       turn?: "yours" | "others";
       /** « Creature spells with flying you cast » : mot-clé du sort. */
@@ -284,6 +286,8 @@ export type StaticAbility =
   | { kind: "selfCost"; amount: number; per?: CountSpec; x?: CountSpec; /** « This spell costs {2} less to cast if a creature died this turn » : seulement si la condition est remplie (lancer le sort). */ when?: StaticCondition }
   /** Strive (Hour of Need, Launch the Fleet) : « ~ costs {2}{R} more to cast for each target beyond the first » (mana ajouté au coût, une fois par cible au-delà de la première). */
   | { kind: "striveCost"; cost: string }
+  /** Doc Aurlock : « Plotting cards from your hand costs {2} less » (coût générique de l'action spéciale complot, 702.170a). */
+  | { kind: "plotCostReduction"; amount: number }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
   | { kind: "choosePlayers"; count: number }

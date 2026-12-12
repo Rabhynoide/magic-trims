@@ -137,7 +137,8 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (card.newTargets) return chooseCopyTargets(g, actor, card, targets);
     let ability = card.ability;
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
-    if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
+    // Bladegriff Prototype : le joueur de l'événement choisit les cibles (« of that player's choice »).
+    if ((ability.targetChooser ?? card.controllerId) !== actor.id) throw new ActionError(ability.targetChooser ? "Seul le joueur blessé choisit les cibles de cette capacité." : "Seul le contrôleur de la capacité choisit ses cibles.");
     const raw = abilityEffects(g, card);
     const effects = raw && raw.targets.some((s) => s.maxKicks || s.maxEventAmount) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0) } : raw;
     const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
@@ -151,7 +152,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     }
     targets.forEach((t, i) => {
       const spec = specAt(effects.targets, i)!;
-      if (!isLegalTarget(g, spec, t, actor.id, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
+      if (!isLegalTarget(g, spec, t, card.controllerId, card.instanceId)) throw new ActionError(`Cible invalide : il faut un(e) ${spec.label}.`);
     });
     const dup = targetSetError(g, effects.targets, targets, card.xValue ?? 0);
     if (dup) throw new ActionError(dup);
@@ -516,7 +517,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       throw new ActionError(
-        `${g.players[waiting.controllerId]!.name} doit d'abord choisir les cibles de la capacité de ${waiting.ability!.sourceName}.`,
+        `${g.players[waiting.ability!.targetChooser ?? waiting.controllerId]!.name} doit d'abord choisir les cibles de la capacité de ${waiting.ability!.sourceName}.`,
       );
     }
     if (!samePriorityUnit(g, priority.playerId, actor.id)) {

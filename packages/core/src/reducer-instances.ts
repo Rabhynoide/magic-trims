@@ -433,6 +433,9 @@ export const GRANTED_KEY = 2000;
 /** Déguisement (702.168a) : la capacité de la créature face cachée. */
 export const DISGUISE_WARD = "Ward {2}";
 
+/** Chiffrement (702.99a) : la capacité déclenchée donnée à la créature sur laquelle une carte est chiffrée. */
+export const CIPHER_TEXT = "Whenever this creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.";
+
 export const SUSPEND_TICK = "At the beginning of your upkeep, remove a time counter from ~.";
 
 export const SUSPEND_CAST = "When the last time counter is removed from ~, cast ~ without paying its mana cost.";

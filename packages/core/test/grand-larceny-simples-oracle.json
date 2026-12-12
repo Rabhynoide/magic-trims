@@ -1,0 +1,200 @@
+[
+ {
+  "name": "Dazzling Sphinx",
+  "typeLine": "Creature — Sphinx",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order.",
+  "manaCost": "{3}{U}{U}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Chaos Wand",
+  "typeLine": "Artifact",
+  "oracleText": "{4}, {T}: Target opponent exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then put the exiled cards that weren't cast this way on the bottom of that library in a random order.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Void Attendant",
+  "typeLine": "Creature — Eldrazi Processor",
+  "oracleText": "Devoid (This card has no color.)\n{1}{G}, Put a card an opponent owns from exile into that player's graveyard: Create a 1/1 colorless Eldrazi Scion creature token. It has \"Sacrifice this token: Add {C}.\"",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Plasm Capture",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell. At the beginning of your next first main phase, add X mana in any combination of colors, where X is that spell's mana value.",
+  "manaCost": "{G}{G}{U}{U}"
+ },
+ {
+  "name": "Dream-Thief's Bandana",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Whenever equipped creature deals combat damage to a player, look at the top card of their library, then exile it face down. For as long as it remains exiled, you may play it, and mana of any type can be spent to cast that spell.\nEquip {1}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Doc Aurlock, Grizzled Genius",
+  "typeLine": "Legendary Creature — Bear Druid",
+  "oracleText": "Spells you cast from your graveyard or from exile cost {2} less to cast.\nPlotting cards from your hand costs {2} less.",
+  "manaCost": "{G}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Silent-Blade Oni",
+  "typeLine": "Creature — Demon Ninja",
+  "oracleText": "Ninjutsu {4}{U}{B} ({4}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, look at that player's hand. You may cast a spell from among those cards without paying its mana cost.",
+  "manaCost": "{3}{U}{U}{B}{B}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Fallen Shinobi",
+  "typeLine": "Creature — Zombie Ninja",
+  "oracleText": "Ninjutsu {2}{U}{B} ({2}{U}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever this creature deals combat damage to a player, that player exiles the top two cards of their library. Until end of turn, you may play those cards without paying their mana costs.",
+  "manaCost": "{3}{U}{B}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Thief of Sanity",
+  "typeLine": "Creature — Specter",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, look at the top three cards of that player's library, exile one of them face down, then put the rest into their graveyard. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+  "manaCost": "{1}{U}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Orochi Soul-Reaver",
+  "typeLine": "Creature — Snake Ninja Rogue",
+  "oracleText": "Ninjutsu {3}{B} ({3}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever one or more creatures you control deal combat damage to a player, create a Treasure token and manifest the top card of that player's library. (Put it onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost if it's a creature card.)",
+  "manaCost": "{5}{B}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Gonti, Canny Acquisitor",
+  "typeLine": "Legendary Creature — Aetherborn Rogue",
+  "oracleText": "Spells you cast but don't own cost {1} less to cast.\nWhenever one or more creatures you control deal combat damage to a player, look at the top card of that player's library, then exile it face down. You may play that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+  "manaCost": "{2}{B}{G}{U}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Arcane Heist",
+  "typeLine": "Sorcery",
+  "oracleText": "You may cast target instant or sorcery card from an opponent's graveyard without paying its mana cost. If that spell would be put into their graveyard, exile it instead.\nCipher (Then you may exile this spell card encoded on a creature you control. Whenever that creature deals combat damage to a player, its controller may cast a copy of the encoded card without paying its mana cost.)",
+  "manaCost": "{2}{U}{U}"
+ },
+ {
+  "name": "Stolen Goods",
+  "typeLine": "Sorcery",
+  "oracleText": "Target opponent exiles cards from the top of their library until they exile a nonland card. Until end of turn, you may cast that card without paying its mana cost.",
+  "manaCost": "{3}{U}"
+ },
+ {
+  "name": "Edric, Spymaster of Trest",
+  "typeLine": "Legendary Creature — Elf Rogue",
+  "oracleText": "Whenever a creature deals combat damage to one of your opponents, its controller may draw a card.",
+  "manaCost": "{1}{G}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Bladegriff Prototype",
+  "typeLine": "Artifact Creature — Griffin",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, destroy target nonland permanent of that player's choice that one of your opponents controls.",
+  "manaCost": "{5}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Smirking Spelljacker",
+  "typeLine": "Creature — Djinn Wizard Rogue",
+  "oracleText": "Flash\nFlying\nWhen this creature enters, exile target spell an opponent controls.\nWhenever this creature attacks, if a card is exiled with it, you may cast the exiled card without paying its mana cost.",
+  "manaCost": "{4}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Ukkima, Stalking Shadow",
+  "typeLine": "Legendary Creature — Whale Wolf",
+  "oracleText": "Partner with Cazur, Ruthless Stalker (When this creature enters, target player may put Cazur into their hand from their library, then shuffle.)\nUkkima can't be blocked.\nWhen Ukkima leaves the battlefield, it deals X damage to target player and you gain X life, where X is its power.",
+  "manaCost": "{1}{U}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Extract Brain",
+  "typeLine": "Sorcery",
+  "oracleText": "Target opponent chooses X cards from their hand. Look at those cards. You may cast a spell from among them without paying its mana cost.",
+  "manaCost": "{X}{U}{B}"
+ },
+ {
+  "name": "Savvy Trader",
+  "typeLine": "Creature — Human Citizen",
+  "oracleText": "When this creature enters, exile target permanent card from your graveyard. You may play that card for as long as it remains exiled.\nSpells you cast from anywhere other than your hand cost {1} less to cast.",
+  "manaCost": "{3}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Heartless Conscription",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile all creatures. For each card exiled this way, you may play that card for as long as it remains exiled, and mana of any type can be spent to cast that spell. Exile Heartless Conscription.",
+  "manaCost": "{6}{B}{B}"
+ },
+ {
+  "name": "Nashi, Moon Sage's Scion",
+  "typeLine": "Legendary Creature — Rat Ninja",
+  "oracleText": "Ninjutsu {3}{B} ({3}{B}, Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)\nWhenever Nashi deals combat damage to a player, exile the top card of each player's library. Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Oblivion Sower",
+  "typeLine": "Creature — Eldrazi",
+  "oracleText": "When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control.",
+  "manaCost": "{6}",
+  "power": "5",
+  "toughness": "8"
+ },
+ {
+  "name": "Mind's Dilation",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever an opponent casts their first spell each turn, that player exiles the top card of their library. If it's a nonland card, you may cast it without paying its mana cost.",
+  "manaCost": "{5}{U}{U}"
+ },
+ {
+  "name": "Gonti, Lord of Luxury",
+  "typeLine": "Legendary Creature — Aetherborn Rogue",
+  "oracleText": "Deathtouch\nWhen Gonti enters, look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order. You may cast that card for as long as it remains exiled, and mana of any type can be spent to cast that spell.",
+  "manaCost": "{2}{B}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Villainous Wealth",
+  "typeLine": "Sorcery",
+  "oracleText": "Target opponent exiles the top X cards of their library. You may cast any number of spells with mana value X or less from among them without paying their mana costs.",
+  "manaCost": "{X}{B}{G}{U}"
+ },
+ {
+  "name": "Thieving Amalgam",
+  "typeLine": "Creature — Ape Snake",
+  "oracleText": "At the beginning of each opponent's upkeep, you manifest the top card of that player's library. (Put it onto the battlefield face down as a 2/2 creature. Turn it face up any time for its mana cost if it's a creature card.)\nWhenever a creature you control but don't own dies, its owner loses 2 life and you gain 2 life.",
+  "manaCost": "{5}{B}{B}",
+  "power": "6",
+  "toughness": "7"
+ },
+ {
+  "name": "Sage of the Beyond",
+  "typeLine": "Creature — Spirit Giant",
+  "oracleText": "Flying\nSpells you cast from anywhere other than your hand cost {2} less to cast.\nForetell {4}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{5}{U}{U}",
+  "power": "5",
+  "toughness": "5"
+ }
+]

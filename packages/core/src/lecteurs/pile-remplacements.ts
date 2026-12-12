@@ -88,6 +88,16 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.effects.push({ type: "castAmongExiled" });
     return true;
   }
+  // Villainous Wealth : « Target opponent exiles the top X cards of their library. You may cast any number of spells with mana value X or less from among them without paying their mana costs. »
+  if (/^you may cast any number of spells with mana value X or less from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "castAmongExiled", maxMvX: true });
+    return true;
+  }
+  // Mind's Dilation : « that player exiles the top card of their library. If it's a nonland card, you may cast it without paying its mana cost. » (un terrain n'est pas proposé).
+  if (/^if it's a nonland card, you may cast it without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "castAmongExiled" });
+    return true;
+  }
   // Paradigme : « Then exile this spell. After you first resolve a spell with this name, you may cast a copy of it from exile … » (texte de rappel retiré).
   if (/^paradigm$/i.test(s)) {
     result.paradigm = true;

@@ -44,6 +44,32 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Dazzling Sphinx, Chaos Wand, Stolen Goods : « [that player] exiles cards from the top of their library until they exile an instant or sorcery card [a nonland card]. You may cast that card
+  // without paying its mana cost. Then … puts the exiled cards that weren't cast this way on the bottom … in a random order. » (`exileUntil`).
+  if ((m = /^(that player|target opponent|target player) exiles cards from the top of their library until they exile an? (instant or sorcery|nonland) card$/i.exec(s))) {
+    const at = sentences.indexOf(sentence);
+    const castFree = /^you may cast that card without paying its mana cost\.?$/i.test(sentences[at + 1]?.trim() ?? "");
+    const bottomRest = castFree && /^then (?:that player )?puts? the exiled cards that weren't cast this way on the bottom of (?:their|that) library in a random order\.?$/i.test(sentences[at + 2]?.trim() ?? "");
+    if (castFree === bottomRest) {
+      const who: Who = /^that/i.test(m[1]!) ? "event" : { target: target(playerTarget(m[1]!)) };
+      result.effects.push({ type: "exileUntil", who, types: /^nonland/i.test(m[2]!) ? [] : ["instant", "sorcery"], ...(castFree ? { castFree: true, bottomRest: true } : {}) });
+      if (castFree) followUps.push(/^you may cast that card without paying its mana cost$/i, /^then (?:that player )?puts? the exiled cards that weren't cast this way on the bottom of (?:their|that) library in a random order$/i);
+      return true;
+    }
+  }
+  // Extract Brain : « Target opponent chooses X cards from their hand. Look at those cards. You may cast a spell from among them without paying its mana cost. »
+  if ((m = /^(target opponent|target player) chooses X cards from their hand$/i.exec(s)) && /^look at those cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "") && /^you may cast a spell from among them without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "")) {
+    const who: Who = { target: target(playerTarget(m[1]!)) };
+    result.effects.push({ type: "opponentChoosesHand", who, count: "X" }, { type: "castFromHandFree", revealedOf: who, fromChosen: true });
+    followUps.push(/^look at those cards$/i, /^you may cast a spell from among them without paying its mana cost$/i);
+    return true;
+  }
+  // Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards without paying its mana cost. » (main vue du seul lanceur).
+  if (/^look at that player's hand$/i.test(s) && /^you may cast a spell from among those cards without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "castFromHandFree", revealedOf: "event", lookOnly: true });
+    followUps.push(/^you may cast a spell from among those cards without paying its mana cost$/i);
+    return true;
+  }
   // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost. » (la main qui vient d'être révélée).
   if ((m = new RegExp(`^you may cast an? ${CARD_TYPE_LIST} spell from among those cards without paying its mana cost$`, "i").exec(s)) && result.effects.at(-1)?.type === "revealHand") {
     const reveal = result.effects.at(-1) as { type: "revealHand"; who: Who };

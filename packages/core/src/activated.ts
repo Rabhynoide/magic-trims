@@ -46,6 +46,8 @@ export interface ActivationCost {
   /** « Exile this card from your hand » (Elvish Spirit Guide) : la capacité s'active depuis la main. */
   fromHand?: boolean;
   /** Des cartes de son cimetière à exiler (Kethis : « Exile two legendary cards from your graveyard »), choisies à l'activation. */
+  /** Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (la carte est choisie à l'activation, `exile` de l'action). */
+  exileToGraveyard?: boolean;
   exileFromGraveyard?: { count: number; filter: GraveyardFilter; /** Ludevic : « Exile X creature cards from your graveyard » (autant que le X payé). */ countX?: boolean };
   /** Ludevic : « X can't be 0. » */
   xMin?: number;
@@ -206,6 +208,7 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.exileSelf = true;
       cost.fromGraveyard = true;
     }
+    else if (/^put a card an opponent owns from exile into that player's graveyard$/i.test(part)) cost.exileToGraveyard = true;
     else if (/^discard (?:this card|~)$/i.test(part)) cost.discardSelf = true;
     // Elvish Spirit Guide : « Exile this card from your hand: Add {G}. »
     else if (/^exile (?:this card|~) from your hand$/i.test(part)) {

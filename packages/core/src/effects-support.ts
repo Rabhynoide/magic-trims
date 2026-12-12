@@ -5,7 +5,7 @@ import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-hel
 import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
+import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -20,7 +20,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -136,6 +136,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };
   if (/^Plot (?:\{[^}]+\})+$/i.test(line)) return { title: "Complot", status: "auto" };
+  // Sage of the Beyond : « Foretell {4}{U} » sur une créature (702.143 : action spéciale `foretell`, lancer plus tard pour le coût de présage).
+  if (/^Foretell (?:\{[^}]+\})+$/i.test(line) && foretellCost({ oracleText: line } as CardData)) return { title: "Présage", status: "auto" };
   if (/^Aftermath$/i.test(line)) return { title: "Après-coup", status: "auto" };
   if (/^Start your engines!$/i.test(line)) return { title: "Démarrez vos moteurs !", status: "auto" };
   if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };
@@ -292,6 +294,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   encore: { name: "Encore", help: "Depuis le cimetière, en l'exilant : un jeton copie par adversaire, qui l'attaque, avec la célérité, sacrifié à la fin du tour." },
   retrace: { name: "Retracer", help: "Peut se lancer depuis ton cimetière en défaussant une carte de terrain en plus de ses autres coûts." },
   "jump-start": { name: "Saut", help: "Peut se lancer depuis ton cimetière en défaussant une carte en plus ; il est ensuite exilé." },
+  cipher: { name: "Chiffrement", help: "Après sa résolution, tu peux exiler cette carte chiffrée sur une créature que tu contrôles ; chaque fois que cette créature blesse un joueur, tu peux lancer une copie de la carte sans payer son coût de mana." },
   rebound: { name: "Rebond", help: "Lancé depuis la main, il est exilé en se résolvant ; tu peux le relancer gratuitement à ton prochain entretien." },
   annihilator: { name: "Annihilateur", help: "Quand elle attaque, le joueur défenseur sacrifie autant de permanents." },
   evoke: { name: "Évocation", help: "Peut se lancer pour son coût d'évocation ; elle est alors sacrifiée en arrivant." },

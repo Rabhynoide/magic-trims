@@ -244,6 +244,11 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "shuffle", ifLibrarySearched: true });
     return true;
   }
+  // Oblivion Sower : « target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control ».
+  if (/^you may put any number of land cards that player owns from exile onto the battlefield under your control$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "putExiledLand", types: ["land"], any: true });
+    return true;
+  }
   // Aminatou's Augury : après « Exile the top eight cards of your library ».
   if ((m = new RegExp(`^you may put an? (${CARD_TYPE_LIST}) card from among them onto the battlefield$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop") {
     result.effects.push({ type: "putExiledLand", types: cardTypeList(m[1]!) });

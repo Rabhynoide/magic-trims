@@ -282,6 +282,19 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} choisit ${cardName(g, c)} : il peut la jouer ce tour sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "playOneExiledPayLife": {
+      // Nashi : une seule des cartes exilées se joue ce tour ; un sort se lance en payant des PV égaux à sa valeur de mana (118.9).
+      const group = `${source.instanceId}:${g.turn.number}:${state.exiledThisWay.join(",")}`;
+      const names: string[] = [];
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile") continue;
+        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true, lifeForMv: true, oneOf: group };
+        names.push(cardName(g, c));
+      }
+      if (names.length > 0) log(g, null, `${caster.name} peut jouer l'une de ces cartes ce tour (${names.join(", ")}) : un sort se lance en payant des PV égaux à sa valeur de mana (${sourceName}).`);
+      break;
+    }
     case "playExiledFree": {
       // Unstable Amulet : la carte exilée la fois d'avant par cette source n'est plus jouable.
       const by = effect.untilNextExile ? (ability?.sourceId ?? source.instanceId) : undefined;
@@ -322,7 +335,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
       const spells = state.exiledThisWay.filter((id) => {
         const c = g.cards[id];
-        return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+        return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")
+          && (!effect.maxMvX || (g.cardData[c.cardId]?.manaValue ?? 0) <= (source.xValue ?? 0));
       });
       for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
       if (spells.length > 0) {
@@ -401,6 +415,40 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "castCopyEncoded": {
+      // Chiffrement (702.99a) : une copie de chaque carte chiffrée sur la source peut être lancée (707.12) ; la carte reste exilée.
+      const holder = ability?.sourceId ?? source.instanceId;
+      if (g.cards[holder]?.zone !== "battlefield") break;
+      for (const c of Object.values(g.cards).filter((x) => x.zone === "exile" && x.encodedOn === holder)) {
+        const yes = askReplacementChoice(caster.id, `${sourceName} : lancer une copie de ${cardName(g, c)} sans payer son coût de mana ?`, [{ id: "yes", label: "Lancer la copie" }, { id: "no", label: "Ne pas la lancer" }], "yes");
+        if (yes !== "yes") continue;
+        const data = g.cardData[c.cardId]!;
+        const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+        const copy = newInstance(g, c.cardId, caster.id, "stack");
+        copy.faceIndex = c.faceIndex;
+        copy.isToken = true;
+        copy.spellCopy = true;
+        copy.targets = [];
+        // 601.2c : sans cible légale pour une cible obligatoire, la copie ne peut pas être lancée (elle cesse d'exister, 707.12).
+        const specs = spellEffectsOf(g, copy)?.targets ?? [];
+        if (specs.filter((s) => !s.upTo && !s.anyNumber).some((s) => legalTargets(g, s, caster.id, copy.instanceId).length === 0)) {
+          delete g.cards[copy.instanceId];
+          log(g, null, `La copie de ${cardName(g, c)} n'a aucune cible légale : elle ne peut pas être lancée.`);
+          continue;
+        }
+        g.stack.push(copy.instanceId);
+        if (specs.length > 0) {
+          copy.newTargets = true;
+          copy.freshTargets = true;
+        }
+        const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+        const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+        caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+        emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+        log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      }
+      break;
+    }
     case "delayedTrigger": {
       // 603.7c : la capacité retardée ne vaut que ce tour ; « that creature » : la créature ciblée (si elle est encore une cible légale).
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
@@ -451,14 +499,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       (g.delayedTriggers ??= []).push({
-        text: `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
+        text: effect.anyColors ? `At the beginning of your precombat main phase, add ${n} mana in any combination of colors.` : `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,
-        step: "main",
+        step: effect.anyColors ? "main1" : "main",
         playerId: caster.id,
       });
-      log(g, null, `${caster.name} ajoutera ${n} mana {${effect.mana}} au début de sa prochaine phase principale (${sourceName}).`);
+      log(g, null, `${caster.name} ajoutera ${n} mana ${effect.anyColors ? "de couleurs au choix" : `{${effect.mana}}`} au début de sa prochaine phase principale (${sourceName}).`);
       break;
     }
     case "delayedCastExiled": {

@@ -119,6 +119,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
     result.effects.push({ type: "delayedManaNextMain", mana: m[1]!.toUpperCase(), amount: { q: { manaValueOf: result.targets.length - 1 } } });
     return true;
   }
+  // Plasm Capture : « At the beginning of your next first main phase, add X mana in any combination of colors, where X is that spell's mana value. »
+  if (/^at the beginning of your next first main phase, add X mana in any combination of colors, where X is that spell's mana value$/i.test(s) && result.targets.at(-1)?.spell) {
+    result.effects.push({ type: "delayedManaNextMain", mana: "C", anyColors: true, amount: { q: { manaValueOf: result.targets.length - 1 } } });
+    return true;
+  }
   // Archangel Avacyn : « transform ~ at the beginning of the next upkeep » (capacité retardée, 603.7 : au prochain entretien, quel qu'en soit le joueur actif).
   if (/^transform ~ at the beginning of the next upkeep$/i.test(s)) {
     result.effects.push({ type: "delayedNextUpkeep", who: "you", body: "transform ~" });

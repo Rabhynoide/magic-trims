@@ -177,7 +177,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   // Ses capacités déclenchées qui attendent des cibles : un adversaire de préférence.
   // Mysterious Stranger : une copie lancée sans cibles (707.12) les choisit comme une capacité qui attend ses cibles.
   const blankCopy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets && c.controllerId === botId && (c.targets ?? []).length === 0 && !c.ability);
-  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && c.controllerId === botId) ?? blankCopy;
+  const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets && (c.ability.targetChooser ?? c.controllerId) === botId) ?? blankCopy;
   if (waiting) {
     // Les cibles des modes choisis comptent aussi (Retreat to Kazandu : « choose one — Put a +1/+1 counter on target creature »).
     const specs = (waiting.ability ? abilityEffects(g, waiting)?.targets : spellEffectsOf(g, waiting)?.targets) ?? [];
