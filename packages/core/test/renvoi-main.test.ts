@@ -121,7 +121,7 @@ describe("Renvoyer en main (#91)", () => {
     expect(g.cards[choosing]!.cardChoice!.options).toEqual([bear]);
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choosing, cardIds: [bear] }));
     expect(g.cards[bear]!.zone).toBe("hand");
-    expect(hasKeyword(g, g.cards[tooth]!, "indestructible")).toBe(true);
+    expect(hasKeyword(g, g.cards[tooth]!, "Indestructible")).toBe(true);
   });
 
   it("The Locust God : revient en main au début de la prochaine étape de fin", () => {
