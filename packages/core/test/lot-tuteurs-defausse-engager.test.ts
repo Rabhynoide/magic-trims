@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { parseStatics } from "../src/statics.js";
+import { creatureStats } from "../src/combat.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { act, inHand, inLibrary, mana, pending, put, resolveAll, toMain } from "./argentum-helpers.js";
 
 // Lot « tuteurs, défausse, engager / dégager » (issues #87, #57, #79) : texte Oracle exact de Scryfall.
@@ -17,6 +19,11 @@ const HEROICS = fakeCard("Colossal Heroics", { typeLine: "Instant", manaCost: "{
 const MOGG = fakeCard("Shrieking Mogg", { typeLine: "Creature — Goblin", manaCost: "{2}{R}", power: "2", toughness: "2", colors: ["R"], oracleText: "Haste\nWhen this creature enters, tap all other creatures." });
 const WAVES = fakeCard("Waves of Aggression", { typeLine: "Sorcery", manaCost: "{3}{R}{R}", colors: ["R"], oracleText: "Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase followed by an additional main phase.\nRetrace (You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)" });
 const AGNA = fakeCard("Agna Qel'a", { typeLine: "Land", oracleText: "This land enters tapped unless you control a basic land.\n{T}: Add {U}.\n{2}{U}, {T}: Draw a card, then discard a card." });
+const TWIDDLE = fakeCard("Twiddle", { typeLine: "Instant", manaCost: "{U}", colors: ["U"], oracleText: "You may tap or untap target artifact, creature, or land." });
+const APOTHECARY = fakeCard("Bloodroot Apothecary", { typeLine: "Creature — Human Druid", manaCost: "{1}{G}", power: "2", toughness: "2", colors: ["G"], oracleText: "When this creature enters, you and target opponent each create a Treasure token." });
+const ENCRUST = fakeCard("Encrust", { typeLine: "Enchantment — Aura", manaCost: "{1}{U}{U}", colors: ["U"], oracleText: "Enchant artifact or creature\nEnchanted permanent doesn't untap during its controller's untap step and its activated abilities can't be activated." });
+const ENDBRINGER = fakeCard("Endbringer", { typeLine: "Creature — Eldrazi", manaCost: "{5}", power: "5", toughness: "5", colors: [], oracleText: "Untap this creature during each other player's untap step." });
+const AEROMOEBA = fakeCard("Aeromoeba", { typeLine: "Creature — Elemental", manaCost: "{3}{U}", power: "1", toughness: "4", colors: ["U"], oracleText: "Flying\nDiscard a card: Switch this creature's power and toughness until end of turn." });
 const BEAR = fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", colors: ["G"], oracleText: "" });
 const LEGEND = fakeCard("Test Legend", { typeLine: "Legendary Creature — Human", power: "2", toughness: "2", manaCost: "{1}{G}", colors: ["G"], oracleText: "" });
 const SWORD = fakeCard("Test Blade", { typeLine: "Artifact — Equipment", manaCost: "{1}", colors: [], oracleText: "Equip {1}" });
@@ -131,5 +138,66 @@ describe("Lot tuteurs, défausse, engager / dégager", () => {
     g2 = act(g2, "p1", { type: "playLand", cardId: land2 });
     expect(g2.cards[land2]!.tapped).toBe(false);
     expect(plains).toBeTruthy();
+  });
+
+  it("Twiddle : le joueur choisit d'engager ou de dégager la cible", () => {
+    expect(cardSupport(TWIDDLE)).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let bear: string, spell: string;
+    [g, bear] = put(g, "p2", BEAR);
+    [g, spell] = inHand(g, "p1", TWIDDLE);
+    g = mana(g, "p1", "U");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: bear }] });
+    g = resolveAll(g);
+    // Le moteur pose la question à la résolution (choix du lanceur).
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "tap" });
+    g = resolveAll(g);
+    expect(g.cards[bear]!.tapped).toBe(true);
+  });
+
+  it("Bloodroot Apothecary : toi et l'adversaire ciblé créez chacun un Trésor", () => {
+    expect(cardSupport(APOTHECARY)).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", APOTHECARY);
+    g = mana(g, "p1", "CG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell });
+    g = resolveAll(g);
+    // La cible de la capacité déclenchée : l'unique adversaire.
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (waiting) g = act(g, "p1", { type: "chooseTargets", cardId: waiting.instanceId, targets: [{ kind: "player", id: "p2" }] } as never);
+    g = resolveAll(g);
+    const treasures = (pid: string) => g.players[pid]!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Treasure").length;
+    expect(treasures("p1")).toBe(1);
+    expect(treasures("p2")).toBe(1);
+  });
+
+  it("Encrust : l'Aura donne les deux statiques (ne se dégage pas, capacités bloquées)", () => {
+    expect(cardSupport(ENCRUST)).toEqual({ level: "full", unknown: [] });
+    const kinds = parseStatics(ENCRUST.oracleText, ENCRUST.name);
+    expect(kinds.some((s) => s.kind === "doesntUntap" && s.attached)).toBe(true);
+    expect(kinds.some((s) => s.kind === "attached" && s.keywords.includes("can't activate abilities"))).toBe(true);
+  });
+
+  it("Endbringer : se dégage à l'étape de dégagement de l'adversaire", () => {
+    expect(cardSupport(ENDBRINGER)).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let big: string;
+    [g, big] = put(g, "p1", ENDBRINGER);
+    g.cards[big]!.tapped = true;
+    g = resolveAll(endTurn(g, "p1"));
+    expect(g.turn.activePlayerId).toBe("p2");
+    expect(g.cards[big]!.tapped).toBe(false);
+  });
+
+  it("Aeromoeba : défausser échange sa force et son endurance", () => {
+    expect(cardSupport(AEROMOEBA)).toEqual({ level: "full", unknown: [] });
+    let g = toMain(newTestGame(2));
+    let amoeba: string;
+    [g, amoeba] = put(g, "p1", AEROMOEBA);
+    expect(creatureStats(g, g.cards[amoeba]!)).toMatchObject({ power: 1, toughness: 4 });
+    g = resolveAll(act(g, "p1", { type: "activateAbility", cardId: amoeba, index: 0, discard: [g.players.p1!.zones.hand[0]!] }));
+    expect(creatureStats(g, g.cards[amoeba]!)).toMatchObject({ power: 4, toughness: 1 });
   });
 });

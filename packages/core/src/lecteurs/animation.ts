@@ -31,6 +31,11 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "grantAll", filter: parsePermanentFilter(m[1]!)!, keywords: [CANT_BE_BLOCKED] });
     return true;
   }
+  // Aeromoeba, Aquamoeba : « Discard a card: Switch this creature's power and toughness until end of turn. » (la source).
+  if (/^switch (?:~|this (?:creature|permanent))'s power and toughness until end of turn$/i.test(s)) {
+    result.effects.push({ type: "switchPT", self: true });
+    return true;
+  }
   // Twisted Image, Inside Out : « Switch target creature's power and toughness until end of turn. »
   if ((m = /^switch (?:~'s|target (.+?)'s) power and toughness until end of turn$/i.exec(s)) && m[1]) {
     const filter = parsePermanentFilter(m[1]);

@@ -76,7 +76,8 @@ describe("Capacités données entre guillemets : lecture", () => {
   });
 
   it("une capacité donnée non lue, ou qui nomme la source, laisse la ligne non gérée", () => {
-    expect(cardSupport(real("Ghostly Touch")).level).toBe("partial");
+    // (Ghostly Touch, « you may tap or untap target permanent », est désormais lue : exemple inventé à la place.)
+    expect(cardSupport({ ...real("Ghostly Touch"), oracleText: 'Enchant creature\nEnchanted creature has "Whenever this creature attacks, frobnicate target permanent."' }).level).toBe("partial");
     // « arrow counters on Archery Training » : depuis la créature, le nom de l'Aura ne peut pas désigner la créature.
     expect(cardSupport(real("Archery Training")).unknown).toHaveLength(1);
   });
