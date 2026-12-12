@@ -2964,3 +2964,72 @@ textarea:focus {
 .gear-menu summary:hover {
   border-color: var(--accent);
 }
+
+/* Jet de dé visuel au centre de la table (DieRoll) */
+.die-roll {
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  translate: -50% -50%;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: die-roll-in 0.15s ease-out;
+}
+.die-roll-dice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 420px;
+}
+.die-roll-die {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.7));
+}
+.die-roll-die polygon,
+.die-roll-die circle {
+  fill: var(--bg-elevated);
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.die-roll-die text {
+  fill: var(--text);
+  font-size: 34px;
+  font-weight: 700;
+}
+.die-roll-die text.die-roll-value {
+  font-size: 40px;
+  fill: var(--accent);
+}
+.die-roll-die.rolling {
+  animation: die-roll-spin 0.35s linear infinite;
+}
+.die-roll-die.rolling text {
+  /* Les chiffres restent droits pendant que la forme tourne. */
+  animation: die-roll-spin 0.35s linear infinite reverse;
+  transform-origin: 50px 50px;
+}
+.die-roll-total {
+  padding: 2px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--bg-elevated);
+  font-weight: 700;
+  color: var(--accent);
+}
+@keyframes die-roll-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes die-roll-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}

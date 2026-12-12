@@ -10,6 +10,14 @@ describe("Événements publics de la table", () => {
   it("dé", () => {
     expect(tableEventFromLog("Alice lance un d20 : 13.")).toMatchObject({ kind: "die", sides: 20, value: 13 });
   });
+  it("dé avec dé ignoré et modificateur", () => {
+    expect(tableEventFromLog("Alice lance un d20 : 13 (13, 4 : 1 plus faible ignoré).")).toMatchObject({ kind: "die", sides: 20, value: 13, values: [13] });
+    expect(tableEventFromLog("Alice lance un d20 : 13 + 3 = 16.")).toMatchObject({ kind: "die", sides: 20, value: 13, total: 16 });
+  });
+  it("plusieurs dés et action de la barre", () => {
+    expect(tableEventFromLog("Alice lance 3 d6 : 2, 5, 6.")).toMatchObject({ kind: "die", sides: 6, values: [2, 5, 6], value: 6 });
+    expect(tableEventFromLog("Alice lance un dé à 12 faces : 7.")).toMatchObject({ kind: "die", sides: 12, values: [7] });
+  });
   it("vote", () => {
     expect(tableEventFromLog("Résultat du vote : sprout 2, harvest 1.")).toMatchObject({ kind: "vote", text: "Vote : sprout 2, harvest 1" });
   });

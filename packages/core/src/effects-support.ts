@@ -321,6 +321,59 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
   const typeLine = face?.typeLine ?? data.typeLine;
   const oracleText = face?.oracleText ?? data.oracleText;
   const name = face?.name ?? data.name;
+  const items = rawAbilityReport(typeLine, oracleText, name);
+  // Une face que `cardSupport` compte comme gérée (le « 100 % » des decks) ne montre aucune capacité « à la main » :
+  // les mots-clés lus ailleurs que par la ligne seule (Bargain, Cycling, Convoke, Devoid, protections…) sont bien appliqués.
+  const unknown = faceSupport(typeLine, oracleText, name).unknown;
+  if (unknown.length > 0) {
+    // Et l'inverse : une face non gérée montre ce qui manque, même si chaque ligne seule paraît lue (Changelin d'un sort…).
+    if (items.every((i) => i.status === "auto")) items.push(...unknown.map((u): AbilityReportItem => ({ title: "À faire à la main", text: u, status: "manual" })));
+    return items;
+  }
+  return items.map((item) => {
+    if (item.status === "auto") return item;
+    const text = item.text === UNHANDLED_KEYWORD ? item.title : item.text;
+    return { title: keywordTitle(text) ?? item.title, text, status: "auto" };
+  });
+}
+
+const UNHANDLED_KEYWORD = "Mot-clé que le moteur n'applique pas encore.";
+
+/** Noms français des mots-clés lus hors de la ligne seule (coûts, modes de lancement, caractéristiques). */
+const KEYWORD_TITLES: [RegExp, string][] = [
+  [/^bargain\b/i, "Marchandage"],
+  [/^devoid\b/i, "Dépourvu"],
+  [/^convoke\b/i, "Convocation"],
+  [/^improvise\b/i, "Improvisation"],
+  [/^delve\b/i, "Fouille"],
+  [/^daybound\b/i, "Lié au jour"],
+  [/^nightbound\b/i, "Lié à la nuit"],
+  [/^split second\b/i, "Seconde partagée"],
+  [/^(?:umbra|totem) armor\b/i, "Armure d'ombre"],
+  [/^(?:basic land|[a-z]+)cycling\b/i, "Recyclage de type"],
+  [/^cycling\b/i, "Recyclage"],
+  [/^storm\b/i, "Déluge"],
+  [/^fuse\b/i, "Fusion"],
+  [/^aftermath\b/i, "Contrecoup"],
+  [/^buyback\b/i, "Rachat"],
+  [/^entwine\b/i, "Enlacement"],
+  [/^escalate\b/i, "Escalade"],
+  [/^miracle\b/i, "Miracle"],
+  [/^splice onto arcane\b/i, "Raccord"],
+  [/^transmute\b/i, "Transmutation"],
+  [/^affinity for\b/i, "Affinité"],
+  [/^assist\b/i, "Assistance"],
+  [/^foretell\b/i, "Présage"],
+  [/^paradigm\b/i, "Paradigme"],
+  [/^protection from\b/i, "Protection"],
+];
+
+function keywordTitle(text: string): string | undefined {
+  return KEYWORD_TITLES.find(([re]) => re.test(text))?.[1];
+}
+
+/** Le détail ligne à ligne, sans tenir compte de ce que lit le reste de la carte. */
+function rawAbilityReport(typeLine: string, oracleText: string, name: string): AbilityReportItem[] {
   const items: AbilityReportItem[] = [];
   const spell = RE_EPHEMERE_RITUEL.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
@@ -345,7 +398,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
             ? { title: help.name, text: help.help, status: "auto" }
             : other && other.status !== "manual"
               ? { title: other.title, text: part, status: other.status }
-              : { title: part.charAt(0).toUpperCase() + part.slice(1), text: "Mot-clé que le moteur n'applique pas encore.", status: "manual" },
+              : { title: part.charAt(0).toUpperCase() + part.slice(1), text: UNHANDLED_KEYWORD, status: "manual" },
         );
       }
       continue;
