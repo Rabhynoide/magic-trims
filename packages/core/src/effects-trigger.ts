@@ -425,6 +425,15 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^exile the top ${NUM} cards? of (target opponent|target player)'s library$`, "i").exec(s))) {
     return [{ type: "exileTop", who: { target: target(playerTarget(m[2]!)) }, count: amount(m[1]!) }];
   }
+  // Fallen Shinobi, Mind's Dilation, Villainous Wealth : « [that player / target opponent] exiles the top two cards [the top card, the top X cards] of their library » (`exiledThisWay` pour la suite).
+  if ((m = new RegExp(`^(that player|target opponent|target player) exiles the top (card|${NUM} cards) of their library$`, "i").exec(s))) {
+    const who: Who = /^that/i.test(m[1]!) ? "event" : { target: target(playerTarget(m[1]!)) };
+    return [{ type: "exileTop", who, count: m[2]!.toLowerCase() === "card" ? 1 : (amount(m[3]!) as Amount) }];
+  }
+  // Fallen Shinobi : « Until end of turn, you may play those cards without paying their mana costs. » (terrains compris, ce tour seulement).
+  if (/^until end of turn, you may play those cards without paying their mana costs?$/i.test(s)) return [{ type: "playExiledFree", lands: true, thisTurn: true }];
+  // Stolen Goods : « Until end of turn, you may cast that card without paying its mana cost. » (la carte exilée par l'effet précédent, à lancer normalement ce tour).
+  if (/^until end of turn, you may cast that card without paying its mana cost$/i.test(s)) return [{ type: "playExiledFree", lands: false, thisTurn: true }];
   // Cosima (Omenkeel) : le joueur exile « that many » cartes ; le contrôleur peut jouer les terrains parmi elles tant qu'elles restent exilées.
   if (/^that player exiles that many cards from the top of their library$/i.test(s)) return [{ type: "exileTop", who: "event", count: "event" }];
   if (/^you may play lands from among those cards for as long as they remain exiled$/i.test(s)) return [{ type: "playExiledFree", lands: true, landsOnly: true }];
@@ -653,6 +662,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];
   if (/^manifest the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you" }];
+  // Orochi Soul-Reaver, Thieving Amalgam : « manifest the top card of that player's library » (le joueur de l'événement ; la créature est sous ton contrôle).
+  if (/^(?:you )?manifest the top card of that player's library$/i.test(s)) return [{ type: "manifest", who: "you", libraryOf: "event" }];
   if (/^cloak the top card of your library$/i.test(s)) return [{ type: "manifest", who: "you", cloak: true }];
   // Scroll of Fate, Vannifar, Evolved Enigma : « Manifest / Cloak a card from your hand » (choisie à la résolution).
   if ((m = /^(manifest|cloak) a card from your hand$/i.exec(s))) return [{ type: "manifest", who: "you", fromHand: true, ...(/cloak/i.test(m[1]!) ? { cloak: true } : {}) }];

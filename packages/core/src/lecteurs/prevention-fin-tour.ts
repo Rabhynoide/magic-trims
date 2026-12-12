@@ -231,6 +231,11 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   }
   // The Second Doctor : « each player may draw a card. Each opponent who does can't attack you or permanents you control during their next turn. »
   // Approximation : l'interdiction dure jusqu'au prochain tour du contrôleur (le prochain tour de l'adversaire vient avant, sauf tour supplémentaire).
+  // Edric, Spymaster of Trest : « its controller may draw a card » (le contrôleur de la créature qui a infligé les blessures, joueur de l'événement).
+  if (/^its controller may draw a card$/i.test(s)) {
+    result.effects.push({ type: "drawUpTo", who: "event", max: 1 });
+    return true;
+  }
   if (/^each player may draw a card$/i.test(s)) {
     result.effects.push({ type: "drawUpTo", who: "all", max: 1 });
     return true;

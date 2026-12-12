@@ -144,6 +144,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
     };
   }
+  // Thieving Amalgam : « a creature you control but don't own dies » (contrôlée, mais d'un autre propriétaire, 108.3).
+  if ((m = /^a creature you control but don't own dies$/i.exec(t))) return { on: "dies", self: false, others: true, whose: "you", notOwned: true };
   if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };
   if ((m = /^(an opponent|a player) draws? a card except the first one they draw in each of their draw steps$/i.exec(t))) {
     return { on: "draw", whose: whose(m[1]!)!, exceptFirstInDrawStep: true };

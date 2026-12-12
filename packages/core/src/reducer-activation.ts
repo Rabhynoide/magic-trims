@@ -151,6 +151,13 @@ export function activateAbility(
       throw new ActionError(`Il faut exiler ${count} ${count > 1 ? label : graveyardLabel(filter)}.`);
     }
   }
+  // Void Attendant : « Put a card an opponent owns from exile into that player's graveyard » (coût : la carte choisie va au cimetière de son propriétaire).
+  let toGraveyard: CardInstance | undefined;
+  if (cost.exileToGraveyard) {
+    if (exileIds.length !== 1) throw new ActionError("Choisis une carte d'un adversaire en exil à mettre dans son cimetière.");
+    toGraveyard = getCard(g, exileIds[0]!);
+    if (!isLegalTarget(g, { label: "carte en exil", exiledOfOpponent: true }, { kind: "card", id: toGraveyard.instanceId }, actor.id)) throw new ActionError("Il faut choisir une carte face visible d'un adversaire en exil.");
+  }
   // Fabrication (702.167a) : les matériaux, parmi ses autres permanents et les cartes de son cimetière.
   let materials: CardInstance[] = [];
   if (cost.craft) {
@@ -393,6 +400,11 @@ export function activateAbility(
       if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
     }
     costParts.push(`en exilant ${names.join(" et ")} de son cimetière`);
+  }
+  if (toGraveyard) {
+    const name = cardName(g, toGraveyard);
+    moveCardTo(g, toGraveyard.instanceId, "graveyard", "top");
+    costParts.push(`en mettant ${name} de l'exil dans le cimetière de son propriétaire`);
   }
   if (materials.length > 0) {
     const names = materials.map((c) => cardName(g, c));

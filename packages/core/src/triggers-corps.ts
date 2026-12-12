@@ -405,7 +405,7 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "eachPutCounter") return { effects: parsed, optional: false };
   }
   // The Second Doctor : « each player may draw a card » : chaque joueur choisit à la résolution (`drawUpTo`).
-  if (/^each player may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+  if (/^(?:each player|its controller) may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
   }
@@ -439,6 +439,14 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
+    // Dazzling Sphinx : « You may cast that card without paying its mana cost. Then … on the bottom … » (`exileUntil.castFree`).
+    .replace(/\. You may cast that card without paying its mana cost\. Then (?:that player )?puts? the exiled cards that weren't cast this way on the bottom of (?:their|that) library in a random order\.?$/i, "")
+    // Mind's Dilation : « If it's a nonland card, you may cast it without paying its mana cost » (choix à la résolution, `castAmongExiled`).
+    .replace(/\. If it's a nonland card, you may cast it without paying its mana cost\.?$/i, "")
+    // Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards without paying its mana cost » (`castFromHandFree.lookOnly`).
+    .replace(/\. You may cast a spell from among those cards without paying its mana cost\.?$/i, "")
+    // Fallen Shinobi : « Until end of turn, you may play those cards without paying their mana costs » (permission, `playExiledFree`).
+    .replace(/\bUntil end of turn, you may play those cards without paying their mana costs\.?$/i, "")
     // Spinerock Knoll : « You may play the exiled card without paying its mana cost (if …) » (choix à la résolution).
     .replace(/\byou may play the exiled card without paying its mana cost(?: if [^.]+)?\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).

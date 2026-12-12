@@ -6,13 +6,13 @@ import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -32,7 +32,11 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (before !== s.nthEachTurn - 1) continue;
         }
         if (s.withX && !spell.hasX) continue;
-        if (s.fromZone === "graveyard" ? spell.zone !== "graveyard" : s.fromZone === "notHand" && (!spell.zone || spell.zone === "hand")) continue;
+        if (s.fromZone) {
+          const z = spell.zone ?? "hand";
+          if (s.fromZone === "graveyard" ? z !== "graveyard" : s.fromZone === "exile" ? z !== "exile" : s.fromZone === "graveyardOrExile" ? z !== "graveyard" && z !== "exile" : z === "hand") continue;
+        }
+        if (s.notOwned && spell.ownerId === playerId) continue;
         if (s.turn && (g.turn.activePlayerId === playerId) !== (s.turn === "yours")) continue;
         if (s.keyword && !new RegExp(`(?:^|, )${s.keyword}\\b`, "im").test(spell.oracleText ?? "")) continue;
         if (s.firstEachTurn) {
@@ -63,6 +67,16 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
     }
   }
   return { generic, colored };
+}
+
+
+/** Complot : la réduction du coût de l'action spéciale (Doc Aurlock : « Plotting cards from your hand costs {2} less »). */
+export function plotCostReduction(g: GameState, playerId: PlayerId): number {
+  let total = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "plotCostReduction")) if (s.kind === "plotCostReduction") total += s.amount;
+  }
+  return total;
 }
 
 

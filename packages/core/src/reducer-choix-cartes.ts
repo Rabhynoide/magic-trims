@@ -1114,26 +1114,33 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       // Mindclaw Shaman : les cartes de la main révélée du joueur ciblé (instants et rêves).
       if (effect.revealedOf) {
         const w = effect.revealedOf;
-        const victimId = typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
+        const victimId = w === "event" ? card.ability?.eventPlayerId : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
         const victim = victimId ? g.players[victimId] : undefined;
         // 608.2c : la main est révélée avant le choix (« reveals their hand. You may cast … from among them ») : le lanceur
         // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.
         if (victim && !card.revealedHandFirst) {
-          for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
-          announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
-          log(g, null, `${victim.name} révèle sa main : ${victim.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
+          if (effect.lookOnly) {
+            // 701.20 : regarder n'est pas révéler : seul le lanceur voit la main.
+            for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, [controller.id]);
+            announceReveal(g, victim.id, victim.zones.hand, [controller.id], `Main de ${victim.name}`);
+            log(g, null, `${controller.name} regarde la main de ${victim.name}.`);
+          } else {
+            for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+            announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
+            log(g, null, `${victim.name} révèle sa main : ${victim.zones.hand.map((id) => cardName(g, g.cards[id]!)).join(", ") || "aucune carte"}.`);
+          }
           card.revealedHandFirst = true;
         }
         const among = (victim?.zones.hand ?? []).filter((id) => {
           const d = g.cardData[g.cards[id]!.cardId];
           const t = (d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "").toLowerCase();
-          return !!d && (effect.types ?? []).some((ty) => new RegExp(`\\b${ty}\\b`).test(t));
+          return !!d && (effect.types ? effect.types.some((ty) => new RegExp(`\\b${ty}\\b`).test(t)) : !/\bland\b/.test(t));
         });
         if (among.length === 0) {
           card.choices = { ...(card.choices ?? {}), [index]: [] };
           continue;
         }
-        card.cardChoice = { index, options: among, min: 0, max: 1, label: `Tu peux choisir ${(effect.types ?? []).map((t) => `un ${TYPE_FR[t] ?? t}`).join(" ou ")} parmi la main révélée de ${victim!.name} à lancer sans payer son coût de mana` };
+        card.cardChoice = { index, options: among, min: 0, max: 1, label: `Tu peux choisir ${effect.types ? effect.types.map((t) => `un ${TYPE_FR[t] ?? t}`).join(" ou ") : "un sort"} parmi la main révélée de ${victim!.name} à lancer sans payer son coût de mana` };
         return true;
       }
       const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {

@@ -5,7 +5,7 @@ import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-hel
 import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
+import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -136,6 +136,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (m0) return { title: { dash: "Précipitation", blitz: "Blitz", spectacle: "Spectacle", surge: "Déferlement", mutate: "Mutation", emerge: "Émergence", prowl: "Rôder", bestow: "Grâce", warp: "Distorsion" }[m0[1]!.toLowerCase() as "dash"], status: "auto" };
   if (/^Prototype (?:\{[^}]+\})+\s*[—–-]\s*\d+\/\d+$/i.test(line)) return { title: "Prototype", status: "auto" };
   if (/^Plot (?:\{[^}]+\})+$/i.test(line)) return { title: "Complot", status: "auto" };
+  // Sage of the Beyond : « Foretell {4}{U} » sur une créature (702.143 : action spéciale `foretell`, lancer plus tard pour le coût de présage).
+  if (/^Foretell (?:\{[^}]+\})+$/i.test(line) && foretellCost({ oracleText: line } as CardData)) return { title: "Présage", status: "auto" };
   if (/^Aftermath$/i.test(line)) return { title: "Après-coup", status: "auto" };
   if (/^Start your engines!$/i.test(line)) return { title: "Démarrez vos moteurs !", status: "auto" };
   if (escapeCost({ oracleText: line } as CardData)) return { title: "Échappée", status: "auto" };

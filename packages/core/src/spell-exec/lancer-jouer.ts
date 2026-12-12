@@ -322,7 +322,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // Les sorts (pas les terrains) parmi les cartes exilées se lancent gratuitement, un à la fois pendant la résolution (608.2g).
       const spells = state.exiledThisWay.filter((id) => {
         const c = g.cards[id];
-        return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "");
+        return c && c.zone === "exile" && !/\bLand\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")
+          && (!effect.maxMvX || (g.cardData[c.cardId]?.manaValue ?? 0) <= (source.xValue ?? 0));
       });
       for (const id of spells) g.cards[id]!.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
       if (spells.length > 0) {
@@ -451,14 +452,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         break;
       }
       (g.delayedTriggers ??= []).push({
-        text: `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
+        text: effect.anyColors ? `At the beginning of your precombat main phase, add ${n} mana in any combination of colors.` : `At the beginning of your precombat main phase, add ${`{${effect.mana}}`.repeat(n)}.`,
         sourceId: ability?.sourceId ?? source.instanceId,
         controllerId: caster.id,
         cardId: ability?.sourceId ?? source.instanceId,
-        step: "main",
+        step: effect.anyColors ? "main1" : "main",
         playerId: caster.id,
       });
-      log(g, null, `${caster.name} ajoutera ${n} mana {${effect.mana}} au début de sa prochaine phase principale (${sourceName}).`);
+      log(g, null, `${caster.name} ajoutera ${n} mana ${effect.anyColors ? "de couleurs au choix" : `{${effect.mana}}`} au début de sa prochaine phase principale (${sourceName}).`);
       break;
     }
     case "delayedCastExiled": {

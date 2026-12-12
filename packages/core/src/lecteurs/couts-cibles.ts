@@ -42,7 +42,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push(...triggered);
     return true;
   }
-  const variable = parseVariableSentence(s, target, () => result.targets.length - 1);
+  // Ukkima : « it deals damage equal to its power to target player and you gain life equal to its power » : « its » n'est pas le joueur ciblé (la créature de l'événement).
+  const lastNotPlayer = () => {
+    const i = result.targets.length - 1;
+    return i >= 0 && result.targets[i]!.player && !result.targets[i]!.permanent && /\bequal to (?:its|that creature's) (?:power|toughness)\b/i.test(s) ? -1 : i;
+  };
+  const variable = parseVariableSentence(s, target, lastNotPlayer);
   if (variable) {
     result.effects.push(...variable);
     return true;

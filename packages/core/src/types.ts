@@ -718,6 +718,8 @@ export interface StackAbility {
   eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
+  /** Bladegriff Prototype : le joueur qui choisit les cibles de la capacité (le joueur de l'événement) quand ce n'est pas son contrôleur. */
+  targetChooser?: PlayerId;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
   reflexive?: SpellEffects;
   /** Dream Eater : « When you do, you may return target… » : la capacité réflexe est facultative (oui ou non à la résolution, comme un déclencheur « you may »). */

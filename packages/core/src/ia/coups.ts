@@ -360,7 +360,7 @@ function stackChoices(ctx: Ctx): boolean {
   const stack = g.stack.map((id) => g.cards[id]!);
 
   // Cibles d'une capacité déclenchée qu'il contrôle (603.3d).
-  const waiting = stack.find((c) => c.ability?.needsTargets && c.controllerId === playerId);
+  const waiting = stack.find((c) => c.ability?.needsTargets && (c.ability.targetChooser ?? c.controllerId) === playerId);
   if (waiting) {
     // Avec les cibles des modes choisis (Retreat to Kazandu, Grenzo).
     const specs = abilityEffects(g, waiting)?.targets ?? [];
@@ -778,6 +778,11 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       const spec = { label: "", graveyard: cost.exileFromGraveyard.filter };
       const gy = g.players[playerId]!.zones.graveyard.filter((id) => id !== card.instanceId && isLegalTarget(g, spec, { kind: "card", id }, playerId));
       costChoices.push(subsets(gy, n, n, ctx.limit, ctx).map((exile) => ({ exile })));
+    }
+    if (cost.exileToGraveyard) {
+      const spec = { label: "", exiledOfOpponent: true };
+      const ex = Object.values(g.cards).filter((c) => c.zone === "exile" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, playerId)).map((c) => c.instanceId);
+      costChoices.push(ex.slice(0, 4).map((id) => ({ exile: [id] })));
     }
     if (cost.tapOthers) {
       const { count, filter } = cost.tapOthers;

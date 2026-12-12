@@ -56,6 +56,10 @@ export interface TargetSpec {
   suspended?: boolean;
   /** Time Reaper : « target face-up card they own in exile » : une carte face visible en exil, possédée par le joueur de l'événement. */
   exiledOfEvent?: boolean;
+  /** Void Attendant : « a card an opponent owns from exile » (carte face visible en exil appartenant à un adversaire de celui qui choisit). */
+  exiledOfOpponent?: boolean;
+  /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
+  chosenByEvent?: boolean;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
   exiledWithSource?: { manaValueX?: boolean };
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
@@ -638,7 +642,8 @@ type EffectBase =
    */
   | { type: "exileUntilKeepOrPair" }
   /** Mana Drain : « At the beginning of your next main phase, add an amount of {C} equal to that spell's mana value » (603.7, première ou seconde phase principale). */
-  | { type: "delayedManaNextMain"; mana: string; amount: Amount }
+  /** Plasm Capture : « At the beginning of your next first main phase, add X mana in any combination of colors » (`anyColors` : `mana` est ignoré). */
+  | { type: "delayedManaNextMain"; mana: string; amount: Amount; anyColors?: boolean }
   | { type: "destroy"; target: number; /** V.A.T.S. : « Destroy the chosen creatures » (toutes les cibles à partir de cet indice). */ fromIndex?: boolean }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
   | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Nipton Lottery : « destroy all other creatures » (sauf le permanent tiré au hasard). */ exceptChosen?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
@@ -927,7 +932,7 @@ type EffectBase =
   | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
-  | { type: "manifest"; who: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean; /** Scroll of Fate : « a card from your hand » (au lieu du dessus de la bibliothèque). */ fromHand?: boolean }
+  | { type: "manifest"; who: Who; /** Orochi Soul-Reaver, Thieving Amalgam : « manifest the top card of that player's library » (bibliothèque de ce joueur ; la créature reste sous le contrôle de `who`). */ libraryOf?: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean; /** Scroll of Fate : « a card from your hand » (au lieu du dessus de la bibliothèque). */ fromHand?: boolean }
   /** Manifester la terreur (701.62) : regarder les deux cartes du dessus, en manifester une, l'autre au cimetière (Twist Reality). */
   | { type: "manifestDread" }
   /** Cosima : s'exiler pour voyager (`voyage` à 0). */
@@ -975,7 +980,7 @@ type EffectBase =
    */
   /** Everybody Lives! : « Players gain hexproof until end of turn », « Players can't lose life this turn and players can't lose the game or win the game this turn ». */
   | { type: "playersTurnShield"; hexproof?: boolean; cantLoseLife?: boolean; cantLoseGame?: boolean; cantWinGame?: boolean }
-  | { type: "castFromHandFree"; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
+  | { type: "castFromHandFree"; /** Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards » (main vue seulement par le lanceur, tout sort non-terrain si `types` est absent). */ lookOnly?: boolean; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
   /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
   | { type: "exiledToHandUnlessCast" }
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
@@ -1561,7 +1566,14 @@ type EffectBase =
   /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
   | { type: "exileUntilTotalMv"; mv: number }
   /** Improvisation Capstone : « You may cast any number of spells from among them without paying their mana costs. » (les cartes exilées par l'effet précédent) */
-  | { type: "castAmongExiled" }
+  /** Villainous Wealth : « … spells with mana value X or less … » (`maxMvX`, le X du sort). Mind's Dilation : une seule carte exilée, « if it's a nonland card, you may cast it ». */
+  | { type: "castAmongExiled"; maxMvX?: boolean }
+  /**
+   * Dazzling Sphinx, Chaos Wand, Stolen Goods : « [that player / target opponent] exiles cards from the top of their library until they exile an instant or sorcery card
+   * [a nonland card] ». `castFree` : « You may cast that card without paying its mana cost » pendant la résolution (608.2g) ; `bottomRest` : « Then … puts the exiled cards that
+   * weren't cast this way on the bottom of their library in a random order ». Sinon, les cartes restent exilées et la dernière (« that card ») est la carte exilée par l'effet.
+   */
+  | { type: "exileUntil"; who: Who; /** Types acceptés (« instant or sorcery ») ; vide : toute carte non-terrain. */ types: string[]; castFree?: boolean; bottomRest?: boolean }
   /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
   | { type: "castCopyEventCard" }
   /**

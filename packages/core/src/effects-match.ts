@@ -389,6 +389,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
       }
       return true;
     }
+    if (spec.exiledOfOpponent) return !card.faceDown && card.ownerId !== casterId;
     // Time Reaper : une carte face visible en exil du joueur de l'événement (« they own »).
     const src = sourceId ? g.cards[sourceId] : undefined;
     return !!spec.exiledOfEvent && !card.faceDown && !!src?.ability?.eventPlayerId && card.ownerId === src.ability.eventPlayerId;

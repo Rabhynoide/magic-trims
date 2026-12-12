@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
+import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
@@ -100,7 +100,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (!cost) throw new ActionError("Cette carte n'a pas le complot.");
     // Action spéciale (116.2k) : en rythme de rituel.
     assertSorceryTiming(g, actor, "comploter");
-    payMana(g, actor, cost, 0, 0, card.instanceId, "comploter");
+    payMana(g, actor, cost, 0, -plotCostReduction(g, actor.id), card.instanceId, "comploter");
     const name = cardName(g, card);
     const exiled = moveCardTo(g, cardId, "exile", "top");
     exiled.castPermission = { free: true, turn: g.turn.number, plotted: true, reason: "complot" };
