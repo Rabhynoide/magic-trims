@@ -1210,10 +1210,43 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Cartographer's Hawk : « When this creature deals combat damage …, return it to its owner's hand » (la source elle-même, sur le champ de bataille).
       if (c && c.zone === (ability?.eventZone ?? (c.instanceId === ability?.sourceId ? "battlefield" : "exile")) && ability?.eventCardId) {
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "hand", "top");
+        moveCardTo(g, c.instanceId, effect.type === "eventCardToHand" && effect.libraryTop ? "library" : "hand", "top");
         state.optionalDone = true;
-        log(g, null, `${caster.name} met ${name} dans sa main.`);
+        log(g, null, effect.type === "eventCardToHand" && effect.libraryTop ? `${name} est mis(e) sur le dessus de la bibliothèque de son propriétaire.` : `${caster.name} met ${name} dans sa main.`);
       }
+      break;
+    }
+    case "toHandAtEndOfCombat": {
+      const eventId = ability?.eventCardId ?? ability?.sourceId;
+      const id = effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : effect.blocked && eventId ? (g.combat?.blockers[eventId] ?? eventId) : eventId;
+      const c = id ? g.cards[id] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      (g.delayedTriggers ??= []).push({ text: "At end of combat, return it to its owner's hand.", sourceId: c.instanceId, controllerId: caster.id, cardId: c.instanceId, step: "endCombat", playerId: g.turn.activePlayerId, zone: "battlefield" });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire à la fin du combat.`);
+      break;
+    }
+    case "eventCardToHandAtEnd": {
+      // 603.7 : la capacité retardée suit la carte dans la zone où l'événement l'a mise (400.7 : rien si elle en part).
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone === "stack") break;
+      if (c.zone === "battlefield") {
+        if (!effect.optional) addDelayedAction(g, { action: "returnHand", cardIds: [c.instanceId], controllerId: caster.id, player: "any" });
+        if (!effect.optional) log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
+        break;
+      }
+      if (c.isToken) break;
+      const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const playerId = inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to its owner's hand.`,
+        sourceId: c.instanceId,
+        controllerId: caster.id,
+        cardId: c.instanceId,
+        step: "end",
+        playerId,
+        zone: c.zone,
+      });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
       break;
     }
     case "topLandOrHand": {

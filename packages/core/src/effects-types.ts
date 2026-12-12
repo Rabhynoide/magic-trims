@@ -273,6 +273,8 @@ export interface PermanentFilter {
   anySubtype?: string[];
   /** « non-Elf creature » : pas de ce sous-type (Ruthless Winnower). */
   notSubtype?: string;
+  /** Whelming Wave : « except for Krakens, Leviathans, Octopuses, and Serpents » (aucun de ces sous-types). */
+  notSubtypes?: string[];
   /** « legendary creature » : seulement les permanents légendaires. */
   legendary?: boolean;
   /** « artifact creatures and/or Vehicles » (Mechtitan Core) : un permanent qui correspond, ou un Véhicule (en plus du filtre). */
@@ -845,7 +847,13 @@ type EffectBase =
   /** `fromIndex` : Vronos, « For each opponent, return up to one target nonland permanent that player controls to its owner's hand » (toutes les cibles à partir de `target`). */
   | { type: "bounce"; target: number; fromIndex?: boolean }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
-  | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean; /** Zimone's Hypothesis : « with power of the chosen quality » (indice de l'effet `chooseParity`). */ parityOf?: number }
+  | { type: "bounceAll"; filter: PermanentFilter; /** Aethersquall Ancient : « all other creatures » (sauf la source). */ exceptSelf?: boolean; /** River's Rebuke : « all nonland permanents target player controls » (numéro de la cible joueur). */ player?: number; /** Zimone's Hypothesis : « with power of the chosen quality » (indice de l'effet `chooseParity`). */ parityOf?: number }
+  /** Echoing Truth : « Return target nonland permanent and all other permanents with the same name as that permanent to their owners' hands » ;
+   * Mists of Lórien : « … and each other nonland permanent with the same mana value as that permanent … » (comparés à la résolution, 608.2h). */
+  /** Hubris : « Return target creature and all Auras attached to it to their owners' hands » ; Orzhov Charm : « … all Auras you control attached to it … » ;
+   * Word of Undoing : « … all white Auras you own attached to it … ». */
+  | { type: "bounceWithAuras"; target: number; auras: PermanentFilter }
+  | { type: "bounceWithSame"; target: number; same: "name" | "manaValue"; filter: PermanentFilter }
   /** Zimone's Hypothesis : « Then choose odd or even. » (choix à la résolution ; zéro est pair). */
   | { type: "chooseParity" }
   /** Animist's Awakening : « untap those lands » (les terrains mis sur le champ de bataille par l'effet précédent). */
@@ -859,7 +867,7 @@ type EffectBase =
   /** Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (sans ciblage : le permanent est choisi à la résolution ; `optional` : « you may »). */
   | { type: "counterChosen"; filter: PermanentFilter; kind: string; count: number; optional?: boolean }
   /** Golgari Rot Farm (karoo) : « return a land you control to its owner's hand » (choix obligatoire, la source comprise). */
-  | { type: "bounceOwnChoose"; filter: PermanentFilter; /** Kefnet the Mindful : « you may return a land you control… » (le joueur peut n'en choisir aucun). */ optional?: true }
+  | { type: "bounceOwnChoose"; filter: PermanentFilter; /** Kefnet the Mindful : « you may return a land you control… » (le joueur peut n'en choisir aucun). */ optional?: true; /** Dust Elemental : « return three creatures you control » ; `upTo` : « up to two lands » (Kazandu Stomper). */ count?: number; upTo?: true; /** Yarok's Wavecrasher : « return another creature you control » (pas la source). */ other?: true }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
   | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean }
@@ -1144,7 +1152,12 @@ type EffectBase =
   /** Chrome Mox : « Imprint — … you may exile a nonartifact, nonland card from your hand » : la carte exilée est liée à la source (`imprinted`). */
   | { type: "imprint"; notTypes: string[] }
   /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
-  | { type: "eventCardToHand" }
+  | { type: "eventCardToHand"; /** Undying Beast : « put it on top of its owner's library » (au lieu de la main). */ libraryTop?: true }
+  /** The Locust God : « return it to its owner's hand at the beginning of the next end step » (capacité retardée sur la carte de l'événement là où elle est) ; `optional` : « you may » (Tiana). */
+  | { type: "eventCardToHandAtEnd"; optional?: true }
+  /** Windscouter : « When ~ attacks or blocks, return it to its owner's hand at end of combat » ; Wall of Tears : « return that creature … » (la créature de l'événement) ;
+   * Scrappy Bruiser : après une cible, cette cible (603.7 : capacité retardée au début de l'étape de fin de combat, 511.2). */
+  | { type: "toHandAtEndOfCombat"; of?: { target: number }; /** Wall of Tears : « blocks a creature, return that creature » : la créature bloquée par la source de l'événement. */ blocked?: true }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
   /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
   | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Hostage Taker : « mana of any type can be spent to cast that spell ». */ anyType?: boolean; /** Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards … » : ce tour seulement, et seulement ces sorts. */ thisTurn?: boolean; notTypes?: string[]; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
