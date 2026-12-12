@@ -76,6 +76,28 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Prismatic Strands : « Prevent all damage that sources of the color of your choice would deal this turn. »
+  if ((m = /^prevent all (combat |noncombat )?damage that sources of the color of your choice would deal(?: to (.+?))? this turn$/i.exec(s))) {
+    const to = m[2] ? preventRecipient(m[2]) : undefined;
+    if (!m[2] || (to && !to.spec)) {
+      result.effects.push({ type: "preventDamage", ...(/^combat/i.test(m[1] ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(m[1] ?? "") ? { noncombat: true } : {}), by: { colorOfChoice: true }, ...(to ? { to: to.to } : {}) });
+      return true;
+    }
+  }
+  // Embolden, Remedy, Angel of Salvation : « Prevent the next N damage that would be dealt this turn to any number of targets, divided as you choose. »
+  if ((m = new RegExp(`^prevent the next ${NUM} damage that would be dealt (?:this turn to any number of targets|to any number of targets this turn), divided as you choose$`, "i").exec(s))) {
+    const n = amount(m[1]!);
+    if (typeof n === "number" && n >= 1 && n <= 10) {
+      const spec = damageTarget("any target");
+      if (spec) {
+        const from = result.targets.length;
+        // Un emplacement facultatif par blessure prévenue (comme « divided as you choose among up to N targets ») : le même objet peut en prendre plusieurs.
+        for (let i = 0; i < n; i++) target({ ...spec, upTo: true, repeatable: true });
+        result.effects.push({ type: "preventDivided", from, amount: n });
+        return true;
+      }
+    }
+  }
   // 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Mirror Strike, Beacon of Destiny, Harm's Way, Saving Grace…).
   if (/\bdamage\b.*\binstead$/i.test(s)) {
     const rd = parseDamageRedirect(s, { filter: parsePermanentFilter, target: damageTarget });

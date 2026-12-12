@@ -795,6 +795,8 @@ type EffectBase =
    * `then` (615.5) : la suite, juste après chaque prévention, « that much » valant les blessures prévenues et « that source's controller » le contrôleur de leur source
    * (Acolyte's Reward, Deflecting Palm, Test of Faith) ; `thenFrom` : seulement si la source a ces propriétés (« If damage from a red source is prevented this way », Honorable Passage).
    */
+  /** « Prevent the next N damage that would be dealt this turn to any number of targets, divided as you choose » (Embolden) : un emplacement par blessure à partir de `from` (comme `damageDivided`, 601.2d). */
+  | { type: "preventDivided"; from: number; amount: Amount }
   | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon). */ next?: number | "X"; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
@@ -1851,6 +1853,8 @@ export interface PreventBy {
   chosen?: ChosenSource;
   /** Surge of Salvation : « black and/or red sources » (au moins une de ces couleurs, vérifiée au moment des blessures). */
   colors?: string[];
+  /** « sources of the color of your choice » (Prismatic Strands, Avacyn) : la couleur est choisie à la résolution (608.2d). */
+  colorOfChoice?: boolean;
   self?: boolean;
   target?: number;
 }
