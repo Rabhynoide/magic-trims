@@ -1,5 +1,6 @@
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
+import { resolutionCostOf } from "./activated.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
@@ -111,6 +112,16 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
       },
       optional: true,
     };
+  }
+  // 603.12 / 608.2c : « you may tap two untapped creatures you control. When you do, … » (Kitt Kanto), « you may exile a creature card from your graveyard. When you do, … »
+  // (Kishla Trawlers) : le coût est payé pendant la résolution (`mayPayCost`), puis la capacité réflexe choisit ses cibles.
+  {
+    const mc = /^you may ([^.]+)\. When you do, /i.exec(bare);
+    const cost = mc ? resolutionCostOf(mc[1]!) : null;
+    if (cost && !cost.energy) {
+      const parsed = parseSpellEffects(cap(bare), "~");
+      if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
+    }
   }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);

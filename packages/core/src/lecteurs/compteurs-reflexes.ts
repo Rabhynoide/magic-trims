@@ -10,6 +10,7 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
+import { resolutionCostOf } from "../activated.js";
 import { CANT_BE_BLOCKED, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
@@ -74,6 +75,15 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     result.unknown.push(...body.unknown);
     return true;
   }
+  // 603.12 / 608.2c : « You may tap two untapped creatures you control. When you do, … » (Kitt Kanto), « You may sacrifice a creature. When you do, … » (Grist −2) :
+  // un coût facultatif payé pendant la résolution (`mayPayCost`) ; la capacité réflexe qui suit n'existe que s'il l'a été.
+  if ((m = /^you may (.+)$/i.exec(s)) && /^when you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost && !cost.energy) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
@@ -83,7 +93,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     const body = optional ? mayBody! : parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
-    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
+    result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });
     result.unknown.push(...body.unknown);
     return true;
   }
