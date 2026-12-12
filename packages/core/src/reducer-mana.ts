@@ -1,6 +1,6 @@
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
-import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType } from "./mana.js";
+import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
 import { withLayerScope, characteristicsBeforePT } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -87,9 +87,18 @@ export function findManaSource(
   exclude: CardInstanceId,
   spell?: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number },
   xCost = false,
+  finish?: ManaFinish,
 ): { card: CardInstance; choice: number } | null {
   // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
-  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost));
+  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost, finish));
+}
+
+/** Le reste du paiement en cours : la réserve utilisable et le coût, pour préférer une source qui le finit seule. */
+export interface ManaFinish {
+  pool: ManaPool;
+  cost: CostSymbol[];
+  x: number;
+  extraGeneric: number;
 }
 
 
@@ -100,8 +109,12 @@ function findManaSourceIn(
   exclude: CardInstanceId,
   spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
   xCost: boolean,
+  finish: ManaFinish | undefined,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
+  // Une source qui finit seule le paiement, avec le moins de mana perdu (Vedalken Engineer pour un sort à {2}, plutôt
+  // qu'un terrain puis l'Engineer, qui laisserait un mana inutile dans la réserve) ; à égalité, le même ordre que plus bas.
+  let finishing: { card: CardInstance; choice: number; waste: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
     if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
@@ -117,9 +130,18 @@ function findManaSourceIn(
       const colorless = need.kind === "any" && mana.every((m) => m === "C");
       const score = options.length * 10 + (isLandCard ? 0 : 5) + (colorless ? 0 : 1);
       if (!best || score < best.score) best = { card, choice, score };
+      if (finish) {
+        const pool = { ...finish.pool };
+        for (const m of mana) pool[m] += 1;
+        const paid = payFromPool(pool, finish.cost, finish.x, finish.extraGeneric);
+        if (paid.ok) {
+          const waste = MANA_TYPES.reduce((n, m) => n + paid.pool[m], 0);
+          if (!finishing || waste < finishing.waste || (waste === finishing.waste && score < finishing.score)) finishing = { card, choice, waste, score };
+        }
+      }
     });
   }
-  return best;
+  return finishing ?? best;
 }
 
 
