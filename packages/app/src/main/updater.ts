@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, net, shell } from "electron";
 import electronUpdater from "electron-updater";
 import type { UpdateStatus } from "../shared/api.js";
 
@@ -24,6 +24,23 @@ const CHECK_EVERY_MS = 2 * 60 * 60 * 1000;
  * jour qu'après les parties en cours, et une appli en avance n'aurait peut-être plus les mêmes règles que lui.
  * Déjà à son niveau : pas de bandeau. Sans serveur de tables (ou version « dev ») : dernière release, comme avant.
  */
+/** Mac : appli non signée, donc pas de mise à jour automatique (macOS la refuserait) : on prévient seulement. */
+const MAC = process.platform === "darwin";
+
+/** `0.1.12` -> [0, 1, 12] ; null si le format n'est pas `x.y.z`. */
+function parseVersion(v: string): number[] | null {
+  return /^\d+\.\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null;
+}
+
+/** Vrai si `a` est strictement plus récente que `b`. */
+function isNewer(a: string, b: string): boolean {
+  const x = parseVersion(a);
+  const y = parseVersion(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x[i]! !== y[i]!) return x[i]! > y[i]!;
+  return false;
+}
+
 export function setupUpdater(beforeInstall: () => Promise<void>): void {
   let status: UpdateStatus = app.isPackaged
     ? { state: "idle" }
@@ -34,6 +51,8 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   let manualCheck = false;
   /** Version du serveur du groupe à suivre (null : dernière release publiée). */
   let target: string | null = null;
+  /** Mac : vérification de la dernière release (définie par `setupMacNotice`). */
+  let macCheck: ((manual?: boolean) => Promise<void>) | null = null;
 
   const set = (next: UpdateStatus) => {
     status = next;
@@ -53,12 +72,17 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
     if (next === target) return;
     target = next;
     if (!app.isPackaged || status.state === "downloading" || status.state === "ready") return;
-    useFeed();
+    if (!MAC) useFeed();
     // Bandeau d'une autre version (dernière release, ou ancienne version du serveur) : on revérifie.
     if (status.state === "available") set({ state: "none" });
     void check();
   });
   ipcMain.handle("updates:install", async () => {
+    // Mac : pas d'installation automatique, on ouvre la page de la release (le .dmg s'y trouve).
+    if (MAC) {
+      if (status.state === "available" && status.url) await shell.openExternal(status.url);
+      return;
+    }
     if (status.state === "ready") return install();
     if ((status.state !== "available" && status.state !== "error") || !status.version) return;
     const version = status.version;
@@ -74,6 +98,11 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   });
 
   if (!app.isPackaged) return;
+
+  if (MAC) {
+    setupMacNotice();
+    return;
+  }
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
@@ -103,6 +132,34 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   });
 
   /**
+   * Mac : interroge l'API GitHub (release de la version du serveur du groupe, sinon la dernière) et affiche
+   * « nouvelle version disponible » avec un lien vers la release. Rien n'est téléchargé ni installé.
+   */
+  function setupMacNotice(): void {
+    const checkMac = async (manual = false) => {
+      manualCheck = manual;
+      if (status.state === "available" && !manual) return;
+      if (target === app.getVersion()) return set({ state: "none" });
+      try {
+        const api = `https://api.github.com/repos/${OWNER}/${REPO}/releases/${target ? `tags/v${target}` : "latest"}`;
+        const res = await net.fetch(api, { headers: { Accept: "application/vnd.github+json", "User-Agent": "magic-trims" } });
+        if (!res.ok) throw new Error(`GitHub : ${res.status}`);
+        const rel = (await res.json()) as { tag_name?: string; html_url?: string };
+        const version = (rel.tag_name ?? "").replace(/^v/, "");
+        const url = rel.html_url ?? `https://github.com/${OWNER}/${REPO}/releases/latest`;
+        const différente = target ? version !== app.getVersion() : isNewer(version, app.getVersion());
+        set(différente && parseVersion(version) ? { state: "available", version, url, ...(target ? { server: true } : {}) } : { state: "none" });
+      } catch (err) {
+        if (manual) set({ state: "checkFailed", message: errorText(err) });
+        console.warn("Mise à jour (Mac) :", errorText(err));
+      }
+    };
+    macCheck = checkMac;
+    setTimeout(() => void checkMac(), FIRST_CHECK_MS);
+    setInterval(() => void checkMac(), CHECK_EVERY_MS);
+  }
+
+  /**
    * Source des mises à jour : la release exacte du serveur (dossier de téléchargement de son étiquette, qui
    * contient son `latest.yml`), retour en arrière permis ; sinon la dernière release du dépôt.
    */
@@ -122,6 +179,7 @@ export function setupUpdater(beforeInstall: () => Promise<void>): void {
   }
 
   async function check(manual = false): Promise<void> {
+    if (MAC) return macCheck?.(manual);
     // Pas de nouvelle vérification pendant un téléchargement ou une fois prêt.
     if (status.state === "downloading" || status.state === "ready" || status.state === "unsupported") return;
     manualCheck = manual;

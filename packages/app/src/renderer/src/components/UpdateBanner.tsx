@@ -64,7 +64,7 @@ export function UpdateBanner() {
             </span>
           )}
           <button className="primary" onClick={install}>
-            Mettre à jour
+            {status.url ? "Ouvrir la page de téléchargement" : "Mettre à jour"}
           </button>
           <button className="link" onClick={() => setDismissed(version)}>
             Plus tard
