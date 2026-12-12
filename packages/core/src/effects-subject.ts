@@ -173,6 +173,14 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
   // Rapid Hybridization : « That creature's controller creates … » se lit comme « Its controller creates … » (le contrôleur de la cible précédente).
   // Burning Sands : « Whenever a creature dies, that creature's controller sacrifices a land » : sans cible précédente, c'est le joueur de l'événement.
   s = s.replace(/^that (?:creature|permanent|artifact|land|planeswalker)'s controller /i, lastTarget() < 0 ? "That player " : "Its controller ");
+  // Bloodroot Apothecary, Benevolent Offering : « You and target opponent each create a Treasure token » : deux phrases, une par joueur (verbe accordé).
+  const both = /^you and (target opponent|target player|that player|that opponent) each (create|draw|gain|lose|discard|mill) (.+)$/i.exec(s);
+  if (both) {
+    const verbs = `${both[2]!.toLowerCase()}s`;
+    const mine = parsePlayerSentence(`You ${both[2]!.toLowerCase()} ${both[3]!}`, target, lastTarget, lastPlayer);
+    const theirs = mine && parsePlayerSentence(`${both[1]!.charAt(0).toUpperCase()}${both[1]!.slice(1)} ${verbs} ${both[3]!}`, target, lastTarget, lastPlayer);
+    return mine && theirs ? [...mine, ...theirs] : null;
+  }
   const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
   if (!split) return null;
   const subject = split[1]!;

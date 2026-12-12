@@ -165,7 +165,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (list.length > 0) log(g, null, `La force et l'endurance de ${list.map((c) => cardName(g, c)).join(", ")} sont échangées jusqu'à la fin du tour.`);
         break;
       }
-      let c = effect.target !== undefined ? card(effect.target) : undefined;
+      let c = effect.self ? self : effect.target !== undefined ? card(effect.target) : undefined;
       if (!c || c.zone !== "battlefield") break;
       c = editCardOf(g, c);
       c.ptSwitches = (c.ptSwitches ?? 0) + 1;
@@ -251,6 +251,22 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           tapCard(g, c);
           log(g, null, `${cardName(g, c)} s'engage.`);
         }
+      }
+      break;
+    }
+    case "tapOrUntap": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const name = cardName(g, c);
+      // Pour le bot et le chrono : dégager son propre permanent engagé, engager celui d'un adversaire, sinon ne rien faire.
+      const recommended = c.controllerId === caster.id ? (c.tapped ? "untap" : "none") : c.tapped ? "none" : "tap";
+      const choice = askReplacementChoice(caster.id, `${sourceName} : que faire de ${name} ?`, [{ id: "tap", label: "L'engager" }, { id: "untap", label: "Le dégager" }, { id: "none", label: "Ne rien faire" }], recommended);
+      if (choice === "tap" && !c.tapped) {
+        tapCard(g, c);
+        log(g, null, `${cardName(g, c)} s'engage.`);
+      } else if (choice === "untap" && c.tapped) {
+        untap(g, c);
+        log(g, null, `${cardName(g, c)} se dégage.`);
       }
       break;
     }
