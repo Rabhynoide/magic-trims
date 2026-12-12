@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le relais du forum Discord recopie aussi dans le post d'origine les commentaires d'issue « Réponse Discord : … » (toutes les 15 minutes). (PR 700)
 - Miracle : le bandeau Oui/Non de la capacité reste visible même si l'on clique sur un autre sort, et son texte est expliqué en français (PR à venir, issue #698).
 - Les jetons créés affichent l'image du vrai jeton officiel quand il existe (repli sur le visuel générique sinon) (PR 697).
 - Cibles choisies d'office (une seule cible légale d'une capacité déclenchée) : flèche, contour et bande nommant source et cible pendant ~3 s pour tous les joueurs (PR 695).
