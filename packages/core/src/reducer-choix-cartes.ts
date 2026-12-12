@@ -1183,12 +1183,15 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Golgari Rot Farm : le terrain à renvoyer en main, choisi parmi ses terrains.
     if (effect.type === "bounceOwnChoose") {
-      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-      if (options.length === 0 || (options.length === 1 && !effect.optional)) {
+      const selfId = card.ability?.sourceId ?? card.instanceId;
+      const options = controller.zones.battlefield.filter((id) => (!effect.other || id !== selfId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      const n = effect.count ?? 1;
+      const min = effect.optional || effect.upTo ? 0 : Math.min(n, options.length);
+      if (options.length === 0 || (options.length <= n && min === options.length)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
+      card.cardChoice = { index, options, min, max: Math.min(n, options.length), label: `Choisis ${n > 1 ? `${effect.upTo ? "jusqu'à " : ""}${n} ` : ""}${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.

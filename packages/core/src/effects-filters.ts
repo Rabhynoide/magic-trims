@@ -135,10 +135,10 @@ export const HARMLESS = [/^bargain\.?$/i, /^devoid\.?$/i, /^rebound\.?$/i, /^imp
  * « creature », « nonland permanent an opponent controls », « artifact or
  * enchantment », « attacking creature »… ; `null` si le texte n'est pas compris.
  */
-const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf" };
+const IRREGULAR_SUBTYPES: Record<string, string> = { Elves: "Elf", Dwarves: "Dwarf", Wolves: "Wolf", Werewolves: "Werewolf", Octopuses: "Octopus" };
 
 /** « Elves » → « Elf », « Zombies » → « Zombie », « Sphinxes » → « Sphinx ». */
-function singularSubtypeName(word: string): string {
+export function singularSubtypeName(word: string): string {
   if (IRREGULAR_SUBTYPES[word]) return IRREGULAR_SUBTYPES[word]!;
   // Locus, Octopus, Fungus : le « s » final n'est pas un pluriel.
   if (/us$/.test(word)) return word;

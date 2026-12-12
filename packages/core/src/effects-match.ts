@@ -110,7 +110,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.anySubtype && !filter.anySubtype.some(subtypeOk)) return false;
   if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
   if (filter.legendary && !/\bLegendary\b/.test(facts.typeLine)) return false;
-  if (filter.notSubtype && subtypeOk(filter.notSubtype)) return false;
+  if (filter.notSubtypes?.some(subtypeOk)) return false;
   if (filter.multicolored && (facts.colors?.length ?? 0) < 2) return false;
   if (filter.monocolored && facts.colors?.length !== 1) return false;
   if (filter.colorless && (facts.colors?.length ?? 0) > 0) return false;
