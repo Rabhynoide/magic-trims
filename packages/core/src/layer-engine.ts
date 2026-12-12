@@ -46,6 +46,12 @@ export interface LayerEffect<S> {
    * monde = l'effet fait autre chose. Absent : le « quoi » ne change jamais.
    */
   what?(obj: S, world: World<S>): unknown;
+  /**
+   * Facultatif : l'objet `id` est-il touché ? Seulement pour un effet dont `affects(w)` vaut exactement les objets de `w`
+   * pour lesquels `affectsOne(w, id)` est vrai, et dont la réponse ne lit que `w.get(id)`. La dépendance (613.8a) ne
+   * réexamine alors que les objets changés par l'autre effet au lieu de tout le monde (des centaines de jetons : #670).
+   */
+  affectsOne?(world: World<S>, id: string): boolean;
 }
 
 const key = (v: unknown): string => JSON.stringify(v) ?? "";
@@ -59,6 +65,12 @@ function sameSet(a: string[], b: string[]): boolean {
 }
 
 /** Appliquer l'effet a-t-il changé un objet du monde ? Sinon, rien de ce qui en dépend ne peut changer (613.8a). */
+function changedIds<S>(world: World<S>, after: Map<string, S>): string[] {
+  const out: string[] = [];
+  for (const [id, st] of after) if (world.get(id) !== st) out.push(id);
+  return out;
+}
+
 function changedSome<S>(world: World<S>, after: Map<string, S>): boolean {
   for (const [id, st] of after) if (world.get(id) !== st) return true;
   return false;
@@ -95,8 +107,12 @@ function dependsOn<S>(world: World<S>, a: LayerEffect<S>, b: LayerEffect<S>, loc
   if (existed !== exists) return true;
   if (!exists) return false;
   const before = memo ? cached(memo.before, a, () => a.affects(world)) : a.affects(world);
-  const now = a.affects(after);
-  if (!sameSet(before, now)) return true;
+  if (memo && a.affectsOne) {
+    // Seuls les objets que `b` a changés peuvent entrer dans l'ensemble de `a` ou en sortir : même résultat que la
+    // comparaison des deux ensembles entiers, sans relire tout le monde pour chaque paire d'effets.
+    const touched = cached(memo.beforeSet, a, () => new Set(before));
+    for (const id of cached(memo.diff, b, () => changedIds(world, after))) if (touched.has(id) !== a.affectsOne(after, id)) return true;
+  } else if (!sameSet(before, a.affects(after))) return true;
   if (a.what) {
     for (const id of before) {
       const o1 = world.get(id);
@@ -118,6 +134,10 @@ interface DependencyMemo<S> {
   existed: Map<LayerEffect<S>, boolean>;
   before: Map<LayerEffect<S>, string[]>;
   changed: Map<LayerEffect<S>, boolean>;
+  /** Les objets dont l'état change quand l'effet s'applique seul. */
+  diff: Map<LayerEffect<S>, string[]>;
+  /** `before` en ensemble. */
+  beforeSet: Map<LayerEffect<S>, Set<string>>;
 }
 
 function cached<K, V>(m: Map<K, V>, k: K, make: () => V): V {
@@ -138,7 +158,7 @@ function byTimestamp<S>(effects: LayerEffect<S>[]): LayerEffect<S>[] {
  */
 function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map<string, string[]>): LayerEffect<S> {
   const sorted = byTimestamp(remaining);
-  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map(), changed: new Map() };
+  const memo: DependencyMemo<S> = { after: new Map(), existed: new Map(), before: new Map(), changed: new Map(), diff: new Map(), beforeSet: new Map() };
   const chain: LayerEffect<S>[] = [];
   let current = sorted[0]!;
   for (;;) {
