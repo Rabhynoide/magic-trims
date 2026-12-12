@@ -167,6 +167,18 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       }
       break;
     }
+    case "moveCounter": {
+      const a = card(effect.from);
+      const b = card(effect.to);
+      if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a.instanceId === b.instanceId) break;
+      const kinds = Object.keys(a.counters).filter((k) => (a.counters[k] ?? 0) > 0 && (!effect.kind || k === effect.kind));
+      if (kinds.length === 0) break;
+      const kind = kinds.length === 1 ? kinds[0]! : askReplacementChoice(caster.id, `${sourceName} : quel marqueur déplacer de ${cardName(g, a)} ?`, kinds.map((k) => ({ id: k, label: `Marqueur ${counterLabel(k)}` })), kinds[0]!);
+      const n = removeCounters(g, a, kind, 1);
+      const put = n > 0 ? addCounters(g, b, kind, n) : 0;
+      if (n > 0) log(g, null, `Un marqueur ${counterLabel(kind)} passe de ${cardName(g, a)} sur ${cardName(g, b)}${put !== n ? " (non posé)" : ""}.`);
+      break;
+    }
     case "moveAllCounters": {
       const a = card(effect.from);
       const b = card(effect.to);

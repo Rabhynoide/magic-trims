@@ -239,6 +239,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
   }
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
+  // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
+  if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }

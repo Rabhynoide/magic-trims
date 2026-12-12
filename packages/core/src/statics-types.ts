@@ -344,6 +344,8 @@ export type StaticAbility =
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
   | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
+  /** Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. » (702.97 : capacité donnée aux cartes du cimetière du contrôleur). */
+  | { kind: "graveyardScavenge"; types: string[] }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */

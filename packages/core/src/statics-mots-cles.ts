@@ -323,6 +323,26 @@ export function handGrantedAbilities(g: GameState, card: CardInstance): string[]
 }
 
 
+/** Young Deathclaws : capacités de récupération (702.97) données aux cartes du cimetière de leur propriétaire, au coût de mana de la carte. */
+export function graveyardGrantedAbilities(g: GameState, card: CardInstance): string[] {
+  if (card.zone !== "graveyard") return [];
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[card.faceIndex] ?? data;
+  const typeLine = face?.typeLine ?? "";
+  const cost = face?.manaCost ?? "";
+  if (!cost) return [];
+  const out: string[] = [];
+  for (const id of g.players[card.ownerId]?.zones.battlefield ?? []) {
+    for (const st of staticsOf(g, g.cards[id]!)) {
+      if (st.kind !== "graveyardScavenge" || !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      const text = `Scavenge ${cost}`;
+      if (!out.includes(text)) out.push(text);
+    }
+  }
+  return out;
+}
+
+
 /** « You may exert this creature as it attacks » (701.43d) : la créature peut être épuisée en attaquant (choix à la déclaration). */
 export function mayExert(data: CardData | undefined, faceIndex = 0): boolean {
   const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";

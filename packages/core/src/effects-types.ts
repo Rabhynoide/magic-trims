@@ -885,6 +885,8 @@ type EffectBase =
   | { type: "eachPlayerTokenExiledPower"; token: TokenSpec; kind: string }
   /** Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. » (122.5 : retirés puis mis). */
   | { type: "moveAllCounters"; from: number; to: number }
+  /** Nesting Grounds : « Move a counter from target permanent you control onto a second target permanent » (le genre de marqueur est choisi à la résolution s'il y en a plusieurs ; `kind` : genre imposé). */
+  | { type: "moveCounter"; from: number; to: number; kind?: string }
   /** Nexus Mentality : « Remove all counters from target nonland permanent you control. » (le nombre retiré sert à « for each counter removed this way »). */
   | { type: "removeAllCounters"; target: number }
   /** Zimone's Hypothesis : « You may put a +1/+1 counter on a creature. » (sans ciblage : le permanent est choisi à la résolution ; `optional` : « you may »). */
@@ -1533,7 +1535,7 @@ type EffectBase =
   | { type: "shuffleHandGraveyard"; who: Who }
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
   /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
-  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[] }
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[]; /** Harold and Bob : « It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '…'". ~ loses all other abilities. » : revient en Aura attachée à un permanent du filtre, qui reçoit `grant` tant que l'Aura le reste. */ asAura?: { enchant: PermanentFilter; grant: string } }
   /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
   | { type: "grantReboundEvent" }
   /**

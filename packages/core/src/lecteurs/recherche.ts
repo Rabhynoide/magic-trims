@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement.
  * Effets produits : `discardHandDraw`, `search`, `shuffle`, `playExiledThisTurn`, `playExiledFree`, `putExiledLand`, `castExiledPerType`, `turnFaceUpChoose`, `revealFaceDown`, `skipNextUntap`, `noActivationsTurn`, `returnEventCard`, `landToken`, `selfToLibrary`, `searchEachBasic`, `coinFlipDamage`, `life`.
  */
-import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, NUM, playerTarget } from "../effects-filters.js";
+import { amount, CARD_TYPE_LIST, cardTypeList, COLORS, NUM, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import type { Effect, PermanentFilter, Who } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
@@ -254,6 +254,16 @@ export function lireRecherche(c: Lecture): boolean {
     const prev = result.effects.at(-1) as Extract<Effect, { type: "returnEventCard" }>;
     prev.setTypes = [m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase()];
     return true;
+  }
+  // Harold and Bob : « … return it to the battlefield. It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '{T}: Add …'" ~ loses all other abilities. »
+  if (/^return it to the battlefield$/i.test(s)) {
+    const next = /^it's an aura enchantment with enchant (.+?) and "enchanted [a-z]+ has '(.+)'" ~ loses all other abilities\.?$/i.exec((sentences[sentences.indexOf(sentence) + 1] ?? "").trim());
+    const enchant = next ? parsePermanentFilter(next[1]!) : null;
+    if (next && enchant) {
+      result.effects.push({ type: "returnEventCard", tapped: false, owner: true, asAura: { enchant, grant: next[2]! } });
+      followUps.push(/^it's an aura enchantment with enchant .+$/i);
+      return true;
+    }
   }
   // Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ».
   if ((m = /^create an? (tapped )?colorless land token named ([A-Z][\w' -]*?) that is every basic land type$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {

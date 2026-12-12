@@ -511,6 +511,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // La carte doit être restée là où l'événement l'a mise (sinon c'est un nouvel objet, règle 400.7).
       if (!back || back.zone !== (ability?.eventCardId ? ability.eventZone : state.lastExiled?.zone) || back.ability) break;
       const controllerId = effect.owner ? back.ownerId : caster.id;
+      // Harold and Bob : l'Aura revient attachée à un permanent qui convient (303.4g : sans hôte légal, elle reste au cimetière).
+      let auraHost: CardInstance | undefined;
+      if (effect.asAura) {
+        const hosts = g.players[controllerId]!.zones.battlefield.map((hid) => g.cards[hid]!).filter((h) => matchesPermanent(g, h, effect.asAura!.enchant, controllerId));
+        if (hosts.length === 0) break;
+        const pick = hosts.length === 1 ? hosts[0]!.instanceId : askReplacementChoice(controllerId, `${sourceName} : quel permanent enchanter ?`, hosts.map((h) => ({ id: h.instanceId, label: cardName(g, h) })), hosts[0]!.instanceId);
+        auraHost = g.cards[pick];
+      }
       // 712.14a : une carte à deux faces mise sur le champ de bataille « transformée » arrive face arrière visible.
       const transformed = effect.transformed && g.cardData[back.cardId]?.faces?.length === 2;
       if (transformed) back.faceIndex = 1;
@@ -521,6 +529,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, effect.faceDown ? `${name} revient sur le champ de bataille face cachée${effect.faceDownAs?.notCreature ? ` (terrain ${effect.faceDownAs.subtypes.join(" ")})` : ""} sous le contrôle de ${g.players[controllerId]!.name}.` : `${name} revient sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}${transformed ? " et transformé(e)" : ""} sous le contrôle de ${g.players[controllerId]!.name}.`);
       if (effect.setCreatureTypes && returned.zone === "battlefield") {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "addSubtypes", subtypes: effect.setCreatureTypes, replaceCreatureTypes: true } });
+      }
+      if (effect.asAura && auraHost && returned.zone === "battlefield") {
+        const aura = editCardOf(g, returned);
+        aura.attachedTo = auraHost.instanceId;
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "setCardTypes", types: ["Enchantment"] } });
+        addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "addSubtypes", subtypes: ["Aura"] } });
+        addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [aura.instanceId], mod: { kind: "loseAllAbilities" } });
+        addContinuousEffect(g, { layer: 6, duration: { type: "source" }, sourceId: aura.instanceId, affected: [auraHost.instanceId], mod: { kind: "ability", text: effect.asAura.grant } });
+        log(g, null, `${cardName(g, aura)} est maintenant une Aura qui enchante ${cardName(g, auraHost)}.`);
       }
       if (effect.setTypes && returned.zone === "battlefield") {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [returned.instanceId], mod: { kind: "setCardTypes", types: effect.setTypes } });
