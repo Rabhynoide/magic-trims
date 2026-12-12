@@ -1216,6 +1216,30 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "eventCardToHandAtEnd": {
+      // 603.7 : la capacité retardée suit la carte dans la zone où l'événement l'a mise (400.7 : rien si elle en part).
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone === "stack") break;
+      if (c.zone === "battlefield") {
+        if (!effect.optional) addDelayedAction(g, { action: "returnHand", cardIds: [c.instanceId], controllerId: caster.id, player: "any" });
+        if (!effect.optional) log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
+        break;
+      }
+      if (c.isToken) break;
+      const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const playerId = inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to its owner's hand.`,
+        sourceId: c.instanceId,
+        controllerId: caster.id,
+        cardId: c.instanceId,
+        step: "end",
+        playerId,
+        zone: c.zone,
+      });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
+      break;
+    }
     case "topLandOrHand": {
       const top = caster.zones.library[0];
       if (!top) break;
