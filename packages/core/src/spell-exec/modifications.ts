@@ -217,10 +217,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       break;
     }
     case "untapTarget": {
-      const c = card(effect.target);
-      if (c && c.zone === "battlefield" && c.tapped) {
-        untap(g, c);
-        log(g, null, `${cardName(g, c)} se dégage.`);
+      for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
+        if (c && c.zone === "battlefield" && c.tapped) {
+          untap(g, c);
+          log(g, null, `${cardName(g, c)} se dégage.`);
+        }
       }
       break;
     }
@@ -262,6 +263,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (effect.player !== undefined && !owner) break;
       for (const c of allMatching(effect.filter)) {
         if (owner && c.controllerId !== owner.id) continue;
+        if (effect.exceptSelf && c.instanceId === self?.instanceId) continue;
         if (tapping && !c.tapped) {
           tapCard(g, c);
           done.push(cardName(g, c));

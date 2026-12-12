@@ -353,6 +353,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
     if (Number.isInteger(n)) return { kind: "entersTapped", unlessBasics: n };
   }
+  // Agna Qel'a, Abandoned Air Temple : « This land enters tapped unless you control a basic land. » (« Basic » est un supertype de la ligne de types).
+  if (/^~ enters tapped unless you control a basic land$/i.test(l)) return { kind: "entersTapped", unlessControl: ["Basic"] };
   if ((m = /^~ enters tapped unless you control an? (\w+)(?:,? or (?:an? )?(\w+))?$/i.exec(l)) && !/^(?:land|creature|permanent)$/i.test(m[1]!)) {
     const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
     return { kind: "entersTapped", unlessControl: [m[1]!, m[2]].filter((w): w is string => !!w).map(cap) };

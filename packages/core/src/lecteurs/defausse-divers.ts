@@ -37,6 +37,13 @@ export function lireDefausseDivers(c: Lecture): boolean {
     (result.effects.at(-1) as { thenDrawThatMany?: boolean }).thenDrawThatMany = true;
     return true;
   }
+  // Illuminate History, Last Rites : « Discard any number of cards, then draw that many cards. » (autant de cartes défaussées que le joueur veut).
+  if (/^discard any number of cards$/i.test(s)) {
+    const draws = /^(?:then )?draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "discardChoose", count: 99, optional: true, anyNumber: true, ...(draws ? { thenDrawThatMany: true } : {}) });
+    if (draws) followUps.push(/^(?:then )?draw that many cards\.?$/i);
+    return true;
+  }
   if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
     result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
     return true;
