@@ -306,7 +306,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
     if (who === "owner") {
-      const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+      // Thieving Amalgam : « Whenever a creature you control but don't own dies, its owner loses 2 life » : le propriétaire de la créature de l'événement (sinon, de la source : Yes Man).
+      const ev = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const src = ev ?? (ability ? g.cards[ability.sourceId] : undefined) ?? source;
       const p = g.players[src.ownerId];
       return p && !p.hasConceded ? [p] : [];
     }

@@ -97,6 +97,7 @@ export function conditionMatches(
         if (!c.subtypes.some((s) => typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", s))) return false;
       }
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
+      if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;
       return c.others && whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "step":

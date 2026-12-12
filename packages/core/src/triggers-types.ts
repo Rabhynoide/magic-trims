@@ -227,8 +227,8 @@ type TriggerConditionBase =
       orSubtype?: string;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
-  /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). */
-  | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean }
+  /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). `notOwned` : « a creature you control but don't own dies » (Thieving Amalgam). */
+  | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; notOwned?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean }
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */

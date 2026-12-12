@@ -292,6 +292,8 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
     }
   }
   specs = expandTargetSpecs(specs, opponentsOf(g, instance.controllerId).length, anyNumberSlots(g));
+  // Bladegriff Prototype : « of that player's choice » : le joueur de l'événement choisit les cibles de la capacité.
+  if (specs.some((s) => s.chosenByEvent) && ability.eventPlayerId && ability.eventPlayerId !== instance.controllerId) ability.targetChooser = ability.eventPlayerId;
   const choices = specs.map((spec) => legalTargets(g, spec, instance.controllerId, instance.instanceId));
   // « Chosen at random » (Power Pack) : le moteur tire la cible, le joueur ne choisit pas.
   for (const [i, spec] of specs.entries()) {

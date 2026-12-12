@@ -10,7 +10,7 @@ import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
-import { faceTypeLine } from "./reducer-mana.js";
+import { currentTypeLine, faceTypeLine } from "./reducer-mana.js";
 import { addRevealed, emit, newInstance, shuffleLibrary } from "./reducer-instances.js";
 import { phaseOut } from "./reducer-permanents.js";
 import { insertAt, moveCardTo, removeFromZone, zoneList } from "./reducer-zones.js";
@@ -295,6 +295,23 @@ export function finishSpell(g: GameState, card: CardInstance): void {
     exiled.rebound = owner;
     log(g, null, `${name} est exilé (rebond) : ${g.players[owner]!.name} pourra le relancer gratuitement à son prochain entretien.`);
     return;
+  }
+  // Chiffrement (702.99a) : « Then you may exile this spell card encoded on a creature you control » : après sa résolution, sinon la carte va au cimetière.
+  if (!card.ability && !card.spellCopy && /^Cipher\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "")) {
+    const mine = g.players[card.controllerId]!.zones.battlefield.filter((id) => g.cards[id]!.zone === "battlefield" && /\bCreature\b/.test(currentTypeLine(g, g.cards[id]!)));
+    if (mine.length > 0) {
+      const name = cardName(g, card);
+      const pick = askReplacementChoice(card.controllerId, `${name} : chiffrer la carte sur une créature que tu contrôles ?`, [...mine.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), { id: "no", label: "Ne pas chiffrer" }], mine[0]!);
+      if (pick !== "no" && g.cards[pick]?.zone === "battlefield") {
+        const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+        if (exiled.zone === "exile") {
+          exiled.encodedOn = pick;
+          log(g, null, `${name} est exilé(e) et chiffré(e) sur ${cardName(g, g.cards[pick]!)}.`);
+          return;
+        }
+        return;
+      }
+    }
   }
   // Rachat (702.27a) : un sort dont le rachat a été payé revient dans la main de son propriétaire en se résolvant.
   if (!card.ability && !card.spellCopy && !card.exileIfLeaves && card.kicked && kickerInfo(data, card.faceIndex)?.buyback) {

@@ -1022,11 +1022,21 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, nthEachTurn: m[1]!.toLowerCase() === "second" ? 2 : 3 };
   }
   // Fortune Teller's Talent : « Spells you cast from anywhere other than your hand cost {1} less to cast. » ; Gravebreaker Lamia : « … from your graveyard … ».
-  if ((m = /^(.*?)spells you cast (from your graveyard|from anywhere other than your hand) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+  // Doc Aurlock, Grizzled Genius : « Spells you cast from your graveyard or from exile cost {2} less to cast. » ; « … from exile … ».
+  if ((m = /^(.*?)spells you cast (from your graveyard or from exile|from your graveyard|from exile|from anywhere other than your hand) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
     if (!filter) return null;
-    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, fromZone: /graveyard/i.test(m[2]!) ? "graveyard" : "notHand" };
+    const where = m[2]!.toLowerCase();
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, fromZone: where === "from your graveyard or from exile" ? "graveyardOrExile" : where === "from exile" ? "exile" : /graveyard/.test(where) ? "graveyard" : "notHand" };
   }
+  // Gonti, Canny Acquisitor : « Spells you cast but don't own cost {1} less to cast. » (108.3 : le propriétaire de la carte n'est pas le lanceur).
+  if ((m = /^(.*?)spells you cast but don't own cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (m[3]!.toLowerCase() === "more" ? -1 : 1), ...filter, notOwned: true };
+  }
+  // Doc Aurlock, Grizzled Genius : « Plotting cards from your hand costs {2} less. » (le coût de l'action spéciale, 702.170).
+  if ((m = /^plotting cards from your hand costs \{(\d+)\} less$/i.exec(l))) return { kind: "plotCostReduction", amount: parseInt(m[1]!, 10) };
   // Watcher of the Spheres : « Creature spells with flying you cast cost {1} less to cast. »
   if ((m = /^(.*?)spells with (flying|reach|haste|trample|flash|vigilance|menace|deathtouch|lifelink|first strike) (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());

@@ -63,6 +63,8 @@ export function parseWard(part: string): Unless | null {
 export function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payLife?: number; unless?: Unless } | null {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
+  // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » : le choix est celui de `castExiledWithFree` (min 0), pas un effet facultatif.
+  if (/^you may cast the exiled card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
   // Aspiring Champion : « sacrifice it. If you do, … » vaut « sacrifice it. When you do, … » (le sacrifice de soi-même est un coût, 603.12 ; seulement pour la source).
   const bareSac = bare.replace(/^((?:you may )?sacrifice (?:~|it|this (?:land|creature|artifact|permanent|enchantment)))\. If you do, /i, "$1. When you do, ");
@@ -371,6 +373,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Hurkyl : révéler, puis une carte de chaque type de sort non-créature lancé ce tour.
   const hurkyl = /^reveal the top (\w+) cards of your library\. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand\. Put the rest on the bottom of your library in a random order\.?$/i.exec(text);
   if (hurkyl && NUMBER_WORDS[hurkyl[1]!.toLowerCase()]) return { effects: { targets: [], effects: [{ type: "revealPerType", count: NUMBER_WORDS[hurkyl[1]!.toLowerCase()]! }], unknown: [] }, optional: false };
+  // Chiffrement (702.99a) : « its controller may cast a copy of the encoded card without paying its mana cost » (le joueur choisit pour chaque carte chiffrée).
+  if (/^its controller may cast a copy of the encoded card without paying its mana cost\.?$/i.test(text)) return { effects: { targets: [], effects: [{ type: "castCopyEncoded" }], unknown: [] }, optional: false };
   // Paradigme : « you may cast a copy of that card without paying its mana cost » (capacité retardée).
   if (/^you may cast a copy of that card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: true };
   // Power Pack (capacité retardée) : « you may cast that card without paying its mana cost. If that spell would be put into your graveyard, exile it instead. »
@@ -405,7 +409,7 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "eachPutCounter") return { effects: parsed, optional: false };
   }
   // The Second Doctor : « each player may draw a card » : chaque joueur choisit à la résolution (`drawUpTo`).
-  if (/^each player may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+  if (/^(?:each player|its controller) may draw a card\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
   }
@@ -439,6 +443,20 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
     .replace(/\. You may cast an? [^.]+? spell from among those cards without paying its mana cost\.?$/i, "")
+    // Dazzling Sphinx : « You may cast that card without paying its mana cost. Then … on the bottom … » (`exileUntil.castFree`).
+    .replace(/\. You may cast that card without paying its mana cost\. Then (?:that player )?puts? the exiled cards that weren't cast this way on the bottom of (?:their|that) library in a random order\.?$/i, "")
+    // Mind's Dilation : « If it's a nonland card, you may cast it without paying its mana cost » (choix à la résolution, `castAmongExiled`).
+    .replace(/\. If it's a nonland card, you may cast it without paying its mana cost\.?$/i, "")
+    // Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (choix à la résolution, `putExiledLand.any`).
+    .replace(/, then you may put any number of land cards that player owns from exile onto the battlefield under your control\.?$/i, "")
+    // Nashi : « Until end of turn, you may play one of those cards. If you cast a spell this way, pay life … » (permission, `playOneExiledPayLife`).
+    .replace(/\bUntil end of turn, you may play one of those cards\. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost\.?$/i, "")
+    // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » (choix à la résolution, `castExiledWithFree`).
+    .replace(/\byou may cast the exiled card without paying its mana cost\.?$/i, "")
+    // Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards without paying its mana cost » (`castFromHandFree.lookOnly`).
+    .replace(/\. You may cast a spell from among those cards without paying its mana cost\.?$/i, "")
+    // Fallen Shinobi : « Until end of turn, you may play those cards without paying their mana costs » (permission, `playExiledFree`).
+    .replace(/\bUntil end of turn, you may play those cards without paying their mana costs\.?$/i, "")
     // Spinerock Knoll : « You may play the exiled card without paying its mana cost (if …) » (choix à la résolution).
     .replace(/\byou may play the exiled card without paying its mana cost(?: if [^.]+)?\.?$/i, "")
     // Cartographer's Hawk : « If you do, you may search your library for a Plains card, … » (chercher peut ne rien trouver, 701.23b, comme Demolition Field).

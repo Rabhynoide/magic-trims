@@ -42,6 +42,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
   // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
   if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);
+  // Smirking Spelljacker : « if a card is exiled with it » (au moins une carte exilée avec la source, 607.2a).
+  if (/^(?:a card is|there is a card) exiled with (?:it|~|this (?:creature|artifact|enchantment|permanent))$/i.test(t)) return { kind: "count", count: { kind: "exiledWith" }, min: 1 };
   // Groupe (700.8) : « you have a full party » (un Clerc, un Voleur, un Guerrier et un Magicien).
   if (/^you have a full party$/i.test(t)) return { kind: "count", count: { kind: "party" }, min: 4 };
 

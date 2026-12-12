@@ -13,7 +13,7 @@ import { act, opponents, hasPriority } from "./utils";
  */
 export function useTriggerTargets(view: GameView): { waitingName: string | null; reopen: () => void } {
   const waiting = view.stack.find(
-    (c): c is VisibleCardView => !c.hidden && Boolean(c.ability?.needsTargets) && c.controllerId === view.viewerId,
+    (c): c is VisibleCardView => !c.hidden && Boolean(c.ability?.needsTargets) && (c.ability?.targetChooser ?? c.controllerId) === view.viewerId,
   );
   const asking = useRef<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -209,7 +209,7 @@ export function TargetingBanner() {
   const index = targeting.chosen.length;
   const spec = targeting.specs[index]!;
   // Les cibles dans un cimetière ou en exil se choisissent dans la fenêtre de choix (plusieurs d'un coup si elles forment un groupe).
-  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource);
+  const modal = Boolean(spec.graveyard || spec.suspended || spec.exiledOfEvent || spec.exiledWithSource || spec.exiledOfOpponent);
   const group = modal ? targetGroup(targeting.specs, index) : null;
   const where = spec.player ? (spec.permanent ? "une carte ou sur « Cibler » à côté d'un joueur" : "« Cibler » à côté d'un joueur") : spec.spell ? "un sort de la pile" : "une carte";
   return (

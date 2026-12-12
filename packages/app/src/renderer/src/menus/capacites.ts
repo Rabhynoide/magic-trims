@@ -57,6 +57,12 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (!chosen) return;
         exile = chosen;
       }
+      // Void Attendant : une carte d'un adversaire en exil, à mettre dans son cimetière.
+      if (ability.cost.exileToGraveyard) {
+        const chosen = await ui.chooseCards(name, id, { label: "carte d'un adversaire en exil", exiledOfOpponent: true, choice: true }, 1, 1);
+        if (!chosen) return;
+        exile = chosen;
+      }
       // Fabrication : les matériaux, parmi mes autres permanents et les cartes de mon cimetière.
       if (ability.cost.craft) {
         const need = ability.cost.craft;

@@ -18,6 +18,7 @@ export function lireTete(c: Lecture): boolean {
   const { cardName, result, target, chosenSource, sentences, followUps } = c;
   let { s } = c;
   const { sentence } = c;
+  let um: RegExpExecArray | null;
   // Jolrael : « Until end of turn, creatures you control have base power and toughness X/X, where X is … » : l'ordre habituel.
   {
     const jm = /^until end of turn, ((?:target )?[a-z ]+?) (have|has) base power and toughness (\d+|X)\/(\d+|X)(, where X is .+)?$/i.exec(s);
@@ -57,6 +58,19 @@ export function lireTete(c: Lecture): boolean {
         return true;
       }
     }
+  }
+  // Ukkima, Stalking Shadow : « it deals X damage to target player and you gain X life, where X is its power » (la créature de l'événement, dernières informations connues : 608.2h).
+  if ((um = /^(?:it|~) deals (?:X damage to|damage equal to its (?:power|toughness) to) (target player|target opponent) and you gain (?:X life, where X is|life equal to) its (power|toughness)$/i.exec(s)) && result.targets.length === 0) {
+    const stat = um[2]!.toLowerCase() as "power" | "toughness";
+    const t = target(playerTarget(um[1]!));
+    result.effects.push({ type: "damage", target: t, amount: { q: { stat, of: "event" } }, fromEvent: true }, { type: "life", who: "you", amount: { q: { stat, of: "event" } } });
+    return true;
+  }
+  // Bladegriff Prototype : « destroy target nonland permanent of that player's choice that one of your opponents controls » (le joueur blessé choisit la cible).
+  if (/^destroy target nonland permanent of that player's choice that one of your opponents controls$/i.test(s) && result.targets.length === 0) {
+    const t = target({ label: "permanent non-terrain d'un adversaire (au choix du joueur blessé)", permanent: { types: [], notTypes: ["land"], controller: "notYou" }, chosenByEvent: true });
+    result.effects.push({ type: "destroy", target: t });
+    return true;
   }
   // Lukka, Wayward Bonder : « If a creature card was discarded this way, draw two cards instead. »
   const lukka = new RegExp(`^if an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|nonland) card was discarded this way, draw ${NUM} cards instead$`, "i").exec(s);

@@ -205,6 +205,17 @@ export function lireRegardMelange(c: Lecture): boolean {
       return true;
     }
   }
+  // Nashi, Moon Sage's Scion : « Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost. »
+  if (/^until end of turn, you may play one of those cards$/i.test(s) && /^if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "playOneExiledPayLife" });
+    followUps.push(/^if you cast a spell this way, pay life equal to its mana value rather than paying its mana cost$/i);
+    return true;
+  }
+  // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » (la carte exilée avec la source).
+  if (/^you may cast the exiled card without paying its mana cost$/i.test(s)) {
+    result.effects.push({ type: "castExiledWithFree", types: [] });
+    return true;
+  }
   // Serpent's Soul-Jar : « Until end of turn, you may cast a creature spell from among cards exiled with this artifact. »
   if ((m = /^until end of turn, you may cast an? ([a-z]+) spells? from among cards exiled with ~$/i.exec(s))) {
     result.effects.push({ type: "castExiledWith", types: [m[1]!.toLowerCase()] });

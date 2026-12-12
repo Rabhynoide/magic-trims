@@ -531,7 +531,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           ? hand.length > 1
             ? hand[Number(askReplacementChoice(p.id, `${effect.cloak ? "Masquer" : "Manifester"} : choisis une carte de ta main`, hand.map((id, i) => ({ id: String(i), cardId: id, label: cardName(g, g.cards[id]!) })), "0", true))]
             : hand[0]
-          : p.zones.library[0];
+          : (effect.libraryOf ? whoOf(effect.libraryOf)[0] : p)?.zones.library[0];
         if (!top) continue;
         const moved = moveCardTo(g, top, "battlefield", "top", { controllerId: p.id, faceDown: true });
         moved.revealedTo = [p.id];
@@ -1159,6 +1159,49 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         n++;
       }
       log(g, null, `${caster.name} peut lancer gratuitement ce tour, parmi ${plural(n, "carte exilée", "cartes exilées")}, un sort de chaque type de carte non-terrain (${sourceName}).`);
+      break;
+    }
+    case "opponentChoosesHand": {
+      // Extract Brain : le lanceur regarde les cartes choisies (701.20 : regarder n'est pas révéler).
+      const ids = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
+      if (ids.length > 0) {
+        for (const id of ids) addRevealed(g, g.cards[id]!, [caster.id]);
+        announceReveal(g, g.cards[ids[0]!]!.ownerId, ids, [caster.id], "Cartes choisies");
+        log(g, null, `${caster.name} regarde ${plural(ids.length, "carte")} choisie(s) dans la main de ${g.players[g.cards[ids[0]!]!.ownerId]!.name} (${sourceName}).`);
+      }
+      break;
+    }
+    case "exileUntil": {
+      // Dazzling Sphinx, Chaos Wand, Stolen Goods : le joueur exile jusqu'à une carte du type voulu ; le lanceur peut la lancer gratuitement.
+      state.exiledThisWay = [];
+      for (const p of whoOf(effect.who)) {
+        const rest: CardInstanceId[] = [];
+        let hit: CardInstance | undefined;
+        while (p.zones.library.length > 0) {
+          const c = moveCardTo(g, p.zones.library[0]!, "exile", "top");
+          if (c.zone !== "exile") continue;
+          addRevealed(g, c, g.turnOrder);
+          const d = g.cardData[c.cardId];
+          const typeLine = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+          if (d && (effect.types.length > 0 ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)) : !/\bLand\b/.test(typeLine))) {
+            hit = c;
+            break;
+          }
+          rest.push(c.instanceId);
+        }
+        log(g, null, `${sourceName} : ${p.name} exile ${plural(rest.length + (hit ? 1 : 0), "carte")} du dessus de sa bibliothèque${hit ? `, jusqu'à ${cardName(g, hit)}` : ""}.`);
+        if (hit) state.exiledThisWay.push(hit.instanceId);
+        if (effect.bottomRest) {
+          g.rngState = shuffleInPlace(rest, g.rngState);
+          for (const id of rest) moveCardTo(g, id, "library", "bottom");
+        }
+        if (hit && effect.castFree) {
+          hit.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, caster: caster.id };
+          // 608.2g : lancée pendant la résolution ; sinon la carte va dessous avec les autres, au hasard.
+          g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: hit.instanceId, playerId: caster.id, declined: effect.bottomRest ? "bottom" : "stay", ...(effect.bottomRest ? { randomBottom: rest } : {}) };
+        } else if (hit === undefined && effect.bottomRest) log(g, null, `${p.name} n'a exilé aucun sort de ce type.`);
+        break;
+      }
       break;
     }
     case "exileTop": {
