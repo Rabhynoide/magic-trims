@@ -1,0 +1,1 @@
+- Capacités réflexes : corps non-Dragon, « it gets … power 2 or less » et « until the end of your next turn, you may play » lus : 21 cartes gérées de plus (PR).
