@@ -103,6 +103,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "pour-chaque-adversaire-creez", example: "For each opponent, you create a 1/1 white Human Soldier creature token.", from: /^for each opponent, (?:you )?create (a|an|one) ([^.,]+? token)(\.?)$/i, to: "create $1 $2 for each opponent you have$3" },
   { id: "jeton-engage-attaquant", example: "Whenever this creature attacks, create a tapped and attacking 1/1 red Warrior creature token.", from: /\bcreate (a|an|one) tapped and attacking ([^.,"]+? token)\b/gi, to: "create $1 $2 that's tapped and attacking" },
   { id: "jetons-engages-attaquants", example: "Create two tapped and attacking 1/1 red Goblin creature tokens.", from: /\bcreate (two|three|four|five|x|\d+) tapped and attacking ([^.,"]+? tokens)\b/gi, to: "create $1 $2 that are tapped and attacking" },
+  // Jace's Ruse : « Return up to two target creatures to their owner's hand. » (Oracle au singulier quand un seul joueur possède tout) = « owners' hands ».
+  { id: "main-de-leur-proprietaire", example: "Return up to two target creatures to their owner's hand.", from: /\bto their owner's hand\b/gi, to: "to their owners' hands" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

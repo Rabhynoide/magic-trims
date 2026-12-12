@@ -578,11 +578,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "bounceOwnChoose": {
-      const c = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
-      if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
-      const name = cardName(g, c);
-      moveCardTo(g, c.instanceId, "hand", "top");
-      log(g, null, `${caster.name} renvoie ${name} dans sa main.`);
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) continue;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "hand", "top");
+        log(g, null, `${caster.name} renvoie ${name} dans la main de son propriétaire.`);
+        // Temur Sabertooth : « You may return another creature you control … If you do, … ».
+        if (effect.optional) state.paid = state.optionalDone = true;
+      }
       break;
     }
     case "returnChoose": {

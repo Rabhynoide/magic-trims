@@ -151,6 +151,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const read = parseStaticLineRaw(`Creatures you control ${/^ha/i.test(bond[1]!) ? "have" : "get"} ${bond[2]!}`, opts);
     return read?.kind === "anthem" && !read.condition && !read.when && !read.perCount && !read.player && read.filters.length === 1 ? { ...read, filters: [{ ...read.filters[0]!, paired: true }] } : null;
   }
+  // 615 préventions conditionnelles : « As long as an artifact creature you control is attacking, prevent all damage that would be dealt to ~ » (Sanwell),
+  // « During your turn, prevent all damage that would be dealt to you » (Personal Sanctuary) : la prévention imprimée, vérifiée au moment des blessures.
+  const condPrevent = /^(?:as long as ([^,]+)|(during your turn)), (prevent .+)$/i.exec(line.trim());
+  if (condPrevent) {
+    const when = condPrevent[2] ? ({ kind: "self", state: "yourTurn" } as const) : parseStaticCondition(condPrevent[1]!);
+    const inner = when ? parseStaticLineRaw(condPrevent[3]!.charAt(0).toUpperCase() + condPrevent[3]!.slice(1), opts) : null;
+    if (when && inner && (inner.kind === "preventDamage" || inner.kind === "preventDamageGroup" || inner.kind === "preventDamageAttached" || inner.kind === "preventToYou") && !inner.when) return { ...inner, when };
+  }
   // Skeleton Crew : « Each other creature you control that's a Skeleton or Pirate gets +1/+1. » = « Other Skeletons you control and other Pirates you control get +1/+1. » (liste de sujets = « ou »).
   const orType = /^Each other creature you control that's an? ([A-Z][a-z]+) or ([A-Z][a-z]+) (gets? .+|ha(?:s|ve) .+)$/.exec(line.trim());
   if (orType) return parseStaticLineRaw(`Other ${orType[1]}s you control and other ${orType[2]}s you control ${orType[3]}`, opts);

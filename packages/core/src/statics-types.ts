@@ -405,7 +405,7 @@ export type StaticAbility =
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
   | { kind: "doubleDamage"; self: boolean }
   /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */
-  | { kind: "preventToYou"; counter?: string }
+  | { kind: "preventToYou"; counter?: string; /** « During your turn, … » / « As long as … , … » (615, condition vérifiée aux blessures). */ when?: StaticCondition }
   /** Gisela, Blade of Goldnight : « If a source would deal damage to you or a permanent you control, prevent half that damage, rounded up » (615). */
   | { kind: "preventHalfToYours" }
   /** Fleecemane Lion : « As long as ~ is monstrous, it has hexproof and indestructible. » */
@@ -436,14 +436,14 @@ export type StaticAbility =
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
-  | { kind: "preventDamage"; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
+  | { kind: "preventDamage"; /** Préventions conditionnelles (« As long as … , prevent … », « During your turn, … ») : vérifiées au moment des blessures. */ when?: StaticCondition; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
   /**
    * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
    * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
    */
-  | { kind: "preventDamageGroup"; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean; /** Temple Altisaur : « prevent all but 1 of that damage » (615 : il reste au plus ce nombre de blessures). */ allBut?: number }
+  | { kind: "preventDamageGroup"; when?: StaticCondition; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean; /** Temple Altisaur : « prevent all but 1 of that damage » (615 : il reste au plus ce nombre de blessures). */ allBut?: number }
   /** Defang, Sandskin : « Prevent all combat damage that would be dealt to and dealt by enchanted creature » (`to` : reçues, `by` : infligées). */
-  | { kind: "preventDamageAttached"; to?: boolean; by?: boolean; combat?: boolean }
+  | { kind: "preventDamageAttached"; when?: StaticCondition; to?: boolean; by?: boolean; combat?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
   | { kind: "combatDamageUnpreventable" }
   /** 615.12 Excruciator : « Damage that would be dealt by this creature can't be prevented. » */

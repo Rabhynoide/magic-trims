@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles.
  * Effets produits : `bite`, `fight`, `pumpTarget`, `forceBlock`, `fightSelf`, `monarchIfDies`, `goad`, `exileTargets`, `blinkSelf`, `exileSelfPermanent`, `manaPer`, `playerUntilNextTurn`, `phaseOutAll`, `phaseOut`, `phaseOutSelf`, `selfNotCreatureTurn`, `takeControl`, `pumpEvent`, `allToLibrary`, `bounceAll`, `bounceOwnChoose`, `bounce`, `counterSelf`.
  */
-import { amount, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, CARD_TYPES, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, singularSubtypeName } from "../effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
@@ -259,6 +259,43 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "allToLibrary", filter: parsePermanentFilter(m[1]!)!, position: m[2]!.toLowerCase() as "top" | "bottom" });
     return true;
   }
+  // Whelming Wave, Slinn Voda : « Return all creatures to their owners' hands except for Krakens, Leviathans, Octopuses, and Serpents. » ;
+  // Cyclone Summoner : « return all permanents … except for Giants, Wizards, and lands » (types de carte ou sous-types exclus).
+  if ((m = /^return all (.+?) to their owners' hands except for (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const base = parsePermanentFilter(m[1]!)!;
+    const notTypes = [...base.notTypes];
+    const notSubtypes: string[] = [];
+    for (const w of m[2]!.split(/,\s*(?:and )?|\s+and\s+/)) {
+      const t = w.toLowerCase().replace(/s$/, "");
+      if (CARD_TYPES.includes(t)) notTypes.push(t);
+      else if (/^[A-Z][a-z]+$/.test(w)) notSubtypes.push(singularSubtypeName(w));
+      else {
+        result.unknown.push(sentence);
+        return true;
+      }
+    }
+    result.effects.push({ type: "bounceAll", filter: { ...base, notTypes, ...(notSubtypes.length ? { notSubtypes } : {}) } });
+    return true;
+  }
+  // Peel from Reality : « Return target creature you control and target creature you don't control to their owners' hands. » (deux cibles).
+  if ((m = /^return target (.+?) and target (.+?) to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+    for (const f of [m[1]!, m[2]!]) {
+      const filter = parsePermanentFilter(f)!;
+      result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter }) });
+    }
+    return true;
+  }
+  // Fatehold Charm, Venser : « Return target spell or creature / permanent to its owner's hand. » (un sort sur la pile ou un permanent : la cible dit la zone).
+  if ((m = /^return target spell or (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    // Le reste du filtre (contrôleur, valeur de mana : Press the Enemy, Divide by Zero) vaut aussi pour le sort : pas encore lu.
+    if (Object.keys(filter).some((k) => k !== "types" && k !== "notTypes")) {
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "bounce", target: target({ label: `sort ou ${permanentLabel(filter)}`, permanent: filter, spell: { types: [], notTypes: [] } }) });
+    return true;
+  }
   if ((m = /^return (?:each|all) (other )?(.+?) to (?:its|their) owners?'s? hands?$/i.exec(s))) {
     // Aethersquall Ancient : « Return all other creatures to their owners' hands » (pas la source).
     const filter = parsePermanentFilter(m[2]!);
@@ -274,6 +311,17 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bounceOwnChoose", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { optional: true } : {}) });
     return true;
   }
+  // Yarok's Wavecrasher : « return another creature you control to its owner's hand » ; Dust Elemental : « return three creatures you control to their owners' hands » ;
+  // Kazandu Stomper : « return up to two lands you control … » (choisis à la résolution, pas ciblés).
+  if ((m = /^(?:then )?(you may )?return (another|(?:up to )?(?:two|three|four|five)) (.+?) you control to (?:its owner's hand|their owners' hands)$/i.exec(s))) {
+    const word = m[2]!.toLowerCase();
+    const n = word === "another" ? 1 : { two: 2, three: 3, four: 4, five: 5 }[word.replace(/^up to /, "")]!;
+    const filter = parsePermanentFilter(n > 1 ? m[3]!.replace(/s$/, "") : m[3]!);
+    if (filter) {
+      result.effects.push({ type: "bounceOwnChoose", filter: { ...filter, controller: "you" }, ...(m[1] ? { optional: true } : {}), ...(n > 1 ? { count: n } : {}), ...(/^up to/.test(word) ? { upTo: true } : {}), ...(word === "another" ? { other: true } : {}) });
+      return true;
+    }
+  }
   if ((m = /^for each opponent, return up to one target (.+?) that player controls to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Vronos, Masked Inquisitor −2 : une cible par adversaire.
     const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
@@ -288,6 +336,12 @@ export function lireCombatControle(c: Lecture): boolean {
   }
   if ((m = /^if it was an? (artifact|creature|land|enchantment) ?, put an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && result.effects.at(-1)?.type === "bounce") {
     result.effects.push({ type: "counterSelf", kind: m[2]!, count: 1, ifTargetType: { target: (result.effects.at(-1) as Extract<Effect, { type: "bounce" }>).target, type: m[1]!.toLowerCase() } });
+    return true;
+  }
+  // Deputy of Acquittals : « return another target creature you control to its owner's hand » (pas la source).
+  if ((m = /^return another target (.+?) to its owner's hand$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, another: true }) });
     return true;
   }
   if ((m = /^return target (.+?) to its owner's hand$/i.exec(s))) {
