@@ -679,6 +679,8 @@ export type CountSpec =
   | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string }
+  /** Toxrill : « -1/-1 for each slime counter on them » : les marqueurs de chaque permanent touché (lu par couche 7c, pas par `countValue`). */
+  | { kind: "ownCounters"; counter: string }
   /** Groupe (700.8) : « creature in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien). */
   | { kind: "party" }
   /** Hot Pursuit : « two or more players have lost the game ». */

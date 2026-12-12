@@ -503,6 +503,8 @@ export interface ThisWay {
   from?: "battlefield" | "hand" | "library" | "graveyard";
   to?: "exile" | "graveyard" | "hand" | "library" | "battlefield";
   types?: string[];
+  /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
+  anyTypes?: string[];
   notTypes?: string[];
 }
 
@@ -605,7 +607,7 @@ type EffectBase =
    * enchantée au cimetière) ; Necromancy : « it becomes an Aura with "enchant creature put onto the battlefield with ~." Put target creature
    * card from a graveyard onto the battlefield under your control and attach ~ to it » (`becomeAura`). L'Aura n'enchante plus que cette créature.
    */
-  | { type: "reanimateAttach"; target?: number; becomeAura?: boolean }
+  | { type: "reanimateAttach"; target?: number; becomeAura?: boolean; /** Dance of the Dead : « Put enchanted creature card onto the battlefield tapped under your control ». */ tapped?: boolean }
   /** Animate Dead : « When ~ leaves the battlefield, that creature's controller sacrifices it » (la créature mise sur le champ de bataille par ~). */
   | { type: "sacrificeReanimated" }
   /**
@@ -650,7 +652,7 @@ type EffectBase =
    * « Target player discards a card », « Each opponent discards two cards », « that player discards a card at random » :
    * chaque joueur concerné choisit dans sa main (701.9b), sauf au hasard.
    */
-  | { type: "discardPlayers"; who: Who; count: number; random?: boolean }
+  | { type: "discardPlayers"; who: Who; count: number; random?: boolean; /** Plaguecrafter : « Each player who can't discards a card » : seulement les joueurs qui n'avaient aucun permanent à sacrifier pour le `sacrificeMany` précédent. */ ifCantSacrifice?: boolean }
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
@@ -1241,7 +1243,7 @@ type EffectBase =
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
   /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
-  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount }
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability » : le contrôleur choisit à la résolution (`keywords` est alors rempli par le choix). */ chooseKeyword?: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount }
   /** Équiper : attache la source à la cible. */
   | { type: "attach"; target: number }
   /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
@@ -1564,6 +1566,13 @@ type EffectBase =
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
   | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
+  /**
+   * Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (`from: "discarded"` : la carte défaussée par l'effet précédent, restée au cimetière) ;
+   * Rona, Herald of Invasion : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. » (`from: "exiled"`, `landToBattlefield` : la carte exilée par l'effet précédent).
+   */
+  | { type: "castLastFree"; from: "discarded" | "exiled"; landToBattlefield?: boolean }
+  /** Rona : « that source's controller exiles a card from their hand at random » (`who` : ce joueur) ; la carte exilée devient « it » pour la phrase suivante. */
+  | { type: "exileHandRandom"; who: Who }
   /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
   | { type: "castEventCardFree"; exileInstead?: boolean }
   /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
@@ -1781,7 +1790,7 @@ type EffectBase =
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
   | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
   /** Idris (Empreinte) : « exile another artifact you control until ~ leaves the battlefield » (choisi à la résolution, sans cible). */
-  | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean }
+  | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean; /** Abdel Adrian : « exile any number of other nonland permanents you control » (`"any"`) ou « up to N » : de 0 à N permanents au lieu d'un seul obligatoire. */ upTo?: number | "any" }
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */

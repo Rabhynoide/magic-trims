@@ -107,6 +107,12 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
     const b = parseStaticLine(`${m[1]!} gets +0/+0 and its activated abilities can't be activated`);
     if (a && b) return [a, b];
   }
+  // Dance of the Dead : « Enchanted creature gets +1/+1 and doesn't untap during its controller's untap step. »
+  if ((m = /^((?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker)) gets ([+-]\d+\/[+-]\d+) and doesn't untap during its controller's untap step$/i.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} gets ${m[2]!}`);
+    const b = parseStaticLine(`${m[1]!} doesn't untap during its controller's untap step`);
+    if (a && b) return [a, b];
+  }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
   if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {

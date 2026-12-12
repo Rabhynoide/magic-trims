@@ -400,6 +400,12 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "grantAll": {
       const fromX = effect.xFrom ? amountOf(effect.xFrom) : null;
+      let chosenKeywords = effect.keywords;
+      // Linvala, Shield of Sea Gate : « Choose hexproof or indestructible » : le choix est fait par le contrôleur, à la résolution.
+      if (effect.chooseKeyword) {
+        const picked = askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!);
+        chosenKeywords = [picked];
+      }
       // « -X/-X, where X is … » : la quantité lue, en négatif.
       const value = (v: number | "X" | "-X" | undefined) => (fromX !== null && v === "X" ? fromX : fromX !== null && v === "-X" ? -fromX : amountOf(v ?? 0));
       const power = value(effect.power);
@@ -418,7 +424,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }
-        grantKeywords(g, c, effect.keywords, effect.untilNextTurn ? caster.id : undefined);
+        grantKeywords(g, c, chosenKeywords, effect.untilNextTurn ? caster.id : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
         if (effect.untap && c.tapped) {
           untap(g, c);
@@ -428,7 +434,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [
         ...(power || toughness ? [`${sign(power)}/${sign(toughness)}`] : []),
-        ...effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k),
+        ...chosenKeywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k),
       ];
       const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";
       const what = `${effect.others ? "Les autres" : "Les"} ${noun}${effect.filter.legendary ? " légendaires" : ""}${effect.filter.controller === "you" ? ` de ${caster.name}` : ""}`;

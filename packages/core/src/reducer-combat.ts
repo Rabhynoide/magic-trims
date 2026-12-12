@@ -321,7 +321,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     }
     if (hasKeyword(g, source, "Deathtouch")) target.deathtouched = true;
     const partner = pairedPartner(g, target);
-    emit(g, { type: "damaged", cardId: target.instanceId, amount: hit.amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: target.lastDamagedTurn !== g.turn.number, combat: true, ...(!target.faceDown ? { was: { controllerId: target.controllerId, dataId: target.cardId, faceIndex: target.faceIndex } } : {}) });
+    emit(g, { type: "damaged", cardId: target.instanceId, sourceControllerId: source.controllerId, amount: hit.amount, ...(partner ? { pairedWith: partner.instanceId } : {}), first: target.lastDamagedTurn !== g.turn.number, combat: true, ...(!target.faceDown ? { was: { controllerId: target.controllerId, dataId: target.cardId, faceIndex: target.faceIndex } } : {}) });
     target.lastDamagedTurn = g.turn.number;
     log(g, null, `${sourceName} inflige ${plural(hit.amount, "blessure")} à ${cardName(g, target)}.`);
   } else if (hit.player) {

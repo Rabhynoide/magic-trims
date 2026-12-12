@@ -788,7 +788,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       moveCardTo(g, c.instanceId, "graveyard", "top");
-      log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par la garde.`);
+      log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par ${sourceName}.`);
       break;
     }
     case "extraCounterKindEach": {

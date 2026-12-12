@@ -10,6 +10,7 @@ import { quantityOf } from "../effects-variable.js";
 import { parseSpellEffects } from "../effects.js";
 import { isCreatureSubtype } from "../statics.js";
 import type { Lecture } from "./contexte.js";
+import { CANT_ACTIVATE, CANT_ATTACK, CANT_BLOCK } from "../text.js";
 
 /** Recherche dans la bibliothèque et mélange : « search your library for … », tuteurs de terrains de base, « then shuffle », jouer la carte exilée, manifestations et retours d'événement. */
 export function lireRecherche(c: Lecture): boolean {
@@ -47,6 +48,11 @@ export function lireRecherche(c: Lecture): boolean {
   // Entomb : « Search your library for a card, put that card into your graveyard, then shuffle. »
   if (/^search your library for a card, put that card into your graveyard$/i.test(s)) {
     result.effects.push({ type: "search", types: [], to: "graveyard", reveal: false });
+    return true;
+  }
+  // Buried Alive : « Search your library for up to three creature cards, put them into your graveyard, then shuffle. »
+  if ((m = /^search your library for (?:an? |up to (\w+) )((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))?) cards?, put (?:that card|it|them) into your graveyard$/i.exec(s)) && (!m[1] || typeof amount(m[1]) === "number")) {
+    result.effects.push({ type: "search", types: m[2]!.toLowerCase().split(" or "), to: "graveyard", reveal: false, ...(m[1] ? { count: amount(m[1]) as number } : {}) });
     return true;
   }
   // Beseech the Mirror : « Search your library for a card, exile it face down, then shuffle. »
@@ -236,6 +242,11 @@ export function lireRecherche(c: Lecture): boolean {
   // Koma, Cosmos Serpent : « Tap target permanent. Its activated abilities can't be activated this turn. » (la cible du plus récent effet ciblé).
   if (/^its activated abilities can't be activated this turn$/i.test(s) && result.targets.length > 0 && result.effects.length > 0) {
     result.effects.push({ type: "noActivationsTurn", target: result.targets.length - 1 });
+    return true;
+  }
+  // Linvala, Shield of Sea Gate : « Choose target nonland permanent … . Until your next turn, it can't attack or block, and its activated abilities can't be activated. »
+  if ((m = /^until your next turn, (?:it|that (?:creature|permanent)) can't attack or block(, and its activated abilities can't be activated)?$/i.exec(s)) && result.targets.length > 0 && result.effects.length === 0) {
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: m[1] ? [CANT_ATTACK, CANT_BLOCK, CANT_ACTIVATE] : [CANT_ATTACK, CANT_BLOCK], untilNextTurn: true });
     return true;
   }
   // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).

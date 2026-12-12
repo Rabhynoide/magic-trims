@@ -269,6 +269,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const index = effects.indexOf(effect);
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
+        if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
         let chosen = picked.filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === p.id);
         if (effect.random) {
           const hand = [...p.zones.hand];
@@ -784,7 +785,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         break;
       }
       const name = cardName(g, c);
-      const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+      const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
       if (entered.zone !== "battlefield") break;
       c_noteObject(entered.instanceId);
       aura.reanimated = { id: entered.instanceId, moves: entered.moves ?? 0 };

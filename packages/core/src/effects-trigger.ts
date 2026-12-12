@@ -453,6 +453,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]!.toLowerCase();
     return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
   }
+  // Boromir, Warden of the Tower : « counter that spell » (le sort qui a déclenché la capacité).
+  if (/^counter that spell$/i.test(s)) return [{ type: "counterTriggering" }];
   if (/^increase your speed by 1$/i.test(s)) return [{ type: "increaseSpeed" }];
   if (/^you resolve radiation$/i.test(s)) return [{ type: "radiation" }];
   if ((m = /^(?:you )?venture into (the dungeon|undercity)$/i.exec(s))) return [{ type: "venture", ...(/undercity/i.test(m[1]!) ? { undercity: true } : {}) }];

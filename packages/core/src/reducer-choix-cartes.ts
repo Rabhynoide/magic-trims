@@ -308,7 +308,9 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
         : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
         : [];
-      const asked = players.filter((p) => p && !p.hasConceded).sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
+      // Plaguecrafter : seuls ceux qui n'avaient rien à sacrifier (les choix de sacrifice sont déjà faits, rien n'est encore sacrifié).
+      const sac = effect.ifCantSacrifice ? effects[index - 1] : undefined;
+      const asked = players.filter((p) => p && !p.hasConceded && !(sac?.type === "sacrificeMany" && p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, sac.filter, p.id)))).sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
       let waiting = false;
       for (const [seat, p] of asked.entries()) {
         const key = discardPlayerKey(index, seat);
@@ -650,6 +652,15 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       if (card.choices?.[index]) continue;
       const src = card.ability ? g.cards[card.ability.sourceId] : undefined;
       const options = controller.zones.battlefield.filter((id) => (!effect.another || id !== src?.instanceId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      // Abdel Adrian : « any number of » (de 0 à tous, au choix du contrôleur).
+      if (effect.upTo !== undefined) {
+        if (options.length === 0) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
+        card.cardChoice = { index, options, min: 0, max: effect.upTo === "any" ? options.length : Math.min(effect.upTo, options.length), label: "Choisis les permanents à exiler", playerId: controller.id };
+        return true;
+      }
       if (options.length <= 1) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;

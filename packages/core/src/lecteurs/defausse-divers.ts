@@ -155,6 +155,15 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
+  // Abdel Adrian, Gorion's Ward : « Exile any number of other nonland permanents you control until ~ leaves the battlefield. » ; « up to two other … ».
+  if ((m = /^exile (any number of|up to (\w+)) (other )?(.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[4]!.replace(/^(\w+)s\b/i, "$1"));
+    const n = m[2] ? (amount(m[2]) as number) : "any";
+    if (filter && filter.controller === "you" && (n === "any" || typeof n === "number")) {
+      result.effects.push({ type: "exileChosenOwn", filter, upTo: n, ...(m[3] ? { another: true } : {}), ...(m[5] ? { untilLeaves: true } : {}) });
+      return true;
+    }
+  }
   // Adipose Offspring : « … instead create X of those tokens, where X is the sacrificed creature's toughness » (le jeton de la phrase d'avant).
   if ((m = /^create (\w+) of those tokens(?:, where x is (.+))?$/i.exec(s))) {
     const last = [...result.effects].reverse().find((e) => e.type === "token") as Extract<Effect, { type: "token" }> | undefined;
