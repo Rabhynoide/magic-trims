@@ -1085,7 +1085,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         state.exiledThisWay.push(exiled.instanceId);
         const rest = looked.filter((id) => id !== pick);
         if (effect.rest === "graveyard") for (const id of rest) moveCardTo(g, id, "graveyard", "top");
-        else for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
+        else {
+          // 401.4 : sans « random order », le propriétaire de la bibliothèque range les cartes mises dessous.
+          const ordered = effect.randomOrder ? bottomOrder(g, source, effects.indexOf(effect), true, rest) : askOrderByChoice(g, p.id, rest, `${sourceName} : cartes mises au-dessous de ta bibliothèque`);
+          for (const id of ordered) moveCardTo(g, id, "library", "bottom");
+        }
         log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} du dessus de la bibliothèque de ${p.name} et en exile une${effect.faceDown ? " face cachée" : ` (${cardName(g, exiled)})`}${rest.length > 0 ? `, ${plural(rest.length, "autre")} ${effect.rest === "graveyard" ? "au cimetière" : "dessous"}` : ""}.`);
       }
       break;
