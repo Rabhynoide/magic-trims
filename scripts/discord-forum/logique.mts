@@ -258,3 +258,39 @@ export function corpsIssue(d: DonneesIssue): string {
     "- [ ] Corrigé (PR liée) ou écarté (raison)",
   ].join("\n");
 }
+
+// ---------------------------------------------------------------------------
+// Réponses au joueur : un commentaire d'issue « Réponse Discord : … » est recopié dans le fil d'origine.
+// ---------------------------------------------------------------------------
+
+/** Limite d'un message Discord (2000 caractères). */
+export const TAILLE_MAX_MESSAGE_DISCORD = 2000;
+
+/** Identifiant du fil Discord d'une issue, lu dans son marqueur caché. */
+export function filDeIssue(corps: string | null | undefined): string | null {
+  return /<!-- discord-fil:(\d+) -->/.exec(corps ?? "")?.[1] ?? null;
+}
+
+/**
+ * Texte à poster dans le fil si le commentaire commence par « Réponse Discord : » (casse, accents et espaces
+ * indifférents ; deux-points ordinaire ou pleine chasse), sinon null. Coupé à la limite de Discord.
+ */
+export function texteReponseDiscord(commentaire: string | null | undefined): string | null {
+  const m = /^\s*r[ée]ponse\s+discord\s*[:：]\s*([\s\S]*)$/i.exec(commentaire ?? "");
+  const texte = m?.[1]?.trim();
+  if (!texte) return null;
+  return texte.length <= TAILLE_MAX_MESSAGE_DISCORD ? texte : `${texte.slice(0, TAILLE_MAX_MESSAGE_DISCORD - 1)}…`;
+}
+
+/** Auteurs dont les commentaires sont relayés : le propriétaire, les membres du dépôt et les comptes Claude. */
+export function auteurAutorise(
+  auteur: { login: string; type?: string } | null | undefined,
+  association: string | undefined,
+  proprietaire: string,
+): boolean {
+  if (!auteur) return false;
+  const login = auteur.login.toLowerCase();
+  if (login === proprietaire.toLowerCase()) return true;
+  if (association && ["OWNER", "MEMBER", "COLLABORATOR"].includes(association)) return true;
+  return auteur.type === "Bot" && /^claude/.test(login);
+}

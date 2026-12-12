@@ -10,6 +10,9 @@
 // DISCORD_APPROBATEUR_ID, GITHUB_TOKEN, GITHUB_REPOSITORY (« owner/depot »).
 // Option : DISCORD_REPONDRE=1 répond « Pris en compte : issue #N » dans le fil
 // (il faut alors donner au bot le droit d'envoyer des messages dans les fils).
+// Réponses au joueur : un commentaire d'issue qui commence par « Réponse Discord : » (écrit par le propriétaire du
+// dépôt, un membre ou un compte Claude) est recopié une seule fois dans le fil d'origine ; DISCORD_REPONSES=0 le
+// désactive. Le bot doit pouvoir envoyer des messages dans les fils.
 // SIMULATION=1 : n'écrit rien (ni issue ni réponse), affiche ce qui serait fait.
 
 import {
@@ -19,6 +22,9 @@ import {
   labelsPour,
   titreIssue,
   trouverApprobation,
+  auteurAutorise,
+  filDeIssue,
+  texteReponseDiscord,
   TAILLE_MAX_JOURNAL,
   BRANCHE_RAPPORTS,
   TAILLE_MAX_ARCHIVE,
@@ -227,6 +233,65 @@ async function issuesDejaCreees(): Promise<Set<string>> {
   return filsDejaRelayes(corps);
 }
 
+/** Réaction « fusée » du bot sur le commentaire : marque qu'il a été relayé (pas de doublon au passage suivant). */
+const MARQUE = "rocket";
+
+async function reponsesAuxJoueurs(): Promise<void> {
+  if (process.env.DISCORD_REPONSES === "0") return;
+  const proprietaire = depot.split("/")[0] ?? "";
+  const depuis = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+  const commentaires: {
+    id: number;
+    body: string;
+    issue_url: string;
+    html_url: string;
+    author_association?: string;
+    user: { login: string; type?: string } | null;
+    reactions?: { rocket?: number };
+  }[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const lot = await github<typeof commentaires>(
+      `/repos/${depot}/issues/comments?since=${depuis}&per_page=100&page=${page}`,
+    );
+    commentaires.push(...lot);
+    if (lot.length < 100) break;
+  }
+  let envoyes = 0;
+  for (const c of commentaires) {
+    const texte = texteReponseDiscord(c.body);
+    if (!texte || !auteurAutorise(c.user, c.author_association, proprietaire)) continue;
+    if ((c.reactions?.rocket ?? 0) > 0) {
+      const marques = await github<{ user: { login: string } | null; content: string }[]>(
+        `/repos/${depot}/issues/comments/${c.id}/reactions?content=${MARQUE}&per_page=100`,
+      );
+      if (marques.some((r) => r.user?.login === "github-actions[bot]")) continue;
+    }
+    const issue = await github<{ body: string | null; labels: { name: string }[] }>(c.issue_url.replace("https://api.github.com", ""));
+    const filId = filDeIssue(issue.body);
+    if (!filId || !issue.labels.some((l) => l.name === "discord")) continue;
+    if (simulation) {
+      console.log(`[simulation] réponse (${texte.length} caractères) serait postée dans le fil ${filId} : ${c.html_url}`);
+      continue;
+    }
+    try {
+      await discord(`/channels/${filId}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ content: texte, allowed_mentions: { parse: [] } }),
+      });
+    } catch (e) {
+      console.warn(`Réponse du commentaire ${c.id} non postée dans le fil ${filId} : ${e}`);
+      continue;
+    }
+    envoyes++;
+    console.log(`Réponse du commentaire ${c.id} postée dans le fil ${filId}.`);
+    await github(`/repos/${depot}/issues/comments/${c.id}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ content: MARQUE }),
+    }).catch((e) => console.error(`Commentaire ${c.id} non marqué comme relayé (risque de doublon) : ${e}`));
+  }
+  console.log(`${envoyes} réponse(s) postée(s) sur Discord.`);
+}
+
 async function principal(): Promise<void> {
   const forum = await discord<{ available_tags?: EtiquetteForum[]; type: number }>(`/channels/${forumId}`);
   if (forum.type !== 15) console.warn(`Attention : le salon ${forumId} n'est pas un forum (type ${forum.type}).`);
@@ -289,3 +354,4 @@ async function principal(): Promise<void> {
 }
 
 await principal();
+await reponsesAuxJoueurs();

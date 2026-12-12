@@ -1,0 +1,1 @@
+- Le relais du forum Discord recopie aussi dans le post d'origine les commentaires d'issue « Réponse Discord : … » (toutes les 15 minutes).

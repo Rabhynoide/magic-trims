@@ -1,14 +1,15 @@
 name: Forum Discord vers issues
 
-# Toutes les heures : lit le forum Discord « bug / suggestion » et crée une
-# issue pour chaque post où l'approbateur a répondu « accepté ».
+# Toutes les 15 minutes : lit le forum Discord « bug / suggestion », crée une
+# issue pour chaque post où l'approbateur a répondu « accepté », et recopie dans
+# le post les commentaires d'issue « Réponse Discord : … » (réponse au joueur).
 # Réglages (docs/discord-forum.md) : secret DISCORD_TOKEN ; variables
 # DISCORD_GUILD_ID, DISCORD_FORUM_ID, DISCORD_APPROBATEUR_ID (et
 # DISCORD_REPONDRE=1 en option). Sans réglage, le job s'arrête sans erreur.
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       simulation:
@@ -60,6 +61,7 @@ jobs:
           DISCORD_FORUM_ID: ${{ vars.DISCORD_FORUM_ID }}
           DISCORD_APPROBATEUR_ID: ${{ vars.DISCORD_APPROBATEUR_ID }}
           DISCORD_REPONDRE: ${{ vars.DISCORD_REPONDRE }}
+          DISCORD_REPONSES: ${{ vars.DISCORD_REPONSES }}
           SIMULATION: ${{ inputs.simulation && '1' || '0' }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
