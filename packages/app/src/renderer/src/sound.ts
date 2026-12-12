@@ -17,7 +17,7 @@ export interface SoundPrefs {
 const DEFAULTS: SoundPrefs = { enabled: true, volume: 0.5 };
 
 /** Intervalle minimal entre deux sons, pour les passages de priorité en rafale. */
-export const MIN_INTERVAL_MS = 1500;
+const MIN_INTERVAL_MS = 1500;
 
 function load(): SoundPrefs {
   try {

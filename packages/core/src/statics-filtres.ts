@@ -137,9 +137,9 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const f = parsePermanentGroup(m[1]!, "you");
     return f ? { ...f, notOwned: true } : null;
   }
-  if ((m = /^(.+?) you control( of the chosen type)?$/i.exec(t))) {
+  if ((m = /^(.+?) you control( of the chosen type| of the chosen color)?$/i.exec(t))) {
     const f = parsePermanentGroup(m[1]!, "you");
-    if (f && m[2]) f.chosenType = true;
+    if (f && m[2]) { if (/color/i.test(m[2])) f.chosenColor = true; else f.chosenType = true; }
     return f;
   }
   if ((m = /^(.+?) (?:your opponents control|an opponent controls)$/i.exec(t))) return parsePermanentGroup(m[1]!, "opponents");
@@ -160,9 +160,15 @@ export function parseXValue(text: string): CountSpec | null {
   const t = text.trim().replace(/\.$/, "");
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return parseCount(m[1]!);
   if ((m = /^the (greatest|total) (power|toughness) (?:among|of) (.+)$/i.exec(t))) {
-    const f = parsePermanentSubject(m[3]!);
+    const counted = /^other attacking creatures$/i.test(m[3]!) ? parseCount(m[3]!) : null;
+    const f = counted?.kind === "permanents" ? counted.filter : parsePermanentSubject(m[3]!);
     if (!f || f.types.join() !== "creature") return null;
     return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
+  }
+  // Sunderflock : « the greatest mana value among Elementals you control ».
+  if ((m = /^the greatest mana value among (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f ? { kind: "greatestManaValue", permanents: f } : null;
   }
   if ((m = /^the total mana value of (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);
@@ -244,7 +250,10 @@ export function parseCount(text: string): CountSpec | null {
     if (n !== undefined) return m[2] ? { kind: "opponents", drewAtLeast: n } : { kind: "opponents", landsAtLeast: n };
   }
   if (/^opponents? whose life totals? (?:is|are) less than half their starting life totals?$/i.test(t)) return { kind: "opponents", belowHalfStarting: true };
+  if (/^creatures? that attacked this turn$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attackedThisTurn: true } };
   if (/^attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true } };
+  // Ghalta and Mavren : « the number of other attacking creatures » (sans la source).
+  if (/^other attacking creatures?$/i.test(t)) return { kind: "permanents", filter: { types: ["creature"], whose: "all", attacking: true, others: true } };
   if ((m = /^((?:creature|artifact|enchantment|land|instant|sorcery|planeswalker) )?cards? in (your|all) graveyards?$/i.exec(t))) {
     return { kind: "graveyard", types: m[1] ? [m[1].trim().toLowerCase()] : [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all" };
   }
@@ -291,8 +300,9 @@ export function quotedGrants(text: string): { rest: string; quotes: string[] } |
  * « gets +1/+1 », « has flying », « gets +1/+1 and has flying », « gets +1/+1 for each artifact you control »,
  * « get +X/+X, where X is the number of legendary creatures you control ».
  */
-export function grant(text: string): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[] } | null {
+export function grant(text: string, allowLose = false): { keywords: string[]; power: number; toughness: number; perCount?: CountSpec; addTypes?: string[]; grantText?: string[]; lose?: string[] } | null {
   let power = 0;
+  let lose: string[] | undefined;
   let toughness = 0;
   let keywords: string[] = [];
   let perCount: CountSpec | undefined;
@@ -309,6 +319,12 @@ export function grant(text: string): { keywords: string[]; power: number; toughn
   if (goaded) {
     keywords.push(GOADED);
     rest = rest.slice(0, goaded.index).trim();
+  }
+  // Starforged Sword, Magebane Armor : « Equipped creature gets +2/+2 and loses flying » (couche 6, 613.1f).
+  const loses = allowLose ? /,?(?: and)? loses? (flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible)$/i.exec(rest) : null;
+  if (loses) {
+    lose = [loses[1]!.toLowerCase()];
+    rest = rest.slice(0, loses.index).trim();
   }
   // Vow of Duty : « gets +2/+2, has vigilance, and can't attack you or planeswalkers you control » (« you » : le contrôleur de l'Aura).
   const cantYou = /,?(?: and)? can't attack you or planeswalkers you control$/i.exec(rest);
@@ -383,7 +399,7 @@ export function grant(text: string): { keywords: string[]; power: number; toughn
     keywords = [...keywords, ...keywordList(has[1]!)];
     if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
   }
-  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}) };
+  return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
 }
 
 
@@ -392,6 +408,9 @@ export function grant(text: string): { keywords: string[]; power: number; toughn
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 export function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).
+  const bare = /^((?:other )?(?:(?:white|blue|black|red|green|non[a-z]+) )?(?:creatures|lands|artifacts|enchantments))( with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|defender))? (gets? .+|ha(?:s|ve) .+)$/i.exec(line);
+  if (bare) return parseAnthem(`${bare[1]!} on the battlefield${bare[2] ?? ""} ${bare[3]!}`, noQuoted);
   // Sylvan Advocate : « As long as you control six or more lands, … land creatures you control get +2/+2 » : la condition en tête.
   const lead = /^as long as ([^,]+), (.+)$/i.exec(line);
   if (lead) return parseAnthem(`${lead[2]!} as long as ${lead[1]!}`, noQuoted);
@@ -419,7 +438,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

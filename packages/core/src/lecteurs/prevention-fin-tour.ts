@@ -66,12 +66,36 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
   // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).
   if (/^prevent all damage that would be dealt to (?:him|her) this turn$/i.test(s) && prev?.type === "animate" && prev.self) s = c.s = "Prevent all damage that would be dealt to ~ this turn";
+  // Surge of Salvation : « Prevent all damage that black and/or red sources would deal to creatures you control this turn » : même lecture que « that would be dealt to … by … ».
+  if ((m = /^prevent all (combat |noncombat )?damage that (.+? sources) would deal(?: to (.+?))? this turn$/i.exec(s))) s = c.s = `Prevent all ${m[1] ?? ""}damage that would be dealt${m[3] ? ` to ${m[3]}` : ""} by ${m[2]} this turn`;
   if ((m = new RegExp(`^prevent (all|the next ${NUM}) (combat |noncombat )?damage that would be dealt(.*)$`, "i").exec(s)) || (m = new RegExp(`^prevent all (combat |noncombat )?damage (target .+?) would deal this turn$`, "i").exec(s))) {
     const direct = /^prevent all (?:combat |noncombat )?damage target/i.test(s);
     const parsed = direct ? parsePreventionByTarget(m[2]!, m[1]) : parsePrevention(m[1]!, m[2], m[3], m[4]!);
     if (parsed) {
       result.effects.push(parsed);
       return true;
+    }
+  }
+  // Prismatic Strands : « Prevent all damage that sources of the color of your choice would deal this turn. »
+  if ((m = /^prevent all (combat |noncombat )?damage that sources of the color of your choice would deal(?: to (.+?))? this turn$/i.exec(s))) {
+    const to = m[2] ? preventRecipient(m[2]) : undefined;
+    if (!m[2] || (to && !to.spec)) {
+      result.effects.push({ type: "preventDamage", ...(/^combat/i.test(m[1] ?? "") ? { combat: true } : {}), ...(/^noncombat/i.test(m[1] ?? "") ? { noncombat: true } : {}), by: { colorOfChoice: true }, ...(to ? { to: to.to } : {}) });
+      return true;
+    }
+  }
+  // Embolden, Remedy, Angel of Salvation : « Prevent the next N damage that would be dealt this turn to any number of targets, divided as you choose. »
+  if ((m = new RegExp(`^prevent the next ${NUM} damage that would be dealt (?:this turn to any number of targets|to any number of targets this turn), divided as you choose$`, "i").exec(s))) {
+    const n = amount(m[1]!);
+    if (typeof n === "number" && n >= 1 && n <= 10) {
+      const spec = damageTarget("any target");
+      if (spec) {
+        const from = result.targets.length;
+        // Un emplacement facultatif par blessure prévenue (comme « divided as you choose among up to N targets ») : le même objet peut en prendre plusieurs.
+        for (let i = 0; i < n; i++) target({ ...spec, upTo: true, repeatable: true });
+        result.effects.push({ type: "preventDivided", from, amount: n });
+        return true;
+      }
     }
   }
   // 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Mirror Strike, Beacon of Destiny, Harm's Way, Saving Grace…).
@@ -139,8 +163,9 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   }
   // Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
   // « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
-  if ((m = /^(?:(at the beginning of the next end step), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of (?:the next end step|your next upkeep)))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
-    const atUpkeep = /upkeep/i.test(m[6] ?? "");
+  // Vanish into Memory : « At the beginning of your next upkeep, return that card to the battlefield under its owner's control. » (durée en tête).
+  if ((m = /^(?:(at the beginning of (?:the next end step|your next upkeep)), )?(return|exile|sacrifice) (it|them|that card|those cards|that token|those tokens|that creature|those creatures|each of them)( to the battlefield( tapped)?(?: under (?:its|their) owner(?:'s|s') control)?| to (?:its|their) owner's hand| to your hand)?(?: (at the beginning of (?:the next end step|your next upkeep)))?$/i.exec(s)) && !!m[1] !== !!m[6]) {
+    const atUpkeep = /upkeep/i.test(m[6] ?? m[1] ?? "");
     const verb = m[2]!.toLowerCase();
     const destination = m[4]?.toLowerCase() ?? "";
     const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
@@ -151,8 +176,13 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       result.effects.push({ type: "delayedAtEnd", action });
       return true;
     }
-    if (action && prev && from.includes(prev.type)) {
-      result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}), ...(atUpkeep ? { atUpkeep: true } : {}) });
+    // Vanish into Memory : « You draw cards equal to that creature's power » entre l'exil et le retour (la pioche ne touche pas aux objets notés).
+    const origin = action === "returnBattlefield" && prev?.type === "draw" ? result.effects.at(-2) : prev;
+    if (action && origin && from.includes(origin.type)) {
+      // « If you do, discard cards equal to that creature's toughness » : l'endurance une fois revenue (rulings de la carte).
+      const discard = action === "returnBattlefield" && /^if you do, discard cards equal to that creature's toughness\.?$/i.test(c.sentences[c.sentences.indexOf(sentence) + 1] ?? "");
+      result.effects.push({ type: "delayedAtEnd", action, ...(m[5] ? { tapped: true } : {}), ...(atUpkeep ? { atUpkeep: true } : {}), ...(discard ? { discardToughness: true } : {}) });
+      if (discard) c.followUps.push(/^if you do, discard cards equal to that creature's toughness$/i);
       return true;
     }
   }

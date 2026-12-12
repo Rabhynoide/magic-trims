@@ -4,11 +4,12 @@ import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
-import { addCounters, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
+import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Destruction, exil, renvoi en main, sacrifice et contre-sorts. Retourne faux si l'effet n'est pas de cette famille. */
@@ -78,6 +79,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "delayedBatch": {
+      let returnedToughness = 0;
       for (const id of ability?.batch ?? []) {
         const c = (g.cards[id] && editCard(g, id));
         if (!c) continue;
@@ -103,7 +105,20 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           if (effect.extraCounters) c.enterExtraCounters = [{ kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
           const back = moveCardTo(g, id, "battlefield", "top", { controllerId: c.ownerId, ...(effect.tapped ? { tapped: true } : {}) });
           log(g, null, `${cardName(g, back)} revient sur le champ de bataille.`);
+          // Vanish into Memory : l'endurance de l'objet revenu (pas celle d'avant l'exil) ; pas une créature : 0.
+          if (back.zone === "battlefield" && isCreature(g, back)) returnedToughness += Math.max(0, creatureStats(g, back).toughness);
         }
+      }
+      // « If you do, discard cards equal to that creature's toughness » (608.2c : le joueur choisit pendant la résolution).
+      if (effect.discardToughness && returnedToughness > 0) {
+        const n = Math.min(returnedToughness, caster.zones.hand.length);
+        for (let k = 0; k < n; k++) {
+          const hand = [...caster.zones.hand];
+          const options = hand.map((cid) => ({ id: cid, label: cardName(g, g.cards[cid]!) }));
+          const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(caster.id, `${sourceName} : carte à défausser (${k + 1}/${n})`, options, options[options.length - 1]!.id, true);
+          discardCard(g, pick);
+        }
+        if (n > 0) log(g, null, `${caster.name} défausse ${plural(n, "carte")} (${sourceName}).`);
       }
       break;
     }
@@ -283,7 +298,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
-      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}) });
+      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
@@ -352,11 +367,44 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "chooseParity":
       break;
+    case "bounceWithAuras": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const auras = g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield).map((id) => g.cards[id]!).filter((a) => a.attachedTo === c.instanceId && matchesPermanent(g, a, effect.auras, caster.id));
+      // Toutes ensemble (608.2c) : les Auras d'abord, sinon elles tomberaient au cimetière en même temps que leur hôte part.
+      for (const x of [...auras, c]) {
+        const live = g.cards[x.instanceId];
+        if (!live || live.zone !== "battlefield") continue;
+        const name = cardName(g, live);
+        moveCardTo(g, live.instanceId, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
+    case "bounceWithSame": {
+      // 608.2b : la cible illégale, rien ne se passe ; les autres permanents sont comparés à elle telle qu'elle est encore sur le champ de bataille.
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      // 708.2 : un permanent face cachée n'a ni nom ni coût (valeur de mana 0).
+      const key = (x: CardInstance) => (effect.same === "name" ? (x.faceDown ? `#${x.instanceId}` : (g.cardData[x.cardId]?.name ?? "")) : String(x.faceDown ? 0 : (g.cardData[x.cardId]?.manaValue ?? 0)));
+      const ref = key(c);
+      const others = allMatching(effect.filter).filter((x) => x.instanceId !== c.instanceId && key(x) === ref);
+      for (const x of [c, ...others]) {
+        const live = g.cards[x.instanceId];
+        if (!live || live.zone !== "battlefield") continue;
+        const name = cardName(g, live);
+        moveCardTo(g, live.instanceId, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
     case "bounceAll": {
       // Zimone's Hypothesis : la parité choisie (zéro est pair) ; une force négative est paire ou impaire selon sa valeur absolue.
       const parity = effect.parityOf !== undefined ? (source.choices?.[effect.parityOf]?.[0] ?? "") : undefined;
       if (parity !== undefined) log(g, null, `${caster.name} choisit ${/Impair/.test(parity) ? "impair" : "pair"}.`);
-      for (const listed of allMatching(effect.filter)) {
+      const owner = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+      if (effect.player !== undefined && !owner) break;
+      for (const listed of allMatching(effect.filter).filter((x) => !owner || x.controllerId === owner.id)) {
         // Relu à chaque tour : un objet déjà parti (Aura-jeton tombée avec son hôte) est sauté (#500).
         const c = g.cards[listed.instanceId];
         if (!c || c.zone !== "battlefield") continue;
@@ -563,11 +611,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "bounceOwnChoose": {
-      const c = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
-      if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) break;
-      const name = cardName(g, c);
-      moveCardTo(g, c.instanceId, "hand", "top");
-      log(g, null, `${caster.name} renvoie ${name} dans sa main.`);
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "battlefield" || c.controllerId !== caster.id) continue;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "hand", "top");
+        log(g, null, `${caster.name} renvoie ${name} dans la main de son propriétaire.`);
+        // Temur Sabertooth : « You may return another creature you control … If you do, … ».
+        if (effect.optional) state.paid = state.optionalDone = true;
+      }
       break;
     }
     case "returnChoose": {
@@ -911,6 +963,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
       break;
     }
+    case "mayPayCost":
+      applyMayPayCost(c, effect);
+      break;
     case "sacrifice": {
       const picked = source.choices?.[effects.indexOf(effect)]?.[0];
       const chosenId = ability?.choice ?? picked;

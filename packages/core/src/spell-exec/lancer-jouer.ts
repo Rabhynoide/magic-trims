@@ -28,7 +28,17 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "flashGrant": {
       // Alchemist's Refuge, Savage Summoning : le lanceur peut lancer ces sorts comme s'ils avaient le flash jusqu'à la fin du tour.
-      caster.flashGrants = [...(caster.flashGrants ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, classes: effect.classes, next: effect.next }];
+      let classes = effect.classes;
+      if (effect.chosenType) {
+        // Le type choisi par la source (Progenitor's Icon), sinon rien.
+        const chosen = (ability ? g.cards[ability.sourceId] : undefined)?.chosenType ?? source.chosenType;
+        if (!chosen) {
+          log(g, null, `${sourceName} : aucun type choisi, rien ne change.`);
+          break;
+        }
+        classes = [{ colors: [], types: [], notTypes: [], subtypes: [chosen] }];
+      }
+      caster.flashGrants = [...(caster.flashGrants ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, classes, next: effect.next }];
       log(g, null, `${caster.name} peut lancer ${effect.next ? "son prochain sort de ce type" : effect.classes.length > 0 ? "des sorts de ce type" : "ses sorts"} comme s'ils avaient le flash ce tour-ci (${sourceName}).`);
       break;
     }

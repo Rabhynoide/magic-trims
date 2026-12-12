@@ -65,10 +65,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
     followUps.push(/^each copy targets a different one of those permanents and players$/i);
     return true;
   }
-  if ((m = /^choose target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[1]!);
+  // Cryptek : « Choose another target artifact creature you control. » (la source exclue).
+  if ((m = /^choose (another )?target (.+?)( other than (?:this creature|~))?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
     if (filter) {
-      target({ label: permanentLabel(filter), permanent: filter });
+      target({ label: permanentLabel(filter), permanent: filter, ...(m[1] || m[3] ? { another: true } : {}) });
       return true;
     }
   }
@@ -175,6 +176,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
   // Trial of a Time Lord : « If guilty gets more votes, the owner of each card exiled with this Saga puts that card on the bottom of their library. » (après le vote, `ifVote`).
   if (/^the owner of each card exiled with (?:~|this saga|this enchantment|this artifact|this creature) puts that card on the bottom of their library$/i.test(s)) {
     result.effects.push({ type: "exiledWithToBottom" });
+    return true;
+  }
+  // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).
+  if (/^return the exiled card to its owner's hand$/i.test(s)) {
+    result.effects.push({ type: "returnExiledToHand" });
     return true;
   }
   return false;

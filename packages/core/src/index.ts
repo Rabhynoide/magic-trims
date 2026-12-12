@@ -15,6 +15,7 @@ export {
   type ActionResult,
 } from "./reducer.js";
 export * from "./setup.js";
+export * from "./sleeve.js";
 export * from "./modes.js";
 export * from "./turn.js";
 export * from "./playable.js";
@@ -33,6 +34,7 @@ export * from "./clock.js";
 export * from "./view.js";
 export { autoPassBanner } from "./auto-passage.js";
 export * from "./card-effects.js";
+export * from "./card-faces.js";
 export * from "./rng.js";
 export * from "./deck/parse.js";
 export * from "./deck/archidekt.js";

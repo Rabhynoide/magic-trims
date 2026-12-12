@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from "electron";
 import {
   archidektDeckId,
@@ -117,6 +117,56 @@ ipcMain.handle("host:start", async (_e, options: { resume: boolean }): Promise<H
 ipcMain.handle("bots:think", async (_e, state: GameState, botId: unknown, level: unknown): Promise<GameAction | null> => {
   if (typeof botId !== "string" || !isBotLevel(level) || !state || typeof state !== "object") return null;
   return (botPool ??= createBotPool()).think(state, botId, level);
+});
+
+/** Musique perso : le dossier est gardé côté principal (le renderer n'est pas de confiance) ; seuls ses fichiers audio sont lisibles. */
+const MUSIQUE_EXT = /\.(mp3|ogg|wav|m4a|flac|opus)$/i;
+const MUSIQUE_MAX_OCTETS = 100_000_000;
+const musiqueConfig = join(userData, "musique.json");
+async function musiqueChemin(): Promise<string | null> {
+  try {
+    const c = JSON.parse(await readFile(musiqueConfig, "utf8")) as { chemin?: unknown };
+    return typeof c.chemin === "string" && c.chemin ? c.chemin : null;
+  } catch {
+    return null;
+  }
+}
+async function musiqueFichiers(chemin: string): Promise<{ chemin: string; fichiers: string[] } | null> {
+  try {
+    const noms = (await readdir(chemin, { withFileTypes: true })).filter((d) => d.isFile() && MUSIQUE_EXT.test(d.name)).map((d) => d.name);
+    return { chemin, fichiers: noms.sort((a, b) => a.localeCompare(b)) };
+  } catch {
+    return null;
+  }
+}
+ipcMain.handle("musique:dossier", async () => {
+  const chemin = await musiqueChemin();
+  return chemin ? musiqueFichiers(chemin) : null;
+});
+ipcMain.handle("musique:choisirDossier", async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const options = { title: "Dossier de musique", properties: ["openDirectory" as const] };
+  const r = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  const chemin = r.filePaths[0];
+  if (r.canceled || !chemin) return null;
+  await writeFile(musiqueConfig, JSON.stringify({ chemin }));
+  return musiqueFichiers(chemin);
+});
+ipcMain.handle("musique:oublier", async () => {
+  await writeFile(musiqueConfig, "{}");
+});
+ipcMain.handle("musique:lire", async (_e, nom: unknown) => {
+  const chemin = await musiqueChemin();
+  // Nom simple seulement : ni sous-dossier ni remontée (`..`), extension audio, taille bornée.
+  if (!chemin || typeof nom !== "string" || nom !== basename(nom) || !MUSIQUE_EXT.test(nom)) return null;
+  try {
+    const fichier = join(chemin, nom);
+    if ((await stat(fichier)).size > MUSIQUE_MAX_OCTETS) return null;
+    const octets = await readFile(fichier);
+    return octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength);
+  } catch {
+    return null;
+  }
 });
 
 ipcMain.handle("logs:openBotFolder", async () => {

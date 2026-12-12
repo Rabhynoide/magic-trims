@@ -3,10 +3,10 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
-import { hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -166,14 +166,21 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (!foe || foe.id === actor.id || foe.hasConceded) throw new ActionError("Le cadeau se promet à un adversaire encore en jeu.");
     }
     // Cibles des effets que le moteur sait appliquer (celles d'un cadeau seulement s'il est promis, 702.174m).
-    const parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined);
+    // Kicker annoncé (601.2b) : les cibles des parties qui n'ont d'effet que s'il est payé, ou seulement s'il ne l'est pas, en dépendent (702.33g).
+    const earlyKickOptions = kickerInfo(g.cardData[card.cardId], faceIndex)?.options;
+    const kickState: KickState = {
+      kicked: !!(kicked || kickCount || kickers?.length),
+      kickCount: kickers?.length || kickCount || (kicked ? 1 : 0),
+      ...(earlyKickOptions && kickers ? { kickedWith: kickers.flatMap((i) => (earlyKickOptions[i] ? [earlyKickOptions[i]!] : [])) } : {}),
+    };
+    const parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined, kickState);
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
-    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || (modesAtCast(parsedEffects) && modes !== undefined));
+    const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue) : undefined;
-    const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
+    const effects = parsedEffects && earlyModes ? kickerEffects(flattenModes(parsedEffects, earlyModes), kickState) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
     // Flawless Maneuver, Fierce Guardianship : gratuit si l'on contrôle un commandant.
     if (alternative && effects?.alternativeIf === "commander" && !controlsCommander(g, actor.id)) {
@@ -182,6 +189,9 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Snuff Out : le coût alternatif en PV demande de contrôler un permanent (un Marais) et d'avoir assez de PV (119.4).
     if (alternative && effects?.alternativeIfControls && !actor.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfControls!, actor.id))) {
       throw new ActionError(`Il faut contrôler un(e) ${permanentLabel({ ...effects.alternativeIfControls, controller: undefined })} pour lancer ce sort à ce coût.`);
+    }
+    if (alternative && effects?.alternativeIfOnBattlefield && g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => matchesPermanent(g, g.cards[id]!, effects.alternativeIfOnBattlefield!.filter, actor.id)).length < effects.alternativeIfOnBattlefield.atLeast) {
+      throw new ActionError(`Il faut au moins ${effects.alternativeIfOnBattlefield.atLeast} ${permanentLabel(effects.alternativeIfOnBattlefield.filter)} sur le champ de bataille pour lancer ce sort à ce coût.`);
     }
     if (alternative && effects?.alternativeLife && actor.life < effects.alternativeLife) throw new ActionError(`Tu n'as pas assez de points de vie (${effects.alternativeLife} à payer).`);
     // « Cast ~ only during combat / if you've cast another spell this turn » (Angelic Favor, Illusory Angel) : lu sur la carte, vaut aussi depuis la main.
@@ -300,6 +310,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (kicks > 0 && !kickInfo) throw new ActionError("Cette carte n'a pas de kicker.");
     if (!Number.isInteger(kicks) || kicks < 0 || kicks > 100) throw new ActionError("Nombre de kicker invalide.");
     if (kicks > 1 && !kickInfo?.multi && !kickOptions) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
+    if (kickInfo?.minX && xValue < kickInfo.minX) throw new ActionError(`Avec le kicker, X ne peut pas valoir moins de ${kickInfo.minX}.`);
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");
@@ -387,7 +398,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     // Réductions de coût (Jet Medallion…).
-    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost) });
+    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), zone: card.zone });
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
@@ -506,6 +517,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "payLife":
           if (actor.life < cost.amount) throw new ActionError(`Tu n'as pas assez de points de vie pour lancer ${name}.`);
           break;
+        case "beholdExile": {
+          cards = need(1, `${cost.subtype} à exiler (permanent que tu contrôles ou carte de ta main)`);
+          const c = cards[0]!;
+          const fits = (c.zone === "hand" && c.ownerId === actor.id) || (c.zone === "battlefield" && c.controllerId === actor.id);
+          const data = g.cardData[c.cardId];
+          if (c.instanceId === card.instanceId || !fits || !typeLineHasCreatureType(currentTypeLine(g, c), data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "", cost.subtype)) {
+            throw new ActionError(`${cardName(g, c)} ne convient pas : il faut un(e) ${cost.subtype} que tu contrôles ou dans ta main.`);
+          }
+          break;
+        }
         case "reveal": {
           cards = need(1, `carte ${cost.subtype} de ta main à révéler`);
           if (cards[0]!.zone !== "hand" || cards[0]!.ownerId !== actor.id || !new RegExp(`\\b${cost.subtype}\\b`).test(currentTypeLine(g, cards[0]!))) throw new ActionError(`Révèle une carte ${cost.subtype} de ta main.`);
@@ -535,7 +556,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}) }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
@@ -584,6 +605,13 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "reveal":
           log(g, actor.id, `${actor.name} révèle ${list} pour lancer ${name}.`);
+          break;
+        case "beholdExile":
+          for (const c of cards) {
+            const exiled = moveCardTo(g, c.instanceId, "exile", "top");
+            if (exiled.zone === "exile") editCardOf(g, exiled).exiledWith = card.instanceId;
+          }
+          log(g, actor.id, `${actor.name} exile ${list} pour lancer ${name}.`);
           break;
       }
     }
@@ -666,6 +694,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const colorsSpent = new Set(payment.spent.filter((t) => /^[WUBRG]$/.test(t))).size;
     if (colorsSpent > 0) cast.colorsSpent = colorsSpent;
     else delete cast.colorsSpent;
+    // « if {B}{B} was spent to cast it » : le mana dépensé reste noté sur le permanent (603.4, vérifié au déclenchement).
+    cast.manaSpentCast = payment.spent.filter((t) => /^[WUBRGC]$/.test(t)).join("");
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;
@@ -747,9 +777,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Aussi pour un permanent : « enters with X +1/+1 counters on it ».
     if (x !== undefined && (effects || xValue > 0)) cast.xValue = xValue;
     emitTargeted(g, cast);
-    const paid = [payment.spent.length > 0 ? formatMana(payment.spent) : "rien", payment.life + lifeX > 0 ? `${payment.life + lifeX} PV` : ""]
-      .filter(Boolean)
-      .join(" et ");
+    const paidParts = [payment.spent.length > 0 ? formatMana(payment.spent) : "", payment.life + lifeX > 0 ? `${payment.life + lifeX} PV` : ""].filter(Boolean);
+    const paid = paidParts.length > 0 ? `en payant ${paidParts.join(" et ")}` : "sans payer de mana";
     // La réduction générique ne dépasse pas le générique du coût (601.2f) : rien à dire quand le coût n'en a pas.
     const genericLeft = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? xValue : 0), 0) + tax;
     const appliedReduction = Math.min(reduction, Math.max(0, genericLeft));
@@ -767,7 +796,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       .filter(Boolean)
       .join(", ");
     const aimed = cast.targets && cast.targets.length > 0 ? ` sur ${cast.targets.map((t) => targetName(g, t)).join(", ")}` : "";
-    log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} en payant ${paid}.`);
+    log(g, actor.id, `${actor.name} lance ${cardName(g, cast)}${aimed}${details ? ` (${details})` : ""} ${paid}.`);
     // Victime (702.153a) et réplique (702.56a) : les coûts payés ; leurs capacités déclenchées « When you cast this spell » font les copies.
     if (casualtyVictim) cast.casualtyPaid = true;
     if (conspired.length > 0) cast.conspirePaid = true;

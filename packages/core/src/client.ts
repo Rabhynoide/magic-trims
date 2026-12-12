@@ -141,6 +141,10 @@ export class GameClient {
     this.send(schemes ? { type: "setDeck", deck, schemes } : { type: "setDeck", deck });
   }
 
+  setSleeve(sleeve: string | null): void {
+    this.send({ type: "setSleeve", sleeve });
+  }
+
   /** Partage des traductions trouvées avec les autres joueurs (par lots). */
   shareTranslations(lang: string, cards: SharedTranslations): void {
     for (const chunk of chunkTranslations(cards)) this.send({ type: "translations", lang, cards: chunk });

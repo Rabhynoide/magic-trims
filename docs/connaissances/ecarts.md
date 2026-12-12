@@ -1,6 +1,6 @@
 # Écarts aux règles officielles : synthèse par famille
 
-**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-06 : **70 écarts ouverts** (41 comblés cochés dans #231). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
+**Point d'entrée pour traiter les écarts.** Un fil prend **une famille entière** ici, sans relire #231 ni tout `docs/regles.md`. État au 2026-12-11 : **77 entrées ouvertes** (une entrée = une ligne ci-dessous, certaines regroupent plusieurs cartes ; dans #231 : 51 cases ouvertes, 57 cochées, la liste de #231 étant plus fine par PR d'origine). Depuis le 06/12 sont comblés : transformation retardée (592), pactes (598), rachat « Sacrifice a land » (603), émeute / déchaînement, vitesse maximale et mutation (601, 607), Fusion et Station (595), départ d'un joueur (590), copies de sorts et de capacités (623, 625). #231 et `regles.md` ne répètent plus le détail : ils pointent ici.
 
 **Tenue à jour (obligatoire)** : un nouvel écart s'ajoute ici (une ligne dans sa famille : carte ou mécanique, règle, actuel → attendu, PR d'origine) et la case est cochée dans #231 en un lien. Un écart comblé : le retirer d'ici, cocher #231, mettre à jour la ligne de `regles.md`, ajuster les chiffres de la table ci-dessous.
 
@@ -9,14 +9,14 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
-| 2 | Choix et cibles faits au mauvais moment | 8 | G/d | M | 2 |
-| 3 | Mots-clés et coûts alternatifs partiels | 17 | d (G pour kicker, morph) | L | 3 |
-| 4 | Déclencheurs retardés, conditions « si », marqueurs | 13 | G/d | M | 2 |
-| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 4 | d | M | 4 |
-| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 10 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 5 | d | S | 4 |
+| 2 | Choix et cibles faits au mauvais moment | 11 | G/d | M | 2 |
+| 3 | Mots-clés et coûts alternatifs partiels | 12 | d (G pour kicker, morph) | L | 3 |
+| 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
+| 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 3 | d | M | 4 |
+| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 12 | d | M | 4 |
+| 7 | Mana, coûts, réserve | 8 | d | S | 4 |
 | 8 | Interface et face cachée | 5 | d | S | 5 |
-| 9 | Divers (cartes isolées) | 10 | d | S | 5 |
+| 9 | Divers (cartes isolées) | 12 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
 
@@ -24,18 +24,17 @@ Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution),
 
 ## 1. Remplacements, prévention, redirections, dernière information (G, L)
 Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sans l'étape de choix 616.1. Dernière information connue de la source d'une capacité (608.2h, 113.7a) : brique `CardInstance.lastKnown` / `StackAbility.sourceMoves` / `sourceLastKnown` (PR 378), à réutiliser. Piste : étude `docs/etudes/moteurs-ouverts.md` (couches de remplacement façon Forge). Lire `regles.md` sections « Remplacement, prévention, couches ».
-- 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : appliquées avant remplacements et préventions, sans choix d'ordre ; « the next N » compte avant les autres modifications (PR 284, 343).
-- 615 prévention, formes non lues (déjà lues : « prevent the next N damage », « a source of your choice », « for each 1 damage prevented », suites 615.5, 615.8, 615.12) : boucliers répartis entre cibles (Embolden), « of the color of your choice » / « of the chosen color », suites en capacité déclenchée (« When / Whenever damage is prevented this way » : New Way Forward, Samite Ministration), suites des statiques (Phyrexian Hydra, Swans of Bryn Argoll), préventions conditionnelles (« as long as », « attacking creatures you control ») (PR 258, 336, 337).
+- 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : ~~appliquées avant remplacements et préventions, sans choix d'ordre~~ comblé (PR 689 : le joueur touché choisit entre une redirection et « les autres effets d'abord ») ; reste : le choix « les autres effets d'abord » applique d'un coup tous ceux du destinataire actuel (dans l'ordre choisi par le joueur), sans pouvoir en garder un pour après la redirection ; « the next N » d'une redirection compte les blessures au moment où elle s'applique (PR 284, 343, 689).
+- 615 prévention, formes non lues (déjà lues : « prevent the next N damage », « a source of your choice », « for each 1 damage prevented », suites 615.5, 615.8, 615.12) : boucliers répartis entre cibles (Embolden, Remedy, Angel of Salvation : lus, PR 689 ; restent Serra's Hymn « where X is », Pollen Remedy kické), « of the color of your choice » (Prismatic Strands, Avacyn : lus, PR 689), « of the chosen color » (Story Circle, Prismatic Circle, Harsh Judgment), suites en capacité déclenchée (« When / Whenever damage is prevented this way » : New Way Forward, Samite Ministration), suites des statiques (Phyrexian Hydra, Swans of Bryn Argoll), « Create a … token for each 1 damage prevented this way » d'un statique (Hostility) ; préventions conditionnelles « As long as … / During your turn, prevent … » lues (PR 685), restent « a permanent of each color » (Spirit of Resistance), « has an ice counter … and it has defender » (Woolly Razorback) (PR 258, 336, 337).
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 
 ## 2. Choix et cibles faits au mauvais moment (G/d, M)
 Cause commune : choix du joueur pris au début de la résolution ou à la mise sur la pile alors que la règle le place plus tard (ou l'inverse). Souvent même résultat ; faux seulement si l'état change entre-temps. Code : `spell-exec/`, `reducer.ts` (`resolveTop`, `startCardChoice`).
 - 608.2g Rishkar's Expertise : cibles des capacités déclenchées choisies avant le lancer (PR 355).
-- 603.12 « When you do » : reste Lockjaw (approché par « If you do »), coûts « pay {E} », exert, « tap two creatures », « sacrifice a token », lignes de loyauté / activées (Grist, Ace) (PR 260).
+- 603.12 « When you do » : coûts facultatifs payés à la résolution lus (`mayPayCost`, PR 679 : engager, sacrifier, exiler du cimetière, défausser, retirer des marqueurs, PV ; sorts et capacités activées comprises, Grist −2) ; Lockjaw, Ace et l'épuisement (« Whenever ~ is exerted ») étaient déjà des capacités réflexes. Reste : « you may discard a card. When you do » (Armix, `discardChoose`) choisit la carte avant la résolution ; coûts « collect evidence », « blight », « one or more », mana + autre chose (PR 260).
 - 115.1 « any number of target » (The Thing) : choix à la résolution pour les capacités activées ; interface plafonnée au nombre d'objets de la table (PR 221, 222). 115.3 cibles distinctes : seulement « jusqu'à N » lus.
 - 707.10c copie de capacité « choisir de nouvelles cibles » : le contrôleur choisit (peut reprendre les mêmes) ; pas d'échappée / rétrospective donnée par un effet (PR 219).
 - 701.25 surveillance non gérée au milieu d'un texte ; modes de sort surveillant sans être le premier : fait à la fin (PR 237) ; Enhanced Surveillance, Eye of Duskmantle, River Song, Dream Eater, B'Elanna Torres, Search for Azcanta non gérés.
-- 608.2 / 101.4 « that player » : reprend le dernier joueur ciblé, sinon le joueur de l'événement (PR 266, 268).
 - Field of Ruin, Formidable Speaker : la carte cherchée est choisie au début de la résolution (avant la destruction ou la défausse), même résultat sauf si l'effet précédent change la bibliothèque (PR 423).
 - Augusta, Dean of Order : « then tap any number of creatures you control » choisi au début de la résolution, avant le dégagement (options calculées après celui-ci, même résultat) (PR 400).
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
@@ -44,7 +43,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
-- 702.33 kicker : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), « Spend only colored mana on X » (Emblazoned Golem).
+- 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem). Comblés le 12/12 : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), kicker « instead » de Sadistic Sacrament.
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
 - 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
 - 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263) ; rachat « Sacrifice a land » lu (PR 603).
@@ -59,7 +58,7 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
-- 603.7 déclencheurs retardés : reste « that creature dies this turn », « your next upkeep » qui renvoie à un objet (pactes et corps autonomes lus, PR 598), « until your next turn », objets hors jetons / exil (cartes remises en jeu depuis le cimetière).
+- 603.7 déclencheurs retardés : « your next upkeep » lu (pactes et corps autonomes, PR 598 ; retour différé d'un objet exilé, Vanish into Memory, PR 659 ; « you may return it … at the beginning of your next upkeep » d'une créature qui meurt, Breathkeeper Seraph, PR 660) ; reste : objets hors jetons / exil (cartes remises en jeu depuis le cimetière). « Dies this turn » : la créature ciblée ou choisie (« When target creature dies this turn », « Choose another target … ») et « Whenever a creature dies this turn » lus (PR 657) ; restent les objets désignés par l'effet précédent (Ghired's Belligerence « dealt damage this way », T'Pring « that fought this way ») et Reincarnation (« a creature card from its owner's graveyard »). « Until your next turn » : statiques d'un emblème temporaire (PR 655), objets ciblés ou incités (PR 657) ; restent copies (Volrath, Shapesharer, Crystalline Resonance), déclencheurs liés à des objets (Tamiyo, Vraska, Kang Dynasty), coût réduit d'un joueur ciblé (Will Kenrith −2), Kardur, Eon Frolicker, Perch Protection, Innocuous Researcher, Kros (déclencheur non lu).
 - 122.6 marqueur posé juste après l'arrivée, pas comme remplacement d'arrivée (PR 236). 122.6 Captain Marvel, Apex Avenger : « you put » = contrôleur de l'effet en résolution ; marqueurs d'un coût ou posés à l'arrivée ne déclenchent pas (PR 284). 122.6 / 603 « when the tenth +1/+1 counter is put on ».
 - 701.27 Ripples of Potential : choix des permanents mis hors phase avant la prolifération ; permanent sans marqueur possible reste proposé (PR 284).
 - Amped Raptor : « if you cast it from your hand » lu dans l'historique du tour (cas quasi impossible) (PR 372). Demolition Field : bibliothèque mélangée même sans recherche (PR 372).
@@ -98,6 +97,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 122.1 Solemnity : ajustements manuels de marqueurs refusés en partie (jeu manuel retiré) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
 - 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
+- 605.3b Axebane Guardian : « {T}: Add X mana in any combination of colors, where X is … » (X dynamique) passe par la pile au lieu d'être une capacité de mana sans pile ; même cas pour tout mana « manaCombo » à quantité variable (PR de ce lot, issue #68).
 - 118 coûts « pay {E} » : voir famille 2.
 
 ## 8. Interface et face cachée (d, S)
@@ -108,6 +108,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- 702.95e âme liée : les dons « as long as ~ is paired … » (filtre `PermFilter.paired`) ne revérifient pas, pendant les couches, que les deux permanents sont encore des créatures ; actuel : le don reste si l'une cesse d'être une créature en restant appariée ; attendu : l'appariement prend fin (PR 660).
 - Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).
 - Sarkhan the Masterless : les blessures de chaque Dragon sont infligées l'une après l'autre au lieu de simultanément (PR 375).
 - Shaile, Dean of Radiance : « entered the battlefield under your control this turn » lu « arrivée ce tour et contrôlée par toi » (une créature arrivée chez un autre puis volée compte à tort) (PR 400).
@@ -119,3 +120,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Deck Blast from the Past (PR 429) : The Second Doctor, l'interdiction d'attaquer dure jusqu'au prochain tour du contrôleur au lieu du prochain tour de chaque adversaire qui a pioché ; lecture anticipée donnée (Barbara Wright) : chapitre choisi au lancement au lieu de l'arrivée (714.3b) ; The Curse of Fenric : nouveau nom appliqué avec la couche 3 ; The Fourth Doctor : l'appli ne propose la carte du dessus que si le joueur la voit déjà (aucune action « jouer à l'aveugle »).
 - Deck Delina (PR 409) : Shatterskull Smashing « twice X » répartit les blessures doublées par paquets de 2 (107.1b) ; Aspiring Champion : « If you do » après l'auto-sacrifice est approché si la créature a déjà quitté le champ ; hideaway : jouer la carte cachée exige le joueur actif avec une action de terrain libre ; Arena of Glory : le joueur ne choisit pas quel mana il dépense pour obtenir la célérité (celui qui la donne sert d'abord pour un sort de créature) ; Port Razer s'appuie sur l'identifiant du défenseur.
 - Fins de familles (PR 529) : Watcher of Hours, « Whenever you remove a time counter from this card while it's exiled » se déclenche pour tout marqueur de temps retiré en exil, même par l'effet d'un adversaire (en pratique, seul son propriétaire en retire, 702.62a) ; Enhanced Surveillance, les deux cartes en plus sont toujours regardées (le « may » n'est pas proposé ; on peut les remettre dessus dans le même ordre, sans effet sur la partie).
+
+- Ashling, the Limitless (moteur 60) : « if {X}{X} was spent to cast it » n'est vérifié qu'à la mise sur la pile du déclencheur (603.4 demande aussi la vérification à la résolution) ; Muldrotha : le type consommé est choisi au moment de jouer la carte (601.2) ; interface « behold » non testée dans l'appli.
+- Pantlaza, cartes simples (moteur 62) : Belligerent Yearling lit la force du Dinosaure arrivé à la résolution (sans dernière information s'il est parti) ; Regal Behemoth pose la question de la couleur à chaque engagement, y compris pendant un paiement automatique ; Descendants' Path met dessous toute carte non lancée, même si la condition (créature partageant un type) n'est pas remplie (lecture littérale de « If you don't cast it »).

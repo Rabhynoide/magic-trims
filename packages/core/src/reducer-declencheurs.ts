@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, lostPrintedAbilities } from "./statics.js";
+import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
@@ -211,6 +211,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
+          if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
           if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
           // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
           if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;

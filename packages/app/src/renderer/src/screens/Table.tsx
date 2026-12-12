@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
+import { MusicPlayer } from "../components/MusicPlayer";
+import { AnimationLayer } from "../components/AnimationLayer";
+import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
+import { backgroundCss, tableBackground } from "../table-bg";
+import { TABLE_BG_IMAGES } from "../table-bg-images";
 import { useSession } from "../session";
 import { useUi } from "../ui-store";
 import { storage } from "../storage";
@@ -31,10 +36,14 @@ export function Table() {
   // 800.4j : le joueur actif est parti pendant son tour ; le suivant dans l'ordre du tour fait avancer les étapes.
   const drivesTurn = isActive || (view.players[view.turn.activePlayerId]?.hasConceded === true && turnDriverId(view) === me);
   const combatUi = useCombatUi(view, isActive);
-  const winners = view.outcome.winners;
   usePrioritySound(view);
+  const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
+  const myZones = view.players[me]!.zones;
+  const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const { targeting } = useUi();
   const trigger = useTriggerTargets(view);
+  // Partie terminée (104.1) : plus aucune commande de jeu, seulement le journal, la lecture de la table et « Quitter ».
+  const ended = view.outcome.winners !== null;
 
   return (
     <StackTargetsProvider view={view}>
@@ -42,7 +51,9 @@ export function Table() {
       className={`table ${targeting ? "targeting" : ""} ${logOpen ? "" : "log-closed"}`}
       style={{ "--log-w": logWidth ? `${logWidth}px` : "clamp(240px, 20vw, 520px)" } as React.CSSProperties}
     >
-      <div className="table-main" data-testid="table">
+      <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
+        {!ended && (
+        <>
         <TargetingBanner />
         <ScryPanel view={view} />
         <CardChoicePanel view={view} />
@@ -56,7 +67,9 @@ export function Table() {
         <ModesPrompt />
         <ManaPickPrompt />
         <OpeningHandPanel view={view} />
-        {trigger.waitingName && !targeting && (
+        </>
+        )}
+        {!ended && trigger.waitingName && !targeting && (
           <div className="targeting-banner" role="status">
             <span>
               La capacité de <strong>{trigger.waitingName}</strong> attend ses cibles : la partie ne peut pas continuer avant.
@@ -74,10 +87,10 @@ export function Table() {
           {/* Partie basse (3/5 de la hauteur, demande du user) : son board, sa main, ses boutons. */}
           <div className="board-mine">
             <PlayerArea view={view} playerId={me} onOpenZone={setZoneViewer} combat={combatUi} />
-            <Hand view={view} />
-            <CombatPanel view={view} isActive={isActive} combat={combatUi} />
-            <DamageSplitPanel view={view} />
-            <AutoPassBanner view={view} />
+            {!ended && <Hand view={view} />}
+            {!ended && <CombatPanel view={view} isActive={isActive} combat={combatUi} />}
+            {!ended && <DamageSplitPanel view={view} />}
+            {!ended && <AutoPassBanner view={view} />}
             <Toolbar view={view} isActive={drivesTurn} />
           </div>
           {/* Au centre : la pile, et à sa droite les questions Oui / Non (panneau du style de la pile) ;
@@ -85,7 +98,7 @@ export function Table() {
           <div className="center-layer">
             <RevealPanel view={view} />
             <CenterStack view={view} />
-            <div className="choice-dock">
+            {!ended && <div className="choice-dock">
               <VoteBanner view={view} />
               {!targeting && <DecisionBanner view={view} />}
               {!targeting && <CopyTargetsBanner view={view} />}
@@ -93,7 +106,7 @@ export function Table() {
               {!targeting && <CastPermissionBanner view={view} />}
               {!targeting && <PendingCastBanner view={view} />}
               {!targeting && <NameTypeBanner view={view} />}
-            </div>
+            </div>}
           </div>
         </div>
       </div>
@@ -144,16 +157,12 @@ export function Table() {
         </aside>
       )}
 
-      {winners && (
-        <div className="outcome">
-          {winners.length === 0
-            ? "Tous les joueurs sont éliminés : égalité."
-            : `Victoire de ${winners.map((id) => view.players[id]!.name).join(" et ")} !`}
-        </div>
-      )}
+      <EndScreen view={view} />
       {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
       <TurnClock view={view} />
       <CardZoom view={view} />
+      <AnimationLayer view={view} />
+      <MusicPlayer />
       <Overlays />
     </div>
     </StackTargetsProvider>

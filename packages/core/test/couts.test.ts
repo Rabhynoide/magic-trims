@@ -121,7 +121,7 @@ describe("Réductions de coût et sorts gratuits", () => {
     expect(refuse(g, "p1", { type: "castSpell", cardId: spell, alternative: true })).toMatch(/commandant/);
     g = commanderOut(g, "p1");
     g = act(g, "p1", { type: "castSpell", cardId: spell, alternative: true });
-    expect(g.log.at(-1)!.message).toContain("en payant rien");
+    expect(g.log.at(-1)!.message).toContain("sans payer de mana");
     g = resolveAll(g);
     expect(hasKeyword(g, g.cards[bear]!, "Indestructible")).toBe(true);
     g = endTurn(g, "p1");

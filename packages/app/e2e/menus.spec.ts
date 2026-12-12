@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { fakeDeck } from "../../core/test/helpers.js";
 import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 let appli: AppliLancee | null = null;
@@ -323,4 +324,56 @@ test("terrains engagés : aucun chevauchement dans la rangée", async () => {
     })
     .toBe(true);
   await appli.page.screenshot({ path: "e2e-captures/terrains-engages.png" });
+});
+
+test("accueil : cartes gérées / légales en Commander après la version, sans l'ancienne devise", async () => {
+  appli = await lancer(cadeau(), async (page) => {
+    await expect(page.getByTestId("cartes-gerees")).toHaveText(/^[\d\s  ]+ \/ [\d\s  ]+ cartes gérées$/);
+    const ligne = page.locator(".home-header p");
+    await expect(ligne).toContainText(/Version .*moteur \d+ · /);
+    await expect(ligne).not.toContainText("Commander entre amis");
+  });
+});
+
+test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, vu dans la liste des joueurs)", async () => {
+  const deck = fakeDeck("Sleeve");
+  deck.commanders[0]!.colorIdentity = ["U", "W"];
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-sleeve", name: "Deck bleu-blanc", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-sleeve",
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  const choix = page.getByTestId("choix-sleeve");
+  await expect(choix).toBeVisible({ timeout: 20_000 });
+  // Par défaut : l'identité du commandant (ordre WUBRG), dans l'aperçu et dans la liste des joueurs.
+  await expect(choix).toHaveValue("");
+  await expect(choix.locator("option").first()).toHaveText("Couleurs du commandant : Blanc-bleu (WU)");
+  await expect(page.getByTestId("apercu-sleeve")).toHaveAttribute("data-sleeve", "couleurs-WU");
+  const maLigne = page.locator('[data-testid^="sleeve-"]').first();
+  await expect(maLigne).toHaveAttribute("data-sleeve", "couleurs-WU");
+  // 32 identités fournies, des motifs et l'import d'une image.
+  await expect(choix.locator('option[value^="couleurs-"]')).toHaveCount(32);
+  await expect(choix.locator('option[value="importer"]')).toHaveText("Importer une image…");
+  await choix.selectOption("couleurs-BRG");
+  await expect(page.getByTestId("apercu-sleeve")).toHaveAttribute("data-sleeve", "couleurs-BRG");
+  // Transmis à l'hôte : la liste des joueurs (ce que voient les autres) suit.
+  await expect(maLigne).toHaveAttribute("data-sleeve", "couleurs-BRG");
+  // L'image fournie est bien chargée (fichier embarqué dans l'appli).
+  await expect(page.getByTestId("apercu-sleeve")).toHaveCSS("background-image", /BRG[^"]*\.webp/);
+  await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-sleeve.png" });
+});
+
+test("fond de table : « Par défaut », pierre, bois et image perso ; l'image est appliquée à la table", async () => {
+  appli = await lancer(eveil());
+  const { page } = appli;
+  await page.getByTestId("engrenage").click();
+  const choix = page.getByTestId("reglage-fond");
+  await expect(choix.locator("option")).toHaveText(["Par défaut", "Donjon en pierre", "Taverne en bois", "Mon image…"]);
+  const table = page.getByTestId("table");
+  await expect(table).not.toHaveCSS("background-image", /\.webp/);
+  await choix.selectOption("wood");
+  await expect(table).toHaveCSS("background-image", /wood[^"]*\.webp/);
+  await choix.selectOption("stone");
+  await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
 });

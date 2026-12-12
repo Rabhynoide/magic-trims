@@ -937,7 +937,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           card.choices = { ...(card.choices ?? {}), [index]: [] };
           continue;
         }
-        card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""}${effect.learn ? " (apprendre)" : ""}` };
+        card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${effect.anyNumber ? "autant de cartes que tu veux" : plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""}${effect.learn ? " (apprendre)" : ""}` };
         return true;
       }
       if (options.length <= effect.count && typed.length === 0) {
@@ -1160,10 +1160,12 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         ? `Tu peux choisir ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}${effect.maxMvSelfPower ? ` de valeur de mana ${source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0} ou moins` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagé(e) et attaquant(e)" : effect.tapped ? " engagé(e)" : ""}`
         : effect.land
         ? "Tu peux choisir un terrain de ta main à mettre sur le champ de bataille"
+        : effect.upTo
+          ? `Tu peux choisir jusqu'à ${effect.upTo} cartes de créature de ta main à mettre sur le champ de bataille`
         : effect.any
           ? "Choisis les cartes de créature de ta main à mettre sur le champ de bataille (autant que tu veux)"
           : `Tu peux choisir une carte de créature${effect.subtype ? ` ${effect.subtype}` : ""}${effect.lesserPower ? ` de force inférieure à ${maxPower}` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagée et attaquante" : ""}`;
-      card.cardChoice = { index, options, min: 0, max: effect.any ? options.length : 1, label };
+      card.cardChoice = { index, options, min: 0, max: effect.any ? options.length : Math.min(effect.upTo ?? 1, options.length), label };
       return true;
     }
     // Cavalier of Thorns : un terrain parmi les cartes révélées.
@@ -1181,12 +1183,15 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Golgari Rot Farm : le terrain à renvoyer en main, choisi parmi ses terrains.
     if (effect.type === "bounceOwnChoose") {
-      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
-      if (options.length === 0 || (options.length === 1 && !effect.optional)) {
+      const selfId = card.ability?.sourceId ?? card.instanceId;
+      const options = controller.zones.battlefield.filter((id) => (!effect.other || id !== selfId) && matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      const n = effect.count ?? 1;
+      const min = effect.optional || effect.upTo ? 0 : Math.min(n, options.length);
+      if (options.length === 0 || (options.length <= n && min === options.length)) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.optional ? 0 : 1, max: 1, label: `Choisis ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
+      card.cardChoice = { index, options, min, max: Math.min(n, options.length), label: `Choisis ${n > 1 ? `${effect.upTo ? "jusqu'à " : ""}${n} ` : ""}${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")} à renvoyer dans ta main${effect.optional ? " (facultatif)" : ""}` };
       return true;
     }
     // Numa : les Elfes (ou autres cibles) qui se partagent les X marqueurs.
@@ -1333,6 +1338,34 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       };
       return true;
     }
+    // Gathering Stone : la carte du dessus, si elle est du type choisi, peut aller en main ; sinon (ou si on la laisse) au cimetière.
+    if (effect.type === "lookTopChosen") {
+      if (card.choices?.[index]) continue;
+      const topId = controller.zones.library[0];
+      const top = topId ? g.cards[topId] : undefined;
+      if (!top) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      addRevealed(g, top, [controller.id]);
+      const chosen = card.chosenType ?? g.cards[card.ability?.sourceId ?? ""]?.chosenType;
+      const data = g.cardData[top.cardId];
+      const matches = !!chosen && typeLineHasCreatureType(currentTypeLine(g, top), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen);
+      const handKey = digPickKey(index, 0);
+      const gyKey = digPickKey(index, 1);
+      const name = cardName(g, top);
+      if (matches && !card.choices?.[handKey]) {
+        card.cardChoice = { index: handKey, options: [top.instanceId], min: 0, max: 1, shown: [top.instanceId], label: `Révéler ${name} et la mettre dans ta main ?`, confirm: true };
+        return true;
+      }
+      const toHand = card.choices?.[handKey] ?? [];
+      if (toHand.length === 0 && effect.mayGraveyard && !card.choices?.[gyKey]) {
+        card.cardChoice = { index: gyKey, options: [top.instanceId], min: 0, max: 1, shown: [top.instanceId], label: `Mettre ${name} dans ton cimetière ?`, confirm: true };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [top.instanceId] };
+      continue;
+    }
     // Stock Up, Dihada −3 : les cartes à prendre parmi celles du dessus.
     if (effect.type === "digTop") {
       const looked = controller.zones.library.slice(0, effect.count);
@@ -1442,13 +1475,13 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         const key = digPickKey(index, k);
         if (card.choices?.[key]) continue;
         const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-        const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv));
+        const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)));
         if (options.length === 0 || pick.all) {
           card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
           continue;
         }
         card.choices = { ...(card.choices ?? {}), [seenKey]: [] };
-        card.cardChoice = { index: key, options, min: 0, max: 1, shown: looked, label: digPickLabel(pick, effect.rest) };
+        card.cardChoice = { index: key, options, min: 0, max: pick.any ? options.length : 1, shown: looked, label: digPickLabel(pick, effect.rest) };
         asked = true;
         break;
       }

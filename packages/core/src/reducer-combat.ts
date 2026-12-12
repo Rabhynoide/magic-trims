@@ -278,12 +278,12 @@ function applyCombatHit(g: GameState, hit: { source: CardInstanceId; card?: Card
   const source = g.cards[hit.source]!;
   const to: Target = hit.card ? { kind: "card", id: hit.card } : { kind: "player", id: hit.player! };
   for (const piece of routeDamage(g, cardName(g, source), combatDamageSource(g, source), to, hit.amount)) {
-    applyRoutedCombatHit(g, { source: hit.source, ...(piece.t.kind === "card" ? { card: piece.t.id } : { player: piece.t.id }), amount: piece.amount });
+    applyRoutedCombatHit(g, { source: hit.source, ...(piece.t.kind === "card" ? { card: piece.t.id } : { player: piece.t.id }), amount: piece.amount }, piece.skip);
   }
 }
 
 
-function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }): void {
+function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?: CardInstanceId; player?: PlayerId; amount: number }, skip?: ReadonlySet<string>): void {
   const source = g.cards[hit.source]!;
   const sourceName = cardName(g, source);
   const infect = hasKeyword(g, source, "Infect");
@@ -293,6 +293,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     combatDamageSource(g, source),
     hit.card ? { card: g.cards[hit.card] } : { player: hit.player },
     hit.amount,
+    skip ? { skip } : {},
   );
   if (modified <= 0) {
     log(g, null, `Les blessures de ${sourceName} sont prévenues.`);

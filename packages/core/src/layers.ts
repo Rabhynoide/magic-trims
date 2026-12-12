@@ -315,6 +315,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
           if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
           if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
+          if (s.ifHost?.yourTurn && g.turn.activePlayerId !== src.controllerId) return false;
           return true;
         };
         if (s.addTypes && s.addTypes.length > 0) {
@@ -322,6 +323,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: addKeywords(sourceKeywords(s.keywords, src)) });
+        if (s.lose && s.lose.length > 0) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: loseKeywords(s.lose) });
         if (s.grantText) {
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
@@ -596,7 +598,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: o.types.filter((t) => !types.includes(t)), subtypes: types.includes("Creature") ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes }) });
     } else if (e.mod.kind === "basePT") {
       const { power, toughness } = e.mod;
-      out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power, toughness }) });
+      out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power: power ?? o.power, toughness: toughness ?? o.toughness }) });
     } else if (e.mod.kind === "loseAllAbilities") {
       // Une capacité donnée plus tard (horodatage plus récent) s'ajoute après : l'ordre des effets de la couche 6 la garde (613.7).
       out.push({ id: e.id, layer: 6, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
@@ -709,7 +711,8 @@ function buildWorld(g: GameState, keepResults: boolean): LayerWorld {
       sources.push(other.controllerId === other.ownerId ? other : { ...other, controllerId: other.ownerId });
       continue;
     }
-    if (other.zone !== "battlefield" || other.faceDown) continue;
+    // Un emblème (zone de commandement) dont un seigneur joue dans les couches (`rawStaticsOf`).
+    if (other.zone !== "battlefield" && other.zone !== "command" || other.faceDown) continue;
     if (hasLayerStatic(rawStaticsOf(g, other))) sources.push(other);
   }
   return { g, sources, sourceIds: new Set(sources.map((c) => c.instanceId)), anySource: sources.length > 0, printed: new Map(), nested: new Map(), counts: new Map(), ...(keepResults ? { results: new Map() } : {}) };

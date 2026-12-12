@@ -14,7 +14,7 @@ export function installTriggerTextCheck(check: (text: string) => boolean, static
 }
 /** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
 let staticTextReadable: ((text: string) => boolean) | undefined;
-import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
+import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BIBLIOTHEQUE, RE_LA_TENTATION_DE_LANNEAU } from "./motifs-phrases.js";
 
 /**
@@ -33,6 +33,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const n = (m[1] ? (/three/i.test(m[1]) ? 3 : 2) : 1) + (m[2] ? 1 : 0);
     return Array.from({ length: n }, () => ({ type: "timeTravel" as const }));
   }
+  // Panther Pounce : « Target player investigates. » ; Wernog : « each opponent investigates » (joueur ciblé ou groupe).
+  if ((m = /^(target player|target opponent|each opponent|each player)(?: may)? investigates?$/i.exec(s)) && !/may/i.test(s)) {
+    const w = m[1]!.toLowerCase();
+    const who: Who = w === "each opponent" ? "opponents" : w === "each player" ? "all" : { target: target(playerTarget(w === "target player" ? "target player" : "target opponent")) };
+    return [{ type: "investigate", count: 1, who }];
+  }
+  // Officious Interrogation : « Investigate X times, where X is the total number of creatures those players control. »
+  if ((m = /^investigate X times, where X is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1)) return [{ type: "investigate", count: quantityOf(m[1]!, -1)! }];
   // Enquêter (701.16) : « Investigate. », « investigate twice », « its controller investigates », « investigate that many times » (Piper Wright).
   if ((m = /^(?:then )?(?:(you|its controller|that player|they) )?investigates?(?: (once|twice|three times|(\w+) times|that many times))?$/i.exec(s))) {
     const times = (m[2] ?? "once").toLowerCase();
@@ -77,7 +85,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "connive", on }];
   }
   // Découvrir N (701.57) : « discover 4 », « that player discovers 3 ».
-  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+  if ((m = new RegExp(`^(?:then )?(?:(you|that player|they) )?discovers? ${NUM}$`, "i").exec(s)) && (typeof amount(m[2]!) === "number" || /^x$/i.test(m[2]!))) {
     const w = m[1]?.toLowerCase();
     return [{ type: "discover", count: amount(m[2]!), ...(w === "that player" || w === "they" ? { who: "event" as const } : {}) }];
   }
@@ -197,6 +205,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put a card you put into your graveyard this way into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
+  // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
+  if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
@@ -223,10 +233,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return Array.from({ length: n }, () => ({ type, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
   }
   // Aether Gale : « Return six target nonland permanents to their owners' hands. » ; « Return up to two target creatures … » (cibles distinctes, 115.3).
-  if ((m = /^return (up to )?(two|three|four|five|six) target (.+?)s to their owners' hands$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[3]!);
+  // Roiling Waters : « … target creatures your opponents control … » ; Marang River Regent : « up to two other target nonland permanents ».
+  if ((m = /^return (up to )?(two|three|four|five|six) (other )?target (.+?)s( you control| your opponents control| you don't control)? to their owners' hands$/i.exec(s))) {
+    const filter = parsePermanentFilter(`${m[4]!}${(m[5] ?? "").replace(/your opponents control$/i, "an opponent controls")}`);
     const n = { two: 2, three: 3, four: 4, five: 5, six: 6 }[m[2]!.toLowerCase()]!;
-    if (filter) return Array.from({ length: n }, () => ({ type: "bounce" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true } : {}), distinct: true }) }));
+    const other = !!m[3];
+    if (filter) return Array.from({ length: n }, () => ({ type: "bounce" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true } : {}), ...(other ? { another: true } : {}), distinct: true }) }));
   }
   // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
   if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
@@ -308,8 +320,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && !filter.controller) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, player: target(playerTarget("target player")) }];
   }
   if ((m = /^(tap|untap) (?:all|each) (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
-    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter }];
+    // Shrieking Mogg : « tap all other creatures » (sauf la source).
+    const other = /^other /i.test(m[2]!);
+    const filter = parsePermanentFilter(other ? m[2]!.slice(6) : m[2]!);
+    if (filter) return [{ type: /^tap$/i.test(m[1]!) ? "tapAll" : "untapAll", filter, ...(other ? { exceptSelf: true } : {}) }];
   }
   // « Tap up to two target creatures. », « Untap two target lands. » : une cible par nombre (facultatives avec « up to »).
   if ((m = new RegExp(`^(tap|untap) (up to )?${NUM} target (.+)$`, "i").exec(s)) && typeof amount(m[3]!) === "number" && (amount(m[3]!) as number) > 1) {
@@ -321,6 +335,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
         target: target({ label: permanentLabel(filter), permanent: filter, ...(m![2] ? { upTo: true } : {}) }),
       }));
     }
+  }
+  // Twiddle, Puppet Strings, Hidden Strings : « You may tap or untap target creature » (choix à la résolution) ; « another target permanent » (pas la même cible).
+  if ((m = /^(?:you )?(?:may )?tap or untap (another )?target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) return [{ type: "tapOrUntap", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { another: true } : {}) }) }];
   }
   // Dispatch : « Tap target creature. … exile that creature. » (la cible déjà choisie).
   // Ty Lee : « Tap up to one target creature. » (cible facultative).
@@ -430,9 +449,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
     return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
   }
-  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
+  if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
-    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] ? { extraCounters: true } : {}) }];
+    return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
   }
   if (/^increase your speed by 1$/i.test(s)) return [{ type: "increaseSpeed" }];
   if (/^you resolve radiation$/i.test(s)) return [{ type: "radiation" }];
@@ -471,11 +490,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter && filter.types.length === 1 && filter.types[0] === "creature") return [{ type: "goad", targets: [], each: filter }];
   }
   if (/^that creature's controller sacrifices it at end of combat$/i.test(s)) return [{ type: "sacrificeEventAtEndOfCombat" }];
-  // Radiation : « each opponent gets two rad counters », « you get a rad counter ».
-  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} rad counters?$`, "i").exec(s))) {
+  // Radiation : « each opponent gets two rad counters », « you get a rad counter » ; Kelsien : « you get an experience counter ».
+  if ((m = new RegExp(`^(?:(you|each opponent|each player|target player|target opponent|defending player|that player|they) )?gets? ${NUM} (rad|experience) counters?$`, "i").exec(s))) {
     const w = (m[1] ?? "you").toLowerCase();
     const who: Who = w === "you" ? "you" : w === "each opponent" ? "opponents" : w === "each player" ? "all" : w === "defending player" ? "defending" : w === "that player" || w === "they" ? "event" : { target: target(playerTarget(m[1]!)) };
-    return [{ type: "playerCounters", who, kind: "rad", count: amount(m[2]!) }];
+    return [{ type: "playerCounters", who, kind: m[3]!.toLowerCase(), count: amount(m[2]!) }];
   }
   // Survivor's Med Kit : « Target player loses all rad counters » (122.8 : retirer les marqueurs d'un joueur).
   if ((m = /^(you|each opponent|each player|target player|target opponent) loses? all (rad|poison|energy) counters$/i.exec(s))) {
@@ -495,6 +514,18 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^put (?:the same number and kind of|its) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
+  // The Locust God, Rienne : « return it to its owner's hand at the beginning of the next end step » (603.7 : capacité retardée sur la carte de l'événement, au cimetière).
+  // Tiana, Ship's Caretaker : « you may return that card … » (le choix à la résolution de la capacité retardée).
+  if ((m = /^return (it|~|that creature) to its owner's hand at end of combat$/i.exec(s))) {
+    if (m[1] !== "~" && lastTarget() >= 0) return [{ type: "toHandAtEndOfCombat", of: { target: lastTarget() } }];
+    return [{ type: "toHandAtEndOfCombat", ...(/^that creature$/i.test(m[1]!) ? { blocked: true as const } : {}) }];
+  }
+  // Rakalite : « Return ~ to its owner's hand at the beginning of the next end step » (la source) ; après une cible : cette cible (Barbarian Guides).
+  if ((m = /^(you may )?return (it|~) to its owner's hand at the beginning of the next end step$/i.exec(s))) {
+    if (m[2] === "~") return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: "self" }];
+    if (lastTarget() >= 0) return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: { target: lastTarget() } }];
+    return [{ type: "eventCardToHandAtEnd", ...(m[1] ? { optional: true as const } : {}) }];
+  }
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
@@ -609,7 +640,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Arlinn, the Pack's Hope : « Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with
   // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
   if ((m = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(s))) {
-    const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
+    // Song of Freyalise : « creatures you control gain "{T}: Add …" » = le seigneur « have » d'un emblème.
+    const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => p.replace(/^((?:other )?creatures you control) gain (?=")/i, "$1 have ")).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
     // Une capacité par ligne (comme le texte d'une carte).
     const text = parts.join("\n");
     if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, untilYourNextTurn: true }];
@@ -662,6 +694,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».
   if ((m = /^~ (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: m[1] ? parseInt(m[1], 10) : 0, toughness: m[2] ? parseInt(m[2], 10) : 0, keywords: [CANT_BE_BLOCKED] }];
+  }
+  // Rhonas's Stalwart : « it gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » (la créature de l'événement, ou la source).
+  if ((m = /^(~|it) gets ([+-]\d+)\/([+-]\d+) until end of turn and can't be blocked by creatures with power 2 or less this turn$/i.exec(s)) && (m[1] === "~" || lastTarget() < 0)) {
+    return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [CANT_BE_BLOCKED_POWER_LE_2] }];
   }
   // « ~ gains double strike and trample until end of turn » (Okoye), « that creature gets +1/+1 and gains trample until end of turn » (M'Baku).
   // « That creature gains haste » seul reste aux effets qui le complètent (Incandescent Soulstoke).
@@ -783,9 +819,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^(?:that player gets|you get) an additional upkeep step after this step$/i.test(s)) return [{ type: "extraUpkeep" }];
   // Tours supplémentaires (500.7) : « Take an extra turn after this one », « Target player takes an extra turn after this one ».
-  if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) an extra turn after this one$/i.exec(s))) {
+  if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) (an|two|three) extra turns? after this one$/i.exec(s))) {
     const who = m[2] ? (/^target/i.test(m[2]) ? { target: target(playerTarget(m[2])) } : m[2].toLowerCase() === "each player" ? "all" : "event") : "you";
-    return [{ type: "extraTurn", who: who as Who }];
+    return [{ type: "extraTurn", who: who as Who, ...(m[3]!.toLowerCase() !== "an" ? { count: m[3]!.toLowerCase() === "two" ? 2 : 3 } : {}) }];
   }
   // Contrôle du tour d'un joueur (722) : « You control target player during that player's next turn » (Mindslaver, Sorin Markov, Worst Fears).
   if ((m = /^you (?:control|gain control of) (target player|target opponent) during that player's next turn$/i.exec(s))) return [{ type: "controlPlayerTurn", target: target(playerTarget(m[1]!)) }];
@@ -795,6 +831,19 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^after this (main phase|combat phase|phase), there is an additional (combat|main) phase(?: followed by an additional (main|combat) phase)?$/i.exec(s))) {
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
     return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
+  }
+  // Full Throttle : « After this main phase, there are two additional combat phases » (500.8 : les deux sont créées d'un coup).
+  if ((m = /^after this (main phase|combat phase|phase), there are (two|three) additional (combat) phases$/i.exec(s))) {
+    const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
+    return [{ type: "extraPhases", phases: Array<"combat">(m[2]!.toLowerCase() === "two" ? 2 : 3).fill("combat"), during }];
+  }
+  // Tifa, Raiyuu, Overpowering Attack, Grim Reaper's Sprint, Aurelia… : « If it's the first combat phase of the turn, there is an additional combat phase after this phase » ;
+  // « If it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase ».
+  // Combat Celebrant, Hellkite Charger : « … and after this phase, there is an additional combat phase » (la condition « if you do » est lue en amont).
+  if ((m = /^(?:if (it's the first combat phase of (?:the|your) turn|it's your main phase), )?(?:and )?(?:after this (main phase|combat phase|phase), )?there (?:is|'s) an additional (combat|main) phase(?: after this (?:main |combat )?phase)?(?:,? followed by an additional (main|combat) phase)?$/i.exec(s)) && (m[1] || m[2] || /after this/i.test(s))) {
+    const cond = m[1] ? (/^it's your main/i.test(m[1]) ? "yourMainPhase" : /your turn$/i.test(m[1]) ? "firstCombatYourTurn" : "firstCombat") : undefined;
+    const during = cond === "yourMainPhase" ? "main" : !m[2] ? "any" : m[2].startsWith("main") ? "main" : m[2].startsWith("combat") ? "combat" : "any";
+    return [{ type: "extraPhases", phases: [m[3]!.toLowerCase() as "combat" | "main", ...(m[4] ? [m[4].toLowerCase() as "combat" | "main"] : [])], during, ...(cond ? { onlyIf: cond } : {}) }];
   }
   // Great Train Heist : « If it's your combat phase, there is an additional combat phase after this phase. » (seulement pendant sa propre phase de combat).
   if (/^if it's your combat phase, there is an additional combat phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["combat"], during: "combat", yourTurn: true }];

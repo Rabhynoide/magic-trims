@@ -9,6 +9,12 @@ const api: MagicApi = {
     encrypt: (clair) => ipcRenderer.invoke("secrets:encrypt", clair) as Promise<string | null>,
     decrypt: (chiffre) => ipcRenderer.invoke("secrets:decrypt", chiffre) as Promise<{ clair: string; rechiffrer: boolean } | null>,
   },
+  musique: {
+    dossier: () => ipcRenderer.invoke("musique:dossier"),
+    choisirDossier: () => ipcRenderer.invoke("musique:choisirDossier"),
+    lire: (nom) => ipcRenderer.invoke("musique:lire", nom),
+    oublierDossier: () => ipcRenderer.invoke("musique:oublier"),
+  },
   openBotLogsFolder: () => ipcRenderer.invoke("logs:openBotFolder"),
   stopHost: () => ipcRenderer.invoke("host:stop"),
   hasSavedGame: () => ipcRenderer.invoke("host:hasSavedGame"),

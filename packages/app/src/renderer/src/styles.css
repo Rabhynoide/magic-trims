@@ -95,6 +95,9 @@ button.link {
   padding: 2px 6px;
   color: var(--accent);
 }
+button.danger {
+  color: var(--danger);
+}
 button.link.danger {
   color: var(--danger);
 }
@@ -351,6 +354,30 @@ textarea:focus {
   color: var(--text-dim);
   font-size: 14px;
 }
+/* Sleeves (dos de carte) : aperçu au format d'une carte, coins arrondis comme sur la table. */
+.sleeve-thumb {
+  flex: none;
+  display: inline-block;
+  width: 18px;
+  height: 25px;
+  border-radius: 2px;
+  border: 1px solid #0c0906;
+  background: radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%), linear-gradient(135deg, #3b2a1a, #1e140c);
+}
+.sleeve-picker {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.sleeve-picker .sleeve-thumb {
+  width: 63px;
+  height: 88px;
+  border-radius: 4px;
+}
+.sleeve-picker .field {
+  flex: 1;
+}
 .chat-panel {
   display: flex;
   flex-direction: column;
@@ -565,9 +592,9 @@ textarea:focus {
   margin: 0 calc((var(--card-h) - var(--card-w)) / 2);
 }
 .card-back {
+  /* --sleeve : dos choisi par le joueur à qui appartiennent les cartes (sleeves.ts). */
   background:
-    radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%),
-    linear-gradient(135deg, #3b2a1a, #1e140c);
+    var(--sleeve, radial-gradient(circle at 50% 50%, #8a5a2b 0 18%, transparent 19%), linear-gradient(135deg, #3b2a1a, #1e140c));
   border: 2px solid #0c0906;
   color: var(--text);
   font-size: 11px;
@@ -821,7 +848,8 @@ textarea:focus {
   grid-template-columns: repeat(2, 1fr);
 }
 .player-area {
-  background: var(--bg-elevated);
+  /* Fond semi-transparent : on devine le fond de table ; les cartes restent opaques. */
+  background: color-mix(in srgb, var(--bg-elevated) 55%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px 8px;
@@ -1076,6 +1104,46 @@ textarea:focus {
   border-top: 1px dashed var(--border);
   padding-top: 6px;
 }
+/* Pile de permanents identiques : l'exemplaire du dessus, des bords décalés derrière et un compteur. */
+.card-pile {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+.card-pile:not(.open) {
+  margin: 0 5px 5px 0;
+}
+.card-pile:not(.open) .card {
+  box-shadow:
+    3px 3px 0 0 var(--bg-sunken),
+    3px 3px 0 1px var(--border),
+    6px 6px 0 0 var(--bg-sunken),
+    6px 6px 0 1px var(--border);
+}
+.pile-count {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 3;
+  padding: 0 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #111;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.card-pile.open {
+  outline: 1px dashed var(--border);
+  outline-offset: 2px;
+  padding: 2px;
+}
 /* Taille des cartes calculée selon le remplissage (battlefieldCardWidth), au format 63 × 88. */
 .battlefield .card {
   --card-w: var(--bf-card-w, 74px);
@@ -1088,7 +1156,7 @@ textarea:focus {
 }
 .hand {
   flex: none;
-  background: var(--bg-sunken);
+  background: color-mix(in srgb, var(--bg-sunken) 55%, transparent);
   border-radius: var(--radius);
   padding: 4px 8px;
 }
@@ -1120,8 +1188,10 @@ textarea:focus {
 }
 .gear-menu summary {
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 4px;
+  padding: 6px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
   list-style: none;
 }
 .gear-menu summary::-webkit-details-marker {
@@ -1132,16 +1202,64 @@ textarea:focus {
   z-index: 20;
   bottom: 100%;
   left: 0;
-  width: 280px;
+  width: 400px;
+  max-width: 90vw;
   margin-bottom: 4px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  font-size: 14px;
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.gear-titre {
+  margin-top: 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+.gear-titre:first-child {
+  margin-top: 0;
+}
+/* Une ligne de réglage : libellé à gauche, contrôle à droite (grille à deux colonnes). */
+.gear-row {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--text);
+}
+.gear-label {
+  min-width: 0;
+}
+.gear-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gear-control input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.gear-control input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.gear-control select,
+.gear-control button {
+  flex: 1;
+  min-width: 0;
+  width: auto;
 }
 /* Boutons à raccourci : largeur et place fixes, le libellé de la touche 1 change avec l'état de la partie. */
 .key-button {
@@ -2732,4 +2850,117 @@ textarea:focus {
 }
 .bug-report-actions .hint {
   margin-right: auto;
+}
+
+.zoom-texts {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  font-size: 0.8rem;
+}
+.zoom-text-col {
+  flex: 1;
+  min-width: 0;
+}
+.zoom-text-col h4 {
+  margin: 0 0 6px;
+  color: var(--text-dim, #aaa);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+}
+.zoom-text-col p {
+  white-space: pre-line;
+}
+.zoom-markers {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  font-size: 0.75rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+}
+.zoom-hints {
+  opacity: 0.65;
+}
+
+/* Animations de la table (AnimationLayer) : calque au-dessus de tout, sans clic. */
+.anim-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  overflow: hidden;
+}
+.anim-ghost {
+  position: fixed;
+  background-size: cover;
+  background-position: center;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.anim-number {
+  position: fixed;
+  font-size: 28px;
+  font-weight: 800;
+  text-shadow: 0 2px 4px #000, 0 0 8px #000;
+  opacity: 0;
+}
+.anim-number.hurt {
+  color: #ff5a4d;
+}
+.anim-number.heal {
+  color: #6fe08a;
+}
+.anim-number.big {
+  font-size: 40px;
+}
+.end-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.end-screen.anim-full {
+  animation: end-fade 0.5s ease-out;
+}
+.end-screen.anim-full .end-card {
+  animation: end-pop 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+.end-card {
+  text-align: center;
+  background: var(--panel, #1c1a16);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 28px 56px;
+}
+.end-card h2 {
+  margin: 0 0 8px;
+  font-size: 44px;
+}
+.end-screen.victory .end-card h2 {
+  color: var(--accent);
+}
+.end-screen.defeat .end-card h2 {
+  color: #ff5a4d;
+}
+@keyframes end-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes end-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+.gear-menu summary:hover {
+  border-color: var(--accent);
 }

@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
+import { BackgroundSettings } from "../../components/BackgroundSettings";
+import { MusicSettings } from "../../components/MusicSettings";
+import { AudioSettings } from "../../components/AudioSettings";
+import { AnimationSettings } from "../../components/AnimationSettings";
 import { session } from "../../session";
 import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 
 /** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
-export function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
+function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
   const last = view.log.length > 0 ? view.log[view.log.length - 1]!.seq : 0;
   const seen = useRef(last);
   const [event, setEvent] = useState<(TableEvent & { key: number }) | null>(null);
@@ -195,9 +199,16 @@ function GearMenu() {
         ⚙
       </summary>
       <div className="gear-list">
+        <div className="gear-titre">Jeu</div>
         <ManualManaToggle />
+        <CardLanguageSelect label="Langue des cartes" grille />
+        <div className="gear-titre">Sons</div>
         <SoundSettings />
-        <CardLanguageSelect label="Langue des cartes" />
+        <AudioSettings />
+        <MusicSettings />
+        <div className="gear-titre">Apparence</div>
+        <AnimationSettings />
+        <BackgroundSettings />
       </div>
     </details>
   );
@@ -266,6 +277,17 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [advance === null, view.priority?.playerId, view.stack.length, props.isActive, choosing, canAuto, auto]);
 
+  if (view.outcome.winners) {
+    return (
+      <div className="toolbar" data-testid="barre-fin">
+        <GearMenu />
+        <span className="spacer" />
+        <BugReportButton className="" />
+        <QuitButton />
+      </div>
+    );
+  }
+
   return (
     <div className="toolbar">
       <KeyButton touche="1" primary label={okLabel} title={okTitle} disabled={!advance} onClick={() => advance?.()} testid="touche-1" />
@@ -293,31 +315,37 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
       )}
       <span className="spacer" />
-      <BugReportButton />
+      <BugReportButton className="" />
       <button
-        className="link danger"
+        className="danger"
         onClick={() => {
           if (!me.hasConceded && confirm("Abandonner la partie ?")) void act({ type: "concede" });
         }}
       >
         Abandonner
       </button>
-      <button
-        className="link"
-        onClick={() => {
-          const host = session.state.isHost;
-          if (
-            confirm(
-              host
-                ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
-                : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
-            )
-          )
-            session.leave();
-        }}
-      >
-        Quitter
-      </button>
+      <QuitButton />
     </div>
+  );
+}
+
+/** Quitter la table (aussi possible une fois la partie terminée). */
+function QuitButton() {
+  return (
+    <button
+      onClick={() => {
+        const host = session.state.isHost;
+        if (
+          confirm(
+            host
+              ? "Quitter fermera la partie pour tout le monde (elle reste sauvegardée). Continuer ?"
+              : "Quitter la partie ? Tu pourras la rejoindre avec le même code.",
+          )
+        )
+          session.leave();
+      }}
+    >
+      Quitter
+    </button>
   );
 }

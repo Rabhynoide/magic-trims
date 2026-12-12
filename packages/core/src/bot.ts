@@ -17,7 +17,7 @@ import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttac
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -140,7 +140,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   switch (g.turn.step) {
     case "main1":
     case "main2": {
-      const play = firstValid(g, botId, mainPhaseCandidates(g, botId));
+      // Taxe d'attaque adverse (Ghostly Prison, Propaganda, Sphere of Safety) : avant le combat, seulement un terrain ; les sorts
+      // attendent la seconde phase principale, sinon le mana part avant l'attaque et plus personne n'attaque (#456).
+      const candidates = mainPhaseCandidates(g, botId);
+      const play = firstValid(g, botId, g.turn.step === "main1" && holdsManaForAttackTax(g, botId) ? candidates.filter((a) => a.type === "playLand") : candidates);
       if (play) return play;
       const crew = g.turn.step === "main1" ? crewAction(g, botId) : null;
       if (crew) return crew;
@@ -338,9 +341,23 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     }
     if (power < needed) continue;
     const action: GameAction = { type: "activateAbility", cardId: vehicle.instanceId, index, crew };
-    if (accepted(g, botId, action)) return action;
+    if (accepted(g, botId, action) && attacksOnceResolved(g, botId, action, vehicle.instanceId)) return action;
   }
   return null;
+}
+
+/**
+ * Le permanent attaquerait-il une fois la capacité résolue (pilotage, « devient une créature-artefact ») ? La capacité est
+ * jouée sur une copie, la pile résolue (chaque joueur passe), puis le bot choisit ses attaquants : piloter un Véhicule qui
+ * resterait au repos engage ses pilotes pour rien (partie fd23bfc6 : des Véhicules animés, puis aucune attaque).
+ */
+function attacksOnceResolved(g: GameState, botId: PlayerId, action: GameAction, cardId: CardInstanceId): boolean {
+  let r = tryActionThrough(g, { actorId: botId, action });
+  for (let i = 0; i < 12 && r.ok && r.state.stack.length > 0 && r.state.priority; i++) {
+    r = tryAction(r.state, { actorId: r.state.priority.playerId, action: { type: "passPriority" } });
+  }
+  if (!r.ok) return false;
+  return chooseAttacks(r.state, botId).some((a) => a.cardId === cardId);
 }
 
 /** Un sort qui nuit à ses cibles (blessures, destruction, exil, renvoi, -X/-X, défausse…) : il vise un adversaire. */
@@ -520,6 +537,21 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
   const options = [...foes].sort((a, b) => g.players[a]!.life - g.players[b]!.life).map(attackOn);
   const best = options.find((o) => o.lethal) ?? options.reduce((m, o) => (o.damage > m.damage * 1.5 || (m.sent.length === 0 && o.sent.length > 0) ? o : m));
   return best.sent.map((card) => ({ cardId: card.instanceId, defender: best.defender }));
+}
+
+/**
+ * Avant le combat, le bot garde son mana pour une taxe d'attaque (Ghostly Prison, Propaganda, Windborn Muse, Sphere of Safety) :
+ * un adversaire en impose une et l'une de ses créatures prêtes pourrait l'attaquer. Sans cela, le bot dépensait tout son mana
+ * en phase principale et n'attaquait plus jamais le deck « pillow fort » (Zedruu : 11 parties sur 43 à 60 tours, #456).
+ */
+export function holdsManaForAttackTax(g: GameState, botId: PlayerId): boolean {
+  if (!isActivePlayer(g, botId) || g.turn.step !== "main1") return false;
+  const taxed = g.turnOrder.filter((f) => f !== botId && !g.players[f]!.hasConceded && !areTeammates(g, f, botId)).filter((f) => {
+    const t = attackTaxFor(g, f);
+    return t.generic > 0 || t.mana !== "";
+  });
+  if (taxed.length === 0) return false;
+  return attackersOf(g, botId).some((c) => creatureStats(g, c).power > 0 && taxed.some((f) => !cantAttackPlayer(g, c, f)));
 }
 
 /** Ses créatures qui peuvent attaquer maintenant. */

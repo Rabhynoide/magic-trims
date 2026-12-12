@@ -7,14 +7,14 @@
  */
 import { CANT_BE_BLOCKED } from "./text.js";
 
-export { installFilterHooks, type GraveyardReplace, parseGraveyardReplace, type StaticAbility, type BlockerMatch, type PermFilter, type CountSpec, type StaticCondition } from "./statics-types.js";
+export { CANT_ATTACK_YOU_ANY, installFilterHooks, type GraveyardReplace, parseGraveyardReplace, type StaticAbility, type BlockerMatch, type PermFilter, type CountSpec, type StaticCondition } from "./statics-types.js";
 export { parseXValue, parseCount, quotedGrants, type SpellClass, parseFlashClasses, spellClassMatches } from "./statics-filtres.js";
 export { parseStaticPair, parseStaticLine, parseStatics } from "./statics-lecture.js";
-export { staticsOfData, graveyardStaticsOf, rawStaticsOf, lostPrintedAbilities, devotionBonus, staticsOf, staticsOfKind } from "./statics-acces.js";
+export { staticsOfData, graveyardStaticsOf, rawStaticsOf, lostPrintedAbilities, devotionBonus, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 export { cardTypeLine, stateOf, isModified, matchesFilter, matchesFilterState, stateHasCreatureType, countAtLeast, countValue } from "./statics-comptage.js";
 export { parseStaticCondition, isRingBearer, startingLifeOf, staticConditionHolds } from "./statics-conditions.js";
 export { grantedTo, combatDuties, crewCost, abilityCostReduction, crewPower, playerKeywords, cantBeCountered, legendRuleApplies, enterAsCopyOf, hasNoMaxHandSize, maxHandSizeOf, entersWithCounters, type MorphCost, morphInfo, faceUpCost, suspendInfo, hasSuspend, isSuspended, type KickerInfo, grantedSpellKeywords, hasReadAhead, handGrantedAbilities, mayExert, hasEnlist, casualtyPower } from "./statics-mots-cles.js";
-export { kickConditionHolds, kickerInfo, squadCost, flashbackCost, disturbCost, escapeCost, escapeGranted, entersInstead, entersTapped, entersPrepared, untapDuringOthers, doesntUntap, extraEnterCounters, enterAsByOthers, entersTappedByOthers, type EntersTappedStatic, entersTappedStatic, entersUntappedChoice } from "./statics-couts-alternatifs.js";
+export { kickConditionHolds, manaSpentHolds, kickerInfo, squadCost, flashbackCost, disturbCost, escapeCost, escapeGranted, entersInstead, entersTapped, entersPrepared, untapDuringOthers, doesntUntap, extraEnterCounters, enterAsByOthers, entersTappedByOthers, type EntersTappedStatic, entersTappedStatic, entersUntappedChoice } from "./statics-couts-alternatifs.js";
 export { attackTaxFor, attackTaxPerCreature, castRestriction, landPlaysAllowed, cantPlayLands, flashAllowed, consumeFlashGrant, selfFlashCost, castWhenError, castTimingRestriction, landsFromGraveyard, extraTurnSkippedBy, noLoseAtZeroLife, playersCantGetCounters, countersForbiddenOn, drawsLimitedToOne, cantGainLife, lifeLossMultiplier, extraDiceFor, searchHijacker } from "./statics-restrictions.js";
 export { costReduction, costReductions, isCreatureSubtype, isChangeling, striveExtraCost, selfCostReduction, typeLineHasCreatureType, sharesCreatureType, hasCreatureType } from "./statics-couts.js";
 export { canAttackAsThoughHaste, playsTopRevealed, looksAtTop, topPlayOption, graveyardPlayOption, abilitiesAsThoughHaste, greatestCommonTypeCount, mostCommonCreatureType, keywordAltCost, impendingInfo, graveyardCounterCost, mutateTarget, madnessCost, prototypeInfo, aftermathFace, spliceCost, miracleCost, miracleCostFor, grantedAltCosts, plotCost, foretellCost, foretellCostFor, chooseTypeOf, choosePlayersOf, chooseOptionsOf } from "./statics-zones-de-jeu.js";

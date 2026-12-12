@@ -284,6 +284,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
     followUps.push(/^return that creature to its owner's hand at the beginning of the next end step$/i);
     return true;
   }
+  if ((m = new RegExp(`^put up to ${NUM} (?:(\\w+) )?creature cards from your hand onto the battlefield$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && (amount(m[1]!) as number) >= 2) {
+    // Tooth and Nail : « Put up to two creature cards from your hand onto the battlefield. »
+    result.effects.push({ type: "putFromHand", haste: false, sacrificeAtEnd: false, upTo: amount(m[1]!) as number, ...(m[2] ? { subtype: m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase() } : {}) });
+    return true;
+  }
   if ((m = /^(?:you may )?put (an?|any number of) (?:(\w+) )?creature cards? (with lesser power )?from your hand onto the battlefield( tapped and attacking)?$/i.exec(s))) {
     // Soulstoke (« an Elemental creature card »), Last March (« any number of creature cards »), Shadowfax (« with lesser power … tapped and attacking »).
     const any = /^any/i.test(m[1]!);
@@ -394,8 +399,9 @@ export function lireCoutsCibles(c: Lecture): boolean {
     });
     return true;
   }
-  if ((m = /^you may play (an|one|two|three) additional lands? this turn$/i.exec(s))) {
-    result.effects.push({ type: "extraLand", count: m[1]!.toLowerCase() === "an" ? 1 : (NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1) });
+  if ((m = /^you may play (?:(an|one|two|three) additional lands?|up to (two|three) additional lands) this turn$/i.exec(s))) {
+    const w = (m[1] ?? m[2])!.toLowerCase();
+    result.effects.push({ type: "extraLand", count: w === "an" ? 1 : (NUMBER_WORDS[w] ?? 1) });
     return true;
   }
   if (/^that (?:creature|artifact|permanent) gains haste(?: until end of turn)?$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {

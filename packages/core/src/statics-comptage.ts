@@ -44,12 +44,25 @@ export function isModified(g: GameState, card: CardInstance): boolean {
 }
 
 
+/**
+ * Âme liée (702.95b) : la source ou sa créature appariée, tant que les deux sont appariées sur le champ de bataille sous le même contrôleur.
+ * Sans test « créature » ici (appelé pendant les couches) : l'appariement prend fin ailleurs quand l'une cesse d'être une créature (702.95e).
+ */
+function pairedWithSource(g: GameState, card: CardInstance, source: { instanceId: string; controllerId: PlayerId }): boolean {
+  const src = g.cards[source.instanceId];
+  const other = src?.pairedWith ? g.cards[src.pairedWith] : undefined;
+  if (!src || !other || src.zone !== "battlefield" || other.zone !== "battlefield" || other.pairedWith !== src.instanceId || other.controllerId !== src.controllerId) return false;
+  return card.instanceId === src.instanceId || card.instanceId === other.instanceId;
+}
+
+
 /** Le permanent correspond-il au filtre ? `source` : le permanent qui porte l'effet. */
 export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   // Les tests qui ne regardent pas les caractéristiques d'abord : calculer les couches d'un permanent écarté d'avance
   // (« you control » face à un permanent adverse) coûte cher quand un effet compte des permanents (Jodah).
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.self && card.instanceId !== source.instanceId) return false;
+  if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
@@ -76,6 +89,7 @@ function wordRe(t: string): RegExp {
 export function matchesFilterState(g: GameState, card: CardInstance, st: CardState, filter: PermFilter, source: { instanceId: string; controllerId: PlayerId; chosenType?: string }): boolean {
   if (filter.others && card.instanceId === source.instanceId) return false;
   if (filter.self) return card.instanceId === source.instanceId;
+  if (filter.paired && !pairedWithSource(g, card, source)) return false;
   if (filter.whose === "you" && card.controllerId !== source.controllerId) return false;
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
@@ -95,11 +109,13 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.owned && card.ownerId !== source.controllerId) return false;
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
+  if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;
   // Butch DeLoria : « Rogue and/or Snake » : l'un ou l'autre sous-type.
   if (filter.subtype && !stateHasCreatureType(st, filter.subtype) && !(filter.orSubtype && stateHasCreatureType(st, filter.orSubtype))) return false;
   if (filter.chosenType && (!source.chosenType || !stateHasCreatureType(st, source.chosenType))) return false;
+  if (filter.chosenColor && (!source.chosenType || !st.colors.includes(source.chosenType))) return false;
   if (filter.colors && !filter.colors.some((c) => st.colors.includes(c))) return false;
   if (filter.withCounter && (card.counters[filter.withCounter] ?? 0) <= 0) return false;
   if (filter.counters && Object.values(card.counters).some((n) => n > 0) !== (filter.counters === "any")) return false;
@@ -200,9 +216,9 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       // 202.3 : la valeur de mana d'un permanent (jeton copie compris) est celle de ses valeurs copiables ; un jeton sans coût vaut 0.
       const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;
       const fromBattlefield = permanentsMatching(g, spec.permanents, source).map(mv);
-      const fromGraveyard = me.zones.graveyard
+      const fromGraveyard = (spec.graveyardNotTypes ? me.zones.graveyard : [])
         .map((id) => g.cards[id]!)
-        .filter((c) => !spec.graveyardNotTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
+        .filter((c) => !spec.graveyardNotTypes!.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")))
         .map(mv);
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }

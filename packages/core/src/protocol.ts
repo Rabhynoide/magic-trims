@@ -73,6 +73,8 @@ export interface LobbyPlayer {
   schemeCount: number;
   /** Version de son appli (absente pour un bot ou une appli trop ancienne). */
   app?: AppVersion;
+  /** Dos de carte qu'il aura en partie (choisi, sinon celui de l'identité de son commandant) ; absent sans deck. */
+  sleeve?: string;
   /** Bot d'une table en ligne : le joueur dont l'appli le fait jouer en ce moment (absent : personne de connecté). */
   pilotId?: PlayerId;
 }
@@ -121,6 +123,8 @@ export type ClientMessage =
   | { type: "setDeck"; deck: ResolvedDeck; schemes?: CardData[] }
   /** Indique qu'on est prêt (impossible sans deck ; changer de deck retire le statut). */
   | { type: "setReady"; ready: boolean }
+  /** Dos de carte (sleeve) du joueur, vu des autres (`cleanSleeve`) ; `null` : dos par défaut. */
+  | { type: "setSleeve"; sleeve: string | null }
   /** Hôte seulement. */
   | { type: "configure"; config: LobbyConfig; planarDeck?: CardData[] }
   /** Hôte seulement. */

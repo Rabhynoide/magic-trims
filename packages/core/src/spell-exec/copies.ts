@@ -463,9 +463,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Thespian's Stage : « except it has this ability » : la ligne de la capacité activée qui fait la copie (prise dans le texte d'origine).
       if (except.thisAbility) {
         const own = g.cardData[self.copyBaseId ?? self.cardId];
-        const line = (own?.oracleText ?? "").split("\n").find((l) => /becomes a copy of/i.test(l));
+        const line = (own?.oracleText ?? "").split("\n").find((l) => /\bbecomes? a copy of/i.test(l));
         except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [line] : [])] };
       }
+      // Sunfrill Imitator : « except its name is ~ » : le nom de la carte d'origine (707.9b).
+      if (except.name === "~") except = { ...except, name: g.cardData[self.copyBaseId ?? self.cardId]?.name ?? cardName(g, self) };
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
       const before = cardName(g, self);
       if (effect.whileTapped) self.copyWhileTapped = { of: src.instanceId, revert: self.copyWhileTapped?.revert ?? self.cardId };

@@ -82,7 +82,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
 function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subject: string): Effect[] | null {
   let m: RegExpExecArray | null;
   // Un décompte « they control / in their hand » est propre à chaque joueur touché (`perPlayer`) ; les autres restent ceux du lanceur.
-  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : quantityOf(text, lastTarget()));
+  // « You gain life equal to the number of cards in that player's hand » (Search Warrant) : le pronom désigne un autre joueur que « you »
+  // (la main du joueur de l'événement, reliée ensuite au joueur ciblé par `bindThatPlayer`), jamais un décompte propre à « you ».
+  const q = (text: string): Amount | null => (PER_PLAYER.test(text) ? (/^you$/i.test(subject) ? quantityOf(text, -1) : perPlayerCount(text)) : quantityOf(text, lastTarget()));
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
@@ -97,9 +99,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "life", who: who(), amount: /^lose/i.test(m[1]!) ? neg(n) : n }];
   }
   // Dire Fleet Ravager : « each player loses a third of their life, rounded up » (propre à chaque joueur, 107.1a).
-  if ((m = /^loses? (half|a third|a quarter|a tenth) of (?:their|your) life, rounded up$/i.exec(rest))) {
+  if ((m = /^loses? (half|a third|a quarter|a tenth)(?: of)? (?:their|your) life, rounded (up|down)$/i.exec(rest))) {
+    // Infernal Contract, Quietus Spike : « loses half their life, rounded up » (sans « of »).
     const n = { half: 2, "a third": 3, "a quarter": 4, "a tenth": 10 }[m[1]!.toLowerCase() as "half"]!;
-    return [{ type: "life", who: who(), amount: { perPlayer: { lifeFraction: n }, negative: true } }];
+    return [{ type: "life", who: who(), amount: { perPlayer: { lifeFraction: n, ...(/down/i.test(m[2]!) ? { down: true } : {}) }, negative: true } }];
   }
   if ((m = /^(gains?|loses?) life equal to (.+)$/i.exec(rest)) && q(m[2]!)) {
     const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
@@ -119,7 +122,7 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
   }
-  if (/^discards? (?:their|your) hand$/i.test(rest)) return [{ type: "discardHand", who: who() }];
+  if (/^discards? (?:(?:their|your) hand|all the cards in (?:their|your) hand)$/i.test(rest)) return [{ type: "discardHand", who: who() }];
   // Meuler (701.17) : « mills three cards », « mills cards equal to … », « mills X cards, where X is … ».
   if ((m = new RegExp(`^mills? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "mill", who: who(), count: amount(m[1]!) }];
   // The Master of Keys : « mill twice X cards ».
@@ -134,8 +137,9 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Aethertide Whale : « you get six {E} ».
   if ((m = new RegExp(`^gets? ${NUM} \\{E\\}\\s*$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") return [{ type: "playerCounters", who: who(), kind: "energy", count: amount(m[1]!) }];
   // Marqueurs de joueur : « gets a poison counter' (poison, 104.3d), « gets two rad counters » (radiation).
-  if ((m = new RegExp(`^gets? ${NUM} (poison|rad) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
-    return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: "rad", count: amount(m[1]!) }];
+  if ((m = new RegExp(`^gets? ${NUM} (poison|rad|experience) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
+    // Expérience (122.1) : « you get an experience counter » (Meren, Azlask, Katara).
+    return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: m[2]!.toLowerCase(), count: amount(m[1]!) }];
   }
   // Jetons nommés (111.10) : « creates a Treasure token », « create two tapped Food tokens ».
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(${NAMED_TOKEN_RE}) tokens?$`, "i").exec(rest))) {
@@ -171,6 +175,14 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
   // Rapid Hybridization : « That creature's controller creates … » se lit comme « Its controller creates … » (le contrôleur de la cible précédente).
   // Burning Sands : « Whenever a creature dies, that creature's controller sacrifices a land » : sans cible précédente, c'est le joueur de l'événement.
   s = s.replace(/^that (?:creature|permanent|artifact|land|planeswalker)'s controller /i, lastTarget() < 0 ? "That player " : "Its controller ");
+  // Bloodroot Apothecary, Benevolent Offering : « You and target opponent each create a Treasure token » : deux phrases, une par joueur (verbe accordé).
+  const both = /^you and (target opponent|target player|that player|that opponent) each (create|draw|gain|lose|discard|mill) (.+)$/i.exec(s);
+  if (both) {
+    const verbs = `${both[2]!.toLowerCase()}s`;
+    const mine = parsePlayerSentence(`You ${both[2]!.toLowerCase()} ${both[3]!}`, target, lastTarget, lastPlayer);
+    const theirs = mine && parsePlayerSentence(`${both[1]!.charAt(0).toUpperCase()}${both[1]!.slice(1)} ${verbs} ${both[3]!}`, target, lastTarget, lastPlayer);
+    return mine && theirs ? [...mine, ...theirs] : null;
+  }
   const split = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(s);
   if (!split) return null;
   const subject = split[1]!;

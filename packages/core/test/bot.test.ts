@@ -168,6 +168,58 @@ describe("Bot face à une taxe d'attaque", () => {
   });
 });
 
+describe("Bot : mana gardé pour la taxe d'attaque (#456)", () => {
+  // p1 a un Ours prêt, deux forêts et une créature à {1}{G} en main ; p2 a Propaganda (ou rien).
+  function setup(withTax: boolean) {
+    let g = newTestGame(2);
+    const put = (owner: string, card: CardData): string => {
+      g = structuredClone(g);
+      const id = g.players[owner]!.zones.hand[0]!;
+      g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+      const r = applyAction(g, { actorId: owner, action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+      delete g.cards[id]!.summoningSick;
+      return id;
+    };
+    const forest = () => fakeCard("Forêt", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "", manaValue: 0 });
+    const bear = put("p1", fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }));
+    put("p1", forest());
+    put("p1", forest());
+    if (withTax) put("p2", fakeCard("Propaganda", {
+      typeLine: "Enchantment",
+      manaCost: "{2}{U}",
+      oracleText: "Creatures can't attack you unless their controller pays {2} for each creature they control that's attacking you.",
+    }));
+    g = structuredClone(g);
+    // Une seule carte en main : une créature à {1}{G} (le bot la lancerait avant le combat sans taxe).
+    const p1 = g.players.p1!;
+    const spell = p1.zones.hand[0]!;
+    g.cardData[g.cards[spell]!.cardId] = { ...fakeCard("Loup", { typeLine: "Creature — Wolf", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2" }), id: g.cards[spell]!.cardId };
+    for (const id of p1.zones.hand.slice(1)) { p1.zones.hand = p1.zones.hand.filter((h) => h !== id); p1.zones.library.push(id); g.cards[id]!.zone = "library"; }
+    p1.landsPlayed = 1;
+    g.turn.step = "main1";
+    return { g, bear, spell };
+  }
+
+  it("Propaganda chez l'adversaire : pas de sort avant le combat, il attaque en payant la taxe", () => {
+    const { g, bear } = setup(true);
+    const action = chooseBotAction(g, "p1")!;
+    expect(action).toEqual({ type: "nextStep", to: "declareAttackers" });
+    const r = applyAction(g, { actorId: "p1", action });
+    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    const attack = chooseBotAction(r.ok ? r.state : g, "p1")!;
+    expect(attack).toEqual({ type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
+    const done = applyAction(r.ok ? r.state : g, { actorId: "p1", action: attack });
+    expect(done.ok, done.ok ? "" : done.error).toBe(true);
+  });
+
+  it("sans taxe : il lance toujours sa créature avant le combat", () => {
+    const { g, spell } = setup(false);
+    expect(chooseBotAction(g, "p1")).toMatchObject({ type: "castSpell", cardId: spell });
+  });
+});
+
 describe("Bot et obligations d'attaque (508.1d)", () => {
   function setup(extra: (put: (owner: string, card: CardData) => string) => void) {
     let g = newTestGame(3);

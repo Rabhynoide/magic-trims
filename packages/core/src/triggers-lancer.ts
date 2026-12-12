@@ -261,6 +261,8 @@ export interface TriggeredAbility {
   ifKickedWith?: string;
   /** « if it was kicked twice » : au moins autant de paiements du kicker. */
   ifKickedTimes?: number;
+  /** « When ~ enters, if {B}{B} was spent to cast it, … » (cycle des Incarnations) : au moins ces symboles de mana dépensés pour le lancer (« BB »). */
+  ifManaSpent?: string;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
   onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";

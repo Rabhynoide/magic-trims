@@ -40,6 +40,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
+  if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);
+  // Groupe (700.8) : « you have a full party » (un Clerc, un Voleur, un Guerrier et un Magicien).
+  if (/^you have a full party$/i.test(t)) return { kind: "count", count: { kind: "party" }, min: 4 };
+
   // Lieutenant (Thunderfoot Baloth) : « you control your commander » (un commandant dont vous êtes le propriétaire, 903.3).
   if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
@@ -96,6 +101,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
+  if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
+  if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
+  if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^it(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
@@ -143,7 +151,10 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
     const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
-    const filter = parsePermanentSubject(`${pluralize(phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 "))} you control`);
+    const base = phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 ");
+    // « a creature with flying » : le complément « with … » se place après « you control » (« creatures you control with flying »).
+    const withTail = /^(.+?) (with (?:flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+))$/i.exec(base);
+    const filter = parsePermanentSubject(withTail ? `${pluralize(withTail[1]!)} you control ${withTail[2]!}` : `${pluralize(base)} you control`);
     if (!filter) return null;
     const count: CountSpec = { kind: "permanents", filter };
     if (q === "no") return { kind: "count", count, max: 0 };
@@ -162,6 +173,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     return n === undefined ? null : { kind: "count", count, min: n };
   }
+  // Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you ».
+  if ((m = /^an opponent has more (life|cards in hand) than you$/i.exec(t))) return { kind: "opponentHasMore", stat: /^life$/i.test(m[1]!) ? "life" : "hand" };
   // Hagra Mauling : « an opponent controls no basic lands ».
   if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
     const filter = parsePermanentSubject(`${pluralize(m[1]!)} you control`);
@@ -183,6 +196,13 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^(your|an opponent's) life total is less than half (?:your|their) starting life total$/i.exec(t))) {
     return { kind: "player", whose: /^your$/i.test(m[1]!) ? "you" : "opponent", stat: "belowHalfStartingLife", min: 1 };
   }
+  // Corrupted : « an opponent has three or more poison counters », « an opponent is poisoned » ; « you have N or more experience counters ».
+  if ((m = /^(you|an opponent) (?:have|has) (\w+) or more (poison|experience|rad) counters?$/i.exec(t)) && numberOf(m[2]!) !== undefined) {
+    return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: m[3]!.toLowerCase(), min: numberOf(m[2]!)! };
+  }
+  // Cindering Cutthroat, Hired Claw : « an opponent lost life this turn », « you lost life this turn ».
+  if ((m = /^(you|an opponent) lost life this turn$/i.exec(t))) return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "lifeLostThisTurn", min: 1 };
+  if ((m = /^(you are|an opponent is) poisoned$/i.exec(t))) return { kind: "player", whose: /^you/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: "poison", min: 1 };
   // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
   if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
     const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
@@ -219,7 +239,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
@@ -240,6 +260,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "permanentLeftThisTurn") return p.leftBattlefieldTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
+        if (cond.stat === "lifeLostThisTurn") return p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0;
+        if (cond.stat === "playerCounter") return cond.counter === "poison" ? p.poison : (p.counters?.[cond.counter ?? ""] ?? 0);
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
@@ -272,6 +294,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       const mine = count(source.controllerId);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
     }
+    case "opponentHasMore": {
+      const stat = (id: PlayerId) => (cond.stat === "life" ? g.players[id]!.life : g.players[id]!.zones.hand.length);
+      const mine = stat(source.controllerId);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && stat(id) > mine);
+    }
     case "opponentControlsNo": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) === 0);
@@ -300,6 +327,12 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return source.enteredTurn === g.turn.number;
         case "yourTurn":
           return g.turn.activePlayerId === source.controllerId;
+        case "firstCombatPhase":
+          return (g.turn.combats ?? 0) <= 1;
+        case "firstCombatPhaseYourTurn":
+          return (g.turn.combats ?? 0) <= 1 && g.turn.activePlayerId === source.controllerId;
+        case "yourMainPhase":
+          return g.turn.activePlayerId === source.controllerId && (g.turn.step === "main1" || g.turn.step === "main2");
         case "opponentTurn":
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":

@@ -34,6 +34,8 @@ interface EtatLecture {
   pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null;
   pendingGraveyard: { from: number; cond: NonNullable<Effect["ifGraveyard"]> } | null;
   pendingMainPhase: number | null;
+  /** Beza : « Create a Treasure token if an opponent controls more lands than you » : condition lue par `parseStaticCondition`, vérifiée à la résolution (`ifCond`). */
+  pendingCond: { from: number; cond: NonNullable<Effect["ifCond"]> } | null;
   pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null;
   pendingKicked: number | null;
   pendingKickedWith: { with?: string; times?: number };
@@ -88,6 +90,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     pendingIf: null,
     pendingGraveyard: null,
     pendingMainPhase: null,
+    pendingCond: null,
     pendingDesignation: null,
     pendingKicked: null,
     pendingKickedWith: {},
@@ -154,6 +157,11 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       const spec = damageTarget(t);
       return spec ? { to: { target: -1 }, spec } : null;
     }
+    // Avacyn, Guardian Angel : « another target creature » (pas la source elle-même).
+    if ((mm = /^another (target .+)$/i.exec(t))) {
+      const spec = damageTarget(mm[1]!);
+      return spec?.permanent ? { to: { target: -1 }, spec: { ...spec, another: true } } : null;
+    }
     // « creatures », « creatures you control », « Spirits you control », « attacking creatures you control ».
     const filter = /^other /i.test(t) ? null : parsePermanentFilter(t);
     return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
@@ -172,6 +180,13 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (/^creatures$/i.test(t)) return { by: { creatures: {} } };
     // Comeuppance : « by sources you don't control ».
     if (/^sources you don't control$/i.test(t)) return { by: { notYours: true } };
+    // Surge of Salvation : « black and/or red sources ».
+    if ((mm = /^(white|blue|black|red|green)(?:(?:,? and\/or|,? or) (white|blue|black|red|green))? sources$/i.exec(t))) {
+      const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+      return { by: { colors: [mm[1]!, mm[2]].filter((w): w is string => !!w).map((w) => COLOR[w.toLowerCase()]!) } };
+    }
+    // Prismatic Strands, Avacyn : « sources of the color of your choice » (couleur choisie à la résolution).
+    if (/^sources of the color of your choice$/i.test(t)) return { by: { colorOfChoice: true } };
     const chosen = chosenSource(t);
     if (chosen) return { by: { chosen } };
     if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
@@ -342,6 +357,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingXAtLeast = null;
     c.pendingIf = null;
     c.pendingMainPhase = null;
+    if (c.pendingCond) for (const e of result.effects.slice(c.pendingCond.from)) e.ifCond = c.pendingCond.cond;
+    c.pendingCond = null;
     if (c.pendingDesignation) for (const e of result.effects.slice(c.pendingDesignation.from)) e.ifDesignation = c.pendingDesignation.cond;
     c.pendingDesignation = null;
     if (c.pendingKicked !== null)
@@ -405,7 +422,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     result.unknown.length = snap.unknown;
     c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
     c.pendingPrevented = null;
-    c.pendingMainPhase = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
+    c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
     c.pendingKickedWith = {};
   };
   // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).

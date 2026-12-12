@@ -1,6 +1,6 @@
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
-import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType } from "./mana.js";
+import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
 import { withLayerScope, characteristicsBeforePT } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -13,6 +13,7 @@ import { lifeLocked, payLife, tapCard } from "./reducer-permanents.js";
 import { dealDamage, opponentsOf } from "./reducer-degats.js";
 import { commanderColors } from "./reducer-sorts.js";
 import { priorityUnits } from "./reducer-instances.js";
+import { askReplacementChoice } from "./replacement.js";
 
 /** Mal d'invocation (302.6) : une créature arrivée ce tour ne peut pas s'engager ({T}) pour du mana, sauf célérité. */
 function manaTapSick(g: GameState, card: CardInstance): boolean {
@@ -51,6 +52,11 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const extra: ManaType[] = [];
   for (const e of effects) {
     if (e.add.kind === "mana") extra.push(e.add.mana);
+    // Regal Behemoth : « one mana of any color » : la couleur est choisie par le joueur qui engage (605.3a).
+    else if (e.add.kind === "anyColor") {
+      const pick = askReplacementChoice(owner.id, `${cardName(g, card)} : un mana supplémentaire de la couleur de ton choix`, (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ id: c, label: formatMana([c]) })), mana.find((m) => m !== "C") ?? "G");
+      extra.push(pick as ManaType);
+    }
     // « one mana of any type that land produced » : le type le plus produit.
     else if (e.add.kind === "sameType" && mana.length > 0) extra.push([...mana].sort((a, b) => mana.filter((m) => m === b).length - mana.filter((m) => m === a).length)[0]!);
   }
@@ -79,11 +85,20 @@ export function findManaSource(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean },
+  spell?: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number },
   xCost = false,
+  finish?: ManaFinish,
 ): { card: CardInstance; choice: number } | null {
   // Lecture seule : une portée de couches pour toutes les sources de mana du joueur.
-  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost));
+  return withLayerScope(g, () => findManaSourceIn(g, actor, need, exclude, spell, xCost, finish));
+}
+
+/** Le reste du paiement en cours : la réserve utilisable et le coût, pour préférer une source qui le finit seule. */
+export interface ManaFinish {
+  pool: ManaPool;
+  cost: CostSymbol[];
+  x: number;
+  extraGeneric: number;
 }
 
 
@@ -92,10 +107,14 @@ function findManaSourceIn(
   actor: PlayerState,
   need: ManaNeed,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
   xCost: boolean,
+  finish: ManaFinish | undefined,
 ): { card: CardInstance; choice: number } | null {
   let best: { card: CardInstance; choice: number; score: number } | null = null;
+  // Une source qui finit seule le paiement, avec le moins de mana perdu (Vedalken Engineer pour un sort à {2}, plutôt
+  // qu'un terrain puis l'Engineer, qui laisserait un mana inutile dans la réserve) ; à égalité, le même ordre que plus bas.
+  let finishing: { card: CardInstance; choice: number; waste: number; score: number } | null = null;
   for (const id of actor.zones.battlefield) {
     const card = g.cards[id]!;
     if (card.tapped || id === exclude || card.controllerId !== actor.id || manaTapSick(g, card)) continue;
@@ -111,9 +130,18 @@ function findManaSourceIn(
       const colorless = need.kind === "any" && mana.every((m) => m === "C");
       const score = options.length * 10 + (isLandCard ? 0 : 5) + (colorless ? 0 : 1);
       if (!best || score < best.score) best = { card, choice, score };
+      if (finish) {
+        const pool = { ...finish.pool };
+        for (const m of mana) pool[m] += 1;
+        const paid = payFromPool(pool, finish.cost, finish.x, finish.extraGeneric);
+        if (paid.ok) {
+          const waste = MANA_TYPES.reduce((n, m) => n + paid.pool[m], 0);
+          if (!finishing || waste < finishing.waste || (waste === finishing.waste && score < finishing.score)) finishing = { card, choice, waste, score };
+        }
+      }
     });
   }
-  return best;
+  return finishing ?? best;
 }
 
 
@@ -131,7 +159,7 @@ export function manaSurelyShort(
   x: number,
   extraGeneric: number,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined,
+  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
   xCost: boolean,
 ): boolean {
   // Minimum à payer en mana (`payFromPool`) : chaque symbole coloré ou hybride, et le générique s'il reste positif.
@@ -172,6 +200,7 @@ export function manaSurelyShort(
       else {
         extra += 1;
         if (e.add.kind === "mana") colors.add(e.add.mana);
+        else if (e.add.kind === "anyColor") for (const c of ["W", "U", "B", "R", "G"] as ManaType[]) colors.add(c);
       }
     }
     let amount = most * factor + extra;
@@ -386,6 +415,7 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): Ma
         const effect = manaTapEffect(line);
         if (!effect || !manaTapSourceFits(effect, typeLine)) continue;
         if (effect.who === "you" && other.controllerId !== tapper) continue;
+        if (effect.monarch && g.monarch !== other.controllerId) continue;
         effects.push(effect);
       }
     }
@@ -398,9 +428,11 @@ const RESTRICTION_TYPE_WORDS = /^(Artifact|Creature|Enchantment|Instant|Sorcery|
 
 
 /** Ce mana réservé peut-il payer ce sort (ou cette capacité) ? */
-export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean } | undefined, xCost = false): boolean {
+export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined, xCost = false): boolean {
   // Elementalist's Palette : seulement pour un coût qui contient {X} (601.2f : celui du sort ou de la capacité).
   if (r.xCost) return xCost;
+  // Ashling, Rimebound : seulement un sort dont la valeur de mana est au moins celle-ci (pas une capacité).
+  if (r.minMv !== undefined) return !!spell && !spell.ability && (spell.manaValue ?? 0) >= r.minMv;
   if (!spell || !r.subtype) return false;
   if (spell.ability && r.anyAbility) return true;
   if (spell.ability && !r.abilities) return false;

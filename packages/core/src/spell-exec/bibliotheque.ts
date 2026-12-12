@@ -8,7 +8,7 @@ import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
-import { hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
+import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
@@ -24,9 +24,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     case "drawUpTo":
       // Arcane Denial : chaque joueur choisit combien de cartes piocher (de 0 à N), hors pile.
+      // The Second Doctor (« Each opponent who does can't attack you ») : la réponse conseillée (celle des bots) est de ne pas piocher
+      // pour un adversaire qui a une créature capable d'attaquer ; sinon les bots s'interdisaient d'attaquer à chaque tour (#456).
+      const bans = effects.some((e) => e.type === "banAttackThisWay" && e.fromDrew);
       for (const p of whoOf(effect.who)) {
         const options = Array.from({ length: effect.max + 1 }, (_, n) => ({ id: String(n), label: plural(n, "carte") }));
-        const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, String(effect.max)));
+        const attaquant = bans && opponentsOf(g, caster.id).some((o) => o.id === p.id)
+          && p.zones.battlefield.some((id) => { const k = g.cards[id]!; return isCreature(g, k) && creatureStats(g, k).power > 0; });
+        const n = Number(askReplacementChoice(p.id, `${sourceName} : combien de cartes piocher (jusqu'à ${effect.max}) ?`, options, attaquant ? "0" : String(effect.max)));
         if (n > 0) {
           drawCards(g, p, n);
           (state.drewThisWay ??= []).push(p.id);
@@ -49,6 +54,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         log(g, null, `${p.name} mélange son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
       }
       break;
+    case "returnExiledToHand": {
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      for (const id of ids) {
+        const name = cardName(g, g.cards[id]!);
+        moveCardTo(g, id, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
     case "exiledWithToBottom": {
       const holder = ability?.sourceId ?? source.instanceId;
       const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
@@ -171,7 +186,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const had = p.counters[effect.kind] ?? 0;
           if (had <= 0) continue;
           p.counters[effect.kind] = 0;
-          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+          log(g, null, `${p.name} perd ${plural(had, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
         }
         break;
       }
@@ -181,7 +196,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const got = effect.kind === "energy" ? gainEnergy(g, p, n) : n;
         if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
         if (got <= 0) continue;
-        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind}`)}.`);
+        log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
       }
       break;
     }
@@ -469,7 +484,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Zara : le joueur (ou le contrôleur du planeswalker) que la source attaque, sans question.
       const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
       const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
-      for (const id of effect.any ? chosen : chosen.slice(0, 1)) {
+      for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
@@ -582,12 +597,13 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         else if (sEff.to === "exile") {
           // Face cachée : seul le lanceur voit la carte.
           const exiled = moveCardTo(g, id, "exile", "top");
-          exiled.revealedTo = [caster.id];
+          if (sEff.faceUp) addRevealed(g, exiled, g.turnOrder);
+          else exiled.revealedTo = [caster.id];
           state.exiledThisWay.push(id);
           exiled.exiledWith = ability?.sourceId ?? source.instanceId;
         } else if ((sEff.to === "hand" && !(sEff.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (sEff.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
         else {
-          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
+          const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: sEff.yourControl ? caster.id : owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
             // Nahiri, the Harbinger : « It gains haste. Return it to your hand at the beginning of the next end step. »
             c_noteObject(entered.instanceId);
@@ -899,6 +915,38 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;
     }
+    case "revealTopCastSharingType": {
+      // Descendants' Path : la carte est révélée ; lancée gratuitement (608.2g) si c'est une créature qui partage un type avec une créature que l'on contrôle, sinon (ou si on ne la lance pas) elle va dessous.
+      const top = caster.zones.library[0];
+      if (!top) break;
+      const topCard = g.cards[top]!;
+      addRevealed(g, topCard, g.turnOrder);
+      announceReveal(g, caster.id, [top]);
+      const data = g.cardData[topCard.cardId];
+      const own = { typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "", oracleText: data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "" };
+      const shares = /\bCreature\b/.test(own.typeLine) && caster.zones.battlefield.some((id) => {
+        const c = g.cards[id]!;
+        return !c.faceDown && isCreature(g, c) && sharesCreatureType(own, { typeLine: cardTypeLine(g, c), oracleText: g.cardData[c.cardId]?.faces?.[c.faceIndex]?.oracleText ?? g.cardData[c.cardId]?.oracleText ?? "" });
+      });
+      if (!shares) {
+        moveCardTo(g, top, "library", "bottom");
+        log(g, null, `${caster.name} révèle ${cardName(g, topCard)} : aucune créature ne partage de type, la carte va au-dessous de sa bibliothèque.`);
+        break;
+      }
+      const c = editCard(g, top);
+      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, fromLibrary: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: top, playerId: caster.id, declined: "bottom" };
+      log(g, null, `${caster.name} révèle ${cardName(g, topCard)} et peut la lancer sans payer son coût.`);
+      break;
+    }
+    case "exiledToGraveyard": {
+      const c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "exile") break;
+      const name = cardName(g, c);
+      moveCardTo(g, c.instanceId, "graveyard", "top");
+      log(g, null, `${name} est mis(e) dans le cimetière de son propriétaire.`);
+      break;
+    }
     case "exiledToBottom": {
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "exile" || c.faceDown) break;
@@ -971,6 +1019,23 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       g.rngState = shuffleInPlace(rest, g.rngState);
       for (const id of rest) moveCardTo(g, id, "library", "bottom");
       log(g, null, `${caster.name} révèle ${plural(looked.length, "carte")} : ${picked.length > 0 ? `${plural(picked.length, "carte")} en main` : "aucune en main"}, le reste au-dessous de sa bibliothèque dans un ordre aléatoire.`);
+      break;
+    }
+    case "lookTopChosen": {
+      const i = effects.indexOf(effect);
+      const topId = caster.zones.library[0];
+      if (!topId || (source.choices?.[i] ?? [])[0] !== topId) break;
+      const top = g.cards[topId]!;
+      const name = cardName(g, top);
+      if ((source.choices?.[digPickKey(i, 0)] ?? []).includes(topId)) {
+        addRevealed(g, top, g.turnOrder);
+        announceReveal(g, caster.id, [topId]);
+        moveCardTo(g, topId, "hand", "top");
+        log(g, null, `${caster.name} révèle ${name} et la met dans sa main.`);
+      } else if ((source.choices?.[digPickKey(i, 1)] ?? []).includes(topId)) {
+        moveCardTo(g, topId, "graveyard", "top");
+        log(g, null, `${caster.name} met ${name} dans son cimetière.`);
+      } else log(g, null, `${caster.name} regarde la carte du dessus de sa bibliothèque et la laisse.`);
       break;
     }
     case "digTop": {
@@ -1145,10 +1210,43 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Cartographer's Hawk : « When this creature deals combat damage …, return it to its owner's hand » (la source elle-même, sur le champ de bataille).
       if (c && c.zone === (ability?.eventZone ?? (c.instanceId === ability?.sourceId ? "battlefield" : "exile")) && ability?.eventCardId) {
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "hand", "top");
+        moveCardTo(g, c.instanceId, effect.type === "eventCardToHand" && effect.libraryTop ? "library" : "hand", "top");
         state.optionalDone = true;
-        log(g, null, `${caster.name} met ${name} dans sa main.`);
+        log(g, null, effect.type === "eventCardToHand" && effect.libraryTop ? `${name} est mis(e) sur le dessus de la bibliothèque de son propriétaire.` : `${caster.name} met ${name} dans sa main.`);
       }
+      break;
+    }
+    case "toHandAtEndOfCombat": {
+      const eventId = ability?.eventCardId ?? ability?.sourceId;
+      const id = effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : effect.blocked && eventId ? (g.combat?.blockers[eventId] ?? eventId) : eventId;
+      const c = id ? g.cards[id] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      (g.delayedTriggers ??= []).push({ text: "At end of combat, return it to its owner's hand.", sourceId: c.instanceId, controllerId: caster.id, cardId: c.instanceId, step: "endCombat", playerId: g.turn.activePlayerId, zone: "battlefield" });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire à la fin du combat.`);
+      break;
+    }
+    case "eventCardToHandAtEnd": {
+      // 603.7 : la capacité retardée suit la carte dans la zone où l'événement l'a mise (400.7 : rien si elle en part).
+      const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!c || c.zone === "stack") break;
+      if (c.zone === "battlefield") {
+        if (!effect.optional) addDelayedAction(g, { action: "returnHand", cardIds: [c.instanceId], controllerId: caster.id, player: "any" });
+        if (!effect.optional) log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
+        break;
+      }
+      if (c.isToken) break;
+      const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const playerId = inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to its owner's hand.`,
+        sourceId: c.instanceId,
+        controllerId: caster.id,
+        cardId: c.instanceId,
+        step: "end",
+        playerId,
+        zone: c.zone,
+      });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
       break;
     }
     case "topLandOrHand": {

@@ -58,6 +58,8 @@ export interface ManaRestriction {
   anyAbility?: boolean;
   /** Elementalist's Palette : « Spend this mana only on costs that contain {X} » (sort ou capacité). */
   xCost?: boolean;
+  /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */
+  minMv?: number;
 }
 
 /** Un choix de mana : le mana produit, sa restriction, et l'effet de la capacité sur son contrôleur (605.3 : il s'applique à l'activation). */
@@ -108,6 +110,9 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     // Vitesse maximale (702.179f) : « Max speed — {T}: Add {R}{R}. » ne s'active qu'à la vitesse 4.
     const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
     if (maxSpeed) line = line.slice(maxSpeed[0].length);
+    // Mot de capacité sans effet de jeu (Glistening Sphere : « Corrupted — {T}: Add … Activate only if … ») : la condition est lue après.
+    const abilityWord = !maxSpeed ? /^Corrupted\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
+    if (abilityWord) line = line.slice(abilityWord[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
     const effect = match[2]!.trim();
@@ -121,6 +126,18 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     activateIf = maxSpeed ? "your speed is 4" : /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
     const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
     insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;
+    // Relic of Sauron : « Add two mana in any combination of {U}, {B}, and/or {R}. » : chaque combinaison (multiensemble) de ces couleurs.
+    const combo = /^(two|three) mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+)$/i.exec(effect);
+    if (combo) {
+      const allowed = [...new Set([...combo[2]!.matchAll(/\{([WUBRG])\}/g)].map((x) => x[1] as ManaType))];
+      const n = NUMBER_WORDS[combo[1]!.toLowerCase()]!;
+      const build = (from: number, acc: ManaType[]): void => {
+        if (acc.length === n) return void add([...acc]);
+        for (let i = from; i < allowed.length; i++) build(i, [...acc, allowed[i]!]);
+      };
+      build(0, []);
+      continue;
+    }
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;
       colors.forEach((a, i) => colors.slice(i).forEach((b) => add([a, b])));
@@ -198,7 +215,9 @@ export interface ManaTapEffect {
   /** Ce qui est engagé : un type de carte (Land, Creature), « permanent », ou un sous-type (Swamp). */
   source: string;
   /** Mana en plus : un du type produit, un mana donné, ou le total multiplié. */
-  add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "multiply"; factor: number };
+  add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "anyColor" } | { kind: "multiply"; factor: number };
+  /** Regal Behemoth : « … while you're the monarch » (seulement si le contrôleur de la source est le monarque). */
+  monarch?: boolean;
 }
 
 export function manaTapEffect(line: string): ManaTapEffect | null {
@@ -212,6 +231,9 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
   m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[3] as ManaType } };
+  // Regal Behemoth : « Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color. » (le joueur choisit la couleur).
+  m = /^Whenever (you|a player) taps? an? (\w+) for mana(?: while you're the monarch)?, (?:that player )?adds? (?:an additional one|one additional|an additional|one) mana of any color\.$/i.exec(text);
+  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "anyColor" }, ...(/while you're the monarch/i.test(text) ? { monarch: true } : {}) };
   m = /^If you tap an? (\w+) for mana, it produces (twice|three times) as much of that mana instead\.$/i.exec(text);
   if (m) return { who: "you", source: source(m[1]!), add: { kind: "multiply", factor: m[2]!.toLowerCase() === "twice" ? 2 : 3 } };
   return null;
@@ -230,8 +252,9 @@ const CARD_TYPE_FR: Record<string, string> = { Artifact: "artefact", Creature: "
  * Libellé français de la restriction d'un mana, pour le journal et la réserve : ce que le mana permet vraiment de payer.
  * Vibranium (« can't be spent to cast a nonartifact spell ») : « sorts d'artefact ou capacités ».
  */
-export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean }): string {
+export function manaRestrictionLabel(r: { subtype: string; abilities?: boolean; anyAbility?: boolean; xCost?: boolean; minMv?: number }): string {
   if (r.xCost) return "coûts avec {X}";
+  if (r.minMv !== undefined) return `sorts de valeur de mana ${r.minMv} ou plus`;
   const fr = CARD_TYPE_FR[r.subtype];
   const kind = !r.subtype ? "du type choisi" : fr ? (/^[aeéiou]/.test(fr) ? `d'${fr}` : `de ${fr}`) : `de type ${r.subtype}`;
   if (r.anyAbility) return `sorts ${kind} ou capacités`;

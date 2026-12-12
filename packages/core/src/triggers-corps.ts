@@ -1,5 +1,6 @@
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
+import { resolutionCostOf } from "./activated.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { parseTriggerCondition, whose } from "./triggers-lecture-conditions.js";
 import { type TriggerCondition } from "./triggers-types.js";
@@ -111,6 +112,16 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
       },
       optional: true,
     };
+  }
+  // 603.12 / 608.2c : « you may tap two untapped creatures you control. When you do, … » (Kitt Kanto), « you may exile a creature card from your graveyard. When you do, … »
+  // (Kishla Trawlers) : le coût est payé pendant la résolution (`mayPayCost`), puis la capacité réflexe choisit ses cibles.
+  {
+    const mc = /^you may ([^.]+)\. When you do, /i.exec(bare);
+    const cost = mc ? resolutionCostOf(mc[1]!) : null;
+    if (cost && !cost.energy) {
+      const parsed = parseSpellEffects(cap(bare), "~");
+      if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
+    }
   }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
@@ -285,6 +296,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Smuggler's Copter : « you may draw a card. If you do, discard a card. » (filtrer : piocher puis défausser, au choix).
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
+  // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
+  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of [^.]+?)\.?$/i.exec(text);
+  if (mayBecome) {
+    const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}`, "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
   // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.
@@ -330,6 +347,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   if (/^you may put an? [^.]+? card from your hand onto the battlefield\. Then\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
     const parsed = parseSpellEffects(cap(text.replace(/^you may /i, "")), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "putFromHand") return { effects: parsed, optional: false };
+  }
+  // Breathkeeper Seraph : « you may return it … at the beginning of your next upkeep » : le choix appartient à la capacité retardée (603.7),
+  // il se fait à sa résolution ; la capacité « dies » elle-même n'est pas facultative.
+  if (/^you may return (?:it|~) to the battlefield under its owner's control at the beginning of your next upkeep\.?$/i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: false };
   }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
@@ -403,6 +426,10 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
     .replace(/\buntil end of turn, you may cast them\.?$/i, "")
+    // Anep, Reckless Impulse : « Until the end of your next turn, you may play those cards » : une permission (`playExiledThisTurn.untilNextTurnEnd`), pas un choix à la résolution.
+    .replace(/\buntil the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)\.?$/i, "")
+    // Descendants' Path : « If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost » (choix à la résolution, `revealTopCastSharingType`).
+    .replace(/\bIf it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost\. /i, "")
     // Mysterious Stranger : « You may cast the copy without paying its mana cost » (choix à la résolution, `exileGraveyardTargetsCopyRandom`).
     .replace(/\. You may cast the copy without paying its mana cost\.?$/i, "")
     // Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (choix à la résolution, `castFromHandFree`).
@@ -417,6 +444,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\byou may roll again\.?$/i, "")
     // The Seventh Doctor : « If they guessed wrong, you may cast it without paying its mana cost » (choix à la résolution, `guessHandCard`).
     .replace(/\. If they guessed wrong, you may cast it without paying its mana cost\./i, ".")
+    // Gathering Stone : « If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't …, you may put it into your graveyard » (choix à la résolution, `lookTopChosen`).
+    .replace(/\bIf it's a card of the chosen type, you may reveal it and put it into your hand\.(?: If you don't put the card into your hand, you may put it into your graveyard\.?)?$/i, "")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

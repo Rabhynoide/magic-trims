@@ -146,7 +146,7 @@ export interface MiseAJourOptions {
 }
 
 /** Une table retient la mise à jour si une partie y est commencée et non finie, ou si des joueurs attendent au salon. */
-export function partieEnCours(t: TableInfo): boolean {
+function partieEnCours(t: TableInfo): boolean {
   return !t.finished && (t.started || t.connected > 0);
 }
 

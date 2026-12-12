@@ -106,7 +106,7 @@ export const deckTime = (d: SavedDeck) => d.updatedAt ?? d.importedAt;
  * pour que `scripts/bots/campagne.mts` joue aussi les decks importés et ceux de la communauté. Sans effet hors Electron.
  */
 let miroirTimer: ReturnType<typeof setTimeout> | undefined;
-export function mirrorForCampaign(): void {
+function mirrorForCampaign(): void {
   if (!window.magic?.writeCampaignMirror) return;
   clearTimeout(miroirTimer);
   miroirTimer = setTimeout(() => {

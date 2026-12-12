@@ -129,7 +129,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     }
     // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et
     // « Whenever another creature you control enters, if this creature is unpaired, you may pair it with that creature ».
-    if (/^soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
+    // Breathkeeper Seraph : « Flying, soulbond » (dans une liste de mots-clés, les autres sont lus ailleurs).
+    if (/^(?:[a-z ]+, )*soulbond$/i.test(line.replace(/\s*\(.*\)\s*$/, "").trim())) {
       result.triggers.push(
         { text: "Soulbond", condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair" }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "self" } },
         { text: "Soulbond", condition: { on: "enters", self: false, another: true, creature: true, whose: "you" }, effects: { targets: [], effects: [{ type: "soulbondPair", event: true }], unknown: [] }, ifUntapped: false, optional: false, ifState: { soulbond: "event" } },
@@ -324,8 +325,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
+    // April O'Neil : « a Mutant, Ninja, or Turtle you control enters, … » : la liste de sous-types contient des virgules.
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
-    const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -470,9 +472,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|it's the first combat phase of (?:the|your) turn|it's your main phase|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
-      if (stateIf && stateCond && stateCond.kind !== "self" && stateCond.kind !== "targets") {
+      if (stateIf && stateCond && (stateCond.kind !== "self" || ["firstCombatPhase", "firstCombatPhaseYourTurn", "yourMainPhase"].includes(stateCond.state)) && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
         body = stateIf[2]!;
         // Zimone, All-Questioning : « … you control a prime number of lands, …, then put that many +1/+1 counters on it » : « that many » = ce nombre.
@@ -558,6 +560,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         if (wasKicked[1]) ifKickedWith = wasKicked[1].toUpperCase();
         if (wasKicked[2]) ifKickedTimes = 2;
         body = wasKicked[3]!;
+      }
+      // Incarnations (Deceit, Emptiness, Vibrance) : « if {B}{B} was spent to cast it, … » (intervening if, 603.4).
+      let ifManaSpent: string | undefined;
+      const manaWasSpent = /^if ((?:\{[WUBRGC]\})+) was spent to cast (?:it|~|this (?:spell|creature|permanent|artifact))(?:,| and) (.+)$/i.exec(body);
+      if (manaWasSpent && condition?.on === "enters" && condition.self) {
+        ifManaSpent = [...manaWasSpent[1]!.matchAll(/\{(.)\}/g)].map((x) => x[1]!.toUpperCase()).join("");
+        body = manaWasSpent[2]!;
       }
       let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
@@ -645,6 +654,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),
         ...(ifCastAlt ? { ifCastAlt } : {}),
+        ...(ifManaSpent ? { ifManaSpent } : {}),
       });
       continue;
     }
@@ -674,7 +684,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Avec un effet sur le contrôleur que lit `manaOptionsDetailed` (« ~ deals N damage to you », « You lose N life » : Ancient Tomb,
       // terrains de douleur), aussi : c'est une capacité de mana (605.1a), sans la pile (605.3b), même si la phrase « Add {B} or {R} » n'est pas lue ici.
       if (manaRiderLine(tilde)) continue;
-      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer")) {
+      if (activated.mana && activated.effects.effects.length > 0 && activated.effects.effects.every((e) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo") && activated.cost.tap && !activated.cost.mana && !activated.cost.life && !activated.cost.sacrificeSelf && !activated.cost.sacrifice && !activated.cost.tapOthers && !activated.cost.removeCounter && !activated.cost.energy && !activated.effects.effects.some((e) => e.type === "manaPer" || (e.type === "manaCombo" && typeof e.count !== "number" && e.count !== "X"))) {
         continue;
       }
       result.activated.push({ ...activated, text: line });

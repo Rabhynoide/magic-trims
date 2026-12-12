@@ -11,6 +11,7 @@ import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { parseStaticCondition, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
+import type { ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
 import { RE_DEFAUSSER_SA_MAIN } from "./motifs-phrases.js";
 
@@ -86,6 +87,8 @@ export interface ActivationCost {
   /** « Remove a charge counter from this Vehicle » (Reckoner Bankbuster) : retirer des marqueurs de la source. */
   /** Stalking Leonin : « Reveal the player you chose ». */
   revealSecretPlayer?: boolean;
+  /** Barrenton Medic : « Put a -1/-1 counter on this creature: Untap this creature. » (coût : poser des marqueurs sur la source). */
+  putCounter?: { kind: string; count: number };
   removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -219,6 +222,10 @@ function parseActivationCost(text: string): ActivationCost | null {
       const filter: GraveyardFilter = { types: m[3] ? m[3].trim().toLowerCase().split(" or ") : [], whose: "you", ...(m[2] ? { legendary: true } : {}) };
       cost.exileFromGraveyard = { count, filter };
     }
+    // Barrenton Medic : « Put a -1/-1 counter on ~ » en coût.
+    else if ((m = /^put (a|an|one|two|three) ([\w+/-]+) counters? on ~$/i.exec(part))) {
+      cost.putCounter = { kind: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]! };
+    }
     // Khalni Heart Expedition : « Remove three quest counters from this enchantment and sacrifice it ».
     // Trenzalore Clocktower : « Remove twelve time counters from ~ and exile it ».
     else if ((m = /^remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+) ([\w+/-]+) counters? from ~( and (sacrifice|exile) (?:it|~))?$/i.exec(part))) {
@@ -287,6 +294,57 @@ function parseActivationCost(text: string): ActivationCost | null {
     } else return null;
   }
   return cost;
+}
+
+/**
+ * 603.12 / 608.2c : le coût d'un « you may <coût>. When you do, … » payé pendant la résolution (`mayPayCost`) : « tap two untapped creatures you control »,
+ * « sacrifice another creature », « exile two cards from your graveyard », « discard a creature card », « remove two oil counters from it », « pay 2 life »,
+ * « pay {E}{E} », « tap him », reliés par « and ». `null` si une partie n'est pas comprise ou demande du mana (payé autrement, `payMana` des déclencheurs).
+ */
+export function resolutionCostOf(text: string): ResolutionCost | null {
+  const t = text.trim().replace(/\.$/, "");
+  if (/\{(?!E\})[^}]+\}/.test(t)) return null;
+  const parts = t.split(/,? and |, /i).map((p) => p.trim().replace(/ from (?:it|him|her|this creature|this artifact|this permanent)$/i, " from ~"));
+  const out: ResolutionCost = { text: t };
+  for (const part of parts) {
+    if (/^tap (?:~|it|him|her|this creature)$/i.test(part)) {
+      out.tapSelf = true;
+      continue;
+    }
+    // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
+    const another = /^tap another untapped (.+? you control)$/i.exec(part);
+    if (another) {
+      const filter = parsePermanentFilterText(another[1]!);
+      if (!filter || out.tapOthers) return null;
+      out.tapOthers = { count: 1, filter: { ...filter, controller: "you", state: "untapped" } };
+      continue;
+    }
+    const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapAttached || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.exileFromGraveyard?.countX || c.removeCounter?.any) return null;
+    if (c.life) out.life = (out.life ?? 0) + c.life;
+    if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
+    if (c.sacrifice) {
+      if (out.sacrifice) return null;
+      out.sacrifice = { filter: c.sacrifice, count: c.sacrificeCount ?? 1, ...(c.sacrificeOther ? { another: true } : {}) };
+    }
+    if (c.tapOthers) {
+      if (out.tapOthers) return null;
+      out.tapOthers = c.tapOthers;
+    }
+    if (c.exileFromGraveyard) {
+      if (out.exileFromGraveyard) return null;
+      out.exileFromGraveyard = { filter: c.exileFromGraveyard.filter, count: c.exileFromGraveyard.count };
+    }
+    if (c.discardCards) {
+      if (out.discard) return null;
+      out.discard = { count: c.discardCards, ...(c.discardType ? { type: c.discardType } : {}), ...(c.discardSubtype ? { subtype: c.discardSubtype } : {}), ...(c.discardFilter ? { filter: c.discardFilter } : {}) };
+    }
+    if (c.removeCounter) {
+      if (out.removeCounter) return null;
+      out.removeCounter = { kind: c.removeCounter.kind, count: c.removeCounter.count };
+    }
+  }
+  return Object.keys(out).length > 1 ? out : null;
 }
 
 /**
@@ -613,7 +671,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
   const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => e.type === "returnSelf" || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo";

@@ -27,6 +27,18 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Adarkar Valkyrie : « When target creature other than this creature dies this turn, return that card to the battlefield under your control. »
+  // (603.7c : la cible est choisie à l'activation, la capacité retardée ne vaut que pour elle et ce tour).
+  if ((m = /^when (another )?target (.+?)( other than (?:this creature|~))? dies this turn, (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const text = `Whenever a creature dies, ${m[4]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (filter?.types.includes("creature") && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[1] || m[3] ? { another: true } : {}) });
+      result.effects.push({ type: "delayedTrigger", text, once: true, target: t });
+      return true;
+    }
+  }
   // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
   if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
     const that = /^that creature$/i.test(m[2]!);
@@ -128,6 +140,12 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Breathkeeper Seraph (don d'âme liée) : « When this creature dies, you may return it to the battlefield under its owner's control at the
+  // beginning of your next upkeep. » : une capacité retardée (603.7) ; le « may » se décide à sa résolution, la carte doit être encore au cimetière.
+  if ((m = /^(you may )?return (?:it|~) to the battlefield under its owner's control at the beginning of your next upkeep$/i.exec(s))) {
+    result.effects.push({ type: "delayedNextUpkeep", who: "you", body: `${m[1] ? "you may " : ""}return ~ from your graveyard to the battlefield`, yours: true });
+    return true;
+  }
   if (/^at the beginning of your next upkeep, you may cast that card without paying its mana cost$/i.test(s) && result.effects.at(-1)?.type === "exileGraveyardCard") {
     result.effects.push({ type: "delayedCastExiled", target: (result.effects.at(-1) as Extract<Effect, { type: "exileGraveyardCard" }>).target });
     return true;
@@ -214,6 +232,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Bronzebeak Foragers : « put target card with mana value X exiled with this creature into its owner's graveyard ».
+  if ((m = /^put target card( with mana value X)? exiled with (?:~|this [a-z]+|it) into its owner's graveyard$/i.exec(s))) {
+    result.effects.push({ type: "exiledToGraveyard", target: target({ label: "carte exilée avec cette créature", exiledWithSource: { ...(m[1] ? { manaValueX: true } : {}) } }) });
+    return true;
+  }
   // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
   if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
     const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
@@ -264,6 +287,16 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const t = tf ? (filter ? target({ label: permanentLabel(filter), permanent: filter }) : -1) : result.targets.length - 1;
     if (t >= 0) {
       result.effects.push({ type: "grantTrigger", target: t, text: `${m[2]!}.` });
+      return true;
+    }
+  }
+  // Descendants' Path : révélation du dessus, lancer gratuit s'il partage un type de créature avec une créature que l'on contrôle, sinon (ou si on ne la lance pas) dessous.
+  if (/^reveal the top card of your library$/i.test(s)) {
+    const i = sentences.indexOf(sentence);
+    if (/^if it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost\.?$/i.test(sentences[i + 1]?.trim() ?? "") &&
+      /^if you don't cast it, put it on the bottom of your library\.?$/i.test(sentences[i + 2]?.trim() ?? "")) {
+      result.effects.push({ type: "revealTopCastSharingType" });
+      followUps.push(/^if it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost$/i, /^if you don't cast it, put it on the bottom of your library$/i);
       return true;
     }
   }

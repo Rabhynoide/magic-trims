@@ -59,6 +59,8 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
   [/^Friends forever$/i, "Amis pour toujours"],
   [/^Choose a Background$/i, "Choisissez un historique"],
   [/^Doctor's companion$/i, "Compagnon du Docteur"],
+  // Jegantha : « Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost. » (702.139a : capacité qui ne joue qu'en dehors de la partie, pour construire le deck).
+  [/^Companion\s*[—–-]\s*.+$/i, "Compagnon"],
   [/^.+ can be your commander\.?$/i, "Peut être votre commandant"],
 ];
 
@@ -99,10 +101,15 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   // « Partner with X » : la paire est vérifiée au deck ; à l'arrivée, un joueur ciblé peut chercher le partenaire (capacité déclenchée, triggers.ts).
   if (/^Partner with [^.]+$/i.test(line)) return { title: "Partenaire avec", status: "auto" };
+  // Épuiser (701.43) : « You may exert this creature as it attacks. » se choisit en déclarant les attaquants (`declareAttackers`, `mayExert`).
+  if (/^You may exert (?:this creature|~|[A-Z][^.]*?) as (?:it|he|she|they) attacks?\.?$/.test(line)) return { title: "Épuiser", status: "auto" };
+
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).
+  if (/^Kicker (?:\{[^}]+\})*\{X\}(?:\{[^}]+\})*\. X can't be 0\.?$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
   if (/^Squad\b/.test(line) && squadCost(line)) return { title: "Escouade", status: "auto" };
@@ -137,6 +144,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   // Vitesse maximale (702.179f) : « Max speed — {T}: Add {C}{C}. » (seulement à la vitesse 4, `activateIf`).
+  if (/^Corrupted\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (Corrompu)", status: "auto" };
   if (/^Max speed\s*[—–-]\s*\{T\}: Add /i.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (vitesse maximale)", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
@@ -241,6 +249,7 @@ export interface AbilityReportItem {
 /** Noms français des mots-clés gérés, avec ce que fait le moteur. */
 export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   flying: { name: "Vol", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée." },
+  soulbond: { name: "Âme liée", help: "Peut s'apparier à une autre créature non appariée que tu contrôles quand l'une des deux arrive ; elles le restent tant que tu les contrôles toutes les deux." },
   reach: { name: "Portée", help: "Peut bloquer les créatures avec le vol." },
   vigilance: { name: "Vigilance", help: "Attaquer ne la fait pas s'engager." },
   haste: { name: "Célérité", help: "Peut attaquer et s'engager dès son arrivée." },

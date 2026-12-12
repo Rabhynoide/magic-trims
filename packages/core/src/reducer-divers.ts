@@ -12,7 +12,7 @@ import { addRevealed, emit, newInstance } from "./reducer-instances.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
-import { applySpellEffects } from "./reducer-effets.js";
+import { applySpellEffects, TYPE_FR } from "./reducer-effets.js";
 import { gameLosers, leaveGame } from "./reducer-joueurs.js";
 import { ActionError } from "./reducer-types.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -443,9 +443,9 @@ export function names(players: PlayerState[]): string {
 
 
 /** Nom public d'un permanent face cachée (708.2 : il n'a pas de nom ; seul son contrôleur connaît la face, 708.5-708.6). */
-export const FACE_DOWN_PERMANENT_NAME = "une créature face cachée";
+const FACE_DOWN_PERMANENT_NAME = "une créature face cachée";
 /** Nom public d'un sort face cachée sur la pile (morph, déguisement : 708.4). */
-export const FACE_DOWN_SPELL_NAME = "un sort face cachée";
+const FACE_DOWN_SPELL_NAME = "un sort face cachée";
 
 /**
  * Le nom d'une carte tel que tous les joueurs le voient (journal, libellés de choix, messages envoyés à chaque client).
@@ -668,6 +668,14 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
   let source = sourceId ? g.cards[sourceId] : undefined;
   if (!source) return;
   source = editCardOf(g, source);
+  // Muldrotha : le type de permanent utilisé (au choix si la carte en a plusieurs) ; les autres types restent disponibles ce tour.
+  if (!top && gy?.freeTypes) {
+    const pick = gy.freeTypes.length === 1 ? gy.freeTypes[0]! : askReplacementChoice(actor.id, `${cardName(g, source)} : quel type de permanent ${cardName(g, played)} utilise-t-il ?`, gy.freeTypes.map((t) => ({ id: t, label: TYPE_FR[t.toLowerCase()] ?? t })), gy.freeTypes[0]!);
+    const used = source.graveyardTypesUsed?.turn === g.turn.number ? source.graveyardTypesUsed.types : [];
+    source.graveyardTypesUsed = { turn: g.turn.number, types: [...used, pick] };
+    log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} de son cimetière (type ${pick}).`);
+    return;
+  }
   source.altGrantTurn = g.turn.number;
   const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
