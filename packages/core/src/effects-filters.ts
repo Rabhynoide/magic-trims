@@ -265,10 +265,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     t = t.slice(0, mv.index);
   }
   // Wave Goodbye : « creature without a +1/+1 counter on it » ; Damning Verdict : « creatures with no counters on them » ; « creature with a counter on it ».
-  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|an? (\+1\/\+1|-1\/-1|[a-z]+) counter) on (?:it|them))$/.exec(t);
+  // Mutational Advantage : « permanents you control with counters on them » ; « creatures with +1/+1 counters on them ».
+  const counterSuffix = / (?:without an? (\+1\/\+1|-1\/-1|[a-z]+) counter on (?:it|them)|with (no counters|an? counter|counters|an? (\+1\/\+1|-1\/-1|[a-z]+) counter|(\+1\/\+1|-1\/-1|(?!(?:no|one|two|three|four|five|six|seven|eight|nine|ten)\b)[a-z]+) counters) on (?:it|them))$/.exec(t);
   if (counterSuffix) {
     if (counterSuffix[1]) filter.withoutCounter = counterSuffix[1];
-    else if (counterSuffix[3]) filter.withCounter = counterSuffix[3];
+    else if (counterSuffix[3] ?? counterSuffix[4]) filter.withCounter = (counterSuffix[3] ?? counterSuffix[4])!;
     else filter.counters = counterSuffix[2] === "no counters" ? "none" : "any";
     t = t.slice(0, counterSuffix.index);
   }
