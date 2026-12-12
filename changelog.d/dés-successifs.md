@@ -1,0 +1,1 @@
+- Les jets de dé d'une même capacité (par exemple le d20 de Delina qui relance) sont tous montrés à l'écran, l'un après l'autre, au lieu du seul dernier (issue 707).

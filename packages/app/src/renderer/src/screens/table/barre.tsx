@@ -7,11 +7,11 @@ import { act, hasPriority } from "./utils";
 import { ManualManaToggle } from "./panneaux";
 import { BugReportButton } from "../../components/BugReport";
 
-/** Dernier événement public du journal (pile ou face, dé, vote), gardé quelques secondes au centre de la table. */
-export function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
+/** Événements publics du journal (pile ou face, dé, vote) : mis en file pour que chaque jet soit montré, l'un après l'autre. */
+function useTableEvent(view: GameView): (TableEvent & { key: number }) | null {
   const last = view.log.length > 0 ? view.log[view.log.length - 1]!.seq : 0;
   const seen = useRef(last);
-  const [event, setEvent] = useState<(TableEvent & { key: number }) | null>(null);
+  const [queue, setQueue] = useState<(TableEvent & { key: number })[]>([]);
   useEffect(() => {
     if (last <= seen.current) {
       seen.current = last;
@@ -19,16 +19,21 @@ export function useTableEvent(view: GameView): (TableEvent & { key: number }) | 
     }
     const fresh = view.log.filter((e) => e.seq > seen.current);
     seen.current = last;
-    for (const e of fresh.reverse()) {
-      const found = tableEventFromLog(e.message);
-      if (found) return setEvent({ ...found, key: e.seq });
+    const found: (TableEvent & { key: number })[] = [];
+    for (const e of fresh) {
+      const ev = tableEventFromLog(e.message);
+      if (ev) found.push({ ...ev, key: e.seq });
     }
+    if (found.length > 0) setQueue((q) => [...q, ...found].slice(-12));
   }, [last]);
+  const event = queue[0] ?? null;
+  const waiting = queue.length > 1;
   useEffect(() => {
     if (!event) return;
-    const t = setTimeout(() => setEvent(null), 4000);
+    // Un jet suivi d'un autre cède la place plus vite (le temps de voir le résultat).
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), waiting ? 2200 : 4000);
     return () => clearTimeout(t);
-  }, [event?.key]);
+  }, [event?.key, waiting]);
   return event;
 }
 
