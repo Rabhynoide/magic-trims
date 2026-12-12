@@ -496,6 +496,10 @@ export interface CardInstance {
     fromLibrary?: boolean;
     /** Amped Raptor : coût alternatif (118.9) : des {E} égaux à la valeur de mana au lieu du coût de mana. */
     energyForMv?: boolean;
+    /** Nashi, Moon Sage's Scion : coût alternatif (118.9) : des points de vie égaux à la valeur de mana au lieu du coût de mana (pour un sort ; un terrain se joue sans rien payer). */
+    lifeForMv?: boolean;
+    /** Nashi : « you may play one of those cards » : un seul du groupe (les autres cartes de même groupe perdent leur autorisation une fois l'une jouée). */
+    oneOf?: string;
     /** Se lance par cette face (Siège vaincu : on le lance transformé, face 1). */
     castFace?: number;
     /** Aminatou's Augury : « for each nonland card type, … a spell of that type » : le groupe dont les types utilisés sont dans `typeQuotas`. */
@@ -503,6 +507,8 @@ export interface CardInstance {
   };
   /** Lancé depuis l'exil après avoir été présagé (« If this spell was foretold »). */
   foretold?: boolean;
+  /** Chiffrement (702.99) : la carte exilée est chiffrée sur cette créature (tant qu'elle reste sur le champ de bataille). */
+  encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
   /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */

@@ -6,7 +6,7 @@ import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds,
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
-import { DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
+import { CIPHER_TEXT, DISGUISE_WARD, GRANTED_KEY, MADNESS_CAST, MAX_TRIGGERS_PER_ACTION, MIRACLE_CAST, SUSPEND_CAST, SUSPEND_TICK, TRIGGER_KEY, damageBatchKey, extraTriggers, newInstance, priorityUnits, triggerIdentity } from "./reducer-instances.js";
 import { RADIATION_TEXT, SPEED_TEXT, designationCard, log } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { modalAtStack } from "./reducer-sorts.js";
@@ -170,6 +170,13 @@ export function flushTriggers(g: GameState): boolean {
       if (event.type === "toGraveyard") {
         const gy = g.cards[event.cardId];
         if (gy?.zone === "graveyard" && !sources.some((s) => s.card.instanceId === gy.instanceId && s.graveyard)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+      }
+      // Chiffrement (702.99) : la créature sur laquelle une carte est chiffrée a la capacité déclenchée « Whenever this creature deals combat damage to a player, … ».
+      if (event.type === "combatDamage") {
+        const enc = g.cards[event.cardId];
+        if (enc?.zone === "battlefield" && Object.values(g.cards).some((c) => c.zone === "exile" && c.encodedOn === enc.instanceId)) {
+          sources.push({ card: enc, dataId: enc.cardId, faceIndex: enc.faceIndex, granted: [CIPHER_TEXT], suspendOnly: true });
+        }
       }
       // « When you cast this spell » : le sort lui-même, sur la pile.
       if (event.type === "cast") {

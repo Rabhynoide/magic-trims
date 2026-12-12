@@ -1161,6 +1161,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${caster.name} peut lancer gratuitement ce tour, parmi ${plural(n, "carte exilée", "cartes exilées")}, un sort de chaque type de carte non-terrain (${sourceName}).`);
       break;
     }
+    case "opponentChoosesHand": {
+      // Extract Brain : le lanceur regarde les cartes choisies (701.20 : regarder n'est pas révéler).
+      const ids = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "hand");
+      if (ids.length > 0) {
+        for (const id of ids) addRevealed(g, g.cards[id]!, [caster.id]);
+        announceReveal(g, g.cards[ids[0]!]!.ownerId, ids, [caster.id], "Cartes choisies");
+        log(g, null, `${caster.name} regarde ${plural(ids.length, "carte")} choisie(s) dans la main de ${g.players[g.cards[ids[0]!]!.ownerId]!.name} (${sourceName}).`);
+      }
+      break;
+    }
     case "exileUntil": {
       // Dazzling Sphinx, Chaos Wand, Stolen Goods : le joueur exile jusqu'à une carte du type voulu ; le lanceur peut la lancer gratuitement.
       state.exiledThisWay = [];

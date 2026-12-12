@@ -367,6 +367,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (card.ability) return !!spec.stackAbility && (card.ability.activated ? !!spec.stackAbility.activated : !!spec.stackAbility.triggered) && !(spec.singleTarget && (card.targets?.length ?? 0) !== 1) && !(spec.stackAbility.youControl && card.controllerId !== casterId);
     if (!spec.spell) return false;
     if (spec.spell.youControl && card.controllerId !== casterId) return false;
+    if (spec.spell.opponentControls && card.controllerId === casterId) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
     if (spec.spell.maxManaValue !== undefined) {

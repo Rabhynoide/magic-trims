@@ -20,7 +20,7 @@ export interface CardSupport {
   unknown: string[];
 }
 
-const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second"].map((k) => k.toLowerCase()));
+const HANDLED_KEYWORDS = new Set([...COMBAT_KEYWORDS, "Flash", "Exploit", "Read ahead", "Evoke", "Changeling", "Rebound", "Cascade", "Myriad", "Foretell", "Improvise", "Delve", "Madness", "Retrace", "Jump-start", "Flashback", "Convoke", "Disturb", "Devoid", "Daybound", "Nightbound", "Mutate", "Aftermath", "Umbra armor", "Totem armor", "Split second", "Cipher"].map((k) => k.toLowerCase()));
 
 /** Ce que le moteur fait d'une ligne de texte d'un permanent. */
 interface LineStatus {
@@ -294,6 +294,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   encore: { name: "Encore", help: "Depuis le cimetière, en l'exilant : un jeton copie par adversaire, qui l'attaque, avec la célérité, sacrifié à la fin du tour." },
   retrace: { name: "Retracer", help: "Peut se lancer depuis ton cimetière en défaussant une carte de terrain en plus de ses autres coûts." },
   "jump-start": { name: "Saut", help: "Peut se lancer depuis ton cimetière en défaussant une carte en plus ; il est ensuite exilé." },
+  cipher: { name: "Chiffrement", help: "Après sa résolution, tu peux exiler cette carte chiffrée sur une créature que tu contrôles ; chaque fois que cette créature blesse un joueur, tu peux lancer une copie de la carte sans payer son coût de mana." },
   rebound: { name: "Rebond", help: "Lancé depuis la main, il est exilé en se résolvant ; tu peux le relancer gratuitement à ton prochain entretien." },
   annihilator: { name: "Annihilateur", help: "Quand elle attaque, le joueur défenseur sacrifie autant de permanents." },
   evoke: { name: "Évocation", help: "Peut se lancer pour son coût d'évocation ; elle est alors sacrifiée en arrivant." },

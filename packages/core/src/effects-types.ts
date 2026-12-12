@@ -387,6 +387,8 @@ export interface SpellFilter {
   colorless?: boolean;
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
+  /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
+  opponentControls?: boolean;
 }
 
 /** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
@@ -956,7 +958,7 @@ type EffectBase =
   | { type: "counterAllSpells" }
   | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop" }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
-  | { type: "spellToZone"; target: number; to: "exile" | "hand" }
+  | { type: "spellToZone"; target: number; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
   | { type: "counterTriggering" }
   /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
@@ -980,7 +982,9 @@ type EffectBase =
    */
   /** Everybody Lives! : « Players gain hexproof until end of turn », « Players can't lose life this turn and players can't lose the game or win the game this turn ». */
   | { type: "playersTurnShield"; hexproof?: boolean; cantLoseLife?: boolean; cantLoseGame?: boolean; cantWinGame?: boolean }
-  | { type: "castFromHandFree"; /** Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards » (main vue seulement par le lanceur, tout sort non-terrain si `types` est absent). */ lookOnly?: boolean; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
+  /** Extract Brain : « Target opponent chooses X cards from their hand. Look at those cards. » (le joueur visé choisit, le lanceur les regarde ; `castFromHandFree.fromChosen` suit). */
+  | { type: "opponentChoosesHand"; who: Who; count: Amount }
+  | { type: "castFromHandFree"; /** Extract Brain : seulement parmi les cartes choisies par l'effet `opponentChoosesHand` précédent. */ fromChosen?: boolean; /** Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards » (main vue seulement par le lanceur, tout sort non-terrain si `types` est absent). */ lookOnly?: boolean; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
   /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
   | { type: "exiledToHandUnlessCast" }
   /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
@@ -1190,6 +1194,8 @@ type EffectBase =
   | { type: "toHandAtEndOfCombat"; of?: { target: number }; /** Wall of Tears : « blocks a creature, return that creature » : la créature bloquée par la source de l'événement. */ blocked?: true }
   /** Gix : « You may play lands and cast spells from among cards exiled this way without paying their mana costs » (sans limite de durée). */
   /** `paid` : Praetor's Grasp, « You may play that card for as long as it remains exiled » (en payant son coût). */
+  /** Nashi, Moon Sage's Scion : « Until end of turn, you may play one of those cards. If you cast a spell this way, pay life equal to its mana value rather than paying its mana cost. » (une seule des cartes exilées ; `castPermission.oneOf`). */
+  | { type: "playOneExiledPayLife" }
   | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Hostage Taker : « mana of any type can be spent to cast that spell ». */ anyType?: boolean; /** Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards … » : ce tour seulement, et seulement ces sorts. */ thisTurn?: boolean; notTypes?: string[]; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
   | { type: "defenderSacrifices"; count: number }
@@ -1486,7 +1492,8 @@ type EffectBase =
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" }
   /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
-  | { type: "putExiledLand"; types: string[] }
+  /** Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (`any` : autant de cartes qu'on veut, parmi celles exilées du joueur visé par `exileTop`). */
+  | { type: "putExiledLand"; types: string[]; any?: boolean }
   /** Aminatou's Augury : « Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost. » */
   | { type: "castExiledPerType" }
   /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
@@ -1574,6 +1581,8 @@ type EffectBase =
    * weren't cast this way on the bottom of their library in a random order ». Sinon, les cartes restent exilées et la dernière (« that card ») est la carte exilée par l'effet.
    */
   | { type: "exileUntil"; who: Who; /** Types acceptés (« instant or sorcery ») ; vide : toute carte non-terrain. */ types: string[]; castFree?: boolean; bottomRest?: boolean }
+  /** Chiffrement (702.99a) : « its controller may cast a copy of the encoded card without paying its mana cost » (les cartes chiffrées sur la source, une copie à la fois, au choix). */
+  | { type: "castCopyEncoded" }
   /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
   | { type: "castCopyEventCard" }
   /**

@@ -8,7 +8,7 @@ import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { assertSorceryTiming, faceTypeLine } from "./reducer-mana.js";
-import { cardName, log, plural, usePlayPermission } from "./reducer-divers.js";
+import { cardName, consumeOneOf, log, plural, usePlayPermission } from "./reducer-divers.js";
 import { addRevealed, emit, samePriorityUnit } from "./reducer-instances.js";
 import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pile.js";
 import { addCounters } from "./reducer-marqueurs.js";
@@ -51,7 +51,9 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     card.faceIndex = faceIndex;
     // Le terrain est joué avant d'arriver : « joue Game Trail » précède « révèle Forest : Game Trail arrive dégagé ».
     log(g, actor.id, `${actor.name} joue ${cardName(g, card)}.`);
+    const oneOf = card.castPermission?.oneOf;
     const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
+    consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;
     usePlayPermission(g, actor, played, topPlay, gyPlay);
     emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });

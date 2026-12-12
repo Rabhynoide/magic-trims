@@ -662,6 +662,14 @@ export function unprepare(g: GameState, card: CardInstance): void {
  * est consommée ; « When you do, create a Food token » (603.12, capacité réflexe mise sur la pile) ; « it gains "If this permanent would
  * leave the battlefield, exile it instead…" » (sur le sort, puis sur le permanent qu'il devient).
  */
+/** Nashi : une carte du groupe « play one of those cards » vient d'être jouée : les autres cartes du groupe ne sont plus jouables. */
+export function consumeOneOf(g: GameState, group: string | undefined, exceptId: CardInstanceId): void {
+  if (!group) return;
+  for (const c of Object.values(g.cards)) {
+    if (c.instanceId !== exceptId && c.castPermission?.oneOf === group) delete editCardOf(g, c).castPermission;
+  }
+}
+
 export function usePlayPermission(g: GameState, actor: PlayerState, played: CardInstance, top: ReturnType<typeof topPlayOption>, gy: ReturnType<typeof graveyardPlayOption>): void {
   if (gy?.self && !top) return;
   const sourceId = top?.onceSource ?? gy?.sourceId;

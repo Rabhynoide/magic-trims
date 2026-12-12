@@ -282,6 +282,19 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} choisit ${cardName(g, c)} : il peut la jouer ce tour sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "playOneExiledPayLife": {
+      // Nashi : une seule des cartes exilées se joue ce tour ; un sort se lance en payant des PV égaux à sa valeur de mana (118.9).
+      const group = `${source.instanceId}:${g.turn.number}:${state.exiledThisWay.join(",")}`;
+      const names: string[] = [];
+      for (const id of state.exiledThisWay) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "exile") continue;
+        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true, lifeForMv: true, oneOf: group };
+        names.push(cardName(g, c));
+      }
+      if (names.length > 0) log(g, null, `${caster.name} peut jouer l'une de ces cartes ce tour (${names.join(", ")}) : un sort se lance en payant des PV égaux à sa valeur de mana (${sourceName}).`);
+      break;
+    }
     case "playExiledFree": {
       // Unstable Amulet : la carte exilée la fois d'avant par cette source n'est plus jouable.
       const by = effect.untilNextExile ? (ability?.sourceId ?? source.instanceId) : undefined;
@@ -400,6 +413,40 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
       emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
       log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "castCopyEncoded": {
+      // Chiffrement (702.99a) : une copie de chaque carte chiffrée sur la source peut être lancée (707.12) ; la carte reste exilée.
+      const holder = ability?.sourceId ?? source.instanceId;
+      if (g.cards[holder]?.zone !== "battlefield") break;
+      for (const c of Object.values(g.cards).filter((x) => x.zone === "exile" && x.encodedOn === holder)) {
+        const yes = askReplacementChoice(caster.id, `${sourceName} : lancer une copie de ${cardName(g, c)} sans payer son coût de mana ?`, [{ id: "yes", label: "Lancer la copie" }, { id: "no", label: "Ne pas la lancer" }], "yes");
+        if (yes !== "yes") continue;
+        const data = g.cardData[c.cardId]!;
+        const typeLine = data.faces?.[0]?.typeLine ?? data.typeLine;
+        const copy = newInstance(g, c.cardId, caster.id, "stack");
+        copy.faceIndex = c.faceIndex;
+        copy.isToken = true;
+        copy.spellCopy = true;
+        copy.targets = [];
+        // 601.2c : sans cible légale pour une cible obligatoire, la copie ne peut pas être lancée (elle cesse d'exister, 707.12).
+        const specs = spellEffectsOf(g, copy)?.targets ?? [];
+        if (specs.filter((s) => !s.upTo && !s.anyNumber).some((s) => legalTargets(g, s, caster.id, copy.instanceId).length === 0)) {
+          delete g.cards[copy.instanceId];
+          log(g, null, `La copie de ${cardName(g, c)} n'a aucune cible légale : elle ne peut pas être lancée.`);
+          continue;
+        }
+        g.stack.push(copy.instanceId);
+        if (specs.length > 0) {
+          copy.newTargets = true;
+          copy.freshTargets = true;
+        }
+        const record: CastRecord = { cardId: copy.instanceId, typeLine, colors: data.colors ?? [], manaValue: data.manaValue, fromHand: false, hasX: false };
+        const history = caster.castHistory?.turn === g.turn.number ? caster.castHistory.spells : [];
+        caster.castHistory = { turn: g.turn.number, spells: [...history, record] };
+        emit(g, { type: "cast", playerId: caster.id, cardId: copy.instanceId, typeLine, spell: record });
+        log(g, null, `${caster.name} lance une copie de ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      }
       break;
     }
     case "delayedTrigger": {

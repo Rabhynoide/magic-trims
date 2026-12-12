@@ -35,6 +35,24 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Choix scélérat : un effet d'une option que personne n'a prise ne demande rien (ses choix viennent après ceux du choix scélérat).
     if (effect.villain && card.choices?.[effect.villain.index] && villainChoosers(g, card, { villain: effect.villain.index, option: effect.villain.option }).length === 0) continue;
+    // Extract Brain : le joueur visé choisit X cartes de sa main (toutes s'il en a moins), que le lanceur regarde.
+    if (effect.type === "opponentChoosesHand") {
+      const w = effect.who;
+      const victimId = typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? targets[w.target]!.id : undefined;
+      const victim = victimId ? g.players[victimId] : undefined;
+      if (!victim || card.choices?.[index]) continue;
+      const n = effect.count === "X" ? (card.xValue ?? 0) : typeof effect.count === "number" ? effect.count : 0;
+      if (n <= 0 || victim.zones.hand.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      if (victim.zones.hand.length <= n) {
+        card.choices = { ...(card.choices ?? {}), [index]: [...victim.zones.hand] };
+        continue;
+      }
+      card.cardChoice = { index, options: [...victim.zones.hand], min: n, max: n, label: `Choisis ${n} carte${n > 1 ? "s" : ""} de ta main : ${controller.name} les regardera et pourra lancer l'un de ces sorts sans payer son coût de mana`, playerId: victim.id };
+      return true;
+    }
     // Numa : une fois les cibles choisies, le joueur attribue chaque marqueur au-delà du premier de chaque cible.
     if (effect.type === "distributeCounters" && card.choices?.[index]) {
       const n = card.xValue ?? 0;
@@ -1118,7 +1136,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         const victim = victimId ? g.players[victimId] : undefined;
         // 608.2c : la main est révélée avant le choix (« reveals their hand. You may cast … from among them ») : le lanceur
         // voit les cartes parmi lesquelles il choisit (interface, bot évalué). L'effet `revealHand` ne la révèle pas une 2e fois.
-        if (victim && !card.revealedHandFirst) {
+        if (victim && !card.revealedHandFirst && !effect.fromChosen) {
           if (effect.lookOnly) {
             // 701.20 : regarder n'est pas révéler : seul le lanceur voit la main.
             for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, [controller.id]);
@@ -1131,7 +1149,9 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           }
           card.revealedHandFirst = true;
         }
-        const among = (victim?.zones.hand ?? []).filter((id) => {
+        // Extract Brain : seulement les cartes que le joueur visé vient de choisir.
+        const chosenFirst = effect.fromChosen ? (card.choices?.[index - 1] ?? []) : null;
+        const among = (chosenFirst ? chosenFirst.filter((id) => victim?.zones.hand.includes(id)) : (victim?.zones.hand ?? [])).filter((id) => {
           const d = g.cardData[g.cards[id]!.cardId];
           const t = (d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "").toLowerCase();
           return !!d && (effect.types ? effect.types.some((ty) => new RegExp(`\\b${ty}\\b`).test(t)) : !/\bland\b/.test(t));
@@ -1551,15 +1571,17 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Aminatou's Augury : un terrain parmi les cartes que l'effet précédent exile du dessus de la bibliothèque.
     if (effect.type === "putExiledLand") {
       const exile = effects[index - 1];
-      const n = exile?.type === "exileTop" && exile.who === "you" && typeof exile.count === "number" ? exile.count : 0;
-      const top = controller.zones.library.slice(0, n);
+      // Oblivion Sower : les cartes exilées de la bibliothèque du joueur visé (« that player owns »).
+      const owner = effect.any && exile?.type === "exileTop" && typeof exile.who === "object" && "target" in exile.who && legal[exile.who.target] && targets[exile.who.target]?.kind === "player" ? g.players[targets[exile.who.target]!.id] : controller;
+      const n = exile?.type === "exileTop" && (exile.who === "you" || effect.any) && typeof exile.count === "number" ? exile.count : 0;
+      const top = (owner ?? controller).zones.library.slice(0, n);
       for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
       const options = top.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      card.cardChoice = { index, options, min: 0, max: 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront exilées, à mettre sur le champ de bataille` };
+      card.cardChoice = { index, options, min: 0, max: effect.any ? options.length : 1, shown: top, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront exilées, à mettre sur le champ de bataille` };
       return true;
     }
     // King Narfi's Betrayal : après « Each player mills four cards », au plus une carte du type demandé par cimetière (les cartes qui seront meulées comprises, révélées).

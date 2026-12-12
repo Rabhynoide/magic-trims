@@ -57,6 +57,13 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
+  // Extract Brain : « Target opponent chooses X cards from their hand. Look at those cards. You may cast a spell from among them without paying its mana cost. »
+  if ((m = /^(target opponent|target player) chooses X cards from their hand$/i.exec(s)) && /^look at those cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "") && /^you may cast a spell from among them without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "")) {
+    const who: Who = { target: target(playerTarget(m[1]!)) };
+    result.effects.push({ type: "opponentChoosesHand", who, count: "X" }, { type: "castFromHandFree", revealedOf: who, fromChosen: true });
+    followUps.push(/^look at those cards$/i, /^you may cast a spell from among them without paying its mana cost$/i);
+    return true;
+  }
   // Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards without paying its mana cost. » (main vue du seul lanceur).
   if (/^look at that player's hand$/i.test(s) && /^you may cast a spell from among those cards without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
     result.effects.push({ type: "castFromHandFree", revealedOf: "event", lookOnly: true });
