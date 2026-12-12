@@ -157,6 +157,7 @@ export function conditionMatches(
     case "attacks":
     case "blocks":
       if (c.on !== "combat" || !(event.type === "attacks" ? c.attacks : c.blocks)) return false;
+      if (c.first && !(event.type === "attacks" && event.first)) return false;
       if (c.enlisted && !g.combat?.enlisted?.[event.cardId]) return false;
       if (c.defender) {
         const attacked = g.combat?.attackers[event.cardId];

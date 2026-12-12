@@ -1227,6 +1227,8 @@ export interface GameState {
     /** Étapes d'entretien supplémentaires à venir (Paradox Haze), et entretiens déjà commencés ce tour. */
     extraUpkeeps?: number;
     upkeeps?: number;
+    /** Phases de combat commencées ce tour (« if it's the first combat phase of the turn »). */
+    combats?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
     extraPhases?: ("combat" | "main" | "beginning")[];
     /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */

@@ -242,6 +242,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const kw = (m[1] ?? m[2])?.toLowerCase();
     return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : {}) };
   }
+  if (/^~ attacks for the first time each turn$/i.test(t)) return { on: "combat", attacks: true, blocks: false, first: true };
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
     const what = m[1]!.toLowerCase();
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };

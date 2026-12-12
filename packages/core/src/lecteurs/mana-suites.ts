@@ -108,6 +108,11 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Najeela, Karlach, Hellkite Charger : « Untap all attacking creatures. They gain first strike until end of turn. » : les mêmes créatures (le filtre de l'effet précédent).
+  if ((m = /^(?:they|those creatures) gain (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapAll" && keywordList(m[1]!).length > 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    result.effects.push({ type: "grantAll", filter: (result.effects.at(-1) as Extract<Effect, { type: "untapAll" }>).filter, keywords: keywordList(m[1]!) });
+    return true;
+  }
   // « Target creature gets +3/+3 until end of turn. Untap that creature. » (Seedcradle Witch), « … Untap it. » : le même objet.
   if (/^untap (?:that creature|it)$/i.test(s)) {
     const last = result.effects.at(-1);
@@ -119,6 +124,11 @@ export function lireManaSuites(c: Lecture): boolean {
       result.effects.push({ type: "untapSelf" });
       return true;
     }
+  }
+  // Bloodthirster, Genji Glove, Finest Hour : « untap it / that creature » en première phrase = la créature de l'événement (la source elle-même pour « whenever ~ … »).
+  if (/^untap (?:it|that creature)$/i.test(s) && result.effects.length === 0 && result.targets.length === 0 && sentences.indexOf(sentence) === 0) {
+    result.effects.push({ type: "untapSelf", event: true });
+    return true;
   }
   // Sudden Spinnerets, Gift of the Viper, Crypsis : « … Untap it. » ; Colossal Heroics, Triton Tactics : « … Untap those creatures. » : les cibles de l'effet précédent
   // (sauf prise de contrôle, lue par son lecteur : `takeControl.untap`) (une cible de permanent ; pour « those creatures », toutes celles des derniers effets, ou la cible « n'importe quel nombre » `each`).

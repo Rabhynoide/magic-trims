@@ -96,6 +96,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
+  if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
+  if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
+  if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^it(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
   // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
@@ -307,6 +310,12 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return source.enteredTurn === g.turn.number;
         case "yourTurn":
           return g.turn.activePlayerId === source.controllerId;
+        case "firstCombatPhase":
+          return (g.turn.combats ?? 0) <= 1;
+        case "firstCombatPhaseYourTurn":
+          return (g.turn.combats ?? 0) <= 1 && g.turn.activePlayerId === source.controllerId;
+        case "yourMainPhase":
+          return g.turn.activePlayerId === source.controllerId && (g.turn.step === "main1" || g.turn.step === "main2");
         case "opponentTurn":
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":
