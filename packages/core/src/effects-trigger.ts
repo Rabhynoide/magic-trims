@@ -205,6 +205,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put a card you put into your graveyard this way into your hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Rancor : « return it to its owner's hand » (la carte de l'événement, là où l'événement l'a mise).
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
+  // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
+  if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
@@ -231,10 +233,12 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return Array.from({ length: n }, () => ({ type, target: target({ label: permanentLabel(filter), permanent: filter, ...(upTo ? { upTo: true } : {}), distinct: true }) }));
   }
   // Aether Gale : « Return six target nonland permanents to their owners' hands. » ; « Return up to two target creatures … » (cibles distinctes, 115.3).
-  if ((m = /^return (up to )?(two|three|four|five|six) target (.+?)s to their owners' hands$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[3]!);
+  // Roiling Waters : « … target creatures your opponents control … » ; Marang River Regent : « up to two other target nonland permanents ».
+  if ((m = /^return (up to )?(two|three|four|five|six) (other )?target (.+?)s( you control| your opponents control| you don't control)? to their owners' hands$/i.exec(s))) {
+    const filter = parsePermanentFilter(`${m[4]!}${(m[5] ?? "").replace(/your opponents control$/i, "an opponent controls")}`);
     const n = { two: 2, three: 3, four: 4, five: 5, six: 6 }[m[2]!.toLowerCase()]!;
-    if (filter) return Array.from({ length: n }, () => ({ type: "bounce" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true } : {}), distinct: true }) }));
+    const other = !!m[3];
+    if (filter) return Array.from({ length: n }, () => ({ type: "bounce" as const, target: target({ label: permanentLabel(filter), permanent: filter, ...(m![1] ? { upTo: true } : {}), ...(other ? { another: true } : {}), distinct: true }) }));
   }
   // Bow of Nylea : « Put up to four target cards from your graveyard on the bottom of your library in any order. »
   if ((m = /^put up to (one|two|three|four|five) target (.+?) from your graveyard on the bottom of your library(?: in any order)?$/i.exec(s))) {
@@ -512,6 +516,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
   // The Locust God, Rienne : « return it to its owner's hand at the beginning of the next end step » (603.7 : capacité retardée sur la carte de l'événement, au cimetière).
   // Tiana, Ship's Caretaker : « you may return that card … » (le choix à la résolution de la capacité retardée).
+  if ((m = /^return (it|~|that creature) to its owner's hand at end of combat$/i.exec(s))) {
+    if (m[1] !== "~" && lastTarget() >= 0) return [{ type: "toHandAtEndOfCombat", of: { target: lastTarget() } }];
+    return [{ type: "toHandAtEndOfCombat", ...(/^that creature$/i.test(m[1]!) ? { blocked: true as const } : {}) }];
+  }
   // Rakalite : « Return ~ to its owner's hand at the beginning of the next end step » (la source) ; après une cible : cette cible (Barbarian Guides).
   if ((m = /^(you may )?return (it|~) to its owner's hand at the beginning of the next end step$/i.exec(s))) {
     if (m[2] === "~") return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: "self" }];

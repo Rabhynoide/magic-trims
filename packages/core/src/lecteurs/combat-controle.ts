@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles.
  * Effets produits : `bite`, `fight`, `pumpTarget`, `forceBlock`, `fightSelf`, `monarchIfDies`, `goad`, `exileTargets`, `blinkSelf`, `exileSelfPermanent`, `manaPer`, `playerUntilNextTurn`, `phaseOutAll`, `phaseOut`, `phaseOutSelf`, `selfNotCreatureTurn`, `takeControl`, `pumpEvent`, `allToLibrary`, `bounceAll`, `bounceOwnChoose`, `bounce`, `counterSelf`.
  */
-import { amount, CARD_TYPES, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, singularSubtypeName } from "../effects-filters.js";
+import { amount, CARD_TYPES, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanentLabel, playerTarget, singularSubtypeName } from "../effects-filters.js";
 import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
@@ -275,6 +275,31 @@ export function lireCombatControle(c: Lecture): boolean {
       }
     }
     result.effects.push({ type: "bounceAll", filter: { ...base, notTypes, ...(notSubtypes.length ? { notSubtypes } : {}) } });
+    return true;
+  }
+  // Hubris, Orzhov Charm, Word of Undoing : la cible et les Auras attachées à elle (filtrées : « you control », « white … you own »).
+  if ((m = /^return target (.+?) and all ((?:white|blue|black|red|green) )?auras( you control| you own)? attached to it to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const auras: PermanentFilter = { types: ["enchantment"], notTypes: [], subtype: "Aura", ...(m[3] === " you control" ? { controller: "you" as const } : m[3] === " you own" ? { owner: "you" as const } : {}), ...(m[2] ? { colors: [COLORS[m[2].trim().toLowerCase()]!] } : {}) };
+    result.effects.push({ type: "bounceWithAuras", target: target({ label: permanentLabel(filter), permanent: filter }), auras });
+    return true;
+  }
+  // River's Rebuke : « Return all nonland permanents target player controls to their owner's hand. »
+  if ((m = /^return all (.+?) (target (?:player|opponent)) controls to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "bounceAll", filter: parsePermanentFilter(m[1]!)!, player: target(playerTarget(m[2]!)) });
+    return true;
+  }
+  // Echoing Truth : « Return target nonland permanent and all other permanents with the same name as that permanent to their owners' hands. »
+  // Mists of Lórien : « … and each other nonland permanent with the same mana value as that permanent … ».
+  if ((m = /^return target (.+?) and (?:all|each) other (.+?) with the same (name|mana value) as that permanent to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounceWithSame", target: target({ label: permanentLabel(filter), permanent: filter }), same: m[3]!.toLowerCase() === "name" ? "name" : "manaValue", filter: parsePermanentFilter(m[2]!)! });
+    return true;
+  }
+  // Wizard Mentor, Snow Hound : « Return this creature and target creature you control to their owners' hands. » (la source et la cible).
+  if ((m = /^return ~ and target (.+?) to their owners' hands$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "bounce", target: target({ label: permanentLabel(filter), permanent: filter, another: true }) }, { type: "returnSelf", anyZone: true });
     return true;
   }
   // Peel from Reality : « Return target creature you control and target creature you don't control to their owners' hands. » (deux cibles).

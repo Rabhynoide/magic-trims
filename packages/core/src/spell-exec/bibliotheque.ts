@@ -1210,10 +1210,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Cartographer's Hawk : « When this creature deals combat damage …, return it to its owner's hand » (la source elle-même, sur le champ de bataille).
       if (c && c.zone === (ability?.eventZone ?? (c.instanceId === ability?.sourceId ? "battlefield" : "exile")) && ability?.eventCardId) {
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, "hand", "top");
+        moveCardTo(g, c.instanceId, effect.type === "eventCardToHand" && effect.libraryTop ? "library" : "hand", "top");
         state.optionalDone = true;
-        log(g, null, `${caster.name} met ${name} dans sa main.`);
+        log(g, null, effect.type === "eventCardToHand" && effect.libraryTop ? `${name} est mis(e) sur le dessus de la bibliothèque de son propriétaire.` : `${caster.name} met ${name} dans sa main.`);
       }
+      break;
+    }
+    case "toHandAtEndOfCombat": {
+      const eventId = ability?.eventCardId ?? ability?.sourceId;
+      const id = effect.of ? (legal[effect.of.target] ? card(effect.of.target)?.instanceId : undefined) : effect.blocked && eventId ? (g.combat?.blockers[eventId] ?? eventId) : eventId;
+      const c = id ? g.cards[id] : undefined;
+      if (!c || c.zone !== "battlefield") break;
+      (g.delayedTriggers ??= []).push({ text: "At end of combat, return it to its owner's hand.", sourceId: c.instanceId, controllerId: caster.id, cardId: c.instanceId, step: "endCombat", playerId: g.turn.activePlayerId, zone: "battlefield" });
+      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire à la fin du combat.`);
       break;
     }
     case "eventCardToHandAtEnd": {
