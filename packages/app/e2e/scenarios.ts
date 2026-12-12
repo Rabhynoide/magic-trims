@@ -272,6 +272,16 @@ export function exilCimetiere(): Scenario {
   return { game: g, ids: { oculus } };
 }
 
+/** Trois jetons créés par le moteur : un Soldat 1/1 blanc, un Trésor et un jeton sans équivalent officiel (Métamorphe 13/13 vert). */
+export function jetons(): Scenario {
+  const g = base(2);
+  const sort = enMain(g, "p1", CARTES.ours);
+  for (const texte of ["Create a 1/1 white Soldier creature token.", "Create a Treasure token.", "Create a 13/13 green Shapeshifter creature token."]) {
+    applySpellEffects(g, g.cards[sort]!, parseSpellEffects(texte, "Ours").effects, [], []);
+  }
+  return { game: g, ids: {} };
+}
+
 export function snapshotOf(s: Scenario): HostSnapshot {
   const joueurs = s.game.turnOrder.map((id, i) => ({
     id,

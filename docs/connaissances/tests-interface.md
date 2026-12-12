@@ -25,6 +25,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 
 - `jetPiece()` (artefact « {T}: Flip a coin… », `data-testid="piece-visuelle"`) et `dePlanaire()` (Planechase activé, bouton « Dé planaire », `data-testid="de-planaire"`, `data-face`).
 
+- `jetons()` : un Soldat, un Trésor et un jeton sans équivalent officiel ; test des vrais visuels (`img[src]` Scryfall pour les deux premiers, `.card-back` pour le troisième).
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.
