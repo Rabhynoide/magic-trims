@@ -185,6 +185,13 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^(your|an opponent's) life total is less than half (?:your|their) starting life total$/i.exec(t))) {
     return { kind: "player", whose: /^your$/i.test(m[1]!) ? "you" : "opponent", stat: "belowHalfStartingLife", min: 1 };
   }
+  // Corrupted : « an opponent has three or more poison counters », « an opponent is poisoned » ; « you have N or more experience counters ».
+  if ((m = /^(you|an opponent) (?:have|has) (\w+) or more (poison|experience|rad) counters?$/i.exec(t)) && numberOf(m[2]!) !== undefined) {
+    return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: m[3]!.toLowerCase(), min: numberOf(m[2]!)! };
+  }
+  // Cindering Cutthroat, Hired Claw : « an opponent lost life this turn », « you lost life this turn ».
+  if ((m = /^(you|an opponent) lost life this turn$/i.exec(t))) return { kind: "player", whose: /^you$/i.test(m[1]!) ? "you" : "opponent", stat: "lifeLostThisTurn", min: 1 };
+  if ((m = /^(you are|an opponent is) poisoned$/i.exec(t))) return { kind: "player", whose: /^you/i.test(m[1]!) ? "you" : "opponent", stat: "playerCounter", counter: "poison", min: 1 };
   // Points de vie et cartes : « you have 30 or more life », « an opponent has 10 or less life », « you have no cards in hand ».
   if ((m = /^(you|an opponent) (?:have|has) (\w+)(?: or (more|less|fewer))? (life|cards? in (?:(?:your|their) )?hand|cards? in (?:your|their) graveyard)$/i.exec(t))) {
     const n = m[2]!.toLowerCase() === "no" ? 0 : numberOf(m[2]!);
@@ -242,6 +249,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "permanentLeftThisTurn") return p.leftBattlefieldTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
+        if (cond.stat === "lifeLostThisTurn") return p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0;
+        if (cond.stat === "playerCounter") return cond.counter === "poison" ? p.poison : (p.counters?.[cond.counter ?? ""] ?? 0);
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;

@@ -141,6 +141,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   // Vitesse maximale (702.179f) : « Max speed — {T}: Add {C}{C}. » (seulement à la vitesse 4, `activateIf`).
+  if (/^Corrupted\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (Corrompu)", status: "auto" };
   if (/^Max speed\s*[—–-]\s*\{T\}: Add /i.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (vitesse maximale)", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.

@@ -277,8 +277,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (when) return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: words[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10), when };
   }
   // Myojin of Night's Reach : « ~ enters with a divinity counter on it if you cast it from your hand. »
-  if ((m = /^~ enters with (an?) ([a-z]+) counter on it if you cast it from your hand$/i.exec(l))) {
-    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: 1, condition: "castFromHand" };
+  if ((m = /^~ enters with (an?|one|two|three) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it if you cast it from your hand$/i.exec(l))) {
+    return { kind: "entersWithCounters", counter: counterKey(m[2]!), count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, condition: "castFromHand" };
   }
   // Golgari Grave-Troll : « ~ enters with a +1/+1 counter on it for each creature card in your graveyard » ;
   // Stag Beetle : « ~ enters with X +1/+1 counters on it, where X is the number of other creatures on the battlefield » ;

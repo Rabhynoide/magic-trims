@@ -110,6 +110,9 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     // Vitesse maximale (702.179f) : « Max speed — {T}: Add {R}{R}. » ne s'active qu'à la vitesse 4.
     const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
     if (maxSpeed) line = line.slice(maxSpeed[0].length);
+    // Mot de capacité sans effet de jeu (Glistening Sphere : « Corrupted — {T}: Add … Activate only if … ») : la condition est lue après.
+    const abilityWord = !maxSpeed ? /^Corrupted\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
+    if (abilityWord) line = line.slice(abilityWord[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
     const effect = match[2]!.trim();

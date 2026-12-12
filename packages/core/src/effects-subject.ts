@@ -99,9 +99,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     return [{ type: "life", who: who(), amount: /^lose/i.test(m[1]!) ? neg(n) : n }];
   }
   // Dire Fleet Ravager : « each player loses a third of their life, rounded up » (propre à chaque joueur, 107.1a).
-  if ((m = /^loses? (half|a third|a quarter|a tenth) of (?:their|your) life, rounded up$/i.exec(rest))) {
+  if ((m = /^loses? (half|a third|a quarter|a tenth)(?: of)? (?:their|your) life, rounded (up|down)$/i.exec(rest))) {
+    // Infernal Contract, Quietus Spike : « loses half their life, rounded up » (sans « of »).
     const n = { half: 2, "a third": 3, "a quarter": 4, "a tenth": 10 }[m[1]!.toLowerCase() as "half"]!;
-    return [{ type: "life", who: who(), amount: { perPlayer: { lifeFraction: n }, negative: true } }];
+    return [{ type: "life", who: who(), amount: { perPlayer: { lifeFraction: n, ...(/down/i.test(m[2]!) ? { down: true } : {}) }, negative: true } }];
   }
   if ((m = /^(gains?|loses?) life equal to (.+)$/i.exec(rest)) && q(m[2]!)) {
     const amt = /^lose/i.test(m[1]!) ? negate(q(m[2]!)!) : q(m[2]!)!;
@@ -136,8 +137,9 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   // Aethertide Whale : « you get six {E} ».
   if ((m = new RegExp(`^gets? ${NUM} \\{E\\}\\s*$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") return [{ type: "playerCounters", who: who(), kind: "energy", count: amount(m[1]!) }];
   // Marqueurs de joueur : « gets a poison counter' (poison, 104.3d), « gets two rad counters » (radiation).
-  if ((m = new RegExp(`^gets? ${NUM} (poison|rad) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
-    return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: "rad", count: amount(m[1]!) }];
+  if ((m = new RegExp(`^gets? ${NUM} (poison|rad|experience) counters?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
+    // Expérience (122.1) : « you get an experience counter » (Meren, Azlask, Katara).
+    return m[2]!.toLowerCase() === "poison" ? [{ type: "poison", who: who(), count: amount(m[1]!) as number }] : [{ type: "playerCounters", who: who(), kind: m[2]!.toLowerCase(), count: amount(m[1]!) }];
   }
   // Jetons nommés (111.10) : « creates a Treasure token », « create two tapped Food tokens ».
   if ((m = new RegExp(`^creates? ${NUM} (tapped )?(${NAMED_TOKEN_RE}) tokens?$`, "i").exec(rest))) {
