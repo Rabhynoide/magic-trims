@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Mutant Menace, cartes délicates : Winding Constrictor (un marqueur de plus sur tes artefacts et créatures, et sur toi : rad, poison, énergie…), Bloatfly Swarm (les blessures sont prévenues et retirent ses marqueurs +1/+1, chaque joueur reçoit autant de rad) et Mutational Advantage (hexproof, indestructible et blessures prévenues pour tes permanents avec des marqueurs) sont gérées : +11 cartes Commander gérées (PR 703).
 - Deck Sefris : 12 cartes simples gérées (lancer gratuit de la carte défaussée ou exilée, Plaguecrafter, Toxrill, Boromir, Dance of the Dead…), 19 607 cartes Commander gérées (PR 702).
 - Deck Sefris of the Hidden Ways, cartes délicates : Dauthi Voidwalker exile les cartes adverses avec un marqueur void et permet d'en jouer une gratuitement, White Plume Adventurer dégage une créature au choix (toutes avec un donjon terminé), Kitsa copie un sort quand sa force atteint 3, Likeness Looter devient une copie d'une créature de son cimetière (19 573 → 19 580 cartes Commander gérées) (PR 701)
 - Le relais du forum Discord recopie aussi dans le post d'origine les commentaires d'issue « Réponse Discord : … » (toutes les 15 minutes). (PR 700)
