@@ -104,7 +104,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     // 616.1c : avec Essence of the Wild, la créature arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
     const start = { controllerId: card.controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
     const forcedCopy = !!asCopy && entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start));
-    if (asCopy && !forcedCopy) {
+    if (asCopy && !asCopy.graveyardPair && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
         const options = asCopy.exileCounter

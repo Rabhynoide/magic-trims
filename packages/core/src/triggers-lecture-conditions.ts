@@ -77,6 +77,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       whose: controls === "you control" || /under your control/i.test(t) ? "you" : controls ? "opponent" : "any",
     };
   }
+  // Brainstealer Dragon : « a nonland permanent an opponent owns enters the battlefield under your control ».
+  if ((m = /^an? (nonland )?(creature|permanent|artifact|enchantment) an opponent owns enters(?: the battlefield)? under your control$/i.exec(t))) {
+    const kind = m[2]!.toLowerCase();
+    return { on: "enters", self: false, another: false, creature: kind === "creature", whose: "you", ownedByOpponent: true, ...(m[1] ? { nonland: true } : {}), ...(kind === "artifact" || kind === "enchantment" ? { types: [kind] } : {}) };
+  }
   // Era of Innovation : « an artifact or Artificer you control enters ».
   if ((m = /^an? (artifact|enchantment) or ([A-Z][a-z]+)( you control| an opponent controls)? enters(?: the battlefield)?$/.exec(t))) {
     const controls = (m[3] ?? "").trim();
@@ -324,6 +329,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (f) return { on: "attack", whose: "you", attackersWith: f };
   }
   if (/^an opponent attacks one or more planeswalkers you control$/i.test(t)) return { on: "attack", whose: "opponent", yourPlaneswalkers: true };
+  // Cunning Rhetoric : « an opponent attacks you and/or one or more planeswalkers you control » (le joueur défenseur est vous, 506.2 : un planeswalker attaqué compte).
+  if ((m = /^(an opponent|a player) attacks you(?: and\/or one or more planeswalkers you control)?$/i.exec(t))) return { on: "attack", whose: whose(m[1]!)!, defender: "you" };
   if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
     return { on: "attack", whose: whose(m[1]!)!, defender: "you", min: NUMBER_WORDS[m[2]!.toLowerCase()]! };
   }

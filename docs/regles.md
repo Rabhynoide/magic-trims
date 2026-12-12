@@ -40,6 +40,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Mutant Menace (cartes délicates) | `docs/regles/deck-mutant-menace-delicates.md` | 7 |
 | Deck Mutant Menace (cartes simples) | `docs/regles/deck-mutant-menace-simples.md` | 18 |
 | Deck Grand Larceny (cartes simples) | `docs/regles/deck-grand-larceny-simples.md` | 11 |
+| Deck Grand Larceny (cartes délicates) | `docs/regles/deck-grand-larceny-delicates.md` | 7 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

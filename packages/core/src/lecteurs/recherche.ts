@@ -125,6 +125,52 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true });
     return true;
   }
+  // Siphon Insight : « Look at the top two cards of target opponent's library. Exile one of them face down and put the other on the bottom of that library. »
+  // Gonti, Lord of Luxury : « look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order » ;
+  // Thief of Sanity : « … of that player's library, exile one of them face down, then put the rest into their graveyard » ; Gonti, Canny Acquisitor : « look at the top card of that player's library, then exile it face down ».
+  {
+    const LOOK = `^look at the top (?<n>card|${NUM} cards) of (?<who>target opponent's|target player's|that player's|their|defending player's) library`;
+    const REST = `(?:,? (?:and |then )*put the (?:rest|other) (?<rest>on the bottom of (?:that|their) library(?<random> in a random order)?|into (?:their|that player's) graveyard))?`;
+    const whoOf = (w: string): Who => (/^target/i.test(w) ? { target: target(playerTarget(w.replace(/'s$/i, ""))) } : /^defending/i.test(w) ? "defending" : "event");
+    const countOf = (w: string): number | null => {
+      if (/^card$/i.test(w)) return 1;
+      const n = amount(w.replace(/ cards$/i, ""));
+      return typeof n === "number" ? n : null;
+    };
+    const one = new RegExp(`${LOOK},? (?:then )?exile (?:it|one of them) face down${REST}$`, "i").exec(s)?.groups;
+    if (one) {
+      const count = countOf(one.n!);
+      if (count !== null) {
+        result.effects.push({ type: "lookTopExileOne", who: whoOf(one.who!), count, faceDown: true, rest: one.rest && /graveyard/i.test(one.rest) ? "graveyard" : "bottom", ...(one.random ? { randomOrder: true } : {}) });
+        return true;
+      }
+    }
+    // « , then put the rest … » coupé en phrase à part : il complète l'exil qui précède.
+    const last = result.effects.at(-1);
+    const restAlone = new RegExp(`^(?:then )?put the (?:rest|other) (?<rest>on the bottom of (?:that|their) library(?<random> in a random order)?|into (?:their|that player's) graveyard)$`, "i").exec(s)?.groups;
+    if (restAlone && last?.type === "lookTopExileOne") {
+      last.rest = /graveyard/i.test(restAlone.rest!) ? "graveyard" : "bottom";
+      if (restAlone.random) last.randomOrder = true;
+      return true;
+    }
+    const look = new RegExp(`${LOOK}$`, "i").exec(s)?.groups;
+    const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, "");
+    const then = new RegExp(`^exile (?:it|one of them) face down${REST}$`, "i").exec(next)?.groups;
+    if (look && then) {
+      const count = countOf(look.n!);
+      if (count !== null) {
+        result.effects.push({ type: "lookTopExileOne", who: whoOf(look.who!), count, faceDown: true, rest: then.rest && /graveyard/i.test(then.rest) ? "graveyard" : "bottom", ...(then.random ? { randomOrder: true } : {}) });
+        followUps.push(new RegExp(`^exile (?:it|one of them) face down${REST}$`, "i"));
+        return true;
+      }
+    }
+  }
+  // Brainstealer Dragon, Cunning Rhetoric, Siphon Insight : « You may play those cards for as long as they remain exiled[, and you may spend mana as though
+  // it were mana of any color to cast it] » après un exil du dessus d'une bibliothèque (la sienne ou celle d'un adversaire, face cachée comprise).
+  if ((m = /^you may (?:look at and )?play (?:that card|those cards|them|it|the exiled cards?) for as long as (?:it remains|they remain) exiled(?:,? and (?:(you may spend mana as though it were mana of any color)|(mana of any type can be spent)) to cast (?:that spell|it|them|those spells))?$/i.exec(s)) && result.effects.some((e) => e.type === "exileTop" || e.type === "lookTopExileOne")) {
+    result.effects.push({ type: "playExiledFree", lands: true, paid: true, ...(m[1] ? { anyColor: true } : {}), ...(m[2] ? { anyType: true } : {}) });
+    return true;
+  }
   // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
   if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });

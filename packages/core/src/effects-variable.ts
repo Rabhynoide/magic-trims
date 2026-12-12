@@ -60,7 +60,12 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   // Aura Mutation, Aether Mutation : « that enchantment's mana value » (la dernière cible).
   // Narset of the Ancient Way : la carte défaussée par la capacité (carte de l'événement de la capacité réflexe).
   if (/^the discarded card's mana value$/i.test(t)) return { q: { eventManaValue: true } };
-  if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) return lastTarget >= 0 ? { q: { manaValueOf: lastTarget } } : null;
+  // Sans cible, « that permanent's mana value » : l'objet de l'événement déclencheur (Brainstealer Dragon, après le synonyme
+  // « enters …, … equal to its mana value ») ; « its » ou « that card's » sans cible restent non lus (souvent une carte révélée ou exilée par l'effet).
+  if (/^(?:its|that (?:creature|enchantment|artifact|permanent|land|planeswalker|card)'s) mana value$/i.test(t)) {
+    if (lastTarget >= 0) return { q: { manaValueOf: lastTarget } };
+    return /^that permanent's/i.test(t) ? { q: { eventManaValue: true } } : null;
+  }
   if (/^the amount of \{E\} paid this way$/i.test(t)) return { q: { energyPaid: true } };
   if (/^the amount of \{E\} you have$/i.test(t)) return { q: { playerCounter: "energy" } };
   if (/^the number of cards put into their graveyard from anywhere this turn$/i.test(t)) return { q: { toGraveyardThisTurnOfEnchanted: true } };

@@ -15,7 +15,7 @@ import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, rename
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
-import { addCounters, setClassLevel } from "./reducer-marqueurs.js";
+import { addCounters, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
@@ -65,6 +65,8 @@ export function canSee(g: GameState, card: CardInstance, viewerId: PlayerId): bo
   if (card.zone === "hand") {
     return card.ownerId === viewerId || (g.settings.teammatesSeeHands && areTeammates(g, card.ownerId, viewerId));
   }
+  // 406.3 : une carte exilée face cachée depuis la bibliothèque d'un autre joueur (Siphon Insight, Gonti) n'est vue que de ceux à qui elle est montrée.
+  if (card.faceDown && card.zone === "exile" && card.revealedTo.length > 0) return false;
   if (card.faceDown) return card.controllerId === viewerId;
   return true;
 }
@@ -188,6 +190,48 @@ function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullabl
 }
 
 
+/**
+ * The Mimeoplasm : son contrôleur choisit pendant l'arrivée s'il exile deux cartes de créature des cimetières, laquelle il copie, puis l'autre ;
+ * renvoie les données de la copie (les marqueurs +1/+1, force de l'autre carte lue avec ses caractéristiques définies 604.3, sont notés sur la carte).
+ */
+function graveyardPairEntry(g: GameState, card: CardInstance): string | undefined {
+  const data = g.cardData[card.cardId];
+  const st = staticsOfData(data, card.faceIndex).find((x) => x.kind === "enterAsCopy");
+  if (!st || st.kind !== "enterAsCopy" || !st.graveyardPair) return undefined;
+  const name = cardName(g, card);
+  const controllerId = card.controllerId;
+  const pool = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard).filter((cid) => cid !== card.instanceId && /\bCreature\b/.test(currentTypeLine(g, g.cards[cid]!)));
+  if (pool.length < 2) return undefined;
+  const label = (cid: string) => `${cardName(g, g.cards[cid]!)} (cimetière de ${g.players[g.cards[cid]!.ownerId]!.name})`;
+  // 604.3 : une force « * » se lit avec la caractéristique définie de la carte, dans le cimetière.
+  const powerOf = (cid: string) => {
+    const c = g.cards[cid]!;
+    const d = g.cardData[c.cardId];
+    const printed = d?.faces?.[0]?.power ?? d?.power ?? "";
+    if (/^\d+$/.test(printed)) return Number(printed);
+    const cda = staticsOfData(d, 0).find((x) => x.kind === "ptEquals");
+    if (cda && cda.kind === "ptEquals" && cda.only !== "toughness") return Math.max(0, countValue(g, cda.count, c));
+    return Math.max(0, creatureStats(g, c).power);
+  };
+  if (askReplacementChoice(controllerId, `${name} : exiler deux cartes de créature des cimetières pour arriver en copie de l'une d'elles ?`, [{ id: "yes", label: "Exiler deux cartes" }, { id: "no", label: "Arriver sans copier" }], "yes") !== "yes") return undefined;
+  const best = [...pool].sort((a, b) => (g.cardData[g.cards[b]!.cardId]?.manaValue ?? 0) - (g.cardData[g.cards[a]!.cardId]?.manaValue ?? 0))[0]!;
+  const copiedId = askReplacementChoice(controllerId, `${name} : quelle carte copier ?`, pool.map((cid) => ({ id: cid, cardId: cid, label: label(cid) })), best);
+  const rest = pool.filter((cid) => cid !== copiedId);
+  const strongest = [...rest].sort((a, b) => powerOf(b) - powerOf(a))[0]!;
+  const otherId = askReplacementChoice(controllerId, `${name} : quelle autre carte exiler (sa force donne les marqueurs +1/+1) ?`, rest.map((cid) => ({ id: cid, cardId: cid, label: `${label(cid)}, force ${powerOf(cid)}` })), strongest);
+  const copied = g.cards[copiedId]!;
+  // La force est lue avant l'exil (614.12 : le remplacement regarde la carte telle qu'elle est dans le cimetière).
+  const counters = powerOf(otherId);
+  const copyDataId = enterCopyData(g, card.cardId, copied.cardId, 0, false);
+  const copiedName = cardName(g, copied);
+  const otherName = cardName(g, g.cards[otherId]!);
+  moveCardTo(g, copiedId, "exile", "top");
+  moveCardTo(g, otherId, "exile", "top");
+  if (counters > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: counters }];
+  log(g, null, `${name} exile ${copiedName} et ${otherName} des cimetières : elle arrive en copie de ${copiedName} avec ${counters} marqueur${counters > 1 ? "s" : ""} +1/+1 de plus.`);
+  return copyDataId;
+}
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -207,6 +251,11 @@ export function moveCardTo(
       log(g, null, `${cardName(g, card)} n'est pas une carte de permanent : elle reste dans sa zone (400.4a).`);
       return card;
     }
+  }
+  // The Mimeoplasm (614.1c, 614.12) : « As ~ enters, you may exile two creature cards from graveyards… », quelle que soit la façon dont il arrive.
+  if (to === "battlefield" && from !== "battlefield" && !card.faceDown && !options.faceDown && !options.copyDataId) {
+    const copyId = graveyardPairEntry(g, card);
+    if (copyId) options = { ...options, copyDataId: copyId };
   }
   // The Master, Multiplied : une capacité déclenchée de son contrôleur ne peut pas exiler un de ses jetons de créature.
   if (from === "battlefield" && to === "exile" && tokenShielded(g, card)) return card;
