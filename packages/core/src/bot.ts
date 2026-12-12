@@ -92,8 +92,8 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     const sorted = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a));
     return { type: "bottomMulligan", cardIds: sorted.slice(0, me.mulliganBottom) };
   }
-  // Main de départ : le bot garde toujours ; puis il attend les autres.
-  if (me.handKept === false) return { type: "keepHand" };
+  // Main de départ : le bot repart d'une main sans terrain ou presque, ou n'ayant que des terrains (jusqu'à deux mulligans) ; puis il attend les autres.
+  if (me.handKept === false) return { type: botShouldMulligan(g, me) ? "mulligan" : "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
   const decision = stackDecision(g, botId);
@@ -645,6 +645,14 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
     }
   }
   return blocks;
+}
+
+/** Une main de départ injouable : au plus un terrain, ou au plus un sort pour tout le reste (jamais après deux mulligans). */
+export function botShouldMulligan(g: GameState, me: GameState["players"][string]): boolean {
+  if (me.mulligans >= 2) return false;
+  const hand = me.zones.hand.map((id) => g.cards[id]!);
+  const lands = hand.filter((c) => /\bLand\b/.test(typeLine(g, c))).length;
+  return lands <= 1 || hand.length - lands <= 1;
 }
 
 function typeLine(g: GameState, card: CardInstance): string {

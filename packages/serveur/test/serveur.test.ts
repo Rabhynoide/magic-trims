@@ -255,7 +255,10 @@ describe("serveur unique", () => {
     alice.setDeck(fakeDeck("Alice"));
     bruno.setDeck(fakeDeck("Bruno"));
     bruno.setReady(true);
-    alice.addBot(fakeDeck("Bot"), "facile");
+    // Le bot garde sa main de départ seulement s'il a des terrains : on lui en donne 40.
+    const botDeck = fakeDeck("Bot");
+    botDeck.cards = botDeck.cards.map((c, i) => (i < 40 ? { ...c, card: { ...c.card, typeLine: "Basic Land — Island", manaCost: "", manaValue: 0 } } : c));
+    alice.addBot(botDeck, "facile");
     const lobby = await salon;
     const bot = lobby.players.find((p) => p.isBot)!;
     expect(bot.pilotId).toBe(aliceId);

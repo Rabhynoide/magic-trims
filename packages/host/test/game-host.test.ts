@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseBotAction, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
 import { GameHost, type ConnectionIdentity, type GameHostOptions, type GameReport, type HostSnapshot } from "../src/game-host.js";
 import { packGameLog, unpackGameLog } from "../src/game-log.js";
-import { fakeDeck } from "./helpers.js";
+import { fakeDeck, fakeBotDeck } from "./helpers.js";
 
 /** Une fausse connexion qui garde les messages reçus. */
 class Conn {
@@ -350,7 +350,7 @@ describe("bots", () => {
     const alice = new Conn(host, "a");
     alice.hello("Alice", { hostKey: "secret" });
     alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
-    alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
     const lobby = alice.last("lobby").lobby;
     expect(lobby.players.map((p) => [p.name, p.isBot ?? false, p.connected])).toEqual([
       ["Alice", false, true],
@@ -387,10 +387,10 @@ describe("bots", () => {
     const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
     const alice = new Conn(host, "a");
     alice.hello("Alice", { hostKey: "secret" });
-    alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "difficile" });
-    alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot"), level: "difficile" });
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
     expect(alice.last("lobby").lobby.players.map((p) => p.botLevel)).toEqual([undefined, "difficile", "moyen"]);
-    alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "dieu" } as unknown as ClientMessage);
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot"), level: "dieu" } as unknown as ClientMessage);
     expect(alice.last("error").message).toMatch(/Niveau de bot inconnu/);
   });
 
@@ -413,7 +413,7 @@ describe("bots", () => {
       const alice = new Conn(host, "a");
       alice.hello("Alice", { hostKey: "secret" });
       alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
-      alice.send({ type: "addBot", deck: fakeDeck("Bot"), level: "difficile" });
+      alice.send({ type: "addBot", deck: fakeBotDeck("Bot"), level: "difficile" });
       alice.send({ type: "start" });
       const botId = alice.last("lobby").lobby.players[1]!.id;
       await vi.advanceTimersByTimeAsync(20);
@@ -434,7 +434,7 @@ describe("bots", () => {
 
   it("un joueur qui n'est pas l'hôte ne peut pas ajouter de bot", () => {
     const { conns } = setup(2);
-    conns[1]!.send({ type: "addBot", deck: fakeDeck("Bot") });
+    conns[1]!.send({ type: "addBot", deck: fakeBotDeck("Bot") });
     expect(conns[1]!.last("error").message).toMatch(/Seul l'hôte/);
   });
 });
@@ -541,7 +541,7 @@ describe("historique des parties", () => {
     alice.hello("Alice", { hostKey: "secret" });
     if (!withBot) bruno.hello("Bruno");
     alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
-    if (withBot) alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    if (withBot) alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
     else bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
     alice.send({ type: "start" });
     alice.send({ type: "action", action: { type: "keepHand" } });
@@ -677,7 +677,7 @@ describe("vérification des cartes des autres joueurs", () => {
     let calls = 0;
     const { alice } = verified(async () => (calls++, "refusé"));
     alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
-    alice.send({ type: "addBot", deck: fakeDeck("Bot") });
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
     await settle();
     expect(calls).toBe(0);
     expect(alice.last("lobby").lobby.players.filter((p) => p.name !== "Bruno").every((p) => p.deck !== null)).toBe(true);
@@ -869,7 +869,7 @@ describe("tables du serveur en ligne : bots pilotés par l'appli d'un joueur", (
     b.hello("Bruno");
     a.send({ type: "setDeck", deck: fakeDeck("Alice") });
     b.send({ type: "setDeck", deck: fakeDeck("Bruno") });
-    a.send({ type: "addBot", deck: fakeDeck("Bot"), level: "facile" });
+    a.send({ type: "addBot", deck: fakeBotDeck("Bot"), level: "facile" });
     a.send({ type: "start" });
     const players = a.last("lobby").lobby.players;
     const botId = players.find((p) => p.isBot)!.id;
@@ -954,7 +954,7 @@ describe("tables du serveur en ligne : bots pilotés par l'appli d'un joueur", (
     const a = new Conn(host, "a", { account: "m0", name: "Alice" });
     const { playerId: aliceId } = a.hello("Alice");
     a.send({ type: "setDeck", deck: fakeDeck("Alice") });
-    a.send({ type: "addBot", deck: fakeDeck("Bot"), level: "facile" });
+    a.send({ type: "addBot", deck: fakeBotDeck("Bot"), level: "facile" });
     a.send({ type: "start" });
     let answered = 0;
     for (let i = 0; i < 400 && host.state!.turn.number < 6; i++) {
