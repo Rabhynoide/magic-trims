@@ -112,7 +112,7 @@ describe("Cartes meulées (événement « milled »)", () => {
     const before = g.players.p1!.life;
     g = castMill(g);
     expect(g.players.p1!.life).toBe(before + 2);
-    expect(g.players.p2!.milledThisTurn!.ids).toHaveLength(3);
+    expect(milledIds(g, "p2")).toHaveLength(3);
   });
 
   it("Mirelurk Queen : pioche et marqueur, une seule fois par tour", () => {
@@ -218,6 +218,8 @@ describe("Radiation", () => {
   });
 });
 
+/** Les cartes du cimetière de `p` meulées ce tour (celles que Tato Farmer et Raul voient). */
+const milledIds = (g: GameState, p: string) => g.players[p]!.zones.graveyard.filter((id) => g.cards[id]!.graveyardCause?.kind === "mill" && g.cards[id]!.graveyardCause!.turn === g.turn.number);
 const cnt = (g: GameState, id: string, kind = "+1/+1") => g.cards[id]!.counters[kind] ?? 0;
 function setCounters(g: GameState, id: string, kind: string, n: number): GameState {
   g = structuredClone(g);
@@ -347,7 +349,7 @@ describe("Autres cartes simples", () => {
     delete g.cards[tato]!.summoningSick;
     g = stack(g, "p2", ["Land", "Creature — Bear", "Land"]);
     g = castMill(g);
-    const milledLand = g.players.p2!.milledThisTurn!.ids.find((id) => /Land/.test(g.cardData[g.cards[id]!.cardId]!.typeLine))!;
+    const milledLand = milledIds(g, "p2").find((id) => /Land/.test(g.cardData[g.cards[id]!.cardId]!.typeLine))!;
     const ability = abilityIndex(g, tato, "milled this turn");
     g = act(g, "p1", { type: "activateAbility", cardId: tato, index: ability, targets: [{ kind: "card", id: milledLand }] });
     g = resolveAll(g);
@@ -362,7 +364,7 @@ describe("Autres cartes simples", () => {
     g = resolveAll(g);
     g = stack(g, "p1", ["Instant", "Instant", "Land"]);
     g = castMill(g, "p1");
-    const milled = g.players.p1!.milledThisTurn!.ids;
+    const milled = milledIds(g, "p1");
     const [first, second] = milled.filter((id) => /Instant/.test(g.cardData[g.cards[id]!.cardId]!.typeLine));
     // Une carte qui n'a pas été meulée ce tour ne peut pas être lancée de cette façon.
     let old: string;

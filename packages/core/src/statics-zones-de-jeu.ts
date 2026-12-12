@@ -111,7 +111,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
         return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
       }
       if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
-      if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || !Object.values(g.players).some((p) => p.milledThisTurn?.turn === g.turn.number && p.milledThisTurn.ids.includes(card.instanceId)))) continue;
+      if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
       return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };

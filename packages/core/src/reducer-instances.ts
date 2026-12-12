@@ -275,10 +275,6 @@ export function emit(g: GameState, event: TriggerEvent): void {
     const p = g.players[event.playerId]!;
     p.toGraveyardThisTurn = { turn: g.turn.number, count: (p.toGraveyardThisTurn?.turn === g.turn.number ? p.toGraveyardThisTurn.count : 0) + 1 };
   }
-  if (event.type === "milled" && g.players[event.playerId]) {
-    const p = g.players[event.playerId]!;
-    p.milledThisTurn = { turn: g.turn.number, ids: [...(p.milledThisTurn?.turn === g.turn.number ? p.milledThisTurn.ids : []), ...event.cardIds] };
-  }
   (g.events ??= []).push(event);
 }
 

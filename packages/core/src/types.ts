@@ -820,8 +820,6 @@ export interface PlayerState {
   drawReplacedOnce?: { turn: number; ids: string[] };
   /** Les cartes piochées ce tour, dans l'ordre (Sylvan Library : « cards in your hand drawn this turn »). */
   drawnThisTurn?: { turn: number; ids: CardInstanceId[] };
-  /** Cartes meulées de sa bibliothèque ce tour (Tato Farmer, Raul : « milled this turn »). */
-  milledThisTurn?: { turn: number; ids: CardInstanceId[] };
   /** Cartes mises dans son cimetière de n'importe où ce tour (Fraying Sanity). */
   toGraveyardThisTurn?: { turn: number; count: number };
   /** Surveillances faites ce tour (Whispering Snitch : « for the first time each turn »). */
