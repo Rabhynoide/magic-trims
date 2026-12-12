@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Mutant Menace : 27 cartes simples désormais gérées, 19 623 → 19 657 cartes Commander gérées (+34), aucune baisse (PR 709).
 - **Mac** : un installateur `.dmg` (Intel et Apple Silicon, non signé) est publié avec chaque version ; sur Mac, l'appli prévient d'une nouvelle version et ouvre sa page de téléchargement (pas de mise à jour automatique). Voir `docs/mac.md`. (PR 710)
 - Les jets de dé d'une même capacité (par exemple le d20 de Delina qui relance) sont tous montrés à l'écran, l'un après l'autre, au lieu du seul dernier (PR 708).
 - Le bot fait un mulligan avec une main de départ injouable (au plus un terrain, ou au plus un sort), jusqu'à deux fois (PR 704).
