@@ -3,7 +3,7 @@ import { counterLabel } from "./counters.js";
 import { nextRandom } from "./rng.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana, parseManaCost } from "./mana.js";
-import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
+import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
@@ -166,14 +166,21 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (!foe || foe.id === actor.id || foe.hasConceded) throw new ActionError("Le cadeau se promet à un adversaire encore en jeu.");
     }
     // Cibles des effets que le moteur sait appliquer (celles d'un cadeau seulement s'il est promis, 702.174m).
-    const parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined);
+    // Kicker annoncé (601.2b) : les cibles des parties qui n'ont d'effet que s'il est payé, ou seulement s'il ne l'est pas, en dépendent (702.33g).
+    const earlyKickOptions = kickerInfo(g.cardData[card.cardId], faceIndex)?.options;
+    const kickState: KickState = {
+      kicked: !!(kicked || kickCount || kickers?.length),
+      kickCount: kickers?.length || kickCount || (kicked ? 1 : 0),
+      ...(earlyKickOptions && kickers ? { kickedWith: kickers.flatMap((i) => (earlyKickOptions[i] ? [earlyKickOptions[i]!] : [])) } : {}),
+    };
+    const parsedEffects = spellEffectsOf(g, card, faceIndex, alternative ?? false, gift !== undefined, kickState);
     // Modes avec des cibles (Ashling's Command), un coût (Spree) ou un commandant (Akroma's Will) : choisis en lançant le sort,
     // leurs cibles s'ajoutent à celles du sort. Sans choix envoyé, un sort comme Akroma's Will les choisit à la résolution.
     const withCommander = controlsCommander(g, actor.id);
     const spec = parsedEffects?.modes;
     const atCast = !!spec && (modesTargeted(parsedEffects) || spec.list.some((m) => m.cost) || !!parsedEffects?.escalate || !!spec.entwine || (modesAtCast(parsedEffects) && modes !== undefined));
     const earlyModes = atCast ? checkModes(spec!, modes ?? [], withCommander, xValue) : undefined;
-    const effects = parsedEffects && earlyModes ? flattenModes(parsedEffects, earlyModes) : parsedEffects;
+    const effects = parsedEffects && earlyModes ? kickerEffects(flattenModes(parsedEffects, earlyModes), kickState) : parsedEffects;
     if (alternative && !effects?.alternativeCost) throw new ActionError("Ce sort n'a pas de coût alternatif.");
     // Flawless Maneuver, Fierce Guardianship : gratuit si l'on contrôle un commandant.
     if (alternative && effects?.alternativeIf === "commander" && !controlsCommander(g, actor.id)) {
@@ -303,6 +310,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (kicks > 0 && !kickInfo) throw new ActionError("Cette carte n'a pas de kicker.");
     if (!Number.isInteger(kicks) || kicks < 0 || kicks > 100) throw new ActionError("Nombre de kicker invalide.");
     if (kicks > 1 && !kickInfo?.multi && !kickOptions) throw new ActionError("Ce kicker ne se paie qu'une seule fois (seul le multikicker se paie plusieurs fois).");
+    if (kickInfo?.minX && xValue < kickInfo.minX) throw new ActionError(`Avec le kicker, X ne peut pas valoir moins de ${kickInfo.minX}.`);
     const kickSacrifice = kickInfo?.sacrifice ? parsePermanentFilter(kickInfo.sacrifice) : null;
     const kickTap = kickInfo?.tap && !kickInfo.replicate ? parsePermanentFilter(kickInfo.tap) : null;
     if ((kickInfo?.sacrifice && !kickSacrifice) || (kickInfo?.tap && !kickInfo.replicate && !kickTap)) throw new ActionError("Ce kicker n'est pas lu par le moteur.");

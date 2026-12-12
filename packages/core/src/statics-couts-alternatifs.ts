@@ -38,7 +38,7 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   let m: RegExpExecArray | null;
   if ((m = /^Multikicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true };
   if ((m = /^Kicker ((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { options: [m[1]!, m[2]!] };
-  if ((m = /^Kicker ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]! };
+  if ((m = /^Kicker ((?:\{[^}]+\})+)(\. X can't be 0\.)?(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, ...(m[2] && /\{X\}/.test(m[1]!) ? { minX: 1 } : {}) };
   if ((m = /^Kicker\s*[—–-]\s*Sacrifice (?:a|an) ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { sacrifice: m[1]! };
   if ((m = /^Kicker\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]! };
   if ((m = /^Buyback ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, buyback: true };

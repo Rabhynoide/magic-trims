@@ -52,7 +52,7 @@ export function lireRecherche(c: Lecture): boolean {
   // Bribery, Acquire : « … for a creature card and put that card onto the battlefield under your control. » ; Life's Finale : « … for up to three creature cards and put them into their graveyard ».
   // Eternal Dominion : « Search target opponent's library for an artifact, creature, enchantment, or land card. Put that card onto the battlefield under your control. »
   const reLibrary = new RegExp(
-    `^search target (player|opponent)'s library for (?:(up to )?${NUM}) (?:${CARD_TYPE_LIST} )?cards?(?:, where X is (.+?))?(?:,? and|,)? ?(?:(exile (?:it|them)(?: face down)?|(?:then )?put (?:that card|them|it) (?:into their graveyard|onto the battlefield under your control)))?(, then (?:that|the) player shuffles)?$`,
+    `^search (target player|target opponent|that player)'s library for (?:(up to )?${NUM}) (?:${CARD_TYPE_LIST} )?cards?(?:, where X is (.+?))?(?:,? and|,)? ?(?:(exile (?:it|them)(?: face down)?|(?:then )?put (?:that card|them|it) (?:into their graveyard|onto the battlefield under your control)))?(, then (?:that|the) player shuffles)?$`,
     "i",
   );
   if ((m = reLibrary.exec(s))) {
@@ -61,8 +61,11 @@ export function lireRecherche(c: Lecture): boolean {
     const action = m[6] ?? (nextPut ? nextPut[0] : undefined);
     const num = m[3]!.toLowerCase();
     const q = num === "x" ? (m[5] ? quantityOf(m[5], -1) : undefined) : undefined;
-    if (action && (num !== "x" || q != null)) {
-      const t = target(playerTarget(`target ${m[1]!.toLowerCase()}`));
+    // Sadistic Sacrament : « If ~ was kicked, instead search that player's library for … » (le joueur ciblé plus tôt).
+    const isThat = /^that/i.test(m[1]!);
+    const that = isThat ? result.targets.map((t, i) => (t.player ? i : -1)).reduce((a, b) => Math.max(a, b), -1) : -1;
+    if (action && (num !== "x" || q != null) && (!isThat || that >= 0)) {
+      const t = isThat ? that : target(playerTarget(m[1]!.toLowerCase()));
       const types = m[4] ? cardTypeList(m[4]) : [];
       const to = /graveyard/i.test(action) ? "graveyard" : /battlefield/i.test(action) ? "battlefield" : "exile";
       const n = num === "x" ? undefined : amount(num);
@@ -82,8 +85,15 @@ export function lireRecherche(c: Lecture): boolean {
       return true;
     }
   }
-  if (/^then (?:that|the) player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
-    result.effects.push({ type: "shuffle", who: { target: (result.effects.at(-1) as { libraryOf: number }).libraryOf } });
+  if (/^(?:then )?(?:that|the) player shuffles$/i.test(s) && result.effects.at(-1)?.type === "search" && (result.effects.at(-1) as { libraryOf?: number }).libraryOf !== undefined) {
+    // Sadistic Sacrament : le mélange suit la condition de kicker de la fouille qu'il termine (« If ~ was kicked, instead search …, then that player shuffles »).
+    const search = result.effects.at(-1)!;
+    result.effects.push({
+      type: "shuffle",
+      who: { target: (search as { libraryOf: number }).libraryOf },
+      ...(search.ifKicked ? { ifKicked: true } : {}),
+      ...(search.ifNotKicked ? { ifNotKicked: true } : {}),
+    });
     return true;
   }
   // Unstable Amulet : « Exile the top card of your library. You may play it until you exile another card with this artifact. »

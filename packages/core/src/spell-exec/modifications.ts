@@ -445,6 +445,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${cardName(g, self)} se détache et redevient une créature.`);
       break;
     }
+    case "attachTargetToSelf": {
+      // 301.5c : un Équipement ne s'attache qu'à une créature ; il change seulement de place s'il n'est pas déjà attaché à la source.
+      let e = card(effect.target);
+      if (!e || e.zone !== "battlefield" || !self || self.zone !== "battlefield" || !isCreature(g, self) || e.attachedTo === self.instanceId) break;
+      const before = e.attachedTo;
+      e = editCardOf(g, e);
+      e.attachedTo = self.instanceId;
+      emitUnattached(g, e, before);
+      e.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, e)} est attaché(e) à ${cardName(g, self)}.`);
+      noteAttached(g, e);
+      break;
+    }
     case "attachAllEquipment": {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
