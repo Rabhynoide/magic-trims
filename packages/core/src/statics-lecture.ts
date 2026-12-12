@@ -10,6 +10,7 @@ import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
 import { RE_TANT_QUE_SI } from "./motifs-phrases.js";
+import type { Effect } from "./effects-types.js";
 
 const BEFORE_COMBAT_STEPS = ["untap", "upkeep", "draw", "main1", "beginCombat"];
 
@@ -544,12 +545,27 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     };
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if you would get one or more \{E\}\s*, you get (twice that many|that many plus one) \{E\} instead$/i.exec(l))) return { kind: "energyModify", plusOne: /plus one/i.test(m[1]!) };
+  // Winding Constrictor : « If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put on that permanent instead. »
+  if ((m = /^if one or more counters would be put on (a creature|a permanent|an artifact or creature) you control, (that many plus one|twice that many) of each of those kinds of counters are put on (?:it|that creature|that permanent) instead$/i.exec(l)))
+    return { kind: "counterModify", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one", ...(/artifact/i.test(m[1]!) ? { anyTypes: ["artifact", "creature"] } : {}) };
+  // Winding Constrictor : « If you would get one or more counters, you get that many plus one of each of those kinds of counters instead. »
+  if ((m = /^if you would get one or more counters, you get (that many plus one|twice that many) of each of those kinds of counters instead$/i.exec(l))) return { kind: "energyModify", plusOne: m[1] === "that many plus one", allKinds: true };
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
   if (/^prevent all combat damage that would be dealt to and dealt by ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true, bySelf: true };
   if (/^prevent all combat damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", combat: true, toSelf: true };
   if (/^prevent all damage that would be dealt to ~$/i.test(l)) return { kind: "preventDamage", toSelf: true };
+  // Bloatfly Swarm : « If damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters
+  // from it, then give each player a rad counter for each +1/+1 counter removed this way. » (615.5 : la suite suit les blessures prévenues.)
+  if ((m = /^if damage would be dealt to ~ while (it has an? .+? counters? on it), prevent that damage, remove that many (\+1\/\+1|-1\/-1|[a-z]+) counters from (?:it|~)(?:, then give each player an? ([a-z]+) counter for each (?:\+1\/\+1|-1\/-1|[a-z]+) counter removed this way)?$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    if (when) {
+      const then: Effect[] = [{ type: "counterSelf", kind: counterKey(m[2]!), count: -1, times: "event" }];
+      if (m[3]) then.push({ type: "playerCounters", who: "all", kind: m[3].toLowerCase(), count: { q: { countersRemoved: true } } });
+      return { kind: "preventDamage", toSelf: true, when, then };
+    }
+  }
   // Phantom Nantuko, Phantom Centaur : « If damage would be dealt to this creature, prevent that damage. Remove a +1/+1 counter from this creature. »
   if ((m = /^if damage would be dealt to ~, prevent that damage\. remove an? (\+1\/\+1|-1\/-1|[a-z]+) counter from ~$/i.exec(l))) return { kind: "preventDamage", toSelf: true, removeCounter: counterKey(m[1]!) };
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt to ~ by creatures$/i.exec(l))) {

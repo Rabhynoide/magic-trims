@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
@@ -193,8 +193,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const n = amountOf(effect.count);
       if (n <= 0) break;
       for (const p of whoOf(effect.who)) {
-        const got = effect.kind === "energy" ? gainEnergy(g, p, n) : n;
-        if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + n;
+        const got = effect.kind === "energy" ? gainEnergy(g, p, n) : playerCounterCount(g, p, effect.kind, n);
+        if (effect.kind !== "energy") p.counters[effect.kind] = (p.counters[effect.kind] ?? 0) + got;
         if (got <= 0) continue;
         log(g, null, `${p.name} reçoit ${plural(got, `marqueur ${effect.kind === "rad" ? "de radiation" : effect.kind === "energy" ? "d'énergie" : effect.kind === "experience" ? "d'expérience" : effect.kind}`)}.`);
       }

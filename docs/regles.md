@@ -37,6 +37,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461 et suivantes) | `docs/regles/deck-hail-caesar.md` | 17 |
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
 | Deck Sefris of the Hidden Ways (cartes délicates) | `docs/regles/deck-sefris-delicates.md` | 5 |
+| Deck Mutant Menace (cartes délicates) | `docs/regles/deck-mutant-menace-delicates.md` | 4 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

@@ -34,6 +34,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const dest = (t: number | undefined): Target | undefined => (t !== undefined && legal[t] ? targets[t] : undefined);
       // Une cible demandée mais devenue illégale : rien n'est prévenu pour elle.
       if ((effect.to?.target !== undefined && !dest(effect.to.target)) || (effect.by?.target !== undefined && !dest(effect.by.target))) break;
+      // « those permanents » : aucun permanent touché par l'effet précédent, rien n'est prévenu (sinon ce serait toutes les blessures).
+      if (effect.to?.thoseGranted && (state.lastObjectsEffect !== state.current - 1 || state.lastObjects.length === 0)) break;
       const next = effect.next === "X" ? amountOf("X") : effect.next;
       const base = (): DamagePrevention => ({
         sourceName,
@@ -51,6 +53,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (to.players) p.toAllPlayers = true;
         if (to.creatures) p.toCreatures = to.creatures;
         if (to.self) p.toCardIds = [...(p.toCardIds ?? []), selfId];
+        if (to.thoseGranted) p.toCardIds = [...(p.toCardIds ?? []), ...(state.lastObjectsEffect === state.current - 1 ? state.lastObjects : [])];
         const t = dest(to.target);
         if (t?.kind === "player") p.toPlayers = [...(p.toPlayers ?? []), t.id];
         else if (t) p.toCardIds = [...(p.toCardIds ?? []), t.id];

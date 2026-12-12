@@ -1845,6 +1845,8 @@ export interface TokenSpec {
 
 /** Les destinataires d'une prévention : toi, tes planeswalkers, tous les joueurs, des créatures, la source elle-même, ou la cible numéro `target`. */
 export interface PreventTo {
+  /** Mutational Advantage : « to those permanents » : les permanents touchés par l'effet de groupe précédent (`grantAll`), fixés à la résolution. */
+  thoseGranted?: boolean;
   you?: boolean;
   planeswalkers?: boolean;
   players?: boolean;

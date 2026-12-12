@@ -2,7 +2,7 @@ import { type DamageModify } from "./damage-modify.js";
 import { type DamageRedirectSpec } from "./damage-redirect.js";
 import { type DrawReplace, type LifeGainReplace } from "./life-draw-replace.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED } from "./text.js";
-import type { CopyExcept, PermanentFilter } from "./effects-types.js";
+import type { CopyExcept, Effect, PermanentFilter } from "./effects-types.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { type SpellClass } from "./statics-filtres.js";
@@ -443,11 +443,11 @@ export type StaticAbility =
    */
   | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
   /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
-  | { kind: "energyModify"; plusOne: boolean }
+  | { kind: "energyModify"; plusOne: boolean; /** Winding Constrictor : « If you would get one or more counters, you get that many plus one of each of those kinds of counters instead » : toute sorte de marqueur de joueur (poison compris). */ allKinds?: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
   | { kind: "preventCombatCreatures" }
   /** « Prevent all combat damage that would be dealt to this creature » (Guard Gomazoa), « … to and dealt by this creature » (Fog Bank), « Prevent all damage that would be dealt to ~ » (Sevinne). */
-  | { kind: "preventDamage"; /** Préventions conditionnelles (« As long as … , prevent … », « During your turn, … ») : vérifiées au moment des blessures. */ when?: StaticCondition; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string }
+  | { kind: "preventDamage"; /** Préventions conditionnelles (« As long as … , prevent … », « During your turn, … ») : vérifiées au moment des blessures. */ when?: StaticCondition; /** Weeping Angel : seulement les blessures infligées à une créature, mélangée ensuite dans la bibliothèque de son propriétaire. */ toCreatures?: boolean; shuffleTarget?: boolean; combat?: boolean; noncombat?: boolean; toSelf?: boolean; bySelf?: boolean; /** Champion Lancer : « … to this creature by creatures » (seulement les blessures des créatures). */ fromCreatures?: boolean; /** Phantom Nantuko : « … prevent that damage. Remove a +1/+1 counter from this creature. » */ removeCounter?: string; /** Bloatfly Swarm : la suite de la prévention (615.5), exécutée juste après les blessures, le nombre prévenu étant « that many ». */ then?: Effect[] }
   /**
    * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
    * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».

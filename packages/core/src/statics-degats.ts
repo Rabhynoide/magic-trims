@@ -342,7 +342,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   })();
   if (target.card) {
     staticsOf(g, target.card).forEach((s, i) => {
-      if (s.kind === "preventDamage" && s.toSelf && (!s.when || staticConditionHolds(g, s.when, target.card!)) && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : undefined);
+      if (s.kind === "preventDamage" && s.toSelf && (!s.when || staticConditionHolds(g, s.when, target.card!)) && (!s.combat || source.combat) && (!s.noncombat || !source.combat) && (!s.fromCreatures || isCreatureSource(g, source))) prevent(`preventDamageTo:${target.card!.instanceId}:${i}`, `${nm(g, target.card!)} : prévient les blessures qu'elle reçoit`, () => 0, s.removeCounter ? () => { const t = target.card!; const had = t.counters[s.removeCounter!] ?? 0; if (had > 1) t.counters[s.removeCounter!] = had - 1; else delete t.counters[s.removeCounter!]; } : s.then ? (before) => { if (before > 0 && !unpreventable) (g.preventionFollowUps ??= []).push({ followUp: { source: target.card!, effects: s.then!, targets: [], legal: [] }, amount: before, sourcePlayerId: source.controllerId }); } : undefined);
     });
   }
   if (sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
