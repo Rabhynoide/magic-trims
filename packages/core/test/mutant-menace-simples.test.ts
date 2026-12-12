@@ -21,11 +21,11 @@ function refuse(g: GameState, actorId: string, action: GameAction): string {
   if (r.ok) throw new Error("L'action aurait dû être refusée");
   return r.error;
 }
-type OracleCard = { name: string; typeLine: string; oracleText: string; manaCost: string; manaValue: number; power?: string | null; toughness?: string | null };
+type OracleCard = { name: string; typeLine: string; oracleText: string; manaCost: string; manaValue: number; faces?: CardData["faces"]; power?: string | null; toughness?: string | null };
 function real(name: string): CardData {
   const c = (deck as OracleCard[]).find((d) => d.name === name);
   if (!c) throw new Error(`Carte absente : ${name}`);
-  return fakeCard(c.name, { typeLine: c.typeLine, oracleText: c.oracleText, manaCost: c.manaCost, manaValue: c.manaValue, ...(c.power ? { power: c.power, toughness: c.toughness! } : {}) });
+  return fakeCard(c.name, { typeLine: c.typeLine, oracleText: c.oracleText, manaCost: c.manaCost, manaValue: c.manaValue, ...(c.faces ? { faces: c.faces } : {}), ...(c.power ? { power: c.power, toughness: c.toughness! } : {}) });
 }
 const shock = () => fakeCard("Shock", { typeLine: "Instant", oracleText: "Shock deals 2 damage to any target.", manaCost: "{R}", manaValue: 1 });
 const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2 });
@@ -209,5 +209,112 @@ describe("Radiation", () => {
       expect(g.cards[land]!.tapped).toBe(tapped);
       expect(rad(g, "p1")).toBe(tapped ? 2 : 0);
     }
+  });
+});
+
+const cnt = (g: GameState, id: string, kind = "+1/+1") => g.cards[id]!.counters[kind] ?? 0;
+function setCounters(g: GameState, id: string, kind: string, n: number): GameState {
+  g = structuredClone(g);
+  g.cards[id]!.counters[kind] = n;
+  return g;
+}
+
+describe("Marqueurs +1/+1 et filtres Mutant / Zombie", () => {
+  it("The Wise Mothman : un marqueur sur chacune de X créatures ciblées, X = cartes non-terrain meulées", () => {
+    let g = toMain(newTestGame(2));
+    let m: string, a: string, b: string, c: string;
+    [g, m] = put(g, "p1", real("The Wise Mothman"));
+    [g, a] = put(g, "p1", bear("A"));
+    [g, b] = put(g, "p1", bear("B"));
+    [g, c] = put(g, "p1", bear("C"));
+    g = stack(resolveAll(g), "p2", ["Creature — Bear", "Land", "Instant"]);
+    let spell: string;
+    [g, spell] = inHand(g, "p1", millSpell(), 1);
+    g = mana(g, "p1", "U");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "player", id: "p2" }] });
+    // Deux cartes non-terrain meulées : au plus deux cibles (trois seraient refusées).
+    g = resolveAll(g, 100, (w) => [a, b, c].slice(0, w.ability?.eventAmount ?? 0).map((id) => ({ kind: "card" as const, id })));
+    expect(m).toBeDefined();
+    // Deux cartes non-terrain meulées : deux créatures reçoivent un marqueur, pas la troisième.
+    expect([a, b, c].map((id) => cnt(g, id))).toEqual([1, 1, 0]);
+  });
+
+  it("Find // Finality : le joueur choisit la créature qui reçoit deux marqueurs", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, spell: string;
+    [g, a] = put(g, "p1", bear("A"));
+    [g, b] = put(g, "p1", fakeCard("Grosse", { typeLine: "Creature — Bear", power: "6", toughness: "6", manaCost: "{4}{G}{G}", manaValue: 6 }));
+    [g, spell] = inHand(g, "p1", real("Find // Finality"), 1);
+    g = mana(g, "p1", "BBBBBBGGGG");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, face: 1 });
+    g = resolveAll(g);
+    expect(g.replacementChoice?.options.map((o) => o.id)).toEqual(expect.arrayContaining([a, b]));
+    g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: b }));
+    // Deux marqueurs sur la grosse créature (qui survit à −4/−4), l'autre meurt.
+    expect(cnt(g, b)).toBe(2);
+    expect(g.cards[a]!.zone).toBe("graveyard");
+  });
+
+  it("Hancock : les autres Zombies et Mutants gagnent +X/+X (X = marqueurs sur Hancock)", () => {
+    let g = toMain(newTestGame(2));
+    let h: string, z: string, o: string;
+    [g, h] = put(g, "p1", real("Hancock, Ghoulish Mayor"));
+    [g, z] = put(g, "p1", fakeCard("Zombie", { typeLine: "Creature — Zombie", power: "1", toughness: "1" }));
+    [g, o] = put(g, "p1", bear("Ours"));
+    g = setCounters(g, h, "+1/+1", 2);
+    expect(creatureStats(g, g.cards[z]!).power).toBe(3);
+    expect(creatureStats(g, g.cards[o]!).power).toBe(2);
+  });
+
+  it("Marcus : pioche si la créature a un marqueur, sinon lui en met un", () => {
+    for (const has of [false, true]) {
+      let g = toMain(newTestGame(2));
+      let marcus: string, att: string;
+      [g, marcus] = put(g, "p1", real("Marcus, Mutant Mayor"));
+      [g, att] = put(g, "p1", bear("Attaquant"));
+      expect(marcus).toBeDefined();
+      if (has) g = setCounters(g, att, "+1/+1", 1);
+      const hand = g.players.p1!.zones.hand.length;
+      g = attackAndHit(g, att);
+      expect(cnt(g, att)).toBe(1);
+      expect(g.players.p1!.zones.hand.length).toBe(has ? hand + 1 : hand);
+    }
+  });
+
+  it("Lily Bowen : double ses marqueurs (force ≤ 16), sinon n'en garde qu'un et gagne des PV", () => {
+    let g = toMain(newTestGame(2));
+    let lily: string;
+    [g, lily] = put(g, "p1", real("Lily Bowen, Raging Grandma"));
+    g = setCounters(resolveAll(g), lily, "+1/+1", 3);
+    const upkeep = (s: GameState) => resolveAll(advanceUntil(endTurn(endTurn(s, "p1"), "p2"), (x) => x.turn.activePlayerId === "p1" && x.turn.step === "upkeep" && x.stack.length > 0));
+    const doubled = upkeep(g);
+    expect(cnt(doubled, lily)).toBe(6);
+    const big = setCounters(g, lily, "+1/+1", 20);
+    const life = big.players.p1!.life;
+    const reduced = upkeep(big);
+    expect(cnt(reduced, lily)).toBe(1);
+    expect(reduced.players.p1!.life).toBe(life + 19);
+  });
+
+  it("Horrigan : indestructible seulement s'il a attaqué ce tour", () => {
+    let g = toMain(newTestGame(2));
+    let h: string;
+    [g, h] = put(g, "p1", real("Agent Frank Horrigan"));
+    g = resolveAll(g);
+    expect(hasKeyword(g, g.cards[h]!, "Indestructible")).toBe(false);
+    g = attackAndHit(g, h);
+    expect(hasKeyword(g, g.cards[h]!, "Indestructible")).toBe(true);
+  });
+
+  it("Jason Bright : pioche quand un Zombie ou Mutant meurt avec une force différente de sa force de base", () => {
+    let g = toMain(newTestGame(2));
+    let z: string;
+    [g] = put(g, "p1", real("Jason Bright, Glowing Prophet"));
+    [g, z] = put(g, "p1", fakeCard("Mutant X", { typeLine: "Creature — Mutant", power: "1", toughness: "1" }));
+    g = resolveAll(setCounters(g, z, "+1/+1", 1));
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "moveCard", cardId: z, to: "graveyard", force: true });
+    g = resolveAll(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
   });
 });
