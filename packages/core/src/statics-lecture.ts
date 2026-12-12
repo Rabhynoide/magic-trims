@@ -101,6 +101,12 @@ export function parseStaticPair(line: string): StaticAbility[] | null {
   // Mirage Mesa, Big Apple, 3 a.m. : « This land enters tapped. As it enters, choose a color. »
   if (/^~ enters tapped\. as it enters, choose a color$/i.test(l)) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color" }];
   if ((m = /^~ enters tapped\. as it enters, choose a color other than (white|blue|black|red|green)$/i.exec(l))) return [{ kind: "entersTapped" }, { kind: "chooseType", what: "color", options: colorsOtherThan(m[1]!) }];
+  // Hold for Questioning, Encrust, Stuck in Summoner's Sanctum : « Enchanted permanent doesn't untap during its controller's untap step and its activated abilities can't be activated. »
+  if ((m = /^((?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker)) doesn't untap during its controller's untap step and its activated abilities can't be activated$/i.exec(l))) {
+    const a = parseStaticLine(`${m[1]!} doesn't untap during its controller's untap step`);
+    const b = parseStaticLine(`${m[1]!} gets +0/+0 and its activated abilities can't be activated`);
+    if (a && b) return [a, b];
+  }
   if (/^~ can't block and can't be blocked$/i.test(l)) return [{ kind: "restriction", block: true }, { kind: "cantBeBlocked" }];
   // Lieutenant (Thunderfoot Baloth) : « As long as you control your commander, ~ gets +2/+2 and other creatures you control get +2/+2 and have trample. »
   if ((m = /^(?:[A-Z][a-z]+ — )?as long as (.+?), ~ (gets [+-]\d+\/[+-]\d+(?: and has [a-z ]+)?) and ((?:other )?[a-z ]+? you control gets? [+-]\d+\/[+-]\d+(?: and ha(?:s|ve) [a-z ]+)?)$/i.exec(l))) {
@@ -331,6 +337,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const w = m[1]!.toLowerCase();
     return { kind: "entersWithCounters", counter: m[2]!, count: words[w] ?? parseInt(w, 10), condition: "revolt" };
   }
+  // Bender's Waterskin, Victory Chimes, Endbringer, Thousand Moons Infantry : « Untap this artifact / creature during each other player's untap step. »
+  if (/^untap (?:this (?:artifact|creature|land|permanent)|~) during each other player's untap step$/i.test(l)) return { kind: "untapEachOtherTurn", filter: { types: [], whose: "you", self: true } };
   if ((m = /^untap all (.+?) during each other player's untap step$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
