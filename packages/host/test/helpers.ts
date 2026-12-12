@@ -25,3 +25,10 @@ export function fakeDeck(prefix: string): ResolvedDeck {
     cards: Array.from({ length: 99 }, (_, i) => ({ card: fakeCard(`${prefix} Card ${i}`), quantity: 1 })),
   };
 }
+
+/** Deck d'un bot : 50 terrains, pour que le bot garde sa main de départ au lieu de faire un mulligan. */
+export function fakeBotDeck(prefix: string): ResolvedDeck {
+  const deck = fakeDeck(prefix);
+  deck.cards = deck.cards.map((c, i) => (i % 2 === 0 ? { ...c, card: { ...c.card, typeLine: "Basic Land — Island", manaCost: "", manaValue: 0 } } : c));
+  return deck;
+}
