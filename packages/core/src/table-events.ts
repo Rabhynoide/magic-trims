@@ -4,9 +4,11 @@
  * rien ici ne dépend d'une information cachée.
  */
 export interface TableEvent {
-  kind: "coin" | "die" | "vote";
+  kind: "coin" | "die" | "planar" | "vote";
   /** Texte court affiché dans la bande centrale. */
   text: string;
+  /** Dé planaire : face obtenue. */
+  face?: "planeswalk" | "chaos" | "blank";
   /** Pièce : issue ; dé : nombre de faces. */
   won?: boolean;
   sides?: number;
@@ -22,6 +24,12 @@ export function tableEventFromLog(message: string): TableEvent | null {
   let m: RegExpExecArray | null;
   if ((m = /^(.+?) tire à pile ou face et (gagne|perd)\.$/.exec(message))) return { kind: "coin", won: m[2] === "gagne", text: `${m[1]} : pile ou face, ${m[2] === "gagne" ? "gagné" : "perdu"}` };
   if ((m = /^(.+?) lance une pièce pour .+ : (gagné|perdu)\.?$/.exec(message))) return { kind: "coin", won: m[2] === "gagné", text: `${m[1]} : pile ou face, ${m[2]}` };
+  // Dé planaire : « Alice lance le dé planaire (coût : {1}) : planeswalk ! » / « : chaos (Plan) ! » / « : rien. »
+  if ((m = /^(.+?) lance le dé planaire(?: \(coût : \{\d+\}\))? : (planeswalk|chaos|rien)/.exec(message))) {
+    const face = m[2] === "planeswalk" ? "planeswalk" : m[2] === "chaos" ? "chaos" : "blank";
+    const label = face === "planeswalk" ? "planeswalk !" : face === "chaos" ? "chaos !" : "face vierge";
+    return { kind: "planar", face, text: `${m[1]} : dé planaire → ${label}` };
+  }
   // Un dé : « Alice lance un d20 : 13. », avec dé ignoré « (13, 4 : plus faible ignoré) » et modificateur « + 3 = 16 ».
   if ((m = /^(.+?) lance un d(\d+) : (\d+)(?: \([^)]*\))?(?: \+ \d+ = (\d+))?\.$/.exec(message))) {
     const total = m[4] !== undefined ? Number(m[4]) : undefined;
