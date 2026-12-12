@@ -367,11 +367,44 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "chooseParity":
       break;
+    case "bounceWithAuras": {
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      const auras = g.turnOrder.flatMap((p) => g.players[p]!.zones.battlefield).map((id) => g.cards[id]!).filter((a) => a.attachedTo === c.instanceId && matchesPermanent(g, a, effect.auras, caster.id));
+      // Toutes ensemble (608.2c) : les Auras d'abord, sinon elles tomberaient au cimetière en même temps que leur hôte part.
+      for (const x of [...auras, c]) {
+        const live = g.cards[x.instanceId];
+        if (!live || live.zone !== "battlefield") continue;
+        const name = cardName(g, live);
+        moveCardTo(g, live.instanceId, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
+    case "bounceWithSame": {
+      // 608.2b : la cible illégale, rien ne se passe ; les autres permanents sont comparés à elle telle qu'elle est encore sur le champ de bataille.
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      // 708.2 : un permanent face cachée n'a ni nom ni coût (valeur de mana 0).
+      const key = (x: CardInstance) => (effect.same === "name" ? (x.faceDown ? `#${x.instanceId}` : (g.cardData[x.cardId]?.name ?? "")) : String(x.faceDown ? 0 : (g.cardData[x.cardId]?.manaValue ?? 0)));
+      const ref = key(c);
+      const others = allMatching(effect.filter).filter((x) => x.instanceId !== c.instanceId && key(x) === ref);
+      for (const x of [c, ...others]) {
+        const live = g.cards[x.instanceId];
+        if (!live || live.zone !== "battlefield") continue;
+        const name = cardName(g, live);
+        moveCardTo(g, live.instanceId, "hand", "top");
+        log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
     case "bounceAll": {
       // Zimone's Hypothesis : la parité choisie (zéro est pair) ; une force négative est paire ou impaire selon sa valeur absolue.
       const parity = effect.parityOf !== undefined ? (source.choices?.[effect.parityOf]?.[0] ?? "") : undefined;
       if (parity !== undefined) log(g, null, `${caster.name} choisit ${/Impair/.test(parity) ? "impair" : "pair"}.`);
-      for (const listed of allMatching(effect.filter)) {
+      const owner = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+      if (effect.player !== undefined && !owner) break;
+      for (const listed of allMatching(effect.filter).filter((x) => !owner || x.controllerId === owner.id)) {
         // Relu à chaque tour : un objet déjà parti (Aura-jeton tombée avec son hôte) est sauté (#500).
         const c = g.cards[listed.instanceId];
         if (!c || c.zone !== "battlefield") continue;
