@@ -1,1 +1,0 @@
-- Correctif du bot : le choix de mana (Ashling…) passe avant le choix de commandant d'un autre joueur, fin des blocages après Culling Ritual ; invariant des Salles corrigé, fausses alertes « cartes perdues » en moins (Refs #668, #669).
