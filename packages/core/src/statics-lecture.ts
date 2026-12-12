@@ -988,6 +988,24 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (!filter) return null;
     return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, nthEachTurn: m[1]!.toLowerCase() === "second" ? 2 : 3 };
   }
+  // Fortune Teller's Talent : « Spells you cast from anywhere other than your hand cost {1} less to cast. » ; Gravebreaker Lamia : « … from your graveyard … ».
+  if ((m = /^(.*?)spells you cast (from your graveyard|from anywhere other than your hand) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, fromZone: /graveyard/i.test(m[2]!) ? "graveyard" : "notHand" };
+  }
+  // Watcher of the Spheres : « Creature spells with flying you cast cost {1} less to cast. »
+  if ((m = /^(.*?)spells with (flying|reach|haste|trample|flash|vigilance|menace|deathtouch|lifelink|first strike) (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    const who = m[3]?.trim().toLowerCase();
+    return { kind: "costReduction", amount: parseInt(m[4]!, 10) * (m[5]!.toLowerCase() === "more" ? -1 : 1), ...filter, keyword: m[2]!.replace(/^./, (c) => c.toUpperCase()), ...(who === undefined ? { everyone: true } : who === "your opponents cast" ? { everyone: true, opponents: true } : {}) };
+  }
+  // Naiad of Hidden Coves : « During turns other than yours, spells you cast cost {1} less to cast. » (aussi « During your turn, … »).
+  if ((m = /^during (your turn|turns other than yours), (.+)$/i.exec(l))) {
+    const inner = /spells you cast cost/i.test(m[2]!) ? parseStaticLine(m[2]!, opts) : null;
+    if (inner && inner.kind === "costReduction") return { ...inner, turn: /^your/i.test(m[1]!) ? "yours" : "others" };
+  }
   if ((m = /^(.*?)spells (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());
     if (!filter) return null;
@@ -1057,6 +1075,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       }
     }
   }
+  // Javelin of Lightning, Quick-Draw Katana : « During your turn, equipped creature gets +2/+0 and has first strike. »
+  if ((m = /^during your turn, ((?:equipped|enchanted) creature .+)$/i.exec(l))) {
+    const inner = parseStaticLine(m[1]!, opts);
+    return inner && inner.kind === "attached" && !inner.ifHost ? { ...inner, ifHost: { yourTurn: true } } : null;
+  }
   // Ace's Baseball Bat : « As long as equipped creature is attacking, it has first strike and must be blocked by a Dalek if able. »
   if ((m = /^as long as (?:equipped|enchanted) creature is attacking, it (.+)$/i.exec(l))) {
     const g = grant(m[1]!);
@@ -1070,7 +1093,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Faith's Fetters, Silken Strength : « Enchanted permanent can't attack or block … » : la même lecture que pour une créature (613.4c ne touche que les créatures).
   if ((m = /^(?:equipped|enchanted) (?:creature|permanent) (.+)$/i.exec(l))) {
     // La capacité déclenchée donnée (« and "Whenever this creature … " ») est lue comme une capacité de l'équipement (voir triggers.ts).
-    const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""));
+    const g = grant(m[1]!.replace(/(?: and|,) "(?:When|Whenever|At) (?:this creature|~) [^"]+"\.?$/i, ""), true);
     return g ? { kind: "attached", ...g } : null;
   }
   // Kotori : « Vehicles you control have crew 2. »
