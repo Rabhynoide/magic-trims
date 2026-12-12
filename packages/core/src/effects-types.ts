@@ -454,6 +454,8 @@ export type Quantity =
   | { playerCounter: string }
   /** Vault 12 : « the total number of rad counters among players » (tous les joueurs encore en jeu). */
   | { playerCounterTotal: string }
+  /** Fraying Sanity : « the number of cards put into their graveyard from anywhere this turn » (le joueur enchanté par l'Aura source). */
+  | { toGraveyardThisTurnOfEnchanted: true }
   /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
@@ -518,7 +520,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
 export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };

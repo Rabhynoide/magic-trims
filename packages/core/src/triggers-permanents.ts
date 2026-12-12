@@ -496,6 +496,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, eventNotSubtype: notKind[1]! };
         body = notKind[2]!;
       }
+      // Jason Bright : « if its power was different from its base power » (force en partant ≠ force de base, dernière information connue).
+      let ifPowerChanged = false;
+      const powerChanged = /^if its power was different from its base power, (.+)$/i.exec(body);
+      if (powerChanged && condition?.on === "dies") {
+        ifPowerChanged = true;
+        body = powerChanged[1]!;
+      }
       let ifDiedNotSubtype: string | undefined;
       if (notKind && condition?.on === "dies" && condition.self) {
         ifDiedNotSubtype = notKind[1]!;
@@ -662,6 +669,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),
         ...(ifDiedNotSubtype ? { ifDiedNotSubtype } : {}),
+        ...(ifPowerChanged ? { ifPowerChanged } : {}),
         ...(ifHadCounters ? { ifHadCounters } : {}),
         ...(ifKicked ? { ifKicked } : {}),
         ...(ifKickedWith ? { ifKickedWith } : {}),

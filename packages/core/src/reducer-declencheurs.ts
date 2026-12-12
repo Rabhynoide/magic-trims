@@ -206,6 +206,10 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && (event.type !== "dies" || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
+          if (trigger.ifPowerChanged) {
+            const base = event.type === "dies" ? Number((g.cardData[event.dataId]?.faces?.[event.faceIndex] ?? g.cardData[event.dataId])?.power) : NaN;
+            if (event.type !== "dies" || !event.stats || Number.isNaN(base) || event.stats.power === base) return;
+          }
           if (trigger.ifDiedNotSubtype && (event.type !== "dies" || (event.subtypes ?? []).includes(trigger.ifDiedNotSubtype))) return;
           if (trigger.ifNoCounters && (event.type !== "dies" || (event.counters?.[trigger.ifNoCounters] ?? 0) > 0)) return;
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;

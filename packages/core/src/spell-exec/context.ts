@@ -193,6 +193,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
         if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
+        if ("toGraveyardThisTurnOfEnchanted" in q) {
+          const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+          const seen = src.attachedPlayer ? g.players[src.attachedPlayer]?.toGraveyardThisTurn : undefined;
+          return seen?.turn === g.turn.number ? seen.count : 0;
+        }
         if ("playerCounterTotal" in q) return Object.values(g.players).reduce((n, p) => n + (p.hasConceded ? 0 : (p.counters[q.playerCounterTotal] ?? 0)), 0);
         if ("playersMoreLands" in q) return playersWithMoreLands(g, caster.id);
         if ("revealedDrawnMv" in q) {
@@ -303,6 +308,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "owner") {
       const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
       const p = g.players[src.ownerId];
+      return p && !p.hasConceded ? [p] : [];
+    }
+    if (who === "enchanted") {
+      const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+      const p = src.attachedPlayer ? g.players[src.attachedPlayer] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
     if (who === "attacking") {

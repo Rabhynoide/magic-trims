@@ -100,6 +100,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
   if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
+  if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
   if (/^it(?:'s| is) the first combat phase of the turn$/i.test(t)) return { kind: "self", state: "firstCombatPhase" };
   if (/^it(?:'s| is) the first combat phase of your turn$/i.test(t)) return { kind: "self", state: "firstCombatPhaseYourTurn" };
@@ -327,6 +328,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return !source.tapped;
         case "enteredThisTurn":
           return source.enteredTurn === g.turn.number;
+        case "attackedThisTurn":
+          return source.attackedTurn === g.turn.number;
         case "yourTurn":
           return g.turn.activePlayerId === source.controllerId;
         case "firstCombatPhase":

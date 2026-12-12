@@ -474,7 +474,10 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   } else if (facing === "gift") players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
-  else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
+  else if (facing === "enchanted") {
+    const src = card.ability ? g.cards[card.ability.sourceId] : card;
+    players = live(src?.attachedPlayer ? g.players[src.attachedPlayer] : undefined);
+  } else if ("target" in facing) players = live(legal[facing.target] && targets[facing.target]?.kind === "player" ? g.players[targets[facing.target]!.id] : undefined);
   else if ("controllerOf" in facing) players = live(targetCard(facing.controllerOf) ? g.players[targetCard(facing.controllerOf)!.controllerId] : undefined);
   else players = [];
   return [...players].sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
