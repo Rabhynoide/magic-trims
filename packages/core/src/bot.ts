@@ -341,9 +341,23 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     }
     if (power < needed) continue;
     const action: GameAction = { type: "activateAbility", cardId: vehicle.instanceId, index, crew };
-    if (accepted(g, botId, action)) return action;
+    if (accepted(g, botId, action) && attacksOnceResolved(g, botId, action, vehicle.instanceId)) return action;
   }
   return null;
+}
+
+/**
+ * Le permanent attaquerait-il une fois la capacité résolue (pilotage, « devient une créature-artefact ») ? La capacité est
+ * jouée sur une copie, la pile résolue (chaque joueur passe), puis le bot choisit ses attaquants : piloter un Véhicule qui
+ * resterait au repos engage ses pilotes pour rien (partie fd23bfc6 : des Véhicules animés, puis aucune attaque).
+ */
+function attacksOnceResolved(g: GameState, botId: PlayerId, action: GameAction, cardId: CardInstanceId): boolean {
+  let r = tryActionThrough(g, { actorId: botId, action });
+  for (let i = 0; i < 12 && r.ok && r.state.stack.length > 0 && r.state.priority; i++) {
+    r = tryAction(r.state, { actorId: r.state.priority.playerId, action: { type: "passPriority" } });
+  }
+  if (!r.ok) return false;
+  return chooseAttacks(r.state, botId).some((a) => a.cardId === cardId);
 }
 
 /** Un sort qui nuit à ses cibles (blessures, destruction, exil, renvoi, -X/-X, défausse…) : il vise un adversaire. */
