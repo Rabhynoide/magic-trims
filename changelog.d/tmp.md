@@ -1,1 +1,0 @@
-- Deck Grand Larceny : les 6 dernières cartes simples sont gérées (Savvy Trader, Heartless Conscription, Dream-Thief's Bandana, Gonti ×2, Thief of Sanity) ; le deck est à 100 % automatique (PR suivante, moteur 86).
