@@ -1,1 +1,0 @@
-- Le relais « Forum Discord vers issues » est maintenant lancé toutes les 15 minutes par le serveur maison (jeton GitHub réglé dans la pile), car le planning de GitHub sautait presque tous ses passages.
