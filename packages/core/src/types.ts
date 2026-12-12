@@ -918,7 +918,7 @@ export interface DamagePrevention {
   byCardIds?: string[];
   /** Comeuppance : seulement les sources que ce joueur ne contrôle pas. */
   notControlledBy?: PlayerId;
-  /** Surge of Salvation : seulement les sources d'au moins une de ces couleurs (« black and/or red sources »), au moment des blessures. */
+  /** Surge of Salvation (« black and/or red sources »), Prismatic Strands (« of the color of your choice », choisie à la résolution) : seulement les sources d'au moins une de ces couleurs, au moment des blessures. */
   bySourceColors?: string[];
   /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
   byChosen?: { ids: string[]; colors?: string[]; types?: string[] };

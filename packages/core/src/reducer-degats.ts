@@ -25,13 +25,22 @@ import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 
+/** Un morceau de blessures après les redirections : `skip` = effets de remplacement ou de prévention déjà appliqués à l'événement (614.5). */
+export interface RoutedDamage {
+  t: Target;
+  amount: number;
+  skip?: ReadonlySet<string>;
+}
+
 /**
  * 614.9 : les redirections (Heroic Sacrifice, en-Kor, Pariah, Kor Chant…) envoient tout ou partie des blessures vers un autre destinataire.
  * Chaque redirection s'applique au plus une fois par événement (614.5) ; la nouvelle destination peut à son tour être redirigée.
  * Une redirection vers ou depuis un permanent qui n'est plus sur le champ de bataille, ou plus une créature, un planeswalker ou une bataille,
- * ou vers un joueur qui a quitté la partie, ne fait rien. Renvoie les morceaux (destinataire, quantité).
+ * ou vers un joueur qui a quitté la partie, ne fait rien. Renvoie les morceaux (destinataire, quantité, effets déjà appliqués).
+ * 616.1 : quand une redirection et d'autres remplacements ou préventions (`modifyDamage`) s'appliquent au même destinataire, le joueur touché
+ * (ou le contrôleur du permanent touché) choisit ce qui passe d'abord : une redirection, ou les autres effets (puis la redirection du reste).
  */
-export function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Target, amount: number, used: ReadonlySet<string> = new Set()): { t: Target; amount: number }[] {
+export function routeDamage(g: GameState, sourceName: string, from: DamageSource, t: Target, amount: number, used: ReadonlySet<string> = new Set(), skip: ReadonlySet<string> = new Set()): RoutedDamage[] {
   if (amount <= 0) return [];
   const victim = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
   const list = [...(g.damageRedirects ?? []).map((r, i) => ({ r, key: `turn:${i}` })), ...activeDamageRedirects(g).map((r) => ({ r, key: r.key! }))];
@@ -54,22 +63,37 @@ export function routeDamage(g: GameState, sourceName: string, from: DamageSource
     if (dest.kind === "card" ? !damageable(g.cards[dest.id]) : !g.players[dest.id] || g.players[dest.id]!.hasConceded) continue;
     candidates.push({ r, key, dest });
   }
-  if (candidates.length > 0) {
-    // 616.1 : plusieurs redirections s'appliquent : le joueur touché (ou le contrôleur du permanent touché) choisit celle qui s'applique d'abord.
-    const affected = t.kind === "player" ? t.id : victim.card!.controllerId;
-    const pickId =
-      candidates.length === 1
-        ? candidates[0]!.key
-        : askReplacementChoice(affected, `Blessures de ${sourceName} à ${targetName(g, t)} : quelle redirection s'applique d'abord ?`, candidates.map((c) => ({ id: c.key, label: `${c.r.sourceName} : à ${targetName(g, c.dest)}` })), candidates[0]!.key);
-    const { r, key, dest } = candidates.find((c) => c.key === pickId) ?? candidates[0]!;
-    const n = r.remaining !== undefined ? Math.min(r.remaining, amount) : amount;
-    if (r.remaining !== undefined) r.remaining -= n;
-    if (r.once) r.used = true;
-    log(g, null, `${r.sourceName} : ${n < amount ? `${plural(n, "blessure")} de ${sourceName}` : `les blessures de ${sourceName}`} ${n > 1 || n === amount ? "sont infligées" : "est infligée"} à ${targetName(g, dest)} à la place.`);
-    const next = new Set(used).add(key);
-    return [...routeDamage(g, sourceName, from, dest, n, next), ...routeDamage(g, sourceName, from, t, amount - n, next)];
+  if (candidates.length === 0) return [{ t, amount, ...(skip.size > 0 ? { skip } : {}) }];
+  const affected = t.kind === "player" ? t.id : victim.card!.controllerId;
+  const OTHERS = "autres-effets";
+  // 616.1 : d'autres remplacements ou préventions s'appliquent ici (bouclier, prévention, doublement…) : ils peuvent passer avant la redirection.
+  const others = modifyDamage(g, from, victim, amount, { skip, dryRun: true }) > 0;
+  const options = [
+    ...candidates.map((c) => ({ id: c.key, label: `${c.r.sourceName} : à ${targetName(g, c.dest)}` })),
+    ...(others ? [{ id: OTHERS, label: `Les autres effets d'abord (prévention, modification) sur ${targetName(g, t)}` }] : []),
+  ];
+  const pickId =
+    options.length === 1
+      ? options[0]!.id
+      : askReplacementChoice(affected, `Blessures de ${sourceName} à ${targetName(g, t)} : quel effet s'applique d'abord ?`, options, candidates[0]!.key);
+  if (pickId === OTHERS) {
+    // Les effets du destinataire actuel s'appliquent (le joueur en choisit l'ordre dans `modifyDamage`), puis le reste peut être redirigé.
+    const applied: string[] = [];
+    const left = modifyDamage(g, from, victim, amount, { skip, applied });
+    const nextSkip = new Set([...skip, ...applied]);
+    if (left <= 0) {
+      log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+      return [];
+    }
+    return routeDamage(g, sourceName, from, t, left, used, nextSkip).map((p) => ({ ...p, skip: new Set([...nextSkip, ...(p.skip ?? [])]) }));
   }
-  return [{ t, amount }];
+  const { r, key, dest } = candidates.find((c) => c.key === pickId) ?? candidates[0]!;
+  const n = r.remaining !== undefined ? Math.min(r.remaining, amount) : amount;
+  if (r.remaining !== undefined) r.remaining -= n;
+  if (r.once) r.used = true;
+  log(g, null, `${r.sourceName} : ${n < amount ? `${plural(n, "blessure")} de ${sourceName}` : `les blessures de ${sourceName}`} ${n > 1 || n === amount ? "sont infligées" : "est infligée"} à ${targetName(g, dest)} à la place.`);
+  const next = new Set(used).add(key);
+  return [...routeDamage(g, sourceName, from, dest, n, next, skip), ...routeDamage(g, sourceName, from, t, amount - n, next, skip)];
 }
 
 
@@ -83,14 +107,14 @@ export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: 
 
 export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
-  return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from), 0);
+  return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from, piece.skip), 0);
 }
 
 
-function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
+function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource, skip?: ReadonlySet<string>): number {
   if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
-  const amount = modifyDamage(g, from, target, raw);
+  const amount = modifyDamage(g, from, target, raw, skip ? { skip } : {});
   if (amount <= 0) {
     log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;

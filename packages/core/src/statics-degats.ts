@@ -175,7 +175,16 @@ export function redirectApplies(g: GameState, r: DamageRedirect, source: DamageS
  * prévention (Goldnight Castigator, Glacial Chasm, Statecraft, Nine Lives…).
  * Peut poser des marqueurs (Nine Lives) : appelé seulement sur l'état modifiable.
  */
-export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number): number {
+export interface ModifyDamageOptions {
+  /** Effets déjà appliqués à cet événement avant une redirection (614.5 : un effet ne s'applique qu'une fois). */
+  skip?: ReadonlySet<string>;
+  /** Reçoit les identifiants des effets appliqués. */
+  applied?: string[];
+  /** Ne rien appliquer : renvoie 1 si un effet changerait ces blessures (nombre ou effet de bord), 0 sinon. */
+  dryRun?: boolean;
+}
+
+export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number, opts: ModifyDamageOptions = {}): number {
   if (amount <= 0) return 0;
   // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
   // prévention s'appliquent quand même, sans rien prévenir, et leurs effets en plus ont lieu).
@@ -190,7 +199,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);
     const srcPerm = srcCard?.ability ? g.cards[srcCard.ability.sourceId] : srcCard;
-    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return 0;
+    if (srcPerm ? protectedFromObject(g, target.card, srcPerm, source.controllerId) : source.colors?.length && protectedFrom(g, target.card, source.colors)) return opts.dryRun ? 1 : 0;
   }
   // Chaque effet qui modifie ces blessures est un remplacement (614, 615) ; le cadre applique 616.1.
   const nm = (gg: GameState, c: CardInstance) => gg.cardData[c.cardId]?.name ?? c.cardId;
@@ -376,7 +385,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   if (target.player) {
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
-    if (playerProtectedFrom(g, target.player, source.controllerId)) prevent("protection", "Protection du joueur", () => 0);
+    if (playerProtectedFrom(g, target.player, source.controllerId)) prevent(`protection:${target.player}`, "Protection du joueur", () => 0);
     for (let c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
       staticsOf(g, c).forEach((s, i) => {
         if (s.kind === "preventToYou" && (!s.when || staticConditionHolds(g, s.when, c))) {
@@ -394,7 +403,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     // Marqueur bouclier : prévient les blessures et se retire.
     const shields = tc.counters.shield ?? 0;
     if (shields > 0) {
-      prevent("shield", "Marqueur bouclier", () => 0, () => {
+      prevent(`shield:${tc.instanceId}`, "Marqueur bouclier", () => 0, () => {
         if (shields > 1) tc.counters.shield = shields - 1;
         else delete tc.counters.shield;
       });
@@ -426,7 +435,11 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   // Le joueur concerné choisit l'ordre (616.1) : l'ordre qui lui est le plus favorable, tant que le choix n'est pas posé.
   const victim = target.card ? (g.cardData[target.card.cardId]?.name ?? "une carte") : (g.players[target.player!]?.name ?? "un joueur");
   const chooserId = target.player ?? target.card!.controllerId;
-  const result = resolveReplacements({ amount }, effects, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } }).event.amount;
+  const live = opts.skip ? effects.filter((e) => !opts.skip!.has(e.id)) : effects;
+  if (opts.dryRun) return live.some((e) => e.applies({ amount }) && (e.apply({ amount }).amount !== amount || (!!e.commit && !e.neutralCommit))) ? 1 : 0;
+  const outcome = resolveReplacements({ amount }, live, { score: (e) => e.amount, chooser: { playerId: chooserId, what: `${amount} blessure${amount > 1 ? "s" : ""} infligée${amount > 1 ? "s" : ""} à ${victim}` } });
+  opts.applied?.push(...outcome.applied);
+  const result = outcome.event.amount;
   if (preventedTotal > 0 && target.player !== undefined) (g.events ??= []).push({ type: "damagePrevented", playerId: target.player, amount: preventedTotal });
   return result;
 }

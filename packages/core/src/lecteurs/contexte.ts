@@ -157,6 +157,11 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       const spec = damageTarget(t);
       return spec ? { to: { target: -1 }, spec } : null;
     }
+    // Avacyn, Guardian Angel : « another target creature » (pas la source elle-même).
+    if ((mm = /^another (target .+)$/i.exec(t))) {
+      const spec = damageTarget(mm[1]!);
+      return spec?.permanent ? { to: { target: -1 }, spec: { ...spec, another: true } } : null;
+    }
     // « creatures », « creatures you control », « Spirits you control », « attacking creatures you control ».
     const filter = /^other /i.test(t) ? null : parsePermanentFilter(t);
     return filter && filter.types.length + (filter.subtype ? 1 : 0) + (filter.anySubtype?.length ?? 0) > 0 ? { to: { creatures: filter } } : null;
@@ -180,6 +185,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
       return { by: { colors: [mm[1]!, mm[2]].filter((w): w is string => !!w).map((w) => COLOR[w.toLowerCase()]!) } };
     }
+    // Prismatic Strands, Avacyn : « sources of the color of your choice » (couleur choisie à la résolution).
+    if (/^sources of the color of your choice$/i.test(t)) return { by: { colorOfChoice: true } };
     const chosen = chosenSource(t);
     if (chosen) return { by: { chosen } };
     if ((mm = /^non-([A-Za-z]+) creatures$/i.exec(t))) return { by: { creatures: { notType: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() } } };
