@@ -525,6 +525,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
   if (/^if you would draw a card while your library has no cards in it, you win the game instead$/i.test(l)) return { kind: "drawEmptyWins" };
   if (/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/i.test(l)) return { kind: "stealDraws" };
+  if (/^you gain life rather than lose life from radiation$/i.test(l)) return { kind: "radiationGains" };
   {
     const lg = parseLifeGainReplace(l);
     const when = lg?.cond ? parseStaticCondition(lg.cond) : undefined;
@@ -787,6 +788,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Bouncing Beebles, Scrapdiver Serpent : « ~ can't be blocked as long as defending player controls an artifact » ; Dream Prowler : « … as long as it's attacking alone ».
   if ((m = /^~ can't be blocked as long as (.+)$/i.exec(l))) {
     const def = /^defending player controls an? (.+)$/i.exec(m[1]!);
+    const defCounter = /^defending player has an? (rad|poison|experience|energy) counter$/i.exec(m[1]!);
+    if (defCounter) return { kind: "cantBeBlocked", defenderCounter: defCounter[1]!.toLowerCase() };
     if (def) {
       const filter = parsePermanentGroup(def[1]!, "all");
       if (filter) return { kind: "cantBeBlocked", defenderControls: filter };

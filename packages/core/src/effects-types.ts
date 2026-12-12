@@ -78,6 +78,8 @@ export interface TargetSpec {
   maxEvent?: boolean;
   /** Avec `anyNumber` : au plus autant de cibles que de paiements du kicker de la source (Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked »), fixé en mettant la capacité sur la pile. */
   maxKicks?: boolean;
+  /** The Wise Mothman : « up to X target creatures, where X is the number of nonland cards milled this way » (X = le nombre de l'événement du déclencheur, fixé quand la capacité va sur la pile). */
+  maxEventAmount?: boolean;
   /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
   singleGraveyard?: boolean;
   /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
@@ -592,6 +594,8 @@ export type Effect = EffectBase & {
   ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
   /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
   ifCond?: StaticCondition;
+  /** Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate » : le joueur de l'événement n'a aucun marqueur de radiation (`none`) ou en a (`some`), vérifié à la résolution. */
+  ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
 };

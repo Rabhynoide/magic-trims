@@ -404,7 +404,9 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (notMana && condition?.on === "activated") body = notMana[1]!;
       // Jocasta : « if this card is in your graveyard, you may return it … » : la capacité fonctionne depuis le cimetière (fromGraveyard).
       const inGraveyard = /^if ~ is in your graveyard, (.+)$/i.exec(body);
-      if (inGraveyard) body = inGraveyard[1]!;
+      // Infesting Radroach : « if this creature is in your graveyard, you may return it to your hand » : « it » est la source, et la capacité fonctionne depuis le cimetière.
+      if (inGraveyard) body = inGraveyard[1]!.replace(/^(you may )?return it to your hand(\.?)$/i, "$1return ~ from your graveyard to your hand$2");
+      const fromGraveyardBody = !!inGraveyard && /return ~ from your graveyard to your hand\.?$/i.test(body);
       // Aerial Surveyor : « if defending player controls more lands than you ».
       const defenderLands = /^if defending player controls more lands than you, (.+)$/i.exec(body);
       if (defenderLands && condition?.on === "combat") {
@@ -655,7 +657,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => e.type === "returnSelfToBattlefield" && !e.underYou) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),

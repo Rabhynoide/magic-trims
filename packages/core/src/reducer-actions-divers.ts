@@ -139,7 +139,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     if (!ability || card.zone !== "stack" || !ability.needsTargets) throw new ActionError("Cette capacité n'attend pas de cibles.");
     if (card.controllerId !== actor.id) throw new ActionError("Seul le contrôleur de la capacité choisit ses cibles.");
     const raw = abilityEffects(g, card);
-    const effects = raw && raw.targets.some((s) => s.maxKicks) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets) } : raw;
+    const effects = raw && raw.targets.some((s) => s.maxKicks || s.maxEventAmount) ? { ...raw, targets: kickedTargetSpecs(g, ability.sourceId, raw.targets, ability.eventAmount ?? 0) } : raw;
     const maxTargets = effects ? expandTargetSpecs(effects.targets, opponentsOf(g, actor.id).length, anyNumberSlots(g)).length : 0;
     if (!effects || targets.length > maxTargets || targets.length < requiredTargets(effects.targets)) throw new ActionError("Nombre de cibles invalide.");
     // « Pour chaque adversaire » : une cible au plus par adversaire.

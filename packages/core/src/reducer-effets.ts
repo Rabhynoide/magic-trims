@@ -175,6 +175,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifClash && c.state.clashWon !== (effect.ifClash === "win")) continue;
     if (effect.ifRoll && (c.state.dieRoll === undefined || c.state.dieRoll < effect.ifRoll.min || c.state.dieRoll > effect.ifRoll.max)) continue;
     if (effect.ifDiceFace && (c.state.diceResults ?? []).filter((r) => r === effect.ifDiceFace!.face).length !== effect.ifDiceFace.times) continue;
+    if (effect.ifEventPlayerRad) {
+      const hit = g.players[source.ability?.eventPlayerId ?? ""];
+      if (((hit?.counters.rad ?? 0) > 0) !== (effect.ifEventPlayerRad === "some")) continue;
+    }
     if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).

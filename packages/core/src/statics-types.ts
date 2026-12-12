@@ -198,6 +198,8 @@ export type StaticAbility =
       when?: StaticCondition;
       /** Bouncing Beebles : « as long as defending player controls an artifact » (le joueur défenseur contrôle un tel permanent). */
       defenderControls?: PermFilter;
+      /** Nightkin Ambusher : « as long as defending player has a rad counter » (le joueur défenseur a au moins un marqueur de ce genre). */
+      defenderCounter?: string;
     }
   /**
    * « ~ can't block creatures with power 4 or greater », « ~ can't block Humans », « Cowards can't block Warriors » (509.1b) :
@@ -435,6 +437,8 @@ export type StaticAbility =
   | { kind: "stealDraws" }
   /** 614.1a gain de vie remplacé (Rhox Faithmender, Angel of Vitality, Tainted Remedy, Sulfuric Vortex, Lich), appliqué par `changeLife`. */
   | { kind: "lifeGainReplace"; rep: LifeGainReplace; when?: StaticCondition }
+  /** Strong, the Brutish Thespian : « You gain life rather than lose life from radiation » (614.1a : remplace la perte de PV de la radiation de son contrôleur). */
+  | { kind: "radiationGains" }
   /** 614.11 pioche remplacée (Thought Reflection, Alhammarret's Archive, Obstinate Familiar, Blood Scrivener), appliquée par `drawReplacement`. */
   | { kind: "drawReplace"; rep: DrawReplace; when?: StaticCondition }
   /**

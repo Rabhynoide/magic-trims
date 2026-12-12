@@ -117,6 +117,12 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: target(damageTarget(m[2]!)!), amount: { perPermanent: parsePermanentFilter(m[1]!)! } });
     return true;
   }
+  // The Wise Mothman : « put a +1/+1 counter on each of up to X target creatures, where X is the number of nonland cards milled this way ».
+  if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to X target (.+), where X is the number of (?:nonland )?cards milled this way$`, "i").exec(s)) && parsePermanentFilter(m[3]!) && typeof amount(m[1]!) === "number") {
+    const filter = parsePermanentFilter(m[3]!)!;
+    result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxEventAmount: true }), kind: m[2]!, count: amount(m[1]!) as number, each: true });
+    return true;
+  }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1) counters? on each of up to X target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[3]!) && typeof amount(m[1]!) === "number") {
     // Silkguard, Run the Play : « put a +1/+1 counter on each of up to X target creatures (you control) » : au plus X cibles (choisies au lancement).
     const filter = parsePermanentFilter(m[3]!)!;

@@ -21,6 +21,12 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate. »
+  if ((m = new RegExp(`^that player gets ${NUM} rad counters if they don't have any rad counters$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && /^otherwise, proliferate\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "playerCounters", who: "event", kind: "rad", count: amount(m[1]!), ifEventPlayerRad: "none" }, { type: "proliferate", ifEventPlayerRad: "some" });
+    followUps.push(/^otherwise, proliferate$/i);
+    return true;
+  }
   // The Curse of Fenric : « For each player, destroy up to one target creature that player controls. For each creature destroyed this way, its controller creates a 3/3 green Mutant creature token with deathtouch. »
   if ((m = /^for each player, destroy up to one target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter = parsePermanentFilter(m[1]!)!;
