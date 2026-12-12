@@ -88,9 +88,9 @@ describe("Mutant Menace, cartes délicates : remplacements et prévention", () =
     expect(spell).toBeDefined();
     g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: spell, cardIds: [marked] }));
     expect(g.cards[marked]!.counters["+1/+1"]).toBe(2);
-    expect(hasKeyword(g, g.cards[marked]!, "hexproof")).toBe(true);
-    expect(hasKeyword(g, g.cards[marked]!, "indestructible")).toBe(true);
-    expect(hasKeyword(g, g.cards[plain]!, "hexproof")).toBe(false);
+    expect(hasKeyword(g, g.cards[marked]!, "Hexproof")).toBe(true);
+    expect(hasKeyword(g, g.cards[marked]!, "Indestructible")).toBe(true);
+    expect(hasKeyword(g, g.cards[plain]!, "Hexproof")).toBe(false);
     // Des blessures sans cible : prévenues pour le permanent marqué seulement (« those permanents », fixés à la résolution).
     g = cast(g, "p2", fakeCard("Electrickery", { typeLine: "Instant", manaCost: "{1}{R}", oracleText: "Electrickery deals 2 damage to each creature." }), "RR");
     expect(g.cards[marked]!.damage ?? 0).toBe(0);
