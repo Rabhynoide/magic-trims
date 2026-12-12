@@ -2,6 +2,7 @@ import { editCard, editCardOf } from "../etat-copie.js";
 import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
 import { askReplacementChoice } from "../replacement.js";
+import { counterLabel } from "../counters.js";
 import { legalTargets, attackDefender, addRevealed, currentTypeLine, applySpellEffects, shuffleLibrary, eachSearchKey, sacrificeOrder, removeCounters, cardName, emit, emitEnters, faceTypeLine, grantAbilityText, grantKeywords, log, moveCardTo, names, newInstance, opponentsOf, plural, prepare } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
@@ -28,7 +29,17 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "flashGrant": {
       // Alchemist's Refuge, Savage Summoning : le lanceur peut lancer ces sorts comme s'ils avaient le flash jusqu'à la fin du tour.
-      caster.flashGrants = [...(caster.flashGrants ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, classes: effect.classes, next: effect.next }];
+      let classes = effect.classes;
+      if (effect.chosenType) {
+        // Le type choisi par la source (Progenitor's Icon), sinon rien.
+        const chosen = (ability ? g.cards[ability.sourceId] : undefined)?.chosenType ?? source.chosenType;
+        if (!chosen) {
+          log(g, null, `${sourceName} : aucun type choisi, rien ne change.`);
+          break;
+        }
+        classes = [{ colors: [], types: [], notTypes: [], subtypes: [chosen] }];
+      }
+      caster.flashGrants = [...(caster.flashGrants ?? []).filter((x) => x.turn === g.turn.number), { turn: g.turn.number, classes, next: effect.next }];
       log(g, null, `${caster.name} peut lancer ${effect.next ? "son prochain sort de ce type" : effect.classes.length > 0 ? "des sorts de ce type" : "ses sorts"} comme s'ils avaient le flash ce tour-ci (${sourceName}).`);
       break;
     }
@@ -82,6 +93,47 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       c.castPermission = { free: !suspendCost, ...(suspendCost ? { altCost: suspendCost } : {}), turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, suspendCost ? `${caster.name} peut lancer ${cardName(g, c)} de sa main en payant son coût de suspension ${suspendCost} (${sourceName}).` : `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "exileHandRandom": {
+      for (const p of whoOf(effect.who)) {
+        if (p.zones.hand.length === 0) {
+          log(g, null, `${p.name} n'a aucune carte en main à exiler.`);
+          continue;
+        }
+        const r = nextRandom(g.rngState);
+        g.rngState = r.state;
+        const id = p.zones.hand[Math.floor(r.value * p.zones.hand.length)]!;
+        const moved = moveCardTo(g, id, "exile", "top");
+        state.lastExiled = { id: moved.instanceId, zone: "exile" };
+        state.exiledThisWay.push(moved.instanceId);
+        log(g, null, `${p.name} exile ${cardName(g, moved)} de sa main, au hasard (${sourceName}).`);
+      }
+      break;
+    }
+    case "castLastFree": {
+      // Malcolm : la carte défaussée (au cimetière) ; Rona : la carte exilée au hasard. Sans carte, ou si elle a bougé : rien.
+      const id = effect.from === "discarded" ? (state.discardedThisWay ?? []).at(-1) : state.exiledThisWay.at(-1);
+      let c = id ? g.cards[id] : undefined;
+      const zone = effect.from === "discarded" ? "graveyard" : "exile";
+      if (!c || c.zone !== zone) break;
+      if (/\bLand\b/.test(faceTypeLine(g, c, 0))) {
+        // Un terrain ne se lance pas ; Rona peut le mettre sur le champ de bataille sous le contrôle du lanceur (ce n'est pas jouer un terrain).
+        if (!effect.landToBattlefield) {
+          log(g, null, `${cardName(g, c)} est un terrain : il ne peut pas être lancé (${sourceName}).`);
+          break;
+        }
+        if (askReplacementChoice(caster.id, `${sourceName} : mettre ${cardName(g, c)} sur le champ de bataille sous ton contrôle ?`, [{ id: "oui", label: "Le mettre sur le champ de bataille" }, { id: "non", label: "Le laisser exilé" }], "oui") === "oui") {
+          const name = cardName(g, c);
+          moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
+          log(g, null, `${caster.name} met ${name} sur le champ de bataille sous son contrôle (${sourceName}).`);
+        }
+        break;
+      }
+      c = editCardOf(g, c);
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "extraLand": {
@@ -213,6 +265,21 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ${effect.untilNextTurnEnd ? "jusqu'à la fin de son prochain tour" : "ce tour"} : ${names.join(", ")} (${sourceName}).`);
+      break;
+    }
+    case "playChosenExiledFree": {
+      // Dauthi Voidwalker : une carte exilée possédée par un adversaire, avec le marqueur ; jouable ce tour sans payer son coût de mana
+      // (un terrain se joue avec le jeu de terrain du tour, 305.2 ; un sort suit son rythme habituel).
+      const opponents = new Set(opponentsOf(g, caster.id).map((p) => p.id));
+      const options = Object.values(g.cards).filter((o) => o.zone === "exile" && !o.faceDown && opponents.has(o.ownerId) && (o.counters[effect.counter] ?? 0) > 0);
+      if (options.length === 0) {
+        log(g, null, `${sourceName} : aucune carte exilée d'un adversaire n'a de marqueur ${counterLabel(effect.counter)}.`);
+        break;
+      }
+      const pickId = options.length === 1 ? options[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle carte exilée veux-tu pouvoir jouer ce tour sans payer son coût ?`, options.map((o) => ({ id: o.instanceId, label: cardName(g, o) })), options[0]!.instanceId);
+      const c = editCard(g, pickId);
+      c.castPermission = { free: true, turn: g.turn.number, reason: sourceName, caster: caster.id, lands: true };
+      log(g, null, `${caster.name} choisit ${cardName(g, c)} : il peut la jouer ce tour sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "playExiledFree": {

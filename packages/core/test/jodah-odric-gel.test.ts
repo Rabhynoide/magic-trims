@@ -112,6 +112,8 @@ describe("Jodah, the Unifier + Odric, Lunarch Marshal : pas de gel des couches (
     }
     const treasures = (s: GameState) => s.players.p1!.zones.battlefield.filter((id) => s.cardData[s.cards[id]!.cardId]?.name === "Treasure").length;
     const before = treasures(g);
+    // L'adversaire survit aux 300 blessures : sinon la partie s'arrêterait (104.1) avant la résolution des Trésors.
+    g.players.p2!.life = 1000;
     const start = performance.now();
     for (let actions = 0; actions < 200 && g.turn.step !== "main2" && g.turn.step !== "end"; actions++) {
       let moved = false;

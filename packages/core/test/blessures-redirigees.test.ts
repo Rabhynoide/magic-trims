@@ -121,6 +121,46 @@ describe("Blessures redirigées (614.9)", () => {
     expect(g.cards[bearB]!.damage).toBe(2);
   });
 
+  it("616.1 : une redirection et une prévention au même joueur : le joueur choisit laquelle passe d'abord", () => {
+    const setup = (shield: number): [GameState, string] => {
+      let g = newTestGame(2);
+      let bear: string, aura: string;
+      [g, bear] = put(g, "p2", creature("Ours", "2", "5"));
+      [g, aura] = put(g, "p2", PARIAH, 1);
+      g.cards[aura]!.attachedTo = bear;
+      g.damagePreventions = [{ sourceName: "Healing Salve", controllerId: "p2", remaining: shield, toPlayers: ["p2"] }];
+      let id: string;
+      [g, id] = inHand(g, "p1", SHOCK, 2);
+      g = mana(g, "p1", "R");
+      g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: "p2" }] });
+      g = act(g, "p1", { type: "passPriority" });
+      g = act(g, "p2", { type: "passPriority" });
+      return [g, bear];
+    };
+    // La redirection d'abord : Pariah envoie les 2 blessures à l'Ours, la prévention n'est pas entamée.
+    let [g, bear] = setup(3);
+    const before = life(g);
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    expect(g.replacementChoice!.options.map((o) => o.label).join(" | ")).toMatch(/Pariah.*autres effets/);
+    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /Pariah/.test(o.label))!.id });
+    expect(g.cards[bear]!.damage).toBe(2);
+    expect(life(g)).toBe(before);
+    expect(g.damagePreventions?.[0]?.remaining).toBe(3);
+    // La prévention d'abord : tout est prévenu, l'Ours ne reçoit rien.
+    [g, bear] = setup(3);
+    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /autres effets/.test(o.label))!.id });
+    expect(g.cards[bear]!.damage ?? 0).toBe(0);
+    expect(life(g)).toBe(before);
+    expect(g.damagePreventions?.[0]?.remaining).toBe(1);
+    // La prévention d'abord, mais elle ne prévient qu'une blessure : le reste est encore redirigé (616.1f), sans être prévenu deux fois (614.5).
+    [g, bear] = setup(1);
+    g = act(g, "p2", { type: "chooseReplacement", optionId: g.replacementChoice!.options.find((o) => /autres effets/.test(o.label))!.id });
+    expect(g.replacementChoice).toBeUndefined();
+    expect(g.cards[bear]!.damage).toBe(1);
+    expect(life(g)).toBe(before);
+    expect(g.damagePreventions?.[0]?.remaining).toBe(0);
+  });
+
   it("Warrior en-Kor : chaque activation redirige 1 blessure ; le reste est infligé normalement", () => {
     let g = newTestGame(2);
     let kor: string, bear: string;

@@ -11,6 +11,7 @@ import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { giftEffect } from "./outils.js";
+import { parseStaticCondition } from "../statics.js";
 
 /** Conditions en tête de phrase : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}. */
 export function lireConditions(c: Lecture): boolean {
@@ -18,6 +19,7 @@ export function lireConditions(c: Lecture): boolean {
   let { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  let cond: ReturnType<typeof parseStaticCondition> = null;
   // Fabled Passage : « Then if you control four or more lands, untap that land. » (la terre qui vient d'arriver).
   if ((m = /^(?:then )?if you control (\w+) or more lands,? untap that land$/i.exec(s))) {
     const last = [...result.effects].reverse().find((e) => e.type === "search");
@@ -59,6 +61,8 @@ export function lireConditions(c: Lecture): boolean {
     if (m[1]) result.alternativeNotYourTurn = true;
     return true;
   }
+  // Vohar : « If you discarded an instant or sorcery card this way, … » se lit comme « If an instant or sorcery card was discarded this way, … ».
+  s = c.s = s.replace(/^if you (discarded|exiled|sacrificed|milled) (?:an?|one or more) (.+? cards?) this way, /i, "If a $2 was $1 this way, ");
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   if ((m = /^if (?:a|an|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
     const way = thisWayOf(`${m[1]!} ${m[2]!}${m[3] ?? ""} this way`);
@@ -215,7 +219,7 @@ export function lireConditions(c: Lecture): boolean {
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
-  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
@@ -272,7 +276,8 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
     const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
     const not = !!m[1];
-    let body = m[2]!;
+    // Rilsa Rael : « that creature also gets +5/+0 » : « also » ne change rien (la phrase précédente a déjà la même cible).
+    let body = m[2]!.replace(/^(that creature|it) also (?=gets? |gains? |has |have )/i, "$1 ");
     const instead = /^instead,? (.+)$/i.exec(body) ?? /^(.+?),? instead$/i.exec(body);
     if (instead) {
       body = instead[1]!;
@@ -284,6 +289,11 @@ export function lireConditions(c: Lecture): boolean {
   // Suffixe : « Draw another card if you've completed a dungeon », « … if you're the monarch ».
   if ((m = /^(.+?),? if you(?:'ve| have) completed a dungeon$/i.exec(s)) || (m = /^(.+?),? if you(?:'re| are) the monarch$/i.exec(s))) {
     c.pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
+  if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
@@ -305,6 +315,12 @@ export function lireConditions(c: Lecture): boolean {
   ) {
     result.effects.push({ type: "counterAll", filter: previous.filter, kind: "+1/+1", count: 1 });
     if (m[1]) result.effects.push({ type: "grantAll", filter: previous.filter, keywords: keywordList(m[1]) });
+    return true;
+  }
+  // Blasphemous Edict : « You may pay {B} rather than pay ~'s mana cost if there are thirteen or more creatures on the battlefield. »
+  if ((m = new RegExp(`^you may pay ((?:\\{[^}]+\\})+) rather than pay ~'s mana cost if there are ${NUM} or more ([a-z ]+) on the battlefield$`, "i").exec(s)) && typeof amount(m[2]!) === "number" && parsePermanentFilter(m[3]!)) {
+    result.alternativeCost = m[1]!;
+    result.alternativeIfOnBattlefield = { filter: parsePermanentFilter(m[3]!)!, atLeast: amount(m[2]!) as number };
     return true;
   }
   if ((m = /^you may pay ((?:\{[^}]+\})+) rather than pay ~'s mana cost$/i.exec(s))) {

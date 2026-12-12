@@ -472,16 +472,18 @@ export function ModesPrompt() {
 export function ManualManaToggle() {
   const [on, setOn] = useState(storage.getManualMana());
   return (
-    <label className="inline" title="Quand tu lances un sort, choisis les terrains et artefacts engagés (proposition automatique modifiable)">
-      <input
-        type="checkbox"
-        checked={on}
-        onChange={(e) => {
-          setOn(e.target.checked);
-          storage.setManualMana(e.target.checked);
-        }}
-      />
-      Choisir mes sources de mana
+    <label className="gear-row" title="Quand tu lances un sort, choisis les terrains et artefacts engagés (proposition automatique modifiable)">
+      <span className="gear-label">Choisir mes sources de mana</span>
+      <span className="gear-control">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setOn(e.target.checked);
+            storage.setManualMana(e.target.checked);
+          }}
+        />
+      </span>
     </label>
   );
 }

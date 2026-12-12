@@ -22,7 +22,8 @@ export function parseGroupSentence(s: string): Effect[] | null {
   const leadingDuration = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s);
   if (!m[7] && !leadingDuration) return null;
   // Le groupe : pas de cible (« target creatures ») ni de pronom ; le filtre doit se lire en entier.
-  if (/\b(?:target|it|they|them|that|those|this|each of|up to)\b/i.test(m[2]!)) return null;
+  // « with counters on them » (Mutational Advantage) n'est pas un pronom.
+  if (/\b(?:target|it|they|them|that|those|this|each of|up to)\b/i.test(m[2]!.replace(/ with (?:no |an? )?(?:\S+ )?counters? on (?:it|them)$/i, ""))) return null;
   const filter = parsePermanentFilter(m[2]!.replace(/^(?:all|each) /i, ""));
   if (!filter) return null;
   // Un type de créature seul (« All Zombies », « Zombies you control », « Dragon creatures ») : jamais un nom ou un pronom

@@ -12,6 +12,7 @@ import type { ListePrecons } from "./precons.js";
 import { TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
 import { createAdmin } from "./admin.js";
 import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOptions, type SourceVersions } from "./mise-a-jour.js";
+import { RelaisGithub } from "./relais-github.js";
 
 /**
  * Le serveur Magic Trims hébergé chez le user : un seul processus et un seul
@@ -66,7 +67,7 @@ export interface ServeurOptions extends ServeurConfig {
  * ne joueraient pas les mêmes règles. Rend le message à afficher, ou `null` (version absente : appli ancienne,
  * laissée passer comme avant).
  */
-export function engineProblem(engine: number | undefined): string | null {
+function engineProblem(engine: number | undefined): string | null {
   if (engine === undefined || engine === ENGINE_VERSION) return null;
   return engine < ENGINE_VERSION
     ? `Ton appli n'a pas la même version des règles que le serveur (appli ${engine}, serveur ${ENGINE_VERSION}) : mets l'appli à jour pour jouer en ligne.`
@@ -139,6 +140,11 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     ...options.majTest?.options,
   });
   miseAJour.demarrer();
+
+  const relaisGithub = options.relaisGithub
+    ? new RelaisGithub({ jeton: options.relaisGithub.jeton, depot: options.relaisGithub.depot, workflow: "discord-forum.yml", ref: "main", intervalleMs: options.relaisGithub.intervalleMin * 60_000, log })
+    : null;
+  relaisGithub?.demarrer();
 
   const clientIp = (req: IncomingMessage) => {
     if (options.trustProxy) {
@@ -355,6 +361,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
       closing ??= (async () => {
         clearInterval(sweeper);
         miseAJour.arreter();
+        relaisGithub?.arreter();
         stopHeartbeat();
         await traductions?.arreter();
         const closed = new Promise<void>((resolve) => http.close(() => resolve()));

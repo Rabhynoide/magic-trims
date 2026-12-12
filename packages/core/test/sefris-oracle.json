@@ -1,0 +1,111 @@
+[
+ {
+  "name": "Dance of the Dead",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature card in a graveyard\nWhen this Aura enters, if it's on the battlefield, it loses \"enchant creature card in a graveyard\" and gains \"enchant creature put onto the battlefield with this Aura.\" Put enchanted creature card onto the battlefield tapped under your control and attach this Aura to it. When this Aura leaves the battlefield, that creature's controller sacrifices it.\nEnchanted creature gets +1/+1 and doesn't untap during its controller's untap step.\nAt the beginning of the upkeep of enchanted creature's controller, that player may pay {1}{B}. If the player does, untap that creature.",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Plaguecrafter",
+  "typeLine": "Creature — Human Shaman",
+  "oracleText": "When this creature enters, each player sacrifices a creature or planeswalker of their choice. Each player who can't discards a card.",
+  "manaCost": "{2}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Malcolm, Alluring Scoundrel",
+  "typeLine": "Legendary Creature — Siren Pirate",
+  "oracleText": "Flash\nFlying\nWhenever Malcolm deals combat damage to a player, put a chorus counter on it. Draw a card, then discard a card. If there are four or more chorus counters on Malcolm, you may cast the discarded card without paying its mana cost.",
+  "manaCost": "{1}{U}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Vohar, Vodalian Desecrator",
+  "typeLine": "Legendary Creature — Phyrexian Merfolk Wizard",
+  "oracleText": "{T}: Draw a card, then discard a card. If you discarded an instant or sorcery card this way, each opponent loses 1 life and you gain 1 life.\n{2}, Sacrifice Vohar: You may cast target instant or sorcery card from your graveyard this turn. If that spell would be put into your graveyard, exile it instead. Activate only as a sorcery.",
+  "manaCost": "{U}{B}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Rilsa Rael, Kingpin",
+  "typeLine": "Legendary Creature — Human Rogue",
+  "oracleText": "Deathtouch\nWhen Rilsa Rael enters, you take the initiative.\nWhenever you attack, target attacking creature gains deathtouch until end of turn. If you've completed a dungeon, that creature also gets +5/+0 and gains first strike and menace until end of turn.",
+  "manaCost": "{3}{U}{B}",
+  "power": "2",
+  "toughness": "5"
+ },
+ {
+  "name": "Buried Alive",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for up to three creature cards, put them into your graveyard, then shuffle.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Sefris of the Hidden Ways",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Whenever one or more creature cards are put into your graveyard from anywhere, venture into the dungeon. This ability triggers only once each turn. (To venture into the dungeon, enter the first room or advance to the next room.)\nCreate Undead — Whenever you complete a dungeon, return target creature card from your graveyard to the battlefield.",
+  "manaCost": "{W}{U}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Linvala, Shield of Sea Gate",
+  "typeLine": "Legendary Creature — Angel Wizard",
+  "oracleText": "Flying\nAt the beginning of combat on your turn, if you have a full party, choose target nonland permanent an opponent controls. Until your next turn, it can't attack or block, and its activated abilities can't be activated.\nSacrifice Linvala: Choose hexproof or indestructible. Creatures you control gain that ability until end of turn.",
+  "manaCost": "{1}{W}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Toxrill, the Corrosive",
+  "typeLine": "Legendary Creature — Slug Horror",
+  "oracleText": "At the beginning of each end step, put a slime counter on each creature you don't control.\nCreatures you don't control get -1/-1 for each slime counter on them.\nWhenever a creature you don't control with a slime counter on it dies, create a 1/1 black Slug creature token.\n{U}{B}, Sacrifice a Slug: Draw a card.",
+  "manaCost": "{5}{B}{B}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Abdel Adrian, Gorion's Ward",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "When Abdel Adrian enters, exile any number of other nonland permanents you control until Abdel Adrian leaves the battlefield. Create a 1/1 white Soldier creature token for each permanent exiled this way.\nChoose a Background (You can have a Background as a second commander.)",
+  "manaCost": "{4}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Rona, Herald of Invasion // Rona, Tolarian Obliterator",
+  "typeLine": "Legendary Creature — Human Wizard // Legendary Creature — Phyrexian Wizard",
+  "oracleText": "Whenever you cast a legendary spell, untap Rona.\n{T}: Draw a card, then discard a card.\n{5}{B/P}: Transform Rona. Activate only as a sorcery. ({B/P} can be paid with either {B} or 2 life.)\n//\nTrample\nWhenever a source deals damage to Rona, that source's controller exiles a card from their hand at random. If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost.",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Rona, Herald of Invasion",
+    "typeLine": "Legendary Creature — Human Wizard",
+    "oracleText": "Whenever you cast a legendary spell, untap Rona.\n{T}: Draw a card, then discard a card.\n{5}{B/P}: Transform Rona. Activate only as a sorcery. ({B/P} can be paid with either {B} or 2 life.)",
+    "manaCost": "{1}{U}",
+    "power": "1",
+    "toughness": "3"
+   },
+   {
+    "name": "Rona, Tolarian Obliterator",
+    "typeLine": "Legendary Creature — Phyrexian Wizard",
+    "oracleText": "Trample\nWhenever a source deals damage to Rona, that source's controller exiles a card from their hand at random. If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost.",
+    "power": "5",
+    "toughness": "5"
+   }
+  ]
+ },
+ {
+  "name": "Boromir, Warden of the Tower",
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Vigilance\nWhenever an opponent casts a spell, if no mana was spent to cast it, counter that spell.\nSacrifice Boromir: Creatures you control gain indestructible until end of turn. The Ring tempts you.",
+  "manaCost": "{2}{W}",
+  "power": "3",
+  "toughness": "3"
+ }
+]

@@ -12,6 +12,7 @@ import { useCommunity } from "../community";
 import { HistoryPanel } from "../components/HistoryPanel";
 import { UpdateCheckButton } from "../components/UpdateCheckButton";
 import { BugReportButton } from "../components/BugReport";
+import statsCartes from "../data/stats-cartes.json";
 
 export function Home() {
   const s = useSession();
@@ -73,8 +74,15 @@ export function Home() {
       <header className="home-header">
         <h1>Magic Trims</h1>
         <p>
-          Commander entre amis, jusqu'à 5 joueurs.
-          {version && <span className="app-version"> · Version {version}</span>}
+          {version && (
+            <span className="app-version">
+              Version {version}
+              {" · "}
+              <span data-testid="cartes-gerees" title="Cartes gérées par le moteur / cartes légales en Commander">
+                {statsCartes.gerees.toLocaleString("fr-FR")} / {statsCartes.legales.toLocaleString("fr-FR")} cartes gérées
+              </span>
+            </span>
+          )}
           {inApp && <UpdateCheckButton />}
           {inApp && <BugReportButton />}
         </p>

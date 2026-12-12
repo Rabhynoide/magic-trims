@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, lostPrintedAbilities } from "./statics.js";
+import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
@@ -211,6 +211,8 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifControls && g.players[card.controllerId]!.zones.battlefield.filter((id) => !(trigger.ifControls!.another && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, trigger.ifControls!.filter, card.controllerId)).length < trigger.ifControls.atLeast) return;
           if (!kickConditionHolds(g.cards[card.instanceId], trigger)) return;
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
+          if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
+          if (trigger.ifEventNoMana && (event.type !== "cast" || (g.cards[event.cardId]?.manaSpentCast ?? "") !== "")) return;
           if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
           // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
           if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
@@ -421,6 +423,8 @@ export function flushTriggers(g: GameState): boolean {
     if ((ev.type === "dies" || ev.type === "leaves" || ev.type === "enters") && instance.ability.eventPlayerId === undefined && /\bthat (?:creature|permanent|artifact|land|planeswalker)'s controller\b|\bthat player\b/i.test(trigger.text)) instance.ability.eventPlayerId = ev.controllerId;
     if ("playerId" in ev) instance.ability.eventPlayerId = ev.type === "unblocked" && trigger.condition.filter ? ev.defender : ev.playerId;
     if (p.delayedPlayerId) instance.ability.eventPlayerId = p.delayedPlayerId;
+    // Rona : « that source's controller » (la source de blessures de l'événement).
+    if (ev.type === "damaged" && trigger.condition.on === "damaged" && trigger.condition.sourceController && ev.sourceControllerId) instance.ability.eventPlayerId = ev.sourceControllerId;
     if (ev.type === "combatDamage" && trigger.condition.on === "combatDamage" && trigger.condition.perController) instance.ability.eventPlayerId = ev.controllerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
@@ -459,7 +463,9 @@ export function flushTriggers(g: GameState): boolean {
     pushTrigger(instance);
     added++;
     const aimed = (instance.targets ?? []).length > 0 ? ` (cible : ${instance.targets!.map((t) => targetName(g, t)).join(", ")})` : "";
-    log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`);
+    // Cibles choisies d'office : annoncées à l'interface (flèche source → cible) même si la capacité se résout aussitôt.
+    const aim = (instance.targets ?? []).length > 0 && !instance.ability!.needsTargets ? { sourceId: p.source.instanceId, targets: instance.targets!.map((t) => ({ ...t })) } : undefined;
+    log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`, aim);
   }
   // Règle 603.3b : chaque joueur qui contrôle plusieurs capacités différentes en choisit l'ordre.
   // Des capacités identiques (même source, même capacité, mêmes cibles) ne demandent aucun choix.

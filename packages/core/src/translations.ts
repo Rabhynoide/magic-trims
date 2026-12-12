@@ -66,7 +66,7 @@ function cleanImages(raw: unknown): CardImages | undefined {
 }
 
 /** Une traduction reçue d'un autre joueur, réduite aux champs attendus (`undefined` si elle est mal formée). */
-export function cleanLocalizedCard(raw: unknown, lang: string): LocalizedCard | undefined {
+function cleanLocalizedCard(raw: unknown, lang: string): LocalizedCard | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Record<string, unknown>;
   const name = str(r.name, MAX_NAME);

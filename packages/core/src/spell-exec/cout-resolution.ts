@@ -1,0 +1,91 @@
+/**
+ * 603.12 / 608.2c : « you may <coût>. When you do, … » : le coût facultatif est payé pendant la résolution (`mayPayCost`).
+ * Le joueur décide alors s'il paie, puis choisit les objets qui paient (une question par objet, `askReplacementChoice`) ;
+ * la capacité réflexe qui suit (`reflexive` avec `afterCost`) n'existe que si le coût a été payé (`state.paid`).
+ */
+import { editCardOf } from "../etat-copie.js";
+import { creatureStats, isCreature } from "../combat.js";
+import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
+import { graveyardLabel, type Effect } from "../effects-types.js";
+import { cardName, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
+import { askReplacementChoice } from "../replacement.js";
+import { typeLineHasCreatureType } from "../statics.js";
+import type { CardInstance } from "../types.js";
+import type { EffectContext } from "./context.js";
+
+export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type: "mayPayCost" }>): void {
+  const { g, caster, ability, sourceName, state, source } = c;
+  const cost = effect.cost;
+  const sourceId = ability?.sourceId ?? source.instanceId;
+  const host = g.cards[sourceId];
+  const onField = (k: CardInstance | undefined): k is CardInstance => !!k && k.zone === "battlefield" && k.controllerId === caster.id;
+  const yours = caster.zones.battlefield.map((id) => g.cards[id]!).filter((k) => onField(k));
+  const sacrifiable = cost.sacrifice ? yours.filter((k) => matchesPermanent(g, k, cost.sacrifice!.filter, caster.id) && !(cost.sacrifice!.another && k.instanceId === sourceId)) : [];
+  const tappable = cost.tapOthers ? yours.filter((k) => !k.tapped && k.instanceId !== sourceId && matchesPermanent(g, k, cost.tapOthers!.filter, caster.id)) : [];
+  const exileSpec = cost.exileFromGraveyard ? { label: graveyardLabel(cost.exileFromGraveyard.filter), graveyard: cost.exileFromGraveyard.filter } : undefined;
+  const exilable = exileSpec ? caster.zones.graveyard.filter((id) => id !== sourceId && isLegalTarget(g, exileSpec, { kind: "card", id }, caster.id)).map((id) => g.cards[id]!) : [];
+  const d = cost.discard;
+  const discardable = d
+    ? caster.zones.hand.map((id) => g.cards[id]!).filter((k) => {
+        const data = g.cardData[k.cardId];
+        const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+        if (d.type && !new RegExp(`\\b${d.type}\\b`, "i").test(typeLine)) return false;
+        if (d.subtype && !typeLineHasCreatureType(typeLine, data?.oracleText ?? "", d.subtype)) return false;
+        return !d.filter || matchesCardInHand(g, k, d.filter, caster.id);
+      })
+    : [];
+  // 118.3 : un coût ne se paie que s'il peut l'être en entier (119.4 : assez de points de vie).
+  const payable =
+    (!cost.tapSelf || (onField(host) && !host.tapped)) &&
+    (!cost.life || caster.life >= cost.life) &&
+    (!cost.energy || (caster.counters.energy ?? 0) >= cost.energy) &&
+    (!cost.sacrifice || sacrifiable.length >= cost.sacrifice.count) &&
+    (!cost.tapOthers || tappable.length >= cost.tapOthers.count) &&
+    (!cost.exileFromGraveyard || exilable.length >= cost.exileFromGraveyard.count) &&
+    (!d || discardable.length >= d.count) &&
+    (!cost.removeCounter || (onField(host) && (host.counters[cost.removeCounter.kind] ?? 0) >= cost.removeCounter.count));
+  if (!payable) {
+    log(g, null, `${sourceName} : ${caster.name} ne peut pas ${cost.text.replace(/^you may /i, "")}.`);
+    return;
+  }
+  const yes = askReplacementChoice(caster.id, `${sourceName} : payer « ${cost.text} » ?`, [{ id: "yes", label: "Payer" }, { id: "no", label: "Ne pas payer" }], "yes");
+  if (yes !== "yes") {
+    log(g, null, `${caster.name} ne paie pas « ${cost.text} » (${sourceName}).`);
+    return;
+  }
+  // Une question par objet ; s'il en reste juste assez, ils sont pris sans question. Le bot prend les moins chers.
+  const pick = (cands: CardInstance[], n: number, what: string): CardInstance[] => {
+    const left = [...cands].sort((a, b) => (g.cardData[a.cardId]?.manaValue ?? 0) - (g.cardData[b.cardId]?.manaValue ?? 0));
+    const out: CardInstance[] = [];
+    for (let k = 0; k < n; k++) {
+      if (left.length === n - k) {
+        out.push(...left);
+        break;
+      }
+      const id = askReplacementChoice(caster.id, `${sourceName} : ${what}${n > 1 ? ` (${k + 1} sur ${n})` : ""}`, left.map((x) => ({ id: x.instanceId, label: cardName(g, x) })), left[0]!.instanceId);
+      const i = Math.max(0, left.findIndex((x) => x.instanceId === id));
+      out.push(left.splice(i, 1)[0]!);
+    }
+    return out;
+  };
+  const toSacrifice = cost.sacrifice ? pick(sacrifiable, cost.sacrifice.count, `quel(le) ${permanentLabel(cost.sacrifice.filter)} sacrifier ?`) : [];
+  const toTap = cost.tapOthers ? pick(tappable, cost.tapOthers.count, `quel(le) ${permanentLabel(cost.tapOthers.filter)} engager ?`) : [];
+  const toExile = cost.exileFromGraveyard ? pick(exilable, cost.exileFromGraveyard.count, `quelle carte de ton cimetière exiler ?`) : [];
+  const toDiscard = d ? pick(discardable, d.count, "quelle carte défausser ?") : [];
+  const objects = [...toSacrifice, ...toTap, ...toExile, ...toDiscard].map((k) => cardName(g, k));
+  if (cost.tapSelf && host) tapCard(g, editCardOf(g, host));
+  for (const k of toTap) tapCard(g, editCardOf(g, k));
+  if (cost.life) payLife(g, caster, cost.life);
+  if (cost.energy) spendEnergy(g, caster, cost.energy);
+  if (cost.removeCounter && host) removeCounters(g, host, cost.removeCounter.kind, cost.removeCounter.count);
+  for (const k of toSacrifice) {
+    // La capacité réflexe lit la créature sacrifiée (« the sacrificed creature's power », 608.2h).
+    if (ability && isCreature(g, k)) ability.sacrificedStats = { ...creatureStats(g, k), manaValue: k.faceDown ? 0 : (g.cardData[k.cardId]?.manaValue ?? 0) };
+    sacrificePermanent(g, k);
+  }
+  for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
+  for (const k of toDiscard) discardCard(g, k.instanceId);
+  state.paid = true;
+  state.optionalDone = true;
+  log(g, null, `${caster.name} paie « ${cost.text} » (${sourceName})${objects.length > 0 ? ` : ${objects.join(", ")}` : ""}${cost.life ? `, ${plural(cost.life, "PV")}` : ""}.`);
+}

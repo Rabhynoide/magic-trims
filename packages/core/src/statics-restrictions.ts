@@ -17,8 +17,10 @@ export function attackTaxFor(g: GameState, defenderId: PlayerId, planeswalker = 
   let generic = 0;
   let mana = "";
   const mine = g.players[defenderId]!.zones.battlefield.map((id) => g.cards[id]!);
-  for (const card of mine) {
-    for (const s of staticsOfKind(g, card, "attackTax")) {
+  // Summon: Yojimbo : « Until your next turn, creatures can't attack you unless … » (emblème temporaire du défenseur).
+  const own = emblems(g).filter((e) => e.controllerId === defenderId);
+  for (const card of [...mine, ...own]) {
+    for (const s of card.zone === "command" ? staticsOfOrEmblem(g, card) : staticsOfKind(g, card, "attackTax")) {
       if (s.kind !== "attackTax") continue;
       const scope = s.scope ?? "both";
       if (planeswalker ? scope === "player" : scope === "planeswalkers") continue;
@@ -173,6 +175,8 @@ export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
 
 /** Trouble in Pairs : un adversaire de ce joueur l'empêche-t-il de commencer un tour supplémentaire ? (le nom du contrôleur, ou null) */
 export function extraTurnSkippedBy(g: GameState, playerId: PlayerId): PlayerId | null {
+  const all = g.turnOrder.find((id) => !g.players[id]!.hasConceded && controls(g, id, "allSkipExtraTurns"));
+  if (all) return all;
   return g.turnOrder.find((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId) && controls(g, id, "opponentsSkipExtraTurns")) ?? null;
 }
 

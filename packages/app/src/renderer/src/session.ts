@@ -250,6 +250,8 @@ class Session {
   /** Envoie une action ; affiche l'erreur si l'hôte la refuse. */
   async act(action: GameAction): Promise<boolean> {
     if (!this.client) return false;
+    // Partie terminée (victoire annoncée) : plus aucune action de jeu ; l'hôte les refuse aussi.
+    if (this.rawGameView?.outcome.winners) return false;
     this.lastActAt = Date.now();
     const result = await this.client.act(action);
     if (!result.ok && result.error) this.toast(result.error);

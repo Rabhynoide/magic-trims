@@ -27,10 +27,10 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   for (const n of names) text = text.split(n).join("~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
-  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
+  if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Spacecraft|Mount|Class|emblem)\b/gi, "~");
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|emblem)\b/gi, "~");
 }
 
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */

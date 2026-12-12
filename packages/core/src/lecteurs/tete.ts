@@ -204,6 +204,10 @@ export function lireTete(c: Lecture): boolean {
       } else if ((mm = /^for each 1 damage prevented this way, put an? (\S+) counter on that (?:creature|permanent)$/i.exec(s)) && prevention.to?.target !== undefined) {
         prevention.then = [...(prevention.then ?? []), { type: "counterTarget", target: prevention.to.target, kind: mm[1]!, count: 1, x: "event" }];
         return true;
+      } else if ((mm = /^for each 1 damage prevented this way, create an? (.+?) token( with .+)?$/i.exec(s)) || (mm = /^create an? (.+?) token( with .+?)? for each 1 damage prevented this way$/i.exec(s))) {
+        // Inkshield : « For each 1 damage prevented this way, create a 2/1 … Inkling creature token with flying » = autant de jetons que de blessures prévenues.
+        c.pendingPrevented = { from: result.effects.length, prevention };
+        s = c.s = `Create that many ${mm[1]!} tokens${mm[2] ?? ""}`;
       } else if ((mm = /^if damage from an? (creature|noncreature) source is prevented this way, ~ deals that much damage to (that creature|the source's controller)$/i.exec(s)) && (mm[1]!.toLowerCase() === "creature") === /^that creature$/i.test(mm[2]!)) {
         // Comeuppance : la source créature reçoit les blessures prévenues ; une autre source : son contrôleur.
         const prev = prevention.then?.find((e) => e.type === "reflectPrevented") as Extract<Effect, { type: "reflectPrevented" }> | undefined;

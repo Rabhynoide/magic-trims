@@ -44,7 +44,7 @@ interface SimOptions {
   checkInvariants?: boolean;
   /** Relève dans `result.stats` les effets laissés à la main et les cartes vues / jouées (campagne de bugs). */
   collectStats?: boolean;
-  /** Appelé toutes les 25 actions (pour repérer où une partie se fige). */
+  /** Appelé après chaque action acceptée (pour repérer où une partie se fige : une partie lente mais qui avance n'est pas gelée, #670). */
   onProgress?: (actions: number, turn: number) => void;
 }
 
@@ -173,7 +173,7 @@ export function playBotGame(options: SimOptions): SimGame {
       }
       g = r.state;
       replay.push({ actorId: id, action });
-      if (replay.length % 25 === 0) options.onProgress?.(replay.length, g.turn.number);
+      options.onProgress?.(replay.length, g.turn.number);
       refusedAt = new Map();
       played = true;
       if (baseline) {

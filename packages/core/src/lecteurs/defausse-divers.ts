@@ -37,6 +37,13 @@ export function lireDefausseDivers(c: Lecture): boolean {
     (result.effects.at(-1) as { thenDrawThatMany?: boolean }).thenDrawThatMany = true;
     return true;
   }
+  // Illuminate History, Last Rites : « Discard any number of cards, then draw that many cards. » (autant de cartes défaussées que le joueur veut).
+  if (/^discard any number of cards$/i.test(s)) {
+    const draws = /^(?:then )?draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "discardChoose", count: 99, optional: true, anyNumber: true, ...(draws ? { thenDrawThatMany: true } : {}) });
+    if (draws) followUps.push(/^(?:then )?draw that many cards\.?$/i);
+    return true;
+  }
   if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
     result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
     return true;
@@ -145,6 +152,15 @@ export function lireDefausseDivers(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[2]!);
     if (filter && filter.controller === "you") {
       result.effects.push({ type: "exileChosenOwn", filter, ...(/another/i.test(m[1]!) ? { another: true } : {}), ...(m[3] ? { untilLeaves: true } : {}) });
+      return true;
+    }
+  }
+  // Abdel Adrian, Gorion's Ward : « Exile any number of other nonland permanents you control until ~ leaves the battlefield. » ; « up to two other … ».
+  if ((m = /^exile (any number of|up to (\w+)) (other )?(.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[4]!.replace(/^(\w+)s\b/i, "$1"));
+    const n = m[2] ? (amount(m[2]) as number) : "any";
+    if (filter && filter.controller === "you" && (n === "any" || typeof n === "number")) {
+      result.effects.push({ type: "exileChosenOwn", filter, upTo: n, ...(m[3] ? { another: true } : {}), ...(m[5] ? { untilLeaves: true } : {}) });
       return true;
     }
   }

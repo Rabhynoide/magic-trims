@@ -114,7 +114,7 @@ export function CenterStack(props: { view: GameView }) {
 }
 
 /** Effet de l'objet du dessus de la pile (le prochain à se résoudre) : texte, valeur de X et cibles. */
-export function StackEffect(props: { view: GameView; item: CardView }) {
+function StackEffect(props: { view: GameView; item: CardView }) {
   const { view, item } = props;
   if (item.hidden) return null;
   const v = item as VisibleCardView;

@@ -39,7 +39,7 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "manaCombo": {
       const n = Math.max(0, amountOf(effect.count));
-      if (n > 0) g.pendingMana = { playerId: caster.id, count: n, allowed: effect.allowed as ManaType[], sourceName, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.persist ? { persist: true } : {}), ...(effect.distinct ? { distinct: true } : {}), ...(effect.restrict ? { restrict: effect.restrict } : {}) };
+      if (n > 0) g.pendingMana = { playerId: caster.id, count: n, allowed: effect.allowed as ManaType[], sourceName, ...(effect.sameColor ? { sameColor: true } : {}), ...(effect.persist ? { persist: true } : {}), ...(effect.distinct ? { distinct: true } : {}), ...(effect.restrict ? { restrict: effect.restrict } : {}), ...(effect.restrictMinMv !== undefined ? { restrictMinMv: effect.restrictMinMv } : {}) };
       break;
     }
     case "manaPer": {

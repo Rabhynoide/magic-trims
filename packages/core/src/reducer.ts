@@ -1,7 +1,8 @@
 import { cardSharing, cloneState, isFrozenWrite, thawCards } from "./etat-copie.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { type ActionEnvelope, type GameAction } from "./actions.js";
-import { playersChoosingOpeningHand, turnDriverId } from "./modes.js";
+import { evaluateOutcome, playersChoosingOpeningHand, turnDriverId } from "./modes.js";
+import { noLoseAtZeroLife } from "./statics.js";
 import { ReplacementChoiceNeeded, runWithReplacementAnswers } from "./replacement.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { ActionError, type ActionResult } from "./reducer-types.js";
@@ -21,14 +22,14 @@ import { actions_lancer } from "./reducer-actions-lancer.js";
 import { actions_divers } from "./reducer-actions-divers.js";
 import { AUTO_PASS_LIMIT, nextAutoStep, progressKey } from "./auto-passage.js";
 export { type ActionResult, ActionError } from "./reducer-types.js";
-export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, moveCardTo } from "./reducer-zones.js";
+export { getPlayer, getCard, zoneList, canSee, FINALITY, discardCard, moveCardTo, millTop } from "./reducer-zones.js";
 export { shuffleLibrary, shuffleZone, newInstance, addRevealed, announceReveal, emitUnattached, emit, emitEnters, entryReplacement } from "./reducer-instances.js";
 export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTargetSpecs, splitSecondSpell, assignAbilityTargets, targetName, requiredBlocks, PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 export { dealDamage, creatureDamage, lifelinkGain, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createRoleTokens } from "./reducer-degats.js";
 export { applySpellEffects, startLateSurveil, confirmKey, counterTweakOptions, timeTravelRemoveKey, eachCounterKey, timeTravelObjects, digPicksCount, distributeKey, actingPermanent, clashResultKey, voteKey, discardPlayerKey, WORD_OPTION, villainFacingKey, villainKey, VILLAIN_OPTIONS, villainChoosers, votersFrom, copyPerCreatureOptions, voteParticipants, voteOptionsFor, NO_EXTRA_VOTE, NO_CREATURE_VOTE, noncreatureSpellTypes, keepKey, sacrificeKey, eachSearchKey, keepSeatKey, searchZoneKey, searchZones, orderKey, inChosenOrder, graveyardBottomRun, sacrificeOrder, CREATURE_TYPE_OPTION, digPickKey } from "./reducer-effets.js";
 export { commanderColorCount, commanderColors, controlsCommander, noteAbilityResolution, turnFaceUpByEffect, grantKeywords, loseKeywordsUntil, grantAbilityText, addDelayedAction, modalAtStack, exilePermissionHolds, copySpellOnStack, isRoomData, roomData, unlockCost, meldInto } from "./reducer-sorts.js";
 export { suggestPayment, giveControl } from "./reducer-pile.js";
-export { payLife, energyToPay, gainEnergy, spendEnergy, energySpentThisTurn, secretNumberKey, sacrificePermanent, unlessX, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
+export { payLife, energyToPay, gainEnergy, playerCounterCount, spendEnergy, energySpentThisTurn, secretNumberKey, sacrificePermanent, unlessX, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
 export { faceTypeLine, cardManaOptions, currentTypeLine, RESPONSE_STEPS, priorityStopsOf, wantsToRespond } from "./reducer-mana.js";
 export { forcedAttackFor, bestSingleAttack, attackRequirementsObeyed } from "./reducer-tour.js";
 export { removeAttacker } from "./reducer-combat.js";
@@ -186,6 +187,10 @@ function applyActionOnce(state: GameState, original: ActionEnvelope, extra?: Ext
   if (tried) {
     lastTry.delete(state);
     if (tried.key === JSON.stringify(original)) return tried.result;
+  }
+  // 104.1 : la partie s'arrête dès qu'il y a un gagnant (ou une égalité) : plus aucune action de jeu, pour personne.
+  if (state !== V.dryState && evaluateOutcome(state, (id) => noLoseAtZeroLife(state, id)).winners !== null) {
+    return { ok: false, error: "La partie est terminée." };
   }
   // 722 : pendant un tour contrôlé, le joueur contrôlé ne décide plus de rien ; son contrôleur agit pour lui quand c'est à lui de jouer.
   const control = activeTurnControl(state);

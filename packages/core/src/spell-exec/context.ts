@@ -19,6 +19,8 @@ interface EffectState {
   drewThisWay?: PlayerId[];
   /** Nyssa of Traken : le nombre de permanents sacrifiés par « sacrifice any number of … ». */
   sacrificedCount?: number;
+  /** Plaguecrafter : les joueurs qui n'avaient aucun permanent à sacrifier pour le dernier `sacrificeMany` (« each player who can't »). */
+  sacrificeUnable?: PlayerId[];
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
@@ -139,7 +141,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     resolveAmount(a, x, state.sacrificedCount ?? eventAmount, {
       perPlayer: (pc) =>
         "lifeFraction" in pc
-          ? Math.max(0, Math.ceil(who.life / pc.lifeFraction))
+          ? Math.max(0, (pc.down ? Math.floor : Math.ceil)(who.life / pc.lifeFraction))
           : "permanents" in pc
           ? who.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, { ...pc.permanents, controller: "you" }, who.id)).length
           : who.zones[pc.cards].filter((id) => !pc.types || typeLineMatches(currentTypeLine(g, g.cards[id]!), pc.types)).length,
@@ -452,6 +454,7 @@ export function countThisWay(state: EffectState, w: ThisWay): number {
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&
+    (!w.anyTypes || w.anyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine))) &&
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
   for (let i = state.current; i >= 0; i--) {
     const found = (state.moves[i] ?? []).filter(fits);

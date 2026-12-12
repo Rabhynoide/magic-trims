@@ -1,0 +1,116 @@
+[
+ {
+  "name": "Ashling, Rekindled",
+  "typeLine": "Legendary Creature — Elemental Sorcerer",
+  "oracleText": "Whenever this creature enters or transforms into Ashling, Rekindled, you may discard a card. If you do, draw a card.\nAt the beginning of your first main phase, you may pay {U}. If you do, transform Ashling.",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Ashling, Rimebound",
+  "typeLine": "Legendary Creature — Elemental Wizard",
+  "oracleText": "Whenever this creature transforms into Ashling, Rimebound and at the beginning of your first main phase, add two mana of any one color. Spend this mana only to cast spells with mana value 4 or greater.\nAt the beginning of your first main phase, you may pay {R}. If you do, transform Ashling.",
+  "manaCost": "",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Beza, the Bounding Spring",
+  "typeLine": "Legendary Creature — Elemental Elk",
+  "oracleText": "When Beza enters, create a Treasure token if an opponent controls more lands than you. You gain 4 life if an opponent has more life than you. Create two 1/1 blue Fish creature tokens if an opponent controls more creatures than you. Draw a card if an opponent has more cards in hand than you.",
+  "manaCost": "{2}{W}{W}",
+  "power": "4",
+  "toughness": "5"
+ },
+ {
+  "name": "Blasphemous Edict",
+  "typeLine": "Sorcery",
+  "oracleText": "You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield.\nEach player sacrifices thirteen creatures of their choice.",
+  "manaCost": "{3}{B}{B}"
+ },
+ {
+  "name": "Champion of the Path",
+  "typeLine": "Creature — Elemental Sorcerer",
+  "oracleText": "As an additional cost to cast this spell, behold an Elemental and exile it. (Exile an Elemental you control or an Elemental card from your hand.)\nWhenever another Elemental you control enters, it deals damage equal to its power to each opponent.\nWhen this creature leaves the battlefield, return the exiled card to its owner's hand.",
+  "manaCost": "{3}{R}",
+  "power": "7",
+  "toughness": "3"
+ },
+ {
+  "name": "Deceit",
+  "typeLine": "Creature — Elemental Incarnation",
+  "oracleText": "When this creature enters, if {U}{U} was spent to cast it, return up to one other target nonland permanent to its owner's hand.\nWhen this creature enters, if {B}{B} was spent to cast it, target opponent reveals their hand. You choose a nonland card from it. That player discards that card.\nEvoke {U/B}{U/B}",
+  "manaCost": "{4}{U/B}{U/B}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Eclipsed Realms",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, choose Elemental, Elf, Faerie, Giant, Goblin, Kithkin, Merfolk, or Treefolk.\n{T}: Add {C}.\n{T}: Add one mana of any color. Spend this mana only to cast a spell of the chosen type or activate an ability of a source of the chosen type.",
+  "manaCost": ""
+ },
+ {
+  "name": "Eirdu, Carrier of Dawn",
+  "typeLine": "Legendary Creature — Elemental God",
+  "oracleText": "Flying, lifelink\nCreature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a creature spell pays for {1} or one mana of that creature's color.)\nAt the beginning of your first main phase, you may pay {B}. If you do, transform Eirdu.",
+  "manaCost": "{3}{W}{W}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Isilu, Carrier of Twilight",
+  "typeLine": "Legendary Creature — Elemental God",
+  "oracleText": "Flying, lifelink\nEach other nontoken creature you control has persist. (When it dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)\nAt the beginning of your first main phase, you may pay {W}. If you do, transform Isilu.",
+  "manaCost": "",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Emptiness",
+  "typeLine": "Creature — Elemental Incarnation",
+  "oracleText": "When this creature enters, if {W}{W} was spent to cast it, return target creature card with mana value 3 or less from your graveyard to the battlefield.\nWhen this creature enters, if {B}{B} was spent to cast it, put three -1/-1 counters on up to one target creature.\nEvoke {W/B}{W/B}",
+  "manaCost": "{4}{W/B}{W/B}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Gathering Stone",
+  "typeLine": "Artifact",
+  "oracleText": "As this artifact enters, choose a creature type.\nSpells you cast of the chosen type cost {1} less to cast.\nWhen this artifact enters and at the beginning of your upkeep, look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Jegantha, the Wellspring",
+  "typeLine": "Legendary Creature — Elemental Elk",
+  "oracleText": "Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\n{T}: Add {W}{U}{B}{R}{G}. This mana can't be spent to pay generic mana costs.",
+  "manaCost": "{4}{R/G}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Muldrotha, the Gravetide",
+  "typeLine": "Legendary Creature — Elemental Avatar",
+  "oracleText": "During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. (If a card has multiple permanent types, choose one as you play it.)",
+  "manaCost": "{3}{B}{G}{U}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Sunderflock",
+  "typeLine": "Creature — Elemental",
+  "oracleText": "This spell costs {X} less to cast, where X is the greatest mana value among Elementals you control.\nFlying\nWhen this creature enters, if you cast it, return all non-Elemental creatures to their owners' hands.",
+  "manaCost": "{7}{U}{U}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Vibrance",
+  "typeLine": "Creature — Elemental Incarnation",
+  "oracleText": "When this creature enters, if {R}{R} was spent to cast it, this creature deals 3 damage to any target.\nWhen this creature enters, if {G}{G} was spent to cast it, search your library for a land card, reveal it, put it into your hand, then shuffle. You gain 2 life.\nEvoke {R/G}{R/G}",
+  "manaCost": "{3}{R/G}{R/G}",
+  "power": "4",
+  "toughness": "4"
+ }
+]

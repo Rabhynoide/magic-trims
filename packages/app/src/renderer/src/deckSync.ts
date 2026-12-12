@@ -16,7 +16,7 @@ const DEBOUNCE_MS = 3000;
 const PERIOD_MS = 5 * 60_000;
 
 /** Lance une synchronisation ; renvoie le nombre de decks reçus ou supprimés ici, ou une erreur. */
-export async function syncDecksNow(settings: CentralSettings): Promise<{ changed: number; uploaded: number } | { error: string; expired: boolean }> {
+async function syncDecksNow(settings: CentralSettings): Promise<{ changed: number; uploaded: number } | { error: string; expired: boolean }> {
   const api = window.magic?.central;
   if (!api) return { error: "le serveur central n'est accessible que dans l'appli Windows.", expired: false };
   const before = storage.getDecks();

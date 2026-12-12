@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS card_catalog (
 export const TRANSLATION_TABLES = ["translations", "card_catalog"];
 
 /** Cartes par page de `GET /api/translations`. */
-export const TRANSLATIONS_PAGE = 500;
+const TRANSLATIONS_PAGE = 500;
 
 /** Une carte à traduire, avec ce que cherche Scryfall. */
 export interface CatalogCard {

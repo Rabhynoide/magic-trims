@@ -82,7 +82,7 @@ const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
   // The Indomitable : « You may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles. » (permission de la carte elle-même, sans limite par tour).
@@ -101,6 +101,15 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     const source = g.cards[id]!;
     for (const s of staticsOfKind(g, source, "playFromGraveyard")) {
       if (s.kind !== "playFromGraveyard") continue;
+      if (s.perType) {
+        // Muldrotha : un terrain (type « Land ») et un sort de permanent de chaque autre type, une fois chacun par tour ; une carte à plusieurs types n'en utilise qu'un.
+        if (g.turn.activePlayerId !== playerId || RE_EPHEMERE_RITUEL.test(typeLine)) continue;
+        const used = source.graveyardTypesUsed?.turn === g.turn.number ? source.graveyardTypesUsed.types : [];
+        const kinds = /\bLand\b/.test(typeLine) ? ["Land"] : ["Artifact", "Battle", "Creature", "Enchantment", "Planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`).test(typeLine));
+        const freeTypes = kinds.filter((t) => !used.includes(t));
+        if (freeTypes.length === 0) continue;
+        return { sourceId: source.instanceId, exileIfLeaves: false, freeTypes };
+      }
       if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;

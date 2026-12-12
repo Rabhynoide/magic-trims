@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "./preparation.js";
 import type { GameAction } from "./preparation.js";
 import { chooseBotAction, chooseTestAction, testBotExtras } from "../src/index.js";
+import { coupNuisible } from "../src/ia/bot-test.js";
 import { tryAction } from "../src/reducer.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame } from "./helpers.js";
@@ -277,4 +278,27 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
       expect(repondu).toBe(true);
     });
   }
+});
+
+describe("Bot de test : coups nuisibles écartés (Child of Alara 0 victoire sur 40)", () => {
+  const bolt = fakeCard("Lightning Bolt", { typeLine: "Instant", manaCost: "{R}", oracleText: "Lightning Bolt deals 3 damage to any target." });
+
+  it("n'inflige pas d'effet hostile à lui-même ni à ses propres permanents, mais vise les autres", () => {
+    let g = act(newTestGame(3), "p1", { type: "nextStep", to: "main1" });
+    let id: string;
+    [g, id] = inZone(g, "p1", bolt, "hand");
+    expect(coupNuisible(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: "p1" }] }, 0.9)).toBe(true);
+    expect(coupNuisible(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: "p2" }] }, 0.9)).toBe(false);
+  });
+
+  it("ne paie plus de vie pour une capacité sous 25 PV", () => {
+    let g = act(newTestGame(3), "p1", { type: "nextStep", to: "main1" });
+    const necro = fakeCard("Necropotence", { typeLine: "Enchantment", manaCost: "{B}{B}{B}", oracleText: "Pay 1 life: Exile the top card of your library face down. Put that card into your hand at the beginning of your next end step." });
+    let id: string;
+    [g, id] = inZone(g, "p1", necro, "battlefield");
+    g.players.p1!.life = 20;
+    expect(coupNuisible(g, "p1", { type: "activateAbility", cardId: id, index: 0 }, 0.9)).toBe(true);
+    g.players.p1!.life = 40;
+    expect(coupNuisible(g, "p1", { type: "activateAbility", cardId: id, index: 0 }, 0.9)).toBe(false);
+  });
 });

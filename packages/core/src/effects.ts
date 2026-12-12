@@ -23,7 +23,7 @@ export { expandTargetSpecs, graveyardLabel, multiTargetSpecs, specAt, targetGrou
 export type { AdditionalCost, Amount, CopyExcept, DigPick, Effect, ExchangeRelation, GraveyardFilter, PermanentFilter, Quantity, SpellEffects, SpellFilter, Target, TargetSpec, ThisWay, TokenSpec, VillainFacing, VillainWho, Who } from "./effects-types.js";
 export { parsePermanentFilterText, permanentLabel, typeLineMatches } from "./effects-filters.js";
 export { overloadCost, overloadedText, parseCopyExcept, parseToken } from "./effects-helpers.js";
-export { duplicateTargetError, targetSetError, flattenModes, giftEffects, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
+export { duplicateTargetError, targetSetError, flattenModes, giftEffects, kickerEffects, type KickState, isLegalTarget, matchesPermanent, matchesCardInHand, modesAtCast, modesCost, modesMax, modesTargeted, permanentMatches, resolveAmount, spellEffectsOf, spellMatches } from "./effects-match.js";
 export type { PermanentFacts } from "./effects-match.js";
 export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditionalCost } from "./effects-support.js";
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
@@ -40,6 +40,14 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const rest = oracleText.split("\n").filter((l) => !/^escalate\b/i.test(l.trim())).join("\n");
       return { ...parseSpellEffects(rest, cardName, options), escalate };
     }
+  }
+  // Intrication (702.42) : « Entwine {2} » se lit à part ; le reste du texte est un sort modal ordinaire dont on peut choisir tous les modes.
+  const entwineLine = oracleText.replace(/\([^)]*\)/g, "").split("\n").map((l) => /^entwine (\{[^\n]+\})\s*$/i.exec(l.trim())).find(Boolean);
+  if (entwineLine) {
+    const rest = oracleText.split("\n").filter((l) => !/^entwine \{/i.test(l.trim())).join("\n");
+    const parsed = parseSpellEffects(rest, cardName, options);
+    if (parsed.modes) parsed.modes.entwine = entwineLine[1]!;
+    return parsed;
   }
   // Surcharge : le coût alternatif change le texte du sort, qui n'a alors plus de cible.
   const overload = overloadCost(oracleText);
@@ -150,7 +158,10 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     }
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     c.s = stripAbilityWord(sentence.replace(/\.$/, ""));
+    const effectsBefore = result.effects.length;
+    const targetsBefore = result.targets.length;
     for (const lire of LECTEURS) if (lire(c)) break;
+    bindThatPlayer(c.s, result, effectsBefore, targetsBefore);
   }
   flushIf();
   // Une surveillance au milieu des effets (ni la première, ni la dernière) : le moteur ne sait pas interrompre la résolution à cet endroit.
@@ -180,3 +191,29 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   return result;
 }
+
+/**
+ * 608.2c : « that player » renvoie au dernier joueur nommé. Après « target player / target opponent » (dans une phrase précédente,
+ * ou plus tôt dans la même phrase), c'est ce joueur ciblé, pas le joueur d'un événement : les lecteurs qui écrivent « that player »
+ * comme le joueur de l'événement (`"event"`, fait pour les capacités déclenchées) sont corrigés ici, pour les effets de la phrase.
+ */
+function bindThatPlayer(s: string, result: SpellEffects, effectsBefore: number, targetsBefore: number): void {
+  if (!/\bthat (?:player|opponent)\b/i.test(s) || result.effects.length <= effectsBefore) return;
+  const isPlayer = (i: number) => !!result.targets[i]?.player && !result.targets[i]!.permanent;
+  let idx = -1;
+  for (let i = targetsBefore - 1; i >= 0 && idx < 0; i--) if (isPlayer(i)) idx = i;
+  if (idx < 0 && /\btarget (?:player|opponent)\b.*\bthat (?:player|opponent)\b/i.test(s)) for (let i = result.targets.length - 1; i >= targetsBefore && idx < 0; i--) if (isPlayer(i)) idx = i;
+  if (idx < 0) return;
+  const bind = (o: unknown): void => {
+    if (Array.isArray(o)) return o.forEach(bind);
+    if (!o || typeof o !== "object") return;
+    const r = o as Record<string, unknown>;
+    if (r.who === "event") r.who = { target: idx };
+    if (r.type === "damage" && r.target === "event") r.target = idx;
+    const q = (r.q ?? null) as Record<string, unknown> | null;
+    if (q && q.eventHand === true && Object.keys(q).length === 1) r.q = { handOf: idx };
+    for (const v of Object.values(r)) if (v && typeof v === "object") bind(v);
+  };
+  result.effects.slice(effectsBefore).forEach(bind);
+}
+

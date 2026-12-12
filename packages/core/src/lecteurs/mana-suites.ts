@@ -22,6 +22,16 @@ export function lireManaSuites(c: Lecture): boolean {
   {
     const at = sentences.indexOf(sentence);
     const next = (k: number) => (sentences[at + k] ?? "").replace(/\.$/, "");
+    // Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability until end of turn. »
+    if ((m = /^choose ([a-z ]+?) or ([a-z ]+)$/i.exec(s)) && KEYWORD_HELP[m[1]!.toLowerCase()] && KEYWORD_HELP[m[2]!.toLowerCase()]) {
+      const grant = /^(creatures you control|each creature you control|all creatures you control) gains? that ability until end of turn$/i.exec(next(1));
+      const filter = grant ? parsePermanentFilter("creature you control") : null;
+      if (grant && filter) {
+        result.effects.push({ type: "grantAll", filter, keywords: [], chooseKeyword: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] });
+        followUps.push(new RegExp(`^${escapeRe(next(1))}$`, "i"));
+        return true;
+      }
+    }
     // Demonic Consultation : « Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library
     // until you reveal a card with the chosen name. Put that card into your hand and exile all other cards revealed this way. »
     if (
@@ -84,6 +94,17 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Ashling, Rimebound : « Add two mana of any one color. Spend this mana only to cast spells with mana value 4 or greater. » (la couleur est choisie à la résolution).
+  if ((m = /^spend this mana only to cast spells with mana value (\d+) or greater$/i.exec(s)) && result.effects.at(-1)?.type === "manaAny") {
+    const last = result.effects.pop() as Extract<Effect, { type: "manaAny" }>;
+    if (typeof last.count !== "number" || last.identity) {
+      result.effects.push(last);
+      result.unknown.push(sentence);
+      return true;
+    }
+    result.effects.push({ type: "manaCombo", count: last.count, allowed: ["W", "U", "B", "R", "G"], sameColor: true, restrictMinMv: parseInt(m[1]!, 10) });
+    return true;
+  }
   // Jeskai Ascendancy, Valley Floodcaller : « … get +1/+1 until end of turn. Untap those creatures. » / « Untap them. »
   if (/^untap (?:those creatures|them)$/i.test(s)) {
     const last = result.effects.at(-1);
@@ -97,6 +118,11 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Najeela, Karlach, Hellkite Charger : « Untap all attacking creatures. They gain first strike until end of turn. » : les mêmes créatures (le filtre de l'effet précédent).
+  if ((m = /^(?:they|those creatures) gain (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapAll" && keywordList(m[1]!).length > 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    result.effects.push({ type: "grantAll", filter: (result.effects.at(-1) as Extract<Effect, { type: "untapAll" }>).filter, keywords: keywordList(m[1]!) });
+    return true;
+  }
   // « Target creature gets +3/+3 until end of turn. Untap that creature. » (Seedcradle Witch), « … Untap it. » : le même objet.
   if (/^untap (?:that creature|it)$/i.test(s)) {
     const last = result.effects.at(-1);
@@ -106,6 +132,44 @@ export function lireManaSuites(c: Lecture): boolean {
     }
     if (last?.type === "pumpSelf") {
       result.effects.push({ type: "untapSelf" });
+      return true;
+    }
+  }
+  // Bloodthirster, Genji Glove, Finest Hour : « untap it / that creature » en première phrase = la créature de l'événement (la source elle-même pour « whenever ~ … »).
+  if (/^untap (?:it|that creature)$/i.test(s) && result.effects.length === 0 && result.targets.length === 0 && sentences.indexOf(sentence) === 0) {
+    result.effects.push({ type: "untapSelf", event: true });
+    return true;
+  }
+  // Sudden Spinnerets, Gift of the Viper, Crypsis : « … Untap it. » ; Colossal Heroics, Triton Tactics : « … Untap those creatures. » : les cibles de l'effet précédent
+  // (sauf prise de contrôle, lue par son lecteur : `takeControl.untap`) (une cible de permanent ; pour « those creatures », toutes celles des derniers effets, ou la cible « n'importe quel nombre » `each`).
+  if ((m = /^untap (that creature|it|those creatures|them)$/i.exec(s)) && !/^takeControl|^gainControl|^fight|^bite|^attach/.test(result.effects.at(-1)?.type ?? "")) {
+    const plural = /^(?:those|them)/i.test(m[1]!);
+    const tail: { target: number; each?: boolean }[] = [];
+    for (let i = result.effects.length - 1; i >= 0; i--) {
+      const e = result.effects[i] as { type: string; target?: number; each?: boolean };
+      if (typeof e.target !== "number" || !result.targets[e.target]?.permanent) break;
+      tail.push({ target: e.target, ...(e.each ? { each: true } : {}) });
+      if (!plural) break;
+    }
+    if (tail.length > 0 && (plural || result.targets[tail[0]!.target]?.permanent)) {
+      const seen = new Set<number>();
+      for (const t of tail.reverse()) {
+        if (seen.has(t.target)) continue;
+        seen.add(t.target);
+        result.effects.push({ type: "untapTarget", target: t.target, ...(t.each ? { each: true } : {}) });
+      }
+      return true;
+    }
+  }
+  // Dream Trawler, Iron-Shield Elf : « This creature gains hexproof until end of turn. Tap it. » : le même objet.
+  if (/^tap (?:that creature|it)$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "pumpSelf") {
+      result.effects.push({ type: "tapSelf" });
+      return true;
+    }
+    if (last?.type === "pumpTarget") {
+      result.effects.push({ type: "tap", target: last.target });
       return true;
     }
   }
@@ -130,6 +194,17 @@ export function lireManaSuites(c: Lecture): boolean {
   // Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » en tête de l'effet d'un déclencheur à lot (« you attack with one or more Insects »).
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && result.effects.length === 0 && result.targets.length === 0 && typeof amount(m[1]!) === "number") {
     result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number });
+    return true;
+  }
+  // Synchronized Strike, Fancy Footwork : « Untap up to two target creatures. They each get +2/+2 until end of turn. » (les cibles qui viennent d'être dégagées).
+  if ((m = /^(?:they each|those creatures each|they|those creatures) gets? ([+-]\d+)\/([+-]\d+) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapTarget") {
+    const untapped: number[] = [];
+    for (let i = result.effects.length - 1; i >= 0; i--) {
+      const e = result.effects[i]!;
+      if (e.type !== "untapTarget") break;
+      untapped.unshift(e.target);
+    }
+    for (const t of untapped) result.effects.push({ type: "pumpTarget", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), keywords: [] });
     return true;
   }
   // « Creatures you control get +1/+0 until end of turn. They gain haste until end of turn. » : mots-clés ajoutés à l'effet précédent (mêmes objets, même durée).

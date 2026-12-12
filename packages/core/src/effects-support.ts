@@ -59,6 +59,8 @@ const DECKBUILDING_LINES: [RegExp, string][] = [
   [/^Friends forever$/i, "Amis pour toujours"],
   [/^Choose a Background$/i, "Choisissez un historique"],
   [/^Doctor's companion$/i, "Compagnon du Docteur"],
+  // Jegantha : « Companion — No card in your starting deck has more than one of the same mana symbol in its mana cost. » (702.139a : capacité qui ne joue qu'en dehors de la partie, pour construire le deck).
+  [/^Companion\s*[—–-]\s*.+$/i, "Compagnon"],
   [/^.+ can be your commander\.?$/i, "Peut être votre commandant"],
 ];
 
@@ -99,10 +101,15 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // « Partner with X » : la paire est vérifiée, mais la recherche du partenaire à l'arrivée reste à faire.
   // « Partner with X » : la paire est vérifiée au deck ; à l'arrivée, un joueur ciblé peut chercher le partenaire (capacité déclenchée, triggers.ts).
   if (/^Partner with [^.]+$/i.test(line)) return { title: "Partenaire avec", status: "auto" };
+  // Épuiser (701.43) : « You may exert this creature as it attacks. » se choisit en déclarant les attaquants (`declareAttackers`, `mayExert`).
+  if (/^You may exert (?:this creature|~|[A-Z][^.]*?) as (?:it|he|she|they) attacks?\.?$/.test(line)) return { title: "Épuiser", status: "auto" };
+
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
+  // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).
+  if (/^Kicker (?:\{[^}]+\})*\{X\}(?:\{[^}]+\})*\. X can't be 0\.?$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
   if (/^Squad\b/.test(line) && squadCost(line)) return { title: "Escouade", status: "auto" };
@@ -137,6 +144,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   const abilities = parsePermanentAbilities(line, name, typeLine);
   if (/^\{T\}(?:, Pay \d+ life)?: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana", status: "auto" };
   // Vitesse maximale (702.179f) : « Max speed — {T}: Add {C}{C}. » (seulement à la vitesse 4, `activateIf`).
+  if (/^Corrupted\s*[—–-]\s*\{T\}: Add /.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (Corrompu)", status: "auto" };
   if (/^Max speed\s*[—–-]\s*\{T\}: Add /i.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (vitesse maximale)", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
@@ -241,6 +249,7 @@ export interface AbilityReportItem {
 /** Noms français des mots-clés gérés, avec ce que fait le moteur. */
 export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   flying: { name: "Vol", help: "Ne peut être bloquée que par des créatures avec le vol ou la portée." },
+  soulbond: { name: "Âme liée", help: "Peut s'apparier à une autre créature non appariée que tu contrôles quand l'une des deux arrive ; elles le restent tant que tu les contrôles toutes les deux." },
   reach: { name: "Portée", help: "Peut bloquer les créatures avec le vol." },
   vigilance: { name: "Vigilance", help: "Attaquer ne la fait pas s'engager." },
   haste: { name: "Célérité", help: "Peut attaquer et s'engager dès son arrivée." },
@@ -312,6 +321,59 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
   const typeLine = face?.typeLine ?? data.typeLine;
   const oracleText = face?.oracleText ?? data.oracleText;
   const name = face?.name ?? data.name;
+  const items = rawAbilityReport(typeLine, oracleText, name);
+  // Une face que `cardSupport` compte comme gérée (le « 100 % » des decks) ne montre aucune capacité « à la main » :
+  // les mots-clés lus ailleurs que par la ligne seule (Bargain, Cycling, Convoke, Devoid, protections…) sont bien appliqués.
+  const unknown = faceSupport(typeLine, oracleText, name).unknown;
+  if (unknown.length > 0) {
+    // Et l'inverse : une face non gérée montre ce qui manque, même si chaque ligne seule paraît lue (Changelin d'un sort…).
+    if (items.every((i) => i.status === "auto")) items.push(...unknown.map((u): AbilityReportItem => ({ title: "À faire à la main", text: u, status: "manual" })));
+    return items;
+  }
+  return items.map((item) => {
+    if (item.status === "auto") return item;
+    const text = item.text === UNHANDLED_KEYWORD ? item.title : item.text;
+    return { title: keywordTitle(text) ?? item.title, text, status: "auto" };
+  });
+}
+
+const UNHANDLED_KEYWORD = "Mot-clé que le moteur n'applique pas encore.";
+
+/** Noms français des mots-clés lus hors de la ligne seule (coûts, modes de lancement, caractéristiques). */
+const KEYWORD_TITLES: [RegExp, string][] = [
+  [/^bargain\b/i, "Marchandage"],
+  [/^devoid\b/i, "Dépourvu"],
+  [/^convoke\b/i, "Convocation"],
+  [/^improvise\b/i, "Improvisation"],
+  [/^delve\b/i, "Fouille"],
+  [/^daybound\b/i, "Lié au jour"],
+  [/^nightbound\b/i, "Lié à la nuit"],
+  [/^split second\b/i, "Seconde partagée"],
+  [/^(?:umbra|totem) armor\b/i, "Armure d'ombre"],
+  [/^(?:basic land|[a-z]+)cycling\b/i, "Recyclage de type"],
+  [/^cycling\b/i, "Recyclage"],
+  [/^storm\b/i, "Déluge"],
+  [/^fuse\b/i, "Fusion"],
+  [/^aftermath\b/i, "Contrecoup"],
+  [/^buyback\b/i, "Rachat"],
+  [/^entwine\b/i, "Enlacement"],
+  [/^escalate\b/i, "Escalade"],
+  [/^miracle\b/i, "Miracle"],
+  [/^splice onto arcane\b/i, "Raccord"],
+  [/^transmute\b/i, "Transmutation"],
+  [/^affinity for\b/i, "Affinité"],
+  [/^assist\b/i, "Assistance"],
+  [/^foretell\b/i, "Présage"],
+  [/^paradigm\b/i, "Paradigme"],
+  [/^protection from\b/i, "Protection"],
+];
+
+function keywordTitle(text: string): string | undefined {
+  return KEYWORD_TITLES.find(([re]) => re.test(text))?.[1];
+}
+
+/** Le détail ligne à ligne, sans tenir compte de ce que lit le reste de la carte. */
+function rawAbilityReport(typeLine: string, oracleText: string, name: string): AbilityReportItem[] {
   const items: AbilityReportItem[] = [];
   const spell = RE_EPHEMERE_RITUEL.test(typeLine);
   const overload = spell && overloadCost(oracleText) !== undefined;
@@ -336,7 +398,7 @@ export function abilityReport(data: CardData, faceIndex = 0): AbilityReportItem[
             ? { title: help.name, text: help.help, status: "auto" }
             : other && other.status !== "manual"
               ? { title: other.title, text: part, status: other.status }
-              : { title: part.charAt(0).toUpperCase() + part.slice(1), text: "Mot-clé que le moteur n'applique pas encore.", status: "manual" },
+              : { title: part.charAt(0).toUpperCase() + part.slice(1), text: UNHANDLED_KEYWORD, status: "manual" },
         );
       }
       continue;

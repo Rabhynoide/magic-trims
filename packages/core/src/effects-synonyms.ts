@@ -77,6 +77,11 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "pour-chaque-creer", example: "For each nontoken creature destroyed this way, you create a tapped Treasure token.", from: /^For each ((?:[a-z-]+ )*(?:creature|permanent|card)s? \w+ this way), (?:you )?create (.+)$/i, to: "create $2 for each $1" },
   // Distant Melody : « Choose a creature type. Draw a card for each permanent you control of that type. » : le type choisi en lançant le sort.
   { id: "de-ce-type-choisi", example: "Draw a card for each permanent you control of that type.", from: /\b(you control|you own) of that type\b/gi, to: "$1 of the chosen type" },
+  // Sly Instigator : « Until your next turn, target creature an opponent controls can't be blocked. » : la durée en tête, sur des objets ciblés (611.2a).
+  // Mass Diminish : « Until your next turn, creatures target player controls have base power and toughness 1/1. » ; Will Kenrith : « Until your next turn, up to two target creatures each have … ».
+  { id: "jusqu-a-ton-prochain-tour-en-tete", example: "Until your next turn, target creature an opponent controls can't be blocked.", from: /^until your next turn, ((?!whenever\b)[^,]*\btarget\b[^,]+?)(\.?)$/i, to: "$1 until your next turn$2" },
+  // Massacre Girl : « each creature other than Massacre Girl gets -1/-1 until end of turn » = « each other creature » (la source exclue).
+  { id: "chaque-autre-que-soi", example: "Each creature other than this creature gets -1/-1 until end of turn.", from: /\beach (creature|permanent) other than (?:~|this creature)(?= )/gi, to: "each other $1" },
   { id: "un-ou-deux", example: "Tap one or two target creatures.", from: /\bone or two\b/gi, to: "up to two" },
   { id: "ce-montant", example: "Whenever a source you control deals noncombat damage to an opponent, this creature deals that amount of damage to target creature that player controls.", from: /\bthat amount of damage\b/gi, to: "that much damage" },
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },
@@ -98,6 +103,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "pour-chaque-adversaire-creez", example: "For each opponent, you create a 1/1 white Human Soldier creature token.", from: /^for each opponent, (?:you )?create (a|an|one) ([^.,]+? token)(\.?)$/i, to: "create $1 $2 for each opponent you have$3" },
   { id: "jeton-engage-attaquant", example: "Whenever this creature attacks, create a tapped and attacking 1/1 red Warrior creature token.", from: /\bcreate (a|an|one) tapped and attacking ([^.,"]+? token)\b/gi, to: "create $1 $2 that's tapped and attacking" },
   { id: "jetons-engages-attaquants", example: "Create two tapped and attacking 1/1 red Goblin creature tokens.", from: /\bcreate (two|three|four|five|x|\d+) tapped and attacking ([^.,"]+? tokens)\b/gi, to: "create $1 $2 that are tapped and attacking" },
+  // Jace's Ruse : « Return up to two target creatures to their owner's hand. » (Oracle au singulier quand un seul joueur possède tout) = « owners' hands ».
+  { id: "main-de-leur-proprietaire", example: "Return up to two target creatures to their owner's hand.", from: /\bto their owner's hand\b/gi, to: "to their owners' hands" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

@@ -124,3 +124,21 @@ test("captures : nom sûr, vraie image, affichée depuis la branche des rapports
   });
   assert.ok(corps.includes("![capture.png](https://github.com/o/d/raw/rapports-discord/fils/55/capture.png)"));
 });
+
+test("réponse Discord : forme du commentaire, fil et auteurs autorisés", async () => {
+  const { texteReponseDiscord, filDeIssue, auteurAutorise } = await import("./logique.mts");
+  assert.equal(texteReponseDiscord("Réponse Discord : Corrigé, merci !"), "Corrigé, merci !");
+  assert.equal(texteReponseDiscord("  reponse discord :\nLigne 1\nLigne 2 "), "Ligne 1\nLigne 2");
+  assert.equal(texteReponseDiscord("Une réponse Discord : non"), null);
+  assert.equal(texteReponseDiscord("Réponse Discord :   "), null);
+  assert.equal(texteReponseDiscord(null), null);
+  assert.equal(texteReponseDiscord(`Réponse Discord : ${"a".repeat(3000)}`)?.length, 2000);
+  assert.equal(filDeIssue(`x\n${marqueurFil("123")}`), "123");
+  assert.equal(filDeIssue("rien"), null);
+  assert.ok(auteurAutorise({ login: "Rabhynoide" }, "NONE", "rabhynoide"));
+  assert.ok(auteurAutorise({ login: "ami" }, "COLLABORATOR", "rabhynoide"));
+  assert.ok(auteurAutorise({ login: "claude[bot]", type: "Bot" }, "NONE", "rabhynoide"));
+  assert.ok(!auteurAutorise({ login: "inconnu" }, "NONE", "rabhynoide"));
+  assert.ok(!auteurAutorise({ login: "dependabot[bot]", type: "Bot" }, "NONE", "rabhynoide"));
+  assert.ok(!auteurAutorise(null, "OWNER", "rabhynoide"));
+});

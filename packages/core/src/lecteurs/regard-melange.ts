@@ -90,6 +90,11 @@ export function lireRegardMelange(c: Lecture): boolean {
     result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)! });
     return true;
   }
+  // Cerebral Download : « Surveil X, where X is the number of artifacts you control. »
+  if ((m = /^surveil X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
+    result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)!, surveil: true });
+    return true;
+  }
   if ((m = new RegExp(`^scry ${NUM}$`, "i").exec(s))) {
     // Le regard n'est géré qu'avant les autres effets (la résolution attend le choix du joueur).
     const n = amount(m[1]!);
@@ -111,6 +116,15 @@ export function lireRegardMelange(c: Lecture): boolean {
   if ((m = /^you have no maximum hand size (for the rest of the game|until your next turn)$/i.exec(s))) {
     result.effects.push({ type: "noMaxHandSize", duration: /game/i.test(m[1]!) ? "game" : "nextTurn" });
     return true;
+  }
+  // Surge of Salvation : « You and permanents you control gain hexproof until end of turn. » (le joueur, puis ses permanents du moment, 611.2c).
+  if ((m = /^you (?:and (.+? you control) )?gains? hexproof until end of turn$/i.exec(s))) {
+    const filter = m[1] ? parsePermanentFilter(m[1]) : undefined;
+    if (!m[1] || filter) {
+      result.effects.push({ type: "playerHexproof" });
+      if (filter) result.effects.push({ type: "grantAll", filter, keywords: ["hexproof"] });
+      return true;
+    }
   }
   if ((m = /^you and permanents you control gain hexproof from (\w+)(?: and from (\w+))? until end of turn$/i.exec(s))) {
     const colors = [m[1]!, m[2]].filter((c): c is string => !!c).map((c) => COPY_COLORS[c.toLowerCase()]);
@@ -152,6 +166,11 @@ export function lireRegardMelange(c: Lecture): boolean {
   // Fading (702.32a) : « Remove a fade counter from ~. If you can't, sacrifice it. »
   if (/^if you can't, sacrifice (?:it|~)$/i.test(s) && prev?.type === "counterSelf" && prev.count < 0) {
     prev.orSacrifice = true;
+    return true;
+  }
+  // Plaguecrafter : « Each player who can't discards a card. » (après « each player sacrifices a creature or planeswalker »).
+  if ((m = /^each player who can't discards? (a|one|two|\d+) cards?$/i.exec(s)) && prev?.type === "sacrificeMany" && prev.who === "all") {
+    result.effects.push({ type: "discardPlayers", who: "all", count: amount(m[1]!) as number, ifCantSacrifice: true });
     return true;
   }
   if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {

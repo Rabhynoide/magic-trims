@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { lancer, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
+import { fakeDeck } from "../../core/test/helpers.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+
 
 let appli: AppliLancee | null = null;
 test.afterEach(async () => {
@@ -323,4 +325,131 @@ test("terrains engagés : aucun chevauchement dans la rangée", async () => {
     })
     .toBe(true);
   await appli.page.screenshot({ path: "e2e-captures/terrains-engages.png" });
+});
+
+test("accueil : cartes gérées / légales en Commander après la version, sans l'ancienne devise", async () => {
+  appli = await lancer(cadeau(), async (page) => {
+    await expect(page.getByTestId("cartes-gerees")).toHaveText(/^[\d\s  ]+ \/ [\d\s  ]+ cartes gérées$/);
+    const ligne = page.locator(".home-header p");
+    await expect(ligne).toContainText(/Version .*moteur \d+ · /);
+    await expect(ligne).not.toContainText("Commander entre amis");
+  });
+});
+
+test("salon : sleeve du deck (couleurs du commandant par défaut, autre choix, vu dans la liste des joueurs)", async () => {
+  const deck = fakeDeck("Sleeve");
+  deck.commanders[0]!.colorIdentity = ["U", "W"];
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-sleeve", name: "Deck bleu-blanc", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-sleeve",
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  const choix = page.getByTestId("choix-sleeve");
+  await expect(choix).toBeVisible({ timeout: 20_000 });
+  // Par défaut : l'identité du commandant (ordre WUBRG), dans l'aperçu et dans la liste des joueurs.
+  await expect(choix).toHaveValue("");
+  await expect(choix.locator("option").first()).toHaveText("Couleurs du commandant : Blanc-bleu (WU)");
+  await expect(page.getByTestId("apercu-sleeve")).toHaveAttribute("data-sleeve", "couleurs-WU");
+  const maLigne = page.locator('[data-testid^="sleeve-"]').first();
+  await expect(maLigne).toHaveAttribute("data-sleeve", "couleurs-WU");
+  // 32 identités fournies, des motifs et l'import d'une image.
+  await expect(choix.locator('option[value^="couleurs-"]')).toHaveCount(32);
+  await expect(choix.locator('option[value="importer"]')).toHaveText("Importer une image…");
+  await choix.selectOption("couleurs-BRG");
+  await expect(page.getByTestId("apercu-sleeve")).toHaveAttribute("data-sleeve", "couleurs-BRG");
+  // Transmis à l'hôte : la liste des joueurs (ce que voient les autres) suit.
+  await expect(maLigne).toHaveAttribute("data-sleeve", "couleurs-BRG");
+  // L'image fournie est bien chargée (fichier embarqué dans l'appli).
+  await expect(page.getByTestId("apercu-sleeve")).toHaveCSS("background-image", /BRG[^"]*\.webp/);
+  await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-sleeve.png" });
+});
+
+test("fond de table : « Par défaut », pierre, bois et image perso ; l'image est appliquée à la table", async () => {
+  appli = await lancer(eveil());
+  const { page } = appli;
+  await page.getByTestId("engrenage").click();
+  const choix = page.getByTestId("reglage-fond");
+  await expect(choix.locator("option")).toHaveText(["Par défaut", "Donjon en pierre", "Taverne en bois", "Mon image…"]);
+  const table = page.getByTestId("table");
+  await expect(table).not.toHaveCSS("background-image", /\.webp/);
+  await choix.selectOption("wood");
+  await expect(table).toHaveCSS("background-image", /wood[^"]*\.webp/);
+  await choix.selectOption("stone");
+  await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
+});
+
+test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journal", async () => {
+  appli = await lancer(jetDe());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.rouleur!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  // La capacité est sur la pile : Alice passe la priorité, l'adversaire aussi (bot ou scénario), elle se résout.
+  await page.getByRole("button", { name: /Passer la priorité/ }).first().click();
+  const de = page.getByTestId("de-visuel");
+  await expect(de).toBeVisible();
+  await expect(de).toHaveAttribute("data-faces", "20");
+  await expect(de).toHaveAttribute("data-etat", "roule");
+  await expect(de).toHaveAttribute("data-etat", "arrete");
+  // Le chiffre affiché est celui que le moteur a tiré et écrit dans la bande de la table.
+  const resultat = await de.getAttribute("data-resultats");
+  expect(resultat).toMatch(/^\d+$/);
+  await expect(page.locator(".turn-band-event")).toContainText(`d20 → ${resultat}`);
+  await expect(de.locator("text")).toHaveText(resultat!);
+  await page.screenshot({ path: "e2e-captures/jet-de.png" });
+});
+
+test("jetons : le vrai visuel officiel quand il existe, le visuel générique sinon", async () => {
+  appli = await lancer(jetons());
+  const { page } = appli;
+  const jeton = (nom: string) => page.locator(`[data-testid="carte"][data-card-name="${nom}"]`).first();
+  // Les images officielles sont celles de Scryfall (Soldier, Treasure) ; le 13/13 vert n'existe pas : pas d'image, le nom générique.
+  await expect(jeton("Soldier").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
+  await expect(jeton("Treasure").locator("img")).toHaveAttribute("src", /^https:\/\/cards\.scryfall\.io\/small\/front\//);
+  await expect(jeton("Shapeshifter").locator("img")).toHaveCount(0);
+  await expect(jeton("Shapeshifter").locator(".card-back")).toHaveText("Shapeshifter");
+});
+
+test("cible choisie d'office : la source, la cible et la bande s'affichent même si la capacité se résout aussitôt", async () => {
+  appli = await lancer(cibleAuto());
+  const { page } = appli;
+  await page.getByRole("button", { name: /Passer/ }).first().click();
+  const bande = page.getByTestId("cible-auto");
+  await expect(bande).toBeVisible();
+  await expect(bande).toContainText("Sentinelle du caveau");
+  await expect(bande).toContainText("seule cible possible");
+  await expect(bande.locator(".auto-aim-line")).toHaveAttribute("data-source", appli.ids.sentinelle!);
+  // La source du plateau est cernée et l'adversaire visé aussi (même si la pile est déjà vide).
+  await expect(page.locator(`[data-instance-id="${appli.ids.sentinelle}"]`).first()).toHaveAttribute("data-auto-vise", "source");
+  await expect(page.locator("[data-player-id][data-auto-vise=cible]")).toHaveCount(1);
+  await page.screenshot({ path: "e2e-captures/cible-auto.png" });
+  // Elle disparaît d'elle-même.
+  await expect(bande).toBeHidden({ timeout: 6000 });
+});
+
+test("pile ou face visuel : la pièce tourne puis s'arrête sur l'issue du journal", async () => {
+  appli = await lancer(jetPiece());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.lanceur!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  await page.getByRole("button", { name: /Passer la priorité/ }).first().click();
+  const piece = page.getByTestId("piece-visuelle");
+  await expect(piece).toBeVisible();
+  await expect(piece).toHaveAttribute("data-etat", "roule");
+  await expect(piece).toHaveAttribute("data-etat", "arrete");
+  const resultat = await piece.getAttribute("data-resultat");
+  await expect(page.locator(".turn-band-event")).toContainText(resultat === "gagne" ? "gagné" : "perdu");
+});
+
+test("dé planaire visuel : le cube roule puis montre la face tirée", async () => {
+  appli = await lancer(dePlanaire());
+  const { page } = appli;
+  await page.getByRole("button", { name: "Dé planaire" }).click();
+  const de = page.getByTestId("de-planaire");
+  await expect(de).toBeVisible();
+  await expect(de).toHaveAttribute("data-etat", "roule");
+  await expect(de).toHaveAttribute("data-etat", "arrete");
+  const face = await de.getAttribute("data-face");
+  expect(["planeswalk", "chaos", "blank"]).toContain(face);
+  await expect(page.locator(".turn-band-event")).toContainText("dé planaire");
 });

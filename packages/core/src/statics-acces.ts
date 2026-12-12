@@ -54,6 +54,7 @@ export function graveyardStaticsOf(g: GameState, card: CardInstance): StaticAbil
 /** Les statiques imprimés de la face visible d'un permanent, avant les couches (le moteur de couches les lit ici). */
 export function rawStaticsOf(g: GameState, card: CardInstance): StaticAbility[] {
   if (card.zone === "graveyard") return graveyardStaticsOf(g, card);
+  if (card.zone === "command") return emblemLayerStatics(g, card);
   if (card.faceDown || card.zone !== "battlefield") return [];
   const printed = battlefieldStatics(g.cardData[card.cardId], card.faceIndex);
   // Un effet de texte (Exchange of Words, New Blood) a changé sa zone de texte, ou une station la fait dépendre des
@@ -151,6 +152,21 @@ export function battlefield(g: GameState): CardInstance[] {
 /** Les emblèmes (zone de commandement) : Arlinn, « jusqu'à ton prochain tour » (statiques lus comme ceux d'un permanent). */
 export function emblems(g: GameState): CardInstance[] {
   return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && g.cardData[c.cardId]?.typeLine === "Emblem");
+}
+
+
+/**
+ * Song of Freyalise : « Until your next turn, creatures you control gain "{T}: Add one mana of any color." » : le seigneur d'un emblème
+ * (temporaire ou non) joue dans les couches comme celui d'un permanent (611.2a, 613) ; les autres statiques d'un emblème passent par `staticsOfOrEmblem`.
+ */
+const emblemAnthems = new WeakMap<StaticAbility[], StaticAbility[]>();
+function emblemLayerStatics(g: GameState, card: CardInstance): StaticAbility[] {
+  const data = g.cardData[card.cardId];
+  if (data?.typeLine !== "Emblem") return [];
+  const all = staticsOfData(data);
+  let v = emblemAnthems.get(all);
+  if (!v) emblemAnthems.set(all, (v = all.filter((s) => s.kind === "anthem")));
+  return v;
 }
 
 

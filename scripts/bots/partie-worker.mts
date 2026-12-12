@@ -10,9 +10,17 @@ if (process.env.MAGIC_PARTAGE === "verif") Object.assign(cardSharing, { enabled:
 if (process.env.MAGIC_PARTAGE === "0") cardSharing.enabled = false;
 
 parentPort!.on("message", (req: PartieDemande) => {
+  // Progression envoyée au plus une fois par seconde, mais dès la première action après un silence : le délai de gel
+  // (`--delai`) compte le temps d'une action, pas celui de 25 (#670 : 800 Trésors rendent chaque action lente sans figer).
+  let sent = 0;
   const { result, replay } = playBotGame({
     ...req,
-    onProgress: (actions, turn) => parentPort!.postMessage({ progress: { actions, turn } }),
+    onProgress: (actions, turn) => {
+      const now = Date.now();
+      if (now - sent < 1000) return;
+      sent = now;
+      parentPort!.postMessage({ progress: { actions, turn } });
+    },
   });
   parentPort!.postMessage({ done: { result, replay } });
 });

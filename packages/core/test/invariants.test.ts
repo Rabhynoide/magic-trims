@@ -25,6 +25,14 @@ describe("invariants de l'état (campagne de bugs)", () => {
     expect(lost).toBeTruthy();
   });
 
+  it("une Salle jouée (identifiant salle:<id>:<portes>) reste comptée pour sa carte du deck (#668)", () => {
+    const g = structuredClone(newTestGame(2, 5));
+    const base = deckBaseline(g);
+    const card = g.cards[g.players.p1!.zones.hand[0]!]!;
+    card.cardId = `salle:${card.cardId}:10`;
+    expect(checkInvariants(g, base)).toEqual([]);
+  });
+
   it("repère une carte du deck qui disparaît", () => {
     const g = structuredClone(newTestGame(2, 5));
     const base = deckBaseline(g);

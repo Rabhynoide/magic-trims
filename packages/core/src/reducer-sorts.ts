@@ -6,7 +6,7 @@ import { type ManaType } from "./mana.js";
 import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
 import { colorsOfCost, manaValueOfCost } from "./triggers.js";
 import { unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
-import { addContinuousEffect, nextTimestamp } from "./layers.js";
+import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, log, plural, zoneTo } from "./reducer-divers.js";
@@ -28,6 +28,8 @@ export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: numb
     return chosen;
   }
   const max = modesMax(spec, withCommander);
+  // Intrication (702.42a) : un seul mode, ou tous (en payant le coût d'intrication).
+  if (spec.entwine && chosen.length > 1 && chosen.length !== spec.list.length) throw new ActionError("Intrication : choisis un seul mode, ou tous les modes.");
   if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
     throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
   }
@@ -44,14 +46,15 @@ export function commanderColorCount(g: GameState, playerId: PlayerId): number {
 
 /** Les couleurs de l'identité des commandants de ce joueur (903.4), dans l'ordre WUBRG. */
 export function commanderColors(g: GameState, playerId: PlayerId): ManaType[] {
-  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => {
+  // Lue pour chaque source de mana : un seul parcours des cartes par état gelé ou par portée des couches (#670).
+  return memoEtatGele(g, `couleurs-commandant:${playerId}`, () => memoInScope(g, `couleurs-commandant:${playerId}`, () => {
     const colors = new Set<string>();
     for (const c of Object.values(g.cards)) {
       if (!c.isCommander || c.ownerId !== playerId) continue;
       for (const color of g.cardData[c.cardId]?.colorIdentity ?? []) colors.add(color);
     }
     return (["W", "U", "B", "R", "G"] as const).filter((m) => colors.has(m));
-  });
+  }));
 }
 
 
@@ -127,11 +130,11 @@ export function grantAbilityText(g: GameState, card: CardInstance, text: string,
  * Une vraie capacité déclenchée, une par objet, qui passe par la pile à la prochaine étape de fin (ou celle de `player`).
  * Celle qui serait déclenchée pendant l'étape de fin elle-même attend la suivante (603.7b) ; elle disparaît avec son contrôleur (800.4a).
  */
-export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean; /** Lukka : « at the beginning of your next upkeep » (l'entretien du contrôleur). */ atUpkeep?: boolean }): void {
+export function addDelayedAction(g: GameState, action: { action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; cardIds: CardInstanceId[]; controllerId: PlayerId; player: PlayerId | "any"; tapped?: boolean; sourceId?: CardInstanceId; unlessEnergyMv?: boolean; extraCounters?: boolean; /** Lukka : « at the beginning of your next upkeep » (l'entretien du contrôleur). */ atUpkeep?: boolean; /** Vanish into Memory : défausse égale à l'endurance une fois revenu. */ discardToughness?: boolean }): void {
   const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
   const next = g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId;
   const playerId = action.atUpkeep ? action.controllerId : action.player === "any" ? (inEnd ? next : g.turn.activePlayerId) : action.player;
-  const text = `At the beginning of ${action.atUpkeep ? "your upkeep" : "the end step"}, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
+  const text = `At the beginning of ${action.atUpkeep ? "your upkeep" : "the end step"}, ${{ exile: "exile", sacrifice: "sacrifice", returnHand: "return to hand", phaseOut: "phase out", returnBattlefield: action.tapped ? "return to the battlefield tapped" : "return to the battlefield" }[action.action]} those objects${action.discardToughness ? " and discard cards equal to their toughness" : ""}${action.unlessEnergyMv ? " unless you pay an amount of {E} equal to its mana value" : ""}${action.extraCounters ? ", each with an additional +1/+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker" : ""}.`;
   if (action.cardIds.length === 0) return;
   (g.delayedTriggers ??= []).push({
     text,

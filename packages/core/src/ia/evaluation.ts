@@ -249,5 +249,40 @@ export function winShares(g: GameState, w: EvalWeights = DEFAULT_WEIGHTS): Recor
 
 /** La note de la position pour un joueur : sa part de victoire, entre 0 et 1. */
 export function evaluatePosition(g: GameState, playerId: PlayerId, w: EvalWeights = DEFAULT_WEIGHTS): number {
-  return winShares(g, w)[playerId] ?? 0;
+  return winShares(endOfTurnView(g), w)[playerId] ?? 0;
+}
+
+/**
+ * La position telle qu'elle sera au nettoyage (514.2) : sans les effets « jusqu'à la fin du tour » (Véhicule piloté ou
+ * animé, bonus de force, effets continus de fin de tour) ni les blessures marquées. Ce qui s'est passé pendant le tour
+ * (blessures infligées, créatures mortes, cartes piochées) reste ; seul ce qui va disparaître ne compte plus. Sans cela,
+ * un Véhicule animé valait une créature même s'il n'attaquait ni ne bloquait, et le bot dépensait 6 à 8 mana pour animer
+ * des Véhicules qui restaient au repos, deux fois le même parfois (partie fd23bfc6). Hors combat seulement : pendant
+ * un combat, ces effets décident encore des blessures.
+ */
+export function endOfTurnView(g: GameState): GameState {
+  const step = g.turn.step;
+  if (step === "beginCombat" || step === "declareAttackers" || step === "declareBlockers" || (step === "combatDamage" && (g.combat?.damagePasses?.length ?? 0) > 0)) return g;
+  const temporary = (c: CardInstance) =>
+    c.zone === "battlefield" &&
+    (c.damage !== undefined || c.ptBoost !== undefined || c.ptSwitches !== undefined || c.crewed !== undefined || c.saddled !== undefined || (!!c.animated && !c.animated.forever));
+  const eot = g.continuousEffects?.some((e) => e.duration.type === "endOfTurn") ?? false;
+  const touched = Object.values(g.cards).filter(temporary);
+  if (!eot && touched.length === 0) return g;
+  const cards = { ...g.cards };
+  for (const c of touched) {
+    const copy: CardInstance = { ...c };
+    delete copy.damage;
+    delete copy.ptBoost;
+    delete copy.ptBoostFrom;
+    delete copy.ptSwitches;
+    delete copy.crewed;
+    delete copy.crewedBy;
+    delete copy.saddled;
+    delete copy.saddledBy;
+    if (copy.animated && !copy.animated.forever) delete copy.animated;
+    cards[c.instanceId] = copy;
+  }
+  const effects = g.continuousEffects?.filter((e) => e.duration.type !== "endOfTurn");
+  return { ...g, cards, continuousEffects: effects && effects.length > 0 ? effects : undefined };
 }

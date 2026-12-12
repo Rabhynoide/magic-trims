@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -44,7 +44,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const name = cardName(view, card);
   const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters", face: number, n = 0) => async () => {
     const faceData = data.faces?.[face] ?? data;
-    const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, name) : null;
+    const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, faceData.name ?? data.name) : null;
     let targets: Target[] | undefined;
     if (parsed && parsed.targets.length > 0) {
       const chosen = await ui.chooseTargets(name, id, expandTargetSpecs(parsed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
@@ -111,8 +111,10 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
   if (!id || !data) return [];
   const faces = data.faces && data.faces.length > 1 ? data.faces : null;
   // Nom affiché dans la langue du client si la traduction est connue (anglais en repli).
-  const entries: { face: number | undefined; name: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
+  const entries: { face: number | undefined; name: string; oracleName: string; typeLine: string; manaCost: string; fuse?: true }[] = (faces ?? [{ name: data.name, typeLine: data.typeLine, manaCost: data.manaCost }]).map((f, i) => ({
     face: faces ? i : undefined,
+    // Le texte Oracle (anglais) cite la carte par son nom anglais : c'est lui qu'il faut donner à la lecture, pas le nom traduit.
+    oracleName: f.name,
     name: (faces ? data.localized?.faces?.[i]?.name : data.localized?.name) ?? f.name,
     typeLine: f.typeLine ?? data.typeLine,
     manaCost: f.manaCost || (faces ? "" : data.manaCost),
@@ -120,7 +122,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
   // Fusion (702.102) : depuis la main, une entrée de plus pour lancer les deux moitiés ensemble (coût total).
   const inHand = view.players[view.viewerId]?.zones.hand.some((c) => c.instanceId === id) ?? false;
   if (faces && faces.length === 2 && inHand && faces.every((f) => /^Fuse\b/m.test(f.oracleText ?? ""))) {
-    entries.push({ face: undefined, name: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
+    entries.push({ face: undefined, name: data.name, oracleName: data.name, typeLine: faces[0]!.typeLine ?? data.typeLine, manaCost: faces.map((f) => f.manaCost ?? "").join(""), fuse: true });
   }
   // Les dos des cartes à transformer ne se lancent pas : seulement les faces avec un coût, ou des terrains.
   return entries
@@ -195,12 +197,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               if (!d || !cost || !c.instanceId) continue;
               if (!confirm(`Raccorder ${cardName(view, c)} (${cost}) à ${f.name} ?`)) continue;
               splice.push(c.instanceId);
-              spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.name);
+              spellText += "\n" + d.oracleText.split("\n").filter((l) => !/^Splice onto Arcane\b/i.test(l)).join("\n").replaceAll(d.name, f.oracleName);
             }
           }
           const parsed =
             /\b(Instant|Sorcery)\b/.test(f.typeLine)
-              ? parseSpellEffects(spellText, f.name, { alternative })
+              ? parseSpellEffects(spellText, f.oracleName, { alternative })
               : null;
           // Toxic Deluge : X PV payés en coût supplémentaire.
           if (parsed?.payLifeX && x === undefined) {
@@ -303,7 +305,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               }
             }
             const spec = extraCostSpec(cost);
-            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" ? 1 : 0;
+            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" || cost.kind === "beholdExile" ? 1 : 0;
             const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
             if (!cards) return;
             extraCosts.push({ cards });
@@ -317,8 +319,12 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             escalateTap.push(...chosen);
           }
           let targets: Target[] | undefined;
-          if (effects && effects.targets.length > 0) {
-            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(effects.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
+          // Kicker (702.33g) : les cibles d'une partie qui n'a lieu que si le sort est kické (ou seulement s'il ne l'est pas) en dépendent.
+          const kickOptions = Array.isArray(kicked) ? kickerInfo(data, f.face ?? 0)?.options : undefined;
+          const kickedNow = !!kicked && kicked !== "casualty" && kicked !== "conspire";
+          const aimed = effects ? kickerEffects(effects, { kicked: kickedNow, kickCount: kickedNow ? kickCount ?? (Array.isArray(kicked) ? kicked.length : 1) : 0, ...(kickOptions && Array.isArray(kicked) ? { kickedWith: kicked.flatMap((i) => (kickOptions[i] ? [kickOptions[i]!] : [])) } : {}) }) : effects;
+          if (aimed && aimed.targets.length > 0) {
+            const chosen = await ui.chooseTargets(cardName(view, card), id, expandTargetSpecs(aimed.targets, Object.values(view.players).filter((p) => p.id !== view.viewerId && !p.hasConceded).length, targetSlots(view)));
             if (!chosen) return;
             targets = chosen;
           }
@@ -474,7 +480,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.
       const faceText = (faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "";
-      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.name) : undefined;
+      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.oracleName) : undefined;
       const alt = altEffects?.alternativeCost;
       if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.

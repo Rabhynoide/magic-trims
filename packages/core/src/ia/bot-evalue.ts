@@ -47,12 +47,16 @@ export function busy(g: GameState): boolean {
   );
 }
 
-/** Laisse jouer le bot simple jusqu'à ce que la pile soit vide et le combat en cours fini (ou `max` actions). */
-export function settle(g: GameState, max: number, inCombat: boolean): GameState {
+/**
+ * Laisse jouer le bot simple jusqu'à ce que la pile soit vide et le combat en cours fini (ou `max` actions). `throughCombat` :
+ * depuis la première phase principale, jusqu'à la fin du combat qui suit (le reste de la phase principale compris).
+ */
+export function settle(g: GameState, max: number, inCombat: boolean, throughCombat = false): GameState {
   const ids = g.turnOrder;
   for (let n = 0; n < max; n++) {
-    const combat = inCombat && COMBAT_STEPS.has(g.turn.step);
-    if (!busy(g) && !combat) return g;
+    const combat = (inCombat || throughCombat) && COMBAT_STEPS.has(g.turn.step);
+    const beforeCombat = throughCombat && g.turn.step === "main1";
+    if (!busy(g) && !combat && !beforeCombat) return g;
     let moved = false;
     for (const id of ids) {
       const action = chooseBotAction(g, id);
@@ -89,6 +93,11 @@ const isAdvance = (a: GameAction): boolean => a.type === "nextStep" || a.type ==
 export function onePlyValue(world: GameState, botId: PlayerId, action: GameAction, settleActions: number, weights: EvalWeights): number | null {
   const r = applyAction(world, { actorId: botId, action });
   if (!r.ok) return null;
+  // Première phase principale de son tour : chaque coup (avancer compris) se note après le combat qui suit, joué par le bot
+  // simple. Un Véhicule animé ou une créature équipée ne vaut que par l'attaque qu'il permet : la note voit les blessures
+  // infligées et le mana qui manque ensuite, pas une créature qui disparaît au nettoyage (`endOfTurnView`).
+  const throughCombat = world.turn.step === "main1" && world.turn.activePlayerId === botId && world.stack.length === 0;
+  if (throughCombat) return evaluatePosition(settle(r.state, settleActions * 3, false, true), botId, weights);
   const after = isAdvance(action) ? r.state : settle(r.state, settleActions, COMBAT_STEPS.has(r.state.turn.step));
   return evaluatePosition(after, botId, weights);
 }

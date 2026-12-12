@@ -238,3 +238,29 @@ describe("Surveillance : « Whenever you surveil »", () => {
     expect(g.cards[watcher]!.counters["+1/+1"]).toBe(1);
   });
 });
+
+describe("Regard et surveillance : « Whenever you scry or surveil » et « Surveil X, where X… »", () => {
+  it("lit les conditions et le texte exact des cartes", () => {
+    expect(parseTriggerCondition("you scry or surveil")).toEqual({ on: "scried", whose: "you", orSurveil: true });
+    expect(parseTriggerCondition("you scry")).toEqual({ on: "scried", whose: "you" });
+    expect(parseSpellEffects("Surveil X, where X is the number of artifacts you control.", "Cerebral Download").effects[0]).toMatchObject({ type: "scry", surveil: true });
+  });
+
+  it("« scry or surveil » se déclenche aux deux ; « scry » seul ignore la surveillance", () => {
+    const run = (text: string, source: "surveil" | "scry"): number => {
+      let g = toMain(newTestGame(2));
+      let watcher: string, src: string;
+      [g, watcher] = put(g, "p1", fakeCard("Test Watcher", { typeLine: "Creature — Elf", power: "1", toughness: "1", oracleText: `${text}, put a +1/+1 counter on this creature.` }));
+      [g, src] = put(g, "p1", source === "surveil" ? real("Sinister Starfish", { power: "0", toughness: "3" }) : fakeCard("Test Seer", { typeLine: "Artifact", oracleText: "{T}: Scry 1." }));
+      g = act(g, "p1", { type: "activateAbility", cardId: src, index: 0 });
+      g = resolveAll(g);
+      g = act(g, "p1", { type: "scry", cardId: surveilling(g)!.instanceId, top: [g.players.p1!.zones.library[0]!], bottom: [] });
+      g = resolveAll(g);
+      return g.cards[watcher]!.counters["+1/+1"] ?? 0;
+    };
+    expect(run("Whenever you scry or surveil", "surveil")).toBe(1);
+    expect(run("Whenever you scry or surveil", "scry")).toBe(1);
+    expect(run("Whenever you scry", "scry")).toBe(1);
+    expect(run("Whenever you scry", "surveil")).toBe(0);
+  });
+});

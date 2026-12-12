@@ -54,7 +54,8 @@ export function damageTarget(text: string): TargetSpec | null {
   }
   // Craig Boone : « up to one target creature ».
   const m = /^(up to one )?(another )?target (.+)$/.exec(t);
-  const filter = m && parsePermanentFilter(m[3]!);
+  // « target non-Dragon creature » (Glorybringer) : le sous-type exclu garde sa majuscule (même longueur qu'en minuscules).
+  const filter = m && parsePermanentFilter(text.slice(text.length - m[3]!.length));
   // Duggan : « another target creature » (pas la source, 115.10).
   return filter ? { label: permanentLabel(filter), permanent: filter, ...(m[2] ? { another: true } : {}), ...(m[1] ? { upTo: true } : {}) } : null;
 }
@@ -117,6 +118,8 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     if (!text) return out;
   }
   text = text.replace(/,(?: and)? (is|has) /gi, (_, v: string) => (v.toLowerCase() === "is" ? " and it's " : " and it has "));
+  // Likeness Looter : « it has flying and this ability » (deux choses données par un même « has »).
+  text = text.replace(/^(it has [a-z ]+?) and this ability$/i, "$1 and it has this ability");
   for (const raw of text.split(/,? and (?=it(?:'s| isn't| has| gains|s starting loyalty) )|, (?=it(?:'s| has|s starting loyalty) )/i)) {
     const part = raw.trim();
     let m: RegExpExecArray | null;
@@ -255,5 +258,7 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   }
   if ((mm = /^pay (\d+) life$/i.exec(body))) return withMana({ kind: "payLife", amount: parseInt(mm[1]!, 10) });
   if ((mm = /^reveal an? ([A-Za-z]+) card from your hand$/i.exec(body))) return withMana({ kind: "reveal", subtype: mm[1]!.charAt(0).toUpperCase() + mm[1]!.slice(1).toLowerCase() });
+  // Champion of the Path : « behold an Elemental and exile it » (701.4a : un permanent que tu contrôles ou une carte de ta main).
+  if ((mm = /^behold an? ([A-Z][A-Za-z]+) and exile it$/.exec(body))) return withMana({ kind: "beholdExile", subtype: mm[1]! });
   return null;
 }

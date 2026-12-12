@@ -76,6 +76,10 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (me.handKept === false) return { type: "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
+  // Mana « any combination » : à défaut de réponse, la première couleur permise (exigée avant tout autre choix, #669).
+  if (g.pendingMana?.playerId === playerId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
+
   // Commandant : à défaut de réponse, il retourne dans la zone de commandement.
   const choice = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
   if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
@@ -90,10 +94,6 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   // Ordre des effets de remplacement : à défaut de réponse, l'ordre le plus favorable au joueur.
   if (g.replacementChoice?.playerId === playerId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;
-
-  // Mana « any combination » : à défaut de réponse, la première couleur permise.
-  if (g.pendingMana?.playerId === playerId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
-  if (g.pendingMana) return null;
 
   // Règle des légendes : à défaut de réponse, la plus récente est gardée.
   const legend = g.legendChoices?.find((c) => c.playerId === playerId);

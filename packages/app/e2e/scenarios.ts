@@ -55,6 +55,9 @@ export const CARTES = {
     ],
   }),
   oculus: oracle("Oculus du caveau", "Artifact", "{2}", "Exile three cards from your graveyard: Draw a card.", { manaValue: 2 }),
+  lanceur: oracle("Pièce du caveau", "Artifact", "{2}", "{T}: Flip a coin. If you win the flip, you gain 1 life.", { manaValue: 2 }),
+  rouleur: oracle("Dé du caveau", "Artifact", "{2}", "{T}: Roll a d20.", { manaValue: 2 }),
+  sentinelle: oracle("Sentinelle du caveau", "Enchantment", "{1}", "At the beginning of combat on your turn, target opponent loses 1 life.", { manaValue: 1 }),
   ours: fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }),
 } as const;
 
@@ -224,6 +227,41 @@ export function payerPvMana(): Scenario {
   return { game: g, ids: {} };
 }
 
+/** Un artefact « {T}: Roll a d20 » en jeu : son activation affiche le dé visuel au centre de la table. */
+export function jetDe(): Scenario {
+  let g = base(2);
+  let rouleur: string;
+  ({ g, id: rouleur } = enJeu(g, "p1", CARTES.rouleur));
+  // Bruno (seul adversaire, non piloté) passe la priorité tout seul : la capacité se résout dès qu'Alice passe.
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { rouleur } };
+}
+
+/** Un enchantement dont la capacité déclenchée n'a qu'une cible légale (le seul adversaire) : le moteur la choisit d'office. */
+export function cibleAuto(): Scenario {
+  let g = base(2);
+  let sentinelle: string;
+  ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { sentinelle } };
+}
+
+/** Un artefact « {T}: Flip a coin » en jeu : son activation affiche la pièce au centre de la table. */
+export function jetPiece(): Scenario {
+  let g = base(2);
+  let lanceur: string;
+  ({ g, id: lanceur } = enJeu(g, "p1", CARTES.lanceur));
+  g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
+  return { game: g, ids: { lanceur } };
+}
+
+/** Planechase activé : le bouton « Dé planaire » de la barre affiche le dé planaire au centre de la table. */
+export function dePlanaire(): Scenario {
+  const g = base(2);
+  g.settings.planechase = true;
+  return { game: g, ids: {} };
+}
+
 /** La sauvegarde que l'hôte de l'appli reprend (Alice = joueur 1 = l'hôte). */
 /** Un artefact « Exile three cards from your graveyard: Draw a card » et quatre cartes au cimetière : sélection multiple, un seul Valider. */
 export function exilCimetiere(): Scenario {
@@ -232,6 +270,16 @@ export function exilCimetiere(): Scenario {
   ({ g, id: oculus } = enJeu(g, "p1", CARTES.oculus));
   for (let i = 0; i < 4; i++) g = act(g, "p1", { type: "moveCard", cardId: g.players.p1!.zones.hand[0]!, to: "graveyard", force: true });
   return { game: g, ids: { oculus } };
+}
+
+/** Trois jetons créés par le moteur : un Soldat 1/1 blanc, un Trésor et un jeton sans équivalent officiel (Métamorphe 13/13 vert). */
+export function jetons(): Scenario {
+  const g = base(2);
+  const sort = enMain(g, "p1", CARTES.ours);
+  for (const texte of ["Create a 1/1 white Soldier creature token.", "Create a Treasure token.", "Create a 13/13 green Shapeshifter creature token."]) {
+    applySpellEffects(g, g.cards[sort]!, parseSpellEffects(texte, "Ours").effects, [], []);
+  }
+  return { game: g, ids: {} };
 }
 
 export function snapshotOf(s: Scenario): HostSnapshot {

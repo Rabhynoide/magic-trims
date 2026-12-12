@@ -70,6 +70,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   }
   delete g.turn.extraUpkeeps;
   delete g.turn.upkeeps;
+  delete g.turn.combats;
   for (const p of Object.values(g.players)) p.landsPlayed = 0;
   g.combat = null;
   // Les permanents des joueurs actifs ne sont plus « malades » (règle 302.6).
@@ -105,6 +106,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     }
     g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
   }
+  if (step === "beginCombat") g.turn.combats = (g.turn.combats ?? 0) + 1;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   if (step === "untap") phaseIn(g, activePlayers(g));

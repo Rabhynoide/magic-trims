@@ -76,9 +76,10 @@ describe("Découpage en propositions", () => {
   });
 
   it("un échec ne modifie pas l'effet précédent (« untap it » après un vol de contrôle)", () => {
-    // Mark of Mutiny : « Put a +1/+1 counter on it » n'est pas lu ici, donc « untap it » ne doit pas rester appliqué.
-    const r = effectsOf("Gain control of target creature until end of turn. Put a +1/+1 counter on it and untap it.");
-    expect(r.unknown).toEqual(["Put a +1/+1 counter on it and untap it."]);
+    // Une première proposition illisible (ici inventée) : « untap it » ne doit pas rester appliqué au vol de contrôle.
+    // (Mark of Mutiny, « Put a +1/+1 counter on it and untap it », est désormais lue en entier : `counterTarget` puis `untapTarget`.)
+    const r = effectsOf("Gain control of target creature until end of turn. Frobnicate it and untap it.");
+    expect(r.unknown).toEqual(["Frobnicate it and untap it."]);
     expect(r.effects).toEqual([{ type: "takeControl", target: 0, untilEndOfTurn: true }]);
   });
 

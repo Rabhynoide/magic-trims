@@ -28,7 +28,10 @@ installTriggerTextCheck((text) => {
   const read = parsePermanentAbilities(text, "~", "Emblem");
   return read.triggers.length === 1 && read.activated.length === 0 && read.statics.length === 0 && read.unknown.length === 0 && read.triggers[0]!.effects.unknown.length === 0;
 }, (text) => {
-  // Seuls les effets statiques que l'emblème applique depuis la zone de commandement (`flashAllowed`, `extraEnterCounters`).
+  // Seuls les effets statiques que l'emblème applique depuis la zone de commandement : `flashAllowed`, `extraEnterCounters`,
+  // obligations d'attaque (`combatDuties`), taxe d'attaque (`attackTaxFor`), « can't attack you » (`attackRestriction`), seigneurs (couches, `buildWorld`).
   const read = parsePermanentAbilities(text, "~", "Emblem");
-  return read.triggers.length === 0 && read.activated.length === 0 && read.unknown.length === 0 && read.statics.length === 1 && ["flashFor", "othersEnterWithCounters"].includes(read.statics[0]!.kind);
+  const s = read.statics[0];
+  return read.triggers.length === 0 && read.activated.length === 0 && read.unknown.length === 0 && read.statics.length === 1 && !!s &&
+    (["flashFor", "othersEnterWithCounters", "groupDuty", "attackTax", "cantAttackYou"].includes(s.kind) || (s.kind === "anthem" && !s.fromGraveyard && !s.player && !s.perCount && !s.condition && !s.when));
 });

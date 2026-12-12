@@ -30,6 +30,12 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     result.effects.push({ type: "exileRevealedEach", types: [m[1]!.toLowerCase()] });
     return true;
   }
+  // Dauthi Voidwalker : « Choose an exiled card an opponent owns with a void counter on it. You may play it this turn without paying its mana cost. »
+  if ((m = /^choose an exiled card an opponent owns with an? ([a-z]+) counter on it$/i.exec(s)) && /^you may play it this turn without paying its mana cost\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "playChosenExiledFree", counter: m[1]!.toLowerCase() });
+    followUps.push(/^you may play it this turn without paying its mana cost$/i);
+    return true;
+  }
   // Hideaway : « You may play the exiled card without paying its mana cost (if …). »
   if ((m = /^you may play the exiled card without paying its mana cost(?: if (.+))?$/i.exec(s))) {
     const cond = m[1] ? parseStaticCondition(m[1]) : undefined;

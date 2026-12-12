@@ -58,6 +58,7 @@ Un Claude ne lance JAMAIS de campagne complète (décision du user, 2026-12-08 :
 ## Suivi des effets manquants
 
 - Backlog = issues GitHub. Labels : `enhancement` / `bug`, `effet` (identifiant `effet:<slug>`, table dans `/mnt/project-files/inventaire/effets-ids.csv` si le dossier est monté), `proposal` (idée à étudier : **ne pas implémenter sans demande du user**), `area: engine|client|server`.
+- **Issue venue de Discord** (label `discord`) : à la fusion de la PR qui la corrige (ou en l'écartant), commenter l'issue par `Réponse Discord : <texte en français, simple, adressé au joueur>` ; le workflow le recopie dans le post du forum d'origine, une fois (`docs/discord-forum.md`, « Répondre au joueur »). Remplace le message à coller à la main.
 - **Refs / Closes** : une PR partielle dit « Refs #N ». « Closes #N » seulement quand plus aucune carte des préconstruits n'est concernée par l'issue `effet`.
 
 ## Version du moteur (à tenir à la main, pour toute IA)

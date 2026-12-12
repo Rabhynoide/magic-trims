@@ -17,7 +17,7 @@ import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttac
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
-import { attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
+import { attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, crewCost, crewPower, goadersOf, maxOneCreature, hasNoMaxHandSize, maxHandSizeOf } from "./statics.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
@@ -56,6 +56,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
+  // Mana « any combination » : le bot prend la première couleur permise. Le moteur l'exige avant tout autre choix, même celui d'un commandant (#669).
+  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
+
   // Commandant : le bot le remet toujours dans la zone de commandement (903.9).
   const mine = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
@@ -78,10 +82,6 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
   if (g.replacementChoice) return null;
 
-  // Mana « any combination » : le bot prend la première couleur permise.
-  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
-  if (g.pendingMana) return null;
-
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);
   if (legend) return { type: "keepLegend", cardId: legend.ids[legend.ids.length - 1]! };
@@ -92,8 +92,8 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
     const sorted = [...me.zones.hand].sort((a, b) => manaValue(g, b) - manaValue(g, a));
     return { type: "bottomMulligan", cardIds: sorted.slice(0, me.mulliganBottom) };
   }
-  // Main de départ : le bot garde toujours ; puis il attend les autres.
-  if (me.handKept === false) return { type: "keepHand" };
+  // Main de départ : le bot repart d'une main sans terrain ou presque, ou n'ayant que des terrains (jusqu'à deux mulligans) ; puis il attend les autres.
+  if (me.handKept === false) return { type: botShouldMulligan(g, me) ? "mulligan" : "keepHand" };
   if (playersChoosingOpeningHand(g).length > 0) return null;
 
   const decision = stackDecision(g, botId);
@@ -140,7 +140,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   switch (g.turn.step) {
     case "main1":
     case "main2": {
-      const play = firstValid(g, botId, mainPhaseCandidates(g, botId));
+      // Taxe d'attaque adverse (Ghostly Prison, Propaganda, Sphere of Safety) : avant le combat, seulement un terrain ; les sorts
+      // attendent la seconde phase principale, sinon le mana part avant l'attaque et plus personne n'attaque (#456).
+      const candidates = mainPhaseCandidates(g, botId);
+      const play = firstValid(g, botId, g.turn.step === "main1" && holdsManaForAttackTax(g, botId) ? candidates.filter((a) => a.type === "playLand") : candidates);
       if (play) return play;
       const crew = g.turn.step === "main1" ? crewAction(g, botId) : null;
       if (crew) return crew;
@@ -338,9 +341,23 @@ function crewAction(g: GameState, botId: PlayerId): GameAction | null {
     }
     if (power < needed) continue;
     const action: GameAction = { type: "activateAbility", cardId: vehicle.instanceId, index, crew };
-    if (accepted(g, botId, action)) return action;
+    if (accepted(g, botId, action) && attacksOnceResolved(g, botId, action, vehicle.instanceId)) return action;
   }
   return null;
+}
+
+/**
+ * Le permanent attaquerait-il une fois la capacité résolue (pilotage, « devient une créature-artefact ») ? La capacité est
+ * jouée sur une copie, la pile résolue (chaque joueur passe), puis le bot choisit ses attaquants : piloter un Véhicule qui
+ * resterait au repos engage ses pilotes pour rien (partie fd23bfc6 : des Véhicules animés, puis aucune attaque).
+ */
+function attacksOnceResolved(g: GameState, botId: PlayerId, action: GameAction, cardId: CardInstanceId): boolean {
+  let r = tryActionThrough(g, { actorId: botId, action });
+  for (let i = 0; i < 12 && r.ok && r.state.stack.length > 0 && r.state.priority; i++) {
+    r = tryAction(r.state, { actorId: r.state.priority.playerId, action: { type: "passPriority" } });
+  }
+  if (!r.ok) return false;
+  return chooseAttacks(r.state, botId).some((a) => a.cardId === cardId);
 }
 
 /** Un sort qui nuit à ses cibles (blessures, destruction, exil, renvoi, -X/-X, défausse…) : il vise un adversaire. */
@@ -522,6 +539,21 @@ function chooseFreeAttacks(g: GameState, botId: PlayerId, foes: PlayerId[]): { c
   return best.sent.map((card) => ({ cardId: card.instanceId, defender: best.defender }));
 }
 
+/**
+ * Avant le combat, le bot garde son mana pour une taxe d'attaque (Ghostly Prison, Propaganda, Windborn Muse, Sphere of Safety) :
+ * un adversaire en impose une et l'une de ses créatures prêtes pourrait l'attaquer. Sans cela, le bot dépensait tout son mana
+ * en phase principale et n'attaquait plus jamais le deck « pillow fort » (Zedruu : 11 parties sur 43 à 60 tours, #456).
+ */
+export function holdsManaForAttackTax(g: GameState, botId: PlayerId): boolean {
+  if (!isActivePlayer(g, botId) || g.turn.step !== "main1") return false;
+  const taxed = g.turnOrder.filter((f) => f !== botId && !g.players[f]!.hasConceded && !areTeammates(g, f, botId)).filter((f) => {
+    const t = attackTaxFor(g, f);
+    return t.generic > 0 || t.mana !== "";
+  });
+  if (taxed.length === 0) return false;
+  return attackersOf(g, botId).some((c) => creatureStats(g, c).power > 0 && taxed.some((f) => !cantAttackPlayer(g, c, f)));
+}
+
 /** Ses créatures qui peuvent attaquer maintenant. */
 function attackersOf(g: GameState, botId: PlayerId): CardInstance[] {
   return g.players[botId]!.zones.battlefield
@@ -613,6 +645,14 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
     }
   }
   return blocks;
+}
+
+/** Une main de départ injouable : au plus un terrain, ou au plus un sort pour tout le reste (jamais après deux mulligans). */
+export function botShouldMulligan(g: GameState, me: GameState["players"][string]): boolean {
+  if (me.mulligans >= 2) return false;
+  const hand = me.zones.hand.map((id) => g.cards[id]!);
+  const lands = hand.filter((c) => /\bLand\b/.test(typeLine(g, c))).length;
+  return lands <= 1 || hand.length - lands <= 1;
 }
 
 function typeLine(g: GameState, card: CardInstance): string {

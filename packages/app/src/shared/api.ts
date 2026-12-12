@@ -162,6 +162,16 @@ export interface MagicApi {
     /** `rechiffrer` : la clé a changé, il faut réécrire le secret chiffré. `null` : déchiffrement impossible. */
     decrypt(chiffre: string): Promise<{ clair: string; rechiffrer: boolean } | null>;
   };
+  /** Musique perso : dossier choisi par le joueur (fichiers audio lus par l'appli, jamais en dehors de ce dossier). */
+  musique: {
+    /** Dossier retenu et noms des fichiers audio qu'il contient (`null` : aucun dossier). */
+    dossier(): Promise<{ chemin: string; fichiers: string[] } | null>;
+    /** Ouvre le sélecteur de dossier ; `null` si annulé. */
+    choisirDossier(): Promise<{ chemin: string; fichiers: string[] } | null>;
+    /** Contenu d'un fichier du dossier retenu (nom simple, sans chemin) ; `null` si introuvable ou refusé. */
+    lire(nom: string): Promise<ArrayBuffer | null>;
+    oublierDossier(): Promise<void>;
+  };
   /** Ouvre le dossier des journaux de parties contre des bots (analyse des bugs). */
   openBotLogsFolder(): Promise<void>;
   /**

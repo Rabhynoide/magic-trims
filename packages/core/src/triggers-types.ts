@@ -19,6 +19,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number; nth?: number }
   /** Un permanent devient monstrueux (701.37b). */
   | { type: "monstrous"; cardId: CardInstanceId }
+  /** Évolution (702.100d) : la capacité d'évolution de la carte a mis des marqueurs +1/+1 sur elle. */
+  | { type: "evolves"; cardId: CardInstanceId }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
@@ -27,6 +29,7 @@ export type TriggerEvent =
   | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
+  | { type: "scried"; playerId: PlayerId }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
   | { type: "investigated"; playerId: PlayerId }
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
@@ -70,7 +73,7 @@ export type TriggerEvent =
   /** `spell` : ce qu'on sait du sort (couleurs, valeur de mana, d'où il est lancé). */
   /** `copied` : la copie d'un sort (707.10) n'est pas lancée : seuls « cast or copy » (Magecraft) la voient. */
   | { type: "cast"; playerId: PlayerId; cardId: CardInstanceId; typeLine: string; spell?: CastRecord; copied?: boolean }
-  | { type: "attacks"; cardId: CardInstanceId }
+  | { type: "attacks"; cardId: CardInstanceId; /** Première déclaration de cette créature en attaquant ce tour (« attacks for the first time each turn »). */ first?: boolean }
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
@@ -127,7 +130,7 @@ export type TriggerEvent =
   | { type: "classLevel"; cardId: CardInstanceId; level: number }
   | { type: "crewed"; cardId: CardInstanceId; crewIds: CardInstanceId[]; first: boolean }
   /** Un permanent subit des blessures (Body of Knowledge). */
-  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** La créature appariée avec le permanent blessé à ce moment-là (âme liée, Donna Noble). */ pairedWith?: CardInstanceId; /** Première fois ce tour (Hercules). */ first?: boolean; /** Blessures de combat (Wall of Essence : « is dealt combat damage »). */ combat?: boolean; /** Ce qu'était le permanent blessé, s'il meurt de ces blessures (la capacité se déclenche quand même, 603.2). */ was?: { controllerId: PlayerId; dataId: string; faceIndex: number } }
+  | { type: "damaged"; cardId: CardInstanceId; amount: number; /** Le contrôleur de la source des blessures (Rona : « that source's controller »). */ sourceControllerId?: PlayerId; /** La créature appariée avec le permanent blessé à ce moment-là (âme liée, Donna Noble). */ pairedWith?: CardInstanceId; /** Première fois ce tour (Hercules). */ first?: boolean; /** Blessures de combat (Wall of Essence : « is dealt combat damage »). */ combat?: boolean; /** Ce qu'était le permanent blessé, s'il meurt de ces blessures (la capacité se déclenche quand même, 603.2). */ was?: { controllerId: PlayerId; dataId: string; faceIndex: number } }
   /**
    * Une source inflige des blessures (120.2) : `cardId` = la source (le permanent, ou le sort), `controllerId` = son contrôleur ;
    * le destinataire est un joueur (`playerId`) ou un permanent (`targetId`). Une capacité « Whenever ~ deals damage » ne se déclenche
@@ -231,10 +234,14 @@ type TriggerConditionBase =
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
+  /** « Whenever this creature evolves » (702.100d). */
+  | { on: "evolves" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
   | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean; /** Unbound Flourishing : « an ability with {X} in its activation cost ». */ hasX?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
+  /** « Whenever you scry » ; avec `orSurveil` : « Whenever you scry or surveil » (Matoya, Saheeli, Consul of Oversight). */
+  | { on: "scried"; whose: Whose; orSurveil?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
@@ -269,7 +276,7 @@ type TriggerConditionBase =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; /** Aurelia, Godo : « attacks for the first time each turn ». */ first?: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
@@ -364,7 +371,7 @@ type TriggerConditionBase =
   /** Dépenser N (700.14) : « Whenever you expend 4 » (Bark-Knuckle Boxer). */
   | { on: "expend"; n: number }
   /** « Whenever ~ is dealt damage ». */
-  | { on: "damaged"; /** Donna Noble : la source ou la créature appariée avec elle (702.95). */ orPaired?: boolean; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
+  | { on: "damaged"; /** Rona : « a source deals damage to ~ » : le joueur de l'événement est le contrôleur de la source. */ sourceController?: boolean; /** Innocent Bystander : « is dealt 3 or more damage » (une seule source, en une fois). */ minAmount?: number; /** Wrathful Raptors : « a Dinosaur you control is dealt damage » (le permanent blessé répond à ce filtre, de son contrôleur d'après la source). */ permanent?: PermanentFilter; /** Donna Noble : la source ou la créature appariée avec elle (702.95). */ orPaired?: boolean; /** Hercules : « for the first time each turn ». */ first?: boolean; /** Wall of Essence : « is dealt combat damage ». */ combat?: boolean; /** Frozen Solid : « enchanted creature is dealt damage » (le permanent auquel la source est attachée). */ attached?: boolean }
   /**
    * Blessures infligées par une source, une fois par source pour des blessures simultanées (603.2c), la quantité étant le total :
    * « ~ deals damage » (Mourning Thrull), « enchanted creature deals damage » (Armadillo Cloak), « equipped creature deals combat damage » (Umezawa's Jitte),

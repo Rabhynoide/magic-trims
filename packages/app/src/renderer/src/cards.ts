@@ -1,4 +1,5 @@
 import { localizer } from "./localization";
+import { tokenImages } from "./token-images";
 import { cardSupport, creatureStats, stateFromView, isCreature, manaOptions, permanentManaOptions, type CardSupport, type CardData, type CardView, type GameView, type ManaType, type VisibleCardView } from "@magic-trims/core";
 
 export function cardData(view: GameView, card: CardView): CardData | undefined {
@@ -40,14 +41,14 @@ export function cardImage(
   const localized = data.localized;
   const images = localized
     ? (localized.faces?.[index]?.image ?? localized.image)
-    : (data.faces?.[index]?.image ?? data.image);
+    : (data.faces?.[index]?.image ?? data.image ?? tokenImages(data));
   return images ? images[size] : null;
 }
 
 /** Image d'une carte hors partie (première face, traduite si `data` l'est). */
 export function dataImage(data: CardData, size: "small" | "normal" | "large" = "normal"): string | null {
   const l = data.localized;
-  const images = l ? (l.faces?.[0]?.image ?? l.image) : (data.faces?.[0]?.image ?? data.image);
+  const images = l ? (l.faces?.[0]?.image ?? l.image) : (data.faces?.[0]?.image ?? data.image ?? tokenImages(data));
   return images ? images[size] : null;
 }
 

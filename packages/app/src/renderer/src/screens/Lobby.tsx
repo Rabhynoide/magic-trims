@@ -22,6 +22,8 @@ import { DeckImport } from "./DeckImport";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { Modal } from "../components/Modal";
 import { BugReportButton } from "../components/BugReport";
+import { SleevePicker, SleeveThumb } from "../components/SleevePicker";
+import { deckSleeve } from "../sleeves";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy"];
 
@@ -54,6 +56,8 @@ export function Lobby() {
     setSelected(id);
     storage.setSelectedDeck(id);
     session.client?.setDeck(deck.deck);
+    // Sleeve mémorisé pour ce deck ; null : le serveur prend celui de l'identité du commandant.
+    session.client?.setSleeve(deckSleeve(id));
     localizer.shareDeck(deck.deck);
   };
 
@@ -203,6 +207,7 @@ export function Lobby() {
                 </div>
                 {p.deck ? (
                   <div className="player-deck">
+                    <SleeveThumb sleeve={p.sleeve} testId={`sleeve-${p.id}`} title="Dos de ses cartes (sleeve)" />
                     <span>
                       {p.deck.commanders.join(" & ")} · {p.deck.cardCount} cartes
                       {p.schemeCount > 0 ? ` · ${p.schemeCount} machinations` : ""}
@@ -287,6 +292,9 @@ export function Lobby() {
             </button>
             <button onClick={() => setImporting(true)}>Importer</button>
           </div>
+          {selectedDeck && (
+            <SleevePicker deckId={selectedDeck.id} deck={selectedDeck.deck} onChange={(v) => session.client?.setSleeve(v)} />
+          )}
           {selectedDeck && <DeckSupport deck={selectedDeck.deck} />}
           {me?.deck && !me.deck.legal && (
             <ul className="issues">

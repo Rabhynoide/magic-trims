@@ -42,7 +42,9 @@ describe("Journal du 04/12 (#389)", () => {
     g = act(g, "p2", { type: "concede" });
     expect(g.log.at(-1)!.message).toBe("Alice gagne la partie.");
     const seq = g.log.at(-1)!.seq;
-    g = act(g, "p1", { type: "nextStep" });
+    // 104.1 : la partie est finie, le moteur refuse toute action et le journal ne bouge plus.
+    const r = applyAction(g, { actorId: "p1", action: { type: "nextStep" } });
+    expect(r).toEqual({ ok: false, error: "La partie est terminée." });
     expect(g.log.at(-1)!.seq).toBe(seq);
   });
 });

@@ -120,6 +120,11 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1]!)!, next: false });
     return true;
   }
+  if (/^the next spell of the chosen type you cast this turn can be cast as though it had flash$/i.test(s)) {
+    // Progenitor's Icon : le type de créature choisi en arrivant.
+    result.effects.push({ type: "flashGrant", classes: [], next: true, chosenType: true });
+    return true;
+  }
   if ((m = /^the next (?:(.+?) )?spell you cast this turn can be cast as though it had flash$/i.exec(s)) && parseFlashClasses(m[1] ?? "")) {
     // Savage Summoning : le prochain sort de cette catégorie seulement.
     result.effects.push({ type: "flashGrant", classes: parseFlashClasses(m[1] ?? "")!, next: true });
@@ -170,6 +175,14 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.push({ type: "tokenForController", target: result.targets.length - 1, token: parseToken(m[1]!.replace(/^an? /i, ""))! });
     return true;
   }
+  // Gishath : « reveal that many cards from the top of your library » (le nombre de l'événement) puis les prises.
+  if (/^reveal that many cards from the top of your library$/i.test(s) && (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
+    result.effects.push({ type: "digPicks", count: 0, countEvent: true, reveal: true, picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+    for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
+      followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
+    }
+    return true;
+  }
   if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
     (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
     (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
@@ -186,6 +199,16 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     result.effects.at(-1)?.type === "mill") {
     // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».
     result.effects.push({ type: "takeMilled", types: cardTypeList(m[1]!) });
+    return true;
+  }
+  // Gathering Stone : « Look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard. »
+  if (/^look at the top card of your library$/i.test(s) &&
+    /^if it's a card of the chosen type, you may reveal it and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const next = sentences[sentences.indexOf(sentence) + 2] ?? "";
+    const gy = /^if you don't put the card into your hand, you may put it into your graveyard\.?$/i.test(next);
+    result.effects.push({ type: "lookTopChosen", mayGraveyard: gy });
+    followUps.push(/^if it's a card of the chosen type, you may reveal it and put it into your hand$/i);
+    if (gy) followUps.push(/^if you don't put the card into your hand, you may put it into your graveyard$/i);
     return true;
   }
   // Icon of Ancestry : « Look at the top three cards of your library. You may reveal a creature card of the chosen type from among them and put it into your hand. Put the rest on the bottom of your library in a random order. »

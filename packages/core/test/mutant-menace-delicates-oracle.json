@@ -1,0 +1,90 @@
+[
+  {
+    "name": "Mutational Advantage",
+    "typeLine": "Instant",
+    "oracleText": "Permanents you control with counters on them gain hexproof and indestructible until end of turn. Prevent all damage that would be dealt to those permanents this turn. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "manaCost": "{1}{G}{U}",
+    "manaValue": 3.0,
+    "colors": [
+      "G",
+      "U"
+    ],
+    "keywords": [
+      "Proliferate"
+    ],
+    "power": null,
+    "toughness": null
+  },
+  {
+    "name": "The Master, Transcendent",
+    "typeLine": "Legendary Artifact Creature — Mutant",
+    "oracleText": "When The Master enters, target player gets two rad counters.\n{T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control. It's a green Mutant with base power and toughness 3/3. (It loses its other colors and creature types.)",
+    "manaCost": "{1}{B}{G}{U}",
+    "manaValue": 4.0,
+    "colors": [
+      "B",
+      "G",
+      "U"
+    ],
+    "keywords": [],
+    "power": "2",
+    "toughness": "4"
+  },
+  {
+    "name": "Watchful Radstag",
+    "typeLine": "Creature — Elk Mutant",
+    "oracleText": "Evolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)\nWhenever this creature evolves, create a token that's a copy of it.",
+    "manaCost": "{2}{G}",
+    "manaValue": 3.0,
+    "colors": [
+      "G"
+    ],
+    "keywords": [
+      "Evolve"
+    ],
+    "power": "2",
+    "toughness": "2"
+  },
+  {
+    "name": "Winding Constrictor",
+    "typeLine": "Creature — Snake",
+    "oracleText": "If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put on that permanent instead.\nIf you would get one or more counters, you get that many plus one of each of those kinds of counters instead.",
+    "manaCost": "{B}{G}",
+    "manaValue": 2.0,
+    "colors": [
+      "B",
+      "G"
+    ],
+    "keywords": [],
+    "power": "2",
+    "toughness": "3"
+  },
+  {
+    "name": "Nuclear Fallout",
+    "typeLine": "Sorcery",
+    "oracleText": "Each creature gets twice -X/-X until end of turn. Each player gets X rad counters.",
+    "manaCost": "{X}{B}{B}",
+    "manaValue": 2.0,
+    "colors": [
+      "B"
+    ],
+    "keywords": [],
+    "power": null,
+    "toughness": null
+  },
+  {
+    "name": "Bloatfly Swarm",
+    "typeLine": "Creature — Insect Mutant",
+    "oracleText": "Flying\nThis creature enters with five +1/+1 counters on it.\nIf damage would be dealt to this creature while it has a +1/+1 counter on it, prevent that damage, remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way.",
+    "manaCost": "{3}{B}",
+    "manaValue": 4.0,
+    "colors": [
+      "B"
+    ],
+    "keywords": [
+      "Flying"
+    ],
+    "power": "0",
+    "toughness": "0"
+  }
+]

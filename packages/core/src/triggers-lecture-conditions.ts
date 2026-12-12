@@ -161,6 +161,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you cycle or discard (a|another) card$/i.exec(t))) return { on: "discarded", whose: "you", ...(m[1]!.toLowerCase() === "another" ? { notSelf: true } : {}) };
   if (/^you cycle another card$/i.test(t)) return { on: "cycled", whose: "you", self: false, notSelf: true };
   if (/^~ becomes monstrous$/i.test(t)) return { on: "monstrous" };
+  if (/^~ evolves$/i.test(t)) return { on: "evolves" };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
@@ -179,6 +180,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
@@ -198,7 +200,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
   }
   // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
-  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into graveyards from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: "any", cardType: m[1]!.toLowerCase(), batched: true };
+  // Sefris of the Hidden Ways : « one or more creature cards are put into your graveyard from anywhere ».
+  if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into (graveyards|your graveyard|an opponent's graveyard) from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: /^your/i.test(m[2]!) ? "you" : /^an opp/i.test(m[2]!) ? "opponent" : "any", cardType: m[1]!.toLowerCase(), batched: true };
   if (/^~ is put into a graveyard from anywhere$/i.test(t)) return { on: "toGraveyard", whose: "any", selfOnly: true };
   if ((m = /^a card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
@@ -241,6 +244,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const kw = (m[1] ?? m[2])?.toLowerCase();
     return { on: "combat", attacks: false, blocks: true, ...(kw ? { blocksKeyword: kw } : {}) };
   }
+  if (/^~ attacks for the first time each turn$/i.test(t)) return { on: "combat", attacks: true, blocks: false, first: true };
   if ((m = /^~ (attacks|blocks|attacks or blocks)$/i.exec(t))) {
     const what = m[1]!.toLowerCase();
     return { on: "combat", attacks: what.includes("attacks"), blocks: what.includes("blocks") };
@@ -336,12 +340,17 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
+  // Rona, Herald of Invasion : « a source deals damage to ~ » (« that source's controller » : le contrôleur de la source, `eventPlayerId`).
+  if (/^a source deals damage to ~$/i.test(t)) return { on: "damaged", sourceController: true };
+  // Wrathful Raptors : « a Dinosaur you control is dealt damage » (tout permanent à vous qui répond au filtre, ~ compris).
+  if ((m = /^an? (.+? you control) is dealt damage$/i.exec(t)) && parsePermanentFilterText(m[1]!)) return { on: "damaged", permanent: parsePermanentFilterText(m[1]!)! };
   // Donna Noble (âme liée) : « ~ or a creature it's paired with is dealt damage ».
   if (/^~ or a creature it's paired with is dealt damage$/i.test(t)) return { on: "damaged", orPaired: true };
   // Wall of Essence : « ~ is dealt combat damage » ; Frozen Solid, Fiendlash : « enchanted / equipped creature is dealt damage ».
   if ((m = /^(~|enchanted creature|equipped creature) is dealt (combat )?damage$/i.exec(t))) {
     return { on: "damaged", ...(m[1] !== "~" ? { attached: true } : {}), ...(m[2] ? { combat: true } : {}) };
   }
+  if ((m = /^~ is dealt (\d+) or more damage$/i.exec(t))) return { on: "damaged", minAmount: parseInt(m[1]!, 10) };
   if (/^~ is dealt damage for the first time each turn$/i.test(t)) return { on: "damaged", first: true };
   // Midnight Clock : « the twelfth hour counter ».
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {

@@ -147,7 +147,7 @@ export function canTargetCard(view: GameView, spec: TargetSpec, card: CardView, 
   if (card.zone === "graveyard") return Boolean(spec.graveyard) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   // Clockspinning : « target permanent or suspended card » (une carte suspendue en exil).
   // Time Reaper : « target face-up card they own in exile ».
-  if (card.zone === "exile") return Boolean(spec.suspended || spec.exiledOfEvent) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
+  if (card.zone === "exile") return Boolean(spec.suspended || spec.exiledOfEvent || spec.exiledWithSource) && isLegalTarget(stateFromView(view), spec, { kind: "card", id }, view.viewerId, sourceId);
   return false;
 }
 

@@ -87,6 +87,12 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: result.targets.length - 1, amount: amount(m[1]!) });
     return true;
   }
+  if ((m = /^it deals that much damage to any target that isn't an? ([a-z]+)$/i.exec(s)) && result.targets.length === 0) {
+    // Wrathful Raptors : « Whenever a Dinosaur you control is dealt damage, it deals that much damage to any target that isn't a Dinosaur » : la créature blessée inflige les blessures (sa source), sur un joueur ou un permanent qui n'a pas ce sous-type.
+    const sub = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+    result.effects.push({ type: "damage", target: target({ label: `n'importe quelle cible, sauf ${sub}`, player: true, permanent: { types: ["creature", "planeswalker", "battle"], notTypes: [], notSubtype: sub } }), amount: "event", fromEvent: true });
+    return true;
+  }
   if ((m = /^(?:~|it) deals that much damage to (any target|target .+)$/i.exec(s)) && damageTarget(m[1]!)) {
     // Boros Reckoner : « it deals that much damage to any target » (autant que les blessures subies, `eventAmount`).
     result.effects.push({ type: "damage", target: target(damageTarget(m[1]!)!), amount: "event" });

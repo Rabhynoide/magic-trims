@@ -205,8 +205,10 @@ type EffectMod =
   | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId]; /** 612.5 / 608.2h : la zone de texte que reçoit chacun (`texts[0]` pour `pair[0]`), telle qu'elle était chez l'autre à la résolution (effets de texte antérieurs compris). */ texts?: [string[], string[]] }
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
   | { kind: "replaceCreatureType"; from: string; to: string }
+  /** Couche 5 : n'a plus que ces couleurs (The Master, Transcendent : « It's a green Mutant… (It loses its other colors…) », 105.3, 613.1e). */
+  | { kind: "setColors"; colors: string[] }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
-  | { kind: "basePT"; power: number; toughness: number }
+  | { kind: "basePT"; power?: number; toughness?: number }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
   | { kind: "loseAllAbilities" };
 
@@ -287,7 +289,7 @@ export interface CardInstance {
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
   /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
-  graveyardCause?: { turn: number; kind: "library" | "discard" };
+  graveyardCause?: { turn: number; kind: "library" | "discard" | "mill" };
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
   blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */
@@ -375,6 +377,8 @@ export interface CardInstance {
   /** `perPlayer` : une carte au plus par joueur (contrôleur) — The Eternal Wanderer. */
   /** One with the Multiverse, Demon of Fate's Design : tour où son coût alternatif « once during each of your turns » a servi. */
   altGrantTurn?: number;
+  /** Muldrotha : les types de permanent déjà joués depuis le cimetière grâce à ce permanent, ce tour. */
+  graveyardTypesUsed?: { turn: number; types: string[] };
   /** Psychic Paper : le dernier nom de carte de créature et le dernier type de créature choisis. */
   chosenNameType?: { name: string; type: string };
   /** Convocation (702.51) : les créatures qui ont convoqué ce sort, telles qu'elles étaient (Everything Comes to Dust : types de créature). */
@@ -585,6 +589,8 @@ export interface CardInstance {
   kickCount?: number;
   /** Sunburst, converge (702.44a) : nombre de couleurs de mana dépensées pour lancer ce sort (le temps qu'il passe sur la pile). */
   colorsSpent?: number;
+  /** Mana dépensé pour lancer ce permanent (symboles W U B R G C, « if {W}{W} was spent to cast it », 603.4) ; suit le permanent sur le champ de bataille. */
+  manaSpentCast?: string;
   /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
   targetedThisTurn?: { turn: number; by: Record<PlayerId, number> };
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
@@ -741,6 +747,8 @@ export interface StackAbility {
 export interface PlayerState {
   id: PlayerId;
   name: string;
+  /** Dos de carte choisi par ce joueur (`sleeve.ts`), vu de tous ; affichage seulement. */
+  sleeve?: string;
   life: number;
   poison: number;
   /** Bénédiction de la cité (702.131, « ascend ») : acquise pour le reste de la partie. */
@@ -868,7 +876,7 @@ export interface PlayerState {
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
-  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean }[];
+  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean; /** Ashling, Rimebound : sorts de valeur de mana au moins égale. */ minMv?: number }[];
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
@@ -912,6 +920,8 @@ export interface DamagePrevention {
   byCardIds?: string[];
   /** Comeuppance : seulement les sources que ce joueur ne contrôle pas. */
   notControlledBy?: PlayerId;
+  /** Surge of Salvation (« black and/or red sources »), Prismatic Strands (« of the color of your choice », choisie à la résolution) : seulement les sources d'au moins une de ces couleurs, au moment des blessures. */
+  bySourceColors?: string[];
   /** 609.7 : la source choisie à la résolution (permanent ou sort), dont les propriétés sont revérifiées au moment des blessures (615.9). */
   byChosen?: { ids: string[]; colors?: string[]; types?: string[] };
   /** 615.8 : seulement la prochaine fois ; `used` une fois des blessures prévenues (609.7b : une prévention qui ne prévient rien n'est pas consommée). */
@@ -968,6 +978,12 @@ export interface LogEntry {
   message: string;
   /** Annonce de la fin de la partie (104.1) : plus rien n'est écrit après (retours d'exil, déclencheurs, étapes). */
   final?: true;
+  /**
+   * Cibles choisies d'office par le moteur (une seule cible légale) pour une capacité déclenchée :
+   * l'interface les montre quelques instants (flèche de la source vers les cibles), même si la capacité
+   * se résout aussitôt et ne reste jamais sur la pile à l'écran. Ce sont des cibles publiques (celles de la pile).
+   */
+  aim?: { sourceId: string; targets: Target[] };
 }
 
 export type GameModeType = "freeForAll" | "duel" | "teams" | "twoHeadedGiant" | "star" | "archenemy";
@@ -1099,7 +1115,7 @@ export interface GameState {
    * Capacités déclenchées retardées (603.7) : au début de la prochaine étape de fin de `playerId`, `text` (une capacité déclenchée, lue comme
    * une capacité donnée) est mise sur la pile par le contrôleur de la source, avec `cardId` pour carte de l'événement (Necropotence).
    */
-  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId }[];
+  delayedTriggers?: { text: string; sourceId: CardInstanceId; controllerId: PlayerId; cardId: CardInstanceId; step: "end" | "cast" | "upkeep" | "main1" | "main" | "event" | /** Windscouter : « at end of combat » (511.2). */ "endCombat"; playerId: PlayerId; /** `event` : la capacité ne vaut que pour cet objet (`cardId`, « that creature »). */ onlyCard?: boolean; /** Paradigme : la capacité se redéclenche à chaque fois, tant que la carte reste exilée. */ zone?: Zone; /** Plusieurs objets pour une seule capacité (« those objects »). */ cardIds?: CardInstanceId[]; repeat?: boolean; /** `cast` : valable ce tour seulement, pour les sorts de ces types. */ turn?: number; castTypes?: string[]; /** Repeated Reverberation : capacités liées ; la première qui se déclenche retire les autres du même groupe. */ group?: string; /** « that player » de la capacité (Arcane Denial : le contrôleur du sort contrecarré). */ eventPlayerId?: PlayerId; /** « the next turn's upkeep » : l'entretien du premier tour après ce numéro, quel qu'en soit le joueur actif (tour supplémentaire compris). */ afterTurn?: number; /** Great Train Heist : seuls les événements concernant ce joueur comptent. */ onlyPlayer?: PlayerId }[];
   /** Myriade : les jetons exilés à la fin du combat. */
   endOfCombatExile?: CardInstanceId[];
   /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
@@ -1162,7 +1178,7 @@ export interface GameState {
   /** 704.5j : les légendes gardées par les joueurs qui ont déjà choisi ; les autres partent avec les autres actions d'état du passage, une fois que chacun a choisi (704.3). */
   legendKept?: CardInstanceId[];
   /** « Add four mana in any combination of colors » : le joueur répartit les `count` mana entre les couleurs `allowed` (action `chooseMana`). */
-  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string };
+  pendingMana?: { playerId: PlayerId; count: number; allowed: ManaType[]; sourceName: string; /** Tout le mana est de la même couleur (« any one color »). */ sameColor?: boolean; /** Le mana reste jusqu'à la fin du tour (Photon). */ persist?: boolean; /** Couleurs toutes différentes (Interplanar Beacon). */ distinct?: boolean; /** Mana réservé à ce type de sort (« Spend this mana only to cast … spells »). */ restrict?: string; /** Ashling, Rimebound : réservé aux sorts de valeur de mana au moins égale. */ restrictMinMv?: number };
   /**
    * Règles 903.9a et 903.9b : un commandant qui vient d'arriver au cimetière, en exil, en main ou
    * en bibliothèque : son propriétaire peut le mettre dans la zone de commandement (`commanderZone`).
@@ -1219,6 +1235,8 @@ export interface GameState {
     /** Étapes d'entretien supplémentaires à venir (Paradox Haze), et entretiens déjà commencés ce tour. */
     extraUpkeeps?: number;
     upkeeps?: number;
+    /** Phases de combat commencées ce tour (« if it's the first combat phase of the turn »). */
+    combats?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */
     extraPhases?: ("combat" | "main" | "beginning")[];
     /** Sphinx of the Second Sun : une phase de début supplémentaire est en cours (ce n'est pas le début d'un tour). */

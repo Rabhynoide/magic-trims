@@ -6,10 +6,12 @@
  * Le bot simple et les autres bots ne sont pas touchés (le coût n'existe qu'avec `--ia test`).
  */
 import type { GameAction } from "../actions.js";
-import { chooseBotAction } from "../bot.js";
+import { chooseBotAction, holdsManaForAttackTax } from "../bot.js";
 import { isActivePlayer } from "../modes.js";
 import { withLayerScope } from "../layers.js";
 import { tryAction } from "../reducer.js";
+import { abilitiesOfCard } from "../triggers.js";
+import { isCreature } from "../combat.js";
 import { activeTurnControl } from "../clock.js";
 import type { GameState, PlayerId } from "../types.js";
 import { testBotExtras } from "./coups.js";
@@ -28,6 +30,61 @@ function hasard(g: GameState, botId: PlayerId, salt: number): number {
   return (h >>> 0) / 2 ** 32;
 }
 
+/** Effet hostile : viser son propre permanent ou son propre joueur avec lui serait se tirer dessus. */
+const RE_HOSTILE = /\b(destroy|exile|counter target|deals? [\dX]+ damage|returns? target [^.]*to (its|their) owner'?s? hand|gets? -[\dX]+\/-[\dX]+|loses? [\dX]+ life|sacrifices?)\b/i;
+/** Effet de masse : détruit ou exile tout un plateau, le sien compris. */
+const RE_BALAYAGE = /\b(destroy|exile) all\b|\ball (creatures|nonland permanents|permanents)\b|\beach creature\b|\beach player sacrifices\b/i;
+/** Sous ce total de PV, le bot test ne paie plus de vie pour une capacité (Necropotence, terrains à sacrifier… vidaient le joueur). */
+const PV_MINIMUM_CAPACITE = 25;
+
+/**
+ * Le bot test ne doit pas se saboter lui-même au point de fausser les campagnes (Child of Alara : 0 victoire sur 40
+ * parce que Swords to Plowshares visait son propre Archon, Damnation et Toxic Deluge tombaient sur un plateau vide,
+ * Necropotence payait toute la vie…). Il reste au hasard pour couvrir les cartes, mais écarte ces coups-là :
+ * 1. un effet hostile (détruire, exiler, dégâts, contrer…) qui vise son propre permanent, sa propre pile ou lui-même ;
+ * 2. un balayage quand il a au moins autant de créatures que ses adversaires réunis ;
+ * 3. une capacité qui paie de la vie sous 25 PV ;
+ * 4. un sacrifice (coût) d'un permanent qui n'est pas un jeton, une fois sur cinq seulement.
+ */
+export function coupNuisible(g: GameState, botId: PlayerId, a: GameAction, aleat: number): boolean {
+  if (a.type !== "castSpell" && a.type !== "activateAbility") return false;
+  const card = g.cards[a.cardId];
+  if (!card) return false;
+  const data = g.cardData[card.cardId];
+  let text = data?.oracleText ?? "";
+  let costLife = 0;
+  let sacrificeCost = false;
+  if (a.type === "activateAbility") {
+    try {
+      const ab = abilitiesOfCard(g, card).activated[a.index];
+      if (ab) {
+        text = ab.text;
+        costLife = ab.cost.life ?? 0;
+        sacrificeCost = !!ab.cost.sacrifice && !ab.cost.sacrificeSelf;
+      }
+    } catch {
+      /* texte de la carte */
+    }
+  }
+  const me = g.players[botId];
+  if (costLife > 0 && me && me.life <= PV_MINIMUM_CAPACITE) return true;
+  if (sacrificeCost) {
+    const donnes = [a.sacrifice, ...(a.type === "activateAbility" ? a.sacrifices ?? [] : [])].filter((x): x is string => !!x);
+    if (donnes.some((id) => g.cards[id] && !g.cards[id]!.isToken && g.cards[id]!.zone === "battlefield") && aleat >= 0.2) return true;
+  }
+  const hostile = RE_HOSTILE.test(text) && !/\byou control\b/i.test(text);
+  if (hostile && (a.targets ?? []).some((t) => {
+    if (t.kind === "player") return t.id === botId;
+    const c = g.cards[t.id];
+    return !!c && c.controllerId === botId && (c.zone === "battlefield" || c.zone === "stack");
+  })) return true;
+  if (a.type === "castSpell" && RE_BALAYAGE.test(text)) {
+    const compte = (propres: boolean) => Object.values(g.cards).filter((c) => c.zone === "battlefield" && (c.controllerId === botId) === propres && isCreature(g, c)).length;
+    if (compte(true) > 0 && compte(true) * 2 >= compte(false)) return true;
+  }
+  return false;
+}
+
 export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | null {
   const base = chooseBotAction(g, botId);
   if (g.priority) return base?.type === "passPriority" ? (reponse(g, botId) ?? base) : base;
@@ -39,6 +96,8 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
   } else {
     if (g.turn.step !== "main1" && g.turn.step !== "main2") return base;
     if (!isActivePlayer(g, botId) || activeTurnControl(g)?.controlledId === botId) return base;
+    // Mana gardé pour une taxe d'attaque (comme le bot simple) : les coups au hasard attendent la seconde phase principale.
+    if (holdsManaForAttackTax(g, botId)) return base;
     // Un terrain d'abord (comme le bot simple) ; sinon, une fois sur deux avant les permanents, sinon quand il n'a plus rien d'autre.
     if (base?.type === "playLand") return base;
     const passe = base?.type === "nextStep";
@@ -53,7 +112,8 @@ export function chooseTestAction(g: GameState, botId: PlayerId): GameAction | nu
     // Les sorts d'abord (plus rares), les capacités ensuite ; un choix au hasard dans chaque liste.
     // D'abord une carte (ou capacité) au hasard, puis l'une de ses variantes : sinon les cartes qui ont beaucoup de variantes
     // (X, cibles, modes) éclipsent celles qui n'en ont qu'une (Approach of the Second Sun, Unwind… restaient presque jamais lancées, #507).
-    const pick = (list: GameAction[]) => {
+    const pick = (liste: GameAction[]) => {
+      const list = liste.filter((x) => !coupNuisible(g, botId, x, hasard(g, botId, 9)));
       const source = (a: GameAction) => (a as { cardId?: string }).cardId ?? "";
       const cartes = [...new Set(list.map(source))];
       const carte = cartes[Math.floor(hasard(g, botId, 7) * cartes.length)];
@@ -93,7 +153,7 @@ function reponse(g: GameState, botId: PlayerId): GameAction | null {
   budget.set(g.id, b);
   if (b.used >= EXTRAS_PAR_TOUR) return null;
   const choisi = withLayerScope(g, () => {
-    const { spells } = testBotExtras(g, botId);
+    const spells = testBotExtras(g, botId).spells.filter((x) => !coupNuisible(g, botId, x, hasard(g, botId, 9)));
     const surPile = new Set(g.stack);
     const vise = spells.filter((a) => a.type === "castSpell" && (a.targets ?? []).some((t) => t.kind === "card" && surPile.has(t.id)));
     const liste = vise.length > 0 ? vise : spells;
