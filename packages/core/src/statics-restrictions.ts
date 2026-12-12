@@ -175,6 +175,8 @@ export function landsFromGraveyard(g: GameState, playerId: PlayerId): boolean {
 
 /** Trouble in Pairs : un adversaire de ce joueur l'empêche-t-il de commencer un tour supplémentaire ? (le nom du contrôleur, ou null) */
 export function extraTurnSkippedBy(g: GameState, playerId: PlayerId): PlayerId | null {
+  const all = g.turnOrder.find((id) => !g.players[id]!.hasConceded && controls(g, id, "allSkipExtraTurns"));
+  if (all) return all;
   return g.turnOrder.find((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId) && controls(g, id, "opponentsSkipExtraTurns")) ?? null;
 }
 

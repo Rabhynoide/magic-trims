@@ -1295,7 +1295,7 @@ type EffectBase =
   | { type: "extraCounterKindEach"; filter: PermanentFilter }
   /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
   | { type: "sacrificeAny"; filter: PermanentFilter }
-  | { type: "untapSelf" }
+  | { type: "untapSelf"; /** « untap it » : la créature de l'événement du déclencheur (sinon la source). */ event?: boolean }
   /**
    * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible
    * déjà choisie, la source (« it » d'un déclencheur de la carte), le permanent de l'événement (« that creature » : Labyrinth Minotaur),
@@ -1467,13 +1467,13 @@ type EffectBase =
   /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */
-  | { type: "extraTurn"; who: Who }
+  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: number }
   /** Mindslaver : « you control target player during that player's next turn » (722) */
   | { type: "controlPlayerTurn"; target: number }
   /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
   | { type: "controlThenExtraTurn" }
   /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
-  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
+  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
   /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
   /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
   | { type: "exchangeWithEventSpell"; newTargets?: boolean }

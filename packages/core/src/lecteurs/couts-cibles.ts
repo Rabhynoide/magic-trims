@@ -399,8 +399,9 @@ export function lireCoutsCibles(c: Lecture): boolean {
     });
     return true;
   }
-  if ((m = /^you may play (an|one|two|three) additional lands? this turn$/i.exec(s))) {
-    result.effects.push({ type: "extraLand", count: m[1]!.toLowerCase() === "an" ? 1 : (NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1) });
+  if ((m = /^you may play (?:(an|one|two|three) additional lands?|up to (two|three) additional lands) this turn$/i.exec(s))) {
+    const w = (m[1] ?? m[2])!.toLowerCase();
+    result.effects.push({ type: "extraLand", count: w === "an" ? 1 : (NUMBER_WORDS[w] ?? 1) });
     return true;
   }
   if (/^that (?:creature|artifact|permanent) gains haste(?: until end of turn)?$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {

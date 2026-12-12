@@ -239,12 +239,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (held.length > 0) log(g, null, `${held.join(", ")} ne ${held.length > 1 ? "se dégageront" : "se dégagera"} pas ${effect.hold === "control" ? `tant que ${caster.name} contrôle ${sourceName}` : effect.hold === "tapped" ? `tant que ${sourceName} reste engagé` : effect.steps === 2 ? "pendant les deux prochaines étapes de dégagement de son contrôleur" : "pendant la prochaine étape de dégagement de son contrôleur"}.`);
       break;
     }
-    case "untapSelf":
-      if (self?.zone === "battlefield" && self.tapped) {
-        untap(g, self);
-        log(g, null, `${cardName(g, self)} se dégage.`);
+    case "untapSelf": {
+      const c = effect.event && ability?.eventCardId && g.cards[ability.eventCardId] ? g.cards[ability.eventCardId] : self;
+      if (c?.zone === "battlefield" && c.tapped) {
+        untap(g, c);
+        log(g, null, `${cardName(g, c)} se dégage.`);
       }
       break;
+    }
     case "tap": {
       for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
         if (c && c.zone === "battlefield" && !c.tapped) {

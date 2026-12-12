@@ -48,8 +48,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const players = effect.who === "you" ? [caster] : whoOf(effect.who);
       for (const p of players) {
         if (p.hasConceded) continue;
-        (g.extraTurns ??= []).push(p.id);
-        log(g, null, `${p.name} prendra un tour supplémentaire après celui-ci.`);
+        for (let i = 0; i < (effect.count ?? 1); i++) (g.extraTurns ??= []).push(p.id);
+        log(g, null, `${p.name} prendra ${effect.count && effect.count > 1 ? `${effect.count} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
       }
       break;
     }
@@ -76,6 +76,8 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const inMain = step === "main1" || step === "main2";
       const inCombat = COMBAT_STEPS.includes(step);
       const ok = (effect.during === "main" ? inMain : effect.during === "combat" ? inCombat : inMain || inCombat || step === "untap" || step === "upkeep" || step === "draw") && (!effect.yourTurn || g.turn.activePlayerId === caster.id);
+      const condOk = !effect.onlyIf || (effect.onlyIf === "yourMainPhase" ? g.turn.activePlayerId === caster.id && inMain : (g.turn.combats ?? 0) <= 1 && (effect.onlyIf === "firstCombat" || g.turn.activePlayerId === caster.id));
+      if (!condOk) break;
       if (!ok) {
         log(g, null, "Les phases supplémentaires n'ont pas lieu : l'effet doit se résoudre pendant la phase indiquée.");
         break;

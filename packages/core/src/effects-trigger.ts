@@ -819,9 +819,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if (/^(?:that player gets|you get) an additional upkeep step after this step$/i.test(s)) return [{ type: "extraUpkeep" }];
   // Tours supplémentaires (500.7) : « Take an extra turn after this one », « Target player takes an extra turn after this one ».
-  if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) an extra turn after this one$/i.exec(s))) {
+  if ((m = /^(?:(you) take|(target player|target opponent|that player|each player) takes?|take) (an|two|three) extra turns? after this one$/i.exec(s))) {
     const who = m[2] ? (/^target/i.test(m[2]) ? { target: target(playerTarget(m[2])) } : m[2].toLowerCase() === "each player" ? "all" : "event") : "you";
-    return [{ type: "extraTurn", who: who as Who }];
+    return [{ type: "extraTurn", who: who as Who, ...(m[3]!.toLowerCase() !== "an" ? { count: m[3]!.toLowerCase() === "two" ? 2 : 3 } : {}) }];
   }
   // Contrôle du tour d'un joueur (722) : « You control target player during that player's next turn » (Mindslaver, Sorin Markov, Worst Fears).
   if ((m = /^you (?:control|gain control of) (target player|target opponent) during that player's next turn$/i.exec(s))) return [{ type: "controlPlayerTurn", target: target(playerTarget(m[1]!)) }];
@@ -831,6 +831,19 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^after this (main phase|combat phase|phase), there is an additional (combat|main) phase(?: followed by an additional (main|combat) phase)?$/i.exec(s))) {
     const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
     return [{ type: "extraPhases", phases: [m[2]!.toLowerCase() as "combat" | "main", ...(m[3] ? [m[3].toLowerCase() as "combat" | "main"] : [])], during }];
+  }
+  // Full Throttle : « After this main phase, there are two additional combat phases » (500.8 : les deux sont créées d'un coup).
+  if ((m = /^after this (main phase|combat phase|phase), there are (two|three) additional (combat) phases$/i.exec(s))) {
+    const during = m[1]!.startsWith("main") ? "main" : m[1]!.startsWith("combat") ? "combat" : "any";
+    return [{ type: "extraPhases", phases: Array<"combat">(m[2]!.toLowerCase() === "two" ? 2 : 3).fill("combat"), during }];
+  }
+  // Tifa, Raiyuu, Overpowering Attack, Grim Reaper's Sprint, Aurelia… : « If it's the first combat phase of the turn, there is an additional combat phase after this phase » ;
+  // « If it's your main phase, there is an additional combat phase after this phase, followed by an additional main phase ».
+  // Combat Celebrant, Hellkite Charger : « … and after this phase, there is an additional combat phase » (la condition « if you do » est lue en amont).
+  if ((m = /^(?:if (it's the first combat phase of (?:the|your) turn|it's your main phase), )?(?:and )?(?:after this (main phase|combat phase|phase), )?there (?:is|'s) an additional (combat|main) phase(?: after this (?:main |combat )?phase)?(?:,? followed by an additional (main|combat) phase)?$/i.exec(s)) && (m[1] || m[2] || /after this/i.test(s))) {
+    const cond = m[1] ? (/^it's your main/i.test(m[1]) ? "yourMainPhase" : /your turn$/i.test(m[1]) ? "firstCombatYourTurn" : "firstCombat") : undefined;
+    const during = cond === "yourMainPhase" ? "main" : !m[2] ? "any" : m[2].startsWith("main") ? "main" : m[2].startsWith("combat") ? "combat" : "any";
+    return [{ type: "extraPhases", phases: [m[3]!.toLowerCase() as "combat" | "main", ...(m[4] ? [m[4].toLowerCase() as "combat" | "main"] : [])], during, ...(cond ? { onlyIf: cond } : {}) }];
   }
   // Great Train Heist : « If it's your combat phase, there is an additional combat phase after this phase. » (seulement pendant sa propre phase de combat).
   if (/^if it's your combat phase, there is an additional combat phase after this phase$/i.test(s)) return [{ type: "extraPhases", phases: ["combat"], during: "combat", yourTurn: true }];
