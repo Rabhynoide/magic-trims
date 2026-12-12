@@ -228,6 +228,49 @@ jobs:
           path: packages/app/release/*.exe
           if-no-files-found: error
 
+  # Installateur Mac (.dmg universel Intel + Apple Silicon), NON signé : pas de
+  # compte développeur Apple. Pas de mise à jour automatique sur Mac (l'appli
+  # prévient seulement qu'une nouvelle version existe) ; voir docs/mac.md.
+  # Sur main, attend la release créée par le job Windows puis y ajoute le .dmg.
+  # Un échec ici ne touche ni l'installateur Windows ni la release.
+  installateur-mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    needs: installateur-windows
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+    env:
+      PUBLIER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Numéro de version
+        if: env.PUBLIER == 'true'
+        run: npm pkg set version=0.1.${{ github.run_number }} -w @magic-trims/app
+      - name: Installateur Mac
+        run: npm run dist:mac -w @magic-trims/app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Ajout du .dmg à la release
+        if: env.PUBLIER == 'true'
+        working-directory: packages/app/release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: 0.1.${{ github.run_number }}
+        run: |
+          ls -la
+          gh release upload "v$VERSION" "MagicTrims-$VERSION-mac.dmg" --repo "${{ github.repository }}" --clobber
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MagicTrims-installateur-mac
+          path: packages/app/release/*.dmg
+          if-no-files-found: error
+
   # Image Docker du serveur maison (packages/serveur, docs/serveur-maison.md).
   # Sur main et à la demande : construite et publiée sur GHCR
   # (ghcr.io/<propriétaire>/magic-trims-serveur:0.1.<n> et :latest), même

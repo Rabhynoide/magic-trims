@@ -95,7 +95,7 @@ export type UpdateStatus =
   /** Vérification demandée par le joueur qui a échoué (pas d'Internet, GitHub injoignable…). */
   | { state: "checkFailed"; message: string }
   /** `server` : version que fait tourner le serveur du groupe (l'appli s'y aligne, même plus ancienne). */
-  | { state: "available"; version: string; server?: boolean }
+  | { state: "available"; version: string; server?: boolean; url?: string }
   | { state: "downloading"; version: string; percent: number; server?: boolean }
   /** Téléchargée : s'installe au clic (ou tout de suite si le joueur l'a demandé). */
   | { state: "ready"; version: string; server?: boolean }
