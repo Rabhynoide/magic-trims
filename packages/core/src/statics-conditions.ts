@@ -40,6 +40,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
+  // Sanwell, Avenger Ace : « an artifact creature you control is attacking » = « you control an attacking artifact creature ».
+  if ((m = /^an? (.+?) you control is attacking$/i.exec(t))) return parseStaticCondition(`you control an attacking ${m[1]!}`);
+  // Groupe (700.8) : « you have a full party » (un Clerc, un Voleur, un Guerrier et un Magicien).
+  if (/^you have a full party$/i.test(t)) return { kind: "count", count: { kind: "party" }, min: 4 };
+
   // Lieutenant (Thunderfoot Baloth) : « you control your commander » (un commandant dont vous êtes le propriétaire, 903.3).
   if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
