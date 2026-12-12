@@ -258,6 +258,12 @@ export type StaticAbility =
       nthEachTurn?: number;
       /** Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn » : seulement un sort avec {X} dans son coût de mana. */
       withX?: boolean;
+      /** « Spells you cast from your graveyard » / « from anywhere other than your hand » : zone d'origine du sort. */
+      fromZone?: "graveyard" | "notHand";
+      /** « During your turn, … » / « During turns other than yours, … ». */
+      turn?: "yours" | "others";
+      /** « Creature spells with flying you cast » : mot-clé du sort. */
+      keyword?: string;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -281,7 +287,7 @@ export type StaticAbility =
    * « Equipped creature has haste and shroud. », « Enchanted creature gets +2/+2. »
    * `perCount` : le bonus est multiplié par ce nombre (« gets +1/+1 for each artifact you control »).
    */
-  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean }; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
+  | { kind: "attached"; /** Psychic Paper : le nom et le type de créature de l'hôte sont ceux choisis (`chosenNameType` de l'Équipement). */ chosenNameType?: boolean; keywords: string[]; power: number; toughness: number; /** Cursed Role : « Enchanted creature has base power and toughness 1/1 » (couche 7b). */ basePT?: { power: number; toughness: number }; perCount?: CountSpec; /** Raven Wings : types de créature ajoutés (« is a Bird in addition to its other types »). */ addTypes?: string[]; /** Born to Drive : seulement tant que le permanent enchanté est une créature. */ ifCreature?: boolean; /** Combat Research : « As long as enchanted creature is legendary, … » (supertype ou sous-type de l'hôte). */ ifHost?: { supertype?: string; subtype?: string; /** Ace's Baseball Bat : « As long as equipped creature is attacking, … ». */ attacking?: boolean; /** Javelin of Lightning : « During your turn, equipped creature … » (tour du contrôleur de la source). */ yourTurn?: boolean }; /** Starforged Sword : « … and loses flying » (couche 6). */ lose?: string[]; /** Ghostly Touch, Squirrel Nest : capacités données entre guillemets, en texte (couche 6). */ grantText?: string[] }
   /**
    * Seigneurs : « Creatures you control get +1/+1. », « Other Zombies you control have vigilance. »,
    * « Legendary creatures you control get +X/+X, where X is… » (Jodah). Le bonus s'applique aux
@@ -585,6 +591,8 @@ export interface PermFilter {
   commander?: boolean;
   /** « Attacking Elves you control » : seulement les créatures qui attaquent. */
   attacking?: boolean;
+  /** Rowdy Research : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1). */
+  attackedThisTurn?: boolean;
   /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
   tapped?: boolean;
   untapped?: boolean;
@@ -592,6 +600,8 @@ export interface PermFilter {
   subtype?: string;
   /** Le type choisi en arrivant par la source. */
   chosenType?: boolean;
+  /** Caged Sun, Hall of Triumph : la couleur choisie en arrivant par la source (`chosenType` de la source). */
+  chosenColor?: boolean;
   /** L'une de ces couleurs. */
   colors?: string[];
   /** « creature and/or Vehicle » (Born to Drive) : ce sous-type convient aussi, sans le type exigé. */

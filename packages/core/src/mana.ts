@@ -123,6 +123,18 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     activateIf = maxSpeed ? "your speed is 4" : /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
     const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
     insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;
+    // Relic of Sauron : « Add two mana in any combination of {U}, {B}, and/or {R}. » : chaque combinaison (multiensemble) de ces couleurs.
+    const combo = /^(two|three) mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+)$/i.exec(effect);
+    if (combo) {
+      const allowed = [...new Set([...combo[2]!.matchAll(/\{([WUBRG])\}/g)].map((x) => x[1] as ManaType))];
+      const n = NUMBER_WORDS[combo[1]!.toLowerCase()]!;
+      const build = (from: number, acc: ManaType[]): void => {
+        if (acc.length === n) return void add([...acc]);
+        for (let i = from; i < allowed.length; i++) build(i, [...acc, allowed[i]!]);
+      };
+      build(0, []);
+      continue;
+    }
     if (/^two mana in any combination of colors$/i.test(effect)) {
       const colors = ["W", "U", "B", "R", "G"] as const;
       colors.forEach((a, i) => colors.slice(i).forEach((b) => add([a, b])));

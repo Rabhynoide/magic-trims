@@ -225,6 +225,16 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   if ((m = new RegExp(`^add ${NUM} mana in any combination of colors$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     return [{ type: "manaCombo", count: amount(m[1]!), allowed: ["W", "U", "B", "R", "G"] }];
   }
+  // Goblin Clearcutter : « Add three mana in any combination of {R} and/or {G}. »
+  if ((m = new RegExp(`^add ${NUM} mana in any combination of ((?:\\{[WUBRG]\\}(?:,? and/or |, | and/or )?)+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    const allowed = [...m[2]!.matchAll(/\{([WUBRG])\}/gi)].map((x) => x[1]!.toUpperCase());
+    if (allowed.length > 0) return [{ type: "manaCombo", count: amount(m[1]!), allowed }];
+  }
+  // Axebane Guardian : « Add X mana in any combination of colors, where X is the number of creatures you control with defender. »
+  if ((m = /^add [X~] mana in any combination of colors, where [X~] is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    if (q) return [{ type: "manaCombo", count: q, allowed: ["W", "U", "B", "R", "G"] }];
+  }
   // Photon : « add that much mana of any one color » (autant que les blessures infligées, d'une seule couleur).
   if (/^add that much mana of any one color$/i.test(s)) return [{ type: "manaCombo", count: { q: { eventAmount: true } }, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
   // Vivi Ornitier : « Add X mana in any combination of {U} and/or {R}, where X is ~'s power. »

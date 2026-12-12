@@ -315,6 +315,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           if (s.ifHost?.supertype && !st?.supertypes.includes(s.ifHost.supertype)) return false;
           if (s.ifHost?.subtype && !st?.subtypes.includes(s.ifHost.subtype)) return false;
           if (s.ifHost?.attacking && !g.combat?.attackers[host]) return false;
+          if (s.ifHost?.yourTurn && g.turn.activePlayerId !== src.controllerId) return false;
           return true;
         };
         if (s.addTypes && s.addTypes.length > 0) {
@@ -322,6 +323,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           out.push({ id: `${id}:types`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
         }
         if (s.keywords.length > 0) out.push({ id: `${id}:kw`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: addKeywords(sourceKeywords(s.keywords, src)) });
+        if (s.lose && s.lose.length > 0) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: loseKeywords(s.lose) });
         if (s.grantText) {
           const texts = s.grantText;
           out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: (w) => (hostOk(w) ? hostIds : []), apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
