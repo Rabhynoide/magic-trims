@@ -205,6 +205,8 @@ type EffectMod =
   | { kind: "exchangeText"; pair: [CardInstanceId, CardInstanceId]; /** 612.5 / 608.2h : la zone de texte que reçoit chacun (`texts[0]` pour `pair[0]`), telle qu'elle était chez l'autre à la résolution (effets de texte antérieurs compris). */ texts?: [string[], string[]] }
   /** Couche 3 : remplace toutes les occurrences d'un type de créature par un autre (New Blood, 612.2). */
   | { kind: "replaceCreatureType"; from: string; to: string }
+  /** Couche 5 : n'a plus que ces couleurs (The Master, Transcendent : « It's a green Mutant… (It loses its other colors…) », 105.3, 613.1e). */
+  | { kind: "setColors"; colors: string[] }
   /** Couche 7b : force et endurance de base (Quandrix Charm : « has base power and toughness 5/5 until end of turn », 613.4b). */
   | { kind: "basePT"; power?: number; toughness?: number }
   /** Couche 6 : perd toutes ses capacités (Warkite Marauder : « loses all abilities … until end of turn », 613.1f). */
@@ -287,7 +289,7 @@ export interface CardInstance {
   /** Numéro du tour où la carte est arrivée dans un cimetière (Night Nurse : « put there from anywhere this turn »). */
   graveyardTurn?: number;
   /** Ghost of Ramirez DePietro : « discarded or put there from a library this turn » : d'où et quand la carte est arrivée au cimetière. */
-  graveyardCause?: { turn: number; kind: "library" | "discard" };
+  graveyardCause?: { turn: number; kind: "library" | "discard" | "mill" };
   /** Exigences de blocage de ce tour : cette créature doit bloquer l'un de ces attaquants si elle le peut (Tangle Angler, 509.1c). */
   blockRequirements?: { attackerId: CardInstanceId; turn: number }[];
   /** Planeswalker arrivé avec ses marqueurs de loyauté : il meurt quand il n'en a plus. */

@@ -98,11 +98,12 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   }
   s = original;
   // Regenesis, Gravedigger, Death's Duet, Yore-Tiller Nephilim, Evil Reawakened, Puppeteer Clique…
-  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five) |(two|three|four|five) )?((?:another )?target .+?) from (your|a|an opponent's) graveyard (to your hand|to its owner's hand|to the battlefield|onto the battlefield|on top of your library|on the bottom of your library)${TAIL}$`, "i").exec(s);
+  m = new RegExp(`^(?:you may )?(?:return|put) (?:up to (one|two|three|four|five) |(two|three|four|five) )?((?:another )?target .+?) (?:from|in) (your|a|an opponent's) graveyard( that was milled this turn)? (to your hand|to its owner's hand|to the battlefield|onto the battlefield|on top of your library|on the bottom of your library)${TAIL}$`, "i").exec(s);
   if (!m) return null;
-  const filter: GraveyardFilter | null = parseGraveyardTarget(`${m[3]!.replace(/cards\b/i, "card")} from ${m[4]!} graveyard`);
-  const to = place(m[5]!);
-  const tail = parseReturnTail(m[6]!);
+  // The Master, Transcendent : « target creature card in a graveyard that was milled this turn ».
+  const filter: GraveyardFilter | null = parseGraveyardTarget(`${m[3]!.replace(/cards\b/i, "card")} from ${m[4]!} graveyard${m[5] ?? ""}`);
+  const to = place(m[6]!);
+  const tail = parseReturnTail(m[7]!);
   if (!filter || !tail) return null;
   if (to !== "battlefield" && Object.keys(tail).length > 0) return null;
   const n = COUNT[(m[1] ?? m[2] ?? "one").toLowerCase()]!;

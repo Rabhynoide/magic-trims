@@ -1,4 +1,5 @@
 import { editCardOf, liveCard } from "./etat-copie.js";
+import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText } from "./text.js";
 import { type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
@@ -188,7 +189,7 @@ export function tokenCount(g: GameState, playerId: PlayerId, n: number): number 
 /** Donne des marqueurs poison (rien si Solemnity l'interdit : « Players can't get counters »). */
 export function addPoison(g: GameState, players: PlayerState[], n: number): void {
   if (n <= 0 || playersCantGetCounters(g)) return;
-  for (const p of players) p.poison += n;
+  for (const p of players) p.poison += playerCounterCount(g, p, "poison", n);
 }
 
 

@@ -150,6 +150,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (/^you and planeswalkers you control$/i.test(t)) return { to: { you: true, planeswalkers: true } };
     if (/^players$/i.test(t)) return { to: { players: true } };
     if (/^(?:~|it)$/i.test(t)) return { to: { self: true } };
+    // Mutational Advantage : « those permanents » : le groupe de l'effet précédent (« Permanents you control with counters on them gain … »).
+    if (/^those (?:permanents|creatures)$/i.test(t) && result.effects.at(-1)?.type === "grantAll") return { to: { thoseGranted: true } };
     // Maze of Ith : « that creature » : la dernière cible lue.
     if (/^that (?:creature|permanent)$/i.test(t) && result.targets.length > 0) return { to: { target: result.targets.length - 1 } };
     if ((mm = /^you and(?:\/or)? (.+? you control)$/i.exec(t)) && parsePermanentFilter(mm[1]!)) return { to: { you: true, creatures: parsePermanentFilter(mm[1]!)! } };

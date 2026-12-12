@@ -19,6 +19,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number; nth?: number }
   /** Un permanent devient monstrueux (701.37b). */
   | { type: "monstrous"; cardId: CardInstanceId }
+  /** Évolution (702.100d) : la capacité d'évolution de la carte a mis des marqueurs +1/+1 sur elle. */
+  | { type: "evolves"; cardId: CardInstanceId }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
   | { type: "discarded"; playerId: PlayerId; cardId: CardInstanceId }
   /** Recyclage (702.29) : `playerId` a recyclé `cardId` (déjà au cimetière) ; `x` : le X payé dans le coût de recyclage (Shark Typhoon). */
@@ -232,6 +234,8 @@ type TriggerConditionBase =
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
+  /** « Whenever this creature evolves » (702.100d). */
+  | { on: "evolves" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
   | { on: "activated"; whose: Whose; artifact?: boolean; /** « you activate a loyalty ability » (606.3). */ loyalty?: boolean; /** Leori : « an ability of a Jace planeswalker » (sous-type du planeswalker source). */ planeswalkerType?: string; /** Illusionist's Bracers : « an ability of equipped creature is activated ». */ attachedHost?: boolean; /** Unbound Flourishing : « an ability with {X} in its activation cost ». */ hasX?: boolean }
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */

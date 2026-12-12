@@ -4,7 +4,7 @@ import { counterLabel } from "../counters.js";
 import { type Effect, isLegalTarget, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
-import { PROLIFERATE_PLAYER, addCounters, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
+import { PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
 import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
@@ -344,12 +344,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           let any = false;
           if (playersCantGetCounters(g)) continue;
           if (p.poison > 0) {
-            for (const q of sharers) q.poison += 1;
+            for (const q of sharers) q.poison += playerCounterCount(g, q, "poison", 1);
             any = true;
           }
           for (const [kind, n] of Object.entries(p.counters)) {
             if (n > 0) {
-              p.counters[kind] = n + 1;
+              p.counters[kind] = n + playerCounterCount(g, p, kind, 1);
               any = true;
             }
           }
@@ -450,6 +450,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         count = addCounters(g, self, effect.kind, count);
         if (count === 0) break;
         log(g, null, `${cardName(g, self)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        if (effect.evolve) emit(g, { type: "evolves", cardId: self.instanceId });
         break;
       }
       // Fading : pas de marqueur à retirer → le permanent est sacrifié.
@@ -464,6 +465,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       else self.counters[effect.kind] = value;
       // On ne retire que les marqueurs présents : rien à dire s'il n'y en avait plus (Arixmethes sans marqueur sommeil).
       const n = Math.min(Math.abs(count), had);
+      state.countersRemoved = n;
       if (n === 0) break;
       log(g, null, `${cardName(g, self)} ${count >= 0 ? "reçoit" : "perd"} ${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       // Disparition (702.63a) : « When the last time counter is removed from ~ ».

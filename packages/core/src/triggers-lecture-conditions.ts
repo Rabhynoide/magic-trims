@@ -161,6 +161,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you cycle or discard (a|another) card$/i.exec(t))) return { on: "discarded", whose: "you", ...(m[1]!.toLowerCase() === "another" ? { notSelf: true } : {}) };
   if (/^you cycle another card$/i.test(t)) return { on: "cycled", whose: "you", self: false, notSelf: true };
   if (/^~ becomes monstrous$/i.test(t)) return { on: "monstrous" };
+  if (/^~ evolves$/i.test(t)) return { on: "evolves" };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };

@@ -12,7 +12,7 @@ import type { EffectContext } from "./context.js";
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf } = c;
+  const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf, noteObject } = c;
   switch (effect.type) {
     case "noMaxHandSize":
       if (effect.duration === "game") caster.noMaxHandSizeGame = true;
@@ -421,6 +421,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         .filter((c) => effect.powerEquals === undefined || creatureStats(g, c).power === amountOf(effect.powerEquals))
         .filter((c) => !effect.sameDefender || (sourceDefender !== undefined && g.combat?.attackers[c.instanceId] === sourceDefender));
       for (const c of all) {
+        // « Prevent all damage that would be dealt to those permanents this turn » : le groupe est fixé ici (611.2c).
+        noteObject(c.instanceId);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }

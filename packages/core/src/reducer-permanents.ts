@@ -97,22 +97,34 @@ export function energyToPay(g: GameState, amount: Amount, targets: Target[], leg
  */
 export function gainEnergy(g: GameState, player: PlayerState, n: number): number {
   if (n <= 0 || playersCantGetCounters(g)) return 0;
+  const got = playerCounterCount(g, player, "energy", n);
+  player.counters.energy = (player.counters.energy ?? 0) + got;
+  return got;
+}
+
+
+/**
+ * Le nombre de marqueurs `kind` que reçoit réellement ce joueur (614.1a) : Aether Refinery, Izzet Generatorium (énergie seule),
+ * Winding Constrictor (« you get that many plus one of each of those kinds of counters instead » : toute sorte, poison compris).
+ * Quand l'ordre change le résultat, le joueur qui reçoit les marqueurs choisit (616.1e).
+ */
+export function playerCounterCount(g: GameState, player: PlayerState, kind: string, n: number): number {
+  if (n <= 0) return n;
   const effects: Replacement<{ n: number }>[] = [];
   for (const id of player.zones.battlefield) {
     const source = g.cards[id]!;
     staticsOf(g, source).forEach((s, i) => {
-      if (s.kind !== "energyModify") return;
+      if (s.kind !== "energyModify" || (!s.allKinds && kind !== "energy")) return;
+      const what = kind === "energy" ? "{E}" : "marqueur";
       effects.push({
         id: `energyModify:${id}:${i}`,
-        label: `${cardName(g, source)} : ${s.plusOne ? "un {E} de plus" : "deux fois plus de {E}"}`,
+        label: `${cardName(g, source)} : ${s.plusOne ? `un ${what} de plus` : `deux fois plus de ${what}s`}`,
         applies: (e) => e.n > 0,
         apply: (e) => ({ n: s.plusOne ? e.n + 1 : e.n * 2 }),
       });
     });
   }
-  const got = effects.length ? resolveReplacements({ n }, effects, { score: (e) => -e.n, chooser: { playerId: player.id, what: "Énergie reçue" } }).event.n : n;
-  player.counters.energy = (player.counters.energy ?? 0) + got;
-  return got;
+  return effects.length ? resolveReplacements({ n }, effects, { score: (e) => (kind === "poison" ? e.n : -e.n), chooser: { playerId: player.id, what: kind === "energy" ? "Énergie reçue" : `Marqueurs ${kind} reçus` } }).event.n : n;
 }
 
 

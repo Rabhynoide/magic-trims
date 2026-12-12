@@ -12,6 +12,7 @@ import type { ListePrecons } from "./precons.js";
 import { TableFullError, TableManager, type TableInfo, type TableManagerOptions } from "./tables.js";
 import { createAdmin } from "./admin.js";
 import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOptions, type SourceVersions } from "./mise-a-jour.js";
+import { RelaisGithub } from "./relais-github.js";
 
 /**
  * Le serveur Magic Trims hébergé chez le user : un seul processus et un seul
@@ -139,6 +140,11 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     ...options.majTest?.options,
   });
   miseAJour.demarrer();
+
+  const relaisGithub = options.relaisGithub
+    ? new RelaisGithub({ jeton: options.relaisGithub.jeton, depot: options.relaisGithub.depot, workflow: "discord-forum.yml", ref: "main", intervalleMs: options.relaisGithub.intervalleMin * 60_000, log })
+    : null;
+  relaisGithub?.demarrer();
 
   const clientIp = (req: IncomingMessage) => {
     if (options.trustProxy) {
@@ -355,6 +361,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
       closing ??= (async () => {
         clearInterval(sweeper);
         miseAJour.arreter();
+        relaisGithub?.arreter();
         stopHeartbeat();
         await traductions?.arreter();
         const closed = new Promise<void>((resolve) => http.close(() => resolve()));

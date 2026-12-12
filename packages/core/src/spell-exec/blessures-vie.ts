@@ -3,7 +3,7 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { extraDiceFor, sharesCreatureType } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -34,6 +34,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const dest = (t: number | undefined): Target | undefined => (t !== undefined && legal[t] ? targets[t] : undefined);
       // Une cible demandée mais devenue illégale : rien n'est prévenu pour elle.
       if ((effect.to?.target !== undefined && !dest(effect.to.target)) || (effect.by?.target !== undefined && !dest(effect.by.target))) break;
+      // « those permanents » : aucun permanent touché par l'effet précédent, rien n'est prévenu (sinon ce serait toutes les blessures).
+      if (effect.to?.thoseGranted && (state.lastObjectsEffect !== state.current - 1 || state.lastObjects.length === 0)) break;
       const next = effect.next === "X" ? amountOf("X") : effect.next;
       const base = (): DamagePrevention => ({
         sourceName,
@@ -51,6 +53,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (to.players) p.toAllPlayers = true;
         if (to.creatures) p.toCreatures = to.creatures;
         if (to.self) p.toCardIds = [...(p.toCardIds ?? []), selfId];
+        if (to.thoseGranted) p.toCardIds = [...(p.toCardIds ?? []), ...(state.lastObjectsEffect === state.current - 1 ? state.lastObjects : [])];
         const t = dest(to.target);
         if (t?.kind === "player") p.toPlayers = [...(p.toPlayers ?? []), t.id];
         else if (t) p.toCardIds = [...(p.toCardIds ?? []), t.id];
@@ -524,7 +527,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       let nonland = 0;
       const milled: string[] = [];
       for (let i = 0; i < rad && caster.zones.library.length > 0; i++) {
-        const m = moveCardTo(g, caster.zones.library[0]!, "graveyard", "top");
+        const m = millTop(g, caster)!;
         milled.push(cardName(g, m));
         if (!/\bLand\b/.test(currentTypeLine(g, m))) nonland++;
       }

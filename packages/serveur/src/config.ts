@@ -27,6 +27,8 @@ export interface ServeurConfig {
   decksWebhookUrl?: string;
   /** Webhook du forum Discord des bugs : bouton « Signaler un bug » de l'appli (`DISCORD_BUGS_WEBHOOK_URL`). */
   bugsWebhookUrl?: string;
+  /** Lance le workflow « Forum Discord vers issues » par l'API GitHub (`MAGIC_TRIMS_RELAIS_GITHUB_JETON`, permission Actions : écriture). */
+  relaisGithub?: { jeton: string; depot: string; intervalleMin: number };
   /** Étiquettes du forum posées sur chaque post de bug (`DISCORD_BUGS_TAG_IDS`, identifiants séparés par des virgules). */
   bugsTagIds?: string[];
   /**
@@ -135,6 +137,12 @@ export function configFromEnv(env: Env = process.env): ServeurConfig {
   const jeton = texte("MAGIC_TRIMS_REGISTRE_JETON");
   if (jeton) config.miseAJour.jeton = jeton;
   if (watchtowerUrl && watchtowerJeton) config.miseAJour.watchtower = { url: watchtowerUrl, jeton: watchtowerJeton };
+  const relaisJeton = texte("MAGIC_TRIMS_RELAIS_GITHUB_JETON");
+  if (relaisJeton) {
+    const depot = texte("MAGIC_TRIMS_RELAIS_GITHUB_DEPOT") ?? "Rabhynoide/magic-trims";
+    if (!/^[\w.-]+\/[\w.-]+$/.test(depot)) problemes.push(`MAGIC_TRIMS_RELAIS_GITHUB_DEPOT doit être de la forme proprietaire/depot (reçu « ${depot} »).`);
+    config.relaisGithub = { jeton: relaisJeton, depot, intervalleMin: entier("MAGIC_TRIMS_RELAIS_GITHUB_INTERVALLE", 15, 5, 1440) };
+  }
   const adminServeur = texte("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR");
   const adminRoles = (texte("MAGIC_TRIMS_ADMIN_DISCORD_ROLES") ?? "").split(",").map((r) => r.trim()).filter(Boolean);
   if (!!adminServeur !== adminRoles.length > 0) problemes.push("MAGIC_TRIMS_ADMIN_DISCORD_SERVEUR et MAGIC_TRIMS_ADMIN_DISCORD_ROLES vont ensemble : régler les deux, ou aucun.");
