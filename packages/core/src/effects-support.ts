@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -92,6 +92,8 @@ export function printedAdditionalCost(oracleText: string): { sacrifice?: ReturnT
 
 function permanentLineStatus(line: string, typeLine: string, name: string): LineStatus {
   for (const [re, title] of DECKBUILDING_LINES) if (re.test(line)) return { title, status: "auto" };
+  // Grist, the Hunger Tide : créature hors du champ de bataille (113.6), appliquée par `printedState` / `cardTypeLine`.
+  if (/^As long as ~ isn't on the battlefield, it's an? \d+\/\d+ (?:[A-Z][a-z]+ )*creature in addition to its other types\.?$/.test(selfToTilde(line, name))) return { title: "Créature hors du champ de bataille", status: "auto" };
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };

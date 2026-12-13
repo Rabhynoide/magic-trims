@@ -61,6 +61,8 @@ interface EffectState {
   exiledPower?: Record<PlayerId, number>;
   /** Coalition Relic : les marqueurs retirés par « remove all … counters from ~ ». */
   countersRemoved?: number;
+  /** Tevesh Szat, Doom of Fools : le permanent sacrifié par le coût facultatif (`mayPayCost`) était un commandant. */
+  sacrificedCommander?: boolean;
   /** Les cartes meulées par le dernier effet « mill ». */
   milledThisWay?: CardInstanceId[];
   /** Les cartes défaussées par l'effet `discardChoose` (Narset of the Ancient Way : « When you discard a nonland card this way »). */

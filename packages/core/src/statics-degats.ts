@@ -369,7 +369,9 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
           : !!target.card && !(s.others && target.card.instanceId === c.instanceId) && matchesPermanent(g, target.card, s.filter, c.controllerId);
       if (!hit) return;
       const allBut = s.allBut;
-      if (allBut !== undefined) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient toutes les blessures sauf ${allBut}`, (n) => Math.min(n, allBut));
+      const amount = s.amount;
+      if (amount !== undefined) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient ${amount} blessure${amount > 1 ? "s" : ""}`, (n) => Math.max(0, n - amount));
+      else if (allBut !== undefined) prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient toutes les blessures sauf ${allBut}`, (n) => Math.min(n, allBut));
       else prevent(`preventDamageGroup:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
     });
     // Aura ou équipement : les blessures reçues ou infligées par la créature enchantée ou équipée.

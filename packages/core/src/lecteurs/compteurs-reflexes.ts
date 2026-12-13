@@ -103,14 +103,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
-  // Vraska, Golgari Queen +2 : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : coût facultatif payé à la résolution,
-  // puis la suite, sans capacité réflexe (pas de « when »).
-  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && !/\binstead\b|this way/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+  // Tevesh Szat, Doom of Fools : « You may sacrifice another creature or planeswalker. If you do, draw two cards, … » ; Vraska, Golgari Queen :
+  // « You may sacrifice another permanent. If you do, … » : le sacrifice facultatif est fait à la résolution (`mayPayCost`), la suite seulement s'il l'a été.
+  // (Pas quand la suite reprend l'objet sacrifié : Heart-Shaped Herb, « If you do, return that card … », lu ailleurs.)
+  const afterSac = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|that creature|that permanent|it|its)\b/i.test(afterSac)) {
     const cost = resolutionCostOf(m[1]!);
-    const body = parseSpellEffects((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/^if you do, /i, "").replace(/^./, (ch) => ch.toUpperCase()), "~");
-    if (cost && !cost.energy && body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {
-      result.effects.push({ type: "mayPayCost", cost }, { type: "reflexive", effects: { targets: [], effects: body.effects, unknown: [] }, afterCost: true, inline: true });
-      followUps.push(/^if you do, .+$/i);
+    if (cost?.sacrifice && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.exileFromGraveyard && !cost.removeCounter) {
+      result.effects.push({ type: "mayPayCost", cost });
       return true;
     }
   }

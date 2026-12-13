@@ -22,6 +22,7 @@ import { cardName, drawCards, log, names, plural } from "./reducer-divers.js";
 import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
+import { V } from "./reducer-variables.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 
@@ -105,6 +106,18 @@ export function noteDamagedPlayer(g: GameState, source: CardInstance, playerId: 
 }
 
 
+/** Exécute `run` avec `actor` comme joueur qui met les marqueurs (Vorinclex, Monstrous Raider). */
+function withCountersActor<T>(actor: PlayerId | undefined, run: () => T): T {
+  const previous = V.countersActor;
+  if (actor) V.countersActor = actor;
+  try {
+    return run();
+  } finally {
+    V.countersActor = previous;
+  }
+}
+
+
 export function dealDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource): number {
   if (raw <= 0) return 0;
   return routeDamage(g, sourceName, from, t, raw).reduce((n, piece) => n + dealRoutedDamage(g, sourceName, piece.t, piece.amount, from, piece.skip), 0);
@@ -138,7 +151,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   if (t.kind === "player") {
     if (infect) {
       const sharers = lifeSharers(g, t.id).filter((p) => !p.hasConceded);
-      addPoison(g, sharers, amount);
+      withCountersActor(dealer?.controllerId, () => addPoison(g, sharers, amount));
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
       if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
@@ -167,7 +180,8 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {
-    if (wither) addCounters(g, card, "-1/-1", amount);
+    // 120.3d / 120.3e : les marqueurs -1/-1 de l'infection et de la flétrissure sont mis par le contrôleur de la source (Vorinclex, Monstrous Raider).
+    if (wither) withCountersActor(dealer?.controllerId, () => addCounters(g, card, "-1/-1", amount));
     else card.damage = (card.damage ?? 0) + amount;
     if (from.sourceId && !card.damagedBy?.includes(from.sourceId)) (card.damagedBy ??= []).push(from.sourceId);
   }

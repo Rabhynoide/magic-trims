@@ -1,4 +1,4 @@
-import { characteristics, characteristicsBeforePT, parseTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
+import { characteristics, characteristicsBeforePT, parseTypeLine, offBattlefieldTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
@@ -13,7 +13,7 @@ import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-condition
 export function cardTypeLine(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
   const printed = data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
-  if (card.zone !== "battlefield" || card.faceDown) return printed;
+  if (card.zone !== "battlefield" || card.faceDown) return (!card.faceDown && offBattlefieldTypeLine(g, card)) || printed;
   // Les types : couches 1 à 4 ; la couche 7 ne les change pas (613.4).
   const st = characteristicsBeforePT(g, card);
   const now = stateTypeLine(st);

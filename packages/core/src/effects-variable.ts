@@ -384,6 +384,12 @@ export function thisWayOf(text: string): ThisWay | null {
     if (!rest) return null;
     return { ...rest, anyTypes: either[1]!.trim().split(" or ").map((x) => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()) };
   }
+  // Grist, the Hunger Tide : « If an Insect card was milled this way » : un sous-type (lu dans la ligne de type, comme un type).
+  const sub = /^([A-Z][a-z]+) (cards? .+)$/.exec(text.trim());
+  if (sub && !/^(?:Non\w+|Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Legendary|Token|Cards?)$/.test(sub[1]!)) {
+    const rest = thisWayOf(sub[2]!);
+    return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
+  }
   const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];

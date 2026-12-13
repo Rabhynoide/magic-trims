@@ -10,6 +10,10 @@ describe("tranche Commander estimée", () => {
     expect(GAME_CHANGERS.length).toBe(53);
     expect(new Set(GAME_CHANGERS).size).toBe(53);
   });
+  it("carte à deux faces : reconnue par son nom complet ou sa première face", () => {
+    expect(deckBracket(deck("Tergrid, God of Fright // Tergrid's Lantern")).bracket).toBe(3);
+    expect(deckBracket(deck("Boom // Bust")).bracket).toBe(4);
+  });
   it("aucun Game Changer : tranche 2", () => expect(deckBracket(deck("Sol Ring", "Forest")).bracket).toBe(2));
   it("1 à 3 Game Changers : tranche 3", () => {
     expect(deckBracket(deck("Rhystic Study")).bracket).toBe(3);
@@ -27,5 +31,37 @@ describe("tranche Commander estimée", () => {
     const e = (n: string) => ({ card: fakeCard(n, { oracleText: "Target player takes an extra turn after this one." }), quantity: 1 });
     expect(deckBracket({ commanders: [], cards: [e("A"), e("B")] }).bracket).toBe(2);
     expect(deckBracket({ commanders: [], cards: [e("A"), e("B"), e("C")] }).bracket).toBe(4);
+  });
+});
+
+describe("combos à deux cartes et tours supplémentaires", () => {
+  it("combo Ruthless : tranche 4", () => {
+    const d = deck("Demonic Consultation", "Thassa's Oracle");
+    const b = deckBracket(d);
+    expect(b.combos).toEqual(["Demonic Consultation + Thassa's Oracle"]);
+    expect(b.bracket).toBe(4);
+  });
+  it("une seule carte du combo : pas de combo", () => expect(deckBracket(deck("Thassa's Oracle")).combos).toEqual([]));
+  it("deux cartes de tour supplémentaire dont une à rachat : tranche 4", () => {
+    const t = (n: string, o: string) => ({ card: fakeCard(n, { oracleText: o }), quantity: 1 });
+    const walk = t("Walk", "Buyback—Sacrifice three Islands. Target player takes an extra turn after this one.");
+    const warp = t("Warp", "Target player takes an extra turn after this one.");
+    expect(deckBracket({ commanders: [], cards: [warp, t("Warp2", "Take an extra turn after this one.")] }).bracket).toBe(2);
+    expect(deckBracket({ commanders: [], cards: [walk, warp] }).bracket).toBe(4);
+  });
+  it("« saute ce tour » n'est pas une carte de tour supplémentaire", () => {
+    const c = { card: fakeCard("Nexus", { oracleText: "If a player would begin an extra turn, that player skips that turn instead." }), quantity: 1 };
+    expect(deckBracket({ commanders: [], cards: [c] }).extraTurns).toBe(0);
+  });
+});
+
+describe("combos à trois cartes", () => {
+  it("trois cartes présentes : combo détecté, tranche 4", () => {
+    const b = deckBracket(deck("Aberrant Mind Sorcerer", "Capture of Jingzhou", "Helm of the Host"));
+    expect(b.combos).toEqual(["Aberrant Mind Sorcerer + Capture of Jingzhou + Helm of the Host"]);
+    expect(b.bracket).toBe(4);
+  });
+  it("deux cartes sur trois : pas de combo", () => {
+    expect(deckBracket(deck("Aberrant Mind Sorcerer", "Capture of Jingzhou")).combos).toEqual([]);
   });
 });

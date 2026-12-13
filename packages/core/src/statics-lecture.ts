@@ -169,6 +169,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Skeleton Crew : « Each other creature you control that's a Skeleton or Pirate gets +1/+1. » = « Other Skeletons you control and other Pirates you control get +1/+1. » (liste de sujets = « ou »).
   const orType = /^Each other creature you control that's an? ([A-Z][a-z]+) or ([A-Z][a-z]+) (gets? .+|ha(?:s|ve) .+)$/.exec(line.trim());
   if (orType) return parseStaticLineRaw(`Other ${orType[1]}s you control and other ${orType[2]}s you control ${orType[3]}`, opts);
+  // Karn, the Great Creator : « Activated abilities of artifacts your opponents control can't be activated. » ; Stony Silence, Collector Ouphe
+  // (« of artifacts ») : un seigneur qui interdit d'activer (mana comprises, 602.5a) les capacités du groupe, lu comme « Artifacts … get +0/+0 and its
+  // activated abilities can't be activated ».
+  const noAct = /^Activated abilities of ([a-z][a-z ,-]*?s(?: [a-z ]+? controls?)?) can't be activated( unless they're mana abilities)?\.?$/i.exec(line.trim());
+  if (noAct) {
+    const read = parseStaticLineRaw(`${noAct[1]!.charAt(0).toUpperCase()}${noAct[1]!.slice(1)} get +0/+0 and its activated abilities can't be activated${noAct[2] ?? ""}`, opts);
+    if (read?.kind === "anthem" && read.power === 0 && read.toughness === 0) return read;
+  }
   // Mot de capacité sans effet de jeu (Khârn : « Berzerker — ~ attacks … », « The Betrayer — If damage … ») ; « Revolt — » reste (Narnam Renegade).
   const l = line.replace(/^metalcraft — /i, "").replace(/^(?!Revolt\b)[A-Z][a-z]+(?: [A-Za-z]+)* — (?=If\b|~ |As long as\b)/, "").replace(/\.$/, "").replace(/\. this effect reduces only the amount of colored mana you pay$/i, "").trim();
   let m: RegExpExecArray | null;
@@ -522,6 +530,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const n = /^\d+$/.test(m[3]!) ? parseInt(m[3]!, 10) : ({ one: 1, two: 2, three: 3 } as Record<string, number>)[m[3]!.toLowerCase()]!;
     if (filter) return { kind: "preventDamageGroup", filter, allBut: n, ...(m[1] ? { others: true } : {}) };
   }
+  // Djeru, With Eyes Open : « If a source would deal damage to a planeswalker you control, prevent 1 of that damage. » (615.7, chaque fois qu'une source lui en inflige)
+  if ((m = /^if a source would deal damage to (?:an? )?(another |other )?(.+? you control), prevent (\d+|one|two|three) of that damage$/i.exec(l))) {
+    const filter = parsePermanentFilter(m[2]!);
+    const n = /^\d+$/.test(m[3]!) ? parseInt(m[3]!, 10) : ({ one: 1, two: 2, three: 3 } as Record<string, number>)[m[3]!.toLowerCase()]!;
+    if (filter) return { kind: "preventDamageGroup", filter, amount: n, ...(m[1] ? { others: true } : {}) };
+  }
   if ((m = /^if a source would deal damage to you, prevent that damage and put an? (\w+) counter on ~$/i.exec(l))) return { kind: "preventToYou", counter: m[1]!.toLowerCase() };
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
@@ -547,6 +561,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       ...(/artifact/i.test(m[1]!) ? { anyTypes: ["artifact", "creature"] } : {}),
       ...(/^another/i.test(m[1]!) ? { other: true } : {}),
     };
+  // Vorinclex, Monstrous Raider (614.1a) : selon le joueur qui met les marqueurs, sur un permanent ou un joueur.
+  if (/^if you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead$/i.test(l)) return { kind: "counterActorModify", actor: "you", half: false };
+  if (/^if an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down$/i.test(l)) return { kind: "counterActorModify", actor: "opponents", half: true };
   if (/^if an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead$/i.test(l)) return { kind: "counterModify", creature: false, plusOne: false };
   if ((m = /^if you would get one or more \{E\}\s*, you get (twice that many|that many plus one) \{E\} instead$/i.exec(l))) return { kind: "energyModify", plusOne: /plus one/i.test(m[1]!) };
   // Winding Constrictor : « If one or more counters would be put on an artifact or creature you control, that many plus one of each of those kinds of counters are put on that permanent instead. »

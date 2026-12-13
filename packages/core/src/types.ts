@@ -320,6 +320,8 @@ export interface CardInstance {
     power?: number;
     toughness?: number;
     forever?: boolean;
+    /** Wrenn and Realmbreaker, Karn, the Great Creator : « until your next turn » : prend fin au début du prochain tour de ce joueur (611.2a). */
+    untilTurnOf?: PlayerId;
     /** Horodatage de l'effet (613.7) : un effet plus récent que celui d'une aura qui fixe la force et l'endurance l'emporte. */
     timestamp?: number;
     /** Inkmoth Nexus : types de carte en plus de « Creature » (« artifact creature », couche 4). */
