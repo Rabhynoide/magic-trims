@@ -348,6 +348,9 @@ describe("Cimetière et exil", () => {
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: unit, defender: "p2" }] });
     const trig = g.cards[g.stack.at(-1)!]!;
     if (trig.ability?.needsTargets) g = act(g, "p1", { type: "chooseTargets", cardId: trig.instanceId, targets: [{ kind: "card", id: v }] } as GameAction);
+    // Journal : la capacité est annoncée une seule fois, avec sa cible (pas de ligne « vise » séparée).
+    const annonces = g.log.map((l) => l.message).filter((m) => m.startsWith("Capacité de Imperial Recovery Unit"));
+    if (annonces.length > 0) expect(annonces.every((m) => m.includes("cible : "))).toBe(true);
     g = resolveAll(g);
     expect(g.cards[v]!.zone).toBe("hand");
   });

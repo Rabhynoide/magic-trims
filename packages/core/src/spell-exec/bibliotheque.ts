@@ -12,7 +12,7 @@ import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHi
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
-import { pilePickKey, pileSplitKey } from "../reducer-effets.js";
+import { pilePickKey, pileSplitKey, typeFr } from "../reducer-effets.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
@@ -415,8 +415,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           break;
         }
       }
-      const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.subtype, ...effect.types].filter(Boolean).join(" ");
-      const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind === "legendary" ? "légendaire" : `de type ${kind}`}`;
+      const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.types.map(typeFr).join(" ou "), effect.subtype].filter(Boolean).join(" ");
+      const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind}`;
       if (hit && effect.to === "cast") {
         // 608.2g : lancée pendant la résolution, depuis la bibliothèque ; non lancée, elle va dessous, mêlée au hasard aux autres cartes révélées.
         const c = g.cards[hit]!;

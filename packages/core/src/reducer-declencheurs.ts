@@ -500,7 +500,9 @@ export function flushTriggers(g: GameState): boolean {
     const aimed = (instance.targets ?? []).length > 0 ? ` (cible : ${instance.targets!.map((t) => targetName(g, t)).join(", ")})` : "";
     // Cibles choisies d'office : annoncées à l'interface (flèche source → cible) même si la capacité se résout aussitôt.
     const aim = (instance.targets ?? []).length > 0 && !instance.ability!.needsTargets ? { sourceId: p.source.instanceId, targets: instance.targets!.map((t) => ({ ...t })) } : undefined;
-    log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`, aim);
+    // Cibles à choisir : la ligne du journal est écrite au choix des cibles, pour que la cible apparaisse avec la capacité.
+    if (instance.ability!.needsTargets) instance.ability!.announceOnTargets = true;
+    else log(g, null, `Capacité de ${sourceName} : « ${trigger.text} »${aimed}.`, aim);
   }
   // Règle 603.3b : chaque joueur qui contrôle plusieurs capacités différentes en choisit l'ordre.
   // Des capacités identiques (même source, même capacité, mêmes cibles) ne demandent aucun choix.

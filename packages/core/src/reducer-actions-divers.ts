@@ -160,6 +160,12 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     card.targets = targets.map((t) => ({ ...t }));
     delete ability.needsTargets;
     emitTargeted(g, card);
+    if (ability.announceOnTargets) {
+      delete ability.announceOnTargets;
+      const aimed = targets.length > 0 ? ` (cible : ${targets.map((t) => targetName(g, t)).join(", ")})` : " (aucune cible)";
+      log(g, actor.id, `Capacité de ${ability.sourceName} : « ${ability.text} »${aimed}.`, targets.length > 0 ? { sourceId: ability.sourceId, targets: targets.map((t) => ({ ...t })) } : undefined);
+      return;
+    }
     log(g, actor.id, targets.length > 0 ? `${actor.name} vise ${targets.map((t) => targetName(g, t)).join(", ")} avec la capacité de ${ability.sourceName}.` : `${actor.name} ne choisit aucune cible pour la capacité de ${ability.sourceName}.`);
   },
 
