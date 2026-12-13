@@ -177,23 +177,14 @@ export function Home() {
             community={{
               status: community.status,
               ...(community.error !== undefined ? { error: community.error } : {}),
-              decks: community.decks,
+              // Seuls les decks des autres : les miens sont dans « Mes decks ».
+              decks: community.decks.filter((d) => !community.isMine(d)),
               onRefresh: community.refresh,
               actions: (d) => (
                 <>
                   <button className="link" title="Copier dans mes decks" onClick={() => copyDeck(d)}>
                     Copier
                   </button>
-                  {community.isMine(d) && (
-                    <button
-                      className="link danger"
-                      title="Ne plus partager ce deck avec le groupe"
-                      disabled={community.busy}
-                      onClick={() => void community.unshare(d.id)}
-                    >
-                      Retirer
-                    </button>
-                  )}
                 </>
               ),
             }}

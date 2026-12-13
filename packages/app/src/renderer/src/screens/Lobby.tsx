@@ -26,6 +26,7 @@ import { Modal } from "../components/Modal";
 import { BugReportButton } from "../components/BugReport";
 import { SleevePicker, SleeveThumb } from "../components/SleevePicker";
 import { deckSleeve } from "../sleeves";
+import { useCommunity } from "../community";
 
 const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy"];
 
@@ -33,6 +34,7 @@ export function Lobby() {
   const s = useSession();
   const lobby = s.lobby!;
   const me = lobby.players.find((p) => p.id === s.playerId);
+  const community = useCommunity();
   const [decks, setDecks] = useState<SavedDeck[]>(storage.getDecks());
   const [selected, setSelected] = useState<string | null>(storage.getSelectedDeck());
   const [importing, setImporting] = useState(false);
@@ -491,6 +493,24 @@ export function Lobby() {
             decks={decks}
             selectedId={selected}
             currentMode={config.mode}
+            community={{
+              status: community.status,
+              ...(community.error !== undefined ? { error: community.error } : {}),
+              // Seuls les decks des autres : les miens sont dans « Mes decks ».
+              decks: community.decks.filter((d) => !community.isMine(d)),
+              onRefresh: community.refresh,
+              // Un deck de la communauté se joue en le copiant d'abord dans « Mes decks » (une seule copie par deck).
+              onSelect: (shared) => {
+                let copy = storage.getDecks().find((d) => d.name === shared.name && d.text === shared.text);
+                if (!copy) {
+                  copy = { id: crypto.randomUUID(), name: shared.name, text: shared.text, deck: shared.deck, importedAt: Date.now() };
+                  storage.setDecks([...storage.getDecks(), copy]);
+                  setDecks(storage.getDecks());
+                }
+                chooseDeck(copy.id);
+                setPicking(false);
+              },
+            }}
             onSelect={(d) => {
               chooseDeck(d.id);
               setPicking(false);
