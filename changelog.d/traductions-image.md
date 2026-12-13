@@ -1,1 +1,0 @@
-- Traductions manuelles : lien d'image facultatif (Discord, Imgur ou Scryfall) saisi dans l'administration du serveur ; les deux premières recherches (même impression, puis autre édition) existaient déjà dans Scryfall (PR _).

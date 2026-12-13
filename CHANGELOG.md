@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Traductions manuelles : lien d'image facultatif (Discord, Imgur ou Scryfall) saisi dans l'administration du serveur ; les deux premières recherches (même impression, puis autre édition) existaient déjà dans Scryfall (PR _).
 - Administration : saisie manuelle d'une traduction (nom, type, texte) pour une carte sans version officielle, modifiable et supprimable ; remplacée si Scryfall publie la version officielle (PR 744).
 - Liste des impressions manquantes : le nom anglais manquant est aussi complété par édition + numéro quand l'identifiant de la carte a changé (PR 743).
 - Dans le détail d'un deck, survoler une carte l'agrandit avec ses capacités, comme en partie. (PR 742)
