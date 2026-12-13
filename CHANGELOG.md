@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Le texte d'une capacité d'emblème sur la pile (ex. l'emblème de Vraska) suit désormais la langue du client (PR 752).
 - Mode spectateur : bouton « Regarder » sur les tables en ligne et les membres en partie ; vue filtrée côté serveur, aucune action possible (PR 751). À redéployer : le serveur maison (image Docker).
 - Deck Tyranid Swarm : Mawloc exile la créature qu'il combat si elle devait mourir ce tour, et Magus Lucea Kane copie le prochain sort ou la prochaine capacité à {X} du tour ; une capacité copiée garde la valeur de X choisie (19 830 → 19 831 cartes Commander gérées) (PR 750)
 - Nouveau : liste des membres du groupe avec leur état (en ligne, absent, en partie) sur l'accueil, pour voir qui est là (PR 749).
