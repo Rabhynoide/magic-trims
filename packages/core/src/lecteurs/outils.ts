@@ -25,7 +25,8 @@ export function splitSentencesOutsideQuotes(line: string): string[] {
     if (ch === '"') {
       quotes++;
       // Delina : « … it has "At end of combat, exile this token." 15—20 | … » : la phrase finit avec la citation (avant une ligne de table de dé).
-      if (quotes % 2 === 0 && line[i - 1] === "." && /^\s+\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(line.slice(i + 1))) {
+      // Nissa, Who Shakes the World : « You get an emblem with "Lands you control have indestructible." Search your library … » : de même après le texte d'un emblème.
+      if (quotes % 2 === 0 && line[i - 1] === "." && (/^\s+\d+(?:\s*[—–-]\s*\d+|\+)? \| /.test(line.slice(i + 1)) || (/\bemblem with "[^"]*"$/i.test(line.slice(start, i + 1)) && /^\s+[A-Z]/.test(line.slice(i + 1))))) {
         parts.push(line.slice(start, i + 1));
         start = i + 1;
       }

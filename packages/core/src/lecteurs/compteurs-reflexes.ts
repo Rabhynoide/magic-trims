@@ -103,6 +103,17 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Tevesh Szat, Doom of Fools : « You may sacrifice another creature or planeswalker. If you do, draw two cards, … » ; Vraska, Golgari Queen :
+  // « You may sacrifice another permanent. If you do, … » : le sacrifice facultatif est fait à la résolution (`mayPayCost`), la suite seulement s'il l'a été.
+  // (Pas quand la suite reprend l'objet sacrifié : Heart-Shaped Herb, « If you do, return that card … », lu ailleurs.)
+  const afterSac = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|that creature|that permanent|it|its)\b/i.test(afterSac)) {
+    const cost = resolutionCostOf(m[1]!);
+    if (cost?.sacrifice && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.exileFromGraveyard && !cost.removeCounter) {
+      result.effects.push({ type: "mayPayCost", cost });
+      return true;
+    }
+  }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.

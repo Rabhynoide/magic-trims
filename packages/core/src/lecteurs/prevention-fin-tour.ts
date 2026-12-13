@@ -262,6 +262,11 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     result.effects.push({ type: "attackerDoesSame", effects: structuredClone(result.effects) });
     return true;
   }
+  // Liliana, Dreadhorde General −9 : « Each opponent chooses a permanent they control of each permanent type and sacrifices the rest. » : un
+  // permanent par type de permanent (110.4 : artefact, bataille, créature, enchantement, terrain, planeswalker ; un même permanent peut compter pour plusieurs types).
+  if ((m = /^(each player|each opponent|that player) chooses a permanent they control of each permanent type and sacrifices the rest$/i.exec(s))) {
+    s = c.s = `${m[1]!} chooses an artifact, a battle, a creature, an enchantment, a land, and a planeswalker from among the permanents they control, then sacrifices the rest`;
+  }
   // Cataclysm, Cataclysmic Gearhulk, Planetary Annihilation, Covetous Elegy : « each player chooses … they control, then sacrifices the rest ».
   if ((m = /^(each player|each opponent|that player) chooses (?:from among the (nonland permanents|permanents) they control )?(.+?)(?: from among the (nonland permanents|permanents) they control| they control)?,? then sacrifices the rest$/i.exec(s))) {
     const keep = parseKeepGroups(m[3]!, m[2] ?? m[4]);

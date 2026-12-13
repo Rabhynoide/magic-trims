@@ -8,7 +8,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, type ManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
+import { countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -23,7 +23,7 @@ import { anyNumberSlots, emit, newInstance, samePriorityUnit } from "./reducer-i
 import { opponentsOf } from "./reducer-degats.js";
 import { V } from "./reducer-variables.js";
 import { payMana } from "./reducer-pile.js";
-import { addCounters, removeCounters, setCounter } from "./reducer-marqueurs.js";
+import { addCounters, counterCount, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
@@ -295,7 +295,18 @@ export function activateAbility(
   spendEnergy(g, actor, energyCost);
   if (lifeCost > 0) payLife(g, actor, lifeCost);
   if (cost.loyalty !== undefined) {
-    setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + (cost.loyaltyX ? -xPaid : cost.loyalty));
+    // 606.4 / 122.6 : un coût de loyauté positif met des marqueurs ; ils passent par les remplacements (Doubling Season, Vorinclex, Monstrous Raider).
+    let delta = cost.loyaltyX ? -xPaid : cost.loyalty;
+    if (delta > 0 && !countersForbiddenOn(g, card)) {
+      const before = V.countersActor;
+      V.countersActor = actor.id;
+      try {
+        delta = counterCount(g, card, "loyalty", delta);
+      } finally {
+        V.countersActor = before;
+      }
+    }
+    setCounter(g, card, "loyalty", (card.counters["loyalty"] ?? 0) + delta);
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);

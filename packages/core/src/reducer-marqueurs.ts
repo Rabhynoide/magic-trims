@@ -10,6 +10,7 @@ import { colorsOf, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { emblemExilePermissions, runPreventionFollowUps, startEngines } from "./reducer-joueurs.js";
 import { atBottomRoom, cardName, completeDungeon, log } from "./reducer-divers.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { giveControl, syncControl } from "./reducer-pile.js";
 import { askCommanderZone, getCard, moveCardTo } from "./reducer-zones.js";
 import { emit, shuffleLibrary } from "./reducer-instances.js";
@@ -148,7 +149,7 @@ export function removeCounters(g: GameState, card: CardInstance, kind: string, n
  * Hardened Scales, Corpsejack Menace, Doubling Season : le nombre de marqueurs réellement mis (614, 616). Quand l'ordre change
  * le résultat (Hardened Scales et un doublement), le contrôleur du permanent choisit (616.1).
  */
-function counterCount(g: GameState, card: CardInstance, kind: string, n: number): number {
+export function counterCount(g: GameState, card: CardInstance, kind: string, n: number): number {
   const owner = g.players[card.controllerId];
   if (!owner) return n;
   const effects: Replacement<{ n: number }>[] = [];
@@ -166,9 +167,38 @@ function counterCount(g: GameState, card: CardInstance, kind: string, n: number)
       });
     });
   }
+  effects.push(...counterActorReplacements(g, V.countersActor ?? card.controllerId));
   if (effects.length === 0) return n;
   const harmful = kind === "-1/-1";
   return resolveReplacements({ n }, effects, { score: (e) => (harmful ? e.n : -e.n), chooser: { playerId: owner.id, what: `Marqueurs ${kind} sur ${cardName(g, card)}` } }).event.n;
+}
+
+
+/**
+ * Vorinclex, Monstrous Raider : les remplacements qui dépendent du joueur qui met les marqueurs (`actor`), où que soit la source (614.1a).
+ * Sans joueur connu (marqueurs d'un joueur hors d'un effet), aucun.
+ */
+export function counterActorReplacements(g: GameState, actor: PlayerId | undefined): Replacement<{ n: number }>[] {
+  const out: Replacement<{ n: number }>[] = [];
+  if (!actor) return out;
+  for (const pid of g.turnOrder) {
+    const holder = g.players[pid]!;
+    for (const id of holder.zones.battlefield) {
+      const source = g.cards[id]!;
+      staticsOf(g, source).forEach((s, i) => {
+        if (s.kind !== "counterActorModify") return;
+        const mine = actor === source.controllerId;
+        if (s.actor === "you" ? !mine : !opponentsOf(g, source.controllerId).some((o) => o.id === actor)) return;
+        out.push({
+          id: `counterActorModify:${id}:${i}`,
+          label: `${cardName(g, source)} : ${s.half ? "moitié moins de marqueurs (arrondi à l'inférieur)" : "deux fois plus de marqueurs"}`,
+          applies: (e) => e.n > 0,
+          apply: (e) => ({ n: s.half ? Math.floor(e.n / 2) : e.n * 2 }),
+        });
+      });
+    }
+  }
+  return out;
 }
 
 

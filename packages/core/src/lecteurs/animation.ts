@@ -116,6 +116,25 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], forever: true });
     return true;
   }
+  // Karn, the Great Creator : « Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness
+  // each equal to its mana value. » (couches 4 et 7b ; la valeur est fixée à la résolution, 608.2h ; fin au prochain tour du lanceur, 611.2a).
+  if ((m = /^(until your next turn, |until end of turn, )?(up to one )?target (.+?) becomes an artifact creature with (?:base )?power and (?:base )?toughness each equal to its mana value( until end of turn| until your next turn)?$/i.exec(s)) && (!!m[1] !== !!m[4])) {
+    const filter = parsePermanentFilter(m[3]!);
+    if (filter && filter.types.includes("artifact")) {
+      const nextTurn = /next turn/i.test(m[1] ?? m[4]!);
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }), keywords: [], types: ["Artifact"], ptMv: true, ...(nextTurn ? { untilNextTurn: true } : {}) });
+      return true;
+    }
+  }
+  // Oko, Thief of Crowns : « Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3. »
+  // (sans durée : pour toujours, 611.2a ; il garde ses autres types de carte mais perd ses types de créature et ses couleurs, couches 4 à 7b).
+  if ((m = /^target (.+?) loses all abilities and becomes an? (white|blue|black|red|green) ([A-Z][a-z]+) creature with base power and toughness (\d+)\/(\d+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], power: parseInt(m[4]!, 10), toughness: parseInt(m[5]!, 10), colors: [COLORS[m[2]!.toLowerCase()]!], subtypes: [m[3]!], replaceCreatureTypes: true, loseAbilities: true, forever: true });
+      return true;
+    }
+  }
   // Zur, Eternal Schemer : « Target non-Aura enchantment you control becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value. »
   if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
@@ -158,16 +177,30 @@ export function lireAnimation(c: Lecture): boolean {
   // control becomes an X/X Elemental creature with trample and haste until end of turn, where X is Obuun's power » (X lu par `parseFactoredQuantity`) ;
   // Embodiment of Insight : « you may have target land you control become a 3/3 Elemental creature with haste until end of turn » ;
   // Waker of the Wilds, éveil : « That land becomes a 0/0 Elemental creature with haste » (sans durée : pour toujours, 611.2a).
+  // Wrenn and Realmbreaker : « Up to one target land you control becomes a 3/3 Elemental creature with vigilance, hexproof, and haste until your next turn. » ;
+  // Nissa, Who Shakes the World : « Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental
+  // creature with vigilance and haste that's still a land. » (« it » : la cible précédente, un terrain ; sans durée : pour toujours, 611.2a).
+  const sl = s.replace(/ that's still a land$/, "");
   if (
-    (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|(?:[Uu]p to one |[Aa]nother )?target (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn)?$/.exec(s)) &&
+    (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|It|(?:[Uu]p to one |[Aa]nother )?target (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn| until your next turn)?$/.exec(sl)) &&
     keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
-    (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X"))
+    (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X")) &&
+    (sl === s || m[1] !== "~")
   ) {
+    const nextTurn = m[9] === " until your next turn";
     const timed = RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE.test(s) || !!m[9];
     const who = m[1]!;
     const filter = m[2] ? parsePermanentFilter(m[2]) : null;
     const lastTarget = result.targets.length - 1;
-    const ok = who === "~" ? timed && !/^have /i.test(s.replace(RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE, "")) : /^that land$/i.test(who) ? lastTarget >= 0 && !timed : !!filter;
+    const lastIsLand = lastTarget >= 0 && !!result.targets[lastTarget]!.permanent?.types.includes("land");
+    const ok =
+      who === "~"
+        ? timed && !nextTurn && !/^have /i.test(s.replace(RE_JUSQU_A_LA_FIN_DU_TOUR_VIRGULE, ""))
+        : /^that land$/i.test(who)
+          ? lastTarget >= 0 && !timed
+          : who === "It"
+            ? lastIsLand && !timed
+            : !!filter;
     if (ok) {
       const colors = (m[5] ?? "").trim().split(/,? and |, /).filter(Boolean).map((c) => COLORS[c]!);
       const subtypes = (m[6] ?? "").trim().split(" ").filter(Boolean);
@@ -175,7 +208,7 @@ export function lireAnimation(c: Lecture): boolean {
       const on =
         who === "~"
           ? { self: true }
-          : /^that land$/i.test(who)
+          : /^that land$/i.test(who) || who === "It"
             ? { target: lastTarget }
             : { target: target({ label: permanentLabel(filter!), permanent: filter!, ...(/^up to one/i.test(who) ? { upTo: true } : {}), ...(/^another/i.test(who) ? { another: true } : {}) }) };
       result.effects.push({
@@ -187,6 +220,7 @@ export function lireAnimation(c: Lecture): boolean {
         ...(subtypes.length > 0 ? { subtypes } : {}),
         ...(colors.length > 0 ? { colors } : {}),
         ...(timed ? {} : { forever: true }),
+        ...(nextTurn ? { untilNextTurn: true } : {}),
       });
       if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
       return true;

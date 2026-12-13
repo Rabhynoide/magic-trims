@@ -15,6 +15,11 @@ import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
 
 /** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
 export function lireCombatControle(c: Lecture): boolean {
+  // Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. »
+  if (/^put all commanders from the command zone onto the battlefield under your control$/i.test(c.s)) {
+    c.result.effects.push({ type: "commandersFromCommandZone" });
+    return true;
+  }
   const { cardName, result, target, sentences, lastFightable, followUps } = c;
   const { s } = c;
   const { sentence } = c;

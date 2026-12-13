@@ -10,6 +10,7 @@ import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-ty
 import { quantityOf, thisWayOf } from "../effects-variable.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
+import { parseSpellEffects } from "../effects.js";
 import { giftEffect } from "./outils.js";
 import { parseStaticCondition } from "../statics.js";
 
@@ -69,6 +70,15 @@ export function lireConditions(c: Lecture): boolean {
     if (way) {
       c.pendingThisWay = { from: result.effects.length, way };
       s = c.s = m[4]!.charAt(0).toUpperCase() + m[4]!.slice(1);
+      // Grist, the Hunger Tide : « If an Insect card was milled this way, put a loyalty counter on ~ and repeat this process. » (toute la capacité, sans cible).
+      const again = /^(.+) and repeat this process$/i.exec(s);
+      if (again && result.effects.length > 0 && result.targets.length === 0) {
+        const inner = parseSpellEffects(`${again[1]!}.`, c.cardName);
+        if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+          result.effects.push(...inner.effects, { type: "repeatProcess", from: 0 });
+          return true;
+        }
+      }
     }
   }
   // Dwynen's Elite : « if you control another Elf, create … » (sans compter la source).
@@ -219,9 +229,22 @@ export function lireConditions(c: Lecture): boolean {
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
-  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^search your library\b/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Giant Opportunity : « You may sacrifice two Foods. If you do, … Otherwise, create three Food tokens. » (seulement si le coût facultatif n'a pas été payé).
+  if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost") && result.effects.at(-1)?.ifPaid) {
+    const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifNotPaid: true })));
+      return true;
+    }
+  }
+  // Tevesh Szat, Doom of Fools : « … then draw another card if the sacrificed permanent was a commander » (suite d'un sacrifice facultatif).
+  if ((m = /^(?:then )?draw (another|an additional) card if the sacrificed (?:permanent|creature) was a commander$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost")) {
+    result.effects.push({ type: "draw", who: "you", count: 1, ifPaid: true, ifSacrificedCommander: true } as Effect);
+    return true;
   }
   // Après « you may pay … {E} » : « gain control of it » (Confiscation Coup), « return it from your graveyard to the battlefield » (Jolted Awake) : la dernière cible.
   if (c.pendingPaid !== null && /^gain control of (?:it|that permanent)$/i.test(s) && result.targets.at(-1)?.permanent) {

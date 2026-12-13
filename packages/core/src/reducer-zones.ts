@@ -15,7 +15,7 @@ import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, rename
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
-import { addCounters, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
+import { addCounters, counterCount, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
@@ -537,7 +537,14 @@ export function moveCardTo(
     const loyalty = card.startingLoyalty ?? parseInt(data?.faces?.[card.faceIndex]?.loyalty ?? data?.loyalty ?? "", 10);
     delete card.startingLoyalty;
     if (!card.faceDown && Number.isFinite(loyalty) && /\bPlaneswalker\b/.test(currentTypeLine(g, card))) {
-      card.counters["loyalty"] = loyalty;
+      // 122.6 / 614.1c : les marqueurs de l'arrivée sont mis par son contrôleur (Doubling Season, Vorinclex, Monstrous Raider).
+      const actor = V.countersActor;
+      V.countersActor = card.controllerId;
+      try {
+        card.counters["loyalty"] = loyalty > 0 && !countersForbiddenOn(g, card) ? counterCount(g, card, "loyalty", loyalty) : loyalty;
+      } finally {
+        V.countersActor = actor;
+      }
       card.hasLoyalty = true;
     }
     // 614.1c : marqueurs en plus à l'arrivée, donnés par l'effet qui fait arriver la carte (Semester's End, Spark Double) ou par un statique (Oath of Gideon).

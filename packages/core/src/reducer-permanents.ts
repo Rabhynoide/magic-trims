@@ -14,6 +14,7 @@ import { emit } from "./reducer-instances.js";
 import { V } from "./reducer-variables.js";
 import { moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { removeAttacker } from "./reducer-combat.js";
+import { counterActorReplacements } from "./reducer-marqueurs.js";
 
 /** Payer des points de vie (une perte de points de vie). */
 /** « … unless you control two or more basic lands », « you may reveal … / pay 2 life. If you don't, it enters tapped. » */
@@ -124,6 +125,8 @@ export function playerCounterCount(g: GameState, player: PlayerState, kind: stri
       });
     });
   }
+  // Vorinclex, Monstrous Raider : selon le joueur qui donne les marqueurs (celui qui contrôle l'effet ou la source des blessures d'infection).
+  effects.push(...counterActorReplacements(g, V.countersActor));
   return effects.length ? resolveReplacements({ n }, effects, { score: (e) => (kind === "poison" ? e.n : -e.n), chooser: { playerId: player.id, what: kind === "energy" ? "Énergie reçue" : `Marqueurs ${kind} reçus` } }).event.n : n;
 }
 

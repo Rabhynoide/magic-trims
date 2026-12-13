@@ -3,7 +3,7 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../co
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -114,10 +114,17 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.legendary ? { legendary: true } : {}),
         };
         c = editCardOf(g, c);
-        c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(effect.forever || c.animated?.forever ? { forever: true } : {}) };
+        const forever = effect.forever || c.animated?.forever;
+        c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(forever ? { forever: true } : {}) };
+        // « Until your next turn » (611.2a) : la durée de l'animation la plus récente (une animation pour toujours le reste).
+        if (!forever && effect.untilNextTurn) c.animated.untilTurnOf = caster.id;
+        else delete c.animated.untilTurnOf;
         if (effect.forever) {
           if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
           for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
+        } else if (effect.untilNextTurn) {
+          grantKeywords(g, c, effect.keywords, caster.id);
+          for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "untilTurnOf", playerId: caster.id });
         } else {
           grantKeywords(g, c, effect.keywords);
           for (const text of effect.abilities ?? []) grantAbilityText(g, c, text);
@@ -127,7 +134,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const what = effect.subtypes || effect.colors
           ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
           : effect.ptMv ? "une créature" : "une créature-artefact";
-        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       }
       break;
     }
@@ -578,6 +585,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         if (effect.untap) untap(g, c);
         if (effect.haste) grantKeywords(g, c, ["haste"]);
       }
+      break;
+    }
+    case "commandersFromCommandZone": {
+      // Tevesh Szat, Doom of Fools : chaque commandant (de chaque joueur) qui est dans une zone de commandement, dans l'ordre du tour.
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.command.filter((id) => g.cards[id]?.isCommander && !g.cards[id]!.ability));
+      const moved: string[] = [];
+      for (const id of ids) {
+        const c = g.cards[id];
+        if (!c || c.zone !== "command") continue;
+        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        if (entered.zone === "battlefield") moved.push(cardName(g, entered));
+      }
+      if (moved.length > 0) log(g, null, `${caster.name} met ${moved.join(", ")} sur le champ de bataille sous son contrôle (depuis la zone de commandement).`);
       break;
     }
     case "donateSelfGoaded": {

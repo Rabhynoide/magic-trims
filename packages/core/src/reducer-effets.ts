@@ -94,6 +94,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
   const c = makeEffectContext(g, source, effects, targets, legal);
   const { x, caster, self, card, controlledMatching } = c;
   let rerolls = 0;
+  let repeats = 0;
   for (let at = 0; at < effects.length; at++) {
     const effect = effects[at]!;
     if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
@@ -156,6 +157,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
+    if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
     if (effect.ifFirstResolution !== undefined) {
       c.state.firstResolution ??= noteAbilityResolution(g, c.ability);
       if (c.state.firstResolution !== effect.ifFirstResolution) continue;
@@ -209,6 +211,14 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       if (!again) continue;
       rerolls++;
       at = roll - 1;
+      continue;
+    }
+    // Grist, the Hunger Tide : « … and repeat this process » : on reprend à l'effet `from`, avec un journal de déplacements neuf
+    // (la condition « milled this way » ne regarde que la nouvelle meule). Garde-fou contre une boucle sans fin.
+    if (effect.type === "repeatProcess") {
+      if (++repeats > 1000) continue;
+      for (let i = effect.from; i < effects.length; i++) delete c.state.moves[i];
+      at = effect.from - 1;
       continue;
     }
     const chosen = withChosenProtection(g, effect, caster.id, source);

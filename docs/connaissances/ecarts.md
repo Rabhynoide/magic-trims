@@ -81,6 +81,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 701.54 l'Anneau : niveaux 2 à 4 donnés au porteur, pas portés par un emblème.
 - 309 donjons : salles non lues (Twisted Caverns, Runestone Caverns, Mad Wizard's Lair, Veils of Fear, Sandfall Cell, Oubliette, Throne of the Dead Three).
 - 709.5 Salles : sans porte déverrouillée garde le nom de la carte ; « When you unlock this door », verrouiller (709.5g) non lus ; copie de Salle non traitée (PR 363).
+- 400.11 / 903.11 Karn, the Great Creator −2 : seulement la carte d'artefact en exil, rien hors de la partie (pas de réserve) (PR 725).
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
 - Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
 - 502.3 « choose not to untap » : choix d'avance (option de menu), attendu pendant l'étape de dégagement (PR 368).

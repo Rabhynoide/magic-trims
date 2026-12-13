@@ -298,7 +298,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
       // Les blessures et les effets « jusqu'à la fin du tour » disparaissent (règle 514.2).
       for (let card of Object.values(g.cards)) {
         // Copie à l'écriture : seulement les cartes qui ont quelque chose à effacer.
-        if (card.damage === undefined && card.deathtouched === undefined && card.damagedBy === undefined && card.blockRequirements === undefined && card.regenerationShield === undefined && card.ptBoost === undefined && card.ptBoostFrom === undefined && card.ptSwitches === undefined && card.crewed === undefined && card.crewedBy === undefined && card.saddled === undefined && card.saddledBy === undefined && !card.tempCopyRevert && !(card.animated && !card.animated.forever)) continue;
+        if (card.damage === undefined && card.deathtouched === undefined && card.damagedBy === undefined && card.blockRequirements === undefined && card.regenerationShield === undefined && card.ptBoost === undefined && card.ptBoostFrom === undefined && card.ptSwitches === undefined && card.crewed === undefined && card.crewedBy === undefined && card.saddled === undefined && card.saddledBy === undefined && !card.tempCopyRevert && !(card.animated && !card.animated.forever && !card.animated.untilTurnOf)) continue;
         card = editCardOf(g, card);
         delete card.damage;
         delete card.deathtouched;
@@ -316,7 +316,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
           delete card.tempCopyRevert;
           if (card.copyBaseId === card.cardId) delete card.copyBaseId;
         }
-        if (card.animated && !card.animated.forever) delete card.animated;
+        if (card.animated && !card.animated.forever && !card.animated.untilTurnOf) delete card.animated;
       }
       delete g.damagePreventions;
       delete g.damageModifiers;

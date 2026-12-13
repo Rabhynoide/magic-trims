@@ -272,6 +272,13 @@ export function lireRetardesLancer(c: Lecture): boolean {
     result.effects.push({ type: "exiledToGraveyard", target: target({ label: "carte exilée avec cette créature", exiledWithSource: { ...(m[1] ? { manaValueX: true } : {}) } }) });
     return true;
   }
+  // Karn, the Great Creator −2 : « You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile.
+  // Put that card into your hand. » (sans réserve en Commander, seule la carte en exil est proposée ; choix à la résolution, pas une cible).
+  if ((m = /^you may reveal an? (artifact|creature|enchantment|land|planeswalker|instant|sorcery) card you own from outside the game or choose a face-up (\w+) card you own in exile$/i.exec(s)) && m[1]!.toLowerCase() === m[2]!.toLowerCase() && /^put that card into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) {
+    result.effects.push({ type: "ownExiledToHand", types: [m[1]!.toLowerCase()] });
+    followUps.push(/^put that card into your hand$/i);
+    return true;
+  }
   // Time Reaper : « put target face-up card they own in exile on the bottom of their library. If you do, you gain 3 life. »
   if (/^put target face-up card (?:they|that player) owns? in exile on the bottom of (?:their|its owner's) library$/i.test(s)) {
     const gain = /^if you do, you gain (\d+) life\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");

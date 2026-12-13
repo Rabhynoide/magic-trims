@@ -78,6 +78,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   if (cost.life) payLife(g, caster, cost.life);
   if (cost.energy) spendEnergy(g, caster, cost.energy);
   if (cost.removeCounter && host) removeCounters(g, host, cost.removeCounter.kind, cost.removeCounter.count);
+  if (toSacrifice.some((k) => k.isCommander)) state.sacrificedCommander = true;
   for (const k of toSacrifice) {
     // La capacité réflexe lit la créature sacrifiée (« the sacrificed creature's power », 608.2h).
     if (ability && isCreature(g, k)) ability.sacrificedStats = { ...creatureStats(g, k), manaValue: k.faceDown ? 0 : (g.cardData[k.cardId]?.manaValue ?? 0) };

@@ -1,0 +1,67 @@
+[
+ {
+  "name": "Grist, the Hunger Tide",
+  "typeLine": "Legendary Planeswalker — Grist",
+  "oracleText": "As long as Grist isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types.\n+1: Create a 1/1 black and green Insect creature token, then mill a card. If an Insect card was milled this way, put a loyalty counter on Grist and repeat this process.\n−2: You may sacrifice a creature. When you do, destroy target creature or planeswalker.\n−5: Each opponent loses life equal to the number of creature cards in your graveyard.",
+  "manaCost": "{1}{B}{G}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Wrenn and Realmbreaker",
+  "typeLine": "Legendary Planeswalker — Wrenn",
+  "oracleText": "Lands you control have \"{T}: Add one mana of any color.\"\n+1: Up to one target land you control becomes a 3/3 Elemental creature with vigilance, hexproof, and haste until your next turn. It's still a land.\n−2: Mill three cards. You may put a permanent card from among the milled cards into your hand.\n−7: You get an emblem with \"You may play lands and cast permanent spells from your graveyard.\"",
+  "manaCost": "{1}{G}{G}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Vorinclex, Monstrous Raider",
+  "typeLine": "Legendary Creature — Phyrexian Praetor",
+  "oracleText": "Trample, haste\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.\nIf an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down.",
+  "manaCost": "{4}{G}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Nissa, Who Shakes the World",
+  "typeLine": "Legendary Planeswalker — Nissa",
+  "oracleText": "Whenever you tap a Forest for mana, add an additional {G}.\n+1: Put three +1/+1 counters on up to one target noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with vigilance and haste that's still a land.\n−8: You get an emblem with \"Lands you control have indestructible.\" Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{3}{G}{G}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Djeru, With Eyes Open",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Vigilance\nWhen Djeru enters, you may search your library for a planeswalker card, reveal it, put it into your hand, then shuffle.\nIf a source would deal damage to a planeswalker you control, prevent 1 of that damage.",
+  "manaCost": "{3}{W}{W}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Liliana, Dreadhorde General",
+  "typeLine": "Legendary Planeswalker — Liliana",
+  "oracleText": "Whenever a creature you control dies, draw a card.\n+1: Create a 2/2 black Zombie creature token.\n−4: Each player sacrifices two creatures of their choice.\n−9: Each opponent chooses a permanent they control of each permanent type and sacrifices the rest.",
+  "manaCost": "{4}{B}{B}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Oko, Thief of Crowns",
+  "typeLine": "Legendary Planeswalker — Oko",
+  "oracleText": "+2: Create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\n+1: Target artifact or creature loses all abilities and becomes a green Elk creature with base power and toughness 3/3.\n−5: Exchange control of target artifact or creature you control and target creature an opponent controls with power 3 or less.",
+  "manaCost": "{1}{G}{U}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Tevesh Szat, Doom of Fools",
+  "typeLine": "Legendary Planeswalker — Szat",
+  "oracleText": "+2: Create two 0/1 black Thrull creature tokens.\n+1: You may sacrifice another creature or planeswalker. If you do, draw two cards, then draw another card if the sacrificed permanent was a commander.\n−10: Gain control of all commanders. Put all commanders from the command zone onto the battlefield under your control.\nTevesh Szat, Doom of Fools can be your commander.\nPartner",
+  "manaCost": "{4}{B}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Karn, the Great Creator",
+  "typeLine": "Legendary Planeswalker — Karn",
+  "oracleText": "Activated abilities of artifacts your opponents control can't be activated.\n+1: Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness each equal to its mana value.\n−2: You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile. Put that card into your hand.",
+  "manaCost": "{4}",
+  "loyalty": "5"
+ }
+]
