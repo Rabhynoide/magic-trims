@@ -28,6 +28,26 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Comet, Stellar Pup : « [+2] » / « [−1] » (la loyauté change comme pour une capacité de loyauté), « [+1], and you may activate ~'s loyalty ability two more times this turn ».
+  if ((m = /^\[([+−-])(\d+)\](?:,? and you may activate ~'s loyalty ability (a|an|one|two|three) more times? this turn)?$/i.exec(s))) {
+    result.effects.push({ type: "counterSelf", kind: "loyalty", count: (m[1] === "+" ? 1 : -1) * parseInt(m[2]!, 10) });
+    if (m[3]) result.effects.push({ type: "extraLoyaltySelf", count: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[3].toLowerCase() as "a"] });
+    return true;
+  }
+  // Comet, Stellar Pup : « ~ deals damage equal to the number of loyalty counters on him to a creature or player » (le lanceur choisit à la résolution).
+  if (/^~ deals damage equal to the number of loyalty counters on (?:him|her|it|~) to a creature or player$/i.test(s)) {
+    result.effects.push({ type: "selfCounterDamageChoice", kind: "loyalty" });
+    return true;
+  }
+  // Teferi, Hero of Dominaria −3 : « Put target nonland permanent into its owner's library third from the top. »
+  if ((m = /^put (up to one )?target (.+?) into its owner's library (second|third|fourth|fifth) from the top$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (filter) {
+      const rank = { second: 2, third: 3, fourth: 4, fifth: 5 }[m[3]!.toLowerCase() as "second"];
+      result.effects.push({ type: "permanentToLibrary", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }), position: rank - 1 });
+      return true;
+    }
+  }
   // Chaos Warp.
   // Ominous Cemetery : « Target creature's owner shuffles it into their library. » ; « Shuffle target creature into its owner's library. »
   if ((m = /^(?:the owner of target (.+?) shuffles it into their library|target (.+?)'s owner shuffles it into their library|shuffle target (.+?) into its owner's library)$/i.exec(s))) {

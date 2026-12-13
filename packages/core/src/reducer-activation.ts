@@ -8,7 +8,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, type ManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
+import { countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -81,7 +81,7 @@ export function activateAbility(
     if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
   }
   if (!ability.mana) {
-    if (ability.sorcery) assertSorceryTiming(g, actor, "activer cette capacité");
+    if (ability.sorcery && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
     else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
       throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
     }

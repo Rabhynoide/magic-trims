@@ -215,6 +215,13 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
+  // Liliana of the Veil −6 : « Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice. »
+  if ((m = /^separate all permanents (target player|target opponent) controls into two piles$/i.exec(s)) &&
+    /^that (?:player|opponent) sacrifices all permanents in the pile of their choice\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "separatePermanentsSacrifice", target: target(playerTarget(m[1]!)) });
+    followUps.push(/^that (?:player|opponent) sacrifices all permanents in the pile of their choice$/i);
+    return true;
+  }
   // Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. »
   if ((m = /^exile all but the bottom card of (target player|target opponent)'s library$/i.exec(s))) {
     result.effects.push({ type: "exileAllButBottom", target: target(playerTarget(m[1]!)) });

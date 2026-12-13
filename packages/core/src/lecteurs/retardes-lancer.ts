@@ -156,6 +156,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Teferi, Hero of Dominaria +1 : « At the beginning of the next end step, untap up to two lands. » : un corps qui se lit seul (sans « that / it »), 603.7.
+  if ((m = /^at the beginning of the next end step, (.+)$/i.exec(s)) && !/\b(?:that|those|it|its|them|they|this)\b/i.test(m[1]!)) {
+    const ability = parsePermanentAbilities(`At the beginning of the end step, ${m[1]!}.`, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      result.effects.push({ type: "delayedNextEnd", body: m[1]! });
+      return true;
+    }
+  }
   // Breathkeeper Seraph (don d'âme liée) : « When this creature dies, you may return it to the battlefield under its owner's control at the
   // beginning of your next upkeep. » : une capacité retardée (603.7) ; le « may » se décide à sa résolution, la carte doit être encore au cimetière.
   if ((m = /^(you may )?return (?:it|~) to the battlefield under its owner's control at the beginning of your next upkeep$/i.exec(s))) {

@@ -124,6 +124,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if ((m = new RegExp(`^discards? ${NUM} cards?( at random)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
     return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, ...(m[2] ? { random: true } : {}) }];
   }
+  // Exiler de sa main (Karn Liberated +4 : « Target player exiles a card from their hand. »), ou un permanent au choix (Nicol Bolas, Dragon-God +1 :
+  // « Each opponent exiles a card from their hand or a permanent they control. ») : le joueur choisit, ce n'est pas une défausse.
+  if ((m = new RegExp(`^exiles? ${NUM} cards? from (?:their|your) hand( or a permanent (?:they|you) control)?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") {
+    return [{ type: "discardPlayers", who: who(), count: amount(m[1]!) as number, exile: true, ...(m[2] ? { orPermanent: true } : {}) }];
+  }
   if (/^discards? (?:(?:their|your) hand|all the cards in (?:their|your) hand)$/i.test(rest)) return [{ type: "discardHand", who: who() }];
   // Meuler (701.17) : « mills three cards », « mills cards equal to … », « mills X cards, where X is … ».
   if ((m = new RegExp(`^mills? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "mill", who: who(), count: amount(m[1]!) }];
@@ -213,6 +218,13 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
       const own = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(right);
       const second = own ? parsePlayerSentenceWith(right, tgt, last, lastPlayer) : parseVerb(right, who, last, subject);
       if (second) return [...first, ...second];
+    }
+    // Deux verbes séparés par une virgule : « you gain 7 life, draw seven cards » (Ugin, the Spirit Dragon −10).
+    const comma = rest.split(/, (?=[a-z])/i);
+    if (comma.length === 2) {
+      const first = parseVerb(comma[0]!, who, last, subject);
+      const second = first ? parseVerb(comma[1]!, who, last, subject) : null;
+      if (first && second) return [...first, ...second];
     }
     return null;
   };

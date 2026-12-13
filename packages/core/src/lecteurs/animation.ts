@@ -165,6 +165,14 @@ export function lireAnimation(c: Lecture): boolean {
       return true;
     }
   }
+  // Elspeth, Storm Slayer 0 : « Put a +1/+1 counter on each creature you control. Those creatures gain flying until your next turn. »
+  if ((m = /^those creatures (gains? .+|gets? .+)$/i.exec(s)) && prev?.type === "counterAll" && prev.filter.controller === "you") {
+    const inner = parseSpellEffects(`Creatures you control ${m[1]!}.`, cardName).effects;
+    if (inner.length === 1 && inner[0]!.type === "grantAll") {
+      result.effects.push({ ...inner[0]!, filter: prev.filter });
+      return true;
+    }
+  }
   // Emeria Shepherd : « If that land is a Plains, you may return that nonland permanent card to the battlefield instead. »
   if ((m = /^[Ii]f that land is an? (Plains|Island|Swamp|Mountain|Forest), you may return (?:that [a-z -]+? card|it) to the battlefield instead$/.exec(s)) && prev?.type === "fromGraveyard" && prev.to === "hand" && !prev.battlefieldIfEvent) {
     prev.battlefieldIfEvent = m[1]!;

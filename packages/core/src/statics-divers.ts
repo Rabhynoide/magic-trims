@@ -3,7 +3,7 @@ import { GOADED_BY } from "./text.js";
 import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
-import { battlefield, staticsOf, staticsOfKind } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfKind } from "./statics-acces.js";
 import { COLOR_WORDS } from "./statics-filtres.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
@@ -52,6 +52,13 @@ export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): num
   const twice = battlefield(g).some((o) => o.controllerId === card.controllerId && staticsOfKind(g, o, "loyaltyTwice").some((s) => s.kind === "loyaltyTwice"));
   const extra = card.extraLoyalty?.turn === g.turn.number ? card.extraLoyalty.count : 0;
   return (twice ? 2 : 1) + extra;
+}
+
+
+/** The Wandering Emperor, emblème de Teferi, Temporal Archmage : ce planeswalker peut activer ses capacités de loyauté à la vitesse d'un éphémère (et au tour de n'importe quel joueur pour l'emblème). */
+export function loyaltyAtInstantSpeed(g: GameState, card: CardInstance): boolean {
+  if (staticsOfKind(g, card, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.ifEntered && card.enteredTurn === g.turn.number)) return true;
+  return [...battlefield(g), ...emblems(g)].some((o) => o.controllerId === card.controllerId && staticsOfKind(g, o, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.all));
 }
 
 

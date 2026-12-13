@@ -1233,6 +1233,8 @@ export interface GameState {
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
   openingHandActionsDone?: boolean;
+  /** 727 : la partie sera recommencée dès que la capacité qui la recommence aura fini de se résoudre (`reducer-restart.ts`) ; `keep` : cartes laissées en exil, `putOnBattlefield` : puis sur le champ de bataille sous le contrôle de `controllerId`. */
+  restartPending?: { controllerId: PlayerId; keep: CardInstanceId[]; putOnBattlefield: boolean };
   combat: CombatState | null;
   planarDeck: CardInstanceId[];
   plane: CardInstanceId[];

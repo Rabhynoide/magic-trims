@@ -265,7 +265,12 @@ export function lireTete(c: Lecture): boolean {
   // Table de dé (706.2) : « 1—9 | Effet. » (tiret long ou court).
   // « 15+ | … » (706.3a) : le résultat N ou plus.
   const row = /^(\d+)(?:\s*[—–-]\s*(\d+)|(\+))? \| (.+)$/.exec(s);
-  if (row && result.effects.some((e) => e.type === "rollDie")) {
+  // Comet, Stellar Pup : « 1 or 2 — … », « 3 — … », « 4 or 5 — … » (lignes de capacité de loyauté liées au dé).
+  const rowDash = /^(\d+)(?: or (\d+))? — (.+)$/.exec(s);
+  if (!row && rowDash && result.effects.some((e) => e.type === "rollDie")) {
+    c.rollRow = { from: result.effects.length, min: parseInt(rowDash[1]!, 10), max: parseInt(rowDash[2] ?? rowDash[1]!, 10) };
+    s = c.s = rowDash[3]!;
+  } else if (row && result.effects.some((e) => e.type === "rollDie")) {
     c.rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: row[3] ? Number.MAX_SAFE_INTEGER : parseInt(row[2] ?? row[1]!, 10) };
     s = c.s = row[4]!;
   } else if (c.rollRow) c.rollRow.from = result.effects.length;

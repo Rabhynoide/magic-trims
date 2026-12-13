@@ -37,8 +37,8 @@ export function selfToTilde(oracleText: string, cardName: string): string {
 /** Les modes (« • … ») rejoignent la ligne « Choose one — » qui les annonce. */
 export function joinModes(oracleText: string): string {
   // Tables de dé (706.2) : « 1—9 | … » se rattache à la ligne qui lance le dé ; « 15+ | … » aussi, après une ligne de table de dé
-  // (pas les paliers de station « 9+ | », 702.184).
-  return oracleText.replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
+  // (pas les paliers de station « 9+ | », 702.184). Comet, Stellar Pup : « 1 or 2 — … » (lignes liées au dé, sans barre).
+  return oracleText.replace(/\n\s*•/g, " •").replace(/\n(?=\d+(?:\s*[—–-]\s*\d+)? \| )/g, " ").replace(/\n(?=\d+(?: or \d+)? — )/g, " ").replace(/(\broll (?:a|an|one or more) d\d+[^\n]*? \d+(?:\s*[—–-]\s*\d+)? \| [^\n]*)\n(?=\d+\+ \| )/gi, "$1 ");
 }
 
 export function oracleLines(oracleText: string): string[] {

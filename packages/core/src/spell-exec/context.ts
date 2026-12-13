@@ -368,11 +368,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
     return { ...filter, named: stateOf(g, src).name };
   };
+  const withX = (f: Parameters<typeof matchesPermanent>[2]): Parameters<typeof matchesPermanent>[2] => {
+    if (!f.manaValueX) return f;
+    const { manaValueX, ...rest } = f;
+    return manaValueX === "max" ? { ...rest, maxManaValue: x } : { ...rest, minManaValue: x, maxManaValue: x };
+  };
   const allMatching = (filter: Parameters<typeof matchesPermanent>[2]) =>
     g.turnOrder
       .flatMap((id) => g.players[id]!.zones.battlefield)
       .map((id) => g.cards[id]!)
-      .filter((c) => matchesPermanent(g, c, selfNamed(filter), caster.id))
+      // Ugin, the Spirit Dragon −X : « each permanent with mana value X or less » : le X de la capacité (107.3m).
+      .filter((c) => matchesPermanent(g, c, withX(selfNamed(filter)), caster.id))
       // Raise the Palisade : le type choisi en lançant le sort (« that aren't of the chosen type »).
       .filter((c) => {
         if (!filter.chosenType) return true;
@@ -435,6 +441,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const instance = newInstance(g, id, owner.id, "battlefield");
         instance.isToken = true;
         if (token.linkExile && ability) instance.exileLink = ability.sourceId;
+        if (token.linkExiledCard) {
+          // Ugin, the Ineffable : la carte exilée juste avant est liée à ce jeton (607.2a), et lui seul la rend en quittant le champ de bataille.
+          instance.exileLink = instance.instanceId;
+          for (const exiledId of state.exiledThisWay) if (g.cards[exiledId]?.zone === "exile") editCard(g, exiledId).exiledWith = instance.instanceId;
+        }
         instance.tapped = tapped;
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);
