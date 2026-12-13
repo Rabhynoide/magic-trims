@@ -1,1 +1,0 @@
-- **Deck Commodore Guff, cartes simples** : Ajani Vengeant (−7 sur les terrains d'un joueur), Elspeth Resplendent, Ichormoon Gauntlet (capacités de loyauté données, marqueur en plus), Jaya Ballard, Karn Scion of Urza, Kasmina (taxe sur les sorts qui visent sa créature), Teferi Master of Time et Teferi Who Slows the Sunset sont désormais gérés automatiquement. Moteur 92.
