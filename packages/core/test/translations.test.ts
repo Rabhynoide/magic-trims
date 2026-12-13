@@ -19,6 +19,8 @@ describe("traductions partagées entre joueurs", () => {
     const carte = (u: string) => cleanTranslations("fr", { a: { lang: "fr", name: "A", image: img(u) } })!.cards.a;
     expect(carte("https://i.imgur.com/x.png")).toHaveProperty("image");
     expect(carte("https://cdn.discordapp.com/attachments/1/2/x.png?ex=3&is=4")).toHaveProperty("image");
+    expect(carte("https://www.magic-ville.com/fr/scans/a/b.jpg")).toHaveProperty("image");
+    expect(carte("https://smfcorp.net/cartes/a.png")).toHaveProperty("image");
     expect(carte("http://i.imgur.com/x.png")).not.toHaveProperty("image");
     expect(carte("https://exemple.org/x.png")).not.toHaveProperty("image");
   });

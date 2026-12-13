@@ -404,7 +404,7 @@ const PAGE = `<!DOCTYPE html>
     <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th><th></th></tr></thead><tbody></tbody></table>
     <button id="manq-prec" class="secondaire" hidden>Précédentes</button><button id="manq-suiv" class="secondaire" hidden>Suivantes</button>
     <h3 style="font-size:1rem">Traductions saisies à la main</h3>
-    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Le lien d'image est facultatif (carte générée : Discord, Imgur ou Scryfall). Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
+    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Le lien d'image est facultatif (carte générée : Discord, Imgur, Magic-Ville, smfcorp.net ou Scryfall). Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
     <form id="saisie" hidden>
       <p id="saisie-carte"></p>
       <p><input id="saisie-nom" placeholder="Nom traduit (obligatoire)" style="width:24rem"></p>
