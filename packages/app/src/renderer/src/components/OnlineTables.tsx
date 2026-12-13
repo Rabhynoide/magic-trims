@@ -52,6 +52,14 @@ export function OnlineTables(props: { community: Community }) {
       setBusy(false);
     }
   };
+  const watch = async (id: string) => {
+    setBusy(true);
+    try {
+      await session.spectateOnlineTable(id);
+    } finally {
+      setBusy(false);
+    }
+  };
   const create = async () => {
     if (!window.magic) return;
     setBusy(true);
@@ -98,9 +106,21 @@ export function OnlineTables(props: { community: Community }) {
                 {t.players.length}/{t.maxPlayers} joueurs · {t.started ? "partie en cours" : "salon ouvert"}
                 {t.maxBracket !== undefined && ` · tranche ${t.maxBracket} max`}
               </span>
-              <button disabled={busy || !!versionProblem || (!t.seated && (t.started || full))} onClick={() => void enter(t.id)}>
-                {label}
-              </button>
+              <span className="row">
+                {t.started && !t.seated && (
+                  <button
+                    data-testid="regarder"
+                    disabled={busy || !!versionProblem}
+                    title="Regarder la partie sans jouer : tu vois la table et le journal, jamais les mains ni les bibliothèques."
+                    onClick={() => void watch(t.id)}
+                  >
+                    👁 Regarder{t.spectators ? ` (${t.spectators})` : ""}
+                  </button>
+                )}
+                <button disabled={busy || !!versionProblem || (!t.seated && (t.started || full))} onClick={() => void enter(t.id)}>
+                  {label}
+                </button>
+              </span>
             </li>
           );
         })}

@@ -183,6 +183,8 @@ export interface OnlineTable {
   maxBracket?: number;
   started: boolean;
   finished: boolean;
+  /** Spectateurs connectés (absent d'un serveur plus ancien). */
+  spectators?: number;
   /** Ouverte par ce joueur. */
   mine: boolean;
   /** Ce joueur y a une place (il peut la reprendre même si la partie a commencé). */

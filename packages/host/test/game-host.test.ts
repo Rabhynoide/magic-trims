@@ -353,6 +353,98 @@ describe("partie", () => {
     expect(Object.keys(back.last("state").view.cardData).length).toBeGreaterThan(0);
   });
 
+  describe("spectateur", () => {
+    const spectate = (host: GameHost, id = "spec") => {
+      const spec = new Conn(host, id);
+      spec.send({ type: "hello", protocol: PROTOCOL_VERSION, name: "Curieux", spectator: true });
+      return spec;
+    };
+
+    it("regarde la partie sans voir aucune main ni bibliothèque, et sans prendre de place", () => {
+      const { host, conns } = kept();
+      const spec = spectate(host);
+      expect(spec.last("welcome")).toMatchObject({ spectator: true, isHost: false });
+      const view = spec.last("state").view;
+      expect(view.spectator).toBe(true);
+      for (const p of Object.values(view.players)) {
+        expect(p.zones.hand.every((c) => c.hidden)).toBe(true);
+        expect(p.zones.library.every((c) => c.hidden)).toBe(true);
+      }
+      // Les données des cartes cachées ne partent pas non plus.
+      const hiddenIds = new Set(
+        Object.values(host.state!.players).flatMap((p) => [...p.zones.hand, ...p.zones.library].map((id) => host.state!.cards[id]!.cardId)),
+      );
+      const publicIds = new Set(
+        Object.values(host.state!.cards).filter((c) => c.zone !== "hand" && c.zone !== "library").map((c) => c.cardId),
+      );
+      for (const id of Object.keys(view.cardData)) expect(!hiddenIds.has(id) || publicIds.has(id)).toBe(true);
+      // Ni salon ni place prise : les joueurs ne voient pas de quatrième joueur.
+      expect(spec.received.some((m) => m.type === "lobby")).toBe(false);
+      expect(conns[0]!.last("lobby").lobby.players).toHaveLength(3);
+      expect(host.summary().spectators).toBe(1);
+    });
+
+    it("suit la partie, mais ne peut rien faire", () => {
+      const { host, conns, welcomes } = kept();
+      const spec = spectate(host);
+      const active = host.state!.turn.activePlayerId;
+      const i = welcomes.findIndex((w) => w.playerId === active);
+      const version = host.state!.version;
+      conns[i]!.send({ type: "action", requestId: "r1", action: { type: "rollDie", sides: 6 } });
+      expect(spec.last("state").view.version).toBe(version + 1);
+
+      const before = host.state!.version;
+      for (const msg of [
+        { type: "action", requestId: "x", action: { type: "passTurn" } },
+        { type: "chat", text: "coucou" },
+        { type: "start" },
+        { type: "kick", playerId: welcomes[1]!.playerId },
+      ] as ClientMessage[]) {
+        spec.send(msg);
+        expect(spec.last("error").message).toBe("Un spectateur ne peut rien faire dans la partie.");
+      }
+      expect(host.state!.version).toBe(before);
+      expect(conns[0]!.received.some((m) => m.type === "chat")).toBe(false);
+    });
+
+    it("refuse avant le début de la partie, aux joueurs assis et au-delà de la limite", () => {
+      const s = setup(2);
+      const early = spectate(s.host, "early");
+      expect(early.last("error")).toMatchObject({ fatal: true });
+      expect(early.received.some((m) => m.type === "state")).toBe(false);
+
+      const { host } = kept();
+      for (let i = 0; i < 8; i++) expect(spectate(host, `s${i}`).last("welcome").spectator).toBe(true);
+      expect(spectate(host, "s9").last("error").message).toBe("Il y a déjà trop de spectateurs à cette table.");
+    });
+
+    it("refuse un membre déjà assis à la table (il reprend sa place)", () => {
+      const host = new GameHost({ hostKey: "k", seed: 3, hostAccount: "a1" });
+      const a = new Conn(host, "a", { account: "a1", name: "Alice" });
+      const b = new Conn(host, "b", { account: "a2", name: "Bruno" });
+      a.hello("Alice");
+      b.hello("Bruno");
+      a.send({ type: "setDeck", deck: fakeDeck("A") });
+      b.send({ type: "setDeck", deck: fakeDeck("B") });
+      a.send({ type: "start" });
+      expect(host.started).toBe(true);
+      const again = new Conn(host, "again", { account: "a2", name: "Bruno" });
+      again.send({ type: "hello", protocol: PROTOCOL_VERSION, name: "Bruno", spectator: true });
+      expect(again.last("error")).toMatchObject({ fatal: true });
+      const other = new Conn(host, "other", { account: "a3", name: "Chloé" });
+      other.send({ type: "hello", protocol: PROTOCOL_VERSION, name: "Chloé", spectator: true });
+      expect(other.last("welcome").spectator).toBe(true);
+    });
+
+    it("libère sa place à la déconnexion", () => {
+      const { host } = kept();
+      spectate(host);
+      expect(host.summary().spectators).toBe(1);
+      host.disconnect("spec");
+      expect(host.summary().spectators).toBe(0);
+    });
+  });
+
   it("reprend une partie sauvegardée", () => {
     const { snapshots, welcomes } = started();
     const restored = GameHost.restore(snapshots.at(-1)!, { hostKey: "secret" });

@@ -40,6 +40,8 @@ interface GameClientOptions {
   app?: AppVersion;
   /** Tables du serveur en ligne : jeton d'appareil du serveur central, vérifié à chaque connexion. */
   auth?: string;
+  /** Regarder la partie sans y jouer (aucune action, ni main ni bibliothèque). */
+  spectator?: boolean;
   /** Par défaut, le WebSocket global (navigateur, Electron, Node 22+). */
   createSocket?: WebSocketFactory;
   /** Se reconnecter automatiquement après une coupure (vrai par défaut). */
@@ -49,7 +51,7 @@ interface GameClientOptions {
 }
 
 interface ClientEvents {
-  welcome: { playerId: PlayerId; token: string; isHost: boolean };
+  welcome: { playerId: PlayerId; token: string; isHost: boolean; spectator?: boolean };
   lobby: LobbyState;
   state: GameView;
   /** Chrono de réflexion : `remainingMs` est compté à partir de `receivedAt` (heure locale). */
@@ -218,6 +220,7 @@ export class GameClient {
       if (this.options.hostKey) hello.hostKey = this.options.hostKey;
       if (this.options.app) hello.app = this.options.app;
       if (this.options.auth) hello.auth = this.options.auth;
+      if (this.options.spectator) hello.spectator = true;
       this.send(hello);
     };
     socket.onmessage = (ev) => {
@@ -255,7 +258,7 @@ export class GameClient {
         this.playerId = msg.playerId;
         this.token = msg.token;
         this.isHost = msg.isHost;
-        this.emit("welcome", { playerId: msg.playerId, token: msg.token, isHost: msg.isHost });
+        this.emit("welcome", { playerId: msg.playerId, token: msg.token, isHost: msg.isHost, ...(msg.spectator ? { spectator: true } : {}) });
         break;
       case "lobby":
         this.lobby = msg.lobby;

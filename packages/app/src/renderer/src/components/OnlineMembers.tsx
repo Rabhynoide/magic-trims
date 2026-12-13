@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { session } from "../session";
 import type { MemberPresence, OnlineMember } from "@magic-trims/core";
 import type { Community } from "../community";
 
@@ -71,6 +72,15 @@ export function OnlineMembers(props: { community: Community }) {
               {m.me && " (toi)"} · {LABELS[m.presence]}
               {m.table && !m.table.started && " · au salon"}
             </span>
+            {m.table?.started && !m.me && (
+              <button
+                data-testid="regarder-membre"
+                title={`Regarder la partie de ${m.name} (sans jouer, sans voir les mains)`}
+                onClick={() => void session.spectateOnlineTable(m.table!.id)}
+              >
+                👁 Regarder
+              </button>
+            )}
           </li>
         ))}
       </ul>
