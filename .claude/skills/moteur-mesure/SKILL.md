@@ -42,7 +42,7 @@ Pour regarder une carte précise : `jq '."Nom de la carte"' <tmp>/photo-moteur/a
 - Description de la PR : « Commander full A → B (+N), 0 baisse », plus les lectures changées acceptées.
 - Note `changelog.d/<N>.md` (nombre de cartes gérées) et `docs/connaissances/etat-chantiers.md` (nouveau total, restes chiffrés) : voir **preparer-pr**.
 
-- **Accueil de l'appli** : `node scripts/photo-moteur/stats.mjs <tmp>/photo-moteur/apres.json <date du bulk>` met à jour `packages/app/src/renderer/src/data/stats-cartes.json` (cartes gérées / légales en Commander affichées sous le titre). À faire quand le total change, dans la PR ; sans pression : un chiffre un peu en retard est acceptable.
+- **Accueil de l'appli** : calculé automatiquement à chaque release (job `stats-cartes` de `build.yml` : `snap.mts` + `stats.mjs` sur le bulk du jour, injecté dans l'installateur). Plus rien à faire dans les PR ; `stats-cartes.json` du dépôt n'est qu'une valeur de repli.
 
 Méthode manuelle (si besoin) : `npx tsx scripts/photo-moteur/snap.mts avant.json` sur l'état avant (`ROOT=<autre copie>` pour photographier une autre copie), même chose après, puis `node scripts/photo-moteur/cmp.mjs avant.json apres.json`.
 
