@@ -58,6 +58,7 @@ export function loyaltyActivationsAllowed(g: GameState, card: CardInstance): num
 /** The Wandering Emperor, emblème de Teferi, Temporal Archmage : ce planeswalker peut activer ses capacités de loyauté à la vitesse d'un éphémère (et au tour de n'importe quel joueur pour l'emblème). */
 export function loyaltyAtInstantSpeed(g: GameState, card: CardInstance): boolean {
   if (staticsOfKind(g, card, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.ifEntered && card.enteredTurn === g.turn.number)) return true;
+  if (staticsOfKind(g, card, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.self)) return true;
   return [...battlefield(g), ...emblems(g)].some((o) => o.controllerId === card.controllerId && staticsOfKind(g, o, "loyaltyAtInstant").some((s) => s.kind === "loyaltyAtInstant" && s.all));
 }
 

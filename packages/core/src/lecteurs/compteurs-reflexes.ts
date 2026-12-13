@@ -54,10 +54,36 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "token" }>).goadWhileSource = true;
     return true;
   }
+  // Ichormoon Gauntlet : « Choose a counter on target permanent. Put an additional counter of that kind on that permanent. »
+  if (/^choose a counter on target permanent$/i.test(s) && /^put an additional counter of that kind on that permanent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "extraCounterKindTarget", target: target({ label: "permanent", permanent: { types: [], notTypes: [] } }) });
+    followUps.push(/^put an additional counter of that kind on that permanent$/i);
+    return true;
+  }
   // The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. »
   if ((m = /^for each (.+?), choose a counter on it$/i.exec(s)) && parsePermanentFilter(m[1]!) && /^you may put an additional counter of that kind on that permanent\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     result.effects.push({ type: "extraCounterKindEach", filter: parsePermanentFilter(m[1]!)! });
     followUps.push(/^you may put an additional counter of that kind on that permanent$/i);
+    return true;
+  }
+  // Elspeth Resplendent : « Choose up to one target creature. Put a +1/+1 counter and a counter from among flying, first strike, lifelink, or vigilance on it. »
+  if ((m = /^choose (up to one )?target (creature)$/i.exec(s))) {
+    const next = /^put a \+1\/\+1 counter and a counter from among (.+?) on it\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const kinds = next?.[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean) ?? [];
+    if (next && kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k])) {
+      const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] }, ...(m[1] ? { upTo: true } : {}) });
+      result.effects.push({ type: "counterTarget", target: t, kind: "+1/+1", count: 1 }, { type: "counterTarget", target: t, kind: kinds[0]!, count: 1, choiceKinds: kinds });
+      followUps.push(/^put a \+1\/\+1 counter and a counter from among .+ on it$/i);
+      return true;
+    }
+  }
+  // Teferi, Who Slows the Sunset : « Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the chosen permanents you don't control. You gain 2 life. »
+  if ((m = /^choose up to one target (artifact), up to one target (creature), and up to one target (land)$/i.exec(s)) &&
+    /^untap the chosen permanents you control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^tap the chosen permanents you don't control\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+    const ts = [m[1]!, m[2]!, m[3]!].map((k) => target({ label: k.toLowerCase() === "artifact" ? "artefact" : k.toLowerCase() === "creature" ? "créature" : "terrain", permanent: { types: [k.toLowerCase()], notTypes: [] }, upTo: true }));
+    result.effects.push({ type: "untapTapChosen", targets: ts });
+    followUps.push(/^untap the chosen permanents you control$/i, /^tap the chosen permanents you don't control$/i);
     return true;
   }
   // The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it. » (la cible de l'effet précédent).

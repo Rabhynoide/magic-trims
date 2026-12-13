@@ -43,6 +43,7 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
   manaCombo: "count",
   setLife: "value",
   twoPiles: "count",
+  revealOpponentPicks: "count",
 };
 
 /** Multiplie un décompte par un nombre fixe (« 2 damage for each » : 2 × le décompte). */

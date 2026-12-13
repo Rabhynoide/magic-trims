@@ -38,6 +38,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
 | Deck Sefris of the Hidden Ways (cartes délicates) | `docs/regles/deck-sefris-delicates.md` | 5 |
 | Deck Mutant Menace (cartes délicates) | `docs/regles/deck-mutant-menace-delicates.md` | 7 |
+| Deck Commodore Guff (cartes simples) | `docs/regles/deck-commodore-guff-simples.md` | 10 |
 | Deck Mutant Menace (cartes simples) | `docs/regles/deck-mutant-menace-simples.md` | 18 |
 | Deck Grand Larceny (cartes simples) | `docs/regles/deck-grand-larceny-simples.md` | 11 |
 | Deck Grand Larceny (cartes délicates) | `docs/regles/deck-grand-larceny-delicates.md` | 7 |

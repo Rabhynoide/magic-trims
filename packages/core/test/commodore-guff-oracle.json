@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Ajani Vengeant",
+    "typeLine": "Legendary Planeswalker — Ajani",
+    "manaCost": "{2}{R}{W}",
+    "oracleText": "+1: Target permanent doesn't untap during its controller's next untap step.\n−2: Ajani deals 3 damage to any target and you gain 3 life.\n−7: Destroy all lands target player controls.",
+    "loyalty": "3"
+  },
+  {
+    "name": "Elspeth Resplendent",
+    "typeLine": "Legendary Planeswalker — Elspeth",
+    "manaCost": "{3}{W}{W}",
+    "oracleText": "+1: Choose up to one target creature. Put a +1/+1 counter and a counter from among flying, first strike, lifelink, or vigilance on it.\n−3: Look at the top seven cards of your library. You may put a permanent card with mana value 3 or less from among them onto the battlefield with a shield counter on it. Put the rest on the bottom of your library in a random order.\n−7: Create five 3/3 white Angel creature tokens with flying.",
+    "loyalty": "5"
+  },
+  {
+    "name": "Ichormoon Gauntlet",
+    "typeLine": "Artifact",
+    "manaCost": "{2}{U}",
+    "oracleText": "Planeswalkers you control have \"[0]: Proliferate\" and \"[−12]: Take an extra turn after this one.\"\nWhenever you cast a noncreature spell, choose a counter on target permanent. Put an additional counter of that kind on that permanent.",
+    "loyalty": null
+  },
+  {
+    "name": "Jaya Ballard",
+    "typeLine": "Legendary Planeswalker — Jaya",
+    "manaCost": "{2}{R}{R}{R}",
+    "oracleText": "+1: Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells.\n+1: Discard up to three cards, then draw that many cards.\n−8: You get an emblem with \"You may cast instant and sorcery spells from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.\"",
+    "loyalty": "5"
+  },
+  {
+    "name": "Karn, Scion of Urza",
+    "typeLine": "Legendary Planeswalker — Karn",
+    "manaCost": "{4}",
+    "oracleText": "+1: Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it.\n−1: Put a card you own with a silver counter on it from exile into your hand.\n−2: Create a 0/0 colorless Construct artifact creature token with \"This token gets +1/+1 for each artifact you control.\"",
+    "loyalty": "5"
+  },
+  {
+    "name": "Kasmina, Enigmatic Mentor",
+    "typeLine": "Legendary Planeswalker — Kasmina",
+    "manaCost": "{3}{U}",
+    "oracleText": "Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast.\n−2: Create a 2/2 blue Wizard creature token. Draw a card, then discard a card.",
+    "loyalty": "5"
+  },
+  {
+    "name": "Teferi, Master of Time",
+    "typeLine": "Legendary Planeswalker — Teferi",
+    "manaCost": "{2}{U}{U}",
+    "oracleText": "You may activate loyalty abilities of Teferi on any player's turn any time you could cast an instant.\n+1: Draw a card, then discard a card.\n−3: Target creature you don't control phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)\n−10: Take two extra turns after this one.",
+    "loyalty": "3"
+  },
+  {
+    "name": "Teferi, Who Slows the Sunset",
+    "typeLine": "Legendary Planeswalker — Teferi",
+    "manaCost": "{2}{W}{U}",
+    "oracleText": "+1: Choose up to one target artifact, up to one target creature, and up to one target land. Untap the chosen permanents you control. Tap the chosen permanents you don't control. You gain 2 life.\n−2: Look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.\n−7: You get an emblem with \"Untap all permanents you control during each opponent's untap step\" and \"You draw a card during each opponent's draw step.\"",
+    "loyalty": "4"
+  }
+]

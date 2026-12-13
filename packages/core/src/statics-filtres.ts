@@ -296,6 +296,8 @@ export function quotedGrants(text: string): { rest: string; quotes: string[] } |
     rest = q[1]!.trim();
   }
   if (quotes.length === 0 || rest.includes('"')) return null;
+  // Ichormoon Gauntlet : les coûts de loyauté d'une capacité donnée s'écrivent entre crochets (« [0]: Proliferate », « [−12]: … ») : on les lit comme un coût de loyauté ordinaire.
+  for (const [i, q] of quotes.entries()) quotes[i] = q.replace(/^\[([+−-]?(?:\d+|X))\]:/, "$1:");
   rest = rest.replace(/^ha(?:s|ve)$/i, "").replace(/,?(?: and)? ha(?:s|ve)$/i, "").trim();
   return { rest, quotes };
 }

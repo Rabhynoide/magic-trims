@@ -442,6 +442,8 @@ export function restrictionFits(r: ManaRestriction, spell: { typeLine: string; o
   const non = /^Non(artifact|creature|enchantment|instant|sorcery|planeswalker|land)$/i.exec(r.subtype);
   if (non) return !new RegExp(`\\b${non[1]!}\\b`, "i").test(spell.typeLine.split("—")[0]!);
   // « Spend this mana only to cast creature spells » : un type de carte, lu avant le tiret.
+  // « … to cast instant or sorcery spells » (Jaya Ballard) : l'un ou l'autre type.
+  if (/ or /i.test(r.subtype) && r.subtype.split(/ or /i).every((w) => RESTRICTION_TYPE_WORDS.test(w))) return r.subtype.split(/ or /i).some((w) => new RegExp(`\\b${w}\\b`, "i").test(spell.typeLine.split("—")[0]!));
   if (RESTRICTION_TYPE_WORDS.test(r.subtype)) return new RegExp(`\\b${r.subtype}\\b`, "i").test(spell.typeLine.split("—")[0]!);
   return typeLineHasCreatureType(spell.typeLine, spell.oracleText, r.subtype);
 }
