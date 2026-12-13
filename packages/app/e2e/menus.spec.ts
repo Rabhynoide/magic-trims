@@ -459,10 +459,11 @@ test("dé planaire visuel : le cube roule puis montre la face tirée", async () 
 test("salon : les decks de la communauté s'affichent dans « Choisir mon deck » et se choisissent", async () => {
   const deck = fakeDeck("Partage");
   const partage = { id: "deck-partage", name: "Deck de Bob", text: "", deck, owner: { id: "bob", name: "Bob" }, updatedAt: 0 };
+  const mien = { ...partage, id: "deck-mien", name: "Mon deck partagé", owner: { id: "alice", name: "Alice" } };
   // Faux serveur central : ne répond qu'à la liste des decks partagés.
   const serveur = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(req.url?.startsWith("/api/decks") ? { decks: [partage] } : {}));
+    res.end(JSON.stringify(req.url?.startsWith("/api/decks") ? { decks: [mien, partage] } : {}));
   });
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   const url = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
@@ -477,6 +478,8 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
     const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
     await expect(ligne).toBeVisible({ timeout: 20_000 });
     await expect(ligne).toContainText("partagé par Bob");
+    // Mes propres decks partagés n'apparaissent pas dans la communauté.
+    await expect(page.locator(".deck-table tbody tr", { hasText: "Mon deck partagé" })).toHaveCount(0);
     await ligne.click();
     // Le deck est copié dans « Mes decks » et choisi : le salon l'affiche pour moi.
     await expect(page.locator(".player-deck", { hasText: "Partage Commander" })).toBeVisible({ timeout: 20_000 });

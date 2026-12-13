@@ -496,7 +496,8 @@ export function Lobby() {
             community={{
               status: community.status,
               ...(community.error !== undefined ? { error: community.error } : {}),
-              decks: community.decks,
+              // Seuls les decks des autres : les miens sont dans « Mes decks ».
+              decks: community.decks.filter((d) => !community.isMine(d)),
               onRefresh: community.refresh,
               // Un deck de la communauté se joue en le copiant d'abord dans « Mes decks » (une seule copie par deck).
               onSelect: (shared) => {
