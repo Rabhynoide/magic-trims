@@ -77,6 +77,8 @@ export interface PermanentFacts {
   changeling?: boolean;
   manaValue?: number;
   isToken?: boolean;
+  /** Dernière information connue d'un objet parti du champ de bataille : ses marqueurs (Xenos Cunning : « a creature you control with a counter on it dies »). */
+  counters?: Record<string, number>;
 }
 
 export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter, casterId: PlayerId): boolean {
@@ -99,6 +101,13 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.maxTotalPT !== undefined && (facts.power ?? 0) + (facts.toughness ?? 0) > filter.maxTotalPT) return false;
   if (filter.notColors?.some((c) => facts.colors?.includes(c))) return false;
   if (filter.colors && !filter.colors.some((c) => facts.colors?.includes(c))) return false;
+  if (facts.counters) {
+    const total = Object.values(facts.counters).reduce((a, n) => a + Math.max(0, n), 0);
+    if (filter.counters === "none" && total > 0) return false;
+    if (filter.counters === "any" && total === 0) return false;
+    if (filter.withoutCounter && (facts.counters[filter.withoutCounter] ?? 0) > 0) return false;
+    if (filter.withCounter && (facts.counters[filter.withCounter] ?? 0) <= 0) return false;
+  }
   if (filter.minPower !== undefined && (facts.power ?? 0) < filter.minPower) return false;
   if (filter.maxPower !== undefined && (facts.power ?? 0) > filter.maxPower) return false;
   if (filter.minToughness !== undefined && (facts.toughness ?? 0) < filter.minToughness) return false;

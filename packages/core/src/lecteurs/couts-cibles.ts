@@ -433,6 +433,14 @@ export function lireCoutsCibles(c: Lecture): boolean {
     });
     return true;
   }
+  // The First Tyrannic War : « If its mana cost contains {X}, it enters with a number of +1/+1 counters on it equal to the number of lands you control. »
+  if ((m = /^if its mana cost contains \{X\}, it enters with a number of (\+1\/\+1|-1\/-1) counters on it equal to (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "putFromHand") {
+    const q = quantityOf(m[2]!, -1);
+    if (q) {
+      (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).counters = { kind: m[1]!, count: q, ifManaCostX: true };
+      return true;
+    }
+  }
   if ((m = /^you may play (?:(an|one|two|three) additional lands?|up to (two|three) additional lands) this turn$/i.exec(s))) {
     const w = (m[1] ?? m[2])!.toLowerCase();
     result.effects.push({ type: "extraLand", count: w === "an" ? 1 : (NUMBER_WORDS[w] ?? 1) });

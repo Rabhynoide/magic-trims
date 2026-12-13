@@ -763,6 +763,8 @@ type EffectBase =
       fromDefenderHand?: boolean;
       /** Zara : « Return that creature to its owner's hand at the beginning of the next end step. » */
       returnAtEnd?: boolean;
+      /** The First Tyrannic War : « If its mana cost contains {X}, it enters with a number of +1/+1 counters on it equal to … » (614.1c, `ifManaCostX` : seulement si le coût de mana de la carte contient {X}). */
+      counters?: { kind: string; count: Amount; ifManaCostX?: boolean };
     }
   /** Storm Fleet Negotiator : « Parley — each player reveals the top card of their library. For each nonland card revealed this way, you create a Map token. Then each player draws a card. » */
   | { type: "parleyMaps" }

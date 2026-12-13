@@ -676,6 +676,8 @@ export interface PermFilter {
 
 /** Un nombre lu dans le texte : « for each … », « where X is the number of … ». */
 export type CountSpec =
+  /** The Swarmlord : « for each time you've cast your commander from the command zone this game » (total, tous vos commandants). */
+  | { kind: "commanderCasts" }
   | { kind: "permanents"; filter: PermFilter }
   /** « color among permanents you control » */
   | { kind: "colors"; filter: PermFilter }

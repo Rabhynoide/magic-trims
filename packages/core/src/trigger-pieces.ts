@@ -73,8 +73,8 @@ function parseSubject(text: string): Subject | null {
 }
 
 /** Ces précisions ne se lisent que sur le champ de bataille : refusées pour un objet qui l'a quitté (mourir, quitter). */
-function needsBattlefield(f: PermanentFilter): boolean {
-  return !!(f.withKeyword || f.withoutKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified || f.state || f.counters || f.withoutCounter || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
+function needsBattlefield(f: PermanentFilter, lastKnownCounters = false): boolean {
+  return !!(f.withKeyword || f.withoutKeyword || f.withAnyKeyword || f.withAllKeywords || f.modified || f.state || (!lastKnownCounters && (f.counters || f.withoutCounter)) || f.chosenType || f.lesserPowerThanSource || f.defendingPlayer || f.maxTotalPT !== undefined);
 }
 
 const PLAYER = /^(a player|an opponent|one of your opponents|you)$/i;
@@ -111,7 +111,8 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
     if (/^enter/.test(verb)) return { on: "enters", self: false, another: s.another, creature: false, whose: "any", ...(plural ? { batched: true } : {}), ...common };
     const gone = /^(die|is put|are put)/.test(verb);
     if (gone || /^leave/.test(verb)) {
-      if (needsBattlefield(s.filter)) return null;
+      // Les marqueurs se lisent dans la dernière information connue (l'événement les porte).
+      if (needsBattlefield(s.filter, true)) return null;
       // « your graveyard » : seulement vos cartes ; « an opponent's » : celles d'un adversaire (le propriétaire).
       if (/your graveyard/.test(verb) || /an opponent's graveyard/.test(verb)) {
         if (s.filter.owner || s.filter.controller) return null;
@@ -142,7 +143,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
 /** Les faits connus d'un objet qui a quitté le champ de bataille (dernière information connue, 603.10a). */
 function lastKnownMatches(
   g: GameState,
-  info: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken?: boolean; stats?: { power: number; toughness: number } },
+  info: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken?: boolean; stats?: { power: number; toughness: number }; counters?: Record<string, number> },
   filter: PermanentFilter,
   controllerId: PlayerId,
 ): boolean {
@@ -160,6 +161,7 @@ function lastKnownMatches(
       colors: data?.colors,
       manaValue: data?.manaValue,
       isToken: info.isToken ?? card?.isToken,
+      counters: info.counters ?? {},
       ...(info.stats ?? {}),
     },
     filter,
