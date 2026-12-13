@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Filtre des couleurs des tableaux de decks : un deck apparaît s'il a au moins une des couleurs cochées (PR 735).
 - **Deck Commodore Guff, cartes simples** : Ajani Vengeant (−7 sur les terrains d'un joueur), Elspeth Resplendent, Ichormoon Gauntlet (capacités de loyauté données, marqueur en plus), Jaya Ballard, Karn Scion of Urza, Kasmina (taxe sur les sorts qui visent sa créature), Teferi Master of Time et Teferi Who Slows the Sunset sont désormais gérés automatiquement. Moteur 92 (PR 733).
 - Tableaux de decks : tri par nom et par tranche, filtres par couleurs, tranche et mode de jeu, colonne Format retirée (PR 734).
 - Salon : les decks de la communauté se choisissent dans « Choisir un deck », et l'onglet Communauté n'affiche que les decks des autres joueurs (PR 731).
