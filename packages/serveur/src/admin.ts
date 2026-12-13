@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constantTimeEqual } from "@magic-trims/central";
-import { cleanTranslations } from "@magic-trims/core";
+import { cleanTranslations, HOTES_IMAGES } from "@magic-trims/core";
 import type { CentralStore } from "@magic-trims/central";
 import type { MiseAJour } from "./mise-a-jour.js";
 import type { TraductionsDeFond } from "./traductions.js";
@@ -18,7 +18,7 @@ import type { TableInfo } from "./tables.js";
  *   POST /admin/api/annuler   lève l'attente
  *   GET  /admin/api/traductions   avancement de la récupération des traductions (par langue, préconstruits, erreurs)
  *   GET  /admin/api/manuelles     traductions saisies à la main : ?lang=fr
- *   POST /admin/api/saisir        saisit ou modifie une traduction manuelle (JSON : lang, id, name, typeLine, oracleText)
+ *   POST /admin/api/saisir        saisit ou modifie une traduction manuelle (JSON : lang, id, name, typeLine, oracleText, imageUrl facultatif)
  *   POST /admin/api/retirer       supprime une traduction manuelle (JSON : lang, id)
  *   GET  /admin/api/manquantes    cartes sans traduction : ?lang=fr&q=texte&etat=pending|none&decalage=0
  *
@@ -310,9 +310,11 @@ export function createAdmin(ctx: AdminContexte) {
           return json(res, 200, { ok: true }), true;
         }
         const vide = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-        const carte = { lang, name: vide(corps.name), typeLine: vide(corps.typeLine), oracleText: vide(corps.oracleText) };
+        const lien = vide(corps.imageUrl);
+        const carte = { lang, name: vide(corps.name), typeLine: vide(corps.typeLine), oracleText: vide(corps.oracleText), ...(lien ? { image: { small: lien, normal: lien, large: lien } } : {}) };
         const propre = cleanTranslations(lang, { [id]: carte })?.cards[id];
         if (!propre) return json(res, 400, { error: "Le nom traduit est obligatoire (texte trop long ou invalide)." }), true;
+        if (lien && !propre.image) return json(res, 400, { error: "Lien d'image refusé : il doit être en https et venir de " + HOTES_IMAGES.join(", ") + "." }), true;
         if (!ctx.store.translations.saveManual(lang, id, propre)) {
           return json(res, 409, { error: "Cette carte a déjà une traduction officielle ou d'un joueur : elle n'est pas remplacée." }), true;
         }
@@ -402,12 +404,13 @@ const PAGE = `<!DOCTYPE html>
     <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th><th></th></tr></thead><tbody></tbody></table>
     <button id="manq-prec" class="secondaire" hidden>Précédentes</button><button id="manq-suiv" class="secondaire" hidden>Suivantes</button>
     <h3 style="font-size:1rem">Traductions saisies à la main</h3>
-    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
+    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Le lien d'image est facultatif (carte générée : Discord, Imgur ou Scryfall). Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
     <form id="saisie" hidden>
       <p id="saisie-carte"></p>
       <p><input id="saisie-nom" placeholder="Nom traduit (obligatoire)" style="width:24rem"></p>
       <p><input id="saisie-type" placeholder="Type traduit" style="width:24rem"></p>
       <p><textarea id="saisie-texte" rows="6" placeholder="Texte traduit" style="width:32rem"></textarea></p>
+      <p><input id="saisie-image" placeholder="Lien de l'image de la carte (facultatif, https)" style="width:32rem"></p>
       <p><button type="submit" id="saisie-ok">Enregistrer</button> <button type="button" id="saisie-annuler" class="secondaire">Annuler</button> <span id="saisie-erreur" class="erreur"></span></p>
     </form>
     <p id="manuel-resume" class="discret"></p>
@@ -553,6 +556,7 @@ function ouvrirSaisie(id, nom, edition, numero, carte) {
   $("saisie-nom").value = carte ? carte.name : "";
   $("saisie-type").value = (carte && carte.typeLine) || "";
   $("saisie-texte").value = (carte && carte.oracleText) || "";
+  $("saisie-image").value = (carte && carte.image && carte.image.normal) || "";
   texte($("saisie-erreur"), "", "erreur");
   $("saisie").hidden = false;
   $("saisie-nom").focus();
@@ -645,7 +649,7 @@ $("manq-q").addEventListener("input", () => { clearTimeout(minuterie); minuterie
 $("saisie").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
-    await appel("POST", "saisir", { lang: langueManq, id: carteSaisie, name: $("saisie-nom").value, typeLine: $("saisie-type").value, oracleText: $("saisie-texte").value });
+    await appel("POST", "saisir", { lang: langueManq, id: carteSaisie, name: $("saisie-nom").value, typeLine: $("saisie-type").value, oracleText: $("saisie-texte").value, imageUrl: $("saisie-image").value });
     $("saisie").hidden = true;
     await rafraichirManquantes(); await rafraichirManuelles();
   } catch (err) { texte($("saisie-erreur"), err.message, "erreur"); }

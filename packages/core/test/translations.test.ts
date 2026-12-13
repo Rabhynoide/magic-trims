@@ -14,6 +14,15 @@ const image = (id: string) => ({
 });
 
 describe("traductions partagées entre joueurs", () => {
+  it("accepte les images des hébergeurs connus en https et refuse les autres", () => {
+    const img = (u: string) => ({ small: u, normal: u, large: u });
+    const carte = (u: string) => cleanTranslations("fr", { a: { lang: "fr", name: "A", image: img(u) } })!.cards.a;
+    expect(carte("https://i.imgur.com/x.png")).toHaveProperty("image");
+    expect(carte("https://cdn.discordapp.com/attachments/1/2/x.png?ex=3&is=4")).toHaveProperty("image");
+    expect(carte("http://i.imgur.com/x.png")).not.toHaveProperty("image");
+    expect(carte("https://exemple.org/x.png")).not.toHaveProperty("image");
+  });
+
   it("garde une traduction bien formée, y compris les faces et l'absence de traduction", () => {
     const cards = {
       "abc-1": { lang: "fr", name: "Anneau solaire", typeLine: "Artefact", oracleText: "{T} : Ajoutez {C}{C}.", image: image("abc-1") },

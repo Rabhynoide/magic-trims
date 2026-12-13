@@ -516,6 +516,11 @@ describe("mises à jour et administration (lot 6)", () => {
     expect((await post("saisir", { lang: "fr", id: "h", name: "Autre" })).status).toBe(409);
     expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax", typeLine: "Créature", oracleText: "Texte" })).status).toBe(200);
     expect((await servies()).cards.g).toMatchObject({ name: "Inquisitrice Greyfax", oracleText: "Texte" });
+    // Illustration facultative : seuls les hébergeurs connus en https sont acceptés.
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax", imageUrl: "https://exemple.org/a.png" })).status).toBe(400);
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax", imageUrl: "http://i.imgur.com/a.png" })).status).toBe(400);
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax", imageUrl: "https://i.imgur.com/a.png" })).status).toBe(200);
+    expect((await servies()).cards.g?.image).toEqual({ small: "https://i.imgur.com/a.png", normal: "https://i.imgur.com/a.png", large: "https://i.imgur.com/a.png" });
     expect(((await (await admin(url, "GET", "manquantes?lang=fr")).json()) as { total: number }).total).toBe(0);
     expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax v2" })).status).toBe(200);
     const liste = (await (await admin(url, "GET", "manuelles?lang=fr")).json()) as { cartes: { id: string; name: string; card: { name: string } }[] };
