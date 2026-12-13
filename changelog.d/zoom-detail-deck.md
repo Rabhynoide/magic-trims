@@ -1,0 +1,1 @@
+- Dans le détail d'un deck, survoler une carte l'agrandit avec ses capacités, comme en partie.

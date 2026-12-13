@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
   CARD_TYPE_GROUPS,
   cardSupport,
@@ -11,6 +12,8 @@ import {
 } from "@magic-trims/core";
 import { dataImage, supportHint } from "../cards";
 import { localizer } from "../localization";
+import { ZOOM_DELAY_MS } from "../ui-store";
+import { ThumbZoom, type Rect } from "./CommanderThumbs";
 import { Modal } from "./Modal";
 
 /** Une carte de la liste : texte Oracle (pour le niveau de support), exemplaires, et carte Scryfall si on l'a (images, traduction). */
@@ -138,8 +141,38 @@ function CardTile(props: { entry: DeckCardEntry; support: CardSupport }) {
   const name = data?.localized?.name ?? entry.support.name;
   const hint =
     support.level === "full" ? "Gérée entièrement par le moteur." : supportHint(support);
+  // Zoom au survol (même rendu qu'en partie), après le délai habituel.
+  const [zoom, setZoom] = useState<Rect | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setZoom(null);
+  };
+  useEffect(() => cancel, []);
+  useEffect(() => {
+    if (!zoom) return;
+    window.addEventListener("scroll", cancel, true);
+    return () => window.removeEventListener("scroll", cancel, true);
+  }, [zoom]);
   return (
-    <div className="deck-card" title={`${name}\n${hint}`}>
+    <div
+      className="deck-card"
+      onMouseEnter={(e) => {
+        if (!data) return;
+        const el = e.currentTarget;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          if (!el.isConnected) return;
+          const r = el.getBoundingClientRect();
+          setZoom({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+        }, ZOOM_DELAY_MS);
+      }}
+      onMouseLeave={cancel}
+      onMouseDown={cancel}
+    >
+      {zoom && data && createPortal(<ThumbZoom card={data} rect={zoom} />, document.body)}
       {img ? (
         <img src={img} alt={name} loading="lazy" draggable={false} />
       ) : (
