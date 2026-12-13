@@ -100,12 +100,12 @@ describe("tâche de fond des traductions", () => {
     const f = fauxScryfall();
     const source: SourceCartes = { ...f.source, resoudre: async (l) => (await f.source.resoudre(l)).map((c) => ({ ...c, name: "Nom " + c.id }) as CardData) };
     // Carte déjà au catalogue sans nom, préconstruits déjà « vus » avec l'ancienne signature.
-    store.translations.addToCatalog([{ id: "a", oracleId: "o-a", set: "40k", collectorNumber: "1" }], "precon");
+    store.translations.addToCatalog([{ id: "ancien-id", oracleId: "o-a", set: "c21", collectorNumber: "1" }], "precon"); // autre id, même édition et numéro
     store.setMeta("traductions_precons", "v1|1");
     const tache = new TraductionsDeFond({ store, source, log: journalMuet, langues: ["fr"], precons: { signature: "v1", decks: [{ id: "p1", lines: ["1 a"] }] } });
-    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "a")?.name).toBeNull();
+    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "ancien-id")?.name).toBeNull();
     await tache.etape();
-    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "a")?.name).toBe("Nom a");
+    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "ancien-id")?.name).toBe("Nom a");
   });
 
   it("prend les cartes des decks de joueurs et les langues demandées par les applis", async () => {

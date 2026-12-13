@@ -142,10 +142,10 @@ export class TranslationStore {
     for (const c of cards) {
       if (!c.id || !c.oracleId || !c.set || !c.collectorNumber) continue;
       const known = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM card_catalog WHERE card_id = ?", c.id)[0]!.n;
-      if (known > 0) {
-        if (c.name) this.sql.run("UPDATE card_catalog SET name = ? WHERE card_id = ? AND name IS NULL", c.name, c.id);
-        continue;
-      }
+      // Nom anglais manquant (lignes d'avant la colonne `name`) : on le complète aussi par édition + numéro,
+      // au cas où l'identifiant de la ligne ne soit plus celui que Scryfall renvoie aujourd'hui.
+      if (c.name) this.sql.run("UPDATE card_catalog SET name = ? WHERE name IS NULL AND (card_id = ? OR (set_code = ? AND collector_number = ?))", c.name, c.id, c.set, c.collectorNumber);
+      if (known > 0) continue;
       this.sql.run(
         "INSERT INTO card_catalog (card_id, oracle_id, set_code, collector_number, source, added_at, name) VALUES (?, ?, ?, ?, ?, ?, ?)",
         c.id,
