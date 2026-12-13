@@ -54,3 +54,14 @@ describe("combos à deux cartes et tours supplémentaires", () => {
     expect(deckBracket({ commanders: [], cards: [c] }).extraTurns).toBe(0);
   });
 });
+
+describe("combos à trois cartes", () => {
+  it("trois cartes présentes : combo détecté, tranche 4", () => {
+    const b = deckBracket(deck("Aberrant Mind Sorcerer", "Capture of Jingzhou", "Helm of the Host"));
+    expect(b.combos).toEqual(["Aberrant Mind Sorcerer + Capture of Jingzhou + Helm of the Host"]);
+    expect(b.bracket).toBe(4);
+  });
+  it("deux cartes sur trois : pas de combo", () => {
+    expect(deckBracket(deck("Aberrant Mind Sorcerer", "Capture of Jingzhou")).combos).toEqual([]);
+  });
+});
