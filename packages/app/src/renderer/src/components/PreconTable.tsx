@@ -18,6 +18,8 @@ import type { SavedDeck } from "../storage";
 import { CommanderThumbs } from "./CommanderThumbs";
 import { copyEnginePrompt, openEnginePromptIssue } from "../engine-prompt";
 import { AutoHeader, BracketHeader, BracketMark, LegalityMark, MODES, MODE_SHORT, IssueButton, PromptButton, SupportMark, sortByPercent, thumbClass, type SortDir } from "./DeckBrowser";
+import { matchesFilters, SortableHeader, sortByValue, type DeckFilters, type SortKey, type SortState } from "./DeckFilters";
+import { isDeckLegal } from "@magic-trims/core";
 import { ManaText } from "./ManaText";
 import { DeckCardsModal, type DeckCardEntry } from "./DeckCardsModal";
 
@@ -36,6 +38,10 @@ export function PreconTable(props: {
   /** Tri de la colonne « Auto » (état gardé par DeckBrowser). */
   autoSort: SortDir;
   onAutoSort: (d: SortDir) => void;
+  /** Tri courant (nom, Auto, tranche) et filtres, gardés par DeckBrowser. */
+  sort: SortState;
+  onSort: (key: SortKey) => (d: SortDir) => void;
+  filters: DeckFilters;
 }) {
   const [precons, setPrecons] = useState<Precon[] | null>(null);
   /** Colonne « Auto », remplie au fur et à mesure (analyse des 186 decks ≈ 1 s en tout). */
@@ -89,14 +95,27 @@ export function PreconTable(props: {
       return words.every((w) => haystack.includes(w));
     });
   }, [precons, query]);
-  const shown = sortByPercent(
-    filtered,
-    (p) => {
-      const s = supports.get(p.id);
-      return s ? deckSupportPercent(s) : null;
-    },
-    props.autoSort,
+  const matching = filtered.filter((p) =>
+    matchesFilters(props.filters, {
+      colors: p.colors,
+      bracket: brackets.get(p.id)?.bracket,
+      legalIn: (m) => isDeckLegal(preconIssues(p, m)),
+    }),
   );
+  const sortDir = (key: SortKey): SortDir => (props.sort.key === key ? props.sort.dir : null);
+  const shown =
+    props.sort.key === "name"
+      ? sortByValue(matching, (p) => p.name, props.sort.dir)
+      : props.sort.key === "bracket"
+        ? sortByValue(matching, (p) => brackets.get(p.id)?.bracket ?? null, props.sort.dir)
+        : sortByPercent(
+            matching,
+            (p) => {
+              const s = supports.get(p.id);
+              return s ? deckSupportPercent(s) : null;
+            },
+            props.autoSort,
+          );
 
   const fullyAuto = (p: Precon) => {
     const s = supports.get(p.id);
@@ -157,16 +176,16 @@ export function PreconTable(props: {
         onChange={(e) => setQuery(e.target.value)}
       />
       {shown.length === 0 ? (
-        <p className="hint deck-empty">Aucun préconstruit ne correspond à « {query} ».</p>
+        <p className="hint deck-empty">Aucun préconstruit ne correspond à la recherche ou aux filtres.</p>
       ) : (
         <div className="deck-table-wrap">
           <table className="deck-table">
             <thead>
               <tr>
-                <th>Nom</th>
+                <SortableHeader label="Nom" title="Clic : trier par ordre alphabétique" sort={sortDir("name")} onSort={props.onSort("name")} testId="tri-nom" />
                 <th className="deck-colors-col">Couleurs</th>
                 <AutoHeader sort={props.autoSort} onSort={props.onAutoSort} />
-                <BracketHeader />
+                <BracketHeader sort={sortDir("bracket")} onSort={props.onSort("bracket")} />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
