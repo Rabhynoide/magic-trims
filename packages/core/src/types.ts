@@ -943,6 +943,8 @@ export interface DamagePrevention {
   usedIn?: number;
   /** 615.5 : la suite de la prévention (« If damage is prevented this way, ~ deals that much damage to any target »), avec l'objet qui l'a créée, ses cibles et leur légalité à la résolution. */
   followUp?: PreventionFollowUp;
+  /** « Until your next turn » (Dovin, Hand of Control) : survit au nettoyage et prend fin au début du prochain tour de ce joueur (611.2a ; 800.4m s'il a quitté la partie). */
+  untilTurnOf?: PlayerId;
 }
 
 /**

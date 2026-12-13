@@ -43,6 +43,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         ...(effect.combat ? { combat: true } : {}),
         ...(effect.noncombat ? { noncombat: true } : {}),
         ...(next !== undefined ? { remaining: next } : {}),
+        ...(effect.untilNextTurn ? { untilTurnOf: caster.id } : {}),
         ...(effect.then?.length ? { followUp: { source: structuredClone(source), effects: effect.then, targets: [...targets], legal: [...legal], ...(effect.thenFrom ? { from: effect.thenFrom } : {}) } } : {}),
       });
       const withTo = (p: DamagePrevention) => {
@@ -104,7 +105,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const from = chosenName ?? (effect.by?.self ? cardName(g, g.cards[selfId]!) : effect.by?.target !== undefined ? targetName(g, targets[effect.by.target]!) : "la source");
         const dests = [...(p.toPlayers ?? []).map((id) => g.players[id]?.name ?? "?"), ...(p.toCardIds ?? []).map((id) => cardName(g, g.cards[id]!))];
         const to = dests.length ? ` à ${dests.join(" ou ")}` : p.toCreatures ? " aux créatures concernées" : "";
-        log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ce tour, elles ${effect.once ? "seront prévenues" : "sont prévenues"}.`);
+        log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "ce tour"}, elles ${effect.once ? "seront prévenues" : "sont prévenues"}.`);
         break;
       }
       if (effect.both) {
@@ -120,7 +121,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         withBy(p);
         list.push(p);
       }
-      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} jusqu'à la fin du tour.`);
+      log(g, null, `${sourceName} : ${next !== undefined ? `les ${next} prochaine${next > 1 ? "s" : ""} blessure${next > 1 ? "s" : ""}` : `les blessures${effect.combat ? " de combat" : effect.noncombat ? " hors combat" : ""}`} concernée${next !== undefined && next > 1 ? "s" : ""} ${next !== undefined ? "seront prévenues" : "sont prévenues"} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "preventDivided": {

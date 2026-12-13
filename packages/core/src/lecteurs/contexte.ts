@@ -28,6 +28,8 @@ interface EtatLecture {
   wheel: "event" | "all" | null;
   revealing: Extract<Effect, { type: "shuffleIntoLibrary" }> | null;
   approach: boolean;
+  /** Lecture en cours d'une prévention « until your next turn » (relue comme « this turn ») : pas de seconde réécriture. */
+  untilNextTurnPrevention?: boolean;
   keepOne: boolean;
   keepAll: boolean;
   repeatProcessX: boolean;

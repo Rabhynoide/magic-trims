@@ -833,7 +833,7 @@ type EffectBase =
    */
   /** « Prevent the next N damage that would be dealt this turn to any number of targets, divided as you choose » (Embolden) : un emplacement par blessure à partir de `from` (comme `damageDivided`, 601.2d). */
   | { type: "preventDivided"; from: number; amount: Amount }
-  | { type: "preventDamage"; combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon). */ next?: number | "X"; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
+  | { type: "preventDamage"; /** « Until your next turn, prevent … » (Dovin, Hand of Control) : jusqu'au début du prochain tour du contrôleur au lieu de la fin du tour. */ untilNextTurn?: boolean; combat?: boolean; noncombat?: boolean; /** « the next X damage » : X payé (Temper, Vengeful Archon). */ next?: number | "X"; both?: boolean; once?: boolean; to?: PreventTo; by?: PreventBy; then?: Effect[]; thenFrom?: ChosenSource }
   /**
    * Capacité retardée sur les objets de l'effet précédent (603.7) : « Exile them at the beginning of the next end step »,
    * « Return that card to the battlefield under its owner's control at the beginning of the next end step » (Flickerwisp, Chandra).
