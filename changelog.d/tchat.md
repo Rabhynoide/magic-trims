@@ -1,0 +1,1 @@
+- Discussion en partie : la colonne de droite bascule entre « Journal » et « Discussion », avec une pastille de messages non lus (les spectateurs ne peuvent pas écrire).

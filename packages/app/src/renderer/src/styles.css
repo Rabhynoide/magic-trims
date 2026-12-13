@@ -3150,3 +3150,34 @@ textarea:focus {
   opacity: 1;
   outline: 2px solid var(--accent, #6aa9ff);
 }
+
+/* ---------- Colonne de droite : onglets Journal / Discussion ---------- */
+.sidebar-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0;
+}
+.sidebar-tabs button {
+  flex: 1;
+  padding: 4px 8px;
+  opacity: 0.7;
+}
+.sidebar-tabs button.active {
+  opacity: 1;
+  border-color: var(--accent);
+}
+.sidebar .chat {
+  padding: 0 4px;
+}
+.unread-badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: #d33;
+  color: #fff;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}

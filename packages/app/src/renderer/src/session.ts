@@ -18,6 +18,7 @@ import { localizer } from "./localization";
 import { storage } from "./storage";
 
 export interface ChatLine {
+  fromId?: string;
   fromName: string;
   text: string;
   at: number;
