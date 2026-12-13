@@ -318,7 +318,9 @@ export function enterStep(g: GameState, step: TurnStep): void {
         }
         if (card.animated && !card.animated.forever && !card.animated.untilTurnOf) delete card.animated;
       }
-      delete g.damagePreventions;
+      // 514.2 : les préventions « jusqu'à la fin du tour » prennent fin ; celles « until your next turn » restent (`endEffectsUntilTurnOf`).
+      if (g.damagePreventions?.some((p) => p.untilTurnOf)) g.damagePreventions = g.damagePreventions.filter((p) => p.untilTurnOf);
+      else delete g.damagePreventions;
       delete g.damageModifiers;
       delete g.graveyardReplaces;
       delete g.enterControls;
