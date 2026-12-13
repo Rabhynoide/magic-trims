@@ -65,9 +65,9 @@ export interface CentralApi {
   unshareDeck(conn: CentralConnection, id: string): Promise<CentralResult<void>>;
   /**
    * Récupère les traductions du serveur modifiées depuis la dernière fois (gardées sur ce PC comme celles de Scryfall).
-   * Renvoie le nombre de cartes reçues, et ce qu'il reste à traduire côté serveur.
+   * Renvoie le nombre de cartes reçues, ce qu'il reste à traduire côté serveur, et (200 au plus) les traductions reçues, que l'interface applique tout de suite à ce qu'elle a déjà en mémoire.
    */
-  syncTranslations(conn: CentralConnection, lang: string): Promise<CentralResult<{ received: number; pending: number }>>;
+  syncTranslations(conn: CentralConnection, lang: string): Promise<CentralResult<{ received: number; pending: number; updated?: Record<string, LocalizedCard | null> }>>;
   /** Envoie au serveur les traductions trouvées (il garde ce qui lui manque ; au plus 50 cartes par appel). */
   uploadTranslations(conn: CentralConnection, lang: string, cards: Record<string, LocalizedCard | null>): Promise<CentralResult<void>>;
   /** Historique des parties du groupe (renvoie d'abord les parties restées en attente sur ce PC). */
