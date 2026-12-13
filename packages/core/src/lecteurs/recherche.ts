@@ -442,14 +442,16 @@ export function lireRecherche(c: Lecture): boolean {
   const LAND_WORDS = "(?:basic land|land|(?:basic )?(?:plains|island|swamp|mountain|forest))";
   if (
     (m = new RegExp(
-      `^search your library for (an?|up to (?:one|two|three)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?( that share a land type)?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
+      `^search your library for (an?|up to (?:one|two|three|X)) ((?:${LAND_WORDS})(?:(?:,| or|, or) ${LAND_WORDS})*) cards?( that share a land type)?,? (?:and )?(reveal (?:it|them|those cards), )?(?:then )?put (?:it|that card|them|those cards) (into your hand|onto the battlefield( tapped)?)$`,
       "i",
     ).exec(s))
   ) {
     const words = m[2]!.toLowerCase().split(/,? or |, /).map((w) => w.trim()).filter(Boolean);
     const basic = words.every((w) => w.startsWith("basic "));
     const types = words.every((w) => w === "basic land") ? ["land"] : words.map((w) => w.replace(/^basic /, ""));
-    const n = /^up to/i.test(m[1]!) ? (amount(m[1]!.split(" ").at(-1)!) as number) : 1;
+    // Sporocyst : « up to X basic land cards » (le X de la capacité, lu à la résolution).
+    const upToX = /^up to X$/.test(m[1]!);
+    const n = /^up to/i.test(m[1]!) && !upToX ? (amount(m[1]!.split(" ").at(-1)!) as number) : 1;
     result.effects.push({
       type: "search",
       types,
@@ -459,6 +461,7 @@ export function lireRecherche(c: Lecture): boolean {
       ...(m[3] ? { sameLandType: true } : {}),
       ...(basic ? { basic: true } : {}),
       ...(n > 1 ? { count: n } : {}),
+      ...(upToX ? { countAmount: "X" as const } : {}),
     });
     return true;
   }

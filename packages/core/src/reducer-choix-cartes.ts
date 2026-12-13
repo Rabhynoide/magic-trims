@@ -1878,7 +1878,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       ]
         .filter(Boolean)
         .join(", ");
-      const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1);
+      const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card.xValue ?? 0)) : (effect.count ?? 1);
       label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
       for (const id of options) addRevealed(g, g.cards[id]!, [chooser.id]);
       if (hijacker) card.searchedBy = searcher.id;
@@ -1897,7 +1897,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;
     }
-    const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, 0)) : (effect.count ?? 1), options.length) : 1;
+    const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card.xValue ?? 0)) : (effect.count ?? 1), options.length) : 1;
     // « Jusqu'à 0 » (Oreskos Explorer, X = 0) : rien à choisir, la recherche se fait quand même (le mélange suit).
     if (maxPick === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };

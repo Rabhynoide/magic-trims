@@ -521,3 +521,25 @@ export type StateBasedScan = {
   /** 704.5j : des joueurs doivent encore choisir la légende qu'ils gardent : le passage attend leur choix. */
   legendPending?: NonNullable<GameState["legendChoices"]>;
 };
+
+
+/** « As an additional cost, you may remove any number of +1/+1 counters from among creatures you control. This spell costs {2} less for each counter removed this way. » Valide le choix et renvoie la réduction générique ; le retrait se fait au paiement. */
+export function counterCostReduction(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, picks: { cardId: CardInstanceId; n: number }[], generic: number): { total: number; reduction: number } {
+  if (picks.length === 0) return { total: 0, reduction: 0 };
+  const name = cardName(g, spell);
+  const m = /you may remove any number of \+1\/\+1 counters from among creatures you control\. This spell costs \{(\d+)\} less to cast for each counter removed this way/i.exec(oracleText);
+  if (!m) throw new ActionError(`${name} n'a pas ce coût additionnel.`);
+  let total = 0;
+  const seen = new Set<CardInstanceId>();
+  for (const p of picks) {
+    const c = getCard(g, p.cardId);
+    if (seen.has(c.instanceId)) throw new ActionError("Marqueurs : une même créature ne peut être choisie qu'une fois.");
+    seen.add(c.instanceId);
+    if (c.zone !== "battlefield" || c.controllerId !== actor.id || !isCreature(g, c)) throw new ActionError("Marqueurs : il faut choisir des créatures que tu contrôles.");
+    if (!Number.isInteger(p.n) || p.n < 1 || p.n > (c.counters["+1/+1"] ?? 0)) throw new ActionError("Marqueurs : nombre de marqueurs +1/+1 invalide.");
+    total += p.n;
+  }
+  const per = parseInt(m[1]!, 10);
+  if (total * per > Math.max(0, generic) + per - 1) throw new ActionError(`Marqueurs : trop de marqueurs retirés pour le coût générique (${generic}).`);
+  return { total, reduction: total * per };
+}

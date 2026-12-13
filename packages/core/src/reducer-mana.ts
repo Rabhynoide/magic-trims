@@ -358,7 +358,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
         options = options.flatMap((o) => (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ ...o, mana: [...o.mana, c] })));
       } else {
         const fixed = st.color;
-        options = options.map((o) => ({ ...o, mana: [...o.mana, fixed] }));
+        options = options.map((o) => ({ ...o, mana: [...o.mana, ...Array<ManaType>(st.count ?? 1).fill(fixed)] }));
       }
     }
   }

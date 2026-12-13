@@ -150,3 +150,21 @@ describe("Haruspex", () => {
     expect(g.cards[h]!.tapped).toBe(true);
   });
 });
+
+describe("Hierophant Bio-Titan", () => {
+  it("retirer des marqueurs +1/+1 de ses créatures réduit le coût de {2} chacun", () => {
+    let g = toMain(newTestGame(2));
+    let b: string, h: string;
+    [g, b] = put(g, "p1", bear());
+    g = act(g, "p1", { type: "adjustCardCounter", cardId: b, kind: "+1/+1", delta: 3 });
+    [g, h] = inHand(g, "p1", real("Hierophant Bio-Titan"));
+    g = mana(g, "p1", "GG");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: h })).not.toBe("");
+    expect(refuse(g, "p1", { type: "castSpell", cardId: h, counterCost: [{ cardId: b, n: 4 }] })).not.toBe("");
+    g = mana(g, "p1", "GGGG");
+    g = act(g, "p1", { type: "castSpell", cardId: h, counterCost: [{ cardId: b, n: 3 }] });
+    expect(counters(g, b)).toBe(0);
+    g = resolveAll(g);
+    expect(g.cards[h]!.zone).toBe("battlefield");
+  });
+});

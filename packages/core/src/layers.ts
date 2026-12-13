@@ -477,6 +477,11 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
           out.push({ id: `${id}:perd`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => loseKeywords(gone)({ ...o, ...(forbid ? { forbid: [...(o.forbid ?? []), ...lower(gone)] } : {}) }) });
         }
         if (s.loseAbilities) out.push({ id: `${id}:lose`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, noPrinted: true, keywords: [], abilities: [] }) });
+        // Toxicrene : les capacités données après la perte de toutes les autres (même couche, 613.1f).
+        if (s.loseAbilities && s.grantText) {
+          const texts = s.grantText;
+          out.push({ id: `${id}:text`, group, layer: 6, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, abilities: [...o.abilities, ...texts] }) });
+        }
         if (s.basePT === "manaValue") {
           // La valeur de mana de chaque objet touché (202.3), lue en continu.
           const mv = (cid: string) => {

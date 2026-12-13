@@ -108,6 +108,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
 
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
+  // Hierophant Bio-Titan : retirer des marqueurs +1/+1 de ses créatures pour payer {2} de moins chacun (`castSpell`, `counterCost`).
+  if (/^(?:[A-Z][\w' ]+ — )?as an additional cost to cast this spell, you may remove any number of \+1\/\+1 counters from among creatures you control\. This spell costs \{\d+\} less to cast for each counter removed this way\.?$/i.test(line)) return { title: "Coût additionnel : retirer des marqueurs", status: "auto" };
   if (/^as an additional cost to cast this spell,/i.test(line) && printedAdditionalCost(line)) return { title: "Coût supplémentaire", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   // Thieving Skydiver : « Kicker {X}. X can't be 0. » (`kickerInfo().minX`).

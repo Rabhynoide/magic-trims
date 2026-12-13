@@ -272,9 +272,10 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
     const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
     let m: RegExpExecArray | null;
-    if ((m = /^any number of (targets|target .+)$/i.exec(what))) {
-      const sp = spec(m[1]!);
-      return sp ? { spec: sp, slots: 1, anyNumber: true } : null;
+    if ((m = /^any number of (other )?(targets|target .+)$/i.exec(what))) {
+      const sp = spec(m[2]!);
+      // Broodlord : « any number of other target creatures you control » (pas la source).
+      return sp ? { spec: m[1] ? { ...sp, another: true } : sp, slots: 1, anyNumber: true } : null;
     }
     // Blaster Hulk : « 8 damage divided as you choose among up to eight targets ».
     if ((m = new RegExp(`^up to ${NUM} (targets|target .+)$`, "i").exec(what))) {
