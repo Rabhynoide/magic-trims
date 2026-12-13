@@ -1,4 +1,5 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Chat } from "../components/Chat";
 import { StackTargetsProvider } from "../components/StackTargets";
 import { turnDriverId } from "@magic-trims/core";
 import { Overlays } from "../components/Overlays";
@@ -85,6 +86,15 @@ function PlayerTable() {
   const [logOpen, setLogOpen] = useState(() => storage.getLogOpen());
   // Largeur du journal : relative à la fenêtre par défaut, ou celle choisie en tirant son bord gauche.
   const [logWidth, setLogWidth] = useState(() => storage.getLogWidth());
+  // Colonne de droite : journal de partie ou discussion ; pastille de messages non lus des autres joueurs.
+  const [tab, setTab] = useState<"journal" | "chat">("journal");
+  const lastChatAt = s.chat.at(-1)?.at ?? 0;
+  const [seenAt, setSeenAt] = useState(() => Date.now());
+  const chatVisible = logOpen && tab === "chat";
+  useEffect(() => {
+    if (chatVisible) setSeenAt(lastChatAt);
+  }, [chatVisible, lastChatAt]);
+  const unread = chatVisible ? 0 : s.chat.filter((c) => c.at > seenAt && c.fromId !== me).length;
 
   // Les adversaires, dans l'ordre du tour à partir du joueur suivant.
   const myIndex = view.turnOrder.indexOf(me);
@@ -180,6 +190,7 @@ function PlayerTable() {
         }}
       >
         {logOpen ? "▸" : "◂ Journal"}
+        {!logOpen && unread > 0 && <span className="unread-badge">{unread}</span>}
       </button>
       {logOpen && (
         <aside className="sidebar">
@@ -210,7 +221,15 @@ function PlayerTable() {
             }}
           />
           <SharedZones view={view} />
-          <Log view={view} />
+          <div className="sidebar-tabs" role="tablist">
+            <button role="tab" aria-selected={tab === "journal"} data-testid="onglet-journal" className={tab === "journal" ? "active" : ""} onClick={() => setTab("journal")}>
+              Journal
+            </button>
+            <button role="tab" aria-selected={tab === "chat"} data-testid="onglet-discussion" className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
+              Discussion{unread > 0 && <span className="unread-badge" data-testid="non-lus">{unread}</span>}
+            </button>
+          </div>
+          {tab === "journal" ? <Log view={view} /> : <Chat />}
         </aside>
       )}
 
