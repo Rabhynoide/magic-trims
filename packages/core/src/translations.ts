@@ -45,11 +45,17 @@ function str(value: unknown, max: number): string | undefined {
   return typeof value === "string" && value.length <= max ? value : undefined;
 }
 
-/** Seules les images de Scryfall sont acceptées : un lien ne fait rien charger d'autre. */
+/**
+ * Hôtes d'images acceptés : Scryfall, plus quelques hébergeurs courants pour l'illustration d'une carte
+ * saisie à la main (administration du serveur). Un lien vers un autre hôte ne fait rien charger ; la même
+ * liste figure dans la politique de sécurité de l'appli (`img-src`, `renderer/index.html`).
+ */
+export const HOTES_IMAGES = ["cards.scryfall.io", "cdn.discordapp.com", "media.discordapp.net", "i.imgur.com"];
+
 function imageUrl(value: unknown): string | undefined {
-  return typeof value === "string" && value.length <= 500 && /^https:\/\/cards\.scryfall\.io\/[\w./-]+(\?\d+)?$/.test(value)
-    ? value
-    : undefined;
+  if (typeof value !== "string" || value.length > 500) return undefined;
+  const m = /^https:\/\/([\w.-]+)\/[\w./%~+-]+(\?[\w=&.%-]*)?$/.exec(value);
+  return m && HOTES_IMAGES.includes(m[1]!) ? value : undefined;
 }
 
 function cleanImages(raw: unknown): CardImages | undefined {
