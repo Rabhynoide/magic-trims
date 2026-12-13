@@ -199,6 +199,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
           players: t.players.map((p) => ({ name: p.name, connected: p.connected })),
           mode: t.mode,
           maxPlayers: t.maxPlayers,
+          ...(t.maxBracket !== undefined ? { maxBracket: t.maxBracket } : {}),
           started: t.started,
           finished: t.finished,
           mine: t.creatorId === auth.member.id,

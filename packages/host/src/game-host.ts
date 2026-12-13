@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  bracketLimitProblem,
   deckBracket,
+  isValidMaxBracket,
   deckFullySupported,
   cardSupport,
   applyAction,
@@ -122,6 +124,8 @@ export interface ConnectionIdentity {
 export interface HostSummary {
   mode: LobbyConfig["mode"];
   maxPlayers: number;
+  /** Tranche Commander maximale de la table (absente : aucune limite). */
+  maxBracket?: number;
   players: { name: string; connected: boolean; account?: string; isHost: boolean }[];
 }
 
@@ -325,6 +329,7 @@ export class GameHost {
     return {
       mode: this.config.mode,
       maxPlayers: MAX_PLAYERS,
+      ...(this.config.maxBracket !== undefined ? { maxBracket: this.config.maxBracket } : {}),
       players: this.players.map((p) => ({
         name: p.name,
         connected: p.isBot === true || p.connId !== null,
@@ -482,6 +487,7 @@ export class GameHost {
       throw new HostError("Pioche de machinations invalide.");
     }
     assertPlayable(deck);
+    this.assertBracket(deck);
     const verifier = this.options.cardVerifier;
     if (!verifier || (player.isHost && !this.options.verifyHostDeck)) return this.storeDeck(player, deck, schemes);
     // Les cartes d'un autre joueur sont comparées à Scryfall avant d'être acceptées ; une seule
@@ -511,6 +517,12 @@ export class GameHost {
     this.changed();
   }
 
+  /** Refuse un deck estimé au-dessus de la tranche maximale de la table. */
+  private assertBracket(deck: ResolvedDeck): void {
+    const problem = bracketLimitProblem(deckBracket(deck).bracket, this.config.maxBracket);
+    if (problem) throw new HostError(problem);
+  }
+
   private setReady(player: HostedPlayer, ready: boolean): void {
     this.assertLobby();
     if (typeof ready !== "boolean") throw new HostError("Message invalide.");
@@ -526,6 +538,9 @@ export class GameHost {
     if (!config || !(config.mode in GAME_MODES)) throw new HostError("Mode de jeu inconnu.");
     if (config.turnTimerSeconds !== undefined && !isValidTurnTimer(config.turnTimerSeconds)) {
       throw new HostError("Chrono de réflexion invalide.");
+    }
+    if (config.maxBracket !== undefined && !isValidMaxBracket(config.maxBracket)) {
+      throw new HostError("Limite de tranche invalide (1 à 5).");
     }
     this.config = structuredClone(config);
     if (planarDeck !== undefined) {
@@ -546,6 +561,13 @@ export class GameHost {
     const notReady = this.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
     if (notReady.length > 0) {
       throw new HostError(`En attente que ${notReady.map((p) => p.name).join(", ")} soi${notReady.length > 1 ? "ent" : "t"} prêt${notReady.length > 1 ? "s" : ""}.`);
+    }
+    // Limite abaissée après le choix des decks : on revérifie tout le monde (bots compris).
+    const tooStrong = this.players.filter((p) => bracketLimitProblem(deckBracket(p.deck!).bracket, this.config.maxBracket));
+    if (tooStrong.length > 0) {
+      throw new HostError(
+        `Decks au-dessus de la tranche ${this.config.maxBracket} : ${tooStrong.map((p) => p.name).join(", ")}. Changez de deck ou relevez la limite de la table.`,
+      );
     }
     if (this.config.allowIllegalDecks === false) {
       const format = formatForMode(this.config.mode);
@@ -597,6 +619,7 @@ export class GameHost {
     this.assertLobby();
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
     assertPlayable(deck);
+    this.assertBracket(deck);
     if (level !== undefined && !isBotLevel(level)) throw new HostError("Niveau de bot inconnu.");
     if (this.players.length >= MAX_PLAYERS) throw new HostError(`La table est pleine (${MAX_PLAYERS} joueurs).`);
     this.players.push({

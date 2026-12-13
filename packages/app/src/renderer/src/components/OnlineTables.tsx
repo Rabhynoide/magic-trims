@@ -96,6 +96,7 @@ export function OnlineTables(props: { community: Community }) {
               <span title={t.players.map((p) => `${p.name}${p.connected ? "" : " (absent)"}`).join(", ")}>
                 <strong>{t.mine ? "Ma table" : t.creatorName}</strong> · {GAME_MODES[t.mode as GameModeType]?.label ?? t.mode} ·{" "}
                 {t.players.length}/{t.maxPlayers} joueurs · {t.started ? "partie en cours" : "salon ouvert"}
+                {t.maxBracket !== undefined && ` · tranche ${t.maxBracket} max`}
               </span>
               <button disabled={busy || !!versionProblem || (!t.seated && (t.started || full))} onClick={() => void enter(t.id)}>
                 {label}

@@ -92,6 +92,11 @@ export interface LobbyConfig {
    * choix…). Absent ou 0 : pas de chrono. Voir `isValidTurnTimer`.
    */
   turnTimerSeconds?: number;
+  /**
+   * Tranche Commander maximale de la table (1 à 5, voir `deckBracket`) : un deck estimé plus haut est refusé.
+   * Absent : aucune limite.
+   */
+  maxBracket?: number;
 }
 
 export interface LobbyState {

@@ -73,3 +73,17 @@ export function bracketTitle(b: DeckBracket, measuredWinRate?: number | null): s
   }
   return lines.join("\n");
 }
+
+/** Limite de tranche d'une table : entier de 1 à 5 (absente : aucune limite). */
+export function isValidMaxBracket(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
+}
+
+/**
+ * Message de refus si la tranche estimée d'un deck dépasse la limite de la table, sinon `null`.
+ * Le calcul est un minimum (combos à deux cartes non détectés) : un deck peut être plus fort que son estimation.
+ */
+export function bracketLimitProblem(bracket: number, maxBracket: number | undefined): string | null {
+  if (maxBracket === undefined || bracket <= maxBracket) return null;
+  return `Ce deck est estimé à la tranche ${bracket}, mais la table est limitée à la tranche ${maxBracket} au maximum.`;
+}

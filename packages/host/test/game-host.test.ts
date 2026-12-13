@@ -161,6 +161,27 @@ describe("salon", () => {
     expect(conns[0]!.last("lobby").lobby.started).toBe(true);
   });
 
+  it("refuse un deck au-dessus de la tranche maximale de la table", () => {
+    const { conns } = setup(2);
+    const strong = fakeDeck("Fort");
+    const names = ["Mana Vault", "Grim Monolith", "Mishra's Workshop", "Rhystic Study"];
+    strong.cards.slice(0, 4).forEach((e, i) => (e.card.name = names[i]!));
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", maxBracket: 3 } });
+    expect(conns[0]!.last("lobby").lobby.config.maxBracket).toBe(3);
+    conns[1]!.send({ type: "setDeck", deck: strong });
+    expect(conns[1]!.last("error").message).toMatch(/tranche 4, mais la table est limitée à la tranche 3/);
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", maxBracket: 9 } });
+    expect(conns[0]!.last("error").message).toMatch(/Limite de tranche invalide/);
+    // Limite relevée : le deck passe ; abaissée ensuite, le lancement est bloqué.
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", maxBracket: 4 } });
+    conns[0]!.send({ type: "setDeck", deck: fakeDeck("Hôte") });
+    conns[1]!.send({ type: "setDeck", deck: strong });
+    conns[1]!.send({ type: "setReady", ready: true });
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", maxBracket: 2 } });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toMatch(/^Decks au-dessus de la tranche 2 : /);
+  });
+
   it("permet à l'hôte d'exclure un joueur avant la partie", () => {
     const { conns, welcomes } = setup(3);
     conns[0]!.send({ type: "kick", playerId: welcomes[2]!.playerId });

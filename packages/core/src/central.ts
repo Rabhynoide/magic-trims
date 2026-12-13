@@ -179,6 +179,8 @@ export interface OnlineTable {
   /** Mode de jeu choisi dans le salon. */
   mode: string;
   maxPlayers: number;
+  /** Tranche Commander maximale de la table (absente : aucune limite, ou serveur plus ancien). */
+  maxBracket?: number;
   started: boolean;
   finished: boolean;
   /** Ouverte par ce joueur. */
