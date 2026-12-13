@@ -82,6 +82,19 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     prev.returnAtEnd = true;
     return true;
   }
+  // 611.2a, 615 : « Until your next turn, prevent all damage that would be dealt to and dealt by target permanent an opponent controls » (Dovin, Hand of Control) :
+  // la même lecture que « … this turn », la prévention dure jusqu'au début du prochain tour du contrôleur (800.4m s'il quitte la partie).
+  if (!c.untilNextTurnPrevention && ((m = /^until your next turn, (prevent .+)$/i.exec(s)) || (m = /^(prevent .+?) until your next turn$/i.exec(s))) && !/\bthis turn\b/i.test(m[1]!)) {
+    const effects = result.effects.length;
+    const targets = result.targets.length;
+    const sub: Lecture = { ...c, s: `${m[1]!} this turn`, untilNextTurnPrevention: true };
+    if (lirePreventionFinTour(sub) && result.effects.length === effects + 1 && result.effects[effects]!.type === "preventDamage") {
+      (result.effects[effects] as Extract<Effect, { type: "preventDamage" }>).untilNextTurn = true;
+      return true;
+    }
+    result.effects.length = effects;
+    result.targets.length = targets;
+  }
   // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. », « Prevent the next 1 damage that would be dealt to any target this turn. »,
   // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
   // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).
