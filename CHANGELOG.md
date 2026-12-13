@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Nouveau : liste des membres du groupe avec leur état (en ligne, absent, en partie) sur l'accueil, pour voir qui est là (PR 749).
 - Traductions : une traduction corrigée ou complétée sur le serveur (saisie à la main, image) s'affiche tout de suite dans l'appli après la synchronisation, sans redémarrer.
 - Traductions manuelles : une image peut être envoyée comme fichier (png, jpeg, webp, 300 Ko) depuis l'administration ; le serveur la garde et la transmet aux joueurs avec la traduction, sans que l'appli ait besoin d'atteindre Magic-Ville.
 - Traductions manuelles : les liens d'image de Magic-Ville et de smfcorp.net sont acceptés (chargés directement par l'appli, le serveur ne garde que le lien).
