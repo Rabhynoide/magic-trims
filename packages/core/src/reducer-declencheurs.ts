@@ -12,6 +12,18 @@ import { opponentsOf } from "./reducer-degats.js";
 import { modalAtStack } from "./reducer-sorts.js";
 import { assignAbilityTargets, legalModes, modesMin, targetName } from "./reducer-cibles.js";
 
+/**
+ * La source d'une capacité retardée (603.7) : l'objet lui-même, ou, s'il a cessé d'exister (copie de sort, jeton : 707.10a, 111.7),
+ * un objet de remplacement fait de ce qu'il était ; il n'est dans aucune zone ni dans `g.cards` (rien ne le ressuscite).
+ */
+function delayedSource(g: GameState, d: NonNullable<GameState["delayedTriggers"]>[number]): CardInstance | undefined {
+  const live = g.cards[d.sourceId];
+  if (live || !d.lostSource) return live;
+  const l = d.lostSource;
+  return { instanceId: d.sourceId, cardId: l.cardId, faceIndex: l.faceIndex, ownerId: l.ownerId, controllerId: l.controllerId, isToken: l.isToken, zone: "stack", tapped: false, faceDown: false, counters: {}, isCommander: false } as CardInstance;
+}
+
+
 export function flushTriggers(g: GameState): boolean {
   const events = g.events ?? [];
   delete g.events;
@@ -303,7 +315,7 @@ export function flushTriggers(g: GameState): boolean {
     g.delayedTriggers.forEach((d, i) => {
       // Blessed Defiance, Death Frenzy : « When that creature dies this turn » / « Whenever a creature dies this turn » (603.7c).
       if (d.step === "event") {
-        const src = g.cards[d.sourceId];
+        const src = delayedSource(g, d);
         const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
         if (!src || !trigger) return;
         const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
@@ -315,7 +327,7 @@ export function flushTriggers(g: GameState): boolean {
       }
       if (d.step === "cast") {
         const casts = events.filter((e): e is Extract<TriggerEvent, { type: "cast" }> => e.type === "cast" && !e.copied && e.playerId === d.playerId && (!d.castTypes || d.castTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(e.typeLine))));
-        const src = g.cards[d.sourceId];
+        const src = delayedSource(g, d);
         const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
         if (casts.length === 0) return;
         // Glimpse of Nature : « Whenever you cast … this turn » se répète jusqu'à la fin du tour ; Galvanic Iteration ne sert qu'une fois.
@@ -327,7 +339,7 @@ export function flushTriggers(g: GameState): boolean {
       // Mana Drain : « your next main phase » (première ou seconde, 505.1).
       const stepEvent = events.find((e) => e.type === "step" && (e.step === d.step || (d.step === "main" && (e.step === "main1" || e.step === "main2"))) && (d.afterTurn !== undefined ? g.turn.number > d.afterTurn : e.playerId === d.playerId));
       if (!stepEvent) return;
-      const src = g.cards[d.sourceId];
+      const src = delayedSource(g, d);
       const trigger = src ? parsePermanentAbilities(d.text, g.cardData[src.cardId]?.name ?? "?").triggers[0] : undefined;
       // Paradigme : la capacité revient à chaque tour, tant que la carte est exilée.
       if (!d.repeat || !src || src.zone !== "exile") fired.add(i);
