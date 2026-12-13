@@ -269,7 +269,12 @@ describe("serveur unique", () => {
     // Ni la main d'Alice ni celle de Bruno dans ce que reçoit l'appli qui pilote.
     expect(JSON.stringify(t.state)).not.toMatch(/Alice Card|Bruno Card/);
     alice.sendBotAction(t.botId, t.version, chooseBotAction(t.state, t.botId));
-    await vi.waitFor(() => expect(alice.view?.players[bot.id]?.handKept).toBe(true));
+    // Le tirage de la main est aléatoire : avec 0-1 ou 6-7 terrains (≈ 15 %), le bot prend un mulligan au lieu de garder.
+    // Les deux prouvent que l'action envoyée par l'appli qui pilote a été appliquée.
+    await vi.waitFor(() => {
+      const me = alice.view?.players[bot.id];
+      expect(me?.handKept === true || (me?.mulligans ?? 0) > 0).toBe(true);
+    });
     expect(brunoTurns).toHaveLength(0);
     // Partie finie avec un bot : la table est finie, rien dans l'historique.
     expect((await alice.act({ type: "concede" })).ok).toBe(true);
