@@ -15,7 +15,7 @@ export interface SortState {
 }
 
 export interface DeckFilters {
-  /** Couleurs cochées (W, U, B, R, G, C) : le deck doit toutes les avoir dans son identité. */
+  /** Couleurs cochées (W, U, B, R, G, C) : le deck doit avoir au moins l'une d'elles dans son identité. */
   colors: string[];
   /** Tranches cochées : le deck doit être dans l'une d'elles (tranche inconnue : écarté). */
   brackets: number[];
@@ -41,7 +41,7 @@ export function filtersActive(f: DeckFilters): boolean {
 
 export function matchesFilters(f: DeckFilters, d: DeckFacts): boolean {
   const colors = d.colors.length > 0 ? d.colors : ["C"];
-  if (!f.colors.every((c) => colors.includes(c))) return false;
+  if (f.colors.length > 0 && !f.colors.some((c) => colors.includes(c))) return false;
   if (f.brackets.length > 0 && (d.bracket === undefined || !f.brackets.includes(d.bracket))) return false;
   return f.modes.every((m) => d.legalIn(m));
 }
@@ -79,7 +79,7 @@ export function DeckFilterBar(props: { filters: DeckFilters; onChange: (f: DeckF
             className={`deck-filter-chip ${f.colors.includes(c) ? "on" : ""}`}
             aria-pressed={f.colors.includes(c)}
             data-testid={`filtre-couleur-${c}`}
-            title={`Seulement les decks qui ont cette couleur dans leur identité (plusieurs choix : toutes les couleurs cochées)`}
+            title={`Seulement les decks qui ont cette couleur dans leur identité (plusieurs choix : l'une ou l'autre)`}
             onClick={() => onChange({ ...f, colors: toggle(f.colors, c) })}
           >
             {c}
