@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Tranche Commander estimée : les combos à trois cartes de Commander Spellbook sont aussi détectés (PR 727).
 - Tranche Commander estimée plus juste : les combos à deux cartes (liste Commander Spellbook), les cartes à deux faces et les chaînes de tours supplémentaires sont pris en compte (PR 726).
 - Moteur : Wrenn and Realmbreaker, Nissa (Who Shakes the World), Oko, Karn (the Great Creator), Grist, Tevesh Szat, Liliana (Dreadhorde General), Vorinclex et Djeru sont entièrement automatiques ; les marqueurs posés par un planeswalker en arrivant ou par un coût de loyauté +N sont maintenant doublés par Doubling Season (règle 122.6). 29 cartes de plus gérées en entier (PR 725)
 - Limite de tranche par table : l'hôte choisit dans le salon une tranche Commander maximale (1 à 5) ; un deck estimé au-dessus est refusé (vérifié par l'hôte), et la limite s'affiche dans la liste des tables en ligne. (PR 724)
