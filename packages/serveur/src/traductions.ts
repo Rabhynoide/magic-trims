@@ -102,6 +102,21 @@ async function localiserSansBloquer(
   return resultat;
 }
 
+export interface EtatTraductions {
+  /** La tâche de fond tourne. */
+  actif: boolean;
+  /** Plus rien à chercher pour l'instant (elle se réveille toutes les quelques minutes). */
+  enRepos: boolean;
+  /** Préconstruits ajoutés au catalogue (null : liste non fournie). */
+  precons: { faits: number; total: number } | null;
+  langues: { langue: string; catalog: number; translated: number; none: number; pending: number }[];
+  lots: number;
+  dernierLotLe: number | null;
+  prochainEssaiLe: number | null;
+  echecsDeSuite: number;
+  derniereErreur: { message: string; le: number } | null;
+}
+
 export type Etape = "travail" | "repos";
 
 const META_DECKS = "traductions_decks_vus";
@@ -118,6 +133,10 @@ export class TraductionsDeFond {
   private boucle: Promise<void> | null = null;
   private echecs = 0;
   private lots = 0;
+  private derniereErreur: { message: string; le: number } | null = null;
+  private dernierLotLe: number | null = null;
+  private prochainEssaiLe: number | null = null;
+  private enAttente = false;
 
   constructor(private readonly o: TraductionsOptions) {
     this.lot = o.lot ?? 15;
@@ -150,9 +169,12 @@ export class TraductionsDeFond {
       try {
         const etape = await this.etape();
         this.echecs = 0;
+        this.derniereErreur = null;
+        this.enAttente = etape === "repos";
         if (etape === "repos") attente = this.reposMs;
       } catch (err) {
         this.echecs++;
+        this.derniereErreur = { message: (err as Error)?.message ?? String(err), le: this.maintenant() };
         // 30 s, 1 min, 2 min… jusqu'à 15 min : Scryfall ou le réseau est en panne, on ne l'insiste pas.
         attente = Math.min(15 * 60_000, 30_000 * 2 ** Math.min(this.echecs - 1, 5));
         this.o.log("attention", "Traductions : Scryfall n'a pas répondu, nouvel essai plus tard", {
@@ -161,6 +183,7 @@ export class TraductionsDeFond {
         });
       }
       if (attente > 0 && !this.arret) {
+        this.prochainEssaiLe = this.maintenant() + attente;
         await new Promise<void>((resolve) => {
           const timer = setTimeout(resolve, attente);
           timer.unref();
@@ -170,8 +193,31 @@ export class TraductionsDeFond {
           };
         });
         this.reveil = null;
+        this.prochainEssaiLe = null;
       }
     }
+  }
+
+  /** Avancement pour la page d'administration : par langue suivie, préconstruits, dernière erreur. */
+  etat(): EtatTraductions {
+    const { store } = this.o;
+    const precons = this.o.precons;
+    let preconsEtat: EtatTraductions["precons"] = null;
+    if (precons) {
+      const [signature, indexBrut] = (store.getMeta(META_PRECONS) ?? "").split("|");
+      preconsEtat = { faits: signature === precons.signature ? Math.min(Number(indexBrut ?? 0), precons.decks.length) : 0, total: precons.decks.length };
+    }
+    return {
+      actif: this.boucle !== null && !this.arret,
+      enRepos: this.enAttente,
+      precons: preconsEtat,
+      langues: this.langues().map((langue) => ({ langue, ...store.translations.stats(langue) })),
+      lots: this.lots,
+      dernierLotLe: this.dernierLotLe,
+      prochainEssaiLe: this.prochainEssaiLe,
+      echecsDeSuite: this.echecs,
+      derniereErreur: this.derniereErreur,
+    };
   }
 
   /** Une unité de travail (testable seule) : `travail` s'il y en a probablement encore, `repos` sinon. */
@@ -195,7 +241,7 @@ export class TraductionsDeFond {
         const deck = precons.decks[index]!;
         const cartes = await source.resoudre(deck.lines);
         const ajoutees = t.addToCatalog(
-          cartes.map((c) => ({ id: c.id, oracleId: c.oracleId, set: c.set, collectorNumber: c.collectorNumber })),
+          cartes.map((c) => ({ id: c.id, oracleId: c.oracleId, set: c.set, collectorNumber: c.collectorNumber, name: c.name })),
           "precon",
           now,
         );
@@ -219,6 +265,7 @@ export class TraductionsDeFond {
       }
       t.save(langue, lot, "scryfall", now);
       this.lots++;
+      this.dernierLotLe = now;
       if (this.lots % 20 === 0) {
         const s = t.stats(langue);
         log("info", "Traductions en cours", { langue, traduites: s.translated, sansVersion: s.none, restantes: s.pending });

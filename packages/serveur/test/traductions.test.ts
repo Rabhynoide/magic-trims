@@ -67,6 +67,20 @@ describe("tâche de fond des traductions", () => {
     expect(appels.localiser).toHaveLength(avant);
   });
 
+  it("décrit son avancement (préconstruits, langues, pannes) pour l'administration", async () => {
+    const store = nouveauStore();
+    const f = fauxScryfall();
+    const tache = new TraductionsDeFond({ store, source: f.source, log: journalMuet, langues: ["fr"], precons: { signature: "v1", decks: [{ id: "p1", lines: ["1 a"] }, { id: "p2", lines: ["1 sans-fr-b"] }] } });
+    expect(tache.etat()).toMatchObject({ precons: { faits: 0, total: 2 }, langues: [{ langue: "fr", catalog: 0 }] });
+    await tache.etape();
+    await tache.etape();
+    expect(tache.etat()).toMatchObject({ precons: { faits: 2, total: 2 }, langues: [{ langue: "fr", catalog: 2, pending: 2 }] });
+    while ((await tache.etape()) === "travail");
+    expect(tache.etat().langues[0]).toMatchObject({ translated: 1, none: 1, pending: 0 });
+    // Les cartes sans version sont listées avec leur nom (rempli par la résolution des préconstruits).
+    expect(store.translations.listMissing("fr").cards).toMatchObject([{ id: "sans-fr-b", status: "none" }]);
+  });
+
   it("reprend où elle s'était arrêtée après un redémarrage (base conservée)", async () => {
     const store = nouveauStore();
     const f = fauxScryfall();

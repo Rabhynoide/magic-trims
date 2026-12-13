@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constantTimeEqual } from "@magic-trims/central";
+import type { CentralStore } from "@magic-trims/central";
 import type { MiseAJour } from "./mise-a-jour.js";
+import type { TraductionsDeFond } from "./traductions.js";
 import type { TableInfo } from "./tables.js";
 
 /**
@@ -13,6 +15,8 @@ import type { TableInfo } from "./tables.js";
  *   POST /admin/api/attendre  mise à jour après les parties en cours (plus de nouvelle table)
  *   POST /admin/api/maintenant mise à jour tout de suite, même avec des parties en cours
  *   POST /admin/api/annuler   lève l'attente
+ *   GET  /admin/api/traductions   avancement de la récupération des traductions (par langue, préconstruits, erreurs)
+ *   GET  /admin/api/manquantes    cartes sans traduction : ?lang=fr&q=texte&etat=pending|none&decalage=0
  *
  * Deux façons d'entrer :
  * - **Discord** (si `discord` est réglé) : `GET /admin/connexion` envoie chez Discord, `GET /admin/retour` vérifie que
@@ -38,6 +42,9 @@ export interface AdminContexte {
   /** Derrière BunkerWeb : `X-Forwarded-Proto` donne le `https` de l'adresse de retour Discord et du cookie. */
   trustProxy?: boolean;
   miseAJour: MiseAJour;
+  /** Tâche de fond des traductions et base du serveur (absentes : section vide). */
+  traductions?: TraductionsDeFond | null;
+  store?: CentralStore;
   tables: () => TableInfo[];
   groupName: (id: string) => string;
   sante: () => Record<string, unknown>;
@@ -249,6 +256,22 @@ export function createAdmin(ctx: AdminContexte) {
 
     try {
       if (action === "etat" && get) return json(res, 200, { ...etat(), qui }), true;
+      if (action === "traductions" && get) {
+        return json(res, 200, ctx.traductions ? { disponible: true, ...ctx.traductions.etat() } : { disponible: false, langues: [] }), true;
+      }
+      if (action === "manquantes" && get) {
+        if (!ctx.store) return json(res, 200, { total: 0, cartes: [] }), true;
+        const params = new URL(req.url ?? "/", "http://x").searchParams;
+        const lang = /^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/.test(params.get("lang") ?? "") ? params.get("lang")! : "fr";
+        const etatDemande = params.get("etat");
+        const r = ctx.store.translations.listMissing(lang, {
+          query: params.get("q") ?? "",
+          status: etatDemande === "pending" || etatDemande === "none" ? etatDemande : "all",
+          offset: Math.max(0, Math.floor(Number(params.get("decalage")) || 0)),
+          limit: 100,
+        });
+        return json(res, 200, { lang, total: r.total, cartes: r.cards }), true;
+      }
       if (action === "verifier" && post) {
         await ctx.miseAJour.verifier();
         return json(res, 200, { ...etat(), qui }), true;
@@ -317,6 +340,22 @@ const PAGE = `<!DOCTYPE html>
     <button id="maintenant" class="danger">Mettre à jour maintenant</button>
     <p class="discret" id="reglages"></p>
   </section>
+  <section id="traductions">
+    <h2>Traductions des cartes</h2>
+    <p id="trad-etat" class="discret"></p>
+    <p id="trad-precons" class="discret"></p>
+    <table id="trad-langues" hidden><thead><tr><th>Langue</th><th>Traduites</th><th>Sans version</th><th>À chercher</th><th>Avancement</th></tr></thead><tbody></tbody></table>
+    <p id="trad-erreur" class="erreur"></p>
+    <h3 style="font-size:1rem">Cartes non traduites</h3>
+    <p>
+      <select id="manq-lang"></select>
+      <select id="manq-etat"><option value="all">Toutes</option><option value="pending">Pas encore cherchées</option><option value="none">Sans version dans cette langue</option></select>
+      <input id="manq-q" placeholder="Filtrer : nom, édition, numéro" style="width:16rem">
+    </p>
+    <p id="manq-resume" class="discret"></p>
+    <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th></tr></thead><tbody></tbody></table>
+    <button id="manq-prec" class="secondaire" hidden>Précédentes</button><button id="manq-suiv" class="secondaire" hidden>Suivantes</button>
+  </section>
   <section>
     <h2>Tables</h2>
     <p id="aucune-table" class="discret">Aucune table ouverte.</p>
@@ -378,9 +417,75 @@ function afficher(e) {
   $("aucune-table").hidden = e.tables.length > 0;
 }
 
+const PAGE_MANQ = 100;
+let decalage = 0;
+let langueManq = "";
+const NOMS_ETAT = { pending: "pas encore cherchée", none: "sans version dans cette langue" };
+const NOMS_ORIGINE = { precon: "préconstruit", deck: "deck" };
+
+function afficherTraductions(t) {
+  const corps = $("trad-langues").querySelector("tbody");
+  corps.replaceChildren();
+  if (!t.disponible) {
+    texte($("trad-etat"), "La tâche de fond des traductions n'est pas lancée sur ce serveur.", "attention");
+    texte($("trad-precons"), "");
+    $("trad-langues").hidden = true;
+    return;
+  }
+  let etat = "En cours : la tâche cherche les traductions chez Scryfall.", c = "ok";
+  if (t.derniereErreur) { etat = "Scryfall n'a pas répondu (" + t.echecsDeSuite + " échec(s) de suite), nouvel essai " + heure(t.prochainEssaiLe) + "."; c = "attention"; }
+  else if (t.enRepos) etat = "Au repos : rien à chercher pour l'instant" + (t.prochainEssaiLe ? " (prochain passage " + heure(t.prochainEssaiLe) + ")" : "") + ".";
+  else if (!t.actif) { etat = "Arrêtée."; c = "erreur"; }
+  texte($("trad-etat"), etat + " Dernier lot : " + heure(t.dernierLotLe) + ".", c);
+  texte($("trad-erreur"), t.derniereErreur ? "Dernière erreur : " + t.derniereErreur.message : "", "erreur");
+  texte($("trad-precons"), t.precons ? "Préconstruits ajoutés au catalogue : " + t.precons.faits + " / " + t.precons.total + "." : "", "discret");
+  for (const l of t.langues) {
+    const tr = document.createElement("tr");
+    tr.dataset.langue = l.langue;
+    const fait = l.catalog ? Math.round(((l.translated + l.none) / l.catalog) * 100) : 100;
+    for (const v of [l.langue, l.translated + " / " + l.catalog, String(l.none), String(l.pending), fait + " %"]) {
+      const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    }
+    corps.appendChild(tr);
+  }
+  $("trad-langues").hidden = t.langues.length === 0;
+  const choix = $("manq-lang");
+  const langues = t.langues.map((l) => l.langue);
+  if (langues.join() !== Array.from(choix.options).map((o) => o.value).join()) {
+    choix.replaceChildren(...langues.map((l) => { const o = document.createElement("option"); o.value = l; o.textContent = l; return o; }));
+    if (langues.includes(langueManq)) choix.value = langueManq;
+  }
+}
+
+async function rafraichirManquantes() {
+  const lang = $("manq-lang").value;
+  if (!lang) { $("manq").hidden = true; texte($("manq-resume"), "Aucune langue suivie.", "discret"); return; }
+  if (lang !== langueManq) { langueManq = lang; decalage = 0; }
+  const url = "manquantes?lang=" + encodeURIComponent(lang) + "&etat=" + $("manq-etat").value + "&q=" + encodeURIComponent($("manq-q").value) + "&decalage=" + decalage;
+  try {
+    const r = await appel("GET", url);
+    const corps = $("manq").querySelector("tbody");
+    corps.replaceChildren();
+    for (const k of r.cartes) {
+      const tr = document.createElement("tr");
+      for (const v of [k.name || "(nom inconnu)", k.set, k.collectorNumber, NOMS_ETAT[k.status] + (k.checkedAt ? " (vérifiée " + heure(k.checkedAt) + ")" : ""), NOMS_ORIGINE[k.source] || k.source]) {
+        const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      }
+      corps.appendChild(tr);
+    }
+    $("manq").hidden = r.cartes.length === 0;
+    texte($("manq-resume"), r.total === 0 ? "Aucune carte non traduite pour ce filtre." : r.total + " carte(s) non traduite(s)" + (r.total > r.cartes.length ? ", " + (decalage + 1) + " à " + (decalage + r.cartes.length) + " affichées" : "") + ".", "discret");
+    $("manq-prec").hidden = decalage === 0;
+    $("manq-suiv").hidden = decalage + PAGE_MANQ >= r.total;
+  } catch (err) {
+    texte($("manq-resume"), err.message, "erreur");
+  }
+}
+
 async function rafraichir() {
   try {
     afficher(await appel("GET", "etat"));
+    try { afficherTraductions(await appel("GET", "traductions")); await rafraichirManquantes(); } catch {}
     $("connexion").hidden = true; $("tableau").hidden = false;
     texte($("message"), "", "discret");
   } catch (err) {
@@ -424,6 +529,11 @@ $("attendre").addEventListener("click", () => void agir("attendre"));
 $("annuler").addEventListener("click", () => void agir("annuler"));
 $("maintenant").addEventListener("click", () => void agir("maintenant", "Mettre à jour tout de suite ? Les parties en cours sont coupées. Elles sont sauvegardées et reprennent après le redémarrage, sauf si la nouvelle version change le moteur de règles : elles sont alors perdues."));
 $("sortir").addEventListener("click", () => void sortir());
+for (const id of ["manq-lang", "manq-etat"]) $(id).addEventListener("change", () => { decalage = 0; void rafraichirManquantes(); });
+let minuterie = 0;
+$("manq-q").addEventListener("input", () => { clearTimeout(minuterie); minuterie = setTimeout(() => { decalage = 0; void rafraichirManquantes(); }, 300); });
+$("manq-prec").addEventListener("click", () => { decalage = Math.max(0, decalage - PAGE_MANQ); void rafraichirManquantes(); });
+$("manq-suiv").addEventListener("click", () => { decalage += PAGE_MANQ; void rafraichirManquantes(); });
 void demarrer();
 setInterval(() => { if (cle || session) void rafraichir(); }, 5000);
 `;
