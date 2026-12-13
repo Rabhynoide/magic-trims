@@ -27,7 +27,20 @@ export interface DeckBracket {
 
 const GC = new Set(GAME_CHANGERS);
 const MLD = new Set(MASS_LAND_DENIAL);
-const MLD_TEXT = /\b(destroy|exile) all lands\b|\breturn all lands\b|destroy all artifacts, creatures, and lands/i;
+/**
+ * Destruction massive de terrains lue dans le texte Oracle : tous les terrains, un type de terrain de base
+ * (« Destroy all Islands »), au moins trois terrains sacrifiés par chaque joueur ou détruits sur cibles.
+ * Pas les terrains qui ne se dégagent plus (Winter Orb) ni les balayeurs de tous les permanents.
+ */
+const MLD_TEXT = new RegExp(
+  [
+    String.raw`\b(destroy|exile) all lands\b|\breturn all lands\b|destroy all artifacts, creatures, and lands`,
+    String.raw`\bdestroy all (nonbasic |snow )?(plains|islands|swamps|mountains|forests)\b(?! you control)`,
+    String.raw`\beach player sacrifices (all|half|x|three|four|five|six|seven|eight|nine|ten|\d{2,}) (of )?(the |their )?lands\b`,
+    String.raw`\b(destroy|exile) (x|three|four|five|six|up to (x|three|four|five|six)) target (nonbasic )?lands\b(?! you control)`,
+  ].join("|"),
+  "i",
+);
 const EXTRA_TURN = /\btakes? (an|\w+) extra turns?\b/i;
 
 /** Carte qui donne un tour supplémentaire à elle seule plusieurs fois : rachat, remélange, déclencheur (Walk the Aeons, Nexus of Fate, Medomai…). */

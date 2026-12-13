@@ -65,3 +65,33 @@ describe("combos à trois cartes", () => {
     expect(deckBracket(deck("Aberrant Mind Sorcerer", "Capture of Jingzhou")).combos).toEqual([]);
   });
 });
+
+describe("destruction massive de terrains lue dans le texte", () => {
+  const texte = (o: string) => deckBracket({ commanders: [], cards: [{ card: fakeCard("Inconnue", { oracleText: o }), quantity: 1 }] });
+  it.each([
+    "Each player sacrifices three lands of their choice.",
+    "Each player sacrifices X lands of their choice.",
+    "Each player sacrifices five lands of their choice. Destructive Force deals 5 damage to each creature.",
+    "Threshold — Each player sacrifices all lands they control instead if there are seven or more cards in your graveyard.",
+    "Destroy X target lands.",
+    "Destroy up to X target lands, where X is the number of verse counters on this enchantment.",
+    "Destroy all Islands.",
+    "Destroy all Plains. For each land destroyed this way, it deals 1 damage to that land's controller unless they pay {2}.",
+  ])("détecté : %s", (o) => expect(texte(o).massLandDenial).toEqual(["Inconnue"]));
+  it.each([
+    "Destroy two target lands.",
+    "Each player sacrifices a land of their choice.",
+    "Each player sacrifices two lands of their choice.",
+    "Return all Nightstalker permanent cards from your graveyard to the battlefield. Then destroy all Swamps you control.",
+    "Nonbasic lands don't untap during their controllers' untap steps.",
+    "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+    "Destroy target land.",
+  ])("non détecté : %s", (o) => expect(texte(o).massLandDenial).toEqual([]));
+});
+
+describe("terrains de son propre contrôleur", () => {
+  it("« exile up to three target lands you control » (blink) n'est pas une destruction massive", () => {
+    const d = { commanders: [], cards: [{ card: fakeCard("Gandalf", { oracleText: "When Gandalf enters, exile up to three target lands you control, then return them to the battlefield tapped." }), quantity: 1 }] };
+    expect(deckBracket(d).massLandDenial).toEqual([]);
+  });
+});
