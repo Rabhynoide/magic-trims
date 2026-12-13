@@ -420,6 +420,8 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
+  if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».
   if (/^commander that entered (?:the battlefield )?this turn$/i.test(t)) return { types: [], notTypes: [], commander: true, enteredThisTurn: true };
   // Oran-Rief, the Vastwood : « green creature that entered this turn ».

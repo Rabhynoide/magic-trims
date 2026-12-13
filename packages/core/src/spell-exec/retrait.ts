@@ -998,6 +998,22 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, chosen.length > 0 ? `${caster.name} sacrifie ${chosen.map((c) => cardName(g, liveCard(g, c))).join(", ")}.` : `${caster.name} ne sacrifie rien.`);
       break;
     }
+    case "ownExiledToHand": {
+      // Karn, the Great Creator : une carte face visible de ce type, possédée par le lanceur, en exil ; il peut n'en prendre aucune (« you may »).
+      const pool = Object.values(g.cards).filter((k) => k.zone === "exile" && k.ownerId === caster.id && !k.faceDown && !k.ability && effect.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[k.cardId]?.faces?.[k.faceIndex]?.typeLine ?? g.cardData[k.cardId]?.typeLine ?? "")));
+      if (pool.length === 0) {
+        log(g, null, `${sourceName} : ${caster.name} n'a aucune carte de ce type en exil.`);
+        break;
+      }
+      const options = [...pool.map((k) => ({ id: k.instanceId, label: cardName(g, k) })), { id: "none", label: "Aucune" }];
+      const pick = askReplacementChoice(caster.id, `${sourceName} : quelle carte exilée mettre dans ta main ?`, options, pool[0]!.instanceId);
+      const chosen = pick !== "none" ? g.cards[pick] : undefined;
+      if (!chosen || chosen.zone !== "exile") break;
+      const name = cardName(g, chosen);
+      moveCardTo(g, chosen.instanceId, "hand", "top");
+      log(g, null, `${caster.name} met ${name} (exil) dans sa main.`);
+      break;
+    }
     case "mayPayCost":
       applyMayPayCost(c, effect);
       break;

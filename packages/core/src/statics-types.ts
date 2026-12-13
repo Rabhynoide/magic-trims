@@ -454,6 +454,12 @@ export type StaticAbility =
    * sur un permanent que vous contrôlez (`plusOne` : +1 ; sinon ×2). `counter` : seulement cette sorte ; `creature` : seulement une créature.
    */
   | { kind: "counterModify"; counter?: string; creature: boolean; plusOne: boolean; /** Ozolith : « an artifact or creature you control » : l'un de ces types. */ anyTypes?: string[]; /** Benevolent Hydra : « another creature you control » : pas la source. */ other?: boolean }
+  /**
+   * Vorinclex, Monstrous Raider : « If you would put one or more counters on a permanent or player, put twice that many … instead » (`actor` « you », `half` faux) ;
+   * « If an opponent would put …, they put half that many … instead, rounded down » (`actor` « opponents », `half`). Remplacement selon le joueur qui met
+   * les marqueurs (614.1a), sur tout permanent ou joueur.
+   */
+  | { kind: "counterActorModify"; actor: "you" | "opponents"; half: boolean }
   /** Aether Refinery (« twice that many {E} »), Izzet Generatorium (« that many plus one {E} ») : l'énergie que reçoit le contrôleur (614.1a). */
   | { kind: "energyModify"; plusOne: boolean; /** Winding Constrictor : « If you would get one or more counters, you get that many plus one of each of those kinds of counters instead » : toute sorte de marqueur de joueur (poison compris). */ allKinds?: boolean }
   /** « Prevent all combat damage that would be dealt to and dealt by creatures you control. » */
@@ -464,7 +470,7 @@ export type StaticAbility =
    * Crystal Barricade, Emmara Tandris, Iroas, The Wanderer, Blessed Sanctuary : « Prevent all noncombat damage that would be dealt to other creatures you control »,
    * « … to creature tokens you control », « … to attacking creatures you control », « … to you and other permanents you control ».
    */
-  | { kind: "preventDamageGroup"; when?: StaticCondition; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean; /** Temple Altisaur : « prevent all but 1 of that damage » (615 : il reste au plus ce nombre de blessures). */ allBut?: number }
+  | { kind: "preventDamageGroup"; when?: StaticCondition; filter: PermanentFilter; you?: boolean; others?: boolean; combat?: boolean; noncombat?: boolean; /** Temple Altisaur : « prevent all but 1 of that damage » (615 : il reste au plus ce nombre de blessures). */ allBut?: number; /** Djeru, With Eyes Open : « prevent 1 of that damage » (615.7 : ce nombre de blessures en moins). */ amount?: number }
   /** Defang, Sandskin : « Prevent all combat damage that would be dealt to and dealt by enchanted creature » (`to` : reçues, `by` : infligées). */
   | { kind: "preventDamageAttached"; when?: StaticCondition; to?: boolean; by?: boolean; combat?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */

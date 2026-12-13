@@ -124,7 +124,7 @@ export function cardEffects(g: GameState, card: CardInstance): CardEffectInfo[] 
     out.push({ temporary: true, kind: "pt", badge: `${sign(boost.power)}/${sign(boost.toughness)}`, label: `${sign(boost.power)}/${sign(boost.toughness)}`, ...(source ? { source } : {}), duration: "jusqu'à la fin du tour" });
   }
   if ((card.ptSwitches ?? 0) % 2 === 1) out.push({ temporary: true, kind: "pt", badge: "⇄ F/E", label: "Force et endurance échangées", duration: "jusqu'à la fin du tour" });
-  if (card.animated && !card.animated.forever) out.push({ temporary: true, kind: "type", badge: "Créature", label: "Devient une créature", duration: "jusqu'à la fin du tour" });
+  if (card.animated && !card.animated.forever) out.push({ temporary: true, kind: "type", badge: "Créature", label: "Devient une créature", duration: card.animated.untilTurnOf ? `jusqu'au prochain tour de ${g.players[card.animated.untilTurnOf]?.name ?? "son lanceur"}` : "jusqu'à la fin du tour" });
   if (card.crewed) out.push({ temporary: true, kind: "type", badge: "Pilotée", label: "Pilotée : est une créature", duration: "jusqu'à la fin du tour" });
   // Mots-clés conférés par un effet statique (seigneur, Aura, Équipement) : ceux qu'aucun effet temporaire n'explique.
   for (const k of characteristics(g, card).keywords) {

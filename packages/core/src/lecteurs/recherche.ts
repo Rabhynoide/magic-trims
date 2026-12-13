@@ -422,8 +422,9 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // The World Tree : « Search your library for any number of God cards, put them onto the battlefield, then shuffle. »
-  if ((m = /^search your library for any number of (creature|artifact|enchantment|planeswalker|[A-Z][a-z]+) cards, put them (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
-    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[2]!) ? "hand" : "battlefield", reveal: false, anyNumber: true });
+  // Nissa, Who Shakes the World : « Search your library for any number of Forest cards, put them onto the battlefield tapped, then shuffle. »
+  if ((m = /^search your library for any number of (creature|artifact|enchantment|planeswalker|[A-Z][a-z]+) cards, put them (into your hand|onto the battlefield)( tapped)?$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && !(m[3] && /hand/i.test(m[2]!))) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[2]!) ? "hand" : "battlefield", reveal: false, anyNumber: true, ...(m[3] ? { tapped: true } : {}) });
     return true;
   }
   // Oreskos Explorer : « Search your library for up to X Plains cards, where X is the number of players who control more lands than you.

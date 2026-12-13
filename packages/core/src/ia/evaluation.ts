@@ -265,7 +265,7 @@ export function endOfTurnView(g: GameState): GameState {
   if (step === "beginCombat" || step === "declareAttackers" || step === "declareBlockers" || (step === "combatDamage" && (g.combat?.damagePasses?.length ?? 0) > 0)) return g;
   const temporary = (c: CardInstance) =>
     c.zone === "battlefield" &&
-    (c.damage !== undefined || c.ptBoost !== undefined || c.ptSwitches !== undefined || c.crewed !== undefined || c.saddled !== undefined || (!!c.animated && !c.animated.forever));
+    (c.damage !== undefined || c.ptBoost !== undefined || c.ptSwitches !== undefined || c.crewed !== undefined || c.saddled !== undefined || (!!c.animated && !c.animated.forever && !c.animated.untilTurnOf));
   const eot = g.continuousEffects?.some((e) => e.duration.type === "endOfTurn") ?? false;
   const touched = Object.values(g.cards).filter(temporary);
   if (!eot && touched.length === 0) return g;
@@ -280,7 +280,7 @@ export function endOfTurnView(g: GameState): GameState {
     delete copy.crewedBy;
     delete copy.saddled;
     delete copy.saddledBy;
-    if (copy.animated && !copy.animated.forever) delete copy.animated;
+    if (copy.animated && !copy.animated.forever && !copy.animated.untilTurnOf) delete copy.animated;
     cards[c.instanceId] = copy;
   }
   const effects = g.continuousEffects?.filter((e) => e.duration.type !== "endOfTurn");

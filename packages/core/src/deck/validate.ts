@@ -97,6 +97,8 @@ function canBeCommander(card: CardData): boolean {
   const power = card.faces?.[0]?.power ?? card.power;
   if (/legendary/i.test(type) && /\b(vehicle|spacecraft)\b/i.test(type) && power !== undefined) return true;
   if (/background/i.test(type)) return true;
+  // Grist, the Hunger Tide : créature légendaire dans la zone de commandement (« isn't on the battlefield, it's a … creature », 903.3).
+  if (/legendary/i.test(type) && /isn't on the battlefield, it's an? \d+\/\d+ (?:[A-Z][a-z]+ )*creature in addition to its other types/.test(card.oracleText)) return true;
   return /can be your commander/i.test(card.oracleText);
 }
 

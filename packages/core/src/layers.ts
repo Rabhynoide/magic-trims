@@ -86,9 +86,13 @@ interface FaceInfo {
   changeling: boolean;
   devoid: boolean;
   parsedType: { supertypes: string[]; types: string[]; subtypes: string[] };
+  /** Grist, the Hunger Tide : « As long as ~ isn't on the battlefield, it's a 1/1 Insect creature in addition to its other types » (hors du champ de bataille, 113.6). */
+  offField?: { power: string; toughness: string; subtypes: string[] };
 }
 /** Faces déjà lues, par donnée de carte (objet partagé, jamais modifié en place : un changement crée une nouvelle donnée). */
 const faceInfos = new WeakMap<object, FaceInfo[]>();
+/** Grist, the Hunger Tide : capacité statique qui agit hors du champ de bataille (113.6) et fait de la carte une créature. */
+const RE_HORS_CHAMP_CREATURE = /^As long as ~ isn't on the battlefield, it's an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types\.?$/m;
 const NO_DATA_FACE: FaceInfo = Object.freeze({ name: "", typeLine: "", oracleText: "", power: undefined, toughness: undefined, colors: [], station: false, changeling: false, devoid: false, parsedType: { supertypes: [], types: [], subtypes: [] } });
 
 function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
@@ -113,6 +117,8 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     devoid: /^Devoid\b/m.test(oracleText),
     parsedType: parseTypeLine(typeLine),
   };
+  const off = RE_HORS_CHAMP_CREATURE.exec(selfToTilde(oracleText, info.name));
+  if (off) info.offField = { power: off[1]!, toughness: off[2]!, subtypes: off[3]!.trim().split(" ").filter(Boolean) };
   perFace[card.faceIndex] = info;
   return info;
 }
@@ -129,6 +135,12 @@ function stationOf(g: GameState, card: CardInstance): { lines: string[]; creatur
   if (!face.station) return null;
   const st = stationText(face.oracleText, card.counters["charge"] ?? 0, face.power !== undefined && face.power !== null);
   return st && { ...st, lines: oracleLines(selfToTilde(st.lines.join("\n"), face.name)) };
+}
+
+/** La ligne de type d'une carte hors du champ de bataille quand une capacité statique la change (Grist, the Hunger Tide, 113.6), sinon `undefined`. */
+export function offBattlefieldTypeLine(g: GameState, card: CardInstance): string | undefined {
+  if (card.zone === "battlefield" || card.faceDown || !faceOfCard(g, card).offField) return undefined;
+  return stateTypeLine(printedState(g, card));
 }
 
 /** Les lignes de la zone de texte imprimée de la face visible (le nom de la carte devient « ~ »). */
@@ -220,6 +232,9 @@ export function printedState(g: GameState, card: CardInstance): CardState {
   const parsed = face.parsedType;
   const subtypes = [...parsed.subtypes];
   const text = card.zone === "battlefield" ? textEffects(g, card, subtypes) : { subtypes };
+  // Grist, the Hunger Tide : hors du champ de bataille, une créature 1/1 Insecte en plus de ses autres types (113.6, 205.1b).
+  const off = card.zone !== "battlefield" ? face.offField : undefined;
+  if (off) return { supertypes: [...parsed.supertypes], types: [...new Set([...parsed.types, "Creature"])], subtypes: [...new Set([...subtypes, ...off.subtypes])], colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(off.power), toughness: toNumber(off.toughness) };
   return { supertypes: [...parsed.supertypes], types: [...parsed.types], subtypes: text.subtypes, ...(text.textBox ? { textBox: text.textBox } : {}), colors: face.devoid ? [] : [...face.colors], keywords: [], abilities: [], noPrinted: false, changeling: face.changeling, power: toNumber(face.power), toughness: toNumber(face.toughness) };
 }
 
@@ -1021,6 +1036,8 @@ export function endTurnEffects(g: GameState): void {
 
 /** Fin des effets « jusqu'à votre prochain tour » quand ce tour commence. */
 export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
+  // Wrenn and Realmbreaker : les animations « until your next turn » (champ `animated`) prennent fin aussi.
+  for (const card of Object.values(g.cards)) if (card.animated?.untilTurnOf === playerId && !card.animated.forever) delete editCardOf(g, card).animated;
   if (!g.continuousEffects) return;
   g.continuousEffects = g.continuousEffects.filter((e) => !(e.duration.type === "untilTurnOf" && e.duration.playerId === playerId));
   if (g.continuousEffects.length === 0) delete g.continuousEffects;
