@@ -317,6 +317,11 @@ export function activateAbility(
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",
   ].filter(Boolean);
   const sourceName = g.cardData[card.cardId]?.faces?.[card.faceIndex]?.name ?? g.cardData[card.cardId]?.name ?? name;
+  // 113.7a : la capacité existe indépendamment de sa source. Une copie (Likeness Looter devenu Selfless Savior) sacrifiée
+  // pour le coût redevient la carte d'origine en quittant le champ de bataille (400.7) : la capacité sur la pile
+  // se relit depuis les données de la source telle qu'elle était à l'activation, pas depuis la carte qu'elle est redevenue.
+  const sourceDataId = card.cardId;
+  const sourceFaceIndex = card.faceIndex;
   const stackAbility = {
     sourceId: card.instanceId,
     sourceName,
@@ -416,8 +421,8 @@ export function activateAbility(
     moveCardTo(g, card.instanceId, "exile", "top");
     costParts.push(fromGraveyard ? "en l'exilant de son cimetière" : "en l'exilant");
   }
-  const instance = newInstance(g, card.cardId, actor.id, "stack");
-  instance.faceIndex = card.faceIndex;
+  const instance = newInstance(g, sourceDataId, actor.id, "stack");
+  instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
   instance.ability = stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;

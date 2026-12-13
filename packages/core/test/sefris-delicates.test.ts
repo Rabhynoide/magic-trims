@@ -157,6 +157,45 @@ describe("Likeness Looter", () => {
     expect(name(g, looter)).toBe("Ours du cimetière");
   });
 
+  it("copie de Selfless Savior sacrifiée pour son coût : la capacité copiée se résout quand même (113.7a, #719)", () => {
+    let g = toMain(newTestGame(2));
+    let looter: string, gy: string, other: string;
+    const savior = fakeCard("Selfless Savior", { typeLine: "Creature — Dog", manaCost: "{W}", manaValue: 1, power: "1", toughness: "1", oracleText: 'Sacrifice this creature: Another target creature you control gains indestructible until end of turn. (Damage and effects that say "destroy" don\'t destroy it.)' });
+    [g, looter] = put(g, "p1", real("Likeness Looter"));
+    [g, other] = put(g, "p1", bear("Ours protégé"));
+    [g, gy] = inHand(g, "p1", savior);
+    g = act(g, "p1", { type: "moveCard", cardId: gy, to: "graveyard", force: true });
+    gy = g.players.p1!.zones.graveyard.at(-1)!;
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "activateAbility", cardId: looter, index: abilityIndex(g, looter, "becomes a copy"), x: 1, targets: [{ kind: "card", id: gy }] });
+    g = resolveAll(g);
+    expect(name(g, looter)).toBe("Selfless Savior");
+    // Sacrifiée pour le coût, la copie redevient Likeness Looter au cimetière (400.7) ; la capacité sur la pile reste celle de Selfless Savior.
+    g = act(g, "p1", { type: "activateAbility", cardId: looter, index: abilityIndex(g, looter, "Sacrifice this creature"), targets: [{ kind: "card", id: other }] });
+    expect(g.cards[looter]?.zone ?? "parti").not.toBe("battlefield");
+    g = resolveAll(g);
+    expect(hasKeyword(g, g.cards[other]!, "Indestructible")).toBe(true);
+  });
+
+  it("copie d'une créature à « When this creature dies » : la capacité se déclenche à sa mort (603.10a)", () => {
+    let g = toMain(newTestGame(2));
+    let looter: string, gy: string, spell: string;
+    const dier = fakeCard("Mourant", { typeLine: "Creature — Human", manaCost: "{1}", manaValue: 1, power: "1", toughness: "1", oracleText: "When this creature dies, you gain 3 life." });
+    [g, looter] = put(g, "p1", real("Likeness Looter"));
+    [g, gy] = inHand(g, "p1", dier);
+    g = act(g, "p1", { type: "moveCard", cardId: gy, to: "graveyard", force: true });
+    gy = g.players.p1!.zones.graveyard.at(-1)!;
+    g = mana(g, "p1", "C");
+    g = act(g, "p1", { type: "activateAbility", cardId: looter, index: abilityIndex(g, looter, "becomes a copy"), x: 1, targets: [{ kind: "card", id: gy }] });
+    g = resolveAll(g);
+    const life = g.players.p1!.life;
+    [g, spell] = inHand(g, "p1", shock());
+    g = mana(g, "p1", "R");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "card", id: looter }] });
+    g = resolveAll(g);
+    expect(g.players.p1!.life).toBe(life + 3);
+  });
+
   it("seulement en rythme de rituel", () => {
     let g = toMain(newTestGame(2));
     let looter: string, gy: string, spell: string;
