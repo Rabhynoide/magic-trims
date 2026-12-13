@@ -613,7 +613,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
   // 122.1b : un marqueur « +N/+M » (ou « -N/-M ») donne ces bonus à la créature, autant de fois qu'il y a de marqueurs (+1/+1, +2/+2, +1/+0…).
   let counterPower = 0;
   let counterToughness = 0;
-  for (const [kind, n] of Object.entries(card.counters)) {
+  for (const [kind, n] of Object.entries(card.counters ?? {})) {
     const pt = /^([+-]\d+)\/([+-]\d+)$/.exec(kind);
     if (pt && n > 0) {
       counterPower += n * Number(pt[1]);

@@ -67,8 +67,7 @@ const name = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name
 
 describe("Tyranid Swarm : cartes simples", () => {
   it("les cartes sont entièrement gérées", () => {
-    const SKIP = new Set(["Mawloc", "Magus Lucea Kane"]); // fil Opus
-    for (const c of deck as OracleCard[]) if (!SKIP.has(c.name)) expect(cardSupport(real(c.name)), c.name).toEqual({ level: "full", unknown: [] });
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)), c.name).toEqual({ level: "full", unknown: [] });
   });
 });
 
