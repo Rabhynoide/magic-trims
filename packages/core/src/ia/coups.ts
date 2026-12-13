@@ -174,7 +174,9 @@ function targetCandidates(g: GameState, spec: TargetSpec, casterId: PlayerId, so
     const t: Target = { kind: "player", id };
     if (isLegalTarget(g, spec, t, casterId, sourceId, x)) out.push(t);
   }
-  for (const card of Object.values(g.cards)) {
+  // Les permanents les plus forts d'abord : à évaluation égale (un bonus de mot-clé « jusqu'à la fin du tour », Kotori), la cible est la meilleure et non la plus ancienne.
+  const strength = (c: CardInstance) => (c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c).power : -1);
+  for (const card of Object.values(g.cards).sort((a, b) => strength(b) - strength(a))) {
     // Une carte cachée (main, bibliothèque d'un autre) n'est jamais candidate ; la main du lanceur l'est pour « hand ».
     if (card.zone === "library") continue;
     if (card.zone === "hand" && card.ownerId !== casterId) continue;

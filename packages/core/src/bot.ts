@@ -24,6 +24,11 @@ import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.
 import { legalActions } from "./ia/coups.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "./motifs-types.js";
 
+function cardPower(g: GameState, id: string): number {
+  const c = g.cards[id];
+  return c && isCreature(g, c) ? creatureStats(g, c).power : -1;
+}
+
 /** La prochaine action du bot, ou `null` s'il n'a rien à faire pour l'instant. */
 export function chooseBotAction(g: GameState, botId: PlayerId): GameAction | null {
   // Le bot ne modifie pas la partie (il essaie ses coups sur des copies) : les caractéristiques de chaque permanent ne sont calculées qu'une fois.
@@ -184,7 +189,8 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     const players = [...g.turnOrder].sort((a, b) => Number(areTeammates(g, a, botId) || a === botId) - Number(areTeammates(g, b, botId) || b === botId));
     const candidates = [
       ...players.map((id) => ({ kind: "player", id }) as Target),
-      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).map((id) => ({ kind: "card", id }) as Target),
+      // Les créatures les plus fortes d'abord (Kotori : le Véhicule équipé de 3 de force, pas le plus ancien permanent).
+      ...g.turnOrder.flatMap((id) => g.players[id]!.zones.battlefield).sort((a, b) => cardPower(g, b) - cardPower(g, a)).map((id) => ({ kind: "card", id }) as Target),
       // Cartes de cimetière et objets sur la pile (Emeria Shepherd : « return target nonland permanent card from your graveyard ») :
       // sans elles, le bot ne trouvait aucune cible et la partie se bloquait.
       ...g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard).map((id) => ({ kind: "card", id }) as Target),

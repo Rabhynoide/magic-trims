@@ -50,6 +50,7 @@ describe("Paiement automatique : pas de mana gaspillé", () => {
 import { chooseBotAction } from "../src/bot.js";
 import { chooseEvaluatedAction } from "../src/ia/bot-evalue.js";
 import { evaluatePosition } from "../src/ia/evaluation.js";
+import kotoriOracle from "./kotori-oracle.json" with { type: "json" };
 
 const plains = fakeCard("Plains", { typeLine: "Basic Land — Plains", oracleText: "({T}: Add {W}.)", manaCost: "", manaValue: 0 });
 const colossus = fakeCard("Peacewalker Colossus", {
@@ -131,5 +132,41 @@ describe("Bot simple : ne pilote un Véhicule que s'il attaque", () => {
   it("pilote le Véhicule quand l'attaque est sans risque", () => {
     const { g, mineId } = vehicles(undefined, pilot);
     expect(chooseBotAction(g, "p1")).toMatchObject({ type: "activateAbility", crew: [mineId] });
+  });
+});
+
+// ——— Kotori : le bonus va au Véhicule équipé, pas au plus ancien permanent (partie 677a42b1, tours 8 à 18) ———
+describe("Bot : cible d'un bonus de mot-clé « artifact creature you control »", () => {
+  const ORACLE = kotoriOracle as { name: string; typeLine: string; oracleText?: string; manaCost?: string; manaValue?: number; power?: string; toughness?: string; keywords?: string[] }[];
+  /** Texte Oracle exact (`kotori-oracle.json` n'a pas la force des Véhicules : 3/3 pour le Smuggler's Copter). */
+  const real = (name: string): CardData => {
+    const c = ORACLE.find((d) => d.name === name)!;
+    const pt = name === "Smuggler's Copter" ? { power: "3", toughness: "3" } : c.power ? { power: c.power, toughness: c.toughness } : {};
+    return fakeCard(c.name, { typeLine: c.typeLine, oracleText: c.oracleText ?? "", manaCost: c.manaCost ?? "", manaValue: c.manaValue ?? 0, keywords: c.keywords ?? [], ...pt });
+  };
+  const kotoriCard = real("Kotori, Pilot Prodigy");
+  const sculptor = real("Etherium Sculptor");
+  const copter = real("Smuggler's Copter");
+
+  function atCombat(): { g: GameState; copterId: string } {
+    let g = act(newTestGame(2), "p1", { type: "nextStep", to: "main1" });
+    let kotoriId: string, copterId: string;
+    [g] = put(g, "p1", sculptor, "battlefield");
+    [g, kotoriId] = put(g, "p1", kotoriCard, "battlefield");
+    [g, copterId] = put(g, "p1", copter, "battlefield");
+    g = act(g, "p1", { type: "activateAbility", cardId: copterId, index: 0, crew: [kotoriId] });
+    while (g.stack.length) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    return { g, copterId };
+  }
+
+  it("bot simple : la créature-artefact la plus forte (le Véhicule équipé de 3 de force)", () => {
+    const { g, copterId } = atCombat();
+    expect(chooseBotAction(g, "p1")).toMatchObject({ type: "chooseTargets", targets: [{ kind: "card", id: copterId }] });
+  });
+
+  it("bot évalué : de même", { timeout: 30_000 }, () => {
+    const { g, copterId } = atCombat();
+    expect(chooseEvaluatedAction(g, "p1", { timeMs: 5_000, seed: 1 })).toMatchObject({ type: "chooseTargets", targets: [{ kind: "card", id: copterId }] });
   });
 });
