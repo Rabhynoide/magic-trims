@@ -16,7 +16,7 @@ Un conteneur Docker chez le user (Proxmox, Portainer, derrière BunkerWeb) : `ht
 
 | Où | Quoi |
 |---|---|
-| `packages/serveur/src/serveur.ts` | HTTP + WebSocket : `/sante`, `/api/tables`, `/tables/<id>` (entrée vérifiée par le jeton d'appareil dans le premier `hello`), `/admin`, le reste de `/api` à `central` |
+| `packages/serveur/src/serveur.ts` | HTTP + WebSocket : `/sante`, `/api/tables`, `/api/membres`, `/tables/<id>` (entrée vérifiée par le jeton d'appareil dans le premier `hello`), `/admin`, le reste de `/api` à `central` |
 | `serveur/src/tables.ts` | `TableManager` : tables sur le volume, reprise au démarrage, fermeture (fin + vide 1 min, salon vide 5 min, partie sans personne 30 min) |
 | `serveur/src/mise-a-jour.ts`, `admin.ts` | Versions sur GHCR, attente des parties, appel de Watchtower ; page `/admin` (clé ou rôle Discord ; avancement des traductions, cartes non traduites, saisie manuelle d'une traduction pour une carte sans version officielle : table `manual_translations`, remplacée si Scryfall publie la version officielle ; image facultative (lien, ou fichier png/jpeg/webp ≤ 300 Ko gardé en `data:` dans la traduction), hôtes autorisés dans `HOTES_IMAGES` de `core/src/translations.ts` et dans le `img-src` de l’appli) |
 | `serveur/src/traductions.ts` | Tâche de fond Scryfall (600 ms entre requêtes, `Retry-After`, attente croissante, reprise après redémarrage) |
@@ -37,6 +37,7 @@ Un conteneur Docker chez le user (Proxmox, Portainer, derrière BunkerWeb) : `ht
 | 🔒 `GET|PUT|DELETE /api/decks[/:id]` | Decks partagés du groupe (seul l'auteur modifie) |
 | 🔒 `GET|PUT /api/translations`, `GET /api/translations/etat` | Traductions par impression Scryfall, pages de 500 depuis `depuis` ; avancement `{ catalog, translated, none, pending }` |
 | 🔒 `GET /api/games`, `GET /api/games/:id/log` | Historique du groupe (écrit par les tables seulement) et journal gzip/base64 |
+| 🔒 `GET|POST /api/membres` | Membres du groupe et leur état (`en-ligne`, `absent`, `en-partie`, `hors-ligne`, plus `table` quand ils sont assis : sert au futur mode spectateur). `POST {active}` = battement de présence de l'appli toutes les 20 s (en mémoire, 60 s de validité ; absent = ni souris ni clavier depuis 5 min). « En partie » se déduit des tables, sans battement |
 | 🔒 `GET|POST /api/tables` | Tables du groupe (`version`, `engine`, `maintenance`) ; ouverture (409 si autre `ENGINE_VERSION`, 503 si pleines ou mise à jour en attente) |
 | 🔒 `POST /api/bug-reports` | Bouton « Signaler un bug » (6 par membre et par heure) |
 | 🔑 `GET|POST|PUT /api/admin/groups`, `POST /api/admin/reset` | Groupes (création, serveur Discord / rôle) ; effacement total (`confirm: "EFFACER TOUTES LES DONNEES"`) |

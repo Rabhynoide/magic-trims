@@ -189,6 +189,23 @@ export interface OnlineTable {
   seated: boolean;
 }
 
+/** État d'un membre du groupe (`GET /api/membres`) : en ligne, absent (appli inactive), en partie ou hors ligne. */
+export type MemberPresence = "en-partie" | "en-ligne" | "absent" | "hors-ligne";
+
+export interface OnlineMember {
+  name: string;
+  /** Ce membre, c'est le joueur qui interroge. */
+  me: boolean;
+  presence: MemberPresence;
+  /** Table où il est assis et connecté (présente pour « en partie », et au salon avant le début) : sert à regarder la partie. */
+  table?: { id: string; started: boolean };
+}
+
+/** Réponse de `GET /api/membres` (serveur maison seulement). */
+export interface OnlineMembers {
+  members: OnlineMember[];
+}
+
 /** Réponse de `GET /api/tables`. */
 export interface OnlineTables {
   /** Tables en même temps au plus sur le serveur. */
@@ -323,6 +340,14 @@ export class CentralClient {
   /** Tables du serveur en ligne (serveur maison seulement) ouvertes par le groupe, et nombre de tables au plus. */
   listTables(): Promise<OnlineTables> {
     return this.request("GET", "/api/tables");
+  }
+
+  /**
+   * Signale que ce membre est là (`active` : l'appli a servi récemment, sinon « absent ») et rend la liste des
+   * membres du groupe avec leur état. À appeler toutes les 20 s environ ; serveur maison seulement (404 sinon).
+   */
+  heartbeatMembers(active: boolean): Promise<OnlineMembers> {
+    return this.request("POST", "/api/membres", { active });
   }
 
   /** Ouvre une table sur le serveur en ligne ; on y entre ensuite avec `tableSocketUrl` et le jeton du groupe. */

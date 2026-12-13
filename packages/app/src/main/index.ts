@@ -404,6 +404,7 @@ ipcMain.handle("central:uploadTranslations", (_e, conn: CentralConnection, lang:
 );
 
 ipcMain.handle("central:listGames", (_e, conn: CentralConnection) => central(() => centralClient(conn).listGames()));
+ipcMain.handle("central:heartbeatMembers", (_e, conn: CentralConnection, active: boolean) => central(() => centralClient(conn).heartbeatMembers(active)));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
 ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>

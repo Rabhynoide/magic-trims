@@ -332,6 +332,11 @@ export class CentralStore {
     };
   }
 
+  /** Membres d'un groupe (pour la liste des membres en ligne). */
+  listMembers(groupId: string): CentralMember[] {
+    return this.sql.all<CentralMember>("SELECT id, name FROM members WHERE group_id = ? ORDER BY name COLLATE NOCASE", groupId);
+  }
+
   listDevices(memberId: string): CentralDevice[] {
     return this.sql
       .all<{ id: string; label: string; created_at: number; last_seen: number }>(

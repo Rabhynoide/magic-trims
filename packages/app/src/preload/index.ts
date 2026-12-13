@@ -35,6 +35,7 @@ const api: MagicApi = {
     uploadTranslations: (conn, lang, cards) => ipcRenderer.invoke("central:uploadTranslations", conn, lang, cards),
     listGames: (conn) => ipcRenderer.invoke("central:listGames", conn),
     listTables: (conn) => ipcRenderer.invoke("central:listTables", conn),
+    heartbeatMembers: (conn, active) => ipcRenderer.invoke("central:heartbeatMembers", conn, active),
     createTable: (conn) => ipcRenderer.invoke("central:createTable", conn),
     onTranslationsProgress: (listener) => {
       const handler = (_e: unknown, progress: TranslationsProgress) => listener(progress);
