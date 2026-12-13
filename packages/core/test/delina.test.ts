@@ -453,5 +453,7 @@ describe("Delina : Arena of Glory", () => {
     g = resolveAll(g);
     expect(g.cards[dude]!.zone).toBe("battlefield");
     expect(hasKeyword(g, g.cards[dude]!, "Haste")).toBe(true);
+    // Les deux {R} portent la célérité : une seule ligne de journal.
+    expect(g.log.filter((l) => /Arena of Glory : .* aura la célérité/.test(l.message))).toHaveLength(1);
   });
 });

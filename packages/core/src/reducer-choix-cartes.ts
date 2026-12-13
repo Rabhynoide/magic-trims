@@ -1013,8 +1013,15 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Sylvan Library : pioche en plus, puis les cartes piochées ce tour qui doivent être payées ou remises.
     if (effect.type === "chooseDrawn") {
       if (effect.drawFirst && !card.drewFirst) {
+        const drawsBefore = controller.drawsThisTurn?.turn === g.turn.number ? controller.drawsThisTurn.count : 0;
         drawCards(g, controller, effect.drawFirst);
         card.drewFirst = true;
+        // « If you do » : si la pioche supplémentaire n'a pas eu lieu (Narset, Parter of Veils…), rien à choisir ni à payer (608.2c).
+        const drawsAfter = controller.drawsThisTurn?.turn === g.turn.number ? controller.drawsThisTurn.count : 0;
+        if (drawsAfter === drawsBefore) {
+          card.choices = { ...(card.choices ?? {}), [index]: [] };
+          continue;
+        }
       }
       const drawn = controller.drawnThisTurn?.turn === g.turn.number ? controller.drawnThisTurn.ids : [];
       const options = drawn.filter((id) => g.cards[id]?.zone === "hand" && controller.zones.hand.includes(id));
