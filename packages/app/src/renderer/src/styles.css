@@ -3123,3 +3123,30 @@ textarea:focus {
 .card.timing-blocked:hover {
   filter: grayscale(0.4) brightness(0.9);
 }
+
+/* Filtres des tableaux de decks : une ligne de pastilles, sans toucher à la hauteur des lignes du tableau. */
+.deck-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 6px 0;
+}
+.deck-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.deck-filter-chip {
+  min-width: 26px;
+  padding: 2px 6px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+.deck-filter-chip.wide {
+  min-width: 0;
+}
+.deck-filter-chip.on {
+  opacity: 1;
+  outline: 2px solid var(--accent, #6aa9ff);
+}

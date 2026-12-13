@@ -24,6 +24,18 @@ import { PreconTable } from "./PreconTable";
 import { loadPrecons } from "../precons";
 import { copyEnginePrompt, deckEntries, openEnginePromptIssue } from "../engine-prompt";
 import { DeckCardsModal } from "./DeckCardsModal";
+import {
+  DeckFilterBar,
+  type DeckFacts,
+  matchesFilters,
+  NO_FILTERS,
+  nextSort,
+  SortableHeader,
+  sortByValue,
+  type DeckFilters,
+  type SortDir,
+  type SortState,
+} from "./DeckFilters";
 
 /**
  * Liste des decks en tableau : nom, couleurs, format et légalité pour chaque
@@ -117,7 +129,12 @@ export function DeckBrowser(props: Props) {
     imported: props.decks.length,
     community: community?.decks.length ?? 0,
   };
-  const [autoSort, setAutoSort] = useState<SortDir>(null);
+  const [sort, setSort] = useState<SortState>({ key: null, dir: null });
+  const [filters, setFilters] = useState<DeckFilters>(NO_FILTERS);
+  const sortOf = (key: SortState["key"]): SortDir => (sort.key === key ? sort.dir : null);
+  const sortBy = (key: NonNullable<SortState["key"]>) => (dir: SortDir) => setSort({ key: dir ? key : null, dir });
+  const autoSort = sortOf("auto");
+  const setAutoSort = sortBy("auto");
   /** Deck dont on regarde les cartes (clic sur son nom). */
   const [viewing, setViewing] = useState<{ deck: DeckLike; onSelect?: () => void } | null>(null);
   const current = CATEGORIES.find((c) => c.id === category)!;
@@ -142,7 +159,29 @@ export function DeckBrowser(props: Props) {
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.decks, community?.decks, category]);
-  const sortedRows = sortByPercent(rows, (r) => percents.get(r.deck.id) ?? null, autoSort);
+  // Couleurs, tranche et légalité de chaque ligne, calculées seulement quand un filtre ou le tri les demande.
+  const needsBracket = filters.brackets.length > 0 || sort.key === "bracket";
+  const needsLegality = filters.modes.length > 0;
+  const facts = useMemo(() => {
+    const m = new Map<string, DeckFacts>();
+    for (const r of rows) {
+      const legality = needsLegality ? deckLegalityByMode(r.deck.deck, MODES) : null;
+      m.set(r.deck.id, {
+        colors: deckColorIdentity(r.deck.deck),
+        bracket: needsBracket ? deckBracket(r.deck.deck)?.bracket : undefined,
+        legalIn: (mode) => (legality ? isDeckLegal(legality[mode] ?? []) : true),
+      });
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.decks, community?.decks, category, needsBracket, needsLegality]);
+  const filteredRows = rows.filter((r) => matchesFilters(filters, facts.get(r.deck.id)!));
+  const sortedRows =
+    sort.key === "name"
+      ? sortByValue(filteredRows, (r) => r.deck.name, sort.dir)
+      : sort.key === "bracket"
+        ? sortByValue(filteredRows, (r) => facts.get(r.deck.id)?.bracket ?? null, sort.dir)
+        : sortByPercent(filteredRows, (r) => percents.get(r.deck.id) ?? null, autoSort);
   const hasActions = category === "imported" ? Boolean(props.actions) : Boolean(community?.actions);
   const communityMessage =
     category !== "community"
@@ -180,6 +219,8 @@ export function DeckBrowser(props: Props) {
         )}
       </div>
 
+      <DeckFilterBar filters={filters} onChange={setFilters} />
+
       {category === "official" ? (
         <PreconTable
           {...(props.currentMode ? { currentMode: props.currentMode } : {})}
@@ -188,21 +229,25 @@ export function DeckBrowser(props: Props) {
           onAdded={(deck) => props.onPrecon?.(deck)}
           autoSort={autoSort}
           onAutoSort={setAutoSort}
+          sort={sort}
+          onSort={(key) => sortBy(key)}
+          filters={filters}
         />
       ) : communityMessage ? (
         <p className="hint deck-empty">{communityMessage}</p>
       ) : rows.length === 0 ? (
         <p className="hint deck-empty">{current.empty}</p>
+      ) : sortedRows.length === 0 ? (
+        <p className="hint deck-empty">Aucun deck ne correspond aux filtres.</p>
       ) : (
         <div className="deck-table-wrap">
           <table className="deck-table">
             <thead>
               <tr>
-                <th>Nom</th>
+                <SortableHeader label="Nom" title="Clic : trier par ordre alphabétique" sort={sortOf("name")} onSort={sortBy("name")} testId="tri-nom" />
                 <th className="deck-colors-col">Couleurs</th>
-                <th>Format</th>
                 <AutoHeader sort={autoSort} onSort={setAutoSort} />
-                <BracketHeader />
+                <BracketHeader sort={sortOf("bracket")} onSort={sortBy("bracket")} />
                 <th className="deck-prompt-col" title="Copie un texte à coller à Claude (ou crée une issue GitHub préremplie) : les cartes du deck que le moteur ne gère pas encore">
                   Moteur
                 </th>
@@ -301,13 +346,10 @@ function DeckRow(props: {
         <strong>{deck.name}</strong>
         {commanders && commanders !== deck.name && <span>{commanders}</span>}
         {props.subtitle && <span className="deck-owner">{props.subtitle}</span>}
+        {cardCount !== 100 && <span className="badge badge-warn">{cardCount} cartes</span>}
       </td>
       <td className="deck-colors">
         <ManaText text={colors.length > 0 ? colors.map((c) => `{${c}}`).join("") : "{C}"} />
-      </td>
-      <td className="deck-format">
-        Commander
-        {cardCount !== 100 && <span className="badge badge-warn">{cardCount} cartes</span>}
       </td>
       <td className="deck-auto-col">
         <SupportMark support={support} />
@@ -367,10 +409,10 @@ export function IssueButton(props: { onClick: () => void; disabled?: boolean }) 
   );
 }
 
-/** Tri de la colonne « Auto » : décroissant, croissant, puis ordre d'origine. */
-export type SortDir = "desc" | "asc" | null;
+export type { SortDir };
 
-function nextSort(d: SortDir): SortDir {
+/** Tri de la colonne « Auto » : décroissant, croissant, puis ordre d'origine. */
+function nextAutoSort(d: SortDir): SortDir {
   return d === null ? "desc" : d === "desc" ? "asc" : null;
 }
 
@@ -395,7 +437,7 @@ export function AutoHeader(props: { sort: SortDir; onSort: (d: SortDir) => void 
       className="deck-auto-col sortable"
       aria-sort={sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none"}
       title="Part des cartes que le moteur gère entièrement en mode automatique (détail au survol de chaque valeur). Clic : trier par ce pourcentage"
-      onClick={() => props.onSort(nextSort(sort))}
+      onClick={() => props.onSort(nextAutoSort(sort))}
     >
       Auto<span className="sort-arrow">{sort === "desc" ? "▼" : sort === "asc" ? "▲" : "↕"}</span>
     </th>
@@ -428,11 +470,16 @@ function nameList(names: string[], max = 12): string {
 }
 
 /** En-tête « Tranche » (tranches officielles de Commander). */
-export function BracketHeader() {
+export function BracketHeader(props: { sort: SortDir; onSort: (d: SortDir) => void }) {
   return (
-    <th className="deck-auto-col" title="Tranche officielle de Commander (Brackets), estimée d'après les Game Changers, la destruction de terrains et les tours supplémentaires">
-      Tranche
-    </th>
+    <SortableHeader
+      label="Tranche"
+      className="deck-auto-col"
+      title="Tranche officielle de Commander (Brackets), estimée d'après les Game Changers, la destruction de terrains et les tours supplémentaires. Clic : trier par tranche"
+      sort={props.sort}
+      onSort={props.onSort}
+      testId="tri-tranche"
+    />
   );
 }
 

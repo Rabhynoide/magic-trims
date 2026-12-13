@@ -487,3 +487,53 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
     serveur.close();
   }
 });
+
+test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, légal en), sans colonne Format", async () => {
+  const bleu = fakeDeck("Alpha");
+  bleu.commanders[0]!.colorIdentity = ["U", "W"];
+  const rouge = fakeDeck("Zebre");
+  rouge.commanders[0]!.colorIdentity = ["R"];
+  appli = await lancerAccueil({
+    "magic-trims.decks": [
+      { id: "d-zebre", name: "Zèbre rouge", text: "", deck: rouge, importedAt: 0 },
+      { id: "d-alpha", name: "Alpha bleu-blanc", text: "", deck: bleu, importedAt: 0 },
+    ],
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  const noms = () => page.locator(".deck-table tbody tr .deck-name strong").allTextContents();
+  await expect(page.locator(".deck-table tbody tr")).toHaveCount(2, { timeout: 20_000 });
+  // Plus de colonne « Format ».
+  await expect(page.locator(".deck-table thead th", { hasText: /^Format$/ })).toHaveCount(0);
+  // Tri par nom : croissant, puis décroissant, puis ordre d'origine.
+  await page.getByTestId("tri-nom").click();
+  expect(await noms()).toEqual(["Alpha bleu-blanc", "Zèbre rouge"]);
+  await page.getByTestId("tri-nom").click();
+  expect(await noms()).toEqual(["Zèbre rouge", "Alpha bleu-blanc"]);
+  await page.getByTestId("tri-nom").click();
+  expect(await noms()).toEqual(["Zèbre rouge", "Alpha bleu-blanc"]);
+  // Couleurs : sélection multiple (le deck doit avoir toutes les couleurs cochées).
+  await page.getByTestId("filtre-couleur-R").click();
+  expect(await noms()).toEqual(["Zèbre rouge"]);
+  await page.getByTestId("filtre-couleur-W").click();
+  await expect(page.getByText("Aucun deck ne correspond aux filtres.")).toBeVisible();
+  await page.getByTestId("filtre-couleur-R").click();
+  expect(await noms()).toEqual(["Alpha bleu-blanc"]);
+  await page.getByTestId("filtre-effacer").click();
+  await expect(page.locator(".deck-table tbody tr")).toHaveCount(2);
+  // Tranche : tri croissant puis décroissant ; chaque pastille se coche et se décoche.
+  await page.getByTestId("tri-tranche").click();
+  await expect(page.getByTestId("tri-tranche")).toHaveAttribute("aria-sort", "ascending");
+  await page.getByTestId("tri-tranche").click();
+  await expect(page.getByTestId("tri-tranche")).toHaveAttribute("aria-sort", "descending");
+  await page.getByTestId("filtre-tranche-5").click();
+  await expect(page.getByTestId("filtre-tranche-5")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("filtre-tranche-5").click();
+  await expect(page.locator(".deck-table tbody tr")).toHaveCount(2);
+  // Légal en : marche / arrêt.
+  await page.getByTestId("filtre-mode-duel").click();
+  await expect(page.getByTestId("filtre-mode-duel")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("filtre-mode-duel").click();
+  await expect(page.getByTestId("filtre-mode-duel")).toHaveAttribute("aria-pressed", "false");
+});
