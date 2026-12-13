@@ -232,6 +232,20 @@ function graveyardPairEntry(g: GameState, card: CardInstance): string | undefine
   return copyDataId;
 }
 
+/**
+ * Un objet qui n'est pas une carte (copie de sort, 707.10a ; jeton, 111.7) cesse d'exister. Les capacités déclenchées retardées
+ * qu'il a créées existent indépendamment de lui (603.7) : elles gardent de quoi se déclencher (nom, données, contrôleur).
+ */
+export function ceaseToExist(g: GameState, card: CardInstance): void {
+  // Tableau recopié : l'état précédent peut partager ces entrées (copie à l'écriture).
+  if (g.delayedTriggers?.some((d) => d.sourceId === card.instanceId && !d.lostSource)) {
+    const lostSource = { cardId: card.cardId, faceIndex: card.faceIndex, ownerId: card.ownerId, controllerId: card.controllerId, isToken: card.isToken };
+    g.delayedTriggers = g.delayedTriggers.map((d) => (d.sourceId === card.instanceId && !d.lostSource ? { ...d, lostSource } : d));
+  }
+  delete g.cards[card.instanceId];
+}
+
+
 export function moveCardTo(
   g: GameState,
   cardId: CardInstanceId,
@@ -433,7 +447,7 @@ export function moveCardTo(
     delete card.spellCopy;
     delete card.newTargets;
     if (to !== "battlefield") {
-      delete g.cards[card.instanceId];
+      ceaseToExist(g, card);
       return card;
     }
   }
@@ -455,7 +469,7 @@ export function moveCardTo(
     }
     // Un jeton qui quitte le champ de bataille cesse d'exister (111.7).
     if (card.isToken) {
-      delete g.cards[card.instanceId];
+      ceaseToExist(g, card);
       return card;
     }
   }
@@ -712,7 +726,7 @@ export function moveCardTo(
         noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power);
         emit(g, dies);
       }
-      delete g.cards[card.instanceId];
+      ceaseToExist(g, card);
       return card;
     }
   }
