@@ -503,6 +503,39 @@ describe("mises à jour et administration (lot 6)", () => {
     expect((await fetch(`${url}/admin/api/manquantes`)).status).toBe(403);
   });
 
+  it("l'administration saisit, modifie et supprime une traduction manuelle, servie aux applis", async () => {
+    const { url, serveur } = await start();
+    const t = serveur.store.translations;
+    t.addToCatalog([{ id: "g", oracleId: "og", set: "40k", collectorNumber: "111", name: "Inquisitor Greyfax" }, { id: "h", oracleId: "oh", set: "40k", collectorNumber: "2", name: "Officielle" }], "deck");
+    t.save("fr", { g: null, h: { lang: "fr", name: "Officielle FR" } }, "scryfall");
+    const post = (action: string, corps: unknown) =>
+      fetch(`${url}/admin/api/${action}`, { method: "POST", headers: { Authorization: "Bearer cle-admin-assez-longue-pour-le-test", "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+    const servies = async () => t.list("fr", 0);
+    expect((await post("saisir", { lang: "fr", id: "g", name: "" })).status).toBe(400);
+    expect((await post("saisir", { lang: "fr", id: "inconnue", name: "X" })).status).toBe(404);
+    expect((await post("saisir", { lang: "fr", id: "h", name: "Autre" })).status).toBe(409);
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax", typeLine: "Créature", oracleText: "Texte" })).status).toBe(200);
+    expect((await servies()).cards.g).toMatchObject({ name: "Inquisitrice Greyfax", oracleText: "Texte" });
+    expect(((await (await admin(url, "GET", "manquantes?lang=fr")).json()) as { total: number }).total).toBe(0);
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Inquisitrice Greyfax v2" })).status).toBe(200);
+    const liste = (await (await admin(url, "GET", "manuelles?lang=fr")).json()) as { cartes: { id: string; name: string; card: { name: string } }[] };
+    expect(liste.cartes.map((c) => [c.id, c.name, c.card.name])).toEqual([["g", "Inquisitor Greyfax", "Inquisitrice Greyfax v2"]]);
+    // Scryfall ne dit toujours « aucune version » : la saisie reste. Une version officielle la remplace.
+    t.save("fr", { g: null }, "scryfall");
+    expect((await servies()).cards.g?.name).toBe("Inquisitrice Greyfax v2");
+    t.save("fr", { g: { lang: "fr", name: "Officielle Greyfax" } }, "scryfall");
+    expect((await servies()).cards.g?.name).toBe("Officielle Greyfax");
+    expect(t.listManual("fr")).toEqual([]);
+    // Suppression : la carte redevient « sans version ».
+    expect((await post("saisir", { lang: "fr", id: "g", name: "Refus" })).status).toBe(409);
+    t.addToCatalog([{ id: "i", oracleId: "oi", set: "40k", collectorNumber: "3", name: "Autre" }], "deck");
+    await post("saisir", { lang: "fr", id: "i", name: "Autre FR" });
+    expect((await post("retirer", { lang: "fr", id: "i" })).status).toBe(200);
+    expect((await servies()).cards.i).toBeNull();
+    expect((await post("retirer", { lang: "fr", id: "i" })).status).toBe(404);
+    expect((await fetch(`${url}/admin/api/saisir`, { method: "POST" })).status).toBe(403);
+  });
+
   it("sert la page d'administration, réservée à la clé, avec une limite d'essais", async () => {
     const { url } = await start();
     const page = await fetch(`${url}/admin`);
