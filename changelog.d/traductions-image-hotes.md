@@ -1,1 +1,0 @@
-- Traductions manuelles : les liens d'image de Magic-Ville et de smfcorp.net sont acceptés (chargés directement par l'appli, le serveur ne garde que le lien).
