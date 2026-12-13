@@ -624,6 +624,8 @@ export interface PermFilter {
   attacking?: boolean;
   /** Rowdy Research : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1). */
   attackedThisTurn?: boolean;
+  /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
+  enteredThisTurn?: boolean;
   /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
   tapped?: boolean;
   untapped?: boolean;

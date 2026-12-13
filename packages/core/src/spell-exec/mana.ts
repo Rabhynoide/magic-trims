@@ -67,6 +67,13 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       break;
     case "manaRider": {
       // Le mana que vient d'ajouter l'effet précédent (une couleur choisie à l'activation) porte l'effet s'il sert à lancer le commandant.
+      if (effect.rider === "creatureCounter") {
+        // Biophagus : le mana de l'effet précédent (couleur choisie, ou couleurs fixes) porte un marqueur +1/+1 s'il sert à lancer un sort de créature.
+        const prev = effects[effects.indexOf(effect) - 1];
+        if (prev?.type === "mana") for (const m of prev.mana) (caster.manaRiders ??= []).push({ mana: m as ManaType, rider: "creatureCounter", sourceId: ability?.sourceId ?? "", sourceName });
+        else if (prev?.type === "manaAny" && ability?.color) (caster.manaRiders ??= []).push({ mana: ability.color, rider: "creatureCounter", sourceId: ability?.sourceId ?? "", sourceName });
+        break;
+      }
       if (effect.rider === "creatureHaste") {
         // Le mana ajouté par l'effet précédent (couleurs fixes) porte l'effet s'il sert à lancer un sort de créature.
         const prev = effects[effects.indexOf(effect) - 1];

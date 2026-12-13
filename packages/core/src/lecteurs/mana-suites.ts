@@ -86,6 +86,11 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "manaRider", rider: "creatureHaste" });
     return true;
   }
+  // Biophagus : « Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it. »
+  if (/^if (?:this|that) mana is spent (?:to cast|on) a creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it$/i.test(s) && (result.effects.at(-1)?.type === "manaAny" || result.effects.at(-1)?.type === "mana")) {
+    result.effects.push({ type: "manaRider", rider: "creatureCounter" });
+    return true;
+  }
   // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
   if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
     const last = result.effects.at(-1);

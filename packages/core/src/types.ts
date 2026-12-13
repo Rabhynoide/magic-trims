@@ -892,7 +892,7 @@ export interface PlayerState {
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
-  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste"; sourceId: CardInstanceId; sourceName: string }[];
+  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   /** Passage automatique demandé par le joueur (touches 2, 6, 0) ; réglage privé, seule sa vue le reçoit. */

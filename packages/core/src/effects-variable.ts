@@ -54,6 +54,8 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     if (/^(?:its|that creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  // Death's Presence : « where X is the power of the creature that died » (la créature de l'événement, même avec une cible dans la phrase).
+  if ((m = /^the (power|toughness) of the creature that died$/i.exec(t))) return { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } };
   if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
   if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).

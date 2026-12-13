@@ -266,6 +266,8 @@ function manaRestriction(line: string): ManaRestriction | undefined {
   // « This mana can't be spent to cast a nonartifact spell » (jeton Vibranium) : les sorts d'artefact, et toute capacité.
   const not = /This mana can't be spent to cast (?:a |an )?non(\w+) spells?/i.exec(line);
   if (not) return { subtype: not[1]!.charAt(0).toUpperCase() + not[1]!.slice(1).toLowerCase(), abilities: true, anyAbility: true };
+  // Nexos : « Spend this mana only on costs that contain {X}. » (sorts et capacités).
+  if (/Spend this mana only on costs that contain \{X\}/i.test(line)) return { subtype: "", abilities: true, anyAbility: true, xCost: true };
   const m = /Spend this mana only to cast (?:an? )?(?:creature spells? of the chosen type|(\w+) spells?)( or activate (?:an )?abilit(?:y|ies) of)?/i.exec(line);
   if (!m) return undefined;
   return { subtype: m[1] ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : "chosen", abilities: !!m[2] };

@@ -119,6 +119,12 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
     return base && !base.withKeyword ? { ...base, withKeyword: { keywords, ...(kwFilter[1]!.toLowerCase() === "without" ? { without: true } : {}) } } : null;
   }
+  // Deathleaper, Terror Weapon : « creatures you control that entered this turn ».
+  const enteredThisTurn = / that entered(?: the battlefield)?(?: under your control)? this turn$/i.exec(t);
+  if (enteredThisTurn) {
+    const base = parsePermanentSubject(t.slice(0, enteredThisTurn.index));
+    return base && !base.enteredThisTurn ? { ...base, enteredThisTurn: true } : null;
+  }
   // « creatures you control with a +1/+1 counter on it ».
   const anyCounter = / with (an? counter|no counters|counters) on (?:it|them)$/i.exec(t);
   if (anyCounter) {
@@ -447,7 +453,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

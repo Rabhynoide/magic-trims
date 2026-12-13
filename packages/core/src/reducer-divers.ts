@@ -713,6 +713,11 @@ export function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast:
       log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} aura la célérité jusqu'à la fin du tour à son arrivée.`);
       continue;
     }
+    if (r.rider === "creatureCounter") {
+      cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: 1 }];
+      log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} arrivera avec un marqueur +1/+1 de plus.`);
+      continue;
+    }
     if (r.rider === "commanderCounters") {
       if (casts > 0) cast.enterExtraCounters = [...(cast.enterExtraCounters ?? []), { kind: "+1/+1", n: casts }];
       log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} arrivera avec ${casts} marqueur${casts > 1 ? "s" : ""} +1/+1 de plus.`);
