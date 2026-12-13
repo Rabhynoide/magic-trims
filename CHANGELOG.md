@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Limite de tranche par table : l'hôte choisit dans le salon une tranche Commander maximale (1 à 5) ; un deck estimé au-dessus est refusé (vérifié par l'hôte), et la limite s'affiche dans la liste des tables en ligne. (PR 724)
+- **Correctif : copie sacrifiée pour sa propre capacité** : une créature devenue une copie (Likeness Looter copiant Selfless Savior ou Benevolent Bodyguard) qu'on sacrifie pour activer la capacité copiée ne fait plus planter la partie ; la capacité se résout normalement (règle 113.7a). Moteur 88 (PR 723).
 - Correctif : Sylvan Library ne propose plus de payer 4 PV ou de remettre une carte quand la pioche supplémentaire est empêchée (Narset, Parter of Veils) ; journal : « regarde la carte du dessus » au singulier et une seule ligne pour la célérité d'Arena of Glory (PR 717).
 - Correctif : les effets retardés d'un sort copié (copie d'Arcane Denial, de Berserk… par Twincast, Storm of Saruman, Fork) se produisent bien ; avant, ils disparaissaient avec la copie (PR 722).
 - Les cartes de la main injouables pour une raison de timing (rituel à l'entretien ou à la pioche, terrain déjà joué, pile non vide) sont désormais grisées (PR 718).
