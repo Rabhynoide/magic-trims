@@ -61,6 +61,26 @@ function toLibraryTrigger(): GameState {
 }
 
 describe("Sylvan Library (famille 20)", () => {
+  it("Narset, Parter of Veils adverse : la pioche supplémentaire n'a pas lieu, rien à choisir ni à payer", () => {
+    let g = newTestGame(2);
+    [g] = put(g, "p1", real("Sylvan Library"));
+    [g] = put(g, "p2", fakeCard("Narset, Parter of Veils", { typeLine: "Legendary Planeswalker — Narset", oracleText: "Each opponent can't draw more than one card each turn.\n−2: Look at the top four cards of your library. You may reveal a noncreature, nonland card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.", manaValue: 3 }));
+    g = endTurn(g, "p1");
+    g = decide(resolveAll(g), false);
+    g = endTurn(g, "p1");
+    g = endTurn(g, "p2");
+    if (g.turn.step === "upkeep") g = act(g, "p1", { type: "nextStep" });
+    expect(g.turn).toMatchObject({ activePlayerId: "p1", step: "draw" });
+    g = resolveAll(g);
+    const hand = g.players.p1!.zones.hand.length;
+    const life = g.players.p1!.life;
+    g = decide(g, true);
+    expect(g.stack.some((id) => g.cards[id]!.cardChoice)).toBe(false);
+    expect(g.stack).toEqual([]);
+    expect(g.players.p1!.zones.hand.length).toBe(hand);
+    expect(g.players.p1!.life).toBe(life);
+  });
+
   it("est entièrement gérée", () => {
     expect(cardSupport(real("Sylvan Library")).level).toBe("full");
   });

@@ -130,7 +130,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     for (const id of actor.zones.library.slice(0, count)) {
       addRevealed(g, g.cards[id]!, [actor.id]);
     }
-    log(g, actor.id, `${actor.name} regarde les ${count} cartes du dessus de sa bibliothèque.`);
+    log(g, actor.id, `${actor.name} regarde ${count === 1 ? "la carte" : `les ${count} cartes`} du dessus de sa bibliothèque.`);
   },
 
   revealLibraryTop(g, actor, { count }) {

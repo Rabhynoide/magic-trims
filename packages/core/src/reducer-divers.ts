@@ -703,9 +703,13 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
 
 export function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast: CardInstance, riders: NonNullable<PlayerState["manaRiders"]>): void {
   const casts = actor.commanderCasts[cast.instanceId] ?? 0;
+  const hasteLogged = new Set<string>();
   for (const r of riders) {
     if (r.rider === "creatureHaste") {
       cast.enterHaste = true;
+      // Plusieurs mana de la même source portent la même célérité : une seule ligne de journal par source.
+      if (hasteLogged.has(r.sourceId)) continue;
+      hasteLogged.add(r.sourceId);
       log(g, actor.id, `${r.sourceName} : ${cardName(g, cast)} aura la célérité jusqu'à la fin du tour à son arrivée.`);
       continue;
     }
@@ -721,6 +725,6 @@ export function applyCommanderManaRiders(g: GameState, actor: PlayerState, cast:
     trigger.revealedTo = [...g.turnOrder];
     trigger.ability = { sourceId: r.sourceId, sourceName: r.sourceName, text: "When you spend this mana to cast your commander, scry X.", index: -1, faceIndex: source.faceIndex, reflexive: { targets: [], effects: [{ type: "scry", count: casts }], unknown: [] } };
     g.stack.push(trigger.instanceId);
-    log(g, actor.id, `${r.sourceName} se déclenche : ${actor.name} regarde les ${casts} cartes du dessus de sa bibliothèque (regard ${casts}) à sa résolution.`);
+    log(g, actor.id, `${r.sourceName} se déclenche : ${actor.name} regarde ${casts === 1 ? "la carte" : `les ${casts} cartes`} du dessus de sa bibliothèque (regard ${casts}) à sa résolution.`);
   }
 }

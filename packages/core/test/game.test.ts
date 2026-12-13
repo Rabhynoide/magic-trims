@@ -241,7 +241,10 @@ describe("actions", () => {
   it("meule et regarde le dessus de la bibliothèque", () => {
     let g = newTestGame();
     const top3 = g.players.p1!.zones.library.slice(0, 3);
+    g = act(g, "p1", { type: "lookAtLibraryTop", count: 1 });
+    expect(g.log.at(-1)!.message).toContain("regarde la carte du dessus");
     g = act(g, "p1", { type: "lookAtLibraryTop", count: 2 });
+    expect(g.log.at(-1)!.message).toContain("regarde les 2 cartes du dessus");
     expect(g.cards[top3[0]!]!.revealedTo).toEqual(["p1"]);
     g = act(g, "p1", { type: "moveTopOfLibrary", count: 3, to: "graveyard" });
     expect(g.players.p1!.zones.graveyard).toEqual(top3);
