@@ -94,6 +94,14 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
+  // Jaya Ballard : « Add {R}{R}{R}. Spend this mana only to cast instant or sorcery spells. » (mana fixe réservé à deux types de sort).
+  if (/^spend this mana only to cast (?:an? )?instant or sorcery spells?$/i.test(s)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "mana" && !last.restrict) {
+      last.restrict = { subtype: "Instant or Sorcery", abilities: false };
+      return true;
+    }
+  }
   // Ashling, Rimebound : « Add two mana of any one color. Spend this mana only to cast spells with mana value 4 or greater. » (la couleur est choisie à la résolution).
   if ((m = /^spend this mana only to cast spells with mana value (\d+) or greater$/i.exec(s)) && result.effects.at(-1)?.type === "manaAny") {
     const last = result.effects.pop() as Extract<Effect, { type: "manaAny" }>;

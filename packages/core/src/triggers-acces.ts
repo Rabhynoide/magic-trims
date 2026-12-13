@@ -20,7 +20,8 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
     if (/^\{T\}: Add [^.]+\.?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
-    const sub = parsePermanentAbilities(text, "~");
+    // Ichormoon Gauntlet : une capacité de loyauté donnée (« 0: Proliferate ») ne se lit que sur un planeswalker.
+    const sub = parsePermanentAbilities(text, "~", /^[+−-]?(?:\d+|X):/.test(text) ? "Planeswalker" : undefined);
     // Gemcutter Buccaneer : « Equipped creature gets +2/+0 » donné à un Trésor devenu Équipement (statique de l'équipement).
     if (/^Equipped creature gets [+-]\d+\/[+-]\d+\.?$/i.test(text) && sub.unknown.length === 0 && sub.statics.length === 1 && sub.triggers.length + sub.activated.length === 0) return true;
     if (sub.unknown.length > 0 || sub.statics.length > 0 || sub.triggers.length + sub.activated.length !== 1) return false;
@@ -108,7 +109,7 @@ export function abilitiesOfCard(g: GameState, card: CardInstance): PermanentAbil
 export function stackAbilityEffects(data: CardData | undefined, ability: StackAbility): SpellEffects | undefined {
   // Une capacité activée gagnée (« Crew 5 » d'une Aura) garde son texte sur la pile ; une imprimée se relit depuis la carte.
   if (!ability.activated) return stackTrigger(data, ability)?.effects;
-  return (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName).activated[0] : abilitiesOf(data, ability.faceIndex).activated[ability.index])?.effects;
+  return (ability.grantedText !== undefined ? parsePermanentAbilities(ability.grantedText, ability.sourceName, /^[+−-]?(?:\d+|X):/.test(ability.grantedText) ? "Planeswalker" : undefined).activated[0] : abilitiesOf(data, ability.faceIndex).activated[ability.index])?.effects;
 }
 
 

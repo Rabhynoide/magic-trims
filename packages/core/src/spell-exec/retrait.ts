@@ -34,7 +34,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       let filter = effect.maxMvCounters ? { ...effect.filter, maxManaValue: holder?.counters[effect.maxMvCounters] ?? 0 } : effect.filter;
       if (effect.manaValueX) filter = { ...filter, minManaValue: x, maxManaValue: x };
       const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
-      for (const c of allMatching(filter)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c)) destroyed++;
+      const victim = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+      if (effect.player !== undefined && !victim) break;
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }

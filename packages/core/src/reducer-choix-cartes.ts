@@ -16,6 +16,7 @@ import { changeLife, opponentsOf } from "./reducer-degats.js";
 import { pairedPartner, sacrificePermanent, secretNumberKey } from "./reducer-permanents.js";
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
 import { payMana } from "./reducer-pile.js";
+import { addCounters } from "./reducer-marqueurs.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
 /**
@@ -264,6 +265,62 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
           piles: [first, second],
         };
         return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
+    // Karn, Scion of Urza −1 : une carte que le joueur possède, exilée avec ce marqueur, retourne dans sa main.
+    if (effect.type === "exileCounterToHand") {
+      if (card.choices?.[index]) continue;
+      const owned = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]!.ownerId === controller.id && (g.cards[id]!.counters[effect.counter] ?? 0) > 0);
+      const key = pileSplitKey(index);
+      if (owned.length > 1 && !card.choices?.[key]) {
+        card.cardChoice = { index: key, options: owned, min: 1, max: 1, label: `Choisis une carte que tu possèdes avec un marqueur ${effect.counter} à mettre dans ta main`, playerId: controller.id };
+        return true;
+      }
+      const taken = (card.choices?.[key] ?? owned)[0];
+      if (taken && g.cards[taken]?.zone === "exile") {
+        moveCardTo(g, taken, "hand", "top");
+        log(g, null, `${controller.name} met ${cardName(g, g.cards[taken]!)} dans sa main.`);
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
+    // Karn, Scion of Urza +1 : l'adversaire choisit l'une des cartes révélées (dans la main), l'autre est exilée avec un marqueur.
+    if (effect.type === "revealOpponentPicks") {
+      if (card.choices?.[index]) continue;
+      const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+      const top = controller.zones.library.slice(0, Math.max(0, want));
+      const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+      if (top.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      const oppKey = pileOpponentKey(index);
+      if (!card.choices?.[oppKey]) {
+        for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, controller.id, top);
+        if (opps.length > 1) {
+          card.cardChoice = { index: oppKey, options: opps.map((p) => `${PROLIFERATE_PLAYER}${p.id}`), min: 1, max: 1, label: "Choisis l'adversaire qui choisit l'une des cartes révélées", shown: top };
+          return true;
+        }
+        card.choices = { ...(card.choices ?? {}), [oppKey]: opps.length === 1 ? [`${PROLIFERATE_PLAYER}${opps[0]!.id}`] : [] };
+      }
+      const opp = card.choices![oppKey]![0] ? g.players[card.choices![oppKey]![0].slice(PROLIFERATE_PLAYER.length)] : undefined;
+      let pick: string[];
+      if (top.length === 1 || !opp) pick = top.slice(0, 1);
+      else if (card.choices?.[pileSplitKey(index)]) pick = card.choices[pileSplitKey(index)]!;
+      else {
+        card.cardChoice = { index: pileSplitKey(index), options: top, min: 1, max: 1, label: `Choisis la carte révélée que ${controller.name} met dans sa main (l'autre est exilée)`, playerId: opp.id };
+        return true;
+      }
+      const taken = pick[0] ?? top[0]!;
+      moveCardTo(g, taken, "hand", "top");
+      log(g, null, `${controller.name} met ${cardName(g, g.cards[taken]!)} dans sa main.`);
+      for (const id of top.filter((x) => x !== taken)) {
+        const exiled = moveCardTo(g, id, "exile", "top");
+        addCounters(g, exiled, effect.counter, 1);
+        log(g, null, `${cardName(g, exiled)} est exilée avec un marqueur ${effect.counter}.`);
       }
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       continue;

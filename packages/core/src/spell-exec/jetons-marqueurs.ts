@@ -836,6 +836,15 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${name.charAt(0).toUpperCase()}${name.slice(1)} est contré(e) par ${sourceName}.`);
       break;
     }
+    case "extraCounterKindTarget": {
+      const t = card(effect.target);
+      if (!t || t.zone !== "battlefield") break;
+      const kinds = Object.entries(t.counters).filter(([, n]) => n > 0).map(([k]) => k);
+      if (kinds.length === 0) break;
+      const pick = kinds.length === 1 ? kinds[0]! : askReplacementChoice(caster.id, `${sourceName} : choisis une sorte de marqueur sur ${cardName(g, t)}`, kinds.map((k) => ({ id: k, label: `Un marqueur ${counterLabel(k)} de plus` })), kinds[0]!);
+      if (addCounters(g, t, pick, 1) > 0) log(g, null, `${cardName(g, t)} reçoit un marqueur ${counterLabel(pick)} de plus.`);
+      break;
+    }
     case "extraCounterKindEach": {
       // Un permanent à la fois, dans l'ordre du champ de bataille : le contrôleur de l'effet choisit une sorte de marqueur déjà présente, ou rien.
       for (const t of allMatching(effect.filter)) {

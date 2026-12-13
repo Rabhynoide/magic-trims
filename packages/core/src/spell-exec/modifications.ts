@@ -230,6 +230,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       break;
     }
+    case "untapTapChosen": {
+      for (const i of effect.targets) {
+        const c = card(i);
+        if (!c || c.zone !== "battlefield") continue;
+        if (c.controllerId === caster.id) {
+          if (c.tapped) { untap(g, c); log(g, null, `${cardName(g, c)} se dégage.`); }
+        } else if (!c.tapped) {
+          tapCard(g, c);
+          log(g, null, `${cardName(g, c)} s'engage.`);
+        }
+      }
+      break;
+    }
     case "untapTarget": {
       for (const c of effect.each ? targets.map((_, i) => (i >= effect.target ? card(i) : undefined)) : [card(effect.target)]) {
         if (c && c.zone === "battlefield" && c.tapped) {

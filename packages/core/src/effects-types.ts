@@ -656,7 +656,7 @@ type EffectBase =
   | { type: "delayedManaNextMain"; mana: string; amount: Amount; anyColors?: boolean }
   | { type: "destroy"; target: number; /** V.A.T.S. : « Destroy the chosen creatures » (toutes les cibles à partir de cet indice). */ fromIndex?: boolean }
   /** `countersOnSelf` : Bane of Progress, un marqueur +1/+1 sur la source par permanent détruit. */
-  | { type: "destroyAll"; filter: PermanentFilter; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Nipton Lottery : « destroy all other creatures » (sauf le permanent tiré au hasard). */ exceptChosen?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
+  | { type: "destroyAll"; filter: PermanentFilter; /** Ajani Vengeant : « all lands target player controls » (numéro de la cible joueur). */ player?: number; countersOnSelf?: boolean; exceptCreated?: boolean; /** The Nipton Lottery : « destroy all other creatures » (sauf le permanent tiré au hasard). */ exceptChosen?: boolean; /** The Moment : « with mana value less than or equal to the number of time counters on ~ » (compté à la résolution). */ maxMvCounters?: string; /** Steel Hellkite : « with mana value X ». */ manaValueX?: boolean; /** « whose controller was dealt combat damage by this creature this turn ». */ controllerDamagedBySelf?: "combat" | "any" }
   /** « you may exile it » : la carte de l'événement (morte) quitte le cimetière pour l'exil. */
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
@@ -1079,6 +1079,10 @@ type EffectBase =
    */
   /** Liliana of the Veil −6 : le lanceur sépare en deux tas les permanents du joueur ciblé, qui sacrifie le tas de son choix. */
   | { type: "separatePermanentsSacrifice"; target: number }
+  /** Karn, Scion of Urza : « Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it. » */
+  | { type: "revealOpponentPicks"; count: Amount; counter: string }
+  /** Karn, Scion of Urza : « Put a card you own with a silver counter on it from exile into your hand. » (le joueur choisit parmi ses cartes exilées qui portent ce marqueur). */
+  | { type: "exileCounterToHand"; counter: string }
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
   | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
@@ -1267,6 +1271,8 @@ type EffectBase =
   /** Seize the Day : « Untap target creature. » */
   /** Twiddle, Puppet Strings : « You may tap or untap target creature » : le joueur choisit à la résolution (engager, dégager, ou rien). */
   | { type: "tapOrUntap"; target: number }
+  /** Teferi, Who Slows the Sunset : « Untap the chosen permanents you control. Tap the chosen permanents you don't control. » (les cibles facultatives choisies). */
+  | { type: "untapTapChosen"; targets: number[] }
   | { type: "untapTarget"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Colossal Heroics : « Untap those creatures »). */ each?: boolean }
   /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
   /** `player` : Naya Charm, « Tap all creatures target player controls » (n° de la cible joueur). */
@@ -1359,6 +1365,8 @@ type EffectBase =
   /** Champion of the Path : « When this creature leaves the battlefield, return the exiled card to its owner's hand » (la carte exilée comme coût, liée à la source par `exiledWith`). */
   | { type: "returnExiledToHand" }
   /** The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. » (un choix par permanent qui a des marqueurs, à la résolution). */
+  /** Ichormoon Gauntlet : « Choose a counter on target permanent. Put an additional counter of that kind on that permanent. » (obligatoire : le joueur choisit la sorte parmi celles de la cible). */
+  | { type: "extraCounterKindTarget"; target: number }
   | { type: "extraCounterKindEach"; filter: PermanentFilter }
   /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
   | { type: "sacrificeAny"; filter: PermanentFilter }

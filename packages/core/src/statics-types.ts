@@ -277,6 +277,8 @@ export type StaticAbility =
       turn?: "yours" | "others";
       /** « Creature spells with flying you cast » : mot-clé du sort. */
       keyword?: string;
+      /** Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control » : le sort doit viser un permanent de ces types contrôlé par le contrôleur de la source. */
+      targetsYours?: string[];
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -525,7 +527,7 @@ export type StaticAbility =
   /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
   | { kind: "loyaltyTwice" }
   /** The Wandering Emperor (`ifEntered` : « as long as ~ entered this turn, you may activate her loyalty abilities any time you could cast an instant ») ; emblème de Teferi, Temporal Archmage (`all` : tous tes planeswalkers, au tour de n'importe quel joueur). */
-  | { kind: "loyaltyAtInstant"; ifEntered?: boolean; all?: boolean }
+  | { kind: "loyaltyAtInstant"; ifEntered?: boolean; all?: boolean; /** Teferi, Master of Time : seulement ce planeswalker, au tour de n'importe quel joueur. */ self?: boolean }
   /**
    * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des
    * joueurs dans ce moteur, la limite est donc toujours respectée.

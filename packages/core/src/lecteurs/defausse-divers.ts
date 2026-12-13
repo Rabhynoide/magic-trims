@@ -44,6 +44,13 @@ export function lireDefausseDivers(c: Lecture): boolean {
     if (draws) followUps.push(/^(?:then )?draw that many cards\.?$/i);
     return true;
   }
+  // Jaya Ballard : « Discard up to three cards, then draw that many cards. » (autant de cartes que défaussées, jusqu'à N).
+  if ((m = /^discard up to (one|two|three|four) cards?$/i.exec(s))) {
+    const draws = /^(?:then )?draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "discardChoose", count: { one: 1, two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]!, optional: true, ...(draws ? { thenDrawThatMany: true } : {}) });
+    if (draws) followUps.push(/^(?:then )?draw that many cards\.?$/i);
+    return true;
+  }
   if ((m = /^(?:then )?you may discard (a|one|two|three) cards?$/i.exec(s))) {
     result.effects.push({ type: "discardChoose", count: { a: 1, one: 1, two: 2, three: 3 }[m[1]!.toLowerCase()]!, optional: true });
     return true;
@@ -67,6 +74,22 @@ export function lireDefausseDivers(c: Lecture): boolean {
       followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(last.replace(/\.$/, ""))}$`, "i"));
       return true;
     }
+  }
+  // Karn, Scion of Urza +1 : « Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it. »
+  if ((m = new RegExp(`^reveal the top ${NUM} cards of your library$`, "i").exec(s)) && amount(m[1]!) !== null) {
+    const next = sentences[sentences.indexOf(sentence) + 1] ?? "";
+    const last = sentences[sentences.indexOf(sentence) + 2] ?? "";
+    const k = /^put that card into your hand and exile the other with an? (\w+) counter on it\.?$/i.exec(last);
+    if (/^an opponent chooses one of them\.?$/i.test(next) && k) {
+      result.effects.push({ type: "revealOpponentPicks", count: amount(m[1]!)!, counter: k[1]!.toLowerCase() });
+      followUps.push(/^an opponent chooses one of them$/i, /^put that card into your hand and exile the other with an? \w+ counter on it$/i);
+      return true;
+    }
+  }
+  // Karn, Scion of Urza −1 : « Put a card you own with a silver counter on it from exile into your hand. »
+  if ((m = /^put a card you own with an? (\w+) counter on it from exile into your hand$/i.exec(s))) {
+    result.effects.push({ type: "exileCounterToHand", counter: m[1]!.toLowerCase() });
+    return true;
   }
   // Aminatou, the Fateshifter −6 : « Choose left or right. Each player gains control of all nonland permanents other than ~ controlled by the next player in the chosen direction. »
   if (RE_CHOISIR_GAUCHE_OU_DROITE.test(s)) {

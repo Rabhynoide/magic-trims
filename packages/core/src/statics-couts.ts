@@ -1,18 +1,19 @@
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
+import type { Target } from "./effects-types.js";
 import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
-import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+import { cardTypeLine, countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -49,6 +50,15 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (already) continue;
         }
         if (s.opponents && (pid === playerId || areTeammates(g, pid, playerId))) continue;
+        if (s.targetsYours) {
+          const kinds = s.targetsYours;
+          const hit = (spell.targets ?? []).some((t) => {
+            if (t.kind !== "card") return false;
+            const c = g.cards[t.id];
+            return !!c && c.zone === "battlefield" && c.controllerId === pid && kinds.some((k) => new RegExp(`\\b${k}\\b`, "i").test(cardTypeLine(g, c).split("—")[0]!));
+          });
+          if (!hit) continue;
+        }
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;
         if (s.types.length > 0 && !s.types.some(has)) continue;
