@@ -42,6 +42,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Grand Larceny (cartes simples) | `docs/regles/deck-grand-larceny-simples.md` | 11 |
 | Deck Grand Larceny (cartes délicates) | `docs/regles/deck-grand-larceny-delicates.md` | 7 |
 | Deck The Prismatic Bridge (cartes délicates) | `docs/regles/deck-prismatic-bridge-delicates.md` | 14 |
+| Deck The Prismatic Bridge (cartes simples) | `docs/regles/deck-prismatic-bridge-simples.md` | 8 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir
