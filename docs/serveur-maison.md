@@ -16,7 +16,7 @@ Un conteneur Docker chez le user (Proxmox, Portainer, derrière BunkerWeb) : `ht
 
 | Où | Quoi |
 |---|---|
-| `packages/serveur/src/serveur.ts` | HTTP + WebSocket : `/sante`, `/api/tables`, `/tables/<id>` (entrée vérifiée par le jeton d'appareil dans le premier `hello`), `/admin`, le reste de `/api` à `central` |
+| `packages/serveur/src/serveur.ts` | HTTP + WebSocket : `/sante`, `/api/tables`, `/api/membres`, `/tables/<id>` (entrée vérifiée par le jeton d'appareil dans le premier `hello`), `/admin`, le reste de `/api` à `central` |
 | `serveur/src/tables.ts` | `TableManager` : tables sur le volume, reprise au démarrage, fermeture (fin + vide 1 min, salon vide 5 min, partie sans personne 30 min) |
 | `serveur/src/mise-a-jour.ts`, `admin.ts` | Versions sur GHCR, attente des parties, appel de Watchtower ; page `/admin` (clé ou rôle Discord ; avancement des traductions, cartes non traduites, saisie manuelle d'une traduction pour une carte sans version officielle : table `manual_translations`, remplacée si Scryfall publie la version officielle ; image facultative (lien, ou fichier png/jpeg/webp ≤ 300 Ko gardé en `data:` dans la traduction), hôtes autorisés dans `HOTES_IMAGES` de `core/src/translations.ts` et dans le `img-src` de l’appli) |
 | `serveur/src/traductions.ts` | Tâche de fond Scryfall (600 ms entre requêtes, `Retry-After`, attente croissante, reprise après redémarrage) |
@@ -37,6 +37,7 @@ Un conteneur Docker chez le user (Proxmox, Portainer, derrière BunkerWeb) : `ht
 | 🔒 `GET|PUT|DELETE /api/decks[/:id]` | Decks partagés du groupe (seul l'auteur modifie) |
 | 🔒 `GET|PUT /api/translations`, `GET /api/translations/etat` | Traductions par impression Scryfall, pages de 500 depuis `depuis` ; avancement `{ catalog, translated, none, pending }` |
 | 🔒 `GET /api/games`, `GET /api/games/:id/log` | Historique du groupe (écrit par les tables seulement) et journal gzip/base64 |
+| 🔒 `GET|POST /api/membres` | Membres du groupe et leur état (`en-ligne`, `absent`, `en-partie`, `hors-ligne`, plus `table` quand ils sont assis : sert au bouton « Regarder »). `POST {active}` = battement de présence de l'appli toutes les 20 s (en mémoire, 60 s de validité ; absent = ni souris ni clavier depuis 5 min). « En partie » se déduit des tables, sans battement |
 | 🔒 `GET|POST /api/tables` | Tables du groupe (`version`, `engine`, `maintenance`) ; ouverture (409 si autre `ENGINE_VERSION`, 503 si pleines ou mise à jour en attente) |
 | 🔒 `POST /api/bug-reports` | Bouton « Signaler un bug » (6 par membre et par heure) |
 | 🔑 `GET|POST|PUT /api/admin/groups`, `POST /api/admin/reset` | Groupes (création, serveur Discord / rôle) ; effacement total (`confirm: "EFFACER TOUTES LES DONNEES"`) |
@@ -138,3 +139,7 @@ GitHub (CI) : secret `DISCORD_RELEASES_WEBHOOK_URL` pour l'annonce des versions.
 ## Restes connus
 
 Partie arrêtée par vote non gardée dans l'historique ; pas de choix « continuer sans lui » ; le pilote des bots voit leur main ; graine et identifiants sur 32 bits (force brute possible par un tricheur déterminé) ; `/admin` ne dit pas si une nouvelle version change le moteur ; pas d'annonce Discord des mises à jour du serveur ; téléchargement complet (sans différentiel) quand l'appli suit la version du serveur ; écrans des tables et du chargement non vérifiés sous Windows. Pistes (#23) : tournois, remontée des cartes non gérées.
+
+## Mode spectateur
+
+Un membre du groupe regarde une partie commencée avec `hello { spectator: true }` (boutons « 👁 Regarder » des tables en ligne et des membres « en partie »). Le filtrage est fait **côté serveur** (`GameHost.helloSpectator`) : la vue est celle d'un joueur inexistant (`SPECTATOR_ID`), donc seulement ce que tout le monde voit (jamais main, bibliothèque ni carte face cachée, ni leurs données). Le spectateur ne prend aucune place, ne reçoit ni salon ni decks, et toute commande autre que `ping` est refusée ; il reçoit le chrono. Refusé avant le début de la partie, pour un membre déjà assis (il reprend sa place) et au-delà de 8 spectateurs par table. Un spectateur connecté garde la table ouverte (elle n'est ramassée qu'une fois tout le monde parti). Sans effet sur le jeu hors ligne ou par bots : seul `GameClient({ spectator: true })` l'utilise.

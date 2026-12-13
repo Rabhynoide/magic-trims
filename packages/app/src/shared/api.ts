@@ -15,6 +15,7 @@ import type {
   GameHistoryEntry,
   LocalizedCard,
   CreatedTable,
+  OnlineMembers,
   OnlineTables as OnlineTableList,
   ResolvedDeck,
   ShareDeckInput,
@@ -74,6 +75,8 @@ export interface CentralApi {
   listGames(conn: CentralConnection): Promise<CentralResult<GameHistoryEntry[]>>;
   /** Tables du serveur en ligne du groupe (serveur maison) et nombre de tables au plus. */
   listTables(conn: CentralConnection): Promise<CentralResult<OnlineTableList>>;
+  /** Signale la présence du membre et rend les membres du groupe avec leur état (serveur maison). */
+  heartbeatMembers(conn: CentralConnection, active: boolean): Promise<CentralResult<OnlineMembers>>;
   /** Ouvre la table du membre (ou rend celle qu'il a déjà) ; on y entre ensuite avec `session.joinOnlineTable`. */
   createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
   /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */

@@ -1884,7 +1884,7 @@ type EffectBase =
    * Capacité retardée « la prochaine fois / jusqu'à la fin du tour » qui copie (603.7) : Jaya's Phoenix (`texts` : une capacité de loyauté), Repeated
    * Reverberation (deux textes liés : le premier qui se déclenche retire l'autre), Leori (`chooseType` : un type de planeswalker choisi à la résolution, `repeat`).
    */
-  | { type: "delayedCopyTriggers"; texts: string[]; repeat?: boolean; chooseType?: boolean }
+  | { type: "delayedCopyTriggers"; texts: string[]; repeat?: boolean; chooseType?: boolean; /** Ce qui sera copié, pour le journal (« le prochain sort ou la prochaine capacité à {X} »). */ label?: string }
   /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
   | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */

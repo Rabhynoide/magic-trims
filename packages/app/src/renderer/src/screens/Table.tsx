@@ -9,7 +9,7 @@ import { EndScreen } from "../components/EndScreen";
 import { CardZoom } from "../components/CardZoom";
 import { backgroundCss, tableBackground } from "../table-bg";
 import { TABLE_BG_IMAGES } from "../table-bg-images";
-import { useSession } from "../session";
+import { session, useSession } from "../session";
 import { useUi } from "../ui-store";
 import { storage } from "../storage";
 import { type ZoneTarget, opponents, sameSide, usePrioritySound } from "./table/utils";
@@ -21,7 +21,63 @@ import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar } from "./table/barre";
 import { SharedZones, CenterStack, RevealPanel, Log, ZoneViewer } from "./table/centre";
 
+/** Mode spectateur : la table et le journal de tous les joueurs, sans main ni commande de jeu. */
+function SpectatorTable() {
+  const s = useSession();
+  const view = s.view!;
+  const [zoneViewer, setZoneViewer] = useState<ZoneTarget | null>(null);
+  const [logOpen, setLogOpen] = useState(() => storage.getLogOpen());
+  const combatUi = useCombatUi(view, false);
+  const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
+  const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
+  const players = view.turnOrder;
+  return (
+    <StackTargetsProvider view={view}>
+      <div className={`table ${logOpen ? "" : "log-closed"}`} data-testid="table-spectateur">
+        <div className="table-main" data-testid="table" style={fond ? { background: fond } : undefined}>
+          <div className="targeting-banner" role="status">
+            <span>👁 Tu regardes la partie : tu vois la table et le journal, jamais les mains ni les bibliothèques.</span>
+            <button onClick={() => session.leave()}>Quitter</button>
+          </div>
+          <div className="board">
+            <div className={`opponents opponents-${players.length}`}>
+              {players.map((id) => (
+                <PlayerArea key={id} view={view} playerId={id} compact onOpenZone={setZoneViewer} combat={combatUi} />
+              ))}
+            </div>
+            <TurnBand view={view} isActive={false} />
+            <div className="center-layer">
+              <RevealPanel view={view} />
+              <CenterStack view={view} />
+            </div>
+          </div>
+        </div>
+        <button className={`sidebar-toggle ${logOpen ? "open" : ""}`} onClick={() => { storage.setLogOpen(!logOpen); setLogOpen(!logOpen); }}>
+          {logOpen ? "▸" : "◂ Journal"}
+        </button>
+        {logOpen && (
+          <aside className="sidebar">
+            <SharedZones view={view} />
+            <Log view={view} />
+          </aside>
+        )}
+        <EndScreen view={view} />
+        {zoneViewer && <ZoneViewer view={view} target={zoneViewer} onClose={() => setZoneViewer(null)} />}
+        <CardZoom view={view} />
+        <AnimationLayer view={view} />
+        <MusicPlayer />
+        <Overlays />
+      </div>
+    </StackTargetsProvider>
+  );
+}
+
 export function Table() {
+  const view = useSession().view!;
+  return view.spectator ? <SpectatorTable /> : <PlayerTable />;
+}
+
+function PlayerTable() {
   const s = useSession();
   const view = s.view!;
   const me = view.viewerId;

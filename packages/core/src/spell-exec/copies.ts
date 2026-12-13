@@ -20,6 +20,8 @@ function copyAbilityOnStack(g: GameState, original: CardInstance, controllerId: 
   copy.targets = (targetsOverride ?? original.targets ?? []).map((t) => ({ ...t }));
   if (original.modes) copy.modes = structuredClone(original.modes);
   if (original.choices) copy.choices = structuredClone(original.choices);
+  // 707.10 : la copie reprend la valeur de X choisie pour l'original (Magus Lucea Kane, Unbound Flourishing).
+  if (original.xValue !== undefined) copy.xValue = original.xValue;
   // 707.10 : la copie reprend les cibles de l'original. 707.10c / 115.7 : « you may choose new targets for the copy »
   // est facultatif ; le contrôleur de la copie garde ou change les cibles (une cible changée doit être légale, une cible
   // gardée reste même illégale pour lui, et la copie est retirée à la résolution sans cible légale, 608.2b).
@@ -282,7 +284,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           ...(group ? { group } : {}),
         });
       }
-      log(g, null, effect.chooseType ? `${caster.name} choisit le type ${chosen} : jusqu'à la fin du tour, chaque capacité d'un planeswalker ${chosen} qu'il active est copiée (${sourceName}).` : `${caster.name} copiera ${effect.texts.length > 1 ? "le prochain éphémère, rituel ou capacité de loyauté" : "la prochaine capacité de loyauté"} de ce tour (${sourceName}).`);
+      log(g, null, effect.chooseType ? `${caster.name} choisit le type ${chosen} : jusqu'à la fin du tour, chaque capacité d'un planeswalker ${chosen} qu'il active est copiée (${sourceName}).` : `${caster.name} copiera ${effect.label ? effect.label : effect.texts.length > 1 ? "le prochain éphémère, rituel ou capacité de loyauté" : "la prochaine capacité de loyauté"} de ce tour (${sourceName}).`);
       break;
     }
     case "delayedCopyCast": {

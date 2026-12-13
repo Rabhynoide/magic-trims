@@ -206,6 +206,40 @@ describe("serveur unique", () => {
     expect(webhooks).toHaveLength(2);
   });
 
+  it("montre les membres du groupe : hors ligne, en ligne, absent, en partie", async () => {
+    const { serveur, url, ws } = await start();
+    const group = serveur.store.createGroup("Les amis", { guildId: "G1" });
+    const autreGroupe = serveur.store.createGroup("Autres", { guildId: "G2" });
+    const jeton1 = await membre(url, group.id, "1");
+    const jeton2 = await membre(url, group.id, "2");
+    const jeton3 = await membre(url, group.id, "3");
+    await membre(url, autreGroupe.id, "9");
+    const lister = async (jeton: string, corps?: { active: boolean }) => {
+      const r = await fetch(`${url}/api/membres`, {
+        method: corps ? "POST" : "GET",
+        headers: { Authorization: `Bearer ${jeton}`, "Content-Type": "application/json" },
+        ...(corps ? { body: JSON.stringify(corps) } : {}),
+      });
+      expect(r.status).toBe(200);
+      return ((await r.json()) as { members: { name: string; me: boolean; presence: string; table?: { id: string; started: boolean } }[] }).members;
+    };
+    expect((await fetch(`${url}/api/membres`)).status).toBe(401);
+    // Personne n'a encore battu : tous hors ligne, et seulement ceux du groupe.
+    let membres = await lister(jeton1);
+    expect(membres.map((m) => [m.name, m.presence, m.me])).toEqual([["Joueur 1", "hors-ligne", true], ["Joueur 2", "hors-ligne", false], ["Joueur 3", "hors-ligne", false]]);
+    await lister(jeton1, { active: true });
+    await lister(jeton3, { active: false });
+    membres = await lister(jeton2);
+    expect(membres.map((m) => m.presence)).toEqual(["en-ligne", "hors-ligne", "absent"]);
+    // Assis à une table dont la partie a commencé : « en partie », avec la table (pour regarder la partie).
+    const { id } = (await (await ouvrir(url, jeton1)).json()) as { id: string };
+    await partieLancee(ws, id, jeton1, jeton2);
+    membres = await lister(jeton3);
+    expect(membres.map((m) => m.presence)).toEqual(["en-partie", "en-partie", "absent"]);
+    expect(membres[0]!.table).toEqual({ id, started: true });
+    expect(membres[2]!.table).toBeUndefined();
+  });
+
   it("ne fait entrer à la table que les membres de son groupe, sous leur nom du groupe", async () => {
     const { serveur, url, ws } = await start();
     const group = serveur.store.createGroup("Les amis", { guildId: "G1" });

@@ -11,8 +11,9 @@ export function EndScreen(props: { view: GameView }) {
   useEffect(() => setClosed(false), [view.id, winners === null]);
   if (!winners || closed) return null;
   const mine = winners.includes(view.viewerId);
+  // Spectateur : ni victoire ni défaite, seulement le résultat de la partie.
   const result = winners.length === 0 ? "draw" : mine ? "victory" : "defeat";
-  const title = result === "draw" ? "Égalité" : result === "victory" ? "Victoire !" : "Défaite";
+  const title = result === "draw" ? "Égalité" : view.spectator ? "Fin de la partie" : result === "victory" ? "Victoire !" : "Défaite";
   const names = winners.map((id) => view.players[id]!.name).join(" et ");
   const detail = winners.length === 0 ? "Tous les joueurs sont éliminés." : result === "victory" ? "Bien joué !" : `Victoire de ${names}.`;
   return (

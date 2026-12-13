@@ -85,6 +85,20 @@ export function lireCopies(c: Lecture): boolean {
     if (fresh) followUps.push(NOUVELLES_CIBLES_COPIES);
     return true;
   }
+  // Magus Lucea Kane : « When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy that spell or ability. » (603.7, 707.10)
+  if ((m = /^when you next cast a spell with \{X\} in its mana cost( or activate an ability with \{X\} in its activation cost)? this turn, copy that (spell or ability|spell)( twice)?$/i.exec(s)) && !!m[1] === (m[2] === "spell or ability")) {
+    const twice = !!m[3];
+    const fresh = (twice ? NOUVELLES_CIBLES_COPIES_POINT : NOUVELLES_CIBLES_COPIE_POINT).test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const tail = fresh ? (twice ? " You may choose new targets for the copies." : " You may choose new targets for the copy.") : "";
+    const times = twice ? " twice" : "";
+    result.effects.push({
+      type: "delayedCopyTriggers",
+      texts: [`Whenever you cast a spell with {X} in its mana cost, copy that spell${times}.${tail}`, ...(m[1] ? [`Whenever you activate an ability with {X} in its activation cost, copy that ability${times}.${tail}`] : [])],
+      label: m[1] ? "le prochain sort ou la prochaine capacité à {X}" : "le prochain sort à {X}",
+    });
+    if (fresh) followUps.push(twice ? NOUVELLES_CIBLES_COPIES : NOUVELLES_CIBLES_COPIE);
+    return true;
+  }
   // Leori : « choose a planeswalker type. Until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability. »
   if (/^choose a planeswalker type$/i.test(s) && /^until end of turn, whenever you activate an ability of a planeswalker of that type, copy that ability\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     const fresh = NOUVELLES_CIBLES_COPIES_POINT.test(sentences[sentences.indexOf(sentence) + 2] ?? "");

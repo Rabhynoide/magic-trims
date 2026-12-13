@@ -99,6 +99,9 @@ export interface LobbyConfig {
   maxBracket?: number;
 }
 
+/** Identifiant du spectateur dans `GameView.viewerId` : ce n'est le nom d'aucun joueur, il ne voit donc que ce que tout le monde voit. */
+export const SPECTATOR_ID = "spectateur";
+
 export interface LobbyState {
   players: LobbyPlayer[];
   config: LobbyConfig;
@@ -124,6 +127,8 @@ export type ClientMessage =
        * vérifie avant de transmettre le message à la table ; l'hôte de l'appli l'ignore.
        */
       auth?: string;
+      /** Regarder la partie sans y jouer (voir `SPECTATOR_ID`) : jamais de main ni de bibliothèque, aucune action. */
+      spectator?: boolean;
     }
   | { type: "setDeck"; deck: ResolvedDeck; schemes?: CardData[] }
   /** Indique qu'on est prêt (impossible sans deck ; changer de deck retire le statut). */
@@ -152,7 +157,7 @@ export type ClientMessage =
   | { type: "ping" };
 
 export type ServerMessage =
-  | { type: "welcome"; playerId: PlayerId; token: string; isHost: boolean }
+  | { type: "welcome"; playerId: PlayerId; token: string; isHost: boolean; spectator?: boolean }
   | { type: "lobby"; lobby: LobbyState }
   /**
    * Vue de la partie pour ce joueur. Pour alléger les envois, `cardData` ne
