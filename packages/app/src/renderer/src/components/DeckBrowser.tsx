@@ -76,6 +76,8 @@ export interface CommunityDecks {
   onRefresh?: () => void;
   /** Boutons propres à chaque deck partagé (copier, retirer…). */
   actions?: (deck: SharedDeck) => ReactNode;
+  /** Clic sur une ligne : choisir ce deck partagé (dans le salon d'une table). */
+  onSelect?: (deck: SharedDeck) => void;
 }
 
 interface DeckLike {
@@ -131,6 +133,7 @@ export function DeckBrowser(props: Props) {
             deck: d,
             subtitle: `partagé par ${d.owner.name}`,
             ...(community.actions ? { actions: community.actions(d) } : {}),
+            ...(community.onSelect ? { onSelect: () => community.onSelect!(d) } : {}),
           }))
         : [];
   const percents = useMemo(() => {

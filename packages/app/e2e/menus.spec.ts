@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
 import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
@@ -452,4 +454,33 @@ test("dé planaire visuel : le cube roule puis montre la face tirée", async () 
   const face = await de.getAttribute("data-face");
   expect(["planeswalk", "chaos", "blank"]).toContain(face);
   await expect(page.locator(".turn-band-event")).toContainText("dé planaire");
+});
+
+test("salon : les decks de la communauté s'affichent dans « Choisir mon deck » et se choisissent", async () => {
+  const deck = fakeDeck("Partage");
+  const partage = { id: "deck-partage", name: "Deck de Bob", text: "", deck, owner: { id: "bob", name: "Bob" }, updatedAt: 0 };
+  // Faux serveur central : ne répond qu'à la liste des decks partagés.
+  const serveur = createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(req.url?.startsWith("/api/decks") ? { decks: [partage] } : {}));
+  });
+  await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
+  try {
+    appli = await lancerAccueil({
+      "magic-trims.central": { url, token: "jeton", member: { id: "alice", name: "Alice" }, group: { id: "g", name: "Groupe" } },
+    });
+    const { page } = appli;
+    await page.getByTestId("nouvelle-partie").click();
+    await page.getByRole("button", { name: "Choisir un deck" }).click();
+    await page.getByRole("tab", { name: /Communauté/ }).click();
+    const ligne = page.locator(".deck-table tbody tr", { hasText: "Deck de Bob" });
+    await expect(ligne).toBeVisible({ timeout: 20_000 });
+    await expect(ligne).toContainText("partagé par Bob");
+    await ligne.click();
+    // Le deck est copié dans « Mes decks » et choisi : le salon l'affiche pour moi.
+    await expect(page.locator(".player-deck", { hasText: "Partage Commander" })).toBeVisible({ timeout: 20_000 });
+  } finally {
+    serveur.close();
+  }
 });
