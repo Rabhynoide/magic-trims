@@ -90,6 +90,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
   // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».
+  // Kaya, Orzhov Usurper : « You gain 2 life if at least one creature card was exiled this way » = « If a creature card was exiled this way, you gain 2 life ».
+  { id: "si-au-moins-une-carte-ainsi", example: "You gain 2 life if at least one creature card was exiled this way.", from: /^(.+?) if at least one (.+? (?:was|were|is|are) (?:exiled|destroyed|sacrificed|discarded|milled)(?: from (?:their|your|its owner's) (?:hand|graveyard|library))? this way)\.?$/i, to: "If one or more $2, $1" },
   { id: "pour-chaque-creer", example: "For each nontoken creature destroyed this way, you create a tapped Treasure token.", from: /^For each ((?:[a-z-]+ )*(?:creature|permanent|card)s? \w+ this way), (?:you )?create (.+)$/i, to: "create $2 for each $1" },
   // Distant Melody : « Choose a creature type. Draw a card for each permanent you control of that type. » : le type choisi en lançant le sort.
   { id: "de-ce-type-choisi", example: "Draw a card for each permanent you control of that type.", from: /\b(you control|you own) of that type\b/gi, to: "$1 of the chosen type" },

@@ -221,6 +221,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventCounters" in q) return ability?.eventCounters?.[q.eventCounters] ?? 0;
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
+        if ("exileOf" in q) {
+          const owner = player(q.exileOf);
+          return owner ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.ownerId === owner.id).length : 0;
+        }
         if ("eventHand" in q) return eventPlayer?.zones.hand.length ?? 0;
         if ("exiledMv" in q) {
           const cards = state.exiledThisWay.map((id) => g.cards[id]!).filter((c) => c && c.zone === "exile");

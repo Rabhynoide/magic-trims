@@ -455,6 +455,25 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       // 603.7c : la capacité retardée ne vaut que ce tour ; « that creature » : la créature ciblée (si elle est encore une cible légale).
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
+      // Tamiyo, Field Researcher : plusieurs créatures visées ; seules celles encore légales comptent (608.2b).
+      if (effect.targets) {
+        const ids = effect.targets.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
+        if (ids.length === 0) break;
+        (g.delayedTriggers ??= []).push({
+          text: effect.text,
+          sourceId: ability?.sourceId ?? source.instanceId,
+          controllerId: caster.id,
+          cardId: ids[0]!,
+          cardIds: ids,
+          step: "event",
+          playerId: caster.id,
+          turn: g.turn.number,
+          onlyCard: true,
+          ...(effect.untilNextTurn ? { untilNextTurn: true } : {}),
+          ...(effect.once ? {} : { repeat: true }),
+        });
+        break;
+      }
       const tp = effect.targetPlayer !== undefined ? targets[effect.targetPlayer] : undefined;
       if (effect.targetPlayer !== undefined && (tp?.kind !== "player" || !legal[effect.targetPlayer])) break;
       const until = effect.untilTurnOf ? whoOf(effect.untilTurnOf)[0] : undefined;

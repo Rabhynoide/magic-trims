@@ -441,6 +441,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^a creature you control deals (combat )?damage( during your turn)?$/i.exec(t))) {
     return { on: "dealsDamage", by: "yours", creature: true, ...(m[1] ? { combat: true } : {}), ...(m[2] ? { yourTurn: true } : {}) };
   }
+  // Tamiyo, Field Researcher (capacité retardée, filtrée sur ses créatures visées) : « a creature deals combat damage » (une fois par créature, 603.2c).
+  if ((m = /^a creature deals (combat )?damage$/i.exec(t))) return { on: "dealsDamage", by: "any", creature: true, ...(m[1] ? { combat: true } : {}) };
   // Chandra's Spitfire : « an opponent is dealt noncombat damage » (une fois par adversaire blessé).
   if ((m = /^an opponent is dealt (combat |noncombat )?damage$/i.exec(t))) {
     const kind = (m[1] ?? "").trim().toLowerCase();

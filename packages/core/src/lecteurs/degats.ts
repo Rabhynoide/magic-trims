@@ -77,6 +77,12 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: idx, amount: { q: { handOf: idx } } });
     return true;
   }
+  if ((m = /^(?:~|it) deals damage to (target (?:player|opponent)) equal to the number of cards that player owns in exile and you gain that much life$/i.exec(s))) {
+    // Kaya, Orzhov Usurper : les cartes exilées que possède le joueur visé ; tu gagnes autant de PV que de blessures réellement infligées (« that much », 120.3).
+    const idx = target(damageTarget(m[1]!)!);
+    result.effects.push({ type: "damage", target: idx, amount: { q: { exileOf: idx } } }, { type: "life", who: "you", amount: "dealt" });
+    return true;
+  }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.length === 0) {
     // Somberwald Vigilante, Inferno Elemental : « ~ deals 1 damage to that creature » (la créature de l'événement).
     result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });

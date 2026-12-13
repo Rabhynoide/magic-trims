@@ -303,7 +303,7 @@ export function flushTriggers(g: GameState): boolean {
   if (g.delayedTriggers?.length) {
     const fired = new Set<number>();
     // Galvanic Iteration : la capacité retardée « next cast » ne dure que ce tour.
-    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || d.turn === g.turn.number || !!d.untilTurnOf);
+    g.delayedTriggers = g.delayedTriggers.filter((d) => (d.step !== "cast" && d.step !== "event") || (d.untilNextTurn ? !(g.turn.number > (d.turn ?? 0) && g.turn.activePlayerId === d.controllerId) : d.turn === g.turn.number) || !!d.untilTurnOf);
     // Nuka-Nuke Launcher : « until the end of defending player's next turn » : la capacité vit jusqu'à la fin du premier tour de ce joueur après sa création.
     g.delayedTriggers = g.delayedTriggers.flatMap((d) => {
       const u = d.untilTurnOf;
@@ -319,7 +319,7 @@ export function flushTriggers(g: GameState): boolean {
         const trigger = parsePermanentAbilities(d.text, src ? (g.cardData[src.cardId]?.name ?? "?") : "?").triggers[0];
         if (!src || !trigger) return;
         const owner = { instanceId: d.sourceId, controllerId: d.controllerId };
-        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && e.cardId === d.cardId)) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
+        const hits = events.filter((e) => (!d.onlyCard || ("cardId" in e && (d.cardIds ? d.cardIds.includes(e.cardId as string) : e.cardId === d.cardId))) && (!d.onlyPlayer || ("playerId" in e && e.playerId === d.onlyPlayer)) && conditionMatches(g, trigger.condition, e, owner));
         if (hits.length === 0) return;
         if (!d.repeat) fired.add(i);
         for (const e of d.repeat ? hits : hits.slice(0, 1)) pending.push({ source: src, dataId: src.cardId, faceIndex: src.faceIndex, index: GRANTED_KEY, controllerId: d.controllerId, event: e, trigger, grantedText: d.text });

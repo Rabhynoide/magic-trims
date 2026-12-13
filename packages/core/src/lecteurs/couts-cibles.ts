@@ -27,7 +27,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     return true;
   }
   // Snow Day : « Tap up to two target creatures. Those creatures don't untap during their controller's next untap step. » : chaque cible engagée juste avant.
-  const those = /^those (?:creatures|permanents|lands) don't untap during (?:their controllers'|their controller's) next untap steps?$/i.test(s);
+  const those = /^(?:those (?:creatures|permanents|lands)|they) don't untap during (?:their controllers'|their controller's) next untap steps?$/i.test(s);
   if (those) {
     const taps = [];
     for (let i = result.effects.length - 1; i >= 0 && result.effects[i]!.type === "tap"; i--) taps.unshift(result.effects[i] as Extract<Effect, { type: "tap" }>);
