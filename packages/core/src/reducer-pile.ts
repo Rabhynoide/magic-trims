@@ -2,20 +2,18 @@ import { cloneState, editCard, editCardOf } from "./etat-copie.js";
 import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { MANA_TYPES, parseManaCost, payFromPool, type ManaType } from "./mana.js";
-import { cardSupport, isLegalTarget, specAt, matchesPermanent, spellEffectsOf, auraTarget } from "./effects.js";
+import { cardSupport, isLegalTarget, specAt, spellEffectsOf, auraTarget } from "./effects.js";
 import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf } from "./statics.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
-import { isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { resolveAbility, targetName } from "./reducer-cibles.js";
 import { cardName, log } from "./reducer-divers.js";
 import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
 import { COPY_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
-import { getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
+import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
 import { emit, entryEffects } from "./reducer-instances.js";
-import { copiable, copyDataWith, enterCopyData } from "./reducer-marqueurs.js";
 import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
@@ -107,32 +105,13 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     if (asCopy && !asCopy.graveyardPair && !forcedCopy) {
       const chosen = card.choices?.[COPY_CHOICE];
       if (!chosen) {
-        const options = asCopy.exileCounter
-          ? // The Master, Formed Anew : une carte de créature en exil (face visible) avec ce marqueur.
-            Object.values(g.cards)
-              .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
-              .map((c) => c.instanceId)
-          : Object.values(g.cards)
-              .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, card.controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === card.controllerId) && (!asCopy.opponents || c.controllerId !== card.controllerId))
-              .map((c) => c.instanceId);
+        const options = enterAsCopyOptions(g, card, asCopy, card.controllerId);
         if (options.length > 0) {
           card.cardChoice = { index: COPY_CHOICE, options, min: 0, max: 1, label: `Choisis la créature que ${name} copie en arrivant (ou aucune)` };
           log(g, null, `${g.players[card.controllerId]!.name} choisit si ${name} arrive en copie d'une créature.`);
           return;
         }
-      } else if (chosen[0]) {
-        const copied = g.cards[chosen[0]];
-        if (copied && (copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile"))) {
-          // Une carte en exil : ses valeurs imprimées (707.2).
-          const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
-          copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
-          if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
-          // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
-          if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
-          if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
-          log(g, null, `${name} arrive en copie de ${cardName(g, copied)}.`);
-        }
-      }
+      } else if (chosen[0]) copyDataId = enterAsCopyData(g, card, asCopy, g.cards[chosen[0]]);
     }
     // Déchaîner (702.98a), émeute (702.136a) : son contrôleur choisit d'avoir le marqueur +1/+1 (ou, pour l'émeute, la célérité).
     const optional = !card.faceDown ? entersWithCounters(g.cardData[copyDataId ?? card.cardId], card.faceIndex).find((e) => e.condition === "chosen" || e.condition === "riot") : undefined;

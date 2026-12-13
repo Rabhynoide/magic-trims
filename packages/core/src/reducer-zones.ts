@@ -4,18 +4,19 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, enterAsCopyOf, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { type StaticAbility } from "./statics-types.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
-import { emit, emitEnters, emitUnattached, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
+import { emit, emitEnters, emitUnattached, entryEffects, entryReplacement, newInstance, renameInstance, shuffleLibrary } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { entersUntapped, playerCounterCount, releasePhased, sacrificePermanent, tokenShielded } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
-import { addCounters, counterCount, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
+import { addCounters, copiable, copyDataWith, counterCount, enterCopyData, setClassLevel } from "./reducer-marqueurs.js";
 import { counterLabel } from "./counters.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { controlsCommander, grantKeywords, isRoomData, setRoomDoors, splitMerged, unbestow } from "./reducer-sorts.js";
@@ -232,6 +233,66 @@ function graveyardPairEntry(g: GameState, card: CardInstance): string | undefine
   return copyDataId;
 }
 
+type EnterAsCopy = Extract<StaticAbility, { kind: "enterAsCopy" }>;
+
+/**
+ * Ce que « You may have ~ enter as a copy of … » peut copier (Clone, Spark Double, The Master) : les permanents qui
+ * correspondent (ou les cartes exilées avec le marqueur voulu), vus par le joueur sous le contrôle duquel l'objet arrive.
+ */
+export function enterAsCopyOptions(g: GameState, card: CardInstance, asCopy: EnterAsCopy, controllerId: PlayerId): CardInstanceId[] {
+  if (asCopy.exileCounter) {
+    return Object.values(g.cards)
+      .filter((c) => c.zone === "exile" && !c.faceDown && (c.counters[asCopy.exileCounter!] ?? 0) > 0 && /\bCreature\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
+      .map((c) => c.instanceId);
+  }
+  return Object.values(g.cards)
+    .filter((c) => c.zone === "battlefield" && c.instanceId !== card.instanceId && (asCopy.filter ? matchesPermanent(g, c, asCopy.filter, controllerId) : isCreature(g, c)) && (!asCopy.yours || c.controllerId === controllerId) && (!asCopy.opponents || c.controllerId !== controllerId))
+    .map((c) => c.instanceId);
+}
+
+/** Les données de l'objet qui arrive en copie de `copied` (707.9), et les marqueurs en plus de Spark Double ; rien si `copied` n'est plus là. */
+export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterAsCopy, copied: CardInstance | undefined): string | undefined {
+  if (!copied || !(copied.zone === "battlefield" || (asCopy.exileCounter && copied.zone === "exile"))) return undefined;
+  // Une carte en exil : ses valeurs imprimées (707.2).
+  const values = copied.zone === "battlefield" ? copiable(g, copied) : { dataId: copied.cardId, faceIndex: copied.faceIndex };
+  let copyDataId = enterCopyData(g, card.cardId, values.dataId, values.faceIndex, asCopy.keepOthers, asCopy.vehicleCrew);
+  if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
+  // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
+  if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
+  if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
+  log(g, null, `${cardName(g, card)} arrive en copie de ${cardName(g, copied)}.`);
+  return copyDataId;
+}
+
+/**
+ * « You may have ~ enter as a copy of … » quand l'objet arrive sans être lancé (mis en jeu par The Prismatic Bridge, réanimé, clignoté…) :
+ * c'est un effet de remplacement de son arrivée (614.1c, 707.9), choisi par le joueur sous le contrôle duquel il arrive, quelle que soit
+ * la façon dont il arrive. Le sort de permanent qui se résout pose la même question dans `resolveTop` (choix `COPY_CHOICE`).
+ * 616.1c : avec Essence of the Wild, il arrive de toute façon en copie d'Essence (appliquée en dernier, elle l'emporte) : pas de question.
+ */
+function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId): { copyDataId: string; asCopy: EnterAsCopy } | undefined {
+  const asCopy = enterAsCopyOf(g.cardData[card.cardId], card.faceIndex);
+  if (!asCopy || asCopy.graveyardPair) return undefined;
+  const start = { controllerId, dataId: card.cardId, faceIndex: card.faceIndex };
+  if (entryEffects(g, card).some((r) => r.tier === "copy" && r.applies(start))) return undefined;
+  const options = enterAsCopyOptions(g, card, asCopy, controllerId);
+  if (options.length === 0) return undefined;
+  const name = cardName(g, card);
+  const value = (cid: CardInstanceId) => g.cardData[g.cards[cid]!.cardId]?.manaValue ?? 0;
+  // Le bot (et le chrono) copie le permanent de plus grande valeur de mana.
+  const best = [...options].sort((a, b) => value(b) - value(a))[0]!;
+  const NONE = "aucune";
+  const answer = askReplacementChoice(
+    controllerId,
+    `${name} : arriver en copie de quel${asCopy.exileCounter ? "le carte exilée" : " permanent"} ?`,
+    [...options.map((cid) => ({ id: cid, cardId: cid, label: `${cardName(g, g.cards[cid]!)} (${g.players[g.cards[cid]!.controllerId]?.name ?? "?"})` })), { id: NONE, label: "Arriver sans copier" }],
+    best,
+  );
+  if (answer === NONE) return undefined;
+  const copyDataId = enterAsCopyData(g, card, asCopy, g.cards[answer]);
+  return copyDataId ? { copyDataId, asCopy } : undefined;
+}
+
 /**
  * Un objet qui n'est pas une carte (copie de sort, 707.10a ; jeton, 111.7) cesse d'exister. Les capacités déclenchées retardées
  * qu'il a créées existent indépendamment de lui (603.7) : elles gardent de quoi se déclencher (nom, données, contrôleur).
@@ -380,6 +441,15 @@ export function moveCardTo(
       shuffleAfter = !!out.shuffle;
     }
   }
+  // « You may have ~ enter as a copy of … » (614.1c, 707.9) pour une arrivée sans lancer ; le sort qui se résout a déjà posé la question.
+  let selfCopy: EnterAsCopy | undefined;
+  if (to === "battlefield" && from !== "battlefield" && from !== "stack" && !card.ability && !card.faceDown && !options.faceDown && !options.copyDataId) {
+    const r = selfCopyEntry(g, card, options.controllerId ?? card.controllerId);
+    if (r) {
+      options = { ...options, copyDataId: r.copyDataId, ...(r.asCopy.tapped ? { tapped: true } : {}) };
+      selfCopy = r.asCopy;
+    }
+  }
   // 616.1b, c : contrôleur et copie d'abord (Gather Specimens, Essence of the Wild) ; les autres remplacements d'arrivée sont lus
   // ensuite sur l'objet tel qu'il arrive (614.12 : une créature qui arrive en copie d'Essence of the Wild n'arrive pas engagée).
   if (to === "battlefield" && from !== "battlefield" && !card.ability && !options.faceDown) {
@@ -511,6 +581,8 @@ export function moveCardTo(
       card.copyBaseId = card.cardId;
       card.cardId = options.copyDataId;
       card.faceIndex = 0;
+      // Cursed Mirror : la copie dure jusqu'à la fin du tour (redevient elle-même au nettoyage).
+      if (selfCopy?.untilEndOfTurn) card.tempCopyRevert ??= card.copyBaseId;
     }
     card.summoningSick = true;
     card.enteredTurn = g.turn.number;
