@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Tranche Commander estimée : la destruction massive de terrains est mieux détectée (sacrifice de trois terrains ou plus par chaque joueur, X terrains ciblés, tous les terrains d'un type de base) (PR 730).
 - Deck The Prismatic Bridge (cartes simples) : 15 cartes gérées, relance de partie 727, moteur 90 (PR 728).
 - Tranche Commander estimée : les combos à trois cartes de Commander Spellbook sont aussi détectés (PR 727).
 - Tranche Commander estimée plus juste : les combos à deux cartes (liste Commander Spellbook), les cartes à deux faces et les chaînes de tours supplémentaires sont pris en compte (PR 726).
