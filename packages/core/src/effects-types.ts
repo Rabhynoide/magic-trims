@@ -497,6 +497,8 @@ export type Quantity =
   | { eventAmount: true }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
   | { handOf: number }
+  /** Kaya, Orzhov Usurper : « the number of cards that player owns in exile » (les cartes exilées dont le joueur ciblé (n° de cible) est le propriétaire). */
+  | { exileOf: number }
   /** Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement). */
   | { eventHand: true }
   /** Ensnared by the Mara : « the total mana value of those exiled cards » (cartes exilées par l'effet précédent ; celles du joueur de l'événement s'il y en a un). */
@@ -1657,7 +1659,7 @@ type EffectBase =
    * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
-  | { type: "delayedTrigger"; text: string; target?: number; once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
+  | { type: "delayedTrigger"; text: string; target?: number; /** Tamiyo, Field Researcher : « whenever either of those creatures deals combat damage » : plusieurs cibles, la capacité ne vaut que pour celles qui sont encore légales. */ targets?: number[]; /** « Until your next turn, whenever … » : valable jusqu'au début du prochain tour du lanceur (603.7c) au lieu de la fin de ce tour. */ untilNextTurn?: boolean; once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
   /**
    * Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (`from: "discarded"` : la carte défaussée par l'effet précédent, restée au cimetière) ;
    * Rona, Herald of Invasion : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. » (`from: "exiled"`, `landToBattlefield` : la carte exilée par l'effet précédent).

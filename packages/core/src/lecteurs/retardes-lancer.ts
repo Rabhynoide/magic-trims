@@ -27,6 +27,16 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Tamiyo, Field Researcher : « Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat damage, you draw a card. »
+  // (les cibles de la phrase « Choose … » précédente ; la capacité retardée dure jusqu'au prochain tour du lanceur).
+  if ((m = /^until your next turn, whenever (?:either|any|one) of those (?:creatures|permanents) (deals combat damage), (.+)$/i.exec(s)) && c.chosenGroup?.length) {
+    const text = `Whenever a creature ${m[1]!}, ${m[2]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: false, targets: [...c.chosenGroup], untilNextTurn: true });
+      return true;
+    }
+  }
   // Nuka-Nuke Launcher : « until the end of defending player's next turn, that player gets two rad counters whenever they cast a spell » (capacité retardée jusqu'à la fin du prochain tour de ce joueur, 603.7).
   if ((m = /^until the end of defending player's next turn, that player (gets .+?) whenever they cast a spell$/i.exec(s))) {
     const text = `Whenever a player casts a spell, that player ${m[1]!}.`;

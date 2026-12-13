@@ -1,0 +1,4 @@
+[
+  {"name":"Kaya, Orzhov Usurper","typeLine":"Legendary Planeswalker — Kaya","manaCost":"{2}{W}{B}","loyalty":"5","oracleText":"+1: Exile up to two target cards from a single graveyard. You gain 2 life if at least one creature card was exiled this way.\n−1: Exile target nonland permanent with mana value 1 or less.\n−5: Kaya deals damage to target player equal to the number of cards that player owns in exile and you gain that much life."},
+  {"name":"Tamiyo, Field Researcher","typeLine":"Legendary Planeswalker — Tamiyo","manaCost":"{1}{G}{W}{U}","loyalty":"4","oracleText":"+1: Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat damage, you draw a card.\n−2: Tap up to two target nonland permanents. They don't untap during their controller's next untap step.\n−7: Draw three cards. You get an emblem with \"You may cast spells from your hand without paying their mana costs.\""}
+]
