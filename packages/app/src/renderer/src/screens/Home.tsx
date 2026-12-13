@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatAppVersion, type SharedDeck } from "@magic-trims/core";
+import { diffDecks, formatAppVersion, isDiffEmpty, type SharedDeck } from "@magic-trims/core";
 import { session, useSession } from "../session";
 import { DECKS_SYNCED, storage, type SavedDeck } from "../storage";
 import { useDeckSync } from "../deckSync";
@@ -31,6 +31,28 @@ export function Home() {
     const refresh = () => setDecks(storage.getDecks());
     window.addEventListener(DECKS_SYNCED, refresh);
     return () => window.removeEventListener(DECKS_SYNCED, refresh);
+  }, []);
+
+  // Au lancement : relit les decks liés à un site et signale ceux qui ont changé (rien n'est modifié sans ton accord).
+  useEffect(() => {
+    const api = window.magic;
+    if (!api) return;
+    let annule = false;
+    void (async () => {
+      for (const d of storage.getDecks().filter((x) => x.sourceUrl)) {
+        try {
+          const r = await api.importDeck(d.sourceUrl!);
+          if (!annule && !isDiffEmpty(diffDecks(d.deck, r.deck))) {
+            session.toast(`« ${d.name} » a changé sur le site : ouvre « Modifier » puis « Synchroniser ».`, "info");
+          }
+        } catch {
+          // Site injoignable ou deck devenu privé : on ne dérange pas au lancement.
+        }
+      }
+    })();
+    return () => {
+      annule = true;
+    };
   }, []);
 
   useEffect(() => {

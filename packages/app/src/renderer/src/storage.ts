@@ -13,6 +13,8 @@ export interface SavedDeck {
   updatedAt?: number;
   /** Préconstruit officiel d'origine (identifiant mtg.wtf), s'il y en a un. */
   preconId?: string;
+  /** Lien du deck sur un site (Archidekt, deckstats) : le deck peut être resynchronisé. */
+  sourceUrl?: string;
 }
 
 export interface LastSession {

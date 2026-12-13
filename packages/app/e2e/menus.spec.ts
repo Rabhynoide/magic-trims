@@ -540,3 +540,19 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
   await page.getByTestId("filtre-mode-duel").click();
   await expect(page.getByTestId("filtre-mode-duel")).toHaveAttribute("aria-pressed", "false");
 });
+
+test("deck lié à un site : « Modifier » propose de synchroniser avec Archidekt", async () => {
+  appli = await lancerAccueil({
+    "magic-trims.decks": [
+      { id: "deck-lie", name: "Deck lié", text: "https://archidekt.com/decks/1", deck: fakeDeck("Lie"), importedAt: 0, sourceUrl: "https://archidekt.com/decks/1" },
+      { id: "deck-libre", name: "Deck libre", text: "", deck: fakeDeck("Libre"), importedAt: 0 },
+    ],
+  });
+  const { page } = appli;
+  await page.getByRole("row", { name: /Deck libre/ }).getByRole("button", { name: "Modifier" }).click();
+  await expect(page.getByRole("heading", { name: "Importer un deck" })).toBeVisible();
+  await expect(page.getByTestId("synchroniser-deck")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
+  await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
+});

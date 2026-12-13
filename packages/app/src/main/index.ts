@@ -5,11 +5,11 @@ import { hostname } from "node:os";
 import { basename, join } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, net, safeStorage, shell } from "electron";
 import {
-  archidektDeckId,
+  deckSourceOf,
   CentralClient,
   type CentralDiscordAuth,
   CentralError,
-  fetchArchidektDeck,
+  fetchDeckFromLink,
   createCardVerifier,
   isIssueUrl,
   parseDeckList,
@@ -216,11 +216,11 @@ ipcMain.handle("host:hasSavedGame", async () => {
 });
 
 ipcMain.handle("deck:import", async (_e, text: string): Promise<DeckImportResult> => {
-  // Un lien Archidekt : on va chercher le deck directement.
-  const archidektId = archidektDeckId(text);
+  // Un lien de deck (Archidekt, deckstats) : on va chercher la liste directement.
+  const source = deckSourceOf(text);
   let name: string | undefined;
-  if (archidektId) {
-    const fetched = await fetchArchidektDeck(archidektId);
+  if (source) {
+    const fetched = await fetchDeckFromLink(source);
     name = fetched.name || undefined;
     text = fetched.text;
   }
@@ -233,6 +233,7 @@ ipcMain.handle("deck:import", async (_e, text: string): Promise<DeckImportResult
     parseErrors: parsed.errors,
     issues: validateCommanderDeck(deck),
     ...(name ? { name } : {}),
+    ...(source ? { sourceUrl: source.url } : {}),
   };
 });
 
