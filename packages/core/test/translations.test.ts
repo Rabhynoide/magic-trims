@@ -21,6 +21,9 @@ describe("traductions partagées entre joueurs", () => {
     expect(carte("https://cdn.discordapp.com/attachments/1/2/x.png?ex=3&is=4")).toHaveProperty("image");
     expect(carte("https://www.magic-ville.com/fr/scans/a/b.jpg")).toHaveProperty("image");
     expect(carte("https://smfcorp.net/cartes/a.png")).toHaveProperty("image");
+    expect(carte("data:image/png;base64,iVBORw0KGgo=")).toHaveProperty("image");
+    expect(carte("data:image/svg+xml;base64,PHN2Zz4=")).not.toHaveProperty("image");
+    expect(carte("data:image/png;base64," + "A".repeat(400_001))).not.toHaveProperty("image");
     expect(carte("http://i.imgur.com/x.png")).not.toHaveProperty("image");
     expect(carte("https://exemple.org/x.png")).not.toHaveProperty("image");
   });
