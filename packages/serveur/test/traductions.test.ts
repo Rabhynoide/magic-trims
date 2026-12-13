@@ -95,6 +95,19 @@ describe("tâche de fond des traductions", () => {
     expect(f.appels.resoudre.at(-1)).toEqual(["1 e"]);
   });
 
+  it("complète le nom anglais des cartes du catalogue qui n'en avaient pas (ajoutées avant la colonne name)", async () => {
+    const store = nouveauStore();
+    const f = fauxScryfall();
+    const source: SourceCartes = { ...f.source, resoudre: async (l) => (await f.source.resoudre(l)).map((c) => ({ ...c, name: "Nom " + c.id }) as CardData) };
+    // Carte déjà au catalogue sans nom, préconstruits déjà « vus » avec l'ancienne signature.
+    store.translations.addToCatalog([{ id: "a", oracleId: "o-a", set: "40k", collectorNumber: "1" }], "precon");
+    store.setMeta("traductions_precons", "v1|1");
+    const tache = new TraductionsDeFond({ store, source, log: journalMuet, langues: ["fr"], precons: { signature: "v1", decks: [{ id: "p1", lines: ["1 a"] }] } });
+    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "a")?.name).toBeNull();
+    await tache.etape();
+    expect(store.translations.listMissing("fr").cards.find((c) => c.id === "a")?.name).toBe("Nom a");
+  });
+
   it("prend les cartes des decks de joueurs et les langues demandées par les applis", async () => {
     const store = nouveauStore();
     const f = fauxScryfall();
