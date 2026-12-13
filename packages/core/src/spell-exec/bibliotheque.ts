@@ -505,6 +505,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;
+        // The First Tyrannic War : arrive avec des marqueurs si le coût de mana de la carte contient {X} (remplacement à l'arrivée, 614.1c).
+        if (effect.counters && (!effect.counters.ifManaCostX || /\{X\}/.test(g.cardData[c.cardId]?.manaCost ?? ""))) {
+          const n = amountOf(effect.counters.count);
+          if (n > 0) editCardOf(g, c).enterExtraCounters = [...(c.enterExtraCounters ?? []), { kind: effect.counters.kind, n }];
+        }
         const entered = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: caster.id });
         if (effect.haste) grantKeywords(g, entered, ["haste"]);
         if (effect.sacrificeAtEnd) grantAbilityText(g, entered, "At the beginning of your end step, sacrifice this permanent.");

@@ -54,6 +54,9 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     if (/^(?:its|that creature's)$/i.test(m[1]!) && lastTarget < 0) return { q: { stat, of: "event" } };
     return lastTarget >= 0 ? { q: { stat, of: lastTarget } } : null;
   }
+  // Death's Presence : « where X is the power of the creature that died » (la créature de l'événement, même avec une cible dans la phrase).
+  if ((m = /^the (power|toughness) of the creature that died$/i.exec(t))) return { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } };
+  if (/^the number of opponents you have$/i.test(t)) return { q: { opponentsCount: true } };
   if (/^the number of (?:players|opponents) who control more lands than you$/i.test(t)) return { q: { playersMoreLands: true } };
   // Primo, the Unbounded : « equal to the damage dealt » (les blessures de l'événement déclencheur).
   if (/^the damage dealt$/i.test(t) && lastTarget < 0) return "event";
@@ -272,6 +275,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[2]!, -1);
     return q ? [{ type: "manaPer", mana: m[1]!.toUpperCase(), amount: q }] : null;
   }
+  // Haruspex : « {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color » (le X du coût).
+  if (/^add X mana of any one color$/i.test(s)) return [{ type: "manaPer", mana: "any", amount: "X" }];
   if ((m = /^add X mana of any one color, where X is (.+)$/i.exec(s))) {
     const q = quantityOf(m[1]!, -1);
     return q ? [{ type: "manaPer", mana: "any", amount: q }] : null;
@@ -302,7 +307,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[3]!, lastTarget());
     return q ? [{ type: "token", count: q, token: parseToken(m[2]!)!, tapped: !!m[1] }] : null;
   }
-  if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens) equal to (.+)$/i.exec(s))) {
+  if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens(?: with [a-z, ]+?)?) equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[3]!, lastTarget());
     if (!q) return null;
     const nm = new RegExp(`^${NAMED} tokens$`, "i").exec(m[2]!);

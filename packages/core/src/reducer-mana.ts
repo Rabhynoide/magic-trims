@@ -288,7 +288,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),
-    ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {}),
+    ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}) } } : {}),
   }));
   // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/m.test(oracleText)) {
@@ -339,7 +339,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
   // Capacités de mana données par d'autres permanents (Chromatic Lantern, Abundant Growth).
   for (const ability of grantedManaAbilities(g, card, typeLine)) {
     for (const o of manaOptionsDetailed("", ability, commanderColors(g, card.controllerId))) {
-      const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}) } } : {};
+      const only = o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}) } } : {};
       if (!options.some((x) => x.mana.join() === o.mana.join() && !x.only && !o.only && (x.damage ?? 0) === (o.damage ?? 0) && (x.life ?? 0) === (o.life ?? 0))) {
         options.push({ mana: o.mana, ...only, ...(o.damage ? { damage: o.damage } : {}), ...(o.life ? { life: o.life } : {}) });
       }
@@ -358,7 +358,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
         options = options.flatMap((o) => (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ ...o, mana: [...o.mana, c] })));
       } else {
         const fixed = st.color;
-        options = options.map((o) => ({ ...o, mana: [...o.mana, fixed] }));
+        options = options.map((o) => ({ ...o, mana: [...o.mana, ...Array<ManaType>(st.count ?? 1).fill(fixed)] }));
       }
     }
   }

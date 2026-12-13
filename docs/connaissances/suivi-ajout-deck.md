@@ -22,4 +22,5 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-12 | Sefris of the Hidden Ways, cartes simples (12 cartes) | Sonnet | 1 | ≈ 1 h | 12 / 12 (+27 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-12 | Mutant Menace, cartes simples (27 cartes, PR 709) | Sonnet | 1 | ≈ 6 h | 27 / 27 (+34 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-12 | Grand Larceny (cartes simples 27 + délicates 6, PR 713, 712 et suivante) | Sonnet + Opus | 2 | ≈ 2 h (simples), ≈ 1 h (délicates) | 33 / 33 (+55 simples, +14 délicates Commander full) | oui (avec `prompt-moteur`) |
-| 2026-12-13 | Atraxa Plainswalker / Kaya et Tamiyo (PR 739) | Sonnet | 1 | ≈ 45 min | 2 / 2 du deck (gain Commander full : voir la PR) | oui (avec `prompt-moteur`) |
+| 2026-12-13 | Atraxa Plainswalker / Kaya et Tamiyo (PR 739) | Sonnet | 1 | ≈ 45 min | 2 / 2 du deck (gain +48 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-13 | Tyranid Swarm, cartes simples (29 cartes + Ravenous, PR 753) | Sonnet | 1 | ≈ 3 h | 29 / 29 (gain +48 Commander full) | oui (avec `prompt-moteur`) |

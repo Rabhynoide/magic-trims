@@ -892,7 +892,7 @@ export interface PlayerState {
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
-  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste"; sourceId: CardInstanceId; sourceName: string }[];
+  manaRiders?: { mana: ManaType; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter"; sourceId: CardInstanceId; sourceName: string }[];
   /** Arrêts pour répondre pendant le tour des autres (toutes les étapes clés par défaut). */
   priorityStops?: PriorityStops;
   /** Passage automatique demandé par le joueur (touches 2, 6, 0) ; réglage privé, seule sa vue le reçoit. */
@@ -1232,6 +1232,8 @@ export interface GameState {
    * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
+  /** Ravener : « target creature attacks target opponent this turn if able » (508.1d : attaquer ce joueur, ce tour). */
+  forcedPlayerAttacks?: { creatureId: CardInstanceId; defender: PlayerId; turn: number }[];
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
   openingHandActionsDone?: boolean;

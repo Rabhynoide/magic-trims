@@ -39,6 +39,9 @@ export function splitPropositions(s: string): string[] | null {
   // Ajani Steadfast : « Put a +1/+1 counter on each creature you control and a loyalty counter on each other planeswalker you control » (verbe sous-entendu).
   const elided = /^put ((?:an?|\w+) \S+ counters? on each .+?) and ((?:an?|\w+) \S+ counters? on each .+)$/i.exec(text);
   if (elided) return [`Put ${elided[1]}.`, `Put ${elided[2]}.`];
+  // Trygon Prime : « Put a +1/+1 counter on it and a +1/+1 counter on up to one other target attacking creature » (la source, puis une cible).
+  const selfAndTarget = /^put ((?:an?|\w+) \S+ counters?) on (?:it|~) and ((?:an?|\w+) \S+ counters? on (?:up to \w+ )?(?:other )?target .+)$/i.exec(text);
+  if (selfAndTarget) return [`Put ${selfAndTarget[1]!} on ~.`, `Put ${selfAndTarget[2]!}.`];
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

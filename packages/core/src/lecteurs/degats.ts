@@ -83,6 +83,11 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damage", target: idx, amount: { q: { exileOf: idx } } }, { type: "life", who: "you", amount: "dealt" });
     return true;
   }
+  // Ghyrson Starn : « ~ deals 2 damage to that permanent or player » (le destinataire des blessures de l'événement).
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that permanent or player$`, "i").exec(s)) && result.targets.length === 0) {
+    result.effects.push({ type: "damage", target: "eventRecipient", amount: amount(m[1]!) });
+    return true;
+  }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that creature$`, "i").exec(s)) && result.targets.length === 0) {
     // Somberwald Vigilante, Inferno Elemental : « ~ deals 1 damage to that creature » (la créature de l'événement).
     result.effects.push({ type: "damage", target: "eventCard", amount: amount(m[1]!) });

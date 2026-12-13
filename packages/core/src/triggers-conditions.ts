@@ -1,6 +1,6 @@
 import { NUMBER_WORDS } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isModified, staticConditionHolds, typeLineHasCreatureType } from "./statics.js";
-import { creatureStats, hasKeyword } from "./combat.js";
+import { colorsOf, creatureStats, hasKeyword } from "./combat.js";
 import { basePT } from "./layers.js";
 import { areTeammates, isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects-match.js";
@@ -335,6 +335,12 @@ export function conditionMatches(
       if (c.excess && !((event.excess ?? 0) > 0)) return false;
       if (c.by === "attached" && !(event.attachments ?? []).some((a) => a.cardId === source.instanceId)) return false;
       if (c.by === "yours" && event.controllerId !== source.controllerId) return false;
+      if (c.another && event.cardId === source.instanceId) return false;
+      if (c.exactly !== undefined && event.amount !== c.exactly) return false;
+      if (c.color) {
+        const dealer = g.cards[event.cardId];
+        if (!dealer || !colorsOf(g, dealer).includes(c.color)) return false;
+      }
       if (c.yourTurn && g.turn.activePlayerId !== source.controllerId) return false;
       if (c.creature) {
         const dealer = g.cards[event.cardId];

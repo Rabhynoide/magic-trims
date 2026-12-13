@@ -272,9 +272,10 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
     const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
     let m: RegExpExecArray | null;
-    if ((m = /^any number of (targets|target .+)$/i.exec(what))) {
-      const sp = spec(m[1]!);
-      return sp ? { spec: sp, slots: 1, anyNumber: true } : null;
+    if ((m = /^any number of (other )?(targets|target .+)$/i.exec(what))) {
+      const sp = spec(m[2]!);
+      // Broodlord : « any number of other target creatures you control » (pas la source).
+      return sp ? { spec: m[1] ? { ...sp, another: true } : sp, slots: 1, anyNumber: true } : null;
     }
     // Blaster Hulk : « 8 damage divided as you choose among up to eight targets ».
     if ((m = new RegExp(`^up to ${NUM} (targets|target .+)$`, "i").exec(what))) {
@@ -436,7 +437,9 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
     if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
     // Seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
-    if (result.targets.length > 0) return null;
+    // Exception (Malanthrope : « Exile target player's graveyard. Put a +1/+1 counter on ~ for each creature card exiled this way ») : une phrase
+    // d'après, sans cible ni pronom (gardés par le contrôle plus bas), ne dépend d'aucun numéro de cible.
+    if (result.targets.length > 0 && (read.targets.length > 0 || !c.readAfterOther)) return null;
     // Après une autre phrase, un pronom renvoie à ce qu'elle a désigné (« Destroy all creatures target player controls. For each
     // creature that died this way, that player creates … ») : relue seule, la phrase le lirait autrement.
     // « then it deals X damage » (Rolling Hamsphere) garde sa lecture : les blessures viennent de la source de la capacité.

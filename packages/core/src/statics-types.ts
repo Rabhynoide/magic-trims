@@ -295,7 +295,7 @@ export type StaticAbility =
   | { kind: "choosePlayers"; count: number }
   | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
-  | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G" }
+  | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G"; /** Overgrowth : « an additional {G}{G} » (nombre de mana ajoutés, 1 par défaut). */ count?: number }
   /** Instill Energy : « Enchanted creature can attack as though it had haste » (elle n'a pas la célérité : ses capacités avec {T} restent soumises au mal d'invocation, règle 702.10). */
   | { kind: "attackAsHaste" }
   /** Herald's Horn : à l'entretien, la carte du dessus en main si c'est une créature du type choisi. */
@@ -589,7 +589,7 @@ export type StaticAbility =
    * `addSubtypes` : sous-types ajoutés (« chosen » : le type choisi par la source ; « basicLandTypes » : les cinq) ;
    * `setSubtypes` : sous-types fixés (un terrain qui devient un type de terrain de base perd ses capacités, 305.7).
    */
-  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number } | "manaValue"; loseAbilities?: boolean; /** Starfield of Nyx : « As long as you control five or more enchantments, … ». */ when?: StaticCondition; /** Archetypes : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch » (couche 6 ; `forbid` : aucun effet ne le redonne). */ loseKeywords?: string[]; forbid?: boolean; /** Secret Arcade : « … and permanent spells you control are enchantments … » (les sorts de permanent sur la pile aussi). */ spellsToo?: boolean }
+  | { kind: "layered"; filters: PermFilter[]; addTypes?: string[]; addSubtypes?: string[] | "chosen" | "basicLandTypes"; setSubtypes?: string[]; basePT?: { power: number; toughness: number } | "manaValue"; loseAbilities?: boolean; /** Toxicrene : « All lands have "{T}: Add one mana of any color" and lose all other abilities » (capacités données par la couche 6, après la perte). */ grantText?: string[]; /** Starfield of Nyx : « As long as you control five or more enchantments, … ». */ when?: StaticCondition; /** Archetypes : « Creatures your opponents control lose deathtouch and can't have or gain deathtouch » (couche 6 ; `forbid` : aucun effet ne le redonne). */ loseKeywords?: string[]; forbid?: boolean; /** Secret Arcade : « … and permanent spells you control are enchantments … » (les sorts de permanent sur la pile aussi). */ spellsToo?: boolean }
   /** Control Magic : « You control enchanted creature. » (couche 2, 613.1b). */
   | { kind: "controlAttached" }
   | { kind: "becomes"; typeLine: string; power: string; toughness: string; keywords: string[]; colors?: string[]; name?: string; /** Lignify : seuls les types de créature changent, les autres types restent. */ keepTypes?: boolean; /** Swift Reconfiguration : un Véhicule (ses capacités et ses caractéristiques restent) avec cet équipage. */ vehicleCrew?: number; /** Imprisoned in the Moon : capacités données (couche 6, après la perte des autres). */ grantText?: string[] };
@@ -624,6 +624,8 @@ export interface PermFilter {
   attacking?: boolean;
   /** Rowdy Research : « creatures that attacked this turn » (déclarées attaquantes ce tour, 508.1). */
   attackedThisTurn?: boolean;
+  /** Deathleaper : « creatures you control that entered this turn » (arrivées ce tour sur le champ de bataille). */
+  enteredThisTurn?: boolean;
   /** Saryth : « Other tapped creatures you control » / « Other untapped creatures you control ». */
   tapped?: boolean;
   untapped?: boolean;
@@ -674,6 +676,8 @@ export interface PermFilter {
 
 /** Un nombre lu dans le texte : « for each … », « where X is the number of … ». */
 export type CountSpec =
+  /** The Swarmlord : « for each time you've cast your commander from the command zone this game » (total, tous vos commandants). */
+  | { kind: "commanderCasts" }
   | { kind: "permanents"; filter: PermFilter }
   /** « color among permanents you control » */
   | { kind: "colors"; filter: PermFilter }

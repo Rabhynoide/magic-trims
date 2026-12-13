@@ -273,6 +273,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED], ...(c.pumpX ? { x: c.pumpX } : {}) });
     return true;
   }
+  // Trygon Prime : « … put a +1/+1 counter on up to one other target attacking creature. That creature can't be blocked this turn. » (la dernière cible).
+  if (/^(?:that creature|it) can't be blocked this turn$/i.test(s) && result.targets.length > 0 && result.targets.at(-1)!.permanent?.types.includes("creature") && result.effects.length > 0) {
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+    return true;
+  }
   if ((m = new RegExp(`^you gain ${NUM} life and draw ${NUM} cards?$`, "i").exec(s))) {
     result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) }, { type: "draw", who: "you", count: amount(m[2]!) });
     return true;
@@ -427,6 +432,14 @@ export function lireCoutsCibles(c: Lecture): boolean {
       sacrificeAtEnd: false,
     });
     return true;
+  }
+  // The First Tyrannic War : « If its mana cost contains {X}, it enters with a number of +1/+1 counters on it equal to the number of lands you control. »
+  if ((m = /^if its mana cost contains \{X\}, it enters with a number of (\+1\/\+1|-1\/-1) counters on it equal to (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "putFromHand") {
+    const q = quantityOf(m[2]!, -1);
+    if (q) {
+      (result.effects.at(-1) as Extract<Effect, { type: "putFromHand" }>).counters = { kind: m[1]!, count: q, ifManaCostX: true };
+      return true;
+    }
   }
   if ((m = /^you may play (?:(an|one|two|three) additional lands?|up to (two|three) additional lands) this turn$/i.exec(s))) {
     const w = (m[1] ?? m[2])!.toLowerCase();

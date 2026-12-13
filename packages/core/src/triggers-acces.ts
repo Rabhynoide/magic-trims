@@ -19,7 +19,7 @@ export function grantedTextsRead(texts: string[], line: string, cardName: string
     // Les capacités de mana « {T}: Add … » et les mots-clés gagnés ne passent pas par ici (autres lectures).
     if (/ward/i.test(text) && !/^(?:When|Whenever|At) /i.test(text) && !/:/.test(text)) return true;
     // Imprisoned in the Moon : « "{T}: Add {C}" » (capacité de mana simple, lue par « engager pour du mana »).
-    if (/^\{T\}: Add [^.]+\.?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
+    if (/^\{T\}: Add [^.]+\.?(?: Spend this mana only on costs that contain \{X\}\.)?$/.test(text) && manaOptionsDetailed("", text.replace(/\.?$/, ".")).length > 0) return true;
     // Ichormoon Gauntlet : une capacité de loyauté donnée (« 0: Proliferate ») ne se lit que sur un planeswalker.
     const sub = parsePermanentAbilities(text, "~", /^[+−-]?(?:\d+|X):/.test(text) ? "Planeswalker" : undefined);
     // Gemcutter Buccaneer : « Equipped creature gets +2/+0 » donné à un Trésor devenu Équipement (statique de l'équipement).

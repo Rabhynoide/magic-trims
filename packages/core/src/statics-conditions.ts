@@ -51,6 +51,9 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you control your commander$/i.test(t)) return { kind: "count", count: { kind: "permanents", filter: { types: [], whose: "you", commander: true, owned: true } }, min: 1 };
   // Zimone, All-Questioning : « a land entered the battlefield under your control this turn and you control a prime number of lands ».
   { const ce = /^(?:two|three) or more creatures entered the battlefield under your control this turn$/i.exec(t); if (ce) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: /^two/i.test(t) ? 2 : 3 }; }
+  // Gargoyle Flock : « a creature entered the battlefield under your control this turn » ; Lictor : « … under an opponent's control this turn ».
+  if (/^an? creature entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: 1 };
+  if (/^an? creature entered the battlefield under an opponent's control this turn$/i.test(t)) return { kind: "player", whose: "opponent", stat: "creaturesEnteredThisTurn", min: 1 };
   // Enterprising Scallywag : « you descended this turn » (700.11 : une carte de permanent est allée dans votre cimetière ce tour).
   if (/^you descended this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "descendedThisTurn", min: 1 };
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };

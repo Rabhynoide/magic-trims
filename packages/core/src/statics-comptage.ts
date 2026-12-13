@@ -110,6 +110,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
+  if (filter.enteredThisTurn && card.enteredTurn !== g.turn.number) return false;
   if (filter.tapped && !card.tapped) return false;
   if (filter.untapped && card.tapped) return false;
   // Butch DeLoria : « Rogue and/or Snake » : l'un ou l'autre sous-type.
@@ -181,6 +182,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
   const me = g.players[source.controllerId];
   if (!me) return 0;
   switch (spec.kind) {
+    case "commanderCasts":
+      return Object.values(me.commanderCasts ?? {}).reduce((n, c) => n + c, 0);
     case "hand":
       return me.zones.hand.length;
     case "graveyard": {

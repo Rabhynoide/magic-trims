@@ -470,6 +470,8 @@ export type Quantity =
   | { devotionToChosen: true }
   /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
   | { opponentsFewerCreatures: true }
+  /** Tyranid Invasion : « the number of opponents you have » (adversaires encore en jeu). */
+  | { opponentsCount: true }
   /** Oreskos Explorer : « the number of players who control more lands than you ». */
   | { playersMoreLands: true }
   /** Jace, Mirror Mage : la valeur de mana de la carte piochée et révélée par l'effet précédent (`drawReveal`). */
@@ -761,6 +763,8 @@ type EffectBase =
       fromDefenderHand?: boolean;
       /** Zara : « Return that creature to its owner's hand at the beginning of the next end step. » */
       returnAtEnd?: boolean;
+      /** The First Tyrannic War : « If its mana cost contains {X}, it enters with a number of +1/+1 counters on it equal to … » (614.1c, `ifManaCostX` : seulement si le coût de mana de la carte contient {X}). */
+      counters?: { kind: string; count: Amount; ifManaCostX?: boolean };
     }
   /** Storm Fleet Negotiator : « Parley — each player reveals the top card of their library. For each nonland card revealed this way, you create a Map token. Then each player draws a card. » */
   | { type: "parleyMaps" }
@@ -912,7 +916,7 @@ type EffectBase =
   | { type: "bounceOwnChoose"; filter: PermanentFilter; /** Kefnet the Mindful : « you may return a land you control… » (le joueur peut n'en choisir aucun). */ optional?: true; /** Dust Elemental : « return three creatures you control » ; `upTo` : « up to two lands » (Kazandu Stomper). */ count?: number; upTo?: true; /** Yarok's Wavecrasher : « return another creature you control » (pas la source). */ other?: true }
   /** `eventCard` : la créature de l'événement (« deals damage … to that creature », Storm). */
   /** `unpreventable` (615.12) : « The damage can't be prevented » (Combust). */
-  | { type: "damage"; target: number | "event" | "you" | "eventCard"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean }
+  | { type: "damage"; target: number | "event" | "you" | "eventCard" | /** Ghyrson Starn : « that permanent or player » (le destinataire des blessures de l'événement). */ "eventRecipient"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
   /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
@@ -1127,7 +1131,7 @@ type EffectBase =
   /** Mana d'une couleur au choix (« Add one mana of any color »), choisie à l'activation. */
   | { type: "manaAny"; count: number | "greatestPower"; /** Opal Palace : « any color in your commander's color identity » (903.4). */ identity?: boolean }
   /** Opal Palace, Study Hall : « If/When you spend this mana to cast your commander, … » : le mana ajouté porte cet effet. */
-  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" }
+  | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
   | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
@@ -1717,6 +1721,8 @@ type EffectBase =
    * without paying their mana costs » (pendant la résolution, 608.2g, une carte à la fois).
    */
   /** Gideon Jura : « During target opponent's next turn, creatures that player controls attack ~ if able. » */
+  /** Ravener : « target creature attacks target opponent this turn if able » (`creature` / `player` : numéros des cibles). */
+  | { type: "forceAttackPlayer"; creature: number; player: number }
   | { type: "forceAttackSelf"; target: number; /** Gideon, Battle-Forged : « Up to one target creature an opponent controls attacks ~ during its controller's next turn if able » (la cible est la créature). */ creature?: boolean }
   /** The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none … had been activated » (606.3). */
   | { type: "extraLoyaltyEach" }

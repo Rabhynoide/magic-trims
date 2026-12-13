@@ -290,6 +290,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const w = m[2]!.toLowerCase();
     return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
+  // Vorace (Ravenous, Tyranid Swarm) : « This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters. » (la pioche : déclencheur, `triggers-permanents.ts`).
+  if (/^ravenous$/i.test(l)) return { kind: "entersWithCounters", counter: "+1/+1", count: "X" };
   // Sunburst (702.44a) : marqueurs +1/+1 pour une créature, charge sinon, un par couleur de mana dépensée pour le lancer.
   if (/^sunburst$/i.test(l)) return { kind: "entersWithCounters", counter: "sunburst", count: "colorsSpent" };
   // Converge (Sawtooth Thresher n'en est pas : Wildgrowth Walker…) : « ~ enters with a +1/+1 counter on it for each color of mana spent to cast it. »
@@ -980,6 +982,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional \{([WUBRG])\}$/i.exec(l))) {
     return { kind: "auraManaBonus", color: m[1]!.toUpperCase() as "W" | "U" | "B" | "R" | "G" };
   }
+  // Overgrowth : « …adds an additional {G}{G} » (deux mana de la même couleur).
+  if ((m = /^whenever enchanted (?:land|forest|plains|island|swamp|mountain) is tapped for mana, its controller adds an additional \{([WUBRG])\}\{\1\}$/i.exec(l))) {
+    return { kind: "auraManaBonus", color: m[1]!.toUpperCase() as "W" | "U" | "B" | "R" | "G", count: 2 };
+  }
   // Herald's Horn, Urza's Incubator, Cloud Key, Morophon : le type choisi.
   if ((m = /^(creature )?spells (?:you cast )?of the chosen type (?:you cast )?cost (\{\d+\}|(?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
     const everyone = !/you cast/i.test(l);
@@ -1211,6 +1217,11 @@ function parseLayered(l: string): StaticAbility | null {
   if ((m = /^(.+?) lose all abilities and have base power and toughness (\d+)\/(\d+)$/i.exec(l))) {
     const filter = parsePermanentSubject(m[1]!);
     return filter ? { kind: "layered", filters: [filter], loseAbilities: true, basePT: { power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) } } : null;
+  }
+  // Toxicrene : « All lands have "{T}: Add one mana of any color" and lose all other abilities. »
+  if ((m = /^(.+?) ha(?:s|ve) "(\{T\}: Add [^"]+?)\.?" and lose all other abilities$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "layered", filters: [filter], loseAbilities: true, grantText: [`${m[2]!}.`] } : null;
   }
   // Gemcutter Buccaneer : « Treasures you control are Equipment in addition to their other types and have "Equipped creature gets +2/+0," equip Pirate {1}, and equip {3}. »
   if ((m = /^(.+? you control) are Equipment in addition to their other types and have "(Equipped creature gets [+-]\d+\/[+-]\d+),?",? (equip [^,]+?(?: \{[^}]+\})+), and (equip (?:\{[^}]+\})+)$/i.exec(l))) {

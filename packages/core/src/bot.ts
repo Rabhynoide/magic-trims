@@ -13,7 +13,7 @@ import { isLegalTarget, spellEffectsOf, type Target } from "./effects.js";
 import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
-import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
+import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -433,6 +433,15 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
     if (i >= 0) chosen[i] = entry;
     else chosen.push(entry);
   }
+  // Ravener : la créature attaque le joueur désigné si elle le peut.
+  for (const card of attackersOf(g, botId)) {
+    const defender = forcedPlayerAttackFor(g, card.instanceId);
+    if (!defender || cantAttackPlayer(g, card, defender) || attackTaxPerCreature(g, defender, true) > 0) continue;
+    const entry = { cardId: card.instanceId, defender };
+    const i = chosen.findIndex((a) => a.cardId === card.instanceId);
+    if (i >= 0) chosen[i] = entry;
+    else chosen.push(entry);
+  }
   // Les créatures provoquées attaquent forcément, un autre joueur que celui qui les a provoquées si possible.
   for (const card of attackersOf(g, botId)) {
     const goaders = goadersOf(g, card);
@@ -470,7 +479,7 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
 function affordableAttacks(g: GameState, botId: PlayerId, attackers: { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[]): { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId }[] {
   const power = (id: CardInstanceId) => creatureStats(g, g.cards[id]!).power;
   // Les créatures obligées d'attaquer (508.1d) se retirent en dernier : retirer une créature facultative suffit d'abord.
-  const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT) || !!forcedAttackFor(g, botId, id);
+  const forced = (id: CardInstanceId) => goadersOf(g, g.cards[id]!).length > 0 || combatDuties(g, g.cards[id]!).has(ATTACKS_EACH_COMBAT) || !!forcedAttackFor(g, botId, id) || !!forcedPlayerAttackFor(g, id);
   const kept = [...attackers].sort((a, b) => Number(forced(b.cardId)) - Number(forced(a.cardId)) || power(b.cardId) - power(a.cardId));
   // Une limite par défenseur (« une seule créature peut attaquer ce joueur ») refuse la liste : avant de retirer une créature, on
   // les répartit entre les adversaires qu'elles peuvent attaquer (un défenseur de départ différent à chaque essai).
