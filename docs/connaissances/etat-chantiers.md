@@ -123,3 +123,7 @@ Restes (par coût dans le profil 4 joueurs) : chaque portée réévalue tout le 
 ## Mac (installateur .dmg non signé)
 
 CI : job `installateur-mac` (macos-latest, après le job Windows) construit un .dmg universel non signé et l'ajoute à la release `v0.1.<n>`. Sur Mac l'appli ne se met pas à jour toute seule : `main/updater.ts` interroge l'API GitHub et le bandeau (`UpdateBanner`) ouvre la page de la release. Procédure joueur et vérifications pour un ami Mac : `docs/mac.md`. Jamais testé sur un vrai Mac (premier essai à faire par un ami). Reste possible : signature + notarisation (compte Apple 99 $/an) pour une vraie mise à jour auto.
+
+## Synchronisation des decks avec un site (13/12)
+- Lien gardé sur le deck (`SavedDeck.sourceUrl`) pour **Archidekt** (API publique) et **deckstats.net** (export texte `?export_txt=1`, lecture non vérifiée en réel : le site renvoyait 403 depuis le conteneur). Relecture au lancement (toast si changé) et bouton « Synchroniser » dans « Modifier », avec liste des ajouts/retraits (`core/src/deck/sync.ts`).
+- **Moxfield** : pas d'API publique (accès sur demande, Cloudflare) ; on ne contourne pas, import par export texte. Reste : demander l'accès API à Moxfield (support@moxfield.com / leur Discord), puis ajouter un cas dans `fetchDeckFromLink`.

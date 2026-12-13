@@ -38,6 +38,8 @@ export interface DeckImportResult {
   issues: DeckIssue[];
   /** Nom du deck sur le site d'origine (import par lien). */
   name?: string;
+  /** Lien du deck sur le site (Archidekt, deckstats) : gardé pour la synchronisation. */
+  sourceUrl?: string;
 }
 
 export type CardToLocalize = Pick<CardData, "id" | "oracleId" | "set" | "collectorNumber">;

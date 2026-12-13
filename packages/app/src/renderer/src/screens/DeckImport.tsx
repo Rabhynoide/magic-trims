@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { deckSourceOf, diffDecks, isDiffEmpty, SITE_LABEL } from "@magic-trims/core";
 import { Modal } from "../components/Modal";
 import { session } from "../session";
 import { storage, type SavedDeck } from "../storage";
@@ -19,12 +20,14 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DeckImportResult | null>(null);
 
-  const run = async () => {
+  const run = async (override?: string) => {
+    const input = override ?? text;
+    if (override !== undefined) setText(override);
     const api = window.magic;
     if (!api) return session.toast("L'import de deck n'est possible que dans l'appli Windows.");
     setBusy(true);
     try {
-      const r = await api.importDeck(text);
+      const r = await api.importDeck(input);
       setResult(r);
       if (!name && r.name) setName(r.name);
       else if (!name && r.deck.commanders[0]) setName(r.deck.commanders.map((c) => c.name).join(" & "));
@@ -43,20 +46,23 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
       text,
       deck: result.deck,
       importedAt: Date.now(),
+      ...(result.sourceUrl ? { sourceUrl: result.sourceUrl } : {}),
     };
     const others = storage.getDecks().filter((d) => d.id !== deck.id);
     storage.setDecks([...others, deck]);
     props.onSaved(deck);
   };
 
+  const source = props.initial?.sourceUrl ? deckSourceOf(props.initial.sourceUrl) : null;
+  // Différences avec le deck enregistré, quand on vient de resynchroniser avec le site.
+  const diff = result && props.initial && result.sourceUrl ? diffDecks(props.initial.deck, result.deck) : null;
   const count = result ? result.deck.commanders.length + result.deck.cards.reduce((n, c) => n + c.quantity, 0) : 0;
 
   return (
     <Modal title="Importer un deck" onClose={props.onClose} wide>
       <p className="hint">
         <strong>Moxfield</strong> : ouvre ton deck puis <strong>Export</strong> → <strong>Copy for Moxfield</strong>.{" "}
-        <strong>deckstats.net</strong> : <strong>Exporter</strong> → <strong>Texte</strong>.{" "}
-        <strong>Archidekt</strong> : colle simplement le lien du deck (public), ou son export texte. Colle la liste ici.
+        <strong>Archidekt</strong> et <strong>deckstats.net</strong> : colle simplement le lien du deck (public) : il sera gardé et tu pourras le resynchroniser depuis « Modifier ». Moxfield : colle l'export (pas de lecture automatique). Sinon, colle la liste ici.
         Le commandant doit être dans une section « Commander » (ou marqué « # !Commander » sur deckstats, ou dans la
         catégorie « Commander » sur Archidekt).
       </p>
@@ -71,10 +77,48 @@ export function DeckImport(props: { onClose: () => void; onSaved: (deck: SavedDe
         spellCheck={false}
       />
       <div className="row">
-        <button className="primary" disabled={busy || !text.trim()} onClick={run}>
+        <button className="primary" disabled={busy || !text.trim()} onClick={() => void run()}>
           {busy ? "Recherche des cartes sur Scryfall…" : "Vérifier le deck"}
         </button>
+        {source && (
+          <button
+            data-testid="synchroniser-deck"
+            disabled={busy}
+            title={`Relire le deck sur ${SITE_LABEL[source.site]} : ${source.url}`}
+            onClick={() => void run(source.url)}
+          >
+            Synchroniser avec {SITE_LABEL[source.site]}
+          </button>
+        )}
       </div>
+      {result?.sourceUrl && (
+        <p className="hint">Lien gardé : le deck pourra être resynchronisé depuis « Modifier ».</p>
+      )}
+      {diff && (
+        <div className="import-diff" data-testid="diff-sync">
+          {isDiffEmpty(diff) ? (
+            <div className="issue issue-ok">Le deck est identique à celui du site.</div>
+          ) : (
+            <>
+              <strong>Changements depuis ta dernière synchronisation :</strong>
+              <ul>
+                {diff.added.map((c) => (
+                  <li key={`a${c.name}`}>+ {c.quantity} {c.name}</li>
+                ))}
+                {diff.removed.map((c) => (
+                  <li key={`r${c.name}`}>− {c.quantity} {c.name}</li>
+                ))}
+                {diff.changed.map((c) => (
+                  <li key={`c${c.name}`}>
+                    {c.name} : {c.from} → {c.to}
+                  </li>
+                ))}
+              </ul>
+              <span className="hint">Clique sur « Enregistrer le deck » pour appliquer ces changements.</span>
+            </>
+          )}
+        </div>
+      )}
 
       {result && (
         <div className="import-result">
