@@ -1,1 +1,0 @@
-- Limite de tranche par table : l'hôte choisit dans le salon une tranche Commander maximale (1 à 5) ; un deck estimé au-dessus est refusé (vérifié par l'hôte), et la limite s'affiche dans la liste des tables en ligne.
