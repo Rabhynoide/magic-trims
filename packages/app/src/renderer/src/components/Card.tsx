@@ -1,7 +1,7 @@
 import { DISGUISE_IMAGE } from "../disguise-image";
 import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
-import { counterLabel, playableIds } from "@magic-trims/core";
+import { counterLabel, playableIds, timingBlockedIds } from "@magic-trims/core";
 import { ui, useUi } from "../ui-store";
 import { useStackTargets } from "./StackTargets";
 
@@ -39,9 +39,11 @@ export function Card(props: {
   const stackTargeted = Boolean(id && stackTargets.cards.has(id));
   // Contour lumineux : le moteur accepterait de jouer ou d'activer cette carte maintenant (jamais pendant un choix de cibles ou de cartes).
   const playable = Boolean(id && !onSelect && !targeting && playableIds(view).has(id));
+  // Grisée : carte de ta main que le moteur refuse maintenant pour une question de timing (jamais pendant un choix).
+  const timingBlocked = Boolean(id && !playable && !onSelect && !targeting && card.zone !== "battlefield" && timingBlockedIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
+      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
