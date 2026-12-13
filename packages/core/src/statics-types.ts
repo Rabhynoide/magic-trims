@@ -511,7 +511,7 @@ export type StaticAbility =
   /** Judoon Enforcers : « No more than one creature can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
   | { kind: "maxOneAttacksYou" }
   /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
-  | { kind: "imprintAbilities"; ptMv?: boolean }
+  | { kind: "imprintAbilities"; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */
   | { kind: "chooseNameTypeOnAttach" }
   /** 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Rubinia Soulsinger). */

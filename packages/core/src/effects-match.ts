@@ -114,6 +114,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.multicolored && (facts.colors?.length ?? 0) < 2) return false;
   if (filter.monocolored && facts.colors?.length !== 1) return false;
   if (filter.colorless && (facts.colors?.length ?? 0) > 0) return false;
+  if (filter.colored && (facts.colors?.length ?? 0) === 0) return false;
   if (filter.historic && !RE_ARTEFACT_LEGENDAIRE_SAGA.test(facts.typeLine)) return false;
   if (filter.basic && !/\bBasic\b/.test(facts.typeLine)) return false;
   if (filter.nontoken && facts.isToken) return false;

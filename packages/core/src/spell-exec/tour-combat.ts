@@ -189,6 +189,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "reflexive": {
       if (effect.afterCost && !state.paid) break;
+      // « If you do, … » sans « when » : la suite fait partie de la même résolution.
+      if (effect.inline) {
+        applySpellEffects(g, source, effect.effects.effects, [], []);
+        break;
+      }
       if (effect.sacrificedThisWay && !(state.sacrificedCount ?? 0)) break;
       // Narset of the Ancient Way : seulement si une carte défaussée a le bon type ; elle devient « that card ».
       let discarded: string | undefined;

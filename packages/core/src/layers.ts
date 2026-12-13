@@ -361,11 +361,22 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         }
       } else if (s.kind === "imprintAbilities") {
         // Idris : les capacités activées et déclenchées des cartes exilées avec elle, et +X/+X (valeur de mana).
-        const exiled = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId);
+        // Nicol Bolas, Dragon-God : les capacités de loyauté (606.1) des autres planeswalkers sur le champ de bataille.
+        const exiled = s.loyaltyOfOthers
+          ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.instanceId !== src.instanceId && !c.faceDown && /\bPlaneswalker\b/.test(g.cardData[c.cardId]?.faces?.[c.faceIndex]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))
+          : Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === src.instanceId);
         if (exiled.length === 0) return;
-        const own = g.cardData[src.cardId]?.name ?? "~";
+        const own = s.loyaltyOfOthers ? "~" : (g.cardData[src.cardId]?.name ?? "~");
         const lines = exiled.flatMap((c) => {
           const data = g.cardData[c.cardId];
+          const text = data?.faces?.[c.faceIndex]?.oracleText ?? data?.oracleText ?? "";
+          const names = [data?.faces?.[c.faceIndex]?.name ?? data?.name, (data?.faces?.[c.faceIndex]?.name ?? data?.name)?.split(",")[0]].filter((n): n is string => !!n);
+          if (s.loyaltyOfOthers) {
+            return oracleLines(text)
+              .map((l) => l.replace(/\s*\([^)]*\)/g, "").trim())
+              .filter((l) => /^[+−-]?(?:\d+|X)\s*:/.test(l))
+              .map((l) => names.reduce((t, n) => t.replaceAll(n, own), l));
+          }
           return oracleLines(data?.oracleText ?? "")
             .map((l) => l.replace(/\s*\([^)]*\)/g, "").trim())
             .filter((l) => /^(?:[A-Z][A-Za-z' -]+ — )?(?:When|Whenever|At)\b/.test(l) || /^(?:Equip|Crew|Reconfigure)\b/.test(l) || /^[^."]*?(?:\{[^}]+\}|\bSacrifice\b|\bTap\b|\bPay\b|\bRemove\b|\bExile\b|\bDiscard\b)[^."]*?: /.test(l))

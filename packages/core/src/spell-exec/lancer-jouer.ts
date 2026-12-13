@@ -472,6 +472,21 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       });
       break;
     }
+    case "delayedNextEnd": {
+      // 603.7 : la prochaine étape de fin (celle de ce tour, ou du suivant si on y est déjà).
+      const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
+      const live = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      const nextActive = live[(live.indexOf(g.turn.activePlayerId) + 1) % live.length] ?? g.turn.activePlayerId;
+      (g.delayedTriggers ??= []).push({
+        text: `At the beginning of the end step, ${effect.body}.`,
+        sourceId: ability?.sourceId ?? source.instanceId,
+        controllerId: caster.id,
+        cardId: ability?.sourceId ?? source.instanceId,
+        step: "end",
+        playerId: inEnd ? nextActive : g.turn.activePlayerId,
+      });
+      break;
+    }
     case "delayedNextUpkeep": {
       // 603.7 : capacité retardée, à l'entretien du tour suivant, quel qu'en soit le joueur actif (un tour supplémentaire compte) ; « that player » = le joueur `who`.
       const who = whoOf(effect.who)[0];

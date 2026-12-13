@@ -499,14 +499,20 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dealt[1]!);
     return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
   }
+  // Ugin : « permanent that's one or more colors » (au moins une couleur) ; « colored permanent ».
+  const coloredTail = /^(.+?) that(?:'s| is| are) (?:one or more colors|colored)$/i.exec(t);
+  if (coloredTail) {
+    const inner = parsePermanentFilter(coloredTail[1]!);
+    return inner && !inner.colored ? { ...inner, colored: true } : null;
+  }
   // Skyclave Apparition : « nonland, nontoken permanent you don't control » : deux adjectifs séparés par une virgule.
   const twoAdj = /^(non[a-z]+), (nontoken|non[a-z]+) (.+)$/i.exec(t);
   if (twoAdj) return parsePermanentFilter(`${twoAdj[2]} ${twoAdj[1]} ${twoAdj[3]}`);
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
-  const adj = /^(nontoken|multicolored|monocolored|colorless|historic|basic) (.+)$/i.exec(t);
+  const adj = /^(nontoken|multicolored|monocolored|colorless|colored|historic|basic) (.+)$/i.exec(t);
   if (adj) {
     const inner = parsePermanentFilter(adj[2]!);
-    const key = adj[1]!.toLowerCase() as "nontoken" | "multicolored" | "monocolored" | "colorless" | "historic" | "basic";
+    const key = adj[1]!.toLowerCase() as "nontoken" | "multicolored" | "monocolored" | "colorless" | "colored" | "historic" | "basic";
     if (inner && !inner[key]) return { ...inner, [key]: true };
     return null;
   }

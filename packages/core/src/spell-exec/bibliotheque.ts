@@ -12,6 +12,7 @@ import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHi
 import type { CardInstance, CardInstanceId, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
+import { pilePickKey, pileSplitKey } from "../reducer-effets.js";
 import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
@@ -75,6 +76,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, `${name} est mis(e) au-dessous de la bibliothèque de ${g.players[pid]!.name}.`);
         }
       }
+      break;
+    }
+    case "graveyardCardChoice": {
+      const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const options = caster.zones.graveyard.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, caster.id, ability?.sourceId ?? source.instanceId, x));
+      if (options.length === 0) break;
+      const pick = options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte de ton cimetière mettre dans ta main ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
+      const name = cardName(g, g.cards[pick]!);
+      moveCardTo(g, pick, "hand", "top");
+      log(g, null, `${caster.name} reprend ${name} de son cimetière dans sa main (${sourceName}).`);
       break;
     }
     case "graveyardCards": {
@@ -270,7 +281,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const picked = Array.from({ length: 10 }, (_, seat) => source.choices?.[discardPlayerKey(index, seat)] ?? []).flat();
       for (const p of whoOf(effect.who)) {
         if (effect.ifCantSacrifice && !(state.sacrificeUnable ?? []).includes(p.id)) continue;
-        let chosen = picked.filter((id) => g.cards[id]?.zone === "hand" && g.cards[id]!.ownerId === p.id);
+        let chosen = picked.filter((id) => (g.cards[id]?.zone === "hand" || (effect.orPermanent && g.cards[id]?.zone === "battlefield" && g.cards[id]!.controllerId === p.id)) && g.cards[id]!.ownerId === p.id);
         if (effect.random) {
           const hand = [...p.zones.hand];
           chosen = [];
@@ -279,9 +290,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             g.rngState = r.state;
             chosen.push(hand.splice(Math.floor(r.value * hand.length), 1)[0]!);
           }
-        } else if (chosen.length === 0 && p.zones.hand.length <= effect.count) chosen = [...p.zones.hand];
+        } else if (chosen.length === 0 && p.zones.hand.length <= effect.count && !effect.orPermanent) chosen = [...p.zones.hand];
         if (chosen.length === 0) continue;
         const names = chosen.map((id) => cardName(g, g.cards[id]!));
+        if (effect.exile) {
+          for (const id of chosen) moveCardTo(g, id, "exile", "top");
+          state.paid = true;
+          log(g, null, `${p.name} exile ${names.join(", ")}.`);
+          continue;
+        }
         for (const id of chosen) discardCard(g, id);
         state.paid = true;
         log(g, null, `${p.name} défausse ${names.join(", ")}${effect.random ? " (au hasard)" : ""}.`);
@@ -924,7 +941,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const owner = g.players[c.ownerId]!;
       const name = cardName(g, c);
       moveCardTo(g, c.instanceId, "library", effect.position);
-      log(g, null, `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;
     }
     case "revealTopCastSharingType": {
@@ -1024,7 +1041,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "revealPerType": {
       const index = effects.indexOf(effect);
       const looked = caster.zones.library.slice(0, effect.count);
-      const types = noncreatureSpellTypes(caster, g.turn.number);
+      const types = effect.allTypes ? ALL_CARD_TYPES : noncreatureSpellTypes(caster, g.turn.number);
       const picked = types.flatMap((_, ti) => source.choices?.[keepKey(index, ti)] ?? []).filter((id) => looked.includes(id));
       for (const id of picked) moveCardTo(g, id, "hand", "top");
       const rest = looked.filter((id) => !picked.includes(id));
@@ -1092,6 +1109,49 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         }
         log(g, null, `${caster.name} regarde ${plural(looked.length, "carte")} du dessus de la bibliothèque de ${p.name} et en exile une${effect.faceDown ? " face cachée" : ` (${cardName(g, exiled)})`}${rest.length > 0 ? `, ${plural(rest.length, "autre")} ${effect.rest === "graveyard" ? "au cimetière" : "dessous"}` : ""}.`);
       }
+      break;
+    }
+    case "lookTopMayBottom": {
+      // Jace, the Mind Sculptor +2 : le lanceur regarde la carte (le propriétaire ne la voit pas) et peut la mettre dessous (401.4 : une seule carte, pas d'ordre).
+      for (const p of whoOf(effect.who)) {
+        const topId = p.zones.library[0];
+        if (!topId) {
+          log(g, null, `${sourceName} : la bibliothèque de ${p.name} est vide.`);
+          continue;
+        }
+        const name = cardName(g, g.cards[topId]!);
+        const pick = askReplacementChoice(caster.id, `${sourceName} : la carte du dessus de la bibliothèque de ${p.name} est ${name}. La mettre dessous ?`, [{ id: "bottom", cardId: topId, label: "La mettre dessous" }, { id: "keep", label: "La laisser dessus" }], "keep", true);
+        if (pick === "bottom") moveCardTo(g, topId, "library", "bottom");
+        log(g, null, `${caster.name} regarde la carte du dessus de la bibliothèque de ${p.name}${pick === "bottom" ? " et la met dessous" : " et la laisse"}.`);
+      }
+      break;
+    }
+    case "exileLibraryShuffleHand": {
+      for (const p of whoOf(effect.who)) {
+        const lib = [...p.zones.library];
+        for (const id of lib) moveCardTo(g, id, "exile", "top");
+        const hand = [...p.zones.hand];
+        for (const id of hand) moveCardTo(g, id, "library", "top");
+        shuffleLibrary(g, p);
+        log(g, null, `${sourceName} : ${plural(lib.length, "carte")} de la bibliothèque de ${p.name} sont exilées, puis ${p.name} mélange sa main (${plural(hand.length, "carte")}) dans sa bibliothèque.`);
+      }
+      break;
+    }
+    case "separatePermanentsSacrifice": {
+      const victim = whoOf({ target: effect.target })[0];
+      if (!victim) break;
+      const index = effects.indexOf(effect);
+      const all = victim.zones.battlefield;
+      const split = source.choices?.[pileSplitKey(index)] ?? [];
+      const first = all.filter((id) => split.includes(id));
+      const second = all.filter((id) => !split.includes(id));
+      const pile = (source.choices?.[pilePickKey(index)]?.[0] ?? "").startsWith(`${WORD_OPTION}Tas 1`) ? first : second;
+      const names = pile.map((id) => cardName(g, g.cards[id]!));
+      for (const id of [...pile]) {
+        const c = g.cards[id];
+        if (c?.zone === "battlefield") sacrificePermanent(g, c);
+      }
+      log(g, null, `${victim.name} sacrifie le tas choisi (${names.length > 0 ? names.join(", ") : "aucun permanent"}).`);
       break;
     }
     case "lookSplit": {
@@ -1385,6 +1445,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
   }
   return true;
 }
+
+/** Atraxa : les huit types de carte (205.2a). */
+const ALL_CARD_TYPES = ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"];
 
 /** Les cartes qui vont au-dessous de la bibliothèque : « in a random order » mélangées, sinon dans l'ordre choisi par leur propriétaire (401.4). */
 function bottomOrder(g: GameState, source: CardInstance, index: number, random: boolean, ids: CardInstanceId[]): CardInstanceId[] {

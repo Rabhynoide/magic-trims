@@ -494,6 +494,26 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (effect.kind === "time" && had > 0 && value === 0) emit(g, { type: "lastTimeCounter", cardId: self.instanceId });
       break;
     }
+    case "selfCounterDamageChoice": {
+      const n = self?.counters[effect.kind] ?? 0;
+      if (!self || self.zone !== "battlefield" || n <= 0) break;
+      const creatures = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => isCreature(g, g.cards[id]!));
+      const players = g.turnOrder.filter((pid) => !g.players[pid]!.hasConceded);
+      const options = [
+        ...creatures.map((id) => ({ id, cardId: id, label: `${cardName(g, g.cards[id]!)} (${g.players[g.cards[id]!.controllerId]!.name})` })),
+        ...players.map((pid) => ({ id: `joueur:${pid}`, label: g.players[pid]!.name })),
+      ];
+      const pick = askReplacementChoice(caster.id, `${sourceName} : à qui infliger ${n} blessures ?`, options, `joueur:${g.turnOrder.find((pid) => pid !== caster.id && !g.players[pid]!.hasConceded) ?? caster.id}`);
+      if (pick.startsWith("joueur:")) state.dealt += dealDamage(g, sourceName, { kind: "player", id: pick.slice(7) }, n, damageFrom);
+      else state.dealt += dealDamage(g, sourceName, { kind: "card", id: pick }, n, damageFrom);
+      break;
+    }
+    case "extraLoyaltySelf": {
+      if (!self) break;
+      self.extraLoyalty = { turn: g.turn.number, count: (self.extraLoyalty?.turn === g.turn.number ? self.extraLoyalty.count : 0) + effect.count };
+      log(g, null, `${cardName(g, self)} peut activer ${plural(effect.count, "capacité de loyauté", "capacités de loyauté")} de plus ce tour.`);
+      break;
+    }
     case "selfCounterDamage": {
       const n = self?.counters[effect.kind] ?? 0;
       if (self && n > 0) state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, n, damageFrom);

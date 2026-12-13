@@ -323,6 +323,8 @@ export interface PermanentFilter {
   multicolored?: boolean;
   monocolored?: boolean;
   colorless?: boolean;
+  /** « permanent that's one or more colors » (Ugin) : au moins une couleur (105.2). */
+  colored?: boolean;
   /** « historic permanent » (700.6) : artefact, légendaire ou Saga. */
   historic?: boolean;
   /** « basic land » : supertype « Basic ». */
@@ -624,6 +626,8 @@ type EffectBase =
    * Arcane Denial : « Its controller may draw up to two cards at the beginning of the next turn's upkeep » : capacité retardée (603.7)
    * qui se déclenche à l'entretien du tour suivant ; `body` est lu comme une capacité déclenchée, « that player » = le joueur `who`.
    */
+  /** Teferi, Hero of Dominaria +1 : « At the beginning of the next end step, … » (capacité retardée du lanceur, 603.7 ; `body` se lit comme une capacité d'étape de fin). */
+  | { type: "delayedNextEnd"; body: string }
   | { type: "delayedNextUpkeep"; who: Who; body: string; /** « At the beginning of your next upkeep » (pactes) : le prochain entretien du lanceur, pas celui du tour suivant. */ yours?: boolean }
   /**
    * Animate Dead : « Return enchanted creature card to the battlefield under your control and attach ~ to it » (`target` absent : la carte
@@ -676,7 +680,7 @@ type EffectBase =
    * « Target player discards a card », « Each opponent discards two cards », « that player discards a card at random » :
    * chaque joueur concerné choisit dans sa main (701.9b), sauf au hasard.
    */
-  | { type: "discardPlayers"; who: Who; count: number; random?: boolean; /** Plaguecrafter : « Each player who can't discards a card » : seulement les joueurs qui n'avaient aucun permanent à sacrifier pour le `sacrificeMany` précédent. */ ifCantSacrifice?: boolean }
+  | { type: "discardPlayers"; who: Who; count: number; random?: boolean; /** Karn Liberated : « exiles a card from their hand » (exil choisi par le joueur, pas une défausse) ; `orPermanent` : Nicol Bolas, « … or a permanent they control ». */ exile?: boolean; orPermanent?: boolean; /** Plaguecrafter : « Each player who can't discards a card » : seulement les joueurs qui n'avaient aucun permanent à sacrifier pour le `sacrificeMany` précédent. */ ifCantSacrifice?: boolean }
   /** Marqueurs de joueur : « each opponent gets two rad counters » (Nuka-Cola Vending Machine, radiation). */
   /** « The Ring tempts you » (701.54) : le joueur choisit une créature qu'il contrôle comme porteur de l'Anneau. */
   | { type: "ringTempts" }
@@ -1069,6 +1073,8 @@ type EffectBase =
    * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
    * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.
    */
+  /** Liliana of the Veil −6 : le lanceur sépare en deux tas les permanents du joueur ciblé, qui sacrifie le tas de son choix. */
+  | { type: "separatePermanentsSacrifice"; target: number }
   | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
   /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
   | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
@@ -1151,6 +1157,10 @@ type EffectBase =
   | { type: "digTop"; count: number; take: number | "any"; legendary?: boolean; /** Icon of Ancestry : « You may reveal a creature card of the chosen type from among them » (seulement une carte de créature du type choisi par la source ; `optional` : on peut ne rien prendre). */ chosenCreatureType?: boolean; optional?: boolean; reveal: boolean; /** `top` : Diabolic Vision, « the rest on top of your library in any order ». */ rest: "bottom" | "graveyard" | "top"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean; treasurePerRest?: boolean; takeIf?: { types: string[]; take: number } }
   /** Gathering Stone : « look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard. » (type choisi par la source) */
   | { type: "lookTopChosen"; mayGraveyard: boolean }
+  /** Jace, the Mind Sculptor +2 : regarder la carte du dessus de la bibliothèque d'un joueur ; le lanceur peut la mettre dessous (seul lui la voit). */
+  | { type: "lookTopMayBottom"; who: Who }
+  /** Jace, the Mind Sculptor −12 : exiler toute la bibliothèque d'un joueur, puis il mélange sa main dans sa bibliothèque (vide). */
+  | { type: "exileLibraryShuffleHand"; who: Who }
   /** Expressive Iteration : regarder les N cartes du dessus ; une en main, une dessous, le reste exilé (suivi de `playExiledThisTurn`). */
   | { type: "lookSplit"; count: number }
   /**
@@ -1270,7 +1280,7 @@ type EffectBase =
    */
   | { type: "mayPayCost"; cost: ResolutionCost }
   /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
-  | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Dream Eater : « When you do, you may … » (le contrôleur choisit à la résolution). */ optional?: true; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
+  | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Vraska, Golgari Queen : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : pas de capacité réflexe (603.12), la suite s'applique tout de suite si le coût a été payé. */ inline?: boolean; /** Dream Eater : « When you do, you may … » (le contrôleur choisit à la résolution). */ optional?: true; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
@@ -1442,6 +1452,12 @@ type EffectBase =
   | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; /** The Curse of Fenric : « … legendary Horror creature named Fenric ». */ name?: string; legendary?: boolean; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true; /** Hunted by The Family : « becomes a 1/1 white Human creature and loses all abilities » (types remplacés, 205.1a ; capacités perdues). */ setTypes?: boolean; loseAbilities?: boolean; /** Sparkshaper Visionary : « they become … » : toutes les cibles à partir de `target` (spécification `anyNumber`). */ each?: boolean; /** Vronos : « and gains … "This creature can't be blocked." » : capacités données (couche 6, même durée). */ abilities?: string[] }
   /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
   | { type: "selfCounterDamage"; kind: string }
+  /** Comet, Stellar Pup : « ~ deals damage equal to the number of loyalty counters on him to a creature or player » (le lanceur choisit à la résolution, sans cible). */
+  | { type: "selfCounterDamageChoice"; kind: string }
+  /** Comet, Stellar Pup : « you may activate ~'s loyalty ability two more times this turn » (606.3). */
+  | { type: "extraLoyaltySelf"; count: number }
+  /** « Return a card with mana value 2 or less from your graveyard to your hand » (Comet) : une carte du cimetière du lanceur, choisie à la résolution (sans cible). */
+  | { type: "graveyardCardChoice"; filter: GraveyardFilter; to: "hand" }
   /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
   /**
    * 613.4b, couche 7b, jusqu'à la fin du tour. Quandrix Charm : « Target creature has base power and toughness 5/5 » ; Biomass Mutation :
@@ -1495,7 +1511,8 @@ type EffectBase =
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
-  | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" }
+  /** `position` numérique : Teferi, Hero of Dominaria −3, « third from the top » (index 2 depuis le dessus). */
+  | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number }
   /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
   /** Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (`any` : autant de cartes qu'on veut, parmi celles exilées du joueur visé par `exileTop`). */
   | { type: "putExiledLand"; types: string[]; any?: boolean }
@@ -1530,6 +1547,8 @@ type EffectBase =
   | { type: "drawIfNeither"; a: number; b: number; count: number }
   /** « If you have 40 or more life, you win the game. » */
   | { type: "winIf"; life?: number; handExactly?: number; /** Gallifrey Stands : « Then if you control thirteen or more Doctors, you win the game » (la condition est portée par `ifControls`). */ always?: boolean }
+  /** Nicol Bolas, Dragon-God −8 : chaque adversaire qui ne contrôle aucun permanent correspondant perd la partie. */
+  | { type: "opponentsLoseUnlessControl"; filter: PermanentFilter }
   /** `who` : « that player loses the game » (Summon: Primal Odin : le joueur blessé) ; sinon le contrôleur. */
   | { type: "loseGame"; who?: Who }
   /** « target opponent loses the game » (Mirrodin Besieged). */
@@ -1596,7 +1615,7 @@ type EffectBase =
    */
   | { type: "exileGraveyardTargetsCopyRandom"; first: number; min: number }
   /** Hurkyl : « reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. » */
-  | { type: "revealPerType"; count: number }
+  | { type: "revealPerType"; count: number; /** Atraxa, Grand Unifier : « For each card type » (les huit types de carte, 205.2a), pas seulement ceux des sorts non-créatures lancés. */ allTypes?: boolean }
   /** Power Pack : « exile target … card from your graveyard chosen at random ». */
   | { type: "exileGraveyardCard"; target: number }
   /** King Narfi's Betrayal : « you may exile a creature or planeswalker card from each graveyard » (choix à la résolution, au plus une par cimetière, liée à la source). */
@@ -1890,6 +1909,8 @@ export interface TokenSpec {
   allColors?: boolean;
   /** « When that token leaves the battlefield, return all cards exiled with this Vehicle… » : le jeton garde le lien vers sa source (`exileLink`). */
   linkExile?: boolean;
+  /** Ugin, the Ineffable : « Exile the top card of your library face down … Create a 2/2 … token. When that token leaves the battlefield, put the exiled card into your hand. » : la carte exilée par l'effet précédent est liée au jeton (`exiledWith`). */
+  linkExiledCard?: boolean;
 }
 
 /** Les destinataires d'une prévention : toi, tes planeswalkers, tous les joueurs, des créatures, la source elle-même, ou la cible numéro `target`. */

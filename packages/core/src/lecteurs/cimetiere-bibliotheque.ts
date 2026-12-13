@@ -183,6 +183,19 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     }
     return true;
   }
+  // Atraxa, Grand Unifier : « Reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. »
+  if ((m = new RegExp(`^reveal the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number" &&
+    /^for each card type, you may put a card of that type from among the revealed cards into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^put the rest on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+    result.effects.push({ type: "revealPerType", count: amount(m[1]!) as number, allTypes: true });
+    followUps.push(/^for each card type, you may put a card of that type from among the revealed cards into your hand$/i, /^put the rest on the bottom of your library in a random order$/i);
+    return true;
+  }
+  // Comet, Stellar Pup : « return a card with mana value 2 or less from your graveyard to your hand » (choix à la résolution, pas une cible).
+  if ((m = /^return an? ((?:[a-z]+ )*card(?: with mana value \d+ or less)?) from your graveyard to your hand$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from your graveyard`)) {
+    result.effects.push({ type: "graveyardCardChoice", filter: parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!, to: "hand" });
+    return true;
+  }
   if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
     (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
     (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
@@ -220,7 +233,7 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     return true;
   }
   if ((m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) &&
-    (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    (dig = new RegExp(`^put (${NUM}|any number) of (them|those cards|legendary cards from among them) into your hand and (?:the rest|the other) (on the bottom of your library(?: in (?:any|a random) order)?|on top of your library in any order|into your graveyard)\\.?$`, "i").exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
     // Stock Up, Dihada −3 : regarder les N cartes du dessus, en prendre quelques-unes, le reste dessous ou au cimetière.
     const count = amount(m[2]!);
     const take = /^any number$/i.test(dig[1]!) ? "any" : amount(dig[1]!);
@@ -231,7 +244,7 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     // (NUM a sa propre parenthèse : dig[2])
     const rest = /graveyard/i.test(dig[4]!) ? "graveyard" : /^on top/i.test(dig[4]!) ? "top" : "bottom";
     result.effects.push({ type: "digTop", count, take, reveal: /^reveal/i.test(m[1]!), rest, ...(/legendary/i.test(dig[3]!) ? { legendary: true } : {}), ...(/random/i.test(dig[4]!) ? { randomOrder: true } : {}) });
-    followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library in (?:any|a random) order|on top of your library in any order|into your graveyard)$/i);
+    followUps.push(/^put (?:.+) into your hand and (?:the rest|the other) (?:on the bottom of your library(?: in (?:any|a random) order)?|on top of your library in any order|into your graveyard)$/i);
     return true;
   }
   if ((m = /^look at the top (three|\d+) cards of your library$/i.exec(s)) &&

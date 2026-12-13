@@ -812,6 +812,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       leaveGame(g, losers);
       break;
     }
+    case "opponentsLoseUnlessControl": {
+      const candidates = opponentsOf(g, caster.id).filter((p) => !p.zones.battlefield.some((id) => matchesPermanent(g, g.cards[id]!, { ...effect.filter, controller: "you" }, p.id)));
+      const losers = gameLosers(g, candidates);
+      for (const p of losers) p.lostReason = sourceName;
+      if (losers.length > 0) {
+        log(g, null, `${names(losers)} perd la partie (${sourceName}).`);
+        leaveGame(g, losers);
+      }
+      break;
+    }
     case "targetLoses": {
       const losers = gameLosers(g, whoOf({ target: effect.target }));
       for (const p of losers) p.lostReason = `${sourceName} (${caster.name})`;

@@ -433,6 +433,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const instance = newInstance(g, id, owner.id, "battlefield");
         instance.isToken = true;
         if (token.linkExile && ability) instance.exileLink = ability.sourceId;
+        if (token.linkExiledCard) {
+          // Ugin, the Ineffable : la carte exilée juste avant est liée à ce jeton (607.2a), et lui seul la rend en quittant le champ de bataille.
+          instance.exileLink = instance.instanceId;
+          for (const exiledId of state.exiledThisWay) if (g.cards[exiledId]?.zone === "exile") editCard(g, exiledId).exiledWith = instance.instanceId;
+        }
         instance.tapped = tapped;
         instance.summoningSick = true;
         owner.zones.battlefield.push(instance.instanceId);

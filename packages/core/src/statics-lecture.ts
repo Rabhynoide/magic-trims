@@ -752,6 +752,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^equipped creature has ward (\{[^}]+\}), it can't be blocked, and its name and creature type are the last chosen name and creature type$/i.exec(l))) {
     return { kind: "attached", keywords: ["can't be blocked"], power: 0, toughness: 0, grantText: [`Ward ${m[1]!}`], chosenNameType: true };
   }
+  if (/^~ has all loyalty abilities of all other planeswalkers on the battlefield$/i.test(l)) return { kind: "imprintAbilities", loyaltyOfOthers: true };
   if ((m = /^~ has all activated and triggered abilities of the exiled card( and gets \+x\/\+x, where x is the exiled card's mana value)?$/i.exec(l))) return { kind: "imprintAbilities", ...(m[1] ? { ptMv: true } : {}) };
   if ((m = /^no more than one creature can (attack|block) each combat$/i.exec(l))) return { kind: "maxOne", attack: m[1]!.toLowerCase() === "attack" };
   // Deep-Sea Terror : « ~ can't attack unless there are seven or more cards in your graveyard ».

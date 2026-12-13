@@ -234,6 +234,40 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Affrontement : choix de l'adversaire, révélation, puis chacun (ordre APNAP) choisit dessus ou dessous ; les cartes bougent ensuite.
     // Deux tas (Fact or Fiction) : révéler, séparer, choisir ; le tas retenu va dans la main, l'autre au cimetière ou dessous.
+    // Liliana of the Veil −6 : le lanceur sépare les permanents du joueur ciblé en deux tas, ce joueur choisit le tas à sacrifier.
+    if (effect.type === "separatePermanentsSacrifice") {
+      if (card.choices?.[index]) continue;
+      const t = targets[effect.target];
+      const victim = legal[effect.target] && t?.kind === "player" ? g.players[t.id] : undefined;
+      const all = victim ? [...victim.zones.battlefield] : [];
+      if (!victim || all.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        continue;
+      }
+      const names = (ids: string[]) => ids.map((id) => cardName(g, g.cards[id]!)).join(", ");
+      if (!card.choices?.[pileSplitKey(index)]) {
+        card.cardChoice = { index: pileSplitKey(index), options: all, min: 0, max: all.length, label: `Sépare les permanents de ${victim.name} en deux tas : choisis ceux du premier tas (les autres forment le second)`, playerId: controller.id, kind: "pilesSplit" };
+        return true;
+      }
+      const first = all.filter((id) => card.choices![pileSplitKey(index)]!.includes(id));
+      const second = all.filter((id) => !first.includes(id));
+      if (!card.choices?.[pilePickKey(index)]) {
+        card.cardChoice = {
+          index: pilePickKey(index),
+          options: [`${WORD_OPTION}Tas 1 : ${first.length > 0 ? names(first) : "(vide)"}`, `${WORD_OPTION}Tas 2 : ${second.length > 0 ? names(second) : "(vide)"}`],
+          min: 1,
+          max: 1,
+          label: "Choisis le tas dont tu sacrifies tous les permanents",
+          playerId: victim.id,
+          shown: all,
+          kind: "pilesPick",
+          piles: [first, second],
+        };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      continue;
+    }
     if (effect.type === "twoPiles") {
       const cardNames = (_: GameState, ids: string[]) => ids.map((id) => cardName(g, g.cards[id]!)).join(", ");
       if (card.choices?.[index]) continue;
@@ -334,11 +368,16 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         const key = discardPlayerKey(index, seat);
         if (card.choices?.[key]) continue;
         // Pas plus de cartes en main que demandé : toute la main, sans choix.
-        if (p.zones.hand.length <= effect.count) {
+        if (p.zones.hand.length <= effect.count && !effect.orPermanent) {
           card.choices = { ...(card.choices ?? {}), [key]: [...p.zones.hand] };
           continue;
         }
-        card.cardChoice = { index: key, options: [...p.zones.hand], min: effect.count, max: effect.count, label: `${p.name}, choisis ${plural(effect.count, "carte")} de ta main à défausser`, playerId: p.id };
+        const options = effect.orPermanent ? [...p.zones.hand, ...p.zones.battlefield] : [...p.zones.hand];
+        if (options.length <= effect.count) {
+          card.choices = { ...(card.choices ?? {}), [key]: options };
+          continue;
+        }
+        card.cardChoice = { index: key, options, min: effect.count, max: effect.count, label: effect.exile ? `${p.name}, choisis ${plural(effect.count, "carte")} de ta main${effect.orPermanent ? " ou un permanent que tu contrôles" : ""} à exiler` : `${p.name}, choisis ${plural(effect.count, "carte")} de ta main à défausser`, playerId: p.id };
         waiting = true;
         break;
       }
@@ -1218,7 +1257,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         continue;
       }
       const label = effect.filter
-        ? `Tu peux choisir ${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}${effect.maxMvSelfPower ? ` de valeur de mana ${source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0} ou moins` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagé(e) et attaquant(e)" : effect.tapped ? " engagé(e)" : ""}`
+        ? `Tu peux choisir ${effect.any ? "autant de cartes que tu veux : " : ""}${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}${effect.maxMvSelfPower ? ` de valeur de mana ${source?.zone === "battlefield" && isCreature(g, source) ? creatureStats(g, source).power : 0} ou moins` : ""} de ta main à mettre sur le champ de bataille${effect.attacking ? ", engagé(e) et attaquant(e)" : effect.tapped ? " engagé(e)" : ""}`
         : effect.land
         ? "Tu peux choisir un terrain de ta main à mettre sur le champ de bataille"
         : effect.upTo
@@ -1462,7 +1501,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const looked = controller.zones.library.slice(0, effect.count);
       for (const id of looked) addRevealed(g, g.cards[id]!, g.turnOrder);
       announceReveal(g, controller.id, looked);
-      const types = noncreatureSpellTypes(controller, g.turn.number);
+      const types = effect.allTypes ? ["artifact", "battle", "creature", "enchantment", "instant", "land", "planeswalker", "sorcery"] : noncreatureSpellTypes(controller, g.turn.number);
       const taken = new Set<CardInstanceId>();
       for (const [ti, type] of types.entries()) {
         const key = keepKey(index, ti);

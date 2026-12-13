@@ -18,6 +18,30 @@ export function lireRecherche(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Jace, the Mind Sculptor −12 : « Exile all cards from target player's library, then that player shuffles their hand into their library. »
+  if ((m = /^exile all cards from target (player|opponent)'s library$/i.exec(s)) &&
+    /^(?:then )?that (?:player|opponent) shuffles their hand into their library\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "exileLibraryShuffleHand", who: { target: target(playerTarget(m[1]!)) } });
+    followUps.push(/^(?:then )?that (?:player|opponent) shuffles their hand into their library$/i);
+    return true;
+  }
+  // Nicol Bolas, Dragon-God −8 : « Each opponent who doesn't control a legendary creature or planeswalker loses the game. »
+  if ((m = /^each opponent who doesn't control an? (.+) loses the game$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    result.effects.push({ type: "opponentsLoseUnlessControl", filter: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  // Ugin, the Ineffable +1 : « Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the
+  // battlefield, put the exiled card into your hand. » : la carte exilée est liée au jeton (`linkExiledCard`).
+  if (/^exile the top card of your library face down and look at it$/i.test(s)) {
+    result.effects.push({ type: "exileTop", who: "you", count: 1, faceDown: true });
+    return true;
+  }
+  if (/^when that token leaves the battlefield, put the exiled card into your hand$/i.test(s) && result.effects.at(-1)?.type === "token" && result.effects.at(-2)?.type === "exileTop") {
+    const token = (result.effects.at(-1) as Extract<Effect, { type: "token" }>).token;
+    token.linkExiledCard = true;
+    token.abilities = [...(token.abilities ?? []), "When ~ leaves the battlefield, put the exiled card into your hand."];
+    return true;
+  }
   // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
   // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
   // Heartwarming Redemption : « Discard all the cards in your hand, then draw that many cards plus one. » ; Wheel of Fortune-like : « …, then draws that many cards ».
@@ -142,6 +166,16 @@ export function lireRecherche(c: Lecture): boolean {
       const count = countOf(one.n!);
       if (count !== null) {
         result.effects.push({ type: "lookTopExileOne", who: whoOf(one.who!), count, faceDown: true, rest: one.rest && /graveyard/i.test(one.rest) ? "graveyard" : "bottom", ...(one.random ? { randomOrder: true } : {}) });
+        return true;
+      }
+    }
+    // Jace, the Mind Sculptor +2 : « Look at the top card of target player's library. You may put that card on the bottom of that player's library. »
+    {
+      const lookOne = new RegExp(`${LOOK}$`, "i").exec(s)?.groups;
+      const mayNext = /^you may put that card on the bottom of (?:that|their) (?:player's )?library$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, ""));
+      if (lookOne && mayNext && countOf(lookOne.n!) === 1) {
+        result.effects.push({ type: "lookTopMayBottom", who: whoOf(lookOne.who!) });
+        followUps.push(/^you may put that card on the bottom of (?:that|their) (?:player's )?library$/i);
         return true;
       }
     }

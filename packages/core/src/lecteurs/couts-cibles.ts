@@ -401,6 +401,16 @@ export function lireCoutsCibles(c: Lecture): boolean {
     });
     return true;
   }
+  // Ugin, the Spirit Dragon −10 : « put up to seven permanent cards from your hand onto the battlefield » (au plus N cartes du filtre).
+  if ((m = new RegExp(`^put up to ${NUM} (permanent) cards from your hand onto the battlefield$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && putHandFilter(m[2]!)) {
+    result.effects.push({ type: "putFromHand", filter: putHandFilter(m[2]!)!, upTo: amount(m[1]!) as number, haste: false, sacrificeAtEnd: false });
+    return true;
+  }
+  // Wrenn and Seven 0 : « Put any number of land cards from your hand onto the battlefield tapped. » (autant de cartes du filtre qu'on veut).
+  if ((m = /^(?:you may )?put any number of (.+?) cards from your hand onto the battlefield( tapped)?$/i.exec(s)) && putHandFilter(m[1]!)) {
+    result.effects.push({ type: "putFromHand", filter: putHandFilter(m[1]!)!, any: true, ...(m[2] ? { tapped: true } : {}), haste: false, sacrificeAtEnd: false });
+    return true;
+  }
   if ((m = /^(?:you may )?put an? (.+?) card(?: (with .+?))? from your hand onto the battlefield( tapped)?$/i.exec(s)) &&
     (putHandFilter(m[1]!, m[2]) ?? null)) {
     // Elvish Pioneer, Curzon Dax, Goblin Lackey : une carte de la main filtrée (terrain de base, créature de valeur de mana ≤ 3, « Goblin permanent »…), facultative.

@@ -103,6 +103,17 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // Vraska, Golgari Queen +2 : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : coût facultatif payé à la résolution,
+  // puis la suite, sans capacité réflexe (pas de « when »).
+  if ((m = /^you may (.+)$/i.exec(s)) && /^if you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const cost = resolutionCostOf(m[1]!);
+    const body = parseSpellEffects((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/^if you do, /i, "").replace(/^./, (ch) => ch.toUpperCase()), "~");
+    if (cost && !cost.energy && body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {
+      result.effects.push({ type: "mayPayCost", cost }, { type: "reflexive", effects: { targets: [], effects: body.effects, unknown: [] }, afterCost: true, inline: true });
+      followUps.push(/^if you do, .+$/i);
+      return true;
+    }
+  }
   // Capacité réflexe (603.12) : « When you do, … » après un effet de la même capacité ; elle va sur la pile avec ses propres cibles.
   if ((m = /^when you do, (.+)$/i.exec(s)) && result.effects.length > 0) {
     // Dream Eater : « When you do, you may return target … » : les cibles sont choisies à la mise sur la pile, le « you may » à la résolution.
