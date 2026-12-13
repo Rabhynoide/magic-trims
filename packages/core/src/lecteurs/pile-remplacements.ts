@@ -133,9 +133,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
       }
     }
     // « that creature » : la cible du plus récent effet ciblé (Narset's Rebuke : « Add {U}{R}{W} » entre les deux).
-    const aimed = [...result.effects].reverse().find((e) => "target" in e && typeof e.target === "number");
-    if (!/dealt damage/i.test(s) && aimed && "target" in aimed && typeof aimed.target === "number") {
-      result.effects.push({ type: "exileIfDies", target: aimed.target });
+    // Mawloc : « it fights up to one target creature an opponent controls » : la créature combattue (`b`).
+    const aimed = [...result.effects].reverse().find((e) => ("target" in e && typeof e.target === "number") || e.type === "fightSelf" || e.type === "fight");
+    const aimedTarget = aimed?.type === "fightSelf" || aimed?.type === "fight" ? aimed.b : aimed && "target" in aimed && typeof aimed.target === "number" ? aimed.target : undefined;
+    if (!/dealt damage/i.test(s) && aimedTarget !== undefined) {
+      result.effects.push({ type: "exileIfDies", target: aimedTarget });
       return true;
     }
   }
