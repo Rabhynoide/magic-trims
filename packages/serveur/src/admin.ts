@@ -73,15 +73,26 @@ const cookies = (req: IncomingMessage): Record<string, string> =>
       .map(([k, v]) => [k!, v!]),
   );
 
+/** Vérifie que les octets d'une image `data:` sont bien ceux d'un png, d'un jpeg ou d'un webp (pas seulement son en-tête annoncé). */
+export function imageValide(donnees: string): boolean {
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(donnees);
+  if (!m) return false;
+  const o = Buffer.from(m[2]!, "base64");
+  if (o.length === 0 || o.length > 300_000) return false;
+  if (m[1] === "png") return o.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (m[1] === "jpeg") return o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff;
+  return o.subarray(0, 4).toString("latin1") === "RIFF" && o.subarray(8, 12).toString("latin1") === "WEBP";
+}
+
 const langueDe = (v: string | null): string => (/^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/.test(v ?? "") ? v! : "fr");
 
-/** Corps JSON d'une requête (au plus 64 Ko). */
-async function lireJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+/** Corps JSON d'une requête (64 Ko par défaut). */
+async function lireJson(req: IncomingMessage, max = 65_536): Promise<Record<string, unknown>> {
   let total = 0;
   const morceaux: Buffer[] = [];
   for await (const m of req) {
     total += (m as Buffer).length;
-    if (total > 65_536) throw new Error("Corps trop gros.");
+    if (total > max) throw new Error("Corps trop gros.");
     morceaux.push(m as Buffer);
   }
   try {
@@ -301,7 +312,7 @@ export function createAdmin(ctx: AdminContexte) {
       }
       if ((action === "saisir" || action === "retirer") && post) {
         if (!ctx.store) return json(res, 409, { error: "Pas de base de traductions sur ce serveur." }), true;
-        const corps = await lireJson(req);
+        const corps = await lireJson(req, 600_000);
         const lang = langueDe(typeof corps.lang === "string" ? corps.lang : null);
         const id = typeof corps.id === "string" ? corps.id : "";
         if (!ctx.store.translations.inCatalog(id)) return json(res, 404, { error: "Carte inconnue du catalogue." }), true;
@@ -311,6 +322,7 @@ export function createAdmin(ctx: AdminContexte) {
         }
         const vide = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
         const lien = vide(corps.imageUrl);
+        if (lien?.startsWith("data:") && !imageValide(lien)) return json(res, 400, { error: "Image refusée : png, jpeg ou webp, 300 Ko au plus." }), true;
         const carte = { lang, name: vide(corps.name), typeLine: vide(corps.typeLine), oracleText: vide(corps.oracleText), ...(lien ? { image: { small: lien, normal: lien, large: lien } } : {}) };
         const propre = cleanTranslations(lang, { [id]: carte })?.cards[id];
         if (!propre) return json(res, 400, { error: "Le nom traduit est obligatoire (texte trop long ou invalide)." }), true;
@@ -404,13 +416,14 @@ const PAGE = `<!DOCTYPE html>
     <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th><th></th></tr></thead><tbody></tbody></table>
     <button id="manq-prec" class="secondaire" hidden>Précédentes</button><button id="manq-suiv" class="secondaire" hidden>Suivantes</button>
     <h3 style="font-size:1rem">Traductions saisies à la main</h3>
-    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Le lien d'image est facultatif (carte générée : Discord, Imgur, Magic-Ville, smfcorp.net ou Scryfall). Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
+    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. L'image est facultative (lien ou fichier ; un fichier est gardé par le serveur et envoyé aux joueurs avec la traduction) (carte générée : Discord, Imgur, Magic-Ville, smfcorp.net ou Scryfall). Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
     <form id="saisie" hidden>
       <p id="saisie-carte"></p>
       <p><input id="saisie-nom" placeholder="Nom traduit (obligatoire)" style="width:24rem"></p>
       <p><input id="saisie-type" placeholder="Type traduit" style="width:24rem"></p>
       <p><textarea id="saisie-texte" rows="6" placeholder="Texte traduit" style="width:32rem"></textarea></p>
       <p><input id="saisie-image" placeholder="Lien de l'image de la carte (facultatif, https)" style="width:32rem"></p>
+      <p><label class="discret">…ou une image enregistrée sur ton PC (png, jpeg ou webp, 300 Ko au plus) : <input id="saisie-fichier" type="file" accept="image/png,image/jpeg,image/webp"></label></p>
       <p><button type="submit" id="saisie-ok">Enregistrer</button> <button type="button" id="saisie-annuler" class="secondaire">Annuler</button> <span id="saisie-erreur" class="erreur"></span></p>
     </form>
     <p id="manuel-resume" class="discret"></p>
@@ -550,13 +563,16 @@ async function rafraichirManquantes() {
 }
 
 let carteSaisie = null;
+let imageGardee = "";
 function ouvrirSaisie(id, nom, edition, numero, carte) {
   carteSaisie = id;
   texte($("saisie-carte"), "Carte : " + (nom || id) + " (" + edition + " " + numero + "), langue " + langueManq + ".", "");
   $("saisie-nom").value = carte ? carte.name : "";
   $("saisie-type").value = (carte && carte.typeLine) || "";
   $("saisie-texte").value = (carte && carte.oracleText) || "";
-  $("saisie-image").value = (carte && carte.image && carte.image.normal) || "";
+  const img = carte && carte.image && carte.image.normal;
+  $("saisie-image").value = img && !img.startsWith("data:") ? img : "";
+  $("saisie-fichier").value = ""; imageGardee = img && img.startsWith("data:") ? img : "";
   texte($("saisie-erreur"), "", "erreur");
   $("saisie").hidden = false;
   $("saisie-nom").focus();
@@ -649,7 +665,10 @@ $("manq-q").addEventListener("input", () => { clearTimeout(minuterie); minuterie
 $("saisie").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
-    await appel("POST", "saisir", { lang: langueManq, id: carteSaisie, name: $("saisie-nom").value, typeLine: $("saisie-type").value, oracleText: $("saisie-texte").value, imageUrl: $("saisie-image").value });
+    const f = $("saisie-fichier").files[0];
+    if (f && f.size > 300000) throw new Error("Image trop grosse (300 Ko au plus).");
+    const imageChoisie = f ? await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Image illisible.")); r.readAsDataURL(f); }) : "";
+    await appel("POST", "saisir", { lang: langueManq, id: carteSaisie, name: $("saisie-nom").value, typeLine: $("saisie-type").value, oracleText: $("saisie-texte").value, imageUrl: imageChoisie || $("saisie-image").value || imageGardee });
     $("saisie").hidden = true;
     await rafraichirManquantes(); await rafraichirManuelles();
   } catch (err) { texte($("saisie-erreur"), err.message, "erreur"); }

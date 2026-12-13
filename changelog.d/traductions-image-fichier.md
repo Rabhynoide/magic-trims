@@ -1,0 +1,1 @@
+- Traductions manuelles : une image peut être envoyée comme fichier (png, jpeg, webp, 300 Ko) depuis l'administration ; le serveur la garde et la transmet aux joueurs avec la traduction, sans que l'appli ait besoin d'atteindre Magic-Ville.
