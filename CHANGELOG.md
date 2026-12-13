@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : Sylvan Library ne propose plus de payer 4 PV ou de remettre une carte quand la pioche supplémentaire est empêchée (Narset, Parter of Veils) ; journal : « regarde la carte du dessus » au singulier et une seule ligne pour la célérité d'Arena of Glory (PR 717).
 - Correctif : les effets retardés d'un sort copié (copie d'Arcane Denial, de Berserk… par Twincast, Storm of Saruman, Fork) se produisent bien ; avant, ils disparaissaient avec la copie (PR 722).
 - Les cartes de la main injouables pour une raison de timing (rituel à l'entretien ou à la pioche, terrain déjà joué, pile non vide) sont désormais grisées (PR 718).
 - Deck Grand Larceny : les 6 dernières cartes simples sont gérées (Savvy Trader, Heartless Conscription, Dream-Thief's Bandana, Gonti ×2, Thief of Sanity) ; le deck est à 100 % automatique (PR suivante, moteur 86). (PR 714)
