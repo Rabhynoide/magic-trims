@@ -119,8 +119,12 @@ export interface EtatTraductions {
 
 export type Etape = "travail" | "repos";
 
-const META_DECKS = "traductions_decks_vus";
+// « v2 » : repasse une fois sur les decks déjà vus pour renseigner le nom anglais des cartes du catalogue
+// ajoutées avant la colonne `name` (affichées « (nom inconnu) » dans la liste des impressions manquantes).
+const META_DECKS = "traductions_decks_vus_v2";
 const META_PRECONS = "traductions_precons";
+/** Ajouté à la signature des préconstruits : même raison que `META_DECKS` (noms anglais à compléter). */
+const VERSION_NOMS = "#noms2";
 const JOUR_MS = 86_400_000;
 
 export class TraductionsDeFond {
@@ -205,7 +209,7 @@ export class TraductionsDeFond {
     let preconsEtat: EtatTraductions["precons"] = null;
     if (precons) {
       const [signature, indexBrut] = (store.getMeta(META_PRECONS) ?? "").split("|");
-      preconsEtat = { faits: signature === precons.signature ? Math.min(Number(indexBrut ?? 0), precons.decks.length) : 0, total: precons.decks.length };
+      preconsEtat = { faits: signature === precons.signature + VERSION_NOMS ? Math.min(Number(indexBrut ?? 0), precons.decks.length) : 0, total: precons.decks.length };
     }
     return {
       actif: this.boucle !== null && !this.arret,
@@ -236,7 +240,7 @@ export class TraductionsDeFond {
     const precons = this.o.precons;
     if (precons) {
       const [signature, indexBrut] = (store.getMeta(META_PRECONS) ?? "").split("|");
-      const index = signature === precons.signature ? Number(indexBrut ?? 0) : 0;
+      const index = signature === precons.signature + VERSION_NOMS ? Number(indexBrut ?? 0) : 0;
       if (index < precons.decks.length) {
         const deck = precons.decks[index]!;
         const cartes = await source.resoudre(deck.lines);
@@ -245,7 +249,7 @@ export class TraductionsDeFond {
           "precon",
           now,
         );
-        store.setMeta(META_PRECONS, `${precons.signature}|${index + 1}`);
+        store.setMeta(META_PRECONS, `${precons.signature}${VERSION_NOMS}|${index + 1}`);
         if (index + 1 === precons.decks.length) log("info", "Traductions : préconstruits ajoutés au catalogue", { decks: precons.decks.length });
         else if (ajoutees > 0 && (index + 1) % 20 === 0) log("info", "Traductions : préconstruits en cours", { decks: `${index + 1}/${precons.decks.length}` });
         return "travail";
