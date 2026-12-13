@@ -63,7 +63,10 @@ export async function lancerAccueil(stockage: Record<string, unknown>): Promise<
     for (const [cle, valeur] of Object.entries(entrees)) localStorage.setItem(cle, JSON.stringify(valeur));
   }, stockage);
   await page.reload();
-  await page.getByTestId("nom-joueur").fill("Alice");
+  // Connecté à un groupe Discord, le pseudo vient du compte et n'est plus modifiable.
+  const pseudo = page.getByTestId("nom-joueur");
+  await expect(pseudo).toBeVisible();
+  if (await pseudo.isEditable()) await pseudo.fill("Alice");
   return {
     app,
     page,
