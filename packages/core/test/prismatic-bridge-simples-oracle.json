@@ -1,0 +1,108 @@
+[
+ {
+  "name": "Teferi, Temporal Archmage",
+  "typeLine": "Legendary Planeswalker — Teferi",
+  "oracleText": "+1: Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library.\n−1: Untap up to four target permanents.\n−10: You get an emblem with \"You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant.\"\nTeferi, Temporal Archmage can be your commander.",
+  "manaCost": "{4}{U}{U}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Liliana of the Veil",
+  "typeLine": "Legendary Planeswalker — Liliana",
+  "oracleText": "+1: Each player discards a card.\n−2: Target player sacrifices a creature.\n−6: Separate all permanents target player controls into two piles. That player sacrifices all permanents in the pile of their choice.",
+  "manaCost": "{1}{B}{B}",
+  "loyalty": "3"
+ },
+ {
+  "name": "The Wandering Emperor",
+  "typeLine": "Legendary Planeswalker",
+  "oracleText": "Flash\nAs long as The Wandering Emperor entered this turn, you may activate her loyalty abilities any time you could cast an instant.\n+1: Put a +1/+1 counter on up to one target creature. It gains first strike until end of turn.\n−1: Create a 2/2 white Samurai creature token with vigilance.\n−2: Exile target tapped creature. You gain 2 life.",
+  "manaCost": "{2}{W}{W}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Karn Liberated",
+  "typeLine": "Legendary Planeswalker — Karn",
+  "oracleText": "+4: Target player exiles a card from their hand.\n−3: Exile target permanent.\n−14: Restart the game, leaving in exile all non-Aura permanent cards exiled with Karn. Then put those cards onto the battlefield under your control.",
+  "manaCost": "{7}",
+  "loyalty": "6"
+ },
+ {
+  "name": "Vraska, Golgari Queen",
+  "typeLine": "Legendary Planeswalker — Vraska",
+  "oracleText": "+2: You may sacrifice another permanent. If you do, you gain 1 life and draw a card.\n−3: Destroy target nonland permanent with mana value 3 or less.\n−9: You get an emblem with \"Whenever a creature you control deals combat damage to a player, that player loses the game.\"",
+  "manaCost": "{2}{B}{G}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Ugin, the Ineffable",
+  "typeLine": "Legendary Planeswalker — Ugin",
+  "oracleText": "Colorless spells you cast cost {2} less to cast.\n+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature token. When that token leaves the battlefield, put the exiled card into your hand.\n−3: Destroy target permanent that's one or more colors.",
+  "manaCost": "{6}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Chandra, Hope's Beacon",
+  "typeLine": "Legendary Planeswalker — Chandra",
+  "oracleText": "Whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy. This ability triggers only once each turn.\n+2: Add two mana in any combination of colors.\n+1: Exile the top five cards of your library. Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards.\n−X: Chandra deals X damage to each of up to two targets.",
+  "manaCost": "{4}{R}{R}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Nicol Bolas, Dragon-God",
+  "typeLine": "Legendary Planeswalker — Bolas",
+  "oracleText": "Nicol Bolas has all loyalty abilities of all other planeswalkers on the battlefield.\n+1: You draw a card. Each opponent exiles a card from their hand or a permanent they control.\n−3: Destroy target creature or planeswalker.\n−8: Each opponent who doesn't control a legendary creature or planeswalker loses the game.",
+  "manaCost": "{U}{B}{B}{B}{R}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Wrenn and Seven",
+  "typeLine": "Legendary Planeswalker — Wrenn",
+  "oracleText": "+1: Reveal the top four cards of your library. Put all land cards revealed this way into your hand and the rest into your graveyard.\n0: Put any number of land cards from your hand onto the battlefield tapped.\n−3: Create a green Treefolk creature token with reach and \"This token's power and toughness are each equal to the number of lands you control.\"\n−8: Return all permanent cards from your graveyard to your hand. You get an emblem with \"You have no maximum hand size.\"",
+  "manaCost": "{3}{G}{G}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Jace, the Mind Sculptor",
+  "typeLine": "Legendary Planeswalker — Jace",
+  "oracleText": "+2: Look at the top card of target player's library. You may put that card on the bottom of that player's library.\n0: Draw three cards, then put two cards from your hand on top of your library in any order.\n−1: Return target creature to its owner's hand.\n−12: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+  "manaCost": "{2}{U}{U}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Atraxa, Grand Unifier",
+  "typeLine": "Legendary Creature — Phyrexian Angel",
+  "oracleText": "Flying, vigilance, deathtouch, lifelink\nWhen Atraxa enters, reveal the top ten cards of your library. For each card type, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. (Artifact, battle, creature, enchantment, instant, land, planeswalker, and sorcery are card types.)",
+  "manaCost": "{3}{G}{W}{U}{B}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Comet, Stellar Pup",
+  "typeLine": "Legendary Planeswalker — Comet",
+  "oracleText": "0: Roll a six-sided die.\n1 or 2 — [+2], then create two 1/1 green Squirrel creature tokens. They gain haste until end of turn.\n3 — [−1], then return a card with mana value 2 or less from your graveyard to your hand.\n4 or 5 — Comet deals damage equal to the number of loyalty counters on him to a creature or player, then [−2].\n6 — [+1], and you may activate Comet's loyalty ability two more times this turn.",
+  "manaCost": "{2}{R}{W}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Ugin, the Spirit Dragon",
+  "typeLine": "Legendary Planeswalker — Ugin",
+  "oracleText": "+2: Ugin deals 3 damage to any target.\n−X: Exile each permanent with mana value X or less that's one or more colors.\n−10: You gain 7 life, draw seven cards, then put up to seven permanent cards from your hand onto the battlefield.",
+  "manaCost": "{8}",
+  "loyalty": "7"
+ },
+ {
+  "name": "Teferi, Hero of Dominaria",
+  "typeLine": "Legendary Planeswalker — Teferi",
+  "oracleText": "+1: Draw a card. At the beginning of the next end step, untap up to two lands.\n−3: Put target nonland permanent into its owner's library third from the top.\n−8: You get an emblem with \"Whenever you draw a card, exile target permanent an opponent controls.\"",
+  "manaCost": "{3}{W}{U}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Elspeth, Storm Slayer",
+  "typeLine": "Legendary Planeswalker — Elspeth",
+  "oracleText": "If one or more tokens would be created under your control, twice that many of those tokens are created instead.\n+1: Create a 1/1 white Soldier creature token.\n0: Put a +1/+1 counter on each creature you control. Those creatures gain flying until your next turn.\n−3: Destroy target creature an opponent controls with mana value 3 or greater.",
+  "manaCost": "{3}{W}{W}",
+  "loyalty": "5"
+ }
+]

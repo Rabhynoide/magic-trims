@@ -518,6 +518,8 @@ export type StaticAbility =
   | { kind: "mayStayTapped" }
   /** Oath of Teferi : « You may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once » (606.3). */
   | { kind: "loyaltyTwice" }
+  /** The Wandering Emperor (`ifEntered` : « as long as ~ entered this turn, you may activate her loyalty abilities any time you could cast an instant ») ; emblème de Teferi, Temporal Archmage (`all` : tous tes planeswalkers, au tour de n'importe quel joueur). */
+  | { kind: "loyaltyAtInstant"; ifEntered?: boolean; all?: boolean }
   /**
    * « No more than one creature can attack ~ each combat. » : les attaques se déclarent contre des
    * joueurs dans ce moteur, la limite est donc toujours respectée.

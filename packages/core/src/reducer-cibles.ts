@@ -1,3 +1,4 @@
+import { performRestart } from "./reducer-restart.js";
 import { editCardOf } from "./etat-copie.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype } from "./text.js";
 import { nextRandom } from "./rng.js";
@@ -170,6 +171,8 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
     if (lateSurveilPending(g.cards[card.instanceId])) return;
   }
   if (g.cards[card.instanceId]) moveCardTo(g, card.instanceId, "graveyard", "top");
+  // 727 : la capacité a fini de se résoudre, la partie recommence.
+  if (g.restartPending) performRestart(g);
 }
 
 

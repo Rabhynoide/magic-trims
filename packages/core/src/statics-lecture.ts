@@ -748,6 +748,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^no more than one creature can attack you each combat$/i.test(l)) return { kind: "maxOneAttacksYou" };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
   if (/^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once$/i.test(l)) return { kind: "loyaltyTwice" };
+  if (/^as long as ~ entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", ifEntered: true };
+  if (/^you may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", all: true };
   if (/^as (?:~|this equipment) becomes attached to a creature, choose a creature card name and a creature type$/i.test(l)) return { kind: "chooseNameTypeOnAttach" };
   if ((m = /^equipped creature has ward (\{[^}]+\}), it can't be blocked, and its name and creature type are the last chosen name and creature type$/i.exec(l))) {
     return { kind: "attached", keywords: ["can't be blocked"], power: 0, toughness: 0, grantText: [`Ward ${m[1]!}`], chosenNameType: true };

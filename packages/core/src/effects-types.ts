@@ -628,6 +628,8 @@ type EffectBase =
    */
   /** Teferi, Hero of Dominaria +1 : « At the beginning of the next end step, … » (capacité retardée du lanceur, 603.7 ; `body` se lit comme une capacité d'étape de fin). */
   | { type: "delayedNextEnd"; body: string }
+  /** Karn Liberated −14 : « Restart the game, leaving in exile all non-Aura permanent cards exiled with ~. Then put those cards onto the battlefield under your control. » (727). */
+  | { type: "restartGame"; putOnBattlefield: boolean }
   | { type: "delayedNextUpkeep"; who: Who; body: string; /** « At the beginning of your next upkeep » (pactes) : le prochain entretien du lanceur, pas celui du tour suivant. */ yours?: boolean }
   /**
    * Animate Dead : « Return enchanted creature card to the battlefield under your control and attach ~ to it » (`target` absent : la carte
@@ -1170,7 +1172,7 @@ type EffectBase =
   | { type: "lookTopExileOne"; who: Who; count: number; faceDown: boolean; rest: "bottom" | "graveyard"; randomOrder?: boolean }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
-  | { type: "playExiledThisTurn"; /** Reckless Impulse : « Until the end of your next turn, you may play those cards. » */ untilNextTurnEnd?: boolean; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean; /** Dire Fleet Daredevil : « mana of any type can be spent to cast that spell » (aussi {C}). */ anyType?: boolean; /** Dire Fleet Daredevil : « If that spell would be put into a graveyard, exile it instead » (614.1a). */ exileInstead?: boolean }
+  | { type: "playExiledThisTurn"; /** Chandra, Hope's Beacon : « you may cast an instant or sorcery spell from among those exiled cards » (seules les cartes de ces types sont concernées). */ onlyTypes?: string[]; /** Reckless Impulse : « Until the end of your next turn, you may play those cards. » */ untilNextTurnEnd?: boolean; castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean; /** Dire Fleet Daredevil : « mana of any type can be spent to cast that spell » (aussi {C}). */ anyType?: boolean; /** Dire Fleet Daredevil : « If that spell would be put into a graveyard, exile it instead » (614.1a). */ exileInstead?: boolean }
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }
   /** Gix : exiler les N cartes du dessus de la bibliothèque d'un joueur ; les phrases suivantes parlent de « cartes exilées ainsi ». */

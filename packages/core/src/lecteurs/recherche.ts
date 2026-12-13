@@ -42,6 +42,13 @@ export function lireRecherche(c: Lecture): boolean {
     token.abilities = [...(token.abilities ?? []), "When ~ leaves the battlefield, put the exiled card into your hand."];
     return true;
   }
+  // Karn Liberated −14 : « Restart the game, leaving in exile all non-Aura permanent cards exiled with ~. Then put those cards onto the battlefield under your control. »
+  if (/^restart the game, leaving in exile all non-aura permanent cards exiled with (?:~|[a-z][\w'-]*)$/i.test(s)) {
+    const putNext = /^then put those cards onto the battlefield under your control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "restartGame", putOnBattlefield: putNext });
+    if (putNext) followUps.push(/^then put those cards onto the battlefield under your control$/i);
+    return true;
+  }
   // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
   // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
   // Heartwarming Redemption : « Discard all the cards in your hand, then draw that many cards plus one. » ; Wheel of Fortune-like : « …, then draws that many cards ».

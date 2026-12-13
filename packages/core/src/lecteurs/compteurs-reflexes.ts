@@ -105,7 +105,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   }
   // Vraska, Golgari Queen +2 : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : coût facultatif payé à la résolution,
   // puis la suite, sans capacité réflexe (pas de « when »).
-  if ((m = /^you may (.+)$/i.exec(s)) && /^if you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") && !/\binstead\b|this way/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
     const cost = resolutionCostOf(m[1]!);
     const body = parseSpellEffects((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/^if you do, /i, "").replace(/^./, (ch) => ch.toUpperCase()), "~");
     if (cost && !cost.energy && body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {

@@ -1,3 +1,4 @@
+import { RE_TYPE_PERMANENT } from "../motifs-types.js";
 import { editCard, editCardOf } from "../etat-copie.js";
 import { type Effect, graveyardLabel, isLegalTarget, matchesPermanent, typeLineMatches } from "../effects.js";
 import { spellEffectsOf } from "../effects-match.js";
@@ -261,6 +262,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       for (const id of state.exiledThisWay) {
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
+        if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) continue;
         c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.exileInstead ? { exileInstead: true } : {}), ...(effect.untilNextTurnEnd ? { untilNextTurnEnd: true } : {}) };
         names.push(cardName(g, c));
       }
@@ -470,6 +472,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         ...(t ? { onlyCard: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });
+      break;
+    }
+    case "restartGame": {
+      // 727.5 : les cartes de permanent (hors Aura) exilées avec la source restent en exil.
+      const holder = ability?.sourceId ?? source.instanceId;
+      const keep = Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === holder && !c.isToken && RE_TYPE_PERMANENT.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "") && !/\bAura\b/.test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "")).map((c) => c.instanceId);
+      g.restartPending = { controllerId: caster.id, keep, putOnBattlefield: effect.putOnBattlefield };
+      log(g, null, `${sourceName} : la partie va recommencer.`);
       break;
     }
     case "delayedNextEnd": {
