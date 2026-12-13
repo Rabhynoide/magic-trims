@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Un deck importé par lien Archidekt ou deckstats.net garde son lien : relu au lancement (message si changé) et bouton « Synchroniser » dans « Modifier » avec les cartes ajoutées et retirées ; Moxfield reste en import par export texte (PR 738).
 - Le compteur « cartes gérées » de l'accueil se met à jour tout seul à chaque version (il était figé à 19 040) (PR 737).
 - **Correctif bot : bonus ciblé sur la meilleure créature** : face à « target artifact creature you control » (Kotori, Pilot Prodigy) le bot choisissait le plus ancien permanent (un 1/2) au lieu du Véhicule équipé qui attaque ; à égalité d'évaluation, les cibles sont maintenant essayées de la plus forte à la plus faible. Moteur 93 (PR 736).
 - Filtre des couleurs des tableaux de decks : un deck apparaît s'il a au moins une des couleurs cochées (PR 735).
