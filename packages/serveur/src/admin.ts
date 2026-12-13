@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { constantTimeEqual } from "@magic-trims/central";
+import { cleanTranslations } from "@magic-trims/core";
 import type { CentralStore } from "@magic-trims/central";
 import type { MiseAJour } from "./mise-a-jour.js";
 import type { TraductionsDeFond } from "./traductions.js";
@@ -16,6 +17,9 @@ import type { TableInfo } from "./tables.js";
  *   POST /admin/api/maintenant mise à jour tout de suite, même avec des parties en cours
  *   POST /admin/api/annuler   lève l'attente
  *   GET  /admin/api/traductions   avancement de la récupération des traductions (par langue, préconstruits, erreurs)
+ *   GET  /admin/api/manuelles     traductions saisies à la main : ?lang=fr
+ *   POST /admin/api/saisir        saisit ou modifie une traduction manuelle (JSON : lang, id, name, typeLine, oracleText)
+ *   POST /admin/api/retirer       supprime une traduction manuelle (JSON : lang, id)
  *   GET  /admin/api/manquantes    cartes sans traduction : ?lang=fr&q=texte&etat=pending|none&decalage=0
  *
  * Deux façons d'entrer :
@@ -68,6 +72,24 @@ const cookies = (req: IncomingMessage): Record<string, string> =>
       .filter((kv) => kv.length === 2)
       .map(([k, v]) => [k!, v!]),
   );
+
+const langueDe = (v: string | null): string => (/^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/.test(v ?? "") ? v! : "fr");
+
+/** Corps JSON d'une requête (au plus 64 Ko). */
+async function lireJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  let total = 0;
+  const morceaux: Buffer[] = [];
+  for await (const m of req) {
+    total += (m as Buffer).length;
+    if (total > 65_536) throw new Error("Corps trop gros.");
+    morceaux.push(m as Buffer);
+  }
+  try {
+    const v = JSON.parse(Buffer.concat(morceaux).toString("utf8")) as unknown;
+    if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+  } catch {}
+  throw new Error("Corps JSON attendu.");
+}
 
 export function createAdmin(ctx: AdminContexte) {
   const now = ctx.now ?? Date.now;
@@ -272,6 +294,30 @@ export function createAdmin(ctx: AdminContexte) {
         });
         return json(res, 200, { lang, total: r.total, cartes: r.cards }), true;
       }
+      if (action === "manuelles" && get) {
+        if (!ctx.store) return json(res, 200, { lang: "fr", cartes: [] }), true;
+        const lang = langueDe(new URL(req.url ?? "/", "http://x").searchParams.get("lang"));
+        return json(res, 200, { lang, cartes: ctx.store.translations.listManual(lang) }), true;
+      }
+      if ((action === "saisir" || action === "retirer") && post) {
+        if (!ctx.store) return json(res, 409, { error: "Pas de base de traductions sur ce serveur." }), true;
+        const corps = await lireJson(req);
+        const lang = langueDe(typeof corps.lang === "string" ? corps.lang : null);
+        const id = typeof corps.id === "string" ? corps.id : "";
+        if (!ctx.store.translations.inCatalog(id)) return json(res, 404, { error: "Carte inconnue du catalogue." }), true;
+        if (action === "retirer") {
+          if (!ctx.store.translations.deleteManual(lang, id)) return json(res, 404, { error: "Pas de traduction manuelle pour cette carte." }), true;
+          return json(res, 200, { ok: true }), true;
+        }
+        const vide = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+        const carte = { lang, name: vide(corps.name), typeLine: vide(corps.typeLine), oracleText: vide(corps.oracleText) };
+        const propre = cleanTranslations(lang, { [id]: carte })?.cards[id];
+        if (!propre) return json(res, 400, { error: "Le nom traduit est obligatoire (texte trop long ou invalide)." }), true;
+        if (!ctx.store.translations.saveManual(lang, id, propre)) {
+          return json(res, 409, { error: "Cette carte a déjà une traduction officielle ou d'un joueur : elle n'est pas remplacée." }), true;
+        }
+        return json(res, 200, { ok: true }), true;
+      }
       if (action === "verifier" && post) {
         await ctx.miseAJour.verifier();
         return json(res, 200, { ...etat(), qui }), true;
@@ -353,8 +399,19 @@ const PAGE = `<!DOCTYPE html>
       <input id="manq-q" placeholder="Filtrer : nom, édition, numéro" style="width:16rem">
     </p>
     <p id="manq-resume" class="discret"></p>
-    <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th></tr></thead><tbody></tbody></table>
+    <table id="manq" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>État</th><th>Origine</th><th></th></tr></thead><tbody></tbody></table>
     <button id="manq-prec" class="secondaire" hidden>Précédentes</button><button id="manq-suiv" class="secondaire" hidden>Suivantes</button>
+    <h3 style="font-size:1rem">Traductions saisies à la main</h3>
+    <p class="discret">Pour une carte sans version officielle (Scryfall) : « Saisir » sur une ligne de la liste ci-dessus. Elle est servie aux joueurs comme les autres traductions, et remplacée si Scryfall en publie une officielle.</p>
+    <form id="saisie" hidden>
+      <p id="saisie-carte"></p>
+      <p><input id="saisie-nom" placeholder="Nom traduit (obligatoire)" style="width:24rem"></p>
+      <p><input id="saisie-type" placeholder="Type traduit" style="width:24rem"></p>
+      <p><textarea id="saisie-texte" rows="6" placeholder="Texte traduit" style="width:32rem"></textarea></p>
+      <p><button type="submit" id="saisie-ok">Enregistrer</button> <button type="button" id="saisie-annuler" class="secondaire">Annuler</button> <span id="saisie-erreur" class="erreur"></span></p>
+    </form>
+    <p id="manuel-resume" class="discret"></p>
+    <table id="manuel" hidden><thead><tr><th>Carte</th><th>Édition</th><th>N°</th><th>Traduction</th><th></th></tr></thead><tbody></tbody></table>
   </section>
   <section>
     <h2>Tables</h2>
@@ -376,13 +433,15 @@ let session = false;
 const heure = (ms) => ms ? new Date(ms).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "jamais";
 function texte(el, t, classe) { el.textContent = t; el.className = classe || ""; }
 
-async function appel(methode, action) {
+async function appel(methode, action, corps) {
   // Par la clé (en-tête) ou par la session Discord (cookie + en-tête exigé pour les actions).
-  const r = await fetch("/admin/api/" + action, { method: methode, headers: cle ? { Authorization: "Bearer " + cle } : { "X-Magic-Trims-Admin": "1" } });
-  let corps = null;
-  try { corps = await r.json(); } catch {}
-  if (!r.ok) throw Object.assign(new Error((corps && corps.error) || ("Réponse " + r.status)), { status: r.status });
-  return corps;
+  const entetes = cle ? { Authorization: "Bearer " + cle } : { "X-Magic-Trims-Admin": "1" };
+  if (corps) entetes["Content-Type"] = "application/json";
+  const r = await fetch("/admin/api/" + action, { method: methode, headers: entetes, body: corps ? JSON.stringify(corps) : undefined });
+  let rep = null;
+  try { rep = await r.json(); } catch {}
+  if (!r.ok) throw Object.assign(new Error((rep && rep.error) || ("Réponse " + r.status)), { status: r.status });
+  return rep;
 }
 
 function afficher(e) {
@@ -471,6 +530,11 @@ async function rafraichirManquantes() {
       for (const v of [k.name || "(nom inconnu)", k.set, k.collectorNumber, NOMS_ETAT[k.status] + (k.checkedAt ? " (vérifiée " + heure(k.checkedAt) + ")" : ""), NOMS_ORIGINE[k.source] || k.source]) {
         const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
       }
+      const act = document.createElement("td");
+      const b = document.createElement("button");
+      b.className = "secondaire"; b.textContent = "Saisir"; b.dataset.id = k.id;
+      b.addEventListener("click", () => ouvrirSaisie(k.id, k.name, k.set, k.collectorNumber, null));
+      act.appendChild(b); tr.appendChild(act);
       corps.appendChild(tr);
     }
     $("manq").hidden = r.cartes.length === 0;
@@ -482,10 +546,56 @@ async function rafraichirManquantes() {
   }
 }
 
+let carteSaisie = null;
+function ouvrirSaisie(id, nom, edition, numero, carte) {
+  carteSaisie = id;
+  texte($("saisie-carte"), "Carte : " + (nom || id) + " (" + edition + " " + numero + "), langue " + langueManq + ".", "");
+  $("saisie-nom").value = carte ? carte.name : "";
+  $("saisie-type").value = (carte && carte.typeLine) || "";
+  $("saisie-texte").value = (carte && carte.oracleText) || "";
+  texte($("saisie-erreur"), "", "erreur");
+  $("saisie").hidden = false;
+  $("saisie-nom").focus();
+}
+
+async function rafraichirManuelles() {
+  const lang = $("manq-lang").value;
+  if (!lang) return;
+  try {
+    const r = await appel("GET", "manuelles?lang=" + encodeURIComponent(lang));
+    const corps = $("manuel").querySelector("tbody");
+    corps.replaceChildren();
+    for (const k of r.cartes) {
+      const tr = document.createElement("tr");
+      tr.dataset.id = k.id;
+      for (const v of [k.name || k.id, k.set, k.collectorNumber, k.card.name + (k.card.typeLine ? " — " + k.card.typeLine : "")]) {
+        const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+      }
+      const act = document.createElement("td");
+      const m = document.createElement("button");
+      m.className = "secondaire"; m.textContent = "Modifier";
+      m.addEventListener("click", () => ouvrirSaisie(k.id, k.name, k.set, k.collectorNumber, k.card));
+      const s = document.createElement("button");
+      s.className = "danger"; s.textContent = "Supprimer";
+      s.addEventListener("click", async () => {
+        if (!confirm("Supprimer la traduction manuelle de " + (k.name || k.id) + " ?")) return;
+        try { await appel("POST", "retirer", { lang, id: k.id }); } catch (err) { texte($("manuel-resume"), err.message, "erreur"); }
+        await rafraichirManuelles(); await rafraichirManquantes();
+      });
+      act.append(m, " ", s); tr.appendChild(act);
+      corps.appendChild(tr);
+    }
+    $("manuel").hidden = r.cartes.length === 0;
+    texte($("manuel-resume"), r.cartes.length === 0 ? "Aucune traduction saisie à la main pour cette langue." : r.cartes.length + " traduction(s) saisie(s) à la main.", "discret");
+  } catch (err) {
+    texte($("manuel-resume"), err.message, "erreur");
+  }
+}
+
 async function rafraichir() {
   try {
     afficher(await appel("GET", "etat"));
-    try { afficherTraductions(await appel("GET", "traductions")); await rafraichirManquantes(); } catch {}
+    try { afficherTraductions(await appel("GET", "traductions")); await rafraichirManquantes(); if ($("saisie").hidden) await rafraichirManuelles(); } catch {}
     $("connexion").hidden = true; $("tableau").hidden = false;
     texte($("message"), "", "discret");
   } catch (err) {
@@ -532,6 +642,15 @@ $("sortir").addEventListener("click", () => void sortir());
 for (const id of ["manq-lang", "manq-etat"]) $(id).addEventListener("change", () => { decalage = 0; void rafraichirManquantes(); });
 let minuterie = 0;
 $("manq-q").addEventListener("input", () => { clearTimeout(minuterie); minuterie = setTimeout(() => { decalage = 0; void rafraichirManquantes(); }, 300); });
+$("saisie").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await appel("POST", "saisir", { lang: langueManq, id: carteSaisie, name: $("saisie-nom").value, typeLine: $("saisie-type").value, oracleText: $("saisie-texte").value });
+    $("saisie").hidden = true;
+    await rafraichirManquantes(); await rafraichirManuelles();
+  } catch (err) { texte($("saisie-erreur"), err.message, "erreur"); }
+});
+$("saisie-annuler").addEventListener("click", () => { $("saisie").hidden = true; });
 $("manq-prec").addEventListener("click", () => { decalage = Math.max(0, decalage - PAGE_MANQ); void rafraichirManquantes(); });
 $("manq-suiv").addEventListener("click", () => { decalage += PAGE_MANQ; void rafraichirManquantes(); });
 void demarrer();

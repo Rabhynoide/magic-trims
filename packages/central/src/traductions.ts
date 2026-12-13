@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS translations (
   checked_at INTEGER NOT NULL,
   PRIMARY KEY (lang, card_id)
 );
+CREATE TABLE IF NOT EXISTS manual_translations (
+  lang TEXT NOT NULL,
+  card_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (lang, card_id)
+);
 CREATE INDEX IF NOT EXISTS translations_depuis ON translations (lang, updated_at);
 CREATE TABLE IF NOT EXISTS card_catalog (
   card_id TEXT PRIMARY KEY,
@@ -36,7 +42,7 @@ CREATE TABLE IF NOT EXISTS card_catalog (
 `;
 
 /** Tables à supprimer pour repartir de zéro (voir `CentralStore.reset`). */
-export const TRANSLATION_TABLES = ["translations", "card_catalog"];
+export const TRANSLATION_TABLES = ["translations", "card_catalog", "manual_translations"];
 
 /** Cartes par page de `GET /api/translations`. */
 const TRANSLATIONS_PAGE = 500;
@@ -125,7 +131,9 @@ export class TranslationStore {
         if (existing.data === data || data === null) {
           this.sql.run("UPDATE translations SET checked_at = ? WHERE lang = ? AND card_id = ?", now, lang, id);
         } else {
+          // Une version officielle apparue chez Scryfall remplace la saisie manuelle.
           this.sql.run("UPDATE translations SET data = ?, updated_at = ?, checked_at = ? WHERE lang = ? AND card_id = ?", data, this.stamp(now), now, lang, id);
+          this.sql.run("DELETE FROM manual_translations WHERE lang = ? AND card_id = ?", lang, id);
           changed++;
         }
       } else if (existing.data === null && data !== null) {
@@ -170,7 +178,7 @@ export class TranslationStore {
       .all<{ card_id: string; oracle_id: string; set_code: string; collector_number: string }>(
         `SELECT c.card_id, c.oracle_id, c.set_code, c.collector_number
            FROM card_catalog c LEFT JOIN translations t ON t.lang = ? AND t.card_id = c.card_id
-          WHERE t.card_id IS NULL OR (t.data IS NULL AND t.checked_at < ?)
+          WHERE t.card_id IS NULL OR ((t.data IS NULL OR EXISTS (SELECT 1 FROM manual_translations m WHERE m.lang = t.lang AND m.card_id = t.card_id)) AND t.checked_at < ?)
           ORDER BY (t.card_id IS NULL) DESC, c.added_at, c.card_id LIMIT ?`,
         lang,
         recheckBefore,
@@ -219,6 +227,53 @@ export class TranslationStore {
         checkedAt: r.pending ? null : r.checked_at,
       })),
     };
+  }
+
+  /**
+   * Saisie à la main (administration) d'une traduction pour une carte sans version officielle. Elle est
+   * servie comme les autres ; la recherche Scryfall la remplace si une version officielle apparaît.
+   * Remplace une saisie manuelle précédente, jamais une traduction venue de Scryfall ou d'un joueur.
+   * Renvoie `false` dans ce cas.
+   */
+  saveManual(lang: string, cardId: string, card: LocalizedCard, now = Date.now()): boolean {
+    const existing = this.sql.all<{ data: string | null }>("SELECT data FROM translations WHERE lang = ? AND card_id = ?", lang, cardId)[0];
+    const manual = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM manual_translations WHERE lang = ? AND card_id = ?", lang, cardId)[0]!.n > 0;
+    if (existing?.data && !manual) return false;
+    const data = JSON.stringify(card);
+    if (existing) {
+      if (existing.data !== data) this.sql.run("UPDATE translations SET data = ?, updated_at = ?, checked_at = ? WHERE lang = ? AND card_id = ?", data, this.stamp(now), now, lang, cardId);
+    } else {
+      this.sql.run("INSERT INTO translations (lang, card_id, data, updated_at, checked_at) VALUES (?, ?, ?, ?, ?)", lang, cardId, data, this.stamp(now), now);
+    }
+    this.sql.run("INSERT OR REPLACE INTO manual_translations (lang, card_id, updated_at) VALUES (?, ?, ?)", lang, cardId, now);
+    return true;
+  }
+
+  /** Supprime une saisie manuelle : la carte redevient « sans version » (les applis reçoivent l'annulation). */
+  deleteManual(lang: string, cardId: string, now = Date.now()): boolean {
+    const manual = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM manual_translations WHERE lang = ? AND card_id = ?", lang, cardId)[0]!.n > 0;
+    if (!manual) return false;
+    this.sql.run("DELETE FROM manual_translations WHERE lang = ? AND card_id = ?", lang, cardId);
+    this.sql.run("UPDATE translations SET data = NULL, updated_at = ?, checked_at = ? WHERE lang = ? AND card_id = ?", this.stamp(now), now, lang, cardId);
+    return true;
+  }
+
+  /** Les traductions saisies à la main dans cette langue, avec le nom anglais du catalogue. */
+  listManual(lang: string): { id: string; name: string | null; set: string; collectorNumber: string; card: LocalizedCard; updatedAt: number }[] {
+    return this.sql
+      .all<{ card_id: string; name: string | null; set_code: string | null; collector_number: string | null; data: string; updated_at: number }>(
+        `SELECT m.card_id, c.name, c.set_code, c.collector_number, t.data, m.updated_at
+           FROM manual_translations m JOIN translations t ON t.lang = m.lang AND t.card_id = m.card_id
+           LEFT JOIN card_catalog c ON c.card_id = m.card_id
+          WHERE m.lang = ? AND t.data IS NOT NULL ORDER BY LOWER(COALESCE(c.name, m.card_id))`,
+        lang,
+      )
+      .map((r) => ({ id: r.card_id, name: r.name, set: r.set_code ?? "", collectorNumber: r.collector_number ?? "", card: JSON.parse(r.data) as LocalizedCard, updatedAt: r.updated_at }));
+  }
+
+  /** Une carte du catalogue (pour valider une saisie manuelle). */
+  inCatalog(cardId: string): boolean {
+    return this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM card_catalog WHERE card_id = ?", cardId)[0]!.n > 0;
   }
 
   stats(lang: string): TranslationStats {
