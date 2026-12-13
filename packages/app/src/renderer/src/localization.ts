@@ -48,7 +48,11 @@ class Localizer {
       const promise = (async () => {
         try {
           const r = await window.magic!.central.syncTranslations({ url: conn.url, token: conn.token }, lang);
-          if (r.ok) this.lastServerSync.set(`${conn.url}|${lang}`, Date.now());
+          if (r.ok) {
+            this.lastServerSync.set(`${conn.url}|${lang}`, Date.now());
+            // Une traduction corrigée sur le serveur (saisie à la main, image) remplace tout de suite celle déjà en mémoire.
+            if (lang === this.lang && r.value?.updated) this.applyServer(r.value.updated);
+          }
         } catch (err) {
           console.warn("Traductions du serveur indisponibles", err);
         } finally {
@@ -65,6 +69,21 @@ class Localizer {
       if (options.giveUp) waits.push(options.giveUp);
       await Promise.race(waits);
     }
+  }
+
+  private applyServer(cards: Record<string, LocalizedCard | null>) {
+    let changed = false;
+    for (const [id, value] of Object.entries(cards)) {
+      const known = this.found.get(id);
+      // Même règle que dans le cache du PC : « pas de traduction » ne remplace jamais une traduction connue.
+      if (value === null && known) continue;
+      if (known === value) continue;
+      this.found.set(id, value);
+      this.asked.add(id);
+      this.queued.delete(id);
+      changed = true;
+    }
+    if (changed) this.notify();
   }
 
   /** Envoie au serveur du groupe des traductions trouvées chez Scryfall (sans attendre ni échouer : il garde ce qui lui manque). */

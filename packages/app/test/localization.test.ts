@@ -237,6 +237,20 @@ describe("localizer : traduction des cartes", () => {
     expect(magic.central.syncTranslations).toHaveBeenCalledTimes(2);
   });
 
+  it("syncFromServer : une traduction corrigée sur le serveur remplace celle déjà en mémoire", async () => {
+    const magic = poserPont(async (cards) => Object.fromEntries(cards.map((c) => [c.id, fr(c.id)])));
+    stockage.central = { url: "http://srv", token: "t" };
+    const l = await neuf();
+    const carte = { id: "a" } as unknown as Parameters<typeof l.card>[0];
+    l.card(carte);
+    await vi.advanceTimersByTimeAsync(100);
+    const avant = l.version;
+    magic.central.syncTranslations.mockResolvedValueOnce({ ok: true, value: { received: 1, pending: 0, updated: { a: { lang: "fr", name: "Corrigée" }, b: null } } } as never);
+    await l.syncFromServer();
+    expect(l.card(carte).localized?.name).toBe("Corrigée");
+    expect(l.version).toBeGreaterThan(avant);
+  });
+
   it("syncFromServer : un échec du serveur n'échoue pas (avertissement seulement)", async () => {
     const avert = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const magic = poserPont(async () => ({}));

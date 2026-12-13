@@ -369,6 +369,7 @@ ipcMain.handle("central:syncTranslations", (e, conn: CentralConnection, lang: st
     let received = 0;
     let pending = 0;
     let total = 0;
+    const updated: Record<string, LocalizedCard | null> = {};
     // Pages de 500 cartes ; la date n'est gardée qu'une fois la page enregistrée, un arrêt en route reprend au bon endroit.
     for (let page = 0; page < 400; page++) {
       const result = await client.getTranslations(lang, since);
@@ -377,6 +378,7 @@ ipcMain.handle("central:syncTranslations", (e, conn: CentralConnection, lang: st
         // Le serveur fait foi pour une traduction trouvée ; « pas de traduction » ne remplace jamais une traduction connue.
         if (value === null && (await localizedCache.get(cacheKey))) continue;
         await localizedCache.set(cacheKey, value);
+        if (Object.keys(updated).length < 200) updated[id] = value;
       }
       received += Object.keys(result.cards).length;
       pending = result.remaining;
@@ -389,7 +391,7 @@ ipcMain.handle("central:syncTranslations", (e, conn: CentralConnection, lang: st
       await translationsSince.flush();
       if (!result.more) break;
     }
-    return { received, pending };
+    return { received, pending, updated };
   }),
 );
 ipcMain.handle("central:uploadTranslations", (_e, conn: CentralConnection, lang: string, cards: unknown) =>
