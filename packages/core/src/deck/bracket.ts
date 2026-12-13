@@ -1,4 +1,4 @@
-import { COMBOS_DEUX_CARTES } from "./combos-deux-cartes.js";
+import { COMBOS } from "./combos.js";
 import { GAME_CHANGERS, MASS_LAND_DENIAL } from "./game-changers.js";
 import type { ResolvedDeck } from "./resolve.js";
 
@@ -6,8 +6,8 @@ import type { ResolvedDeck } from "./resolve.js";
  * Estimation de la tranche officielle de Commander (Brackets, 1 à 5) d'un deck.
  *
  * Calculable : nombre de « Game Changers », destruction massive de terrains,
- * tours supplémentaires en chaîne. NON calculable ici : les combos à trois
- * cartes ou plus (les combos à deux cartes viennent de `combos-deux-cartes.ts`,
+ * tours supplémentaires en chaîne. NON calculable ici : les combos à quatre
+ * cartes ou plus (les combos de 2 et 3 cartes viennent de `combos.ts`,
  * généré depuis Commander Spellbook), l'intention de la table (tranche 1
  * « Exhibition ») et la tranche 5 (cEDH, d'après le métagame). La tranche
  * rendue est donc un MINIMUM : un deck à combos peut être plus fort.
@@ -19,7 +19,7 @@ export interface DeckBracket {
   massLandDenial: string[];
   /** Nombre de cartes qui donnent un tour supplémentaire. */
   extraTurns: number;
-  /** Combos à deux cartes présents dans le deck (« A + B »), d'après Commander Spellbook. */
+  /** Combos de 2 ou 3 cartes présents dans le deck (« A + B »), d'après Commander Spellbook. */
   combos: string[];
   /** Raisons lisibles, en français. */
   reasons: string[];
@@ -42,13 +42,19 @@ const EXTRA_TURN_CHAIN_RECURRING = 2;
 
 /** Tranche minimale d'après l'étiquette Commander Spellbook du combo. */
 const COMBO_TRANCHE = { R: 4, S: 3, P: 3 } as const;
-const COMBOS_PAR_CARTE = (() => {
-  const m = new Map<string, [string, "R" | "S" | "P"][]>();
-  for (const [a, b, tag] of COMBOS_DEUX_CARTES) {
-    for (const [x, y] of [[a, b], [b, a]] as const) (m.get(x) ?? m.set(x, []).get(x)!).push([y, tag]);
+/** Combos indexés par leur première carte (ordre alphabétique) : construit à la première utilisation. */
+let combosParCarte: Map<string, { tag: "R" | "S" | "P"; cartes: string[] }[]> | null = null;
+function indexCombos() {
+  if (combosParCarte) return combosParCarte;
+  combosParCarte = new Map();
+  for (const ligne of COMBOS) {
+    const [tag, ...cartes] = ligne.split("|");
+    const liste = combosParCarte.get(cartes[0]!) ?? [];
+    liste.push({ tag: tag as "R" | "S" | "P", cartes });
+    combosParCarte.set(cartes[0]!, liste);
   }
-  return m;
-})();
+  return combosParCarte;
+}
 
 /** Nom complet puis chaque face (« A // B » : les listes ne citent souvent que la première). */
 function nameFaces(name: string): string[] {
@@ -81,10 +87,11 @@ export function entriesBracket(cards: { name: string; oracleText?: string }[]): 
   let comboTranche = 0;
   const noms = new Map<string, string>(); // nom d'une face → nom de la carte du deck
   for (const c of cards) for (const n of nameFaces(c.name)) noms.set(n, c.name);
-  for (const [nom, carte] of noms) {
-    for (const [autre, tag] of COMBOS_PAR_CARTE.get(nom) ?? []) {
-      if (nom < autre && noms.has(autre)) {
-        combos.push(`${carte} + ${noms.get(autre)}`);
+  const index = indexCombos();
+  for (const nom of noms.keys()) {
+    for (const { tag, cartes } of index.get(nom) ?? []) {
+      if (cartes.every((n) => noms.has(n))) {
+        combos.push(cartes.map((n) => noms.get(n)).join(" + "));
         comboTranche = Math.max(comboTranche, COMBO_TRANCHE[tag]);
       }
     }
@@ -105,7 +112,7 @@ export function entriesBracket(cards: { name: string; oracleText?: string }[]): 
   }
   if (combos.length > 0) {
     if (comboTranche > bracket) bracket = comboTranche as 3 | 4;
-    reasons.push(`${combos.length} combo${combos.length > 1 ? "s" : ""} à deux cartes : ${combos.slice(0, 3).join(" ; ")}${combos.length > 3 ? "…" : ""}`);
+    reasons.push(`${combos.length} combo${combos.length > 1 ? "s" : ""} à 2 ou 3 cartes : ${combos.slice(0, 3).join(" ; ")}${combos.length > 3 ? "…" : ""}`);
   }
   return { bracket, gameChangers, massLandDenial, extraTurns, combos, reasons };
 }
@@ -114,7 +121,7 @@ export function entriesBracket(cards: { name: string; oracleText?: string }[]): 
 export function bracketTitle(b: DeckBracket, measuredWinRate?: number | null): string {
   const lines = [`Tranche Commander estimée : ${b.bracket === 2 ? "2 (ou 1)" : b.bracket}`];
   lines.push(...(b.reasons.length > 0 ? b.reasons : ["Aucun Game Changer, ni destruction de terrains."]));
-  lines.push("Combos à trois cartes ou plus non détectés : la tranche réelle peut être plus haute.");
+  lines.push("Combos de quatre cartes ou plus non détectés : la tranche réelle peut être plus haute.");
   if (measuredWinRate != null) {
     lines.push(`Taux de victoire mesuré en bots (4 joueurs, 25 % = à égalité) : ${measuredWinRate} % (indicatif).`);
   }
@@ -128,7 +135,7 @@ export function isValidMaxBracket(value: unknown): value is number {
 
 /**
  * Message de refus si la tranche estimée d'un deck dépasse la limite de la table, sinon `null`.
- * Le calcul est un minimum (combos à deux cartes non détectés) : un deck peut être plus fort que son estimation.
+ * Le calcul est un minimum (combos de quatre cartes ou plus non détectés) : un deck peut être plus fort que son estimation.
  */
 export function bracketLimitProblem(bracket: number, maxBracket: number | undefined): string | null {
   if (maxBracket === undefined || bracket <= maxBracket) return null;
