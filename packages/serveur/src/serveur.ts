@@ -13,6 +13,7 @@ import { TableFullError, TableManager, type TableInfo, type TableManagerOptions 
 import { createAdmin } from "./admin.js";
 import { MiseAJour, registreGhcr, watchtower, type Declencheur, type MiseAJourOptions, type SourceVersions } from "./mise-a-jour.js";
 import { RelaisGithub } from "./relais-github.js";
+import { Presence } from "./presence.js";
 
 /**
  * Le serveur Magic Trims hébergé chez le user : un seul processus et un seul
@@ -21,6 +22,7 @@ import { RelaisGithub } from "./relais-github.js";
  *   GET  /sante               état du serveur (vérification de Docker), sans authentification
  *   /admin                    page d'administration (clé `ADMIN_KEY`) : versions, mise à jour, tables (admin.ts)
  *   GET  /api/tables          tables du groupe du joueur connecté (jeton d'appareil Discord)
+ *   GET/POST /api/membres     membres du groupe et leur état (en ligne, absent, en partie) ; POST = battement de présence
  *   POST /api/tables          ouvre une table (ou rend celle déjà ouverte par ce membre), message Discord
  *   /api/…                    serveur central (Discord, decks, historique, annonces) : packages/central
  *   WebSocket /tables/<id>    une table de jeu (protocole de l'hôte : packages/host). Le premier message
@@ -182,6 +184,32 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     }
   }
 
+  const presence = new Presence();
+
+  async function handleMembres(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const auth = await authenticate(req);
+    if (!auth) return sendJson(res, 401, { error: "Connexion au groupe expirée : reconnecte-toi avec Discord." });
+    if (req.method !== "GET" && req.method !== "POST") {
+      res.writeHead(405, { Allow: "GET, POST" });
+      return void res.end();
+    }
+    if (req.method === "POST") {
+      let raw = "";
+      for await (const chunk of req) {
+        raw += String(chunk);
+        if (raw.length > 1024) break;
+      }
+      let active = true;
+      try {
+        active = (JSON.parse(raw) as { active?: unknown })?.active !== false;
+      } catch {
+        /* corps absent ou illisible : membre actif */
+      }
+      presence.beat(auth.member.id, active);
+    }
+    return sendJson(res, 200, { members: presence.list(store.listMembers(auth.group.id), tables.list(auth.group.id), auth.member.id) });
+  }
+
   async function handleTables(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const auth = await authenticate(req);
     if (!auth) return sendJson(res, 401, { error: "Connexion au groupe expirée : reconnecte-toi avec Discord." });
@@ -265,6 +293,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
         return sendJson(res, 200, { ...sante(), miseAJour: m.lancee ? "lancee" : m.attente ? "en-attente" : m.nouvelle ? "disponible" : "a-jour" });
       }
       if (path === "/api/tables") return handleTables(req, res);
+      if (path === "/api/membres") return handleMembres(req, res);
       if (await handleAdmin(req, res, path)) return;
       return serveCentral(central, req, res, clientIp(req), options.trustProxy);
     })().catch((err: unknown) => {
