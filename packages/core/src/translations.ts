@@ -50,7 +50,7 @@ function str(value: unknown, max: number): string | undefined {
  * saisie à la main (administration du serveur). Un lien vers un autre hôte ne fait rien charger ; la même
  * liste figure dans la politique de sécurité de l'appli (`img-src`, `renderer/index.html`).
  */
-export const HOTES_IMAGES = ["cards.scryfall.io", "cdn.discordapp.com", "media.discordapp.net", "i.imgur.com"];
+export const HOTES_IMAGES = ["cards.scryfall.io", "cdn.discordapp.com", "media.discordapp.net", "i.imgur.com", "www.magic-ville.com", "magic-ville.com", "smfcorp.net", "www.smfcorp.net"];
 
 function imageUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 500) return undefined;
