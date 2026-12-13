@@ -528,6 +528,9 @@ describe("Transformations du deck (701.27, 712)", () => {
     expect(g.cards[target]?.zone ?? Object.values(g.cards).find((c) => g.cardData[c.cardId]?.name === "Révélé")?.zone).toBe("battlefield");
     expect(lib.length).toBeGreaterThan(0);
     expect(bridge).toBeTruthy();
+    const lignes = g.log.map((l) => l.message).filter((m) => / jusqu'à /.test(m));
+    expect(lignes.some((m) => /une carte créature ou planeswalker/.test(m))).toBe(true);
+    expect(lignes.some((m) => /creature|de type/.test(m))).toBe(false);
   });
   it("Tireless Provisioner : le joueur choisit une Nourriture ou un Trésor", () => {
     let g = toMain(newTestGame(2));

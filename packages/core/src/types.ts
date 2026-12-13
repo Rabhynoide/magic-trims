@@ -726,6 +726,8 @@ export interface StackAbility {
   eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
   needsTargets?: boolean;
+  /** Le journal annoncera la capacité avec sa cible quand le joueur la choisit (déclencheur à cibles à choisir). */
+  announceOnTargets?: boolean;
   /** Bladegriff Prototype : le joueur qui choisit les cibles de la capacité (le joueur de l'événement) quand ce n'est pas son contrôleur. */
   targetChooser?: PlayerId;
   /** Capacité réflexe (603.12) : ses effets, créés par l'effet « When you do » d'une autre capacité. */
