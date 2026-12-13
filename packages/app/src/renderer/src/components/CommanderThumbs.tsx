@@ -7,7 +7,7 @@ import { ZOOM_DELAY_MS } from "../ui-store";
 import { CardAbilities } from "./AbilityPanel";
 import { ZOOM_PANEL, zoomLayout, zoomSize } from "./CardZoom";
 
-type Rect = { left: number; top: number; right: number; bottom: number };
+export type Rect = { left: number; top: number; right: number; bottom: number };
 
 /**
  * Miniature du (des) commandant(s) d'un deck, dans la cellule du nom. Elle
@@ -63,7 +63,7 @@ export function CommanderThumbs(props: { cards: CardData[] }) {
   );
 }
 
-function ThumbZoom(props: { card: CardData; rect: Rect }) {
+export function ThumbZoom(props: { card: CardData; rect: Rect }) {
   const { card } = props;
   const img = dataImage(card, "normal");
   const { left, top, panelLeft } = zoomLayout(props.rect);
