@@ -85,11 +85,47 @@ export function translateOracleLine(data: CardData, faceIndex: number, text: str
   return i >= 0 && french.length === english.length ? french[i]! : text;
 }
 
+/** Texte entre guillemets (« … », "…" ou “…”) d'une ligne : ce que la ligne donne à un emblème ou à un jeton. */
+function quotedParts(line: string): string[] {
+  return [...line.matchAll(/«\s*([^»]+?)\s*»|"([^"]+)"|“([^”]+)”/g)].map((m) => (m[1] ?? m[2] ?? m[3])!.trim());
+}
+
+/**
+ * Capacité d'un emblème ou d'un jeton (texte entre guillemets dans la ligne d'une autre carte) :
+ * la ligne de la carte qui la donne, anglaise et traduite, est cherchée dans les données reçues,
+ * et le passage entre guillemets correspondant est repris en français.
+ */
+function translateQuotedAbility(view: GameView, text: string): string | undefined {
+  const wanted = text.trim().replace(/\.$/, "");
+  const lines = (t: string | undefined) => (t ?? "").split("\n").map((l) => l.replace(/\([^)]*\)/g, "").trim()).filter(Boolean);
+  for (const data of Object.values(view.cardData)) {
+    const variants: { en: string | undefined; fr: string | undefined }[] = [
+      { en: data.oracleText, fr: data.localized?.oracleText },
+      ...(data.faces ?? []).map((f, i) => ({ en: f.oracleText, fr: data.localized?.faces?.[i]?.oracleText })),
+    ];
+    for (const { en, fr } of variants) {
+      const e = lines(en);
+      const f = lines(fr);
+      if (e.length === 0 || e.length !== f.length) continue;
+      for (let j = 0; j < e.length; j++) {
+        const enParts = quotedParts(e[j]!);
+        const k = enParts.findIndex((q) => q.replace(/\.$/, "") === wanted);
+        if (k < 0) continue;
+        const frParts = quotedParts(f[j]!);
+        if (frParts.length === enParts.length) return frParts[k]!;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** Texte d'une capacité sur la pile, dans la langue du client (l'anglais lu par le moteur en repli). */
 export function abilityText(view: GameView, card: VisibleCardView): string {
   if (!card.ability) return "";
   const data = cardData(view, card);
-  return data ? translateOracleLine(data, card.faceIndex, card.ability.text) : card.ability.text;
+  const line = data ? translateOracleLine(data, card.faceIndex, card.ability.text) : card.ability.text;
+  if (line !== card.ability.text) return line;
+  return translateQuotedAbility(view, card.ability.text) ?? line;
 }
 
 /** Nom (dans la langue du client) de la carte source d'une capacité sur la pile. */
