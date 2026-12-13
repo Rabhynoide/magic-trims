@@ -3115,3 +3115,11 @@ textarea:focus {
     transform: rotateY(360deg);
   }
 }
+
+/* Carte de la main injouable maintenant (timing) : grisée, reste lisible au survol. */
+.card.timing-blocked {
+  filter: grayscale(0.85) brightness(0.7);
+}
+.card.timing-blocked:hover {
+  filter: grayscale(0.4) brightness(0.9);
+}

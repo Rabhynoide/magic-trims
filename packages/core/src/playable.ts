@@ -21,11 +21,25 @@ import { stateFromView, type CardView, type GameView, type VisibleCardView } fro
 /** Refus qui ne portent que sur un choix que le joueur n'a pas encore fait. */
 const CHOICE_PENDING = /^(Choisis |Cible invalide|Valeur de X|Il faut (sacrifier|engager)|Modes?\b|Escalade)/;
 
-const cache = new WeakMap<GameView, Set<string>>();
+/** Refus de timing (vitesse rituel, priorité, un terrain par tour) : la carte est à griser, pas seulement sans contour. */
+const TIMING_REFUSAL = /que pendant ton tour|que pendant une phase principale|que quand la pile est vide|peut encore répondre|^Attends d'avoir la priorité|déjà joué (un|\d+) terrains? ce tour|en dehors de ton tour|ce tour \(Conduit/;
 
-function acceptable(state: GameState, actorId: string, action: GameAction): boolean {
+const cache = new WeakMap<GameView, Set<string>>();
+const blockedCache = new WeakMap<GameView, Set<string>>();
+
+function acceptable(state: GameState, actorId: string, action: GameAction, blocked?: Set<string>, id?: string): boolean {
   const result = tryAction(state, { actorId, action });
+  if (!result.ok && blocked && id && TIMING_REFUSAL.test(result.error)) blocked.add(id);
   return result.ok || CHOICE_PENDING.test(result.error);
+}
+
+/**
+ * Cartes de la main (et de la zone de commandement) du joueur que le moteur refuse maintenant pour une raison de
+ * timing : à griser dans l'interface. Calcul fait avec `playableIds` ; ne voit que les cartes du joueur.
+ */
+export function timingBlockedIds(view: GameView): Set<string> {
+  playableIds(view);
+  return blockedCache.get(view) ?? new Set();
 }
 
 /** Les identifiants des cartes que le joueur peut jouer ou activer maintenant. */
@@ -33,7 +47,9 @@ export function playableIds(view: GameView): Set<string> {
   const cached = cache.get(view);
   if (cached) return cached;
   const ids = new Set<string>();
+  const blocked = new Set<string>();
   cache.set(view, ids);
+  blockedCache.set(view, blocked);
   const me = view.players[view.viewerId];
   // Mains de départ, partie finie, jeu manuel : rien à mettre en avant.
   if (!me || me.hasConceded || view.outcome.winners) return ids;
@@ -43,14 +59,14 @@ export function playableIds(view: GameView): Set<string> {
     // une fois pour tous les essais.
     const state = cloneState(stateFromView(view));
     freezeState(state);
-    withLayerScope(state, () => collect(view, state, me, ids));
+    withLayerScope(state, () => collect(view, state, me, ids, blocked));
   } catch {
     // Un état que la vue ne sait pas reconstruire : pas de contour plutôt qu'une erreur d'affichage.
   }
   return ids;
 }
 
-function collect(view: GameView, state: GameState, me: GameView["players"][string], ids: Set<string>): void {
+function collect(view: GameView, state: GameState, me: GameView["players"][string], ids: Set<string>, blocked: Set<string>): void {
   const mine = (c: CardView): c is VisibleCardView => !c.hidden && Boolean(c.instanceId);
   const candidates = [...me.zones.hand, ...(me.zones.command ?? []), ...me.zones.battlefield].filter(mine);
   for (const card of candidates) {
@@ -70,7 +86,7 @@ function collect(view: GameView, state: GameState, me: GameView["players"][strin
       const data = view.cardData[card.cardId];
       const isLand = data && /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine);
       const action: GameAction = isLand ? { type: "playLand", cardId: id } : { type: "castSpell", cardId: id };
-      if (acceptable(state, view.viewerId, action)) ids.add(id);
+      if (acceptable(state, view.viewerId, action, blocked, id)) ids.add(id);
     }
   }
 }
