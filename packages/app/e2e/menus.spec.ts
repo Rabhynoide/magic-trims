@@ -513,13 +513,16 @@ test("salon : filtres et tri des tableaux de decks (nom, couleurs, tranche, lég
   expect(await noms()).toEqual(["Zèbre rouge", "Alpha bleu-blanc"]);
   await page.getByTestId("tri-nom").click();
   expect(await noms()).toEqual(["Zèbre rouge", "Alpha bleu-blanc"]);
-  // Couleurs : sélection multiple (le deck doit avoir toutes les couleurs cochées).
+  // Couleurs : sélection multiple, l'une ou l'autre suffit.
   await page.getByTestId("filtre-couleur-R").click();
   expect(await noms()).toEqual(["Zèbre rouge"]);
   await page.getByTestId("filtre-couleur-W").click();
-  await expect(page.getByText("Aucun deck ne correspond aux filtres.")).toBeVisible();
+  expect((await noms()).sort()).toEqual(["Alpha bleu-blanc", "Zèbre rouge"]);
   await page.getByTestId("filtre-couleur-R").click();
   expect(await noms()).toEqual(["Alpha bleu-blanc"]);
+  await page.getByTestId("filtre-couleur-W").click();
+  await page.getByTestId("filtre-couleur-G").click();
+  await expect(page.getByText("Aucun deck ne correspond aux filtres.")).toBeVisible();
   await page.getByTestId("filtre-effacer").click();
   await expect(page.locator(".deck-table tbody tr")).toHaveCount(2);
   // Tranche : tri croissant puis décroissant ; chaque pastille se coche et se décoche.
