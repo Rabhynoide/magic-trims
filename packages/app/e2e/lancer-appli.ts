@@ -66,7 +66,7 @@ export async function lancerAccueil(stockage: Record<string, unknown>): Promise<
   // Connecté à un groupe Discord, le pseudo vient du compte et n'est plus modifiable.
   const pseudo = page.getByTestId("nom-joueur");
   await expect(pseudo).toBeVisible();
-  if (await pseudo.isEditable()) await pseudo.fill("Alice");
+  if (!("magic-trims.central" in stockage)) await pseudo.fill("Alice");
   return {
     app,
     page,
