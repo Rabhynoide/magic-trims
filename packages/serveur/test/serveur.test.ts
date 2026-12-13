@@ -475,6 +475,34 @@ describe("mises à jour et administration (lot 6)", () => {
   const admin = (url: string, methode: string, action: string, cle = CLE) =>
     fetch(`${url}/admin/api/${action}`, { method: methode, headers: { Authorization: `Bearer ${cle}` } });
 
+  it("l'administration montre l'avancement des traductions et la liste des cartes non traduites", async () => {
+    const { url, serveur } = await start();
+    const page = await (await fetch(`${url}/admin`)).text();
+    for (const id of ["traductions", "trad-langues", "manq-q", "manq-etat"]) expect(page).toContain(`id="${id}"`);
+    // Le script de la page est du JavaScript valide.
+    const script = await (await fetch(`${url}/admin/admin.js`)).text();
+    expect(() => new Function(script)).not.toThrow();
+    expect(await (await admin(url, "GET", "traductions")).json()).toMatchObject({ disponible: false, langues: [] });
+    const t = serveur.store.translations;
+    t.addToCatalog(
+      [
+        { id: "a", oracleId: "oa", set: "c21", collectorNumber: "1", name: "Sol Ring" },
+        { id: "b", oracleId: "ob", set: "c21", collectorNumber: "2", name: "Arcane Signet" },
+        { id: "c", oracleId: "oc", set: "mh3", collectorNumber: "10", name: "Ugin" },
+      ],
+      "deck",
+    );
+    t.save("fr", { a: { lang: "fr", name: "Anneau solaire" }, b: null }, "scryfall");
+    const liste = async (q: string) => (await admin(url, "GET", `manquantes?lang=fr${q}`)).json() as Promise<{ total: number; cartes: { name: string; status: string }[] }>;
+    const tout = await liste("");
+    expect(tout.total).toBe(2);
+    expect(tout.cartes.map((c) => [c.name, c.status])).toEqual([["Arcane Signet", "none"], ["Ugin", "pending"]]);
+    expect((await liste("&etat=pending")).cartes.map((c) => c.name)).toEqual(["Ugin"]);
+    expect((await liste("&q=MH3")).cartes.map((c) => c.name)).toEqual(["Ugin"]);
+    expect((await liste("&q=%25")).total).toBe(0);
+    expect((await fetch(`${url}/admin/api/manquantes`)).status).toBe(403);
+  });
+
   it("sert la page d'administration, réservée à la clé, avec une limite d'essais", async () => {
     const { url } = await start();
     const page = await fetch(`${url}/admin`);

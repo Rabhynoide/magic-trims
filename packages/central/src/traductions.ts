@@ -47,6 +47,20 @@ export interface CatalogCard {
   oracleId: string;
   set: string;
   collectorNumber: string;
+  /** Nom anglais, s'il est connu (affiché dans l'administration). */
+  name?: string;
+}
+
+/** Une carte du catalogue sans traduction dans la langue demandée. */
+export interface MissingCard {
+  id: string;
+  name: string | null;
+  set: string;
+  collectorNumber: string;
+  /** `pending` : pas encore cherchée ; `none` : Scryfall n'a pas de version dans cette langue. */
+  status: "pending" | "none";
+  source: string;
+  checkedAt: number | null;
 }
 
 export class TranslationStore {
@@ -55,6 +69,10 @@ export class TranslationStore {
   constructor(private readonly sql: Sql) {
     sql.script(SCHEMA);
     this.lastStamp = sql.all<{ m: number | null }>("SELECT MAX(updated_at) AS m FROM translations")[0]?.m ?? 0;
+    // Nom de la carte (anglais), pour la liste de l'administration ; absent des catalogues créés avant.
+    if (!sql.all<{ name: string }>("PRAGMA table_info(card_catalog)").some((c) => c.name === "name")) {
+      sql.run("ALTER TABLE card_catalog ADD COLUMN name TEXT");
+    }
   }
 
   /** Date strictement croissante (même dans la même milliseconde). */
@@ -124,15 +142,19 @@ export class TranslationStore {
     for (const c of cards) {
       if (!c.id || !c.oracleId || !c.set || !c.collectorNumber) continue;
       const known = this.sql.all<{ n: number }>("SELECT COUNT(*) AS n FROM card_catalog WHERE card_id = ?", c.id)[0]!.n;
-      if (known > 0) continue;
+      if (known > 0) {
+        if (c.name) this.sql.run("UPDATE card_catalog SET name = ? WHERE card_id = ? AND name IS NULL", c.name, c.id);
+        continue;
+      }
       this.sql.run(
-        "INSERT INTO card_catalog (card_id, oracle_id, set_code, collector_number, source, added_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO card_catalog (card_id, oracle_id, set_code, collector_number, source, added_at, name) VALUES (?, ?, ?, ?, ?, ?, ?)",
         c.id,
         c.oracleId,
         c.set,
         c.collectorNumber,
         source,
         now,
+        c.name ?? null,
       );
       added++;
     }
@@ -155,6 +177,48 @@ export class TranslationStore {
         limit,
       )
       .map((r) => ({ id: r.card_id, oracleId: r.oracle_id, set: r.set_code, collectorNumber: r.collector_number }));
+  }
+
+  /**
+   * Cartes du catalogue sans traduction dans cette langue (pas encore cherchées, ou sans version), filtrées par
+   * `query` (nom, édition ou numéro) et `status`, par page. Renvoie aussi le total correspondant au filtre.
+   */
+  listMissing(
+    lang: string,
+    opts: { query?: string; status?: "pending" | "none" | "all"; offset?: number; limit?: number } = {},
+  ): { total: number; cards: MissingCard[] } {
+    const status = opts.status ?? "all";
+    const where = ["(t.card_id IS NULL OR t.data IS NULL)"];
+    const params: (string | number)[] = [lang];
+    if (status === "pending") where.push("t.card_id IS NULL");
+    if (status === "none") where.push("t.card_id IS NOT NULL");
+    const q = (opts.query ?? "").trim().toLowerCase().slice(0, 100);
+    if (q) {
+      const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      where.push("(LOWER(COALESCE(c.name, '')) LIKE ? ESCAPE '\\' OR LOWER(c.set_code) LIKE ? ESCAPE '\\' OR LOWER(c.collector_number) LIKE ? ESCAPE '\\')");
+      params.push(like, like, like);
+    }
+    const from = `FROM card_catalog c LEFT JOIN translations t ON t.lang = ? AND t.card_id = c.card_id WHERE ${where.join(" AND ")}`;
+    const total = this.sql.all<{ n: number }>(`SELECT COUNT(*) AS n ${from}`, ...params)[0]?.n ?? 0;
+    const rows = this.sql.all<{ card_id: string; name: string | null; set_code: string; collector_number: string; source: string; pending: number; checked_at: number | null }>(
+      `SELECT c.card_id, c.name, c.set_code, c.collector_number, c.source, (t.card_id IS NULL) AS pending, t.checked_at ${from}
+        ORDER BY LOWER(COALESCE(c.name, c.set_code)), c.set_code, c.collector_number LIMIT ? OFFSET ?`,
+      ...params,
+      Math.min(Math.max(opts.limit ?? 100, 1), 500),
+      Math.max(opts.offset ?? 0, 0),
+    );
+    return {
+      total,
+      cards: rows.map((r) => ({
+        id: r.card_id,
+        name: r.name,
+        set: r.set_code,
+        collectorNumber: r.collector_number,
+        status: r.pending ? "pending" : "none",
+        source: r.source,
+        checkedAt: r.pending ? null : r.checked_at,
+      })),
+    };
   }
 
   stats(lang: string): TranslationStats {
@@ -188,7 +252,7 @@ export class TranslationStore {
       }
       const cards = [...(deck.commanders ?? []), ...(deck.cards ?? []).map((e) => e.card)];
       added += this.addToCatalog(
-        cards.map((c) => ({ id: c.id, oracleId: c.oracleId, set: c.set, collectorNumber: c.collectorNumber })),
+        cards.map((c) => ({ id: c.id, oracleId: c.oracleId, set: c.set, collectorNumber: c.collectorNumber, name: c.name })),
         "deck",
         now,
       );

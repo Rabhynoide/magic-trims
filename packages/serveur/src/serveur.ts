@@ -244,6 +244,8 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
     trustProxy: options.trustProxy,
     log: (niveau, message, details) => log(niveau, message, details),
     miseAJour,
+    traductions,
+    store,
     tables: () => tables.list(),
     groupName,
     sante,
