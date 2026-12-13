@@ -1,1 +1,0 @@
-- Traductions : une traduction corrigée ou complétée sur le serveur (saisie à la main, image) s'affiche tout de suite dans l'appli après la synchronisation, sans redémarrer.
