@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Dans le détail d'un deck, survoler une carte l'agrandit avec ses capacités, comme en partie. (PR 742)
 - Liste des impressions manquantes : le nom anglais manquant des cartes du catalogue est complété par un repassage unique des préconstruits et decks (PR 741).
 - Administration du serveur : nouvelle section « Traductions des cartes » (avancement par langue, préconstruits, pannes de Scryfall) et liste filtrable des cartes non traduites (PR 740).
 - Atraxa Plainswalker : Kaya, Orzhov Usurper et Tamiyo, Field Researcher sont maintenant gérées automatiquement (le deck est à 100 %) : exil depuis un cimetière avec gain de vie, blessures selon les cartes en exil, pioche quand les créatures choisies infligent des blessures de combat jusqu'à ton prochain tour (PR 739).
