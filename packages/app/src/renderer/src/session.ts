@@ -37,6 +37,8 @@ export interface SessionState {
   connected: boolean;
   playerId: string | null;
   isHost: boolean;
+  /** On regarde la partie sans y jouer (mode spectateur : aucune main visible, aucune action). */
+  spectator: boolean;
   lobby: LobbyState | null;
   view: GameView | null;
   host: HostInfo | null;
@@ -57,6 +59,7 @@ const initial: SessionState = {
   connected: false,
   playerId: null,
   isHost: false,
+  spectator: false,
   lobby: null,
   view: null,
   host: null,
@@ -130,6 +133,17 @@ class Session {
   }
 
   /**
+   * Regarder une partie en cours d'une table du groupe : le serveur n'envoie que ce que tout le monde voit (jamais
+   * une main ni une bibliothèque), aucune place n'est prise et aucune action n'est possible.
+   */
+  async spectateOnlineTable(tableId: string) {
+    const central = storage.getCentral();
+    if (!central) return this.toast("Connecte-toi d'abord au groupe avec Discord (onglet Decks → Communauté).");
+    this.set({ onlineTableId: tableId, host: null });
+    await this.join(tableSocketUrl(central.url, tableId), central.member.name, { auth: central.token, spectator: true });
+  }
+
+  /**
    * Tables en ligne : le serveur confie à cette appli un bot dont c'est le tour, avec la partie telle que ce bot la
    * voit (jamais les mains des autres joueurs). Le bot réfléchit sur les threads de l'appli, puis le coup est
    * renvoyé, sauf si une demande plus récente est arrivée pour ce bot entre-temps (la partie a changé).
@@ -156,7 +170,7 @@ class Session {
     this.client?.voteDisconnect(choice);
   }
 
-  private async join(url: string, name: string, extra: { hostKey?: string; token?: string; auth?: string }) {
+  private async join(url: string, name: string, extra: { hostKey?: string; token?: string; auth?: string; spectator?: boolean }) {
     this.client?.close();
     const info = await window.magic?.appInfo().catch(() => undefined);
     const app = info ? { version: info.version, ...(info.commit ? { commit: info.commit } : {}), ...(info.engine !== undefined ? { engine: info.engine } : {}) } : undefined;
@@ -171,8 +185,9 @@ class Session {
     if (this.client !== client) return;
 
     client.on("welcome", (w) => {
-      storage.setSession({ url, token: w.token, name, isHost: w.isHost });
-      this.set({ connected: true, connecting: false, playerId: w.playerId, isHost: w.isHost });
+      // Un spectateur n'a pas de place à reprendre : rien n'est gardé pour la reconnexion automatique.
+      if (!w.spectator) storage.setSession({ url, token: w.token, name, isHost: w.isHost });
+      this.set({ connected: true, connecting: false, playerId: w.playerId, isHost: w.isHost, spectator: w.spectator === true });
     });
     client.on("lobby", (lobby) => {
       this.set({ lobby, screen: lobby.started ? (this.state.view ? "game" : this.state.screen) : "lobby" });
@@ -249,7 +264,7 @@ class Session {
 
   /** Envoie une action ; affiche l'erreur si l'hôte la refuse. */
   async act(action: GameAction): Promise<boolean> {
-    if (!this.client) return false;
+    if (!this.client || this.state.spectator) return false;
     // Partie terminée (victoire annoncée) : plus aucune action de jeu ; l'hôte les refuse aussi.
     if (this.rawGameView?.outcome.winners) return false;
     this.lastActAt = Date.now();

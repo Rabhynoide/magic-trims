@@ -67,6 +67,8 @@ export interface GameView {
   id: string;
   version: number;
   viewerId: PlayerId;
+  /** Vue d'un spectateur (`SPECTATOR_ID`) : seulement ce que tout le monde voit, aucune action possible. */
+  spectator?: true;
   /** Tour contrôlé par un autre joueur (722) ; `viewingAs` : le contrôleur voit la partie comme le joueur contrôlé (`viewerId` vaut alors ce joueur). */
   /** Pendant qu'il joue pour un joueur contrôlé (722), la propre main du contrôleur (`players[viewerId]` est alors celle du joueur contrôlé). */
   ownHand?: CardView[];

@@ -230,6 +230,7 @@ export async function startServeur(options: ServeurOptions): Promise<Serveur> {
           ...(t.maxBracket !== undefined ? { maxBracket: t.maxBracket } : {}),
           started: t.started,
           finished: t.finished,
+          spectators: t.spectators,
           mine: t.creatorId === auth.member.id,
           seated: t.players.some((p) => p.account === auth.member.id),
         })),

@@ -26,6 +26,7 @@ import {
   isDeckLegal,
   MAX_PLAYERS,
   PROTOCOL_VERSION,
+  SPECTATOR_ID,
   upgradeGame,
   validateCommanderDeck,
   viewFor,
@@ -57,6 +58,8 @@ import {
 
 /** Nombre d'entrées du journal envoyées à chaque mise à jour (tout le journal au premier envoi d'une connexion). */
 const LOG_WINDOW = 150;
+/** Spectateurs au plus par table. */
+const MAX_SPECTATORS = 8;
 const MAX_NAME_LENGTH = 24;
 const MAX_CHAT_LENGTH = 500;
 const MAX_DECK_ENTRIES = 300;
@@ -127,6 +130,8 @@ export interface HostSummary {
   /** Tranche Commander maximale de la table (absente : aucune limite). */
   maxBracket?: number;
   players: { name: string; connected: boolean; account?: string; isHost: boolean }[];
+  /** Spectateurs connectés (ils ne prennent aucune place). */
+  spectators: number;
 }
 
 /** Tout ce qu'il faut pour reprendre une partie (sauvegarde sur disque). */
@@ -242,7 +247,7 @@ export class GameHost {
   private config: LobbyConfig = { mode: "freeForAll" };
   private planarDeck: CardData[] = [];
   private game: GameState | null = null;
-  private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null; identity?: ConnectionIdentity }>();
+  private readonly connections = new Map<string, { send: Send; playerId: PlayerId | null; identity?: ConnectionIdentity; spectator?: boolean }>();
   /** Cartes dont les données ont déjà été envoyées, par joueur. */
   private readonly sentCards = new Map<PlayerId, Set<string>>();
   /** Traductions de cartes partagées par les joueurs (en mémoire, pour toute la session). */
@@ -336,12 +341,14 @@ export class GameHost {
         isHost: p.isHost,
         ...(p.account ? { account: p.account } : {}),
       })),
+      spectators: this.spectatorIds().length,
     };
   }
 
   disconnect(connId: string): void {
     const conn = this.connections.get(connId);
     this.connections.delete(connId);
+    this.sentCards.delete(SPECTATOR_ID + connId);
     const player = conn?.playerId ? this.player(conn.playerId) : undefined;
     if (player && player.connId === connId) {
       player.connId = null;
@@ -360,6 +367,8 @@ export class GameHost {
       const msg = parseMessage(raw);
       if (msg.type === "hello") return this.hello(connId, msg);
       if (msg.type === "ping") return conn.send({ type: "pong" });
+      // Un spectateur regarde seulement : aucune autre commande, quelle qu'elle soit.
+      if (conn.spectator) throw new HostError("Un spectateur ne peut rien faire dans la partie.");
       if (this.endedByVote) throw new HostError("La partie a été arrêtée par vote.");
       const player = conn.playerId ? this.player(conn.playerId) : undefined;
       if (!player || player.connId !== connId) {
@@ -415,6 +424,9 @@ export class GameHost {
       });
     }
 
+    if (msg.spectator === true) return this.helloSpectator(connId, conn);
+    // Une même connexion ne change pas de rôle en cours de route.
+    if (conn.spectator) return conn.send({ type: "error", fatal: true, message: "Tu regardes déjà cette partie." });
     const identity = conn.identity;
     let player: HostedPlayer | undefined;
     let wantsHost: boolean;
@@ -478,6 +490,55 @@ export class GameHost {
     this.reviewAbsences();
     // Bots pilotés à distance : le pilote a peut-être changé (le créateur revient), ou il n'y en avait pas.
     if (this.options.remoteBots) this.scheduleBots();
+  }
+
+  /**
+   * Un spectateur regarde une partie commencée : il reçoit la vue d'un « joueur » qui n'existe pas (`SPECTATOR_ID`),
+   * donc seulement ce que tout le monde voit (jamais une main, une bibliothèque, ni une carte face cachée), calculée
+   * ici, côté serveur. Il n'a pas de place, ne peut ni agir ni écrire, et ne reçoit ni le salon ni les decks.
+   */
+  private helloSpectator(connId: string, conn: { send: Send; playerId: PlayerId | null; identity?: ConnectionIdentity; spectator?: boolean }): void {
+    const refuse = (message: string) => conn.send({ type: "error", fatal: true, message });
+    if (conn.playerId) return refuse("Tu joues déjà à cette table.");
+    if (this.endedByVote) return refuse("La partie a été arrêtée par vote.");
+    if (!this.game) return refuse("La partie n'a pas encore commencé : tu pourras la regarder une fois lancée.");
+    if (conn.identity && this.players.some((p) => p.account === conn.identity!.account)) {
+      return refuse("Tu es assis à cette table : reprends ta place au lieu de regarder.");
+    }
+    if (!conn.spectator && this.spectatorIds().length >= MAX_SPECTATORS) return refuse("Il y a déjà trop de spectateurs à cette table.");
+    conn.spectator = true;
+    this.sentCards.delete(SPECTATOR_ID + connId);
+    conn.send({ type: "welcome", playerId: SPECTATOR_ID, token: "", isHost: false, spectator: true });
+    this.sendSpectatorState(connId);
+    if (this.deadline !== null) conn.send({ type: "clock", clock: this.clockState() });
+    for (const [lang, cards] of this.translations.byLang()) {
+      for (const chunk of chunkTranslations(cards)) conn.send({ type: "translations", lang, cards: chunk });
+    }
+  }
+
+  private spectatorIds(): string[] {
+    return [...this.connections].filter(([, c]) => c.spectator).map(([id]) => id);
+  }
+
+  private sendSpectatorState(connId: string): void {
+    const conn = this.connections.get(connId);
+    if (!conn?.spectator || !this.game) return;
+    const key = SPECTATOR_ID + connId;
+    const view = viewFor(this.game, SPECTATOR_ID);
+    view.spectator = true;
+    let sent = this.sentCards.get(key);
+    const firstSend = !sent;
+    if (!sent) this.sentCards.set(key, (sent = new Set()));
+    const fresh: Record<string, CardData> = {};
+    for (const [id, data] of Object.entries(view.cardData)) {
+      if (!sent.has(id)) {
+        fresh[id] = data;
+        sent.add(id);
+      }
+    }
+    view.cardData = fresh;
+    if (!firstSend) view.log = view.log.slice(-LOG_WINDOW);
+    conn.send({ type: "state", view });
   }
 
   private setDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
@@ -1119,7 +1180,12 @@ export class GameHost {
 
   private broadcastState(): void {
     // Les couches ne dépendent pas du joueur : un seul calcul pour toutes les vues.
-    if (this.game) withLayerScope(this.game, () => { for (const player of this.players) this.sendState(player); });
+    if (this.game) {
+      withLayerScope(this.game, () => {
+        for (const player of this.players) this.sendState(player);
+        for (const id of this.spectatorIds()) this.sendSpectatorState(id);
+      });
+    }
   }
 
   private sendState(player: HostedPlayer): void {
@@ -1143,7 +1209,10 @@ export class GameHost {
 
   private broadcast(msg: ServerMessage): void {
     for (const player of this.players) this.sendTo(player, msg);
+    // Les spectateurs ne reçoivent que le chrono (ni le salon, ni les votes, ni le chat).
+    if (msg.type === "clock") for (const id of this.spectatorIds()) this.connections.get(id)?.send(msg);
   }
+
 
   private sendTo(player: HostedPlayer, msg: ServerMessage): void {
     if (!player.connId) return;
