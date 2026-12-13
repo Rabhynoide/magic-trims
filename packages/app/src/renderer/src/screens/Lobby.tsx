@@ -12,6 +12,8 @@ import {
   type LobbyPlayer,
   type PlayerId,
   type ResolvedDeck,
+  bracketLimitProblem,
+  deckBracket,
 } from "@magic-trims/core";
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
@@ -51,6 +53,11 @@ export function Lobby() {
     if (!deck) return;
     if (!deckFullySupported(deck.deck)) {
       session.toast("Ce deck n'est pas géré à 100 % par le moteur : il ne peut pas être joué.");
+      return;
+    }
+    const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
+    if (tooStrong) {
+      session.toast(tooStrong);
       return;
     }
     setSelected(id);
@@ -117,8 +124,9 @@ export function Lobby() {
   const allDecks = lobby.players.every((p) => p.deck);
   const illegal = lobby.players.filter((p) => p.deck && !p.deck.legal);
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
+  const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
-  const canStart = s.isHost && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality;
+  const canStart = s.isHost && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = config.mode === "archenemy" && (config.archenemyId ?? lobby.players[0]?.id) === s.playerId;
 
@@ -269,7 +277,10 @@ export function Lobby() {
                 aria-label="Ajouter un bot"
                 onChange={(e) => {
                   const deck = decks.find((d) => d.id === e.target.value);
-                  if (deck) session.client?.addBot(deck.deck, botLevel);
+                  if (!deck) return;
+                  const tooStrong = bracketLimitProblem(deckBracket(deck.deck).bracket, config.maxBracket);
+                  if (tooStrong) return session.toast(tooStrong);
+                  session.client?.addBot(deck.deck, botLevel);
                 }}
               >
                 <option value="" disabled>
@@ -389,6 +400,29 @@ export function Lobby() {
             )}
           </label>
 
+          <label className="field">
+            Tranche Commander maximale de la table
+            <select
+              value={config.maxBracket ?? 0}
+              disabled={!s.isHost}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                const { maxBracket: _old, ...rest } = config;
+                session.client?.configure(v === 0 ? rest : { ...rest, maxBracket: v });
+              }}
+            >
+              <option value={0}>Aucune limite</option>
+              {[1, 2, 3, 4, 5].map((b) => (
+                <option key={b} value={b}>
+                  Tranche {b} au maximum
+                </option>
+              ))}
+            </select>
+            <span className="hint">
+              Un deck estimé au-dessus est refusé. L'estimation est un minimum (combos à deux cartes non détectés).
+            </span>
+          </label>
+
           <label className="check">
             <input
               type="checkbox"
@@ -433,6 +467,12 @@ export function Lobby() {
           {s.isHost && allDecks && notReady.length > 0 && (
             <p className="hint">En attente que {notReady.map((p) => p.name).join(", ")} se déclare(nt) prêt(s).</p>
           )}
+          {overBracket.length > 0 && (
+            <p className="hint" data-testid="limite-tranche">
+              Decks au-dessus de la tranche {config.maxBracket} : {overBracket.map((p) => p.name).join(", ")}. Changez de
+              deck ou relevez la limite.
+            </p>
+          )}
           {s.isHost && !allDecks && <p className="hint">En attente des decks de tous les joueurs.</p>}
           {blockedByLegality && (
             <p className="issue issue-warning">Decks non légaux : {illegal.map((p) => p.name).join(", ")}.</p>
@@ -463,6 +503,9 @@ export function Lobby() {
               setPicking(false);
             }}
           />
+          {config.maxBracket !== undefined && (
+            <p className="hint">Cette table refuse les decks au-dessus de la tranche {config.maxBracket}.</p>
+          )}
           <p className="hint">
             La colonne surlignée est le mode de cette partie. Survole une croix pour voir ce qui rend le deck non légal.
           </p>
