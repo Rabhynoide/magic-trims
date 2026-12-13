@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Tableaux de decks : tri par nom et par tranche, filtres par couleurs, tranche et mode de jeu, colonne Format retirée (PR 734).
 - Salon : les decks de la communauté se choisissent dans « Choisir un deck », et l'onglet Communauté n'affiche que les decks des autres joueurs (PR 731).
 - Moteur : Dovin, Hand of Control est géré ; les préventions « jusqu'à ton prochain tour » durent jusqu'au début de ton tour suivant (4 cartes de plus gérées, PR 732).
 - Tranche Commander estimée : la destruction massive de terrains est mieux détectée (sacrifice de trois terrains ou plus par chaque joueur, X terrains ciblés, tous les terrains d'un type de base) (PR 730).
