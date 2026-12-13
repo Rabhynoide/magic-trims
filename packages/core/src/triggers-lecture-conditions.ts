@@ -423,6 +423,19 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("modified") ? { modified: true } : {}),
     };
   }
+  // The Red Terror : « a red source you control deals damage to one or more permanents and/or players » ;
+  // Ghyrson Starn : « another source you control deals exactly 1 damage to a permanent or player » (un déclenchement par destinataire).
+  if ((m = /^(a|another) (?:(white|blue|black|red|green) )?source you control deals (?:exactly (\d+) )?damage to (one or more permanents and\/or players|a permanent or player)$/i.exec(t))) {
+    const colors: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return {
+      on: "dealsDamage",
+      by: "yours",
+      ...(m[1]!.toLowerCase() === "another" ? { another: true } : {}),
+      ...(m[2] ? { color: colors[m[2].toLowerCase()]! } : {}),
+      ...(m[3] ? { exactly: parseInt(m[3], 10) } : {}),
+      ...(/^a permanent/i.test(m[4]!) ? { recipient: true } : {}),
+    };
+  }
   // Blessures infligées par une source, quel que soit le destinataire (ou vers une créature, un joueur ou un planeswalker…) : une fois par source (603.2c).
   if ((m = /^(~|equipped creature|enchanted creature|a source you control|a noncreature source you control) deals (combat |noncombat )?damage(?: to (a creature|a player or planeswalker|a player or battle|an opponent))?$/i.exec(t))) {
     const who = m[1]!.toLowerCase();

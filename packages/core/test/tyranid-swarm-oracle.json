@@ -1,0 +1,242 @@
+[
+ {
+  "name": "Malanthrope",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Flying\nScavenge the Dead — When this creature enters, exile target player's graveyard. Put a +1/+1 counter on this creature for each creature card exiled this way.",
+  "manaCost": "{1}{G}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Haruspex",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Rapacious Hunger — Whenever another creature dies, put a +1/+1 counter on this creature.\nDevouring Monster — {T}, Remove X +1/+1 counters from this creature: Add X mana of any one color.",
+  "manaCost": "{3}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Tyranid Invasion",
+  "typeLine": "Sorcery",
+  "oracleText": "Create a number of 3/3 green Tyranid Warrior creature tokens with trample equal to the number of opponents you have.",
+  "manaCost": "{3}{G}"
+ },
+ {
+  "name": "Purestrain Genestealer",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "This creature enters with two +1/+1 counters on it.\nVanguard Species — Whenever this creature attacks, you may remove a +1/+1 counter from it. If you do, search your library for a basic land card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{2}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Lictor",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Flash\nPheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample.",
+  "manaCost": "{3}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Aberrant",
+  "typeLine": "Creature — Tyranid Mutant",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nTrample\nHeavy Power Hammer — Whenever this creature deals combat damage to a player, destroy target artifact or enchantment that player controls.",
+  "manaCost": "{X}{1}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Nexos",
+  "typeLine": "Creature — Human Tyranid Advisor",
+  "oracleText": "Strategic Coordinator — Basic lands you control have \"{T}: Add {C}{C}. Spend this mana only on costs that contain {X}.\"",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "The Red Terror",
+  "typeLine": "Legendary Creature — Tyranid",
+  "oracleText": "Advanced Species — Whenever a red source you control deals damage to one or more permanents and/or players, put a +1/+1 counter on The Red Terror.",
+  "manaCost": "{3}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Tyrant Guard",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nShieldwall — Sacrifice this creature: Creatures you control with counters on them gain hexproof and indestructible until end of turn.",
+  "manaCost": "{X}{2}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Trygon Prime",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Subterranean Assault — Whenever this creature attacks, put a +1/+1 counter on it and a +1/+1 counter on up to one other target attacking creature. That creature can't be blocked this turn.",
+  "manaCost": "{2}{G}{U}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Ravener",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Flash\nRavenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nWhen this creature enters, target creature attacks target opponent this turn if able.",
+  "manaCost": "{X}{G}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Gargoyle Flock",
+  "typeLine": "Creature — Tyranid Gargoyle",
+  "oracleText": "Flying\nSkyswarm — At the beginning of your end step, if a creature entered the battlefield under your control this turn, create a 1/1 blue Tyranid Gargoyle creature token with flying.",
+  "manaCost": "{2}{G}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Biophagus",
+  "typeLine": "Creature — Human Tyranid Wizard",
+  "oracleText": "Genomic Enhancement — {T}: Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it.",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "The First Tyrannic War",
+  "typeLine": "Enchantment — Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — You may put a creature card from your hand onto the battlefield. If its mana cost contains {X}, it enters with a number of +1/+1 counters on it equal to the number of lands you control.\nII, III — Double the number of each kind of counter on target creature you control.",
+  "manaCost": "{2}{G}{U}{R}"
+ },
+ {
+  "name": "Old One Eye",
+  "typeLine": "Legendary Creature — Tyranid",
+  "oracleText": "Trample\nOther creatures you control have trample.\nWhen Old One Eye enters, create a 5/5 green Tyranid creature token.\nFast Healing — At the beginning of your first main phase, you may discard two cards. If you do, return this card from your graveyard to your hand.",
+  "manaCost": "{5}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Deathleaper, Terror Weapon",
+  "typeLine": "Legendary Creature — Tyranid",
+  "oracleText": "Flash\nHaste\nFlesh Hooks — Creatures you control that entered this turn have double strike.",
+  "manaCost": "{2}{R}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Tervigon",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nTrample\nSpawn Termagants — Whenever this creature deals combat damage to a player, create that many 1/1 green Tyranid creature tokens.",
+  "manaCost": "{X}{1}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Magus Lucea Kane",
+  "typeLine": "Legendary Creature — Human Tyranid Wizard",
+  "oracleText": "Spiritual Leader — At the beginning of combat on your turn, put a +1/+1 counter on target creature.\nPsychic Stimulus — {T}: Add {C}{C}. When you next cast a spell with {X} in its mana cost or activate an ability with {X} in its activation cost this turn, copy that spell or ability. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+  "manaCost": "{1}{G}{U}{R}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Ghyrson Starn, Kelermorph",
+  "typeLine": "Legendary Creature — Tyranid Human",
+  "oracleText": "Ward {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nThree Autostubs — Whenever another source you control deals exactly 1 damage to a permanent or player, Ghyrson Starn deals 2 damage to that permanent or player.",
+  "manaCost": "{1}{U}{R}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Hormagaunt Horde",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nEndless Swarm — Whenever a land you control enters, you may pay {2}{G}. If you do, return this card from your graveyard to your hand.",
+  "manaCost": "{X}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Exocrine",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nBio-plasmic Barrage — When this creature enters, it deals X damage to each player and each other creature.",
+  "manaCost": "{X}{2}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Death's Presence",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control dies, put X +1/+1 counters on target creature you control, where X is the power of the creature that died.",
+  "manaCost": "{5}{G}"
+ },
+ {
+  "name": "Broodlord",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nBrood Telepathy — When this creature enters, distribute X +1/+1 counters among any number of other target creatures you control.",
+  "manaCost": "{X}{3}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Mawloc",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nTerror from the Deep — When this creature enters, it fights up to one target creature an opponent controls. If that creature would die this turn, exile it instead.",
+  "manaCost": "{X}{R}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Overgrowth",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant land\nWhenever enchanted land is tapped for mana, its controller adds an additional {G}{G}.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Zoanthrope",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nFlying, ward {2}\nWarp Blast — When this creature enters, it deals X damage to any target.",
+  "manaCost": "{X}{U}{R}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Termagant Swarm",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nDeath Frenzy — When this creature dies, create a number of 1/1 green Tyranid creature tokens equal to this creature's power.",
+  "manaCost": "{X}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "The Swarmlord",
+  "typeLine": "Legendary Creature — Tyranid",
+  "oracleText": "Rapid Regeneration — The Swarmlord enters with two +1/+1 counters on it for each time you've cast your commander from the command zone this game.\nXenos Cunning — Whenever a creature you control with a counter on it dies, draw a card.",
+  "manaCost": "{3}{G}{U}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Sporocyst",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Ravenous (This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters.)\nDefender\nSpore Chimney — When this creature enters, search your library for up to X basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{X}{X}{G}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Hierophant Bio-Titan",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control. This spell costs {2} less to cast for each counter removed this way.\nReach, vigilance, ward {2}\nTitanic — This creature can't be blocked by creatures with power 2 or less.",
+  "manaCost": "{10}{G}{G}",
+  "power": "12",
+  "toughness": "12"
+ },
+ {
+  "name": "Toxicrene",
+  "typeLine": "Creature — Tyranid",
+  "oracleText": "Reach, deathtouch\nHypertoxic Miasma — All lands have \"{T}: Add one mana of any color\" and lose all other abilities.",
+  "manaCost": "{3}{G}",
+  "power": "2",
+  "toughness": "4"
+ }
+]

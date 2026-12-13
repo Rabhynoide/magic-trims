@@ -206,6 +206,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const d = state.drawnRevealed ? g.cards[state.drawnRevealed] : undefined;
           return d ? (g.cardData[d.cardId]?.manaValue ?? 0) : 0;
         }
+        if ("opponentsCount" in q) return opponentsOf(g, caster.id).length;
         if ("opponentsFewerCreatures" in q) {
           const mine = caster.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length;
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;

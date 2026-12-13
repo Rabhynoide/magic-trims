@@ -401,6 +401,14 @@ type TriggerConditionBase =
       yourTurn?: boolean;
       /** Overclocked Electromancer : « if that creature was dealt excess damage this turn » (120.4a) ; la quantité de l'événement devient ce surplus. */
       excess?: boolean;
+      /** The Red Terror : « a red source you control deals damage » (couleur de la source : W, U, B, R, G). */
+      color?: string;
+      /** Ghyrson Starn : « another source you control … » (pas la source de la capacité). */
+      another?: boolean;
+      /** Ghyrson Starn : « deals exactly 1 damage » (les blessures de l'événement valent exactement ce nombre). */
+      exactly?: number;
+      /** Ghyrson Starn : « … to a permanent or player » : un déclenchement par destinataire (le destinataire est « that permanent or player »). */
+      recipient?: boolean;
     }
   /** Shang-Chi : « When the tenth +1/+1 counter is put on ~ » (`nth`) ; sans `nth` : à chaque pose de marqueurs. */
   /** `kind: "*"` : n'importe quel marqueur ; `firstEachTurn` : « one or more counters are put on ~ for the first time each turn » (Danny Pink). */

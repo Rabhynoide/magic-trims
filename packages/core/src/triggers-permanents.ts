@@ -117,6 +117,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       result.triggers.push({ text: "Enlist", condition: { on: "enlisted" }, effects: { targets: [], effects: [{ type: "pumpSelf", power: 0, toughness: 0, x: { amount: "event", power: true, toughness: false } }], unknown: [] }, ifUntapped: false, optional: false });
       continue;
     }
+    // Vorace (Ravenous) : les marqueurs sont un statique (`statics-lecture.ts`) ; « If X is 5 or more, draw a card when it enters » est ce déclencheur.
+    if (/^ravenous$/i.test(line)) tilde = "When ~ enters, if X is 5 or more, draw a card.";
     if (/^exploit$/i.test(line)) {
       result.triggers.push(EXPLOIT);
       continue;
@@ -474,7 +476,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|it's the first combat phase of (?:the|your) turn|it's your main phase|an? land entered the battlefield under your control this turn.*?|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |a card is exiled with|\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|it's the first combat phase of (?:the|your) turn|it's your main phase|an? land entered the battlefield under your control this turn.*?|an? creature entered the battlefield under (?:your|an opponent's) control this turn|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |a permanent left the battlefield |a card is exiled with|\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && (stateCond.kind !== "self" || ["firstCombatPhase", "firstCombatPhaseYourTurn", "yourMainPhase"].includes(stateCond.state)) && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -531,6 +533,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifState = { ...ifState, selfCounters: { kind: selfCounters[2]!.toLowerCase(), atLeast: NUMBER_WORDS_AND_DIGITS(selfCounters[1]!)! } };
         // Ingenious Prodigy : « if ~ has one or more +1/+1 counters on it, you may remove a +1/+1 counter from it » : « it » est ~.
         body = selfCounters[3]!.replace(/\b(counters? from) it\b/i, "$1 ~");
+      }
+      // Purestrain Genestealer : « you may remove a +1/+1 counter from it. If you do, search … » : retirer un marqueur exige d'en avoir un
+      // (même garde qu'Ingenious Prodigy, au déclenchement et à la résolution), « it » est ~.
+      const removeThenDo = /^(you may remove (?:a|one) (\+1\/\+1|-1\/-1|[a-z]+) counter from) it\. (if you do, .+)$/i.exec(body);
+      if (removeThenDo) {
+        ifState = { ...ifState, selfCounters: { kind: removeThenDo[2]!.toLowerCase(), atLeast: 1 } };
+        body = `${removeThenDo[1]!} ~. ${removeThenDo[3]!}`;
       }
       // Gatewatch Beacon : « if this artifact has loyalty counters on it, … » (au moins un).
       // Disparition (702.63a-b) : « if this permanent has a time counter on it, remove a time counter from it » (au moins un, au déclenchement et à la résolution, 603.4).

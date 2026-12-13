@@ -73,6 +73,14 @@ export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: C
 }
 
 
+/** Ravener : le joueur que la créature doit attaquer ce tour si elle le peut (508.1d). */
+export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId): PlayerId | undefined {
+  const c = g.cards[creatureId];
+  if (!c || !isActivePlayer(g, c.controllerId)) return undefined;
+  const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && x.turn === g.turn.number);
+  return f && !g.players[f.defender]?.hasConceded && f.defender !== c.controllerId ? f.defender : undefined;
+}
+
 type SingleAttack = { cardId: CardInstanceId; defender: PlayerId; permanent?: CardInstanceId };
 
 /**
@@ -94,6 +102,8 @@ export function attackRequirementsObeyed(g: GameState, actor: PlayerState, a: Si
     if (others.length > 0 && !a.permanent && !goaders.includes(a.defender)) n++;
   }
   if (combatDuties(g, c).has(ATTACKS_EACH_COMBAT)) n++;
+  const forcedPlayer = forcedPlayerAttackFor(g, a.cardId);
+  if (forcedPlayer && !a.permanent && a.defender === forcedPlayer) n++;
   return n;
 }
 

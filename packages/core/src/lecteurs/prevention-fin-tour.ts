@@ -308,6 +308,13 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Ravener : « target creature attacks target opponent this turn if able ».
+  if ((m = /^target (creature(?: an opponent controls| you control)?) attacks (target (?:opponent|player)) this turn if able$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!)!;
+    const creature = target({ label: permanentLabel(filter), permanent: filter });
+    result.effects.push({ type: "forceAttackPlayer", creature, player: target(playerTarget(m[2]!)) });
+    return true;
+  }
   if ((m = /^during (target opponent|target player)'s next turn, creatures that player controls attack ~ if able$/i.exec(s))) {
     result.effects.push({ type: "forceAttackSelf", target: target(playerTarget(m[1]!)) });
     return true;

@@ -12,7 +12,7 @@ import { assertStackEmpty, emit } from "./reducer-instances.js";
 import { getCard, getPlayer } from "./reducer-zones.js";
 import { cardName, log, names } from "./reducer-divers.js";
 import { continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
-import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
+import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
 import { tapCard } from "./reducer-permanents.js";
 import { blockRequirementsOf, planBlockRequirements, requirementObeyed } from "./reducer-cibles.js";
@@ -103,6 +103,15 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
           if (maxOneCreature(g, true) && attackers.some((a) => { const f = forcedAttackFor(g, actor.id, a.cardId); return !!f && a.permanent === f.instanceId; })) continue;
           throw new ActionError(`${cardName(g, c)} doit attaquer ${cardName(g, forced)} si elle le peut.`);
         }
+      }
+      // Ravener (508.1d) : « attacks target opponent this turn if able » : la créature attaque ce joueur si elle le peut.
+      for (const id of actor.zones.battlefield) {
+        const c = g.cards[id]!;
+        const defender = forcedPlayerAttackFor(g, id);
+        if (!defender || !canAttack(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender, true) > 0) continue;
+        if (attackers.some((a) => a.cardId === id && a.defender === defender && !a.permanent)) continue;
+        if (maxOneCreature(g, true) && attackers.some((a) => forcedPlayerAttackFor(g, a.cardId) === a.defender && !a.permanent)) continue;
+        throw new ActionError(`${cardName(g, c)} doit attaquer ${getPlayer(g, defender).name} si elle le peut.`);
       }
       // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
       const foes = g.turnOrder.filter((id) => !g.players[id]!.hasConceded && !isActivePlayer(g, id));

@@ -290,6 +290,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const w = m[2]!.toLowerCase();
     return { kind: "entersWithCounters", ...(m[1] ? { tapped: true } : {}), counter: counterKey(m[3]!), count: w === "x" ? "X" : (words[w] ?? parseInt(w, 10)) };
   }
+  // Vorace (Ravenous, Tyranid Swarm) : « This creature enters with X +1/+1 counters on it. If X is 5 or more, draw a card when it enters. » (la pioche : déclencheur, `triggers-permanents.ts`).
+  if (/^ravenous$/i.test(l)) return { kind: "entersWithCounters", counter: "+1/+1", count: "X" };
   // Sunburst (702.44a) : marqueurs +1/+1 pour une créature, charge sinon, un par couleur de mana dépensée pour le lancer.
   if (/^sunburst$/i.test(l)) return { kind: "entersWithCounters", counter: "sunburst", count: "colorsSpent" };
   // Converge (Sawtooth Thresher n'en est pas : Wildgrowth Walker…) : « ~ enters with a +1/+1 counter on it for each color of mana spent to cast it. »

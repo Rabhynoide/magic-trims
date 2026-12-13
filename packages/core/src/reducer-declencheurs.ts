@@ -461,7 +461,9 @@ export function flushTriggers(g: GameState): boolean {
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
-    if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && trigger.condition.to === "creature" && ev.targetId ? ev.targetId : ev.cardId;
+    if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && (trigger.condition.to === "creature" || trigger.condition.recipient) && ev.targetId ? ev.targetId : ev.cardId;
+    // Ghyrson Starn : « that permanent or player » : le destinataire seul (un joueur : pas de carte d'événement).
+    if (ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.recipient && !ev.targetId) delete instance.ability.eventCardId;
     // Unstable Mutation : « the upkeep of enchanted creature's controller, put a -1/-1 counter on that creature » : le permanent enchanté.
     if (ev.type === "step" && trigger.condition.on === "step" && trigger.condition.attachedController && g.cards[p.source.instanceId]?.attachedTo) instance.ability.eventCardId = g.cards[p.source.instanceId]!.attachedTo;
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.

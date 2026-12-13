@@ -273,6 +273,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "pumpTarget", target: t, power: m[3] ? parseInt(m[3], 10) : 0, toughness: m[4] ? parseInt(m[4], 10) : 0, keywords: [CANT_BE_BLOCKED], ...(c.pumpX ? { x: c.pumpX } : {}) });
     return true;
   }
+  // Trygon Prime : « … put a +1/+1 counter on up to one other target attacking creature. That creature can't be blocked this turn. » (la dernière cible).
+  if (/^(?:that creature|it) can't be blocked this turn$/i.test(s) && result.targets.length > 0 && result.targets.at(-1)!.permanent?.types.includes("creature") && result.effects.length > 0) {
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] });
+    return true;
+  }
   if ((m = new RegExp(`^you gain ${NUM} life and draw ${NUM} cards?$`, "i").exec(s))) {
     result.effects.push({ type: "life", who: "you", amount: amount(m[1]!) }, { type: "draw", who: "you", count: amount(m[2]!) });
     return true;

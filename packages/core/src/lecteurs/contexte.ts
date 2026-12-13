@@ -436,7 +436,9 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
     if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
     // Seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
-    if (result.targets.length > 0) return null;
+    // Exception (Malanthrope : « Exile target player's graveyard. Put a +1/+1 counter on ~ for each creature card exiled this way ») : une phrase
+    // d'après, sans cible ni pronom (gardés par le contrôle plus bas), ne dépend d'aucun numéro de cible.
+    if (result.targets.length > 0 && (read.targets.length > 0 || !c.readAfterOther)) return null;
     // Après une autre phrase, un pronom renvoie à ce qu'elle a désigné (« Destroy all creatures target player controls. For each
     // creature that died this way, that player creates … ») : relue seule, la phrase le lirait autrement.
     // « then it deals X damage » (Rolling Hamsphere) garde sa lecture : les blessures viennent de la source de la capacité.

@@ -213,7 +213,7 @@ function equalToAsX(s: string): string | null {
     // « draw cards equal to … », « target player mills cards equal to … ».
     [/^(.*?\b(?:draw|draws|mill|mills)) cards equal to (.+)$/i, (m) => `${m[1]} X cards, where X is ${m[2]}`],
     // « create a number of 1/1 white Soldier creature tokens equal to … ».
-    [/^(.*?\b(?:create|creates)) a number of (.+? tokens?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
+    [/^(.*?\b(?:create|creates)) a number of (.+? tokens?(?: with [a-z, ]+?)?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
     // « put a number of +1/+1 counters on it equal to … ».
     [/^(.*?\b(?:put|puts)) a number of (.+? counters) on (.+?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]} on ${m[3]}, where X is ${m[4]}`],
   ];

@@ -1232,6 +1232,8 @@ export interface GameState {
    * Gideon Jura : « During target opponent's next turn, creatures that player controls attack Gideon Jura if able » (508.1d) : pendant le
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
+  /** Ravener : « target creature attacks target opponent this turn if able » (508.1d : attaquer ce joueur, ce tour). */
+  forcedPlayerAttacks?: { creatureId: CardInstanceId; defender: PlayerId; turn: number }[];
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
   openingHandActionsDone?: boolean;

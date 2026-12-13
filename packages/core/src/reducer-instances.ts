@@ -534,6 +534,7 @@ export function damageBatchKey(c: TriggerCondition, event: TriggerEvent): string
   if (c.on === "youDealt" && event.type === "playerDamaged") return `joueur:${event.playerId}`;
   if (c.on !== "dealsDamage" || event.type !== "damageDealt") return undefined;
   if (c.by === "any") return event.playerId ?? event.targetId;
+  if (c.recipient) return `${event.cardId}>${event.playerId ?? event.targetId}`;
   if (c.to === "creature") return `${event.cardId}>${event.targetId}`;
   if (c.to === "opponent") return `${event.cardId}>${event.playerId}`;
   return event.cardId;

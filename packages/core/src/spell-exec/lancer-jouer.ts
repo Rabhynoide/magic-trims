@@ -655,6 +655,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "forceAttackPlayer": {
+      const creature = card(effect.creature);
+      const foe = player(effect.player);
+      if (!creature || creature.zone !== "battlefield" || !foe || foe.hasConceded) break;
+      g.forcedPlayerAttacks = [...(g.forcedPlayerAttacks ?? []).filter((f) => f.turn === g.turn.number), { creatureId: creature.instanceId, defender: foe.id, turn: g.turn.number }];
+      log(g, null, `${cardName(g, creature)} attaque ${foe.name} ce tour si elle le peut.`);
+      break;
+    }
     case "forceAttackSelf": {
       const creature = effect.creature ? card(effect.target) : undefined;
       if (effect.creature && (!creature || creature.zone !== "battlefield")) break;

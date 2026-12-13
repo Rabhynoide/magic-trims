@@ -224,6 +224,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
       } else if (effect.target === "you") {
         state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, amountOf(effect.amount), damageFrom);
+      } else if (effect.target === "eventRecipient") {
+        // Ghyrson Starn : le permanent blessé s'il est encore là, sinon le joueur.
+        const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        if (victim) {
+          if (victim.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
+        } else if (eventPlayer && !eventPlayer.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: eventPlayer.id }, amountOf(effect.amount), damageFrom);
       } else if (effect.target === "eventCard") {
         // Storm : la créature de l'événement, si elle est toujours là.
         const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
