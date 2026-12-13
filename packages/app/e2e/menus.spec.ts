@@ -463,7 +463,7 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
   // Faux serveur central : ne répond qu'à la liste des decks partagés.
   const serveur = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(req.url?.startsWith("/api/decks") ? { decks: [mien, partage] } : {}));
+    res.end(JSON.stringify(req.url?.startsWith("/api/decks") ? { decks: [mien, partage] } : { decks: [], devices: [], games: [], tables: [] }));
   });
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   const url = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
