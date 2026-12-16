@@ -65,7 +65,8 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
   let s = sentence.trim().replace(/\.$/, "");
   // Dauthi Voidwalker : « …, instead exile it with a void counter on it » = « …, exile it instead » plus un marqueur sur la carte exilée.
   let counter: string | undefined;
-  const withCounter = /^(.+), instead exile it with an? ([a-z]+) counter on it$/i.exec(s);
+  // Draugr Necromancer : « …, exile that card with an ice counter on it instead » (même chose, « instead » à la fin).
+  const withCounter = /^(.+), instead exile it with an? ([a-z]+) counter on it$/i.exec(s) ?? /^(.+), exile (?:it|that card) with an? ([a-z]+) counter on it instead$/i.exec(s);
   if (withCounter) {
     s = `${withCounter[1]!}, exile it instead`;
     counter = withCounter[2]!.toLowerCase();
@@ -511,6 +512,8 @@ export type StaticAbility =
   | { kind: "devotionBonus"; amount: number }
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
   | { kind: "playExiledLinked"; anyColor: boolean }
+  /** Draugr Necromancer : « You may cast spells from among cards in exile your opponents own with ice counters on them[, and you may spend mana from snow sources as though it were mana of any color to cast those spells] » (tant que la source est sur le champ de bataille). */
+  | { kind: "castExiledCounter"; counter: string; snowAnyColor: boolean }
   | { kind: "playerShroud" }
   /** Thrun, Breaker of Silence : « can't be the target of nongreen spells your opponents control or abilities from nongreen sources your opponents control » (couleur permise : `color`). */
   | { kind: "targetOnlyByColor"; color: string }
@@ -785,5 +788,7 @@ export type StaticCondition =
   | { kind: "opponentControlsNo"; filter: PermFilter }
   /** Kitsa, Otterball Elite : « Activate only if ~'s power is 3 or greater » (lue seulement pour une capacité activée, 602.5b : pas dans un statique de la source, qui dépendrait de sa propre force). */
   | { kind: "selfPower"; min: number; max?: number }
+  /** Ascendant Spirit : « If this creature is a Warrior » (sous-type de créature actuel de la source, changelin compris). */
+  | { kind: "selfSubtype"; subtype: string }
   /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
   | { kind: "compare"; a: CountSpec; b: CountSpec };

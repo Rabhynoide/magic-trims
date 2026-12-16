@@ -1,4 +1,5 @@
 /** Petits lecteurs partagés : jetons, copies, surcharge, escalade. */
+import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
 import { COLORS, amount, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import type { AdditionalCost, CopyExcept, PermanentFilter, SpellEffects, TargetSpec, TokenSpec } from "./effects-types.js";
@@ -103,6 +104,14 @@ export function parseToken(text: string): TokenSpec | null {
 export const COPY_COLORS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
 
 export function parseCopyExcept(text: string): CopyExcept | null {
+  // Moritte of the Frost : « … and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling » (707.9b : seulement si la copie est une créature).
+  const ifCreature = /^(.+?),? and, if it's a creature, it enters with (\w+) additional \+1\/\+1 counters? on it and has ([a-z]+(?: and [a-z]+)*)$/i.exec(text);
+  if (ifCreature) {
+    const n = NUMBER_WORDS[ifCreature[2]!.toLowerCase()] ?? parseInt(ifCreature[2]!, 10);
+    const rest = parseCopyExcept(ifCreature[1]!);
+    if (!rest || !Number.isFinite(n) || rest.ifCreature) return null;
+    return { ...rest, ifCreature: { counters: n, keywords: ifCreature[3]!.toLowerCase().split(" and ") } };
+  }
   const out: CopyExcept = {};
   // Auton Soldier : « it isn't legendary, is an artifact in addition to its other types, and has myriad » (sujet sous-entendu).
   // Spark Double : les marqueurs en plus selon le type de la copie (une seule exception, lue d'un bloc).
@@ -127,6 +136,12 @@ export function parseCopyExcept(text: string): CopyExcept | null {
     let m: RegExpExecArray | null;
     if (/^it(?:'s not| isn't) legendary$/i.test(part)) {
       out.nonLegendary = true;
+    } else if ((m = /^it's ((?:legendary|snow)(?: and (?:legendary|snow))?) in addition to its other types$/i.exec(part))) {
+      // Moritte of the Frost : « it's legendary and snow in addition to its other types » (supertypes ajoutés, 205.4).
+      for (const w of m[1]!.toLowerCase().split(" and ")) {
+        if (w === "legendary") out.legendary = true;
+        else out.supertypes = [...(out.supertypes ?? []), "Snow"];
+      }
     } else if ((m = /^its name is (~|[A-Z][\w' ,-]+)$/.exec(part))) {
       // Olag, Ludevic's Hubris : « its name is Olag, Ludevic's Hubris » (« ~ » : le nom de la face qui copie).
       out.name = m[1]!;

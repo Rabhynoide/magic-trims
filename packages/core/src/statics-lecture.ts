@@ -648,6 +648,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const inner = m[1]!.replace(/\.$/, "");
     if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
   }
+  if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
   if ((m = /^you may play cards exiled with (?:~|.+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
   if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
     const except = parseCopyExceptHook(m[1]!);
@@ -765,7 +766,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may have (?:~|[A-Z][\w-]*) enter( tapped)? as a copy of (any|another|an?) (.+?) (on the battlefield|you control|an opponent controls)(?:, except (.+))?$/i.exec(l))) {
     const base = /^equipment$/i.test(m[3]!) ? { types: ["artifact"], notTypes: [], subtype: "Equipment" } : parsePermanentFilter(m[3]!);
     const except = m[5] ? parseCopyExceptHook(m[5]) : undefined;
-    if (base && base.types.length > 0 && except !== null) {
+    // Moritte of the Frost : « a permanent you control » (tout permanent : pas de type exigé).
+    if (base && (base.types.length > 0 || /^permanent$/i.test(m[3]!)) && except !== null) {
       const yours = /you control/i.test(m[4]!);
       const opponents = /opponent/i.test(m[4]!);
       return {

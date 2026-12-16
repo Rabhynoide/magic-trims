@@ -172,7 +172,7 @@ export function manaSurelyShort(
   x: number,
   extraGeneric: number,
   exclude: CardInstanceId,
-  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number } | undefined,
+  spell: { typeLine: string; oracleText: string; ability?: boolean; /** Valeur de mana du sort (Ashling, Rimebound : « only to cast spells with mana value 4 or greater »). */ manaValue?: number; snowAnyColor?: boolean } | undefined,
   xCost: boolean,
 ): boolean {
   // Minimum à payer en mana (`payFromPool`) : chaque symbole coloré ou hybride, et le générique s'il reste positif.
@@ -227,7 +227,8 @@ export function manaSurelyShort(
     all += amount;
     for (const m of colors) avail[m] += amount;
   }
-  return all < total || MANA_TYPES.some((m) => avail[m] < need[m]);
+  // Draugr Necromancer : le mana de source neige paie n'importe quelle couleur : seul le total compte ici.
+  return all < total || (!spell?.snowAnyColor && MANA_TYPES.some((m) => avail[m] < need[m]));
 }
 
 

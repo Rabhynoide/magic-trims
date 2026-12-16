@@ -1550,6 +1550,9 @@ type EffectBase =
    */
   | { type: "rotateControl"; filter: PermanentFilter; exceptSelf?: boolean }
   | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation }
+  /** Gilded Drake : « exchange control of ~ and up to one target creature an opponent controls » (la source et la cible `b`, 701.12b) ;
+   *  `sacrificeIfNot` : « If you don't or can't make an exchange, sacrifice ~ » (aucune cible, cible illégale, source partie ou même contrôleur). */
+  | { type: "exchangeControlSelf"; b: number; sacrificeIfNot?: true }
   /**
    * « Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. »
    * (une cible) ou « Gain control of all nonland permanents until end of turn. Untap them. They gain haste… » (un filtre).
@@ -2029,6 +2032,8 @@ export type AdditionalCost = (
 ) & { orMana?: string };
 
 export interface SpellEffects {
+  /** Gilded Drake : « This ability still resolves if its target becomes illegal. » (exception à 608.2b : la capacité se résout même sans cible légale). */
+  resolvesIfTargetIllegal?: boolean;
   /** Open the Way : « X can't be greater than the number of players in the game. » (vérifié au lancement, 601.2b). */
   maxXPlayers?: boolean;
   /** Cadeau (702.174) : « Gift a … » ; le lanceur peut promettre un cadeau à un adversaire (coût supplémentaire facultatif). */
@@ -2138,4 +2143,8 @@ export interface CopyExcept {
   extraCounters?: boolean;
   /** Jace, Mirror Mage : « its starting loyalty is 1 » (707.9b : une valeur copiable modifiée). */
   startingLoyalty?: string;
+  /** Moritte of the Frost : « it's legendary and snow in addition to its other types » : supertypes ajoutés (en plus de `legendary`). */
+  supertypes?: string[];
+  /** Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it and has changeling » (seulement si la copie est une créature). */
+  ifCreature?: { counters?: number; keywords?: string[] };
 }

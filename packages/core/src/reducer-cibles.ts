@@ -156,7 +156,7 @@ export function resolveAbility(g: GameState, card: CardInstance): void {
   }
   if (onceSource) editCardOf(g, onceSource).usedAbilities = { turn: g.turn.number, indices: [...onceUsed, TRIGGER_KEY + ability.index] };
   const legal = targets.map((t, i) => isLegalTarget(g, specAt(effects.targets, i)!, t, card.controllerId, card.instanceId));
-  if (targets.length > 0 && legal.every((ok) => !ok)) {
+  if (targets.length > 0 && legal.every((ok) => !ok) && !effects.resolvesIfTargetIllegal) {
     log(g, null, `La capacité de ${ability.sourceName} n'a plus de cible valide : elle ne fait rien.`);
   } else {
     // 608.2 : la résolution est annoncée avant ce qu'elle fait (pioche d'Eureka Moment, regard de Ponder, surveillance), une seule fois.
