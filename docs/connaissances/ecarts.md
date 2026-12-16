@@ -9,7 +9,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | # | Famille | Écarts | Gravité | Coût | Priorité |
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
-| 2 | Choix et cibles faits au mauvais moment | 11 | G/d | M | 2 |
+| 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
 | 3 | Mots-clés et coûts alternatifs partiels | 12 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 3 | d | M | 4 |
@@ -40,6 +40,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 - Wyll's Reversal 15+ : les nouvelles cibles du sort d'origine sont choisies après la résolution (comme Redirect), donc la copie part des anciennes cibles avant d'en choisir de nouvelles ; même résultat, la copie pouvant tout viser (PR 407).
 - Radiant Performer : les autres cibles possibles sont évaluées du point de vue du contrôleur de l'original (« could target ») ; une cible « opponent » donnerait un autre ensemble vu par le contrôleur des copies (PR 407).
 - Calamity, Galloping Inferno : seules les créatures qui l'ont sellée et sont encore sur le champ de bataille sont proposées ; à vérifier si une créature partie doit pouvoir être choisie (copie selon sa dernière information connue) (PR 407).
+- Ugin, the Spirit Dragon −10 : les sept cartes sont piochées au moment du choix des permanents, juste avant le gain de 7 PV au lieu de juste après ; même résultat sauf effet qui dépend du total de PV pendant la pioche (PR 762).
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).

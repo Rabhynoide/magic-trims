@@ -63,6 +63,23 @@ describe("Enlightened Tutor, Mystical Tutor : chercher un des deux types, puis l
   });
 });
 
+describe("Enlightened Tutor : la carte trouvée est révélée à tous (#760)", () => {
+  it("la carte choisie est montrée aux adversaires et nommée dans le journal", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Enlightened Tutor"));
+    let relic: string;
+    [g, relic] = inLibrary(g, "p1", fakeCard("Relique", { typeLine: "Artifact" }), 30);
+    g = mana(g, "p1", "W");
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pending(g)!, cardIds: [relic] }));
+    expect(g.players.p1!.zones.library[0]).toBe(relic);
+    expect(g.reveal?.to).toEqual(expect.arrayContaining(["p1", "p2"]));
+    expect(g.reveal?.cards.map((c) => c.cardId)).toEqual([g.cards[relic]!.cardId]);
+    expect(g.log.some((l) => /révèle Relique/.test(l.message))).toBe(true);
+  });
+});
+
 describe("Force of Will : 1 PV et une carte bleue exilée à la place du coût de mana", () => {
   it("contrecarre un sort sans mana, en payant 1 PV et en exilant une carte bleue", () => {
     let g = toMain(newTestGame(2));
