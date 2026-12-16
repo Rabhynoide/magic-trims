@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Thrun, Breaker of Silence entièrement automatique** : doublement de la force et de l'endurance (Unnatural Growth, Zopandrel, Nylea's Colossus), Thrun intouchable par les sources non vertes, Tajuru Preserver (aucun sacrifice imposé par un adversaire), Giant Ankheg, Ordeal of Nylea, Staff of Titania (jeton Forêt Dryade), Tanuki Transplanter, Hunter's Insight, Soul's Majesty et Traverse the Outlands. « When you sacrifice this Aura/creature » ne se déclenche plus que pour la source elle-même. 26 cartes Commander gérées en plus (19 937 → 19 963). Moteur 101 (PR 765).
 - La fenêtre de pile peut se masquer (bouton « Masquer », puis « Afficher la pile ») pour voir ou cibler une carte qu'elle cache ; rendu non vérifié à l'écran Windows (PR 764).
 - Les spectateurs d'une partie peuvent écrire dans la discussion (onglet Discussion à côté du journal), et l'onglet Discussion clignote quand un nouveau message arrive (PR 763).
 - Les tuteurs qui révèlent la carte trouvée (Perceptrice éclairée, Worldly Tutor…) la montrent maintenant aux adversaires, et le journal la nomme (PR 762).
