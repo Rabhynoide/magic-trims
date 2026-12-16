@@ -310,6 +310,12 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "shuffle", ifLibrarySearched: true });
     return true;
   }
+  // Ulamog, the Defiler : « target opponent exiles the top half of their library, rounded up » (le nombre est lu à la résolution).
+  if ((m = /^(target opponent|target player) exiles the top half of their library, rounded up$/i.exec(s))) {
+    const t = target(playerTarget(m[1]!.toLowerCase()));
+    result.effects.push({ type: "exileTop", who: { target: t }, count: { q: { libraryOf: t }, half: "up" } });
+    return true;
+  }
   // Oblivion Sower : « target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control ».
   if (/^you may put any number of land cards that player owns from exile onto the battlefield under your control$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
     result.effects.push({ type: "putExiledLand", types: ["land"], any: true });
@@ -482,6 +488,16 @@ export function lireRecherche(c: Lecture): boolean {
       ...(n > 1 ? { count: n } : {}),
       ...(upToX ? { countAmount: "X" as const } : {}),
     });
+    return true;
+  }
+  // Ugin, Eye of the Storms : « Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs. »
+  if ((m = /^search your library for any number of (colorless )?(nonland|creature|artifact|enchantment|planeswalker|instant|sorcery) cards, exile them$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [m[2]!.toLowerCase()], to: "exile", reveal: false, faceUp: true, anyNumber: true, ...(m[1] ? { colorless: true } : {}) });
+    return true;
+  }
+  // « Until end of turn, you may cast those cards without paying their mana costs » : les cartes exilées par la recherche précédente (permission jusqu'à la fin du tour).
+  if (/^until end of turn, you may cast (?:those|the exiled) cards without paying their mana costs$/i.test(s) && result.effects.some((e) => e.type === "search" && e.to === "exile")) {
+    result.effects.push({ type: "playExiledFree", lands: false, thisTurn: true });
     return true;
   }
   // The World Tree : « Search your library for any number of God cards, put them onto the battlefield, then shuffle. »

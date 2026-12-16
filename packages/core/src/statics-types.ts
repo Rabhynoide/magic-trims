@@ -680,6 +680,8 @@ export interface PermFilter {
 export type CountSpec =
   /** The Swarmlord : « for each time you've cast your commander from the command zone this game » (total, tous vos commandants). */
   | { kind: "commanderCasts" }
+  /** Ulamog, the Defiler : « the greatest mana value among cards in exile » (toutes les cartes exilées, de tous les joueurs). */
+  | { kind: "greatestExileMv" }
   | { kind: "permanents"; filter: PermFilter }
   /** « color among permanents you control » */
   | { kind: "colors"; filter: PermFilter }

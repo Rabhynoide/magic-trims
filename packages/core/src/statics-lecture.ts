@@ -324,7 +324,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const per =
       new RegExp(`^~ enters with (a|an|one|two|three|four|five) ${KIND} counters? on it for each (.+)$`, "i").exec(l) ??
       new RegExp(`^~ enters with (X) ${KIND} counters on it, where X is the number of (.+)$`, "i").exec(l) ??
-      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l);
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the (greatest mana value among cards in exile)$`, "i").exec(l);
     if (per && !/\btime (?:it|~) was kicked\b/i.test(per[3]!)) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, x: 1, "a number of": 1 };
       const spec = parseCount(per[3]!);

@@ -442,6 +442,8 @@ export type Amount =
 export type Quantity =
   /** `of` : une cible (son numéro), la source (`"self"`) ou la créature de l'événement déclencheur (`"event"` : « its toughness »). */
   | { stat: "power" | "toughness"; of: number | "self" | "event" }
+  /** Ulamog, the Defiler : « the top half of their library, rounded up » (les cartes de la bibliothèque du joueur ciblé, n° de cible). */
+  | { libraryOf: number }
   /** Aura Mutation : « where X is that enchantment's mana value » : la valeur de mana de la cible (`of`), lue au début de la résolution (avant qu'elle ne quitte le champ de bataille). */
   | { manaValueOf: number }
   /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
@@ -1247,7 +1249,8 @@ type EffectBase =
   | { type: "playOneExiledPayLife" }
   | { type: "playExiledFree"; lands: boolean; landsOnly?: boolean; paid?: boolean; /** Hostage Taker : « mana of any type can be spent to cast that spell ». */ anyType?: boolean; /** Brainstealer Dragon, Cunning Rhetoric : « you may spend mana as though it were mana of any color to cast it ». */ anyColor?: boolean; /** Narset, Enlightened Master : « Until end of turn, you may cast noncreature spells from among those cards … » : ce tour seulement, et seulement ces sorts. */ thisTurn?: boolean; notTypes?: string[]; /** Unstable Amulet : « until you exile another card with this artifact » : la carte exilée avant par la même source perd la permission. */ untilNextExile?: boolean }
   /** Annihilateur : le joueur que la créature attaque sacrifie des permanents de son choix. */
-  | { type: "defenderSacrifices"; count: number }
+  /** `countOf` : Ulamog, the Defiler, « annihilator X, where X is the number of +1/+1 counters on it » (lu à la résolution, sur la source). */
+  | { type: "defenderSacrifices"; count: number; countOf?: Amount }
   /**
    * Ingenious Smith, Wakanda Forever! : regarder (ou révéler) les N cartes du dessus, puis pour chaque
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
@@ -1351,6 +1354,10 @@ type EffectBase =
    * Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné (`who` : « each player », « that player »)
    * sacrifie `count` permanents du filtre, choisis par lui-même.
    */
+  /** All Is Dust : « Each player sacrifices all permanents they control that are one or more colors » (aucun choix : tous les permanents qui conviennent, 701.21). */
+  /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
+  | { type: "chooseColorExileOthers" }
+  | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
   | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`

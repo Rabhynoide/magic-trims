@@ -1462,12 +1462,14 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
       const defender = defenderId ? g.players[defenderId] : undefined;
       const options = defender && !defender.hasConceded ? [...defender.zones.battlefield] : [];
-      if (!defender || options.length <= effect.count) {
+      const host = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const sacCount = effect.countOf !== undefined ? Math.max(0, resolveAmount(effect.countOf, card.xValue ?? 0, 0, { quantity: (q) => ("counters" in q ? ((host?.zone !== "battlefield" && card.ability?.sourceCounters ? card.ability.sourceCounters : host?.counters)?.[q.counters] ?? 0) : 0) })) : effect.count;
+      if (!defender || options.length <= sacCount) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} à sacrifier`, playerId: defender.id };
-      log(g, null, `${defender.name} choisit ${plural(effect.count, "permanent")} à sacrifier.`);
+      card.cardChoice = { index, options, min: sacCount, max: sacCount, label: `Choisis ${plural(sacCount, "permanent")} à sacrifier`, playerId: defender.id };
+      log(g, null, `${defender.name} choisit ${plural(sacCount, "permanent")} à sacrifier.`);
       return true;
     }
     // Risen Reef : un terrain du dessus peut aller sur le champ de bataille (sinon en main).

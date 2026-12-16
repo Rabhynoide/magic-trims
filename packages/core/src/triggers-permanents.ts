@@ -252,6 +252,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       });
       continue;
     }
+    // Ulamog, the Defiler : « ~ has annihilator X, where X is the number of +1/+1 counters on it » : annihilateur dont X se lit sur la source.
+    const annihilatorX = /^~ has annihilator X, where X is the number of (\+1\/\+1|-1\/-1|[a-z]+) counters on it\.?$/i.exec(tilde);
+    if (annihilatorX) {
+      result.triggers.push({
+        text: line,
+        condition: { on: "combat", attacks: true, blocks: false },
+        effects: { targets: [], effects: [{ type: "defenderSacrifices", count: 0, countOf: { q: { counters: annihilatorX[1]!.toLowerCase() } } }], unknown: [] },
+        ifUntapped: false,
+        optional: false,
+      });
+      continue;
+    }
     // Annihilateur N : le joueur défenseur sacrifie N permanents.
     const annihilator = /^Annihilator (\d+)$/i.exec(line);
     if (annihilator) {

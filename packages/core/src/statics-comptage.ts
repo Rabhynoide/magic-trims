@@ -182,6 +182,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
   const me = g.players[source.controllerId];
   if (!me) return 0;
   switch (spec.kind) {
+    case "greatestExileMv":
+      return Object.values(g.cards).reduce((n, c) => (c.zone === "exile" ? Math.max(n, g.cardData[c.cardId]?.manaValue ?? 0) : n), 0);
     case "commanderCasts":
       return Object.values(me.commanderCasts ?? {}).reduce((n, c) => n + c, 0);
     case "hand":
