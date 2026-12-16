@@ -1160,6 +1160,8 @@ type EffectBase =
   | { type: "miracleCast" }
   /** Deathmist Raptor : « return this card from your graveyard to the battlefield face up or face down » (`faceChoice` : le contrôleur choisit la face). */
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
+  /** Talon Gates of Madara : « {4}: Put this card from your hand onto the battlefield. » (capacité activée depuis la main, 113.6b ; ce n'est pas jouer un terrain, 305.1). */
+  | { type: "putSelfFromHand" }
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
@@ -1231,7 +1233,7 @@ type EffectBase =
    */
   | { type: "delayedToHand" }
   /** Chrome Mox : « Imprint — … you may exile a nonartifact, nonland card from your hand » : la carte exilée est liée à la source (`imprinted`). */
-  | { type: "imprint"; notTypes: string[] }
+  | { type: "imprint"; notTypes: string[]; /** Ugin's Labyrinth : « a colorless card with mana value 7 or greater » (carte sans couleur, valeur de mana minimale). */ colorless?: boolean; minManaValue?: number }
   /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
   | { type: "eventCardToHand"; /** Undying Beast : « put it on top of its owner's library » (au lieu de la main). */ libraryTop?: true }
   /** The Locust God : « return it to its owner's hand at the beginning of the next end step » (capacité retardée sur la carte de l'événement là où elle est) ; `optional` : « you may » (Tiana). */

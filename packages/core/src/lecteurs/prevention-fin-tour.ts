@@ -20,6 +20,11 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   let { s } = c;
   const { sentence, prev } = c;
   let m: RegExpExecArray | null;
+  // Talon Gates of Madara : « Put ~ from your hand onto the battlefield. »
+  if (/^put (?:~|this card) from your hand onto the battlefield$/i.test(s)) {
+    result.effects.push({ type: "putSelfFromHand" });
+    return true;
+  }
   // Condemn : « Put target attacking creature on the bottom of its owner's library. » ; Griptide : « Put target creature on top of its owner's library. »
   if ((m = /^put (up to one )?target (.+?) on (?:the )?(top|bottom) of its owner's library$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

@@ -113,12 +113,12 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Chrome Mox : la carte de la main à exiler (empreinte), choisie à la résolution.
     if (effect.type === "imprint" && !card.choices?.[index]) {
-      const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+      const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))) && (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (effect.minManaValue === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) >= effect.minManaValue));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte de ta main (sans ${effect.notTypes.join(", ni ")}) à exiler avec l'empreinte` };
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte de ta main (${effect.colorless ? `incolore, valeur de mana ${effect.minManaValue ?? 0} ou plus` : `sans ${effect.notTypes.join(", ni ")}`}) à exiler avec l'empreinte` };
       return true;
     }
     // Ad Nauseam : chaque passe (révéler, mettre en main, perdre des PV) se joue ici, suivie d'une question « répéter ? ».
