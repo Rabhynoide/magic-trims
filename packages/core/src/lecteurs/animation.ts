@@ -320,6 +320,12 @@ export function lireAnimation(c: Lecture): boolean {
       return true;
     }
   }
+  // Ascendant Spirit : « This creature becomes a Spirit Warrior with base power and toughness 2/3. » (sans durée : pour toujours, 611.2a ;
+  // les nouveaux types de créature remplacent les anciens, 205.1b ; force et endurance de base en couche 7b).
+  if ((m = /^~ becomes an? ((?:[A-Z][a-z]+ )*[A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
+    result.effects.push({ type: "animate", self: true, forever: true, keywords: [], subtypes: m[1]!.split(" "), replaceCreatureTypes: true, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) });
+    return true;
+  }
   // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
   if ((m = /^[Uu]ntil end of turn, (?:target (.+?)|each (.+?)) becomes an? ((?:white|blue|black|red|green) )?([A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
     const filter = parsePermanentFilter(m[1] ?? m[2]!);

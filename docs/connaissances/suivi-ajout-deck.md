@@ -26,3 +26,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-13 | Tyranid Swarm, cartes simples (29 cartes + Ravenous, PR 753) | Sonnet | 1 | ≈ 3 h | 29 / 29 (gain +48 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-16 | Ulalek, Fused Atrocity, cartes simples (22, PR 759) | Sonnet | 1 | ≈ 4 h | 22 / 22 (gain voir PR) | oui (avec `prompt-moteur`) |
 | 2026-12-16 | Thrun, Breaker of Silence (12 cartes, PR 765) | Sonnet | 1 | ≈ 1 h | 12 / 12 (+26 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-16 | Jorn, God of Winter, cartes délicates (5, PR 766 et 771) | Opus | 1 | ≈ 1 h | 5 / 5 (+23 avec le filtre neige, +10 délicates Commander full) | oui (avec `prompt-moteur`) |

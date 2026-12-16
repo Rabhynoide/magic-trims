@@ -8,7 +8,7 @@ import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
-import { emblemExilePermissions, runPreventionFollowUps, startEngines } from "./reducer-joueurs.js";
+import { emblemExilePermissions, exileCounterPermissions, runPreventionFollowUps, startEngines } from "./reducer-joueurs.js";
 import { atBottomRoom, cardName, completeDungeon, log } from "./reducer-divers.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { giveControl, syncControl } from "./reducer-pile.js";
@@ -22,6 +22,7 @@ import { ActionError } from "./reducer-types.js";
 export function checkStateBasedActionsInner(g: GameState): void {
   startEngines(g);
   emblemExilePermissions(g);
+  exileCounterPermissions(g);
   // 704.5t : un donjon dont le marqueur est sur la dernière salle est terminé, une fois la capacité de cette salle partie de la pile.
   for (const p of Object.values(g.players)) {
     const d = p.dungeon;
@@ -253,6 +254,7 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   let typeLine = face?.typeLine ?? base.typeLine;
   if (except.nonLegendary) typeLine = typeLine.replace(/\bLegendary\s+/, "");
   if (except.legendary && !/\bLegendary\b/.test(typeLine)) typeLine = `Legendary ${typeLine}`;
+  for (const sup of except.supertypes ?? []) if (!new RegExp(`\\b${sup}\\b`).test(typeLine)) typeLine = typeLine.replace(/^(Legendary )?/, `$1${sup} `);
   let [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
   // 707.9b : « it's a legendary Alien » : les sous-types sont remplacés.
   if (except.setSubtypes) subs = except.setSubtypes.join(" ");
@@ -276,6 +278,9 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !(except.setSubtypes && /^Changeling$/i.test(k)));
   // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
   if (except.name) text = text.split(oldName).join(except.name);
+  // Moritte of the Frost : « if it's a creature, … has changeling » (707.9b : selon ce qu'est la copie).
+  const creatureKeywords = except.ifCreature?.keywords && /\bCreature\b/.test(typeLine) ? except.ifCreature.keywords : [];
+  const addedKeywords = [...(except.keywords ?? []), ...creatureKeywords];
   // Flesh Duplicate : la disparition, seulement si l'original ne l'a pas.
   const vanishing = except.vanishingIfNone && !/^Vanishing\b/m.test(text) ? [`Vanishing ${except.vanishingIfNone}`] : [];
   g.cardData[id] = {
@@ -286,8 +291,8 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
     ...(except.noManaCost ? { manaValue: 0 } : {}),
     typeLine,
     // 707.9d : une exception qui fixe la force et l'endurance retire la capacité caractéristique de l'original qui les définit.
-    oracleText: [text, ...vanishing, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
-    keywords: [...new Set([...keptKeywords, ...(except.keywords ?? []).map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
+    oracleText: [text, ...vanishing, ...addedKeywords.map((k) => k.replace(/^\w/, (c) => c.toUpperCase())), ...(except.abilities ?? [])].filter(Boolean).join("\n"),
+    keywords: [...new Set([...keptKeywords, ...addedKeywords.map((k) => k.replace(/^\w/, (c) => c.toUpperCase()))])],
     ...(except.startingLoyalty ? { loyalty: except.startingLoyalty } : {}),
     power: except.power ?? face?.power ?? base.power,
     toughness: except.toughness ?? face?.toughness ?? base.toughness,

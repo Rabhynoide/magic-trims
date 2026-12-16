@@ -4,7 +4,8 @@ import { creatureStats, isCreature } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { type CountSpec, type StaticCondition, matchesPermanent, parsePermanentFilter } from "./statics-types.js";
 import { COLOR_WORDS, parseCount, parsePermanentSubject } from "./statics-filtres.js";
-import { countValue } from "./statics-comptage.js";
+import { countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
+import { isCreatureSubtype } from "./statics-couts.js";
 import { isPrime } from "./statics-divers.js";
 import { battlefield } from "./statics-acces.js";
 
@@ -104,6 +105,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^(?:~|it) is your ring-bearer$/i.test(t)) return { kind: "self", state: "ringBearer" };
   if (/^it(?:'s| is) attacking alone$/i.test(t)) return { kind: "self", state: "attackingAlone" };
   if ((m = /^(?:it|~)(?:'s| is) (attacking|untapped|tapped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "attacking" | "untapped" | "tapped" };
+  // Ascendant Spirit : « ~ is a Warrior », « ~ is an Angel » (sous-type de créature de la source).
+  if ((m = /^(?:~|it|this creature) is an? ([A-Z][a-z]+)$/.exec(t)) && isCreatureSubtype(m[1]!)) return { kind: "selfSubtype", subtype: m[1]! };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
@@ -245,7 +248,7 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
@@ -316,6 +319,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       if (cond.which === "initiative") return g.initiative === source.controllerId;
       if (cond.which === "opponentMonarch") return !!g.monarch && g.monarch !== source.controllerId;
       return cond.which === "citysBlessing" ? !!g.players[source.controllerId]?.citysBlessing : g.monarch === source.controllerId;
+    case "selfSubtype":
+      return source.zone === "battlefield" && stateHasCreatureType(stateOf(g, source), cond.subtype);
     case "self": {
       const attached = (type: RegExp) => Object.values(g.cards).some((c) => c.zone === "battlefield" && c.attachedTo === source.instanceId && type.test(g.cardData[c.cardId]?.typeLine ?? ""));
       switch (cond.state) {

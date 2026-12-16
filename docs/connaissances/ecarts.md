@@ -103,6 +103,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 605.3b Axebane Guardian : « {T}: Add X mana in any combination of colors, where X is … » (X dynamique) passe par la pile au lieu d'être une capacité de mana sans pile ; même cas pour tout mana « manaCombo » à quantité variable (PR de ce lot, issue #68).
 - 118 coûts « pay {E} » : voir famille 2.
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot. Biophagus / Nexos : le mana porteur n'est pas choisi par le joueur (fil Tyranid Swarm, simples).
+- Draugr Necromancer (PR 771) : le mana de source neige paie un symbole coloré manquant, mais pas un symbole hybride ; avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
 
 ## 8. Interface et face cachée (d, S)
 - 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).

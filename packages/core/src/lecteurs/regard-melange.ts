@@ -2,7 +2,7 @@
  * Regard, mélange de main, « if you can't »
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : coût supplémentaire « sacrifice a … », regard (scry, look at the top), main mélangée dans la bibliothèque, « if you can't, … », lancer une carte exilée, retour au choix.
- * Effets produits : `scry`, `exchangeWithEventSpell`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
+ * Effets produits : `scry`, `exchangeWithEventSpell`, `exchangeControlSelf`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
  */
 import { splitPropositions } from "../effects-clauses.js";
 import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
@@ -54,6 +54,24 @@ export function lireRegardMelange(c: Lecture): boolean {
   // Perplexing Chimera : « exchange control of ~ and that spell. If you do, you may choose new targets for the spell. »
   if (/^exchange control of ~ and that spell$/i.test(s)) {
     result.effects.push({ type: "exchangeWithEventSpell" });
+    return true;
+  }
+  // Gilded Drake : « exchange control of ~ and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice ~. This ability still resolves if its target becomes illegal. »
+  let mx: RegExpExecArray | null;
+  if ((mx = /^exchange control of ~ and (up to one )?target (.+)$/i.exec(s))) {
+    const f = parsePermanentFilter(mx[2]!);
+    if (!f) return false;
+    const b = target({ label: permanentLabel(f), permanent: f, ...(mx[1] ? { upTo: true } : {}) });
+    result.effects.push({ type: "exchangeControlSelf", b });
+    return true;
+  }
+  const exchanged = result.effects.at(-1);
+  if (/^if you don't or can't make an exchange, sacrifice ~$/i.test(s) && exchanged?.type === "exchangeControlSelf" && !exchanged.sacrificeIfNot) {
+    exchanged.sacrificeIfNot = true;
+    return true;
+  }
+  if (/^this ability still resolves if its target becomes illegal$/i.test(s) && result.effects.some((e) => e.type === "exchangeControlSelf")) {
+    result.resolvesIfTargetIllegal = true;
     return true;
   }
   const swapped = result.effects.at(-1);

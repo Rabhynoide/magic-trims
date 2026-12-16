@@ -469,6 +469,8 @@ export interface CardInstance {
     anyColor?: boolean;
     /** Dire Fleet Daredevil : le mana de n'importe quel type (couleurs et incolore) peut être dépensé pour la lancer. */
     anyType?: boolean;
+    /** Draugr Necromancer : le mana de source neige peut être dépensé comme s'il était de n'importe quelle couleur pour la lancer. */
+    snowAnyColor?: boolean;
     reason: string;
     /** Les terrains aussi peuvent être joués ainsi (« You may play this card from your graveyard », Kethis). */
     lands?: boolean;
