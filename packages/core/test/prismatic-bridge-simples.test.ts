@@ -130,6 +130,25 @@ describe("The Prismatic Bridge : les quinze cartes simples", () => {
     expect(g.cards[art]!.zone).toBe("battlefield");
   });
 
+  it("Ugin, the Spirit Dragon −10 : pioche sept cartes avant de choisir les permanents à poser (#761)", () => {
+    let g = toMain(newTestGame(2));
+    let ugin: string;
+    [g, ugin] = walker(g, "p1", "Ugin, the Spirit Dragon", 10);
+    // Les sept cartes du dessus sont des artefacts : elles ne sont posables que si la pioche a lieu avant le choix.
+    const top = g.players.p1!.zones.library.slice(0, 7);
+    for (const [i, id] of top.entries()) g.cardData[g.cards[id]!.cardId] = { ...fakeCard(`Relique ${i}`, { typeLine: "Artifact" }), id: g.cards[id]!.cardId };
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "activateAbility", cardId: ugin, index: 2 });
+    g = act(act(g, "p1", { type: "passPriority" }), "p2", { type: "passPriority" });
+    expect(g.players.p1!.zones.hand).toEqual(expect.arrayContaining(top));
+    const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(choosing.cardChoice!.options).toEqual(expect.arrayContaining(top));
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: choosing.instanceId, cardIds: top.slice(0, 2) }));
+    expect(top.slice(0, 2).map((id) => g.cards[id]!.zone)).toEqual(["battlefield", "battlefield"]);
+    expect(top.slice(2).every((id) => g.cards[id]!.zone === "hand")).toBe(true);
+    expect(g.players.p1!.life).toBe(life + 7);
+  });
+
   it("Ugin, the Ineffable −3 : détruit un permanent coloré, pas un permanent incolore", () => {
     let g = toMain(newTestGame(2));
     let ugin: string, red: string, art: string;

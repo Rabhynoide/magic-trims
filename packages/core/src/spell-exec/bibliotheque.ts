@@ -626,6 +626,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       const finder = sEff.who ? (whoOf(sEff.who)[0] ?? caster) : caster;
       if (sEff.to === "exile") state.exiledThisWay = [];
+      const revealedToHand: CardInstanceId[] = [];
       for (const id of chosen) {
         const c = g.cards[id];
         if (!c || (c.zone !== "library" && !(sEff.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;
@@ -646,7 +647,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const rest = owner.zones.library.filter((x) => x !== id);
           g.rngState = shuffleInPlace(rest, g.rngState);
           owner.zones.library = [id, ...rest];
-          log(g, null, `${owner.name} prend une carte dans sa bibliothèque, la mélange et met la carte trouvée sur le dessus.`);
+          // Enlightened Tutor, Worldly Tutor : « reveal it » : tous les joueurs voient la carte trouvée (701.20a).
+          if (sEff.reveal) announceReveal(g, finder.id, [id]);
+          log(g, null, sEff.reveal ? `${owner.name} révèle ${name}, mélange sa bibliothèque et met ${name} sur le dessus.` : `${owner.name} prend une carte dans sa bibliothèque, la mélange et met la carte trouvée sur le dessus.`);
           continue;
         }
         if (sEff.to === "graveyard") moveCardTo(g, id, "graveyard", "top");
@@ -657,7 +660,10 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           else exiled.revealedTo = [caster.id];
           state.exiledThisWay.push(id);
           exiled.exiledWith = ability?.sourceId ?? source.instanceId;
-        } else if ((sEff.to === "hand" && !(sEff.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (sEff.split && id !== chosen[0])) moveCardTo(g, id, "hand", "top");
+        } else if ((sEff.to === "hand" && !(sEff.landToBattlefieldTapped && /\bLand\b/.test(faceTypeLine(g, c, 0)))) || (sEff.split && id !== chosen[0])) {
+          moveCardTo(g, id, "hand", "top");
+          if (sEff.reveal) revealedToHand.push(id);
+        }
         else {
           const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: sEff.yourControl ? caster.id : owner.id, tapped: sEff.tapped ?? !!sEff.landToBattlefieldTapped });
           if (entered.zone === "battlefield") {
@@ -677,6 +683,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         const taken = sEff.to === "graveyard" ? "met une carte de sa bibliothèque au cimetière" : sEff.to === "exile" ? `exile une carte de la bibliothèque de ${owner.name} face cachée` : sEff.reveal || sEff.to === "battlefield" ? `prend ${name}` : "prend une carte";
         log(g, null, `${sEff.to === "exile" ? caster.name : owner.name} ${taken}${sEff.to === "exile" || sEff.to === "graveyard" ? "" : state.foundInGraveyard ? " dans son cimetière" : " dans sa bibliothèque"}.`);
       }
+      // « reveal it/them, put it into your hand » : les adversaires voient les cartes prises (701.20a).
+      if (revealedToHand.length > 0) announceReveal(g, finder.id, revealedToHand);
       if (chosen.length === 0) log(g, null, `${finder.name} ne prend aucune carte dans sa bibliothèque.`);
       break;
     }

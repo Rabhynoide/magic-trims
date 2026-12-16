@@ -408,7 +408,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
   }
   // Ugin, the Spirit Dragon −10 : « put up to seven permanent cards from your hand onto the battlefield » (au plus N cartes du filtre).
   if ((m = new RegExp(`^put up to ${NUM} (permanent) cards from your hand onto the battlefield$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && putHandFilter(m[2]!)) {
-    result.effects.push({ type: "putFromHand", filter: putHandFilter(m[2]!)!, upTo: amount(m[1]!) as number, haste: false, sacrificeAtEnd: false });
+    // « draw seven cards, then put… » : la pioche se fait avant le choix (les cartes piochées peuvent être posées).
+    const prev = result.effects.at(-1);
+    const drawFirst = prev?.type === "draw" && prev.who === "you" && typeof prev.count === "number" ? prev.count : undefined;
+    if (drawFirst !== undefined) result.effects.pop();
+    result.effects.push({ type: "putFromHand", filter: putHandFilter(m[2]!)!, upTo: amount(m[1]!) as number, ...(drawFirst !== undefined ? { drawFirst } : {}), haste: false, sacrificeAtEnd: false });
     return true;
   }
   // Wrenn and Seven 0 : « Put any number of land cards from your hand onto the battlefield tapped. » (autant de cartes du filtre qu'on veut).
