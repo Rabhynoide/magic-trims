@@ -251,7 +251,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Photon : « add that much mana of any one color » (autant que les blessures infligées, d'une seule couleur).
   if (/^add that much mana of any one color$/i.test(s)) return [{ type: "manaCombo", count: { q: { eventAmount: true } }, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
   // Food Chain : « Add X mana of any one color, where X is 1 plus the exiled creature's mana value. » (une seule couleur, choisie à la résolution).
-  if ((m = /^add [X~] mana of any one color, where [X~] is (.+)$/i.exec(s))) {
+  if ((m = /^add [X~] mana of any one color, where [X~] is (.*\bexiled\b.+)$/i.exec(s))) {
     const q = quantityOf(m[1]!, -1);
     if (q) return [{ type: "manaCombo", count: q, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
   }
