@@ -223,6 +223,25 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });
     return true;
   }
+  // Eye of Ugin : « Search your library for a colorless creature card, reveal it, put it into your hand » ;
+  // Conduit of Ruin : « … a colorless creature card with mana value 7 or greater, reveal it, then shuffle and put that card on top »
+  // (la phrase est coupée avant « then » : la suite « shuffle and put that card on top » est lue ici).
+  if (
+    (m = /^search your library for an? (legendary )?(colorless )((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))?) card(?: with mana value (\d+) or greater)?(?:,? (reveal it))?(?:,? (?:then )?(put (?:it|that card) into your hand))?$/i.exec(s)) &&
+    (m[6] || /^shuffle and put (?:that|the) card on top\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+  ) {
+    result.effects.push({
+      type: "search",
+      types: m[3]!.toLowerCase().split(" or "),
+      to: m[6] ? "hand" : "libraryTop",
+      reveal: !!m[5],
+      colorless: true,
+      ...(m[1] ? { legendary: true } : {}),
+      ...(m[4] ? { mv: { cmp: "ge" as const, amount: parseInt(m[4], 10) } } : {}),
+    });
+    if (!m[6]) followUps.push(/^shuffle and put (?:that|the) card on top$/i);
+    return true;
+  }
   // Time of Need, Open the Armory : « Search your library for a legendary creature card », « an Aura or Equipment card, reveal it, put it into your hand ».
   if ((m = /^search your library for an? (legendary )?((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+))?) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1).replace(/^earch/, "earch"))) && !/^(?:Basic|Legendary|Nonland)\b/.test(m[2]!)) {
     result.effects.push({ type: "search", types: m[2]!.toLowerCase().split(" or "), to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], ...(m[1] ? { legendary: true } : {}) });

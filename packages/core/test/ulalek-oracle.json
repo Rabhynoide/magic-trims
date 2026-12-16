@@ -1,0 +1,142 @@
+[
+ {
+  "name": "Energy Tap",
+  "typeLine": "Sorcery",
+  "oracleText": "Tap target untapped creature you control. If you do, add an amount of {C} equal to that creature's mana value.",
+  "manaCost": "{U}"
+ },
+ {
+  "name": "Eye of Ugin",
+  "typeLine": "Legendary Land",
+  "oracleText": "Colorless Eldrazi spells you cast cost {2} less to cast.\n{7}, {T}: Search your library for a colorless creature card, reveal it, put it into your hand, then shuffle."
+ },
+ {
+  "name": "Bismuth Mindrender",
+  "typeLine": "Creature — Eldrazi",
+  "oracleText": "Devoid (This card has no color.)\nMenace\nWhenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile a nonland card. You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost.",
+  "manaCost": "{3}{B}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "All Is Dust",
+  "typeLine": "Kindred Sorcery — Eldrazi",
+  "oracleText": "Each player sacrifices all permanents they control that are one or more colors.",
+  "manaCost": "{7}"
+ },
+ {
+  "name": "Crib Swap",
+  "typeLine": "Kindred Instant — Shapeshifter",
+  "oracleText": "Changeling (This card is every creature type.)\nExile target creature. Its controller creates a 1/1 colorless Shapeshifter creature token with changeling.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Kozilek's Command",
+  "typeLine": "Kindred Instant — Eldrazi",
+  "oracleText": "Choose two —\n• Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"\n• Target player scries X, then draws a card.\n• Exile target creature with mana value X or less.\n• Exile up to X target cards from graveyards.",
+  "manaCost": "{X}{C}{C}"
+ },
+ {
+  "name": "Eldrazi Conscription",
+  "typeLine": "Kindred Enchantment — Eldrazi Aura",
+  "oracleText": "Enchant creature\nEnchanted creature gets +10/+10 and has trample and annihilator 2. (Whenever it attacks, defending player sacrifices two permanents of their choice.)",
+  "manaCost": "{8}"
+ },
+ {
+  "name": "Ugin, Eye of the Storms",
+  "typeLine": "Legendary Planeswalker — Ugin",
+  "oracleText": "When you cast this spell, exile up to one target permanent that's one or more colors.\nWhenever you cast a colorless spell, exile up to one target permanent that's one or more colors.\n+2: You gain 3 life and draw a card.\n0: Add {C}{C}{C}.\n−11: Search your library for any number of colorless nonland cards, exile them, then shuffle. Until end of turn, you may cast those cards without paying their mana costs.",
+  "manaCost": "{7}",
+  "loyalty": "7"
+ },
+ {
+  "name": "Food Chain",
+  "typeLine": "Enchantment",
+  "oracleText": "Exile a creature you control: Add X mana of any one color, where X is 1 plus the exiled creature's mana value. Spend this mana only to cast creature spells.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Forsaken Monument",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Colorless creatures you control get +2/+2.\nWhenever you tap a permanent for {C}, add an additional {C}.\nWhenever you cast a colorless spell, you gain 2 life.",
+  "manaCost": "{5}"
+ },
+ {
+  "name": "Talon Gates of Madara",
+  "typeLine": "Land — Gate",
+  "oracleText": "When this land enters, up to one target creature phases out.\n{T}: Add {C}.\n{1}, {T}: Add one mana of any color.\n{4}: Put this card from your hand onto the battlefield."
+ },
+ {
+  "name": "Ulamog, the Defiler",
+  "typeLine": "Legendary Creature — Eldrazi",
+  "oracleText": "When you cast this spell, target opponent exiles the top half of their library, rounded up.\nWard—Sacrifice two permanents.\nUlamog enters with a number of +1/+1 counters on it equal to the greatest mana value among cards in exile.\nUlamog has annihilator X, where X is the number of +1/+1 counters on it.",
+  "manaCost": "{10}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Mystic Forge",
+  "typeLine": "Artifact",
+  "oracleText": "You may look at the top card of your library any time.\nYou may cast artifact spells and colorless spells from the top of your library.\n{T}, Pay 1 life: Exile the top card of your library.",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Selective Obliteration",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose.",
+  "manaCost": "{3}{C}{C}"
+ },
+ {
+  "name": "Kozilek's Unsealing",
+  "typeLine": "Enchantment",
+  "oracleText": "Devoid (This card has no color.)\nWhenever you cast a creature spell with mana value 4, 5, or 6, create two 0/1 colorless Eldrazi Spawn creature tokens with \"Sacrifice this token: Add {C}.\"\nWhenever you cast a creature spell with mana value 7 or greater, draw three cards.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "It That Heralds the End",
+  "typeLine": "Creature — Eldrazi Drone",
+  "oracleText": "Colorless spells you cast with mana value 7 or greater cost {1} less to cast.\nOther colorless creatures you control get +1/+1.",
+  "manaCost": "{1}{C}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Conduit of Ruin",
+  "typeLine": "Creature — Eldrazi",
+  "oracleText": "When you cast this spell, you may search your library for a colorless creature card with mana value 7 or greater, reveal it, then shuffle and put that card on top.\nThe first creature spell you cast each turn costs {2} less to cast.",
+  "manaCost": "{6}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Ugin's Labyrinth",
+  "typeLine": "Land",
+  "oracleText": "Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand.\n{T}: Add {C}. If a card is exiled with this land, add {C}{C} instead.\n{T}: Return the exiled card to its owner's hand."
+ },
+ {
+  "name": "Zhulodok, Void Gorger",
+  "typeLine": "Legendary Creature — Eldrazi",
+  "oracleText": "Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\" (When you cast one, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order. Then do it again.)",
+  "manaCost": "{5}{C}",
+  "power": "7",
+  "toughness": "4"
+ },
+ {
+  "name": "Null Elemental Blast",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Counter target multicolored spell.\n• Destroy target multicolored permanent.",
+  "manaCost": "{C}"
+ },
+ {
+  "name": "Ugin's Binding",
+  "typeLine": "Instant",
+  "oracleText": "Devoid (This card has no color.)\nReturn target nonland permanent you don't control to its owner's hand.\nWhenever you cast a colorless spell with mana value 7 or greater, you may exile this card from your graveyard. When you do, return each nonland permanent you don't control to its owner's hand.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Darksteel Monolith",
+  "typeLine": "Artifact",
+  "oracleText": "Indestructible\nOnce each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand.",
+  "manaCost": "{8}"
+ }
+]

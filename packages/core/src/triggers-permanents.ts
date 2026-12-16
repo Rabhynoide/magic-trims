@@ -329,7 +329,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Sram : la liste « an Aura, Equipment, or Vehicle spell » contient des virgules : la condition va jusqu'à « spell, ».
     // April O'Neil : « a Mutant, Ninja, or Turtle you control enters, … » : la liste de sous-types contient des virgules.
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
-    const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    const m = /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~|becomes monstrous)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -673,7 +673,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(onceIfDone ? { onceIfDone } : {}),
         ...(onlyIf ? { onlyIf } : {}),
         // Journey to Eternity : l'Aura revient du cimetière, mais sa capacité se déclenche sur le champ de bataille (« When enchanted creature dies »).
-        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone)) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody ? { fromGraveyard: true } : {}),
+        ...(parsed.effects.effects.some((e) => (e.type === "returnSelfToBattlefield" && !e.underYou) || (e.type === "returnSelf" && !e.anyZone)) || (condition?.on === "toGraveyard" && condition.selfOnly) || fromGraveyardBody || parsed.effects.effects.some((e) => e.type === "mayPayCost" && e.cost.exileSelfFromGraveyard) ? { fromGraveyard: true } : {}),
         ...(ifControls ? { ifControls } : {}),
         ...(ifState ? { ifState } : {}),
         ...(ifNoCounters ? { ifNoCounters } : {}),

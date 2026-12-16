@@ -98,9 +98,9 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if (/^your devotion to that color$/i.test(t)) return { q: { devotionToChosen: true } };
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   // Demon of Fate's Design : « the sacrificed enchantment's mana value ».
-  if (/^the sacrificed (?:creature|artifact|enchantment|permanent|land)'s mana value$/i.test(t)) return { q: { sacrificed: "manaValue" } };
+  if (/^the (?:sacrificed|exiled) (?:creature|artifact|enchantment|permanent|land)'s mana value$/i.test(t)) return { q: { sacrificed: "manaValue" } };
   // Eldritch Evolution : « 2 plus the sacrificed creature's mana value ».
-  if ((m = /^(\w+) plus the sacrificed (?:creature|artifact|permanent|enchantment|land)'s mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+  if ((m = /^(\w+) plus the (?:sacrificed|exiled) (?:creature|artifact|permanent|enchantment|land)'s mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
     return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
   }
   // Traverse Eternity : « the greatest mana value among historic permanents you control ».
@@ -250,6 +250,11 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   }
   // Photon : « add that much mana of any one color » (autant que les blessures infligées, d'une seule couleur).
   if (/^add that much mana of any one color$/i.test(s)) return [{ type: "manaCombo", count: { q: { eventAmount: true } }, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
+  // Food Chain : « Add X mana of any one color, where X is 1 plus the exiled creature's mana value. » (une seule couleur, choisie à la résolution).
+  if ((m = /^add [X~] mana of any one color, where [X~] is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    if (q) return [{ type: "manaCombo", count: q, allowed: ["W", "U", "B", "R", "G"], sameColor: true }];
+  }
   // Vivi Ornitier : « Add X mana in any combination of {U} and/or {R}, where X is ~'s power. »
   if ((m = /^add X mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+), where X is (.+)$/i.exec(s))) {
     const q = quantityOf(m[2]!, -1);

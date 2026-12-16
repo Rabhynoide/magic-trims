@@ -407,6 +407,12 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     grantText = [`Ward ${ward[1]!}`];
     rest = "";
   }
+  // Eldrazi Conscription : « Enchanted creature gets +10/+10 and has trample and annihilator 2 » : l'annihilateur est une capacité déclenchée donnée en texte (couche 6).
+  const annihilator = /^(?:has|have) (?:(.+?)(?:,? and |, ))?annihilator (\d+)$/i.exec(rest);
+  if (annihilator) {
+    grantText = [...(grantText ?? []), `Annihilator ${annihilator[2]!}`];
+    rest = annihilator[1] ? `has ${annihilator[1]}` : "";
+  }
   if (rest) {
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;

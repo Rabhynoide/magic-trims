@@ -1839,7 +1839,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const mvOk = (id: CardInstanceId) => {
         if (!mv) return true;
         const v = g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
-        return mv.cmp === "lt" ? v < bound : mv.cmp === "eq" ? v === bound : v <= bound;
+        return mv.cmp === "lt" ? v < bound : mv.cmp === "eq" ? v === bound : mv.cmp === "ge" ? v >= bound : v <= bound;
       };
       // Praetor's Grasp : on cherche dans la bibliothèque d'un joueur ciblé (le lanceur choisit).
       const libraryOwner = effect.libraryOf !== undefined && legal[effect.libraryOf] && targets[effect.libraryOf]?.kind === "player" ? g.players[targets[effect.libraryOf]!.id] : undefined;
@@ -1851,7 +1851,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const searcher = chooser;
       const hijacker = !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
       if (hijacker) chooser = g.players[hijacker]!;
-      const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
+      const colorOk = (id: CardInstanceId) => (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (!effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c)));
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
       // Circuitous Route : « basic land cards and/or Gate cards » : `orTypes` (sans la restriction « de base »).
       // Imperial Recruiter : force ou endurance imprimée (un « * » vaut 0 dans la bibliothèque, 208.3).
@@ -1872,9 +1872,9 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
       if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
-        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
-        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
+        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : mv.cmp === "ge" ? "au moins" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)
         .join(", ");

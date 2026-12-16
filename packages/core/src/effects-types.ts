@@ -155,6 +155,8 @@ export interface ResolutionCost {
   /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
   tapOthers?: { filter: PermanentFilter; count: number };
   exileFromGraveyard?: { filter: GraveyardFilter; count: number };
+  /** Ugin's Binding : « you may exile this card from your graveyard. When you do, … » : la source elle-même, depuis le cimetière. */
+  exileSelfFromGraveyard?: boolean;
   discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };
   /** Marqueurs retirés de la source (« remove two oil counters from it »). */
   removeCounter?: { kind: string; count: number };
@@ -387,6 +389,10 @@ export interface SpellFilter {
   legendary?: boolean;
   /** Consign to Memory : « colorless spell ». */
   colorless?: boolean;
+  /** Null Elemental Blast : « multicolored spell » (deux couleurs ou plus). */
+  multicolored?: boolean;
+  /** « monocolored spell » (une seule couleur). */
+  monocolored?: boolean;
   /** Lithoform Engine : « target instant or sorcery spell you control ». */
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
@@ -1714,7 +1720,7 @@ type EffectBase =
    * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
    * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
    */
-  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; /** Extract : « exile it » (face visible, sans « face down »). */ faceUp?: boolean; /** Bribery : « put that card onto the battlefield under your control » (carte d'une bibliothèque adverse). */ yourControl?: boolean; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean; /** The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » */ kickedTo?: "battlefield" }
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; /** Extract : « exile it » (face visible, sans « face down »). */ faceUp?: boolean; /** Bribery : « put that card onto the battlefield under your control » (carte d'une bibliothèque adverse). */ yourControl?: boolean; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; mv?: { cmp: "lt" | "le" | "eq" | "ge"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; /** Eye of Ugin, Conduit of Ruin : « a colorless creature card » (carte sans couleur). */ colorless?: boolean; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean; /** The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » */ kickedTo?: "battlefield" }
   /**
    * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
    * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards

@@ -41,6 +41,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     (!cost.energy || (caster.counters.energy ?? 0) >= cost.energy) &&
     (!cost.sacrifice || sacrifiable.length >= cost.sacrifice.count) &&
     (!cost.tapOthers || tappable.length >= cost.tapOthers.count) &&
+    (!cost.exileSelfFromGraveyard || host?.zone === "graveyard") &&
     (!cost.exileFromGraveyard || exilable.length >= cost.exileFromGraveyard.count) &&
     (!d || discardable.length >= d.count) &&
     (!cost.removeCounter || (onField(host) && (host.counters[cost.removeCounter.kind] ?? 0) >= cost.removeCounter.count));
@@ -85,6 +86,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
     sacrificePermanent(g, k);
   }
   for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
+  if (cost.exileSelfFromGraveyard && host) moveCardTo(g, host.instanceId, "exile", "top");
   for (const k of toDiscard) discardCard(g, k.instanceId);
   state.paid = true;
   state.optionalDone = true;

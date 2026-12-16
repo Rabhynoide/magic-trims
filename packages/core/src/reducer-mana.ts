@@ -44,7 +44,7 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const pool = owner.manaPool;
   const only = cardManaRestrictions(g, card)[choice];
   const typeLine = faceTypeLine(g, card, card.faceIndex);
-  const effects = manaTapEffectsFor(g, owner.id, typeLine);
+  const effects = manaTapEffectsFor(g, owner.id, typeLine).filter((e) => !e.produces || mana.includes(e.produces));
   // Mana Reflection, Nyxbloom Ancient : le mana produit est multiplié (remplacement).
   const factor = effects.reduce((f, e) => (e.add.kind === "multiply" ? f * e.add.factor : f), 1);
   const produced = Array.from({ length: factor }, () => mana).flat();
@@ -196,6 +196,7 @@ export function manaSurelyShort(
     let factor = 1;
     let extra = 0;
     for (const e of manaTapEffectsFor(g, actor.id, typeLine)) {
+      if (e.produces && !colors.has(e.produces)) continue;
       if (e.add.kind === "multiply") factor *= e.add.factor;
       else {
         extra += 1;
@@ -412,7 +413,7 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): Ma
       if (other.faceDown) continue;
       const data = g.cardData[other.cardId];
       const text = data?.faces?.[other.faceIndex]?.oracleText ?? data?.oracleText ?? "";
-      if (!text.includes("for mana")) continue;
+      if (!/for (?:mana|\{[WUBRGC]\})/.test(text)) continue;
       for (const line of text.split("\n")) {
         const effect = manaTapEffect(line);
         if (!effect || !manaTapSourceFits(effect, typeLine)) continue;
