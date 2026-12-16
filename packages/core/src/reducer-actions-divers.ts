@@ -8,7 +8,8 @@ import { stackTrigger } from "./triggers.js";
 import { mayStayTapped, isCreatureSubtype } from "./statics.js";
 import { nextTimestamp } from "./layers.js";
 import { TURN_STEPS, isTurnStep, stepIndex } from "./turn.js";
-import { type AutoPassMode, type CardInstanceId } from "./types.js";
+import { type AutoPassMode, type CardInstance, type CardInstanceId } from "./types.js";
+import { askReplacementChoice } from "./replacement.js";
 
 const AUTO_PASS_MODES: readonly AutoPassMode[] = ["response", "turn", "endStep"];
 import { ActionError, type Handler } from "./reducer-types.js";
@@ -203,7 +204,23 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
         }
         // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
         const src = (g.cards[ability.sourceId] && editCard(g, ability.sourceId));
-        if (u.permanent) {
+        if (u.permanent && (u.permanent.count ?? 1) > 1) {
+          // Ward—Sacrifice two permanents : un permanent après l'autre, choisis par le payeur (une question par permanent).
+          const n = u.permanent.count!;
+          const pool = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => matchesPermanent(g, c, u.permanent!.filter, actor.id) && !(u.permanent!.another && c.instanceId === ability.sourceId));
+          if (pool.length < n) throw new ActionError(`Il faut ${n} permanents à sacrifier.`);
+          const picked: CardInstance[] = [];
+          for (let k = 0; k < n; k++) {
+            const left = pool.filter((c) => !picked.includes(c));
+            const id = askReplacementChoice(actor.id, `${ability.sourceName} : permanent à sacrifier (${k + 1} sur ${n})`, left.map((c) => ({ id: c.instanceId, label: cardName(g, c) })), left[0]!.instanceId);
+            picked.push(left.find((c) => c.instanceId === id) ?? left[0]!);
+          }
+          for (const c of picked) {
+            const name = cardName(g, c);
+            sacrificePermanent(g, c);
+            log(g, actor.id, `${actor.name} sacrifie ${name}.`);
+          }
+        } else if (u.permanent) {
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.controllerId !== actor.id || !matchesPermanent(g, chosen, u.permanent.filter, actor.id) || (u.permanent.another && chosen.instanceId === ability.sourceId)) {
             throw new ActionError(`Choisis un(e) ${permanentLabel(u.permanent.filter)} que tu contrôles.`);

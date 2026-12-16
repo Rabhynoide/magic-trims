@@ -250,6 +250,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
     result.effects.push({ type: "castThatExiledFree", energyForMv: true });
     return true;
   }
+  // Bismuth Mindrender : « You may cast that card by paying life equal to the spell's mana value rather than paying its mana cost. » (après « exiles cards … until … nonland card »).
+  if (/^(?:you may )?cast that card by paying life equal to (?:the spell's|its) mana value rather than paying its mana cost$/i.test(s) && (result.effects.at(-1)?.type === "exileUntil" || (result.effects.at(-1)?.type === "revealUntil" && (result.effects.at(-1) as { to?: string }).to === "exile"))) {
+    result.effects.push({ type: "castThatExiledFree", lifeForMv: true });
+    return true;
+  }
   if (/^(?:you may )?cast that card without paying its mana cost$/i.test(s) && result.effects.length === 0) {
     result.effects.push({ type: "castEventCardFree" });
     return true;

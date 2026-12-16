@@ -197,6 +197,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Serpent's Soul-Jar : « Whenever an Elf you control dies, exile it. »
   if (/^exile it$/i.test(s)) return [{ type: "exileEventCard" }];
+  // Ugin's Labyrinth : « Imprint — When this land enters, you may exile a colorless card with mana value 7 or greater from your hand. »
+  if ((m = /^exile a colorless card with mana value (\d+) or greater from your hand$/i.exec(s))) return [{ type: "imprint", notTypes: [], colorless: true, minManaValue: parseInt(m[1]!, 10) }];
   if ((m = /^exile an? (non[a-z]+(?:, non[a-z]+)*) card from your hand$/i.exec(s))) {
     return [{ type: "imprint", notTypes: m[1]!.split(/,\s*/).map((w) => w.slice(3).toLowerCase()) }];
   }

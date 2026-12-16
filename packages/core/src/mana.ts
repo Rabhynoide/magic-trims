@@ -218,6 +218,8 @@ export interface ManaTapEffect {
   add: { kind: "sameType" } | { kind: "mana"; mana: ManaType } | { kind: "anyColor" } | { kind: "multiply"; factor: number };
   /** Regal Behemoth : « … while you're the monarch » (seulement si le contrôleur de la source est le monarque). */
   monarch?: boolean;
+  /** Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C} » : seulement si le mana produit contient ce mana. */
+  produces?: ManaType;
 }
 
 export function manaTapEffect(line: string): ManaTapEffect | null {
@@ -229,6 +231,9 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   // Kinnan, Bonder Prodigy : « Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced. »
   let m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that \w+ produced\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
+  // Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C}. »
+  m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for \{([WUBRGC])\}, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
+  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[4] as ManaType }, produces: m[3] as ManaType };
   m = /^Whenever (you|a player) taps? an? (\w+) for mana, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[3] as ManaType } };
   // Regal Behemoth : « Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color. » (le joueur choisit la couleur).

@@ -2,12 +2,12 @@ import { editCard, editCardOf, liveCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
-import { creatureStats, isCreature } from "../combat.js";
+import { colorsOf, creatureStats, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
 import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { hasSuspend, sharesCreatureType } from "../statics.js";
-import type { CardInstance, CardInstanceId, PlayerId } from "../types.js";
+import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { applyMayPayCost } from "./cout-resolution.js";
 import { RE_TYPE_PERMANENT } from "../motifs-types.js";
@@ -684,6 +684,53 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "chooseColorExileOthers": {
+      // Chaque joueur choisit une couleur (dans l'ordre du tour, 101.4), puis les permanents qui ne sont ni incolores ni uniquement de la couleur choisie par leur contrôleur sont exilés ensemble.
+      const NAMES: Record<string, string> = { W: "blanc", U: "bleu", B: "noir", R: "rouge", G: "vert" };
+      const chosen = new Map<PlayerId, string>();
+      for (const { player: p } of sacrificeOrder(g, "all", caster, eventPlayer, targets, legal, source)) {
+        const seen: Record<string, number> = {};
+        for (const id of p.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
+        const best = Object.keys(NAMES).sort((a, b) => (seen[b] ?? 0) - (seen[a] ?? 0))[0]!;
+        const color = askReplacementChoice(p.id, `${sourceName} : choisis une couleur`, Object.keys(NAMES).map((k) => ({ id: k, label: NAMES[k]! })), best);
+        chosen.set(p.id, color);
+        log(g, null, `${p.name} choisit ${NAMES[color]}.`);
+      }
+      const hit: CardInstance[] = [];
+      for (const pid of g.turnOrder) {
+        for (const id of g.players[pid]!.zones.battlefield) {
+          const c = g.cards[id]!;
+          const cols = colorsOf(g, c);
+          if (cols.length === 0 || (cols.length === 1 && cols[0] === chosen.get(c.controllerId))) continue;
+          hit.push(c);
+        }
+      }
+      for (const listed of hit) {
+        const c = g.cards[listed.instanceId];
+        if (!c || c.zone !== "battlefield") continue;
+        const name = cardName(g, c);
+        moveCardTo(g, c.instanceId, "exile", "top");
+        log(g, null, `${name} est exilé(e).`);
+      }
+      break;
+    }
+    case "sacrificeAll": {
+      // La liste est fixée avant de sacrifier (les sacrifices sont simultanés, 701.21a) ; les déclencheurs vont ensuite sur la pile.
+      const doomed: { p: PlayerState; c: CardInstance }[] = [];
+      for (const { player: p } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
+        for (const id of p.zones.battlefield) {
+          const c = g.cards[id]!;
+          if (matchesPermanent(g, c, effect.filter, p.id)) doomed.push({ p, c });
+        }
+      }
+      for (const { p, c } of doomed) {
+        if (c.zone !== "battlefield") continue;
+        const name = cardName(g, c);
+        sacrificePermanent(g, c);
+        log(g, null, `${p.name} sacrifie ${name}.`);
+      }
+      break;
+    }
     case "sacrificeKeep": {
       for (const { player: p, seat } of sacrificeOrder(g, effect.who, caster, eventPlayer, targets, legal, source)) {
         const kept = new Set(effect.groups.flatMap((_, gi) => source.choices?.[keepSeatKey(effects.indexOf(effect), seat, gi)] ?? []));
@@ -941,6 +988,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         moveCardTo(g, id, "hand", "top");
         log(g, null, `${caster.name} met ${cardName(g, c)} dans sa main.`);
       }
+      break;
+    }
+    case "putSelfFromHand": {
+      // Talon Gates of Madara : la carte (encore dans la main de son propriétaire) arrive sur le champ de bataille sous son contrôle.
+      if (!self || self.zone !== "hand") break;
+      const name = cardName(g, self);
+      const back = moveCardTo(g, self.instanceId, "battlefield", "top", { controllerId: caster.id });
+      log(g, null, `${caster.name} met ${name} de sa main sur le champ de bataille.`);
+      if (back.zone === "battlefield") noteObject(back.instanceId);
       break;
     }
     case "returnSelfToBattlefield": {

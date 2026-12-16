@@ -143,6 +143,7 @@ export function DecisionBanner(props: { view: GameView }) {
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }
     // « … unless you return / sacrifice un permanent » : le payeur choisit sur la table.
+    if (unless?.permanent && (unless.permanent.count ?? 1) > 1) return void act({ type: "decideOptional", cardId: id, accept: true });
     if (unless?.permanent) {
       const chosen = await ui.chooseTargets(sourceName, id, [{ label: `${permanentLabel(unless.permanent.filter)} à ${unless.permanent.action === "sacrifice" ? "sacrifier" : "remettre dans ta main"}`, permanent: unless.permanent.filter, choice: true }]);
       if (!chosen) return;

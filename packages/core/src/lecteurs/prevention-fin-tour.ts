@@ -20,6 +20,25 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   let { s } = c;
   const { sentence, prev } = c;
   let m: RegExpExecArray | null;
+  // Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. »
+  if (/^each player chooses a color$/i.test(s) && /^then exile each permanent unless it's colorless or it's only the color its controller chose$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+    result.effects.push({ type: "chooseColorExileOthers" });
+    followUps.push(/^then exile each permanent unless it's colorless or it's only the color its controller chose$/i);
+    return true;
+  }
+  // All Is Dust : « Each player sacrifices all permanents they control that are one or more colors. » ; « Sacrifice all creatures you control. »
+  if ((m = /^(?:(each player|each opponent) sacrifices?|sacrifice) all (.+?) (?:they|you) control((?: that (?:are|is|'s) .+)?)$/i.exec(s)) && !c.keepAll && !c.keepOne) {
+    const filter = parsePermanentFilter(`${m[2]!} you control${m[3] ?? ""}`);
+    if (filter) {
+      result.effects.push({ type: "sacrificeAll", who: /^each player/i.test(m[1] ?? "") ? "all" : /^each opponent/i.test(m[1] ?? "") ? "opponents" : "you", filter });
+      return true;
+    }
+  }
+  // Talon Gates of Madara : « Put ~ from your hand onto the battlefield. »
+  if (/^put (?:~|this card) from your hand onto the battlefield$/i.test(s)) {
+    result.effects.push({ type: "putSelfFromHand" });
+    return true;
+  }
   // Condemn : « Put target attacking creature on the bottom of its owner's library. » ; Griptide : « Put target creature on top of its owner's library. »
   if ((m = /^put (up to one )?target (.+?) on (?:the )?(top|bottom) of its owner's library$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

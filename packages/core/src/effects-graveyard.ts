@@ -53,6 +53,15 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     return [{ type: "shuffleGraveyard", who: who === "each player" ? "all" : who === "target player" ? { target: target({ label: "joueur", player: true }) } : "you" }];
   }
   if ((m = /^shuffle your graveyard into your library$/i.exec(s))) return [{ type: "shuffleGraveyard", who: "you" }];
+  // Kozilek's Command : « Exile up to X target cards from graveyards. » (cartes de n'importe quels cimetières, au plus X, X choisi en lançant le sort).
+  if ((m = /^exile up to (X|one|two|three|four|five|six|seven) target cards from graveyards$/i.exec(s))) {
+    const filter = parseGraveyardTarget("target card from a graveyard");
+    if (filter) {
+      const n = /^x$/i.test(m[1]!) ? undefined : COUNT[m[1]!.toLowerCase()];
+      const first = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, ...(n ? { max: n } : { maxX: true }) });
+      return [{ type: "graveyardCards", first, to: "exile" }];
+    }
+  }
   m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
   const verb = m[2]!.toLowerCase();

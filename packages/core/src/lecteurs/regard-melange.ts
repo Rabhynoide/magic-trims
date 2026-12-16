@@ -5,7 +5,7 @@
  * Effets produits : `scry`, `exchangeWithEventSpell`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
  */
 import { splitPropositions } from "../effects-clauses.js";
-import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { COPY_COLORS } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
@@ -23,6 +23,16 @@ export function lireRegardMelange(c: Lecture): boolean {
   const sacrificed = additional && parsePermanentFilter(additional[1]!);
   if (sacrificed) {
     result.sacrifice = { ...sacrificed, controller: "you" };
+    return true;
+  }
+  // Kozilek's Command : « Target player scries X, then draws a card. » (la suite « draws a card » est lue ici).
+  if ((m = new RegExp(`^(target player|target opponent) scries ${NUM}$`, "i").exec(s)) && !Number.isNaN(amount(m[2]!) as number)) {
+    const t = target(playerTarget(m[1]!.toLowerCase()));
+    result.effects.push({ type: "scryPlayer", who: { target: t }, count: amount(m[2]!) });
+    if (/^draws? a card$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
+      result.effects.push({ type: "draw", who: { target: t }, count: 1 });
+      followUps.push(/^draws? a card$/i);
+    }
     return true;
   }
   // Poison the Cup : « If this spell was foretold, scry 2 » (placé en tête : le regard se fait avant les autres effets, sans conséquence ici).

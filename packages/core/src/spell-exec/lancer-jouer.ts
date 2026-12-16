@@ -649,10 +649,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         log(g, null, `${caster.name} peut lancer ${cardName(g, c)} maintenant en payant ses coûts (${sourceName}).`);
         break;
       }
-      c.castPermission = { free: !effect.energyForMv, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id, ...(effect.energyForMv ? { energyForMv: true } : {}) };
+      c.castPermission = { free: !effect.energyForMv && !effect.lifeForMv, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id, ...(effect.energyForMv ? { energyForMv: true } : {}), ...(effect.lifeForMv ? { lifeForMv: true } : {}) };
       if (g.pendingCast && g.pendingCast.playerId === caster.id) g.pendingCast.queue = [...(g.pendingCast.queue ?? []), c.instanceId];
       else g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-      log(g, null, effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      log(g, null, effect.lifeForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} PV au lieu de son coût de mana (${sourceName}).` : effect.energyForMv ? `${caster.name} peut lancer ${cardName(g, c)} en payant ${data.manaValue} {E} au lieu de son coût de mana (${sourceName}).` : `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
     case "forceAttackPlayer": {
