@@ -1433,6 +1433,13 @@ textarea:focus {
   pointer-events: none;
   opacity: 0.25;
 }
+.center-stack-toggle {
+  pointer-events: auto;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
 .center-stack-title {
   font-size: 13px;
   color: var(--text-dim);

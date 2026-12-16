@@ -62,7 +62,18 @@ export function CenterStack(props: { view: GameView }) {
   const { targeting } = useUi();
   const stackDrop = useDrop({ zone: "stack", playerId: view.viewerId }, view);
   const stackTargets = useStackTargets();
+  // Pile masquable : elle peut cacher une carte à cibler derrière elle.
+  const [masquee, setMasquee] = useState(false);
   if (view.stack.length === 0) return null;
+  if (masquee) {
+    return (
+      <div className="center-stack" aria-label="Pile">
+        <button className="center-stack-toggle" data-testid="pile-afficher" onClick={() => setMasquee(false)}>
+          Afficher la pile ({view.stack.length})
+        </button>
+      </div>
+    );
+  }
   const offset = stackOffset(view.stack.length);
   const top = view.stack.at(-1)!;
   const topController = top.controllerId ? view.players[top.controllerId]?.name : undefined;
@@ -76,6 +87,9 @@ export function CenterStack(props: { view: GameView }) {
         <div className="center-stack-title">
           Pile ({view.stack.length})
           {view.priority && <> · priorité : {view.players[view.priority.playerId]!.name}</>}
+          <button className="center-stack-toggle" data-testid="pile-masquer" title="Masquer la pile pour voir derrière" onClick={() => setMasquee(true)}>
+            Masquer
+          </button>
         </div>
         <div
           className="center-stack-cards"
