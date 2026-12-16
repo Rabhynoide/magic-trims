@@ -209,8 +209,16 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of (\w+) counters on ~$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "free", zones: "any", oncePerTurn: true, anyTurn: true, maxMvCounters: m[1]!.toLowerCase() };
   }
+  // Darksteel Monolith : « Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand. »
+  if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand$/i.test(l)) {
+    return { kind: "castAltGrant", cost: "free", zones: ["hand"], oncePerTurn: true, anyTurn: true, colorless: true };
+  }
   if ((m = /^once during each of your turns, you may cast an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell by paying life equal to its mana value rather than paying its mana cost$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "lifeForMv", zones: "any", spellTypes: [m[1]!.toLowerCase()], oncePerTurn: true };
+  }
+  // Zhulodok, Void Gorger : « Colorless spells you cast from your hand with mana value 7 or greater have "Cascade, cascade." »
+  if ((m = /^colorless spells you cast from your hand with mana value (\d+) or greater have "(cascade(?:, cascade)*)\.?"$/i.exec(l))) {
+    return { kind: "grantSpellKeyword", keyword: m[2]!.replace(/^c/, "C"), types: [], notTypes: [], colorless: true, minManaValue: parseInt(m[1]!, 10), fromHand: true };
   }
   // Ashad, the Lone Cyberman ; Rassilon, the War President : mots-clés de sort donnés (victime, conspiration).
   if ((m = /^(the first|each) ((?:non)?legendary )?((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spell you cast (from exile )?(each turn )?has (casualty \d+|conspire)$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[5]) {
@@ -316,7 +324,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const per =
       new RegExp(`^~ enters with (a|an|one|two|three|four|five) ${KIND} counters? on it for each (.+)$`, "i").exec(l) ??
       new RegExp(`^~ enters with (X) ${KIND} counters on it, where X is the number of (.+)$`, "i").exec(l) ??
-      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l);
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the number of (.+)$`, "i").exec(l) ??
+      new RegExp(`^~ enters with (a number of) ${KIND} counters on it equal to the (greatest mana value among cards in exile)$`, "i").exec(l);
     if (per && !/\btime (?:it|~) was kicked\b/i.test(per[3]!)) {
       const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, x: 1, "a number of": 1 };
       const spec = parseCount(per[3]!);
@@ -678,8 +687,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       if (/^you may play lands and cast spells from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: true, ...w };
       if (/^you may play lands from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: true, noSpells: true, ...w };
       if (/^you may cast spells from the top of your library$/i.test(body)) return { kind: "playFromTop", lands: false, ...w };
-      const typed = /^you may cast ((?:artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature)(?: and (?:artifact|creature|enchantment|instant|sorcery|planeswalker))?) spells from the top of your library$/i.exec(body);
-      if (typed) return { kind: "playFromTop", lands: false, spellTypes: typed[1]!.toLowerCase().split(" and "), ...w };
+      const typed = /^you may cast ((?:artifact|creature|enchantment|instant|sorcery|planeswalker|noncreature|colorless)(?: and (?:artifact|creature|enchantment|instant|sorcery|planeswalker|colorless))?) spells(?: and (colorless) spells)? from the top of your library$/i.exec(body);
+      if (typed) return { kind: "playFromTop", lands: false, spellTypes: [...typed[1]!.toLowerCase().split(" and "), ...(typed[2] ? ["colorless"] : [])], ...w };
       // Traveling Chocobo : « You may play lands and cast Bird spells from the top of your library. »
       const sub = /^you may (play lands and )?cast ([A-Z][a-z]+) spells from the top of your library$/.exec(body.charAt(0).toLowerCase() + body.slice(1));
       if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
@@ -1066,6 +1075,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parseSpellClass((m[2] ?? "").trim());
     if (!filter) return null;
     return { kind: "costReduction", amount: parseInt(m[3]!, 10) * (m[4]!.toLowerCase() === "more" ? -1 : 1), ...filter, nthEachTurn: m[1]!.toLowerCase() === "second" ? 2 : 3 };
+  }
+  // It That Heralds the End : « Colorless spells you cast with mana value 7 or greater cost {1} less to cast. »
+  if ((m = /^(.*?spells you cast) with mana value (\d+) or greater (cost \{\d+\} (?:less|more) to cast)$/i.exec(l))) {
+    const inner = parseStaticLine(`${m[1]!} ${m[3]!}`, opts);
+    return inner && inner.kind === "costReduction" ? { ...inner, minManaValue: parseInt(m[2]!, 10) } : null;
   }
   // Fortune Teller's Talent : « Spells you cast from anywhere other than your hand cost {1} less to cast. » ; Gravebreaker Lamia : « … from your graveyard … ».
   // Doc Aurlock, Grizzled Genius : « Spells you cast from your graveyard or from exile cost {2} less to cast. » ; « … from exile … ».

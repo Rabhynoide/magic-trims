@@ -297,7 +297,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
     // Ashad, Rassilon : mots-clés donnés au sort par un permanent (victime, conspiration, convocation, réplique).
     const earlierSpells = actor.castHistory?.turn === g.turn.number ? actor.castHistory.spells : [];
-    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells);
+    const spellGrants = grantedSpellKeywords(g, actor.id, typeLine, card.zone, earlierSpells, { colorless: data.colors.length === 0, manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) });
     // Ian Chesterton : réplique donnée, de coût égal au coût de mana du sort (702.56a).
     const printedKicker = kickerInfo(data, faceIndex) ?? (spellGrants.includes("Replicate") && (faceData?.manaCost || data.manaCost) ? { mana: faceData?.manaCost || data.manaCost, multi: true, replicate: true } : null);
     const kickOptions = printedKicker?.options;
@@ -399,7 +399,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     // Réductions de coût (Jet Medallion…).
-    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), zone: card.zone, ownerId: card.ownerId, targets: chosen });
+    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), zone: card.zone, ownerId: card.ownerId, targets: chosen });
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;

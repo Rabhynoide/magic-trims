@@ -52,7 +52,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (s.kind !== "playFromTop") continue;
       if (land && !s.lands) continue;
       if (!land && s.noSpells) continue;
-      if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : t === "colorless" ? (data?.colors.length ?? 0) === 0 : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
       if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;
@@ -263,6 +263,7 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
       if (st.kind !== "castAltGrant") continue;
       if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
       if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (st.colorless && (g.cardData[card.cardId]?.colors.length ?? 0) > 0) continue;
       if (st.oncePerTurn && ((!st.anyTurn && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number)) continue;
       if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;
       out.push({ source, cost: st.cost });

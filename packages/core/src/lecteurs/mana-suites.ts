@@ -62,6 +62,14 @@ export function lireManaSuites(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "mana" }>).restrict = { subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), abilities: true };
     return true;
   }
+  // Energy Tap : « Tap target untapped creature you control. If you do, add an amount of {C} equal to that creature's mana value. »
+  if ((m = /^(?:if you do, )?add an amount of \{([WUBRGC])\} equal to (that (?:creature|permanent)'s mana value|its mana value)$/i.exec(s)) && result.targets.length > 0) {
+    const amt = quantityOf(m[2]!, result.targets.length - 1);
+    if (amt) {
+      result.effects.push({ type: "manaPer", mana: m[1]!.toUpperCase(), amount: amt });
+      return true;
+    }
+  }
   // Elementalist's Palette : « Spend this mana only on costs that contain {X}. » (sort ou capacité dont le coût contient {X}).
   if (/^spend this mana only on costs that contain \{X\}$/i.test(s) && result.effects.at(-1)?.type === "manaPer") {
     (result.effects.at(-1) as Extract<Effect, { type: "manaPer" }>).xOnly = true;

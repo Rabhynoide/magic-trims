@@ -40,7 +40,7 @@ export interface Unless {
   /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
   xPower?: boolean;
   /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
-  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean };
+  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
   /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
   exileGraveyard?: { type?: string; top?: boolean };
   /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
@@ -55,6 +55,11 @@ export function parseWard(part: string): Unless | null {
   if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
   if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
   if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
+  // Ulamog, the Defiler : « Ward—Sacrifice two permanents. »
+  if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) (permanents|creatures|artifacts|lands)$/i.exec(p))) {
+    const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
+    if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
+  }
   return null;
 }
 

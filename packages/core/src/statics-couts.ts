@@ -7,13 +7,13 @@ import { cardTypeLine, countValue, stateHasCreatureType, stateOf } from "./stati
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
 
 /** Réduction du coût générique d'un sort lancé par ce joueur. */
-export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): number {
+export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; /** Valeur de mana du sort, X compris (It That Heralds the End). */ manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): number {
   return costReductions(g, playerId, spell).generic;
 }
 
 
 /** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: string[] } {
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: string[] } {
   let generic = 0;
   const colored: string[] = [];
   const type = spell.typeLine.toLowerCase();
@@ -33,6 +33,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           if (before !== s.nthEachTurn - 1) continue;
         }
         if (s.withX && !spell.hasX) continue;
+        if (s.minManaValue !== undefined && (spell.manaValue ?? 0) < s.minManaValue) continue;
         if (s.fromZone) {
           const z = spell.zone ?? "hand";
           if (s.fromZone === "graveyard" ? z !== "graveyard" : s.fromZone === "exile" ? z !== "exile" : s.fromZone === "graveyardOrExile" ? z !== "graveyard" && z !== "exile" : z === "hand") continue;

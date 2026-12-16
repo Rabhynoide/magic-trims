@@ -280,7 +280,7 @@ export interface KickerInfo {
  * has casualty 2 » ; Rassilon : « Each noncreature spell you cast from exile has conspire ») : « Casualty 2 », « Conspire ».
  * `earlier` : les sorts déjà lancés ce tour par ce joueur (avant celui-ci).
  */
-export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[]): string[] {
+export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine: string, fromZone: string, earlier: { typeLine: string }[], spellFacts?: { colorless: boolean; manaValue: number }): string[] {
   const out: string[] = [];
   const fits = (st: Extract<StaticAbility, { kind: "grantSpellKeyword" }>, t: string) => {
     const has = (type: string) => new RegExp(`\\b${type}\\b`, "i").test(t);
@@ -290,6 +290,9 @@ export function grantedSpellKeywords(g: GameState, playerId: PlayerId, typeLine:
     for (const st of staticsOf(g, g.cards[id]!)) {
       if (st.kind !== "grantSpellKeyword" || !fits(st, typeLine)) continue;
       if (st.fromExile && fromZone !== "exile") continue;
+      if (st.fromHand && fromZone !== "hand") continue;
+      if (st.colorless && !spellFacts?.colorless) continue;
+      if (st.minManaValue !== undefined && (spellFacts?.manaValue ?? 0) < st.minManaValue) continue;
       if (st.firstEachTurn && earlier.some((e) => fits(st, e.typeLine))) continue;
       if (!out.includes(st.keyword)) out.push(st.keyword);
     }

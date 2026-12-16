@@ -113,12 +113,12 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     }
     // Chrome Mox : la carte de la main à exiler (empreinte), choisie à la résolution.
     if (effect.type === "imprint" && !card.choices?.[index]) {
-      const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))));
+      const options = controller.zones.hand.filter((id) => !effect.notTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, g.cards[id]!))) && (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (effect.minManaValue === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) >= effect.minManaValue));
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         continue;
       }
-      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte de ta main (sans ${effect.notTypes.join(", ni ")}) à exiler avec l'empreinte` };
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte de ta main (${effect.colorless ? `incolore, valeur de mana ${effect.minManaValue ?? 0} ou plus` : `sans ${effect.notTypes.join(", ni ")}`}) à exiler avec l'empreinte` };
       return true;
     }
     // Ad Nauseam : chaque passe (révéler, mettre en main, perdre des PV) se joue ici, suivie d'une question « répéter ? ».
@@ -1462,12 +1462,14 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
       const defender = defenderId ? g.players[defenderId] : undefined;
       const options = defender && !defender.hasConceded ? [...defender.zones.battlefield] : [];
-      if (!defender || options.length <= effect.count) {
+      const host = card.ability ? g.cards[card.ability.sourceId] : undefined;
+      const sacCount = effect.countOf !== undefined ? Math.max(0, resolveAmount(effect.countOf, card.xValue ?? 0, 0, { quantity: (q) => ("counters" in q ? ((host?.zone !== "battlefield" && card.ability?.sourceCounters ? card.ability.sourceCounters : host?.counters)?.[q.counters] ?? 0) : 0) })) : effect.count;
+      if (!defender || options.length <= sacCount) {
         card.choices = { ...(card.choices ?? {}), [index]: options };
         continue;
       }
-      card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "permanent")} à sacrifier`, playerId: defender.id };
-      log(g, null, `${defender.name} choisit ${plural(effect.count, "permanent")} à sacrifier.`);
+      card.cardChoice = { index, options, min: sacCount, max: sacCount, label: `Choisis ${plural(sacCount, "permanent")} à sacrifier`, playerId: defender.id };
+      log(g, null, `${defender.name} choisit ${plural(sacCount, "permanent")} à sacrifier.`);
       return true;
     }
     // Risen Reef : un terrain du dessus peut aller sur le champ de bataille (sinon en main).
@@ -1839,7 +1841,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const mvOk = (id: CardInstanceId) => {
         if (!mv) return true;
         const v = g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0;
-        return mv.cmp === "lt" ? v < bound : mv.cmp === "eq" ? v === bound : v <= bound;
+        return mv.cmp === "lt" ? v < bound : mv.cmp === "eq" ? v === bound : mv.cmp === "ge" ? v >= bound : v <= bound;
       };
       // Praetor's Grasp : on cherche dans la bibliothèque d'un joueur ciblé (le lanceur choisit).
       const libraryOwner = effect.libraryOf !== undefined && legal[effect.libraryOf] && targets[effect.libraryOf]?.kind === "player" ? g.players[targets[effect.libraryOf]!.id] : undefined;
@@ -1851,7 +1853,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       const searcher = chooser;
       const hijacker = !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
       if (hijacker) chooser = g.players[hijacker]!;
-      const colorOk = (id: CardInstanceId) => !effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c));
+      const colorOk = (id: CardInstanceId) => (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (!effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c)));
       const nameOk = (id: CardInstanceId) => !effect.names || (g.cardData[g.cards[id]!.cardId]?.name ?? "").split(" // ").some((n) => effect.names!.includes(n));
       // Circuitous Route : « basic land cards and/or Gate cards » : `orTypes` (sans la restriction « de base »).
       // Imperial Recruiter : force ou endurance imprimée (un « * » vaut 0 dans la bibliothèque, 208.3).
@@ -1872,9 +1874,9 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
       if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
-        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
-        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : "au plus"} ${bound}` : "",
+        mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : mv.cmp === "ge" ? "au moins" : "au plus"} ${bound}` : "",
       ]
         .filter(Boolean)
         .join(", ");

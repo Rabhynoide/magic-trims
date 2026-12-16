@@ -210,8 +210,8 @@ export function flushTriggers(g: GameState): boolean {
         const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
         const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
         const given = (granted ?? []).flatMap((text, i) => {
-          const trigger = parsePermanentAbilities(text, sourceName).triggers[0];
-          return trigger ? [{ trigger, index: GRANTED_KEY + i, grantedText: text }] : [];
+          // Zhulodok : « Cascade, cascade » donné au sort : une capacité déclenchée par mot-clé.
+          return parsePermanentAbilities(text, sourceName).triggers.map((trigger, j) => ({ trigger, index: GRANTED_KEY + i + j * 100, grantedText: text }));
         });
         [...own, ...given].forEach(({ trigger, index, grantedText }) => {
           if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;

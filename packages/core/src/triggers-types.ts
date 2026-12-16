@@ -465,6 +465,8 @@ export interface CastFilter {
   /** Au moins un de ces sous-types (Merfolk, Aura, Spirit…). */
   subtypes?: string[];
   minManaValue?: number;
+  /** Kozilek's Unsealing : « with mana value 4, 5, or 6 » (une de ces valeurs exactement). */
+  manaValues?: number[];
   /** D'où le sort est lancé. */
   from?: "hand" | "notHand";
   hasX?: boolean;

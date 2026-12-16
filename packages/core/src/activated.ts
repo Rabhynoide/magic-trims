@@ -193,6 +193,14 @@ function parseActivationCost(text: string): ActivationCost | null {
       cost.sacrifice = { ...filter, controller: "you", ...(m[3] ? { orVehicle: true } : {}) };
       cost.sacrificeCount = { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]!.toLowerCase()]!;
     }
+    // Food Chain : « Exile a creature you control » : comme un sacrifice, mais le permanent choisi est exilé (`sacrificeExile`).
+    else if ((m = /^exile (a|an|another) (.+?) you control$/i.exec(part)) && !/\bcards?\b/i.test(m[2]!)) {
+      const filter = parsePermanentFilterText(`${m[2]!} you control`) ?? null;
+      if (!filter) return null;
+      cost.sacrificeExile = true;
+      cost.sacrifice = { ...filter, controller: "you" };
+      if (/^another$/i.test(m[1]!)) cost.sacrificeOther = true;
+    }
     // Quirion Ranger, Wirewood Symbiote : « Return a Forest you control to its owner's hand ».
     // Multani, Yavimaya's Avatar : « Return two lands you control to their owner's hand ».
     else if ((m = /^return (a|an|two|three) (.+?) you control to (?:its|their) owner's hand$/i.exec(part))) {
@@ -312,6 +320,11 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
   for (const part of parts) {
     if (/^tap (?:~|it|him|her|this creature)$/i.test(part)) {
       out.tapSelf = true;
+      continue;
+    }
+    // Ugin's Binding : « exile ~ from your graveyard » (la source, qui doit être dans le cimetière).
+    if (/^exile (?:~|this card) from your graveyard$/i.test(part)) {
+      out.exileSelfFromGraveyard = true;
       continue;
     }
     // Meanders Guide : « tap another untapped Merfolk you control » (la source n'est jamais choisie).
@@ -680,7 +693,7 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
   const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
   // Canalisation (« Discard this card ») : depuis la main.
-  const zone = cost.discardSelf || cost.fromHand ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
+  const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus
   // (Ancient Tomb : « This land deals 2 damage to you ») ne change rien : la capacité ne passe pas par la pile (605.3b) et tout s'applique à l'activation.
   const manaKind = (e: { type: string }) => e.type === "mana" || e.type === "manaAny" || e.type === "manaPer" || e.type === "manaCombo";

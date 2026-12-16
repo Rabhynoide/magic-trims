@@ -16,6 +16,8 @@ export function parseSpellFilter(text: string): SpellFilter | null {
   for (const w of text.toLowerCase().replace(/,? or /g, ",").split(/,\s*/).filter(Boolean)) {
     if (w === "legendary") filter.legendary = true;
     else if (w === "colorless") filter.colorless = true;
+    else if (w === "multicolored") filter.multicolored = true;
+    else if (w === "monocolored") filter.monocolored = true;
     // « permanent spell » (Lithoform Engine) : ni éphémère ni rituel (110.4b).
     else if (w === "permanent") filter.notTypes.push("instant", "sorcery");
     else if (w.startsWith("legendary ") && [...CARD_TYPES, "instant", "sorcery"].includes(w.slice(10))) {
@@ -380,6 +382,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.spell.opponentControls && card.controllerId === casterId) return false;
     if (spec.singleTarget && (card.targets?.length ?? 0) !== 1) return false;
     if (spec.spell.colorless && colorsOf(g, card).length > 0) return false;
+    if (spec.spell.multicolored && colorsOf(g, card).length < 2) return false;
+    if (spec.spell.monocolored && colorsOf(g, card).length !== 1) return false;
     if (spec.spell.maxManaValue !== undefined) {
       const face = faceData(g, card);
       const xs = (face.data?.manaCost?.match(/\{X\}/g) ?? []).length;

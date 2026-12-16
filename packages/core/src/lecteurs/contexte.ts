@@ -295,9 +295,12 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   // Nom complet, faces d'une carte double, et nom court d'un légendaire (« Vito » pour « Vito, Thorn of the Dusk Rose »).
   // « When you cast this spell, … » (Ancestral Communion) : une capacité déclenchée du sort, lue par triggers.ts.
   // Tempête (702.40) : « Storm » est la capacité déclenchée du sort, lue par triggers.ts.
+  // Ugin's Binding : « Whenever you cast …, you may exile this card from your graveyard. When you do, … » : une capacité déclenchée qui ne fonctionne que
+  // depuis le cimetière (`fromGraveyard`), jamais celle du sort lui-même : lue par triggers.ts, pas par la lecture du sort.
   const isCastTrigger = (line: string) =>
     /^storm$/i.test(line.trim()) ||
-    /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self);
+    /^When you cast ~[ ,]/i.test(line.trim()) && parsePermanentAbilities(line.trim(), cardName).triggers.some((t) => t.condition.on === "cast" && t.condition.self) ||
+    (/^Whenever /i.test(line.trim()) && /\bfrom your graveyard\b/i.test(line) && ((r) => r.unknown.length === 0 && r.triggers.length === 1 && !!r.triggers[0]!.fromGraveyard)(parsePermanentAbilities(line.trim(), cardName)));
   const text = selfToTilde(oracleText, cardName)
     .split("\n")
     .filter((line) => !isCastTrigger(line))

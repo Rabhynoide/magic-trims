@@ -263,6 +263,8 @@ export type StaticAbility =
       legendary?: boolean;
       subtypes?: string[];
       colorless?: boolean;
+      /** It That Heralds the End : « … spells you cast with mana value 7 or greater cost {1} less » (X compris, 202.3e). */
+      minManaValue?: number;
       /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
       firstEachTurn?: boolean;
       /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
@@ -345,7 +347,7 @@ export type StaticAbility =
    * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
-  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string }
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
   /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
@@ -355,7 +357,7 @@ export type StaticAbility =
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
-  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string }
+  | { kind: "grantSpellKeyword"; keyword: string; types: string[]; notTypes: string[]; nonlegendary?: boolean; fromExile?: boolean; firstEachTurn?: boolean; /** Peri Brown : « The first historic spell you cast each turn has convoke » (artefact, légendaire ou Saga, 700.6). */ historic?: boolean; /** Ian Chesterton : « Each Saga spell you cast has replicate » (sous-type du sort). */ subtype?: string; /** Zhulodok : « Colorless spells you cast from your hand with mana value 7 or greater » : le sort n'a aucune couleur. */ colorless?: boolean; /** Valeur de mana minimale du sort (X compris). */ minManaValue?: number; /** Seulement un sort lancé depuis la main. */ fromHand?: boolean }
   /** Mariposa Military Base : « You may have this land enter tapped. If you do, you get two rad counters. » (le joueur choisit en jouant le terrain). */
   | { kind: "entersTappedForRad"; count: number }
   /** « This land enters tapped. » */
@@ -679,6 +681,8 @@ export interface PermFilter {
 export type CountSpec =
   /** The Swarmlord : « for each time you've cast your commander from the command zone this game » (total, tous vos commandants). */
   | { kind: "commanderCasts" }
+  /** Ulamog, the Defiler : « the greatest mana value among cards in exile » (toutes les cartes exilées, de tous les joueurs). */
+  | { kind: "greatestExileMv" }
   | { kind: "permanents"; filter: PermFilter }
   /** « color among permanents you control » */
   | { kind: "colors"; filter: PermFilter }

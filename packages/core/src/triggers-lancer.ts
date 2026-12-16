@@ -51,6 +51,8 @@ export function parseCastFilter(text: string): CastFilter | null {
       if (!targets) return null;
       f.targets = targets;
     }
+    else if ((m = / with mana value (\d+(?:(?:,| or|, or) \d+)+)$/i.exec(t))) f.manaValues = m[1]!.split(/\D+/).filter(Boolean).map(Number);
+    else if ((m = / with mana value (\d+)$/i.exec(t))) f.manaValues = [parseInt(m[1]!, 10)];
     else if ((m = / with mana value (\d+) or greater$/i.exec(t))) f.minManaValue = parseInt(m[1]!, 10);
     else if ((m = / with mana value (\d+) or less$/i.exec(t))) f.maxManaValue = parseInt(m[1]!, 10);
     else if ((m = / with \{X\} in its mana cost$/i.exec(t))) f.hasX = true;
@@ -180,6 +182,7 @@ export function castFilterMatches(f: CastFilter, spell: CastRecord): boolean {
     if (!f.subtypes.some((s) => new RegExp(`\\b${s}\\b`, "i").test(sub) || (changeling && isCreatureSubtype(s)))) return false;
   }
   if (f.minManaValue !== undefined && spell.manaValue < f.minManaValue) return false;
+  if (f.manaValues && !f.manaValues.includes(spell.manaValue)) return false;
   if (f.from === "hand" && !spell.fromHand) return false;
   if (f.from === "notHand" && spell.fromHand) return false;
   if (f.hasX && !spell.hasX) return false;
