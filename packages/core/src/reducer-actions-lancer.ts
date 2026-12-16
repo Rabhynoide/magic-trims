@@ -702,6 +702,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     else delete cast.colorsSpent;
     // « if {B}{B} was spent to cast it » : le mana dépensé reste noté sur le permanent (603.4, vérifié au déclenchement).
     cast.manaSpentCast = payment.spent.filter((t) => /^[WUBRGC]$/.test(t)).join("");
+    cast.snowSpentCast = payment.snowSpent.join("");
     if (fromHand) cast.castFromHand = true;
     if (fromZone === "exile") cast.castFromExile = true;
     else delete cast.castFromExile;

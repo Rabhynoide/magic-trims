@@ -179,7 +179,7 @@ export function payMana(
   what: string,
   spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number },
   payWith?: ManaSource[],
-): { spent: ManaType[]; life: number; riders: NonNullable<PlayerState["manaRiders"]> } {
+): { spent: ManaType[]; life: number; snowSpent: ManaType[]; riders: NonNullable<PlayerState["manaRiders"]> } {
   const cost = parseManaCost(costText);
   const xCost = /\{X\}/i.test(costText);
   // Le mana réservé (Primal Beyond…) compte seulement pour les sorts du bon type.
@@ -209,7 +209,7 @@ export function payMana(
       tapForMana(g, actor, card, choice);
     }
   }
-  let payment = payFromPool(poolWith(), cost, x, extraGeneric);
+  let payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana);
   // Essai sans copie : si même toutes les sources possibles ne suffisent pas, le paiement automatique échouera
   // (il n'engage que ces sources-là) ; inutile de les engager une à une.
   if (!payment.ok && !manual && g === V.dryState && manaSurelyShort(g, actor, poolWith(), cost, x, extraGeneric, excludeId ?? "", spell, xCost)) {
@@ -219,11 +219,11 @@ export function payMana(
     const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
     if (source) V.paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
-      const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : "du mana";
+      const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : payment.need.kind === "snow" ? "du mana d'une source neige ({S})" : "du mana";
       throw new ActionError(`Pas assez de mana pour ${what} : il manque ${missing}.`);
     }
     tapForMana(g, actor, source.card, source.choice);
-    payment = payFromPool(poolWith(), cost, x, extraGeneric);
+    payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana);
   }
   // Le mana réservé est dépensé en premier.
   const reserved = usable();
@@ -260,9 +260,11 @@ export function payMana(
     });
   }
   actor.manaPool = newPool;
+  // Le mana neige dépensé sort de la réserve (au plus ce qu'il reste par couleur).
+  if (actor.snowMana) for (const m of MANA_TYPES) actor.snowMana[m] = Math.min(Math.max(0, actor.snowMana[m] - payment.snowSpent.filter((t) => t === m).length), newPool[m]);
   if (actor.manaRiders?.length === 0) delete actor.manaRiders;
   if (payment.life > 0) payLife(g, actor, payment.life);
-  return { spent: payment.spent, life: payment.life, riders };
+  return { spent: payment.spent, life: payment.life, snowSpent: payment.snowSpent, riders };
 }
 
 
