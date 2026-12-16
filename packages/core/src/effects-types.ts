@@ -331,6 +331,8 @@ export interface PermanentFilter {
   historic?: boolean;
   /** « basic land » : supertype « Basic ». */
   basic?: boolean;
+  /** « snow land », « snow permanent » : supertype « Snow » (205.4a) ; « nonsnow creature » passe par `notTypes: ["snow"]`. */
+  snow?: boolean;
   /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
   nontoken?: boolean;
   token?: boolean;

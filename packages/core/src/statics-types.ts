@@ -648,6 +648,9 @@ export interface PermFilter {
   orSubtype?: string;
   /** « Nonbasic lands » : sans le supertype de base. */
   nonbasic?: boolean;
+  /** « snow permanents », « nonsnow creatures » : supertype Snow (205.4a). */
+  snow?: boolean;
+  nonsnow?: boolean;
   /** Hagra Mauling : « basic lands ». */
   basic?: boolean;
   /** « Non-Archon creatures » : sans ce type de créature. */
