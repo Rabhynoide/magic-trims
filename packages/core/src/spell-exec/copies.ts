@@ -1,5 +1,5 @@
 import { editCardOf, editCard } from "../etat-copie.js";
-import { isCreature } from "../combat.js";
+import { creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
@@ -204,6 +204,55 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       }
       for (let i = 0; i < effect.times; i++) copySpellOnStack(g, spell, caster.id, effect.newTargets);
       log(g, null, `${caster.name} copie ${cardName(g, spell)}${effect.times > 1 ? ` ${effect.times} fois` : ""}.`);
+      break;
+    }
+    case "tokenCopyOfChosenEach": {
+      // Benthic Anomaly : pour chaque adversaire (ordre du tour), le lanceur choisit à la résolution une créature qu'il contrôle (608.2c : pas une cible),
+      // puis laquelle copier ; force et endurance de la copie = totaux des créatures choisies, lus à la résolution (608.2h, 707.9b ; 107.1b : un total
+      // négatif est gardé, l'effet fixe la force et l'endurance).
+      const chosen: CardInstance[] = [];
+      for (const opp of opponentsOf(g, caster.id)) {
+        const options = opp.zones.battlefield.map((id) => g.cards[id]!).filter((x) => x.zone === "battlefield" && matchesPermanent(g, x, effect.filter, caster.id));
+        if (options.length === 0) continue;
+        const best = [...options].sort((a, b) => creatureStats(g, b).power - creatureStats(g, a).power)[0]!;
+        const pick = options.length === 1 ? best.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle créature de ${opp.name} choisir ?`, options.map((x) => ({ id: x.instanceId, cardId: x.instanceId, label: cardName(g, x) })), best.instanceId);
+        chosen.push(g.cards[pick]!);
+      }
+      if (chosen.length === 0) {
+        log(g, null, `${sourceName} : aucun adversaire ne contrôle de créature, aucun jeton n'est créé.`);
+        break;
+      }
+      const total = chosen.reduce((t, x) => { const st = creatureStats(g, x); return { power: t.power + st.power, toughness: t.toughness + st.toughness }; }, { power: 0, toughness: 0 });
+      const copiedId = chosen.length === 1 ? chosen[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle créature copier ?`, chosen.map((x) => ({ id: x.instanceId, cardId: x.instanceId, label: cardName(g, x) })), chosen[0]!.instanceId);
+      const copied = g.cards[copiedId]!;
+      const values = copiable(g, copied);
+      const except = { ...(effect.except ?? {}), ...(effect.totalPT ? { power: String(total.power), toughness: String(total.toughness) } : {}) };
+      const dataId = Object.keys(except).length > 0 ? copyDataWith(g, values.dataId, values.faceIndex, except) : values.dataId;
+      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+        const instance = newInstance(g, dataId, caster.id, "battlefield");
+        instance.faceIndex = dataId === values.dataId ? values.faceIndex : 0;
+        instance.isToken = true;
+        instance.summoningSick = true;
+        caster.zones.battlefield.push(instance.instanceId);
+        noteObject(instance.instanceId);
+        emitEnters(g, instance);
+      }
+      log(g, null, `${caster.name} choisit ${chosen.map((x) => cardName(g, x)).join(", ")} et crée un jeton copie de ${cardName(g, copied)}${effect.totalPT ? ` (${total.power}/${total.toughness})` : ""}.`);
+      break;
+    }
+    case "copyAllOnStack": {
+      // Ulalek, Fused Atrocity (707.10) : les sorts que contrôle le joueur à la résolution, puis ses autres capacités activées et déclenchées
+      // (celle qui se résout exclue ; les capacités de mana ne vont jamais sur la pile, 605.3b). La liste est fixée avant la première copie.
+      const mine = g.stack.map((id) => g.cards[id]).filter((c): c is CardInstance => !!c && c.zone === "stack" && c.controllerId === caster.id && c.instanceId !== source.instanceId);
+      const spells = mine.filter((c) => !c.ability);
+      const abilities = effect.abilities ? mine.filter((c) => c.ability) : [];
+      for (const sp of spells) copySpellOnStack(g, sp, caster.id, effect.newTargets);
+      for (const ab of abilities) copyAbilityOnStack(g, ab, caster.id, effect.newTargets);
+      const parts = [
+        ...(spells.length > 0 ? [spells.map((c) => cardName(g, c)).join(", ")] : []),
+        ...(abilities.length > 0 ? [`${plural(abilities.length, "capacité", "capacités")} (${abilities.map((c) => c.ability!.sourceName).join(", ")})`] : []),
+      ];
+      log(g, null, parts.length > 0 ? `${caster.name} copie ${parts.join(", puis ")}.` : `${caster.name} n'a aucun sort ni capacité à copier.`);
       break;
     }
     case "copyForEachOtherTarget": {

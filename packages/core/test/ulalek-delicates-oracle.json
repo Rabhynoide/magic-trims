@@ -1,0 +1,74 @@
+[
+  {
+    "name": "Echoes of Eternity",
+    "manaCost": "{3}{C}{C}{C}",
+    "manaValue": 6.0,
+    "typeLine": "Kindred Enchantment — Eldrazi",
+    "oracleText": "If a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time.\nWhenever you cast a colorless spell, copy it. You may choose new targets for the copy. (A copy of a permanent spell becomes a token.)",
+    "colors": [],
+    "colorIdentity": []
+  },
+  {
+    "name": "Scorched Ruins",
+    "manaCost": "",
+    "manaValue": 0.0,
+    "typeLine": "Land",
+    "oracleText": "If this land would enter, sacrifice two untapped lands instead. If you do, put this land onto the battlefield. If you don't, put it into its owner's graveyard.\n{T}: Add {C}{C}{C}{C}.",
+    "colors": [],
+    "colorIdentity": []
+  },
+  {
+    "name": "Hideous Taskmaster",
+    "manaCost": "{6}{R}",
+    "manaValue": 7.0,
+    "typeLine": "Creature — Eldrazi",
+    "oracleText": "Devoid (This card has no color.)\nWhen you cast this spell, for each opponent, gain control of up to one target creature that player controls until end of turn. Untap those creatures. They gain trample, haste, and annihilator 1 until end of turn.\nTrample, haste, annihilator 1 (Whenever this creature attacks, defending player sacrifices a permanent of their choice.)",
+    "colors": [],
+    "colorIdentity": [
+      "R"
+    ],
+    "power": "7",
+    "toughness": "2"
+  },
+  {
+    "name": "Ulalek, Fused Atrocity",
+    "manaCost": "{C/W}{C/U}{C/B}{C/R}{C/G}",
+    "manaValue": 5.0,
+    "typeLine": "Legendary Creature — Eldrazi",
+    "oracleText": "Devoid (This card has no color.)\nWhenever you cast an Eldrazi spell, you may pay {C}{C}. If you do, copy all spells you control, then copy all other activated and triggered abilities you control. You may choose new targets for the copies. (Mana abilities can't be copied.)",
+    "colors": [],
+    "colorIdentity": [
+      "B",
+      "G",
+      "R",
+      "U",
+      "W"
+    ],
+    "power": "2",
+    "toughness": "5"
+  },
+  {
+    "name": "Benthic Anomaly",
+    "manaCost": "{6}{U}",
+    "manaValue": 7.0,
+    "typeLine": "Creature — Eldrazi Serpent",
+    "oracleText": "Devoid (This card has no color.)\nWhen you cast this spell, for each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures, except its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature.",
+    "colors": [],
+    "colorIdentity": [
+      "U"
+    ],
+    "power": "7",
+    "toughness": "8"
+  },
+  {
+    "name": "Eldrazi Mimic",
+    "manaCost": "{2}",
+    "manaValue": 2.0,
+    "typeLine": "Creature — Eldrazi",
+    "oracleText": "Whenever another colorless creature you control enters, you may have this creature's base power and toughness become equal to that creature's power and toughness until end of turn.",
+    "colors": [],
+    "colorIdentity": [],
+    "power": "2",
+    "toughness": "1"
+  }
+]

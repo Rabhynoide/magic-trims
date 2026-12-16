@@ -334,7 +334,7 @@ export type StaticAbility =
   /** Faeburrow Elder, Sisay : « ~ gets +1/+1 for each color among (other legendary) permanents you control ». */
   | { kind: "selfPump"; power: number; toughness: number; count: CountSpec }
   /** Yarok (`entering`), Twinflame Travelers (`subtype`) : les capacités déclenchées se déclenchent une fois de plus. */
-  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean; /** Felix Five-Boots : « a creature you control dealing combat damage to a player causes … to trigger ». */ combatDamageToPlayer?: boolean }
+  | { kind: "triggerDoubler"; entering?: boolean; /** Panharmonicon : seuls les permanents de ces types qui arrivent comptent (« an artifact or creature entering »). */ enteringTypes?: string[]; /** Traveling Chocobo : « a land or Bird you control entering ». */ enteringYours?: boolean; subtype?: string; /** Harmonic Prodigy : « a Shaman or another Wizard » ; `other` exclut le permanent lui-même. */ subtypes?: { subtype: string; other: boolean }[]; legendaryCreature?: boolean; /** Felix Five-Boots : « a creature you control dealing combat damage to a player causes … to trigger ». */ combatDamageToPlayer?: boolean; /** Echoes of Eternity : la source est un sort incolore ou un autre permanent incolore de son contrôleur. */ colorlessSpellOrOther?: boolean }
   /** « Players have no maximum hand size. » */
   | { kind: "noMaxHandSizeAll" }
   /** « This Vehicle enters with X +1/+1 counters on it » : `count` est un nombre ou « X » (la valeur payée). */
@@ -389,8 +389,9 @@ export type StaticAbility =
   /**
    * Mox Diamond : « If this artifact would enter, you may discard a land card instead. If you do, put this artifact onto the battlefield.
    * If you don't, put it into its owner's graveyard. » Lake of the Dead : « … sacrifice a Swamp instead … » (614.12 : remplacement à l'arrivée).
+   * Scorched Ruins, Lotus Vale : « sacrifice two untapped lands instead » (`count`, `untapped`) ; Soldevi Excavations : « an untapped Island ».
    */
-  | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string } }
+  | { kind: "entersInstead"; optional: boolean; pay: { discard: string } | { sacrifice: string; count?: number; untapped?: boolean } }
   /** Aesi, Azusa : « You may play an additional land on each of your turns. » */
   /** `everyone` : Rites of Flourishing, « Each player may play an additional land on each of their turns. » */
   | { kind: "extraLandPlays"; count: number; everyone?: boolean }

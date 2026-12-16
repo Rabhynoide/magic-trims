@@ -2,7 +2,7 @@
  * Copies de sorts, de capacités et de permanents
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : copier un sort ou une capacité (nouvelles cibles), copies retardées, jetons copies et leurs suites (célérité, sacrifice en fin de tour).
- * Effets produits : `untapSelf`, `copyTriggered`, `rampage`, `counterSelf`, `becomeRenowned`, `moveCounterToEvent`, `lifeForMana`, `doubleEventX`, `copyEventAbility`, `delayedCopyTriggers`, `copyStackSpell`, `delayedCopyCast`, `copySpell`, `copyEventCard`, `copyExiledForOthers`, `handToBottomDraw`, `copyEach`, `copySelf`, `copyEquipped`.
+ * Effets produits : `untapSelf`, `copyTriggered`, `rampage`, `counterSelf`, `becomeRenowned`, `moveCounterToEvent`, `lifeForMana`, `doubleEventX`, `copyEventAbility`, `delayedCopyTriggers`, `copyStackSpell`, `copyAllOnStack`, `tokenCopyOfChosenEach`, `delayedCopyCast`, `copySpell`, `copyEventCard`, `copyExiledForOthers`, `handToBottomDraw`, `copyEach`, `copySelf`, `copyEquipped`.
  */
 import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
@@ -128,7 +128,28 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
-  if (NOUVELLES_CIBLES_SUITE.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility")) {
+  // Benthic Anomaly : « for each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures, except its power is
+  // equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature. »
+  if ((m = /^for each opponent, choose an? (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, "");
+    const copy = /^create a token that's a copy of one of those (?:creatures|permanents)(?:, except (its power is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures,? and )?(.+))?$/i.exec(next);
+    const except = copy?.[2] ? parseCopyExcept(copy[2]) : undefined;
+    if (copy && except !== null && (!copy[1] || copy[2])) {
+      result.effects.push({ type: "tokenCopyOfChosenEach", filter: { ...parsePermanentFilter(m[1]!)!, controller: "notYou" }, ...(copy[1] ? { totalPT: true } : {}), ...(except ? { except } : {}) });
+      followUps.push(/^create a token that's a copy of one of those /i);
+      return true;
+    }
+  }
+  // Ulalek, Fused Atrocity : « copy all spells you control, then copy all other activated and triggered abilities you control ».
+  if ((m = /^copy all spells you control(, then copy all other activated and triggered abilities you control)?$/i.exec(s))) {
+    result.effects.push({ type: "copyAllOnStack", abilities: !!m[1] });
+    return true;
+  }
+  if (/^(?:then )?copy all other activated and triggered abilities you control$/i.test(s) && prev?.type === "copyAllOnStack") {
+    prev.abilities = true;
+    return true;
+  }
+  if (NOUVELLES_CIBLES_SUITE.test(s) && (prev?.type === "copyTriggered" || prev?.type === "copyStackSpell" || prev?.type === "copyEventAbility" || prev?.type === "copyAllOnStack")) {
     prev.newTargets = true;
     return true;
   }

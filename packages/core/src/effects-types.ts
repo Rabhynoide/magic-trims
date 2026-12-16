@@ -1511,7 +1511,7 @@ type EffectBase =
    * « Creatures you control have base power and toughness X/X » ; Tanazir Quandrix : « … become equal to ~'s power and toughness »
    * (`fromSource`, valeurs lues à la résolution, 608.2h ; `exceptSelf` : « other creatures »).
    */
-  | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Admiral Brass, Unsinkable : « It has base power and toughness 4/4. » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Mass Diminish, Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number }
+  | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement ; avec `toughness`, Eldrazi Mimic : la force et l'endurance). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Admiral Brass, Unsinkable : « It has base power and toughness 4/4. » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Mass Diminish, Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number }
   /** Warkite Marauder : « target creature … loses all abilities … until end of turn » (couche 6, 613.1f ; effet stocké, 611.2c). */
   | { type: "loseAllAbilities"; target: number; /** Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean }
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
@@ -1554,7 +1554,7 @@ type EffectBase =
   | { type: "takeControlChosen"; who: Who; attacking?: boolean }
   /** The Nipton Lottery : « Choose a creature at random » (le permanent tiré devient « that creature » pour la suite). */
   | { type: "chooseRandomPermanent"; filter: PermanentFilter }
-  | { type: "takeControl"; target?: number; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean; /** Kellogg : « for as long as you control ~ » (611.2b). */ whileControlSource?: boolean }
+  | { type: "takeControl"; target?: number; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Kellogg : « for as long as you control ~ » (611.2b). */ whileControlSource?: boolean }
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
@@ -1904,6 +1904,14 @@ type EffectBase =
    */
   | { type: "delayedCopyTriggers"; texts: string[]; repeat?: boolean; chooseType?: boolean; /** Ce qui sera copié, pour le journal (« le prochain sort ou la prochaine capacité à {X} »). */ label?: string }
   /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
+  /** Ulalek, Fused Atrocity : « copy all spells you control, then copy all other activated and triggered abilities you control » (707.10 : les objets copiés sont ceux de la pile à la résolution ; `abilities` : puis les capacités, sauf celle qui se résout). */
+  /**
+   * Benthic Anomaly : « for each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures, except its power
+   * is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature. »
+   * Choix à la résolution (pas des cibles) ; `totalPT` : force et endurance de la copie = totaux des créatures choisies (707.9b).
+   */
+  | { type: "tokenCopyOfChosenEach"; filter: PermanentFilter; totalPT?: boolean; except?: CopyExcept }
+  | { type: "copyAllOnStack"; abilities: boolean; newTargets?: boolean }
   | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
   /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
   | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
@@ -2107,6 +2115,8 @@ export interface CopyExcept {
   noManaCost?: boolean;
   /** Mercurial Pretender : « except it has "{2}{U}{U}: Return this creature to its owner's hand." » : capacités en plus, lignes du texte Oracle. */
   abilities?: string[];
+  /** Benthic Anomaly : « it's a colorless Eldrazi creature » : types de carte remplacés (205.1a ; les supertypes restent). */
+  setTypes?: string[];
   /** The Eleventh Hour : « except it's a legendary Alien named Prisoner Zero » : légendaire, sous-types remplacés, nouveau nom. */
   legendary?: boolean;
   setSubtypes?: string[];

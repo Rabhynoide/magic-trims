@@ -66,7 +66,9 @@ export function flushTriggers(g: GameState): boolean {
         ...(() => {
           const st = characteristics(g, c);
           const lines = layeredAbilityLines(st);
-          return lines.length > 0 || st.keywords.includes("myriad") ? { granted: [...lines, ...(st.keywords.includes("myriad") ? ["Myriad"] : [])] } : {};
+          // Myriade, annihilateur N gagnés (Hideous Taskmaster, Eldrazi Conscription) : la capacité déclenchée du mot-clé.
+          const kw = [...(st.keywords.includes("myriad") ? ["Myriad"] : []), ...st.keywords.filter((k) => /^annihilator \d+$/.test(k)).map((k) => `Annihilator ${k.slice(12)}`)];
+          return lines.length > 0 || kw.length > 0 ? { granted: [...lines, ...kw] } : {};
         })(),
       }));
       // « Quand ~ meurt » : la carte regarde en arrière, depuis le cimetière (ou disparue si c'est un jeton).
