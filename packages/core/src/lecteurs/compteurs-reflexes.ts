@@ -329,13 +329,13 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     }
   }
   // Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, transform ~, and create three Treasure tokens. »
-  if ((m = new RegExp(`^(?:then )?if (?:there are ${NUM} or more ([\\w+/-]+) counters on (?:it|~)|~ has ${NUM} or more ([\\w+/-]+) counters on it), (.+)$`, "i").exec(s)) && typeof amount((m[1] ?? m[3])!) === "number") {
-    const kind = counterKind((m[2] ?? m[4])!);
-    c.pendingSelfCounters = { from: result.effects.length, kind, atLeast: amount((m[1] ?? m[3])!) as number };
-    s = c.s = m[5]!.replace(/^remove those counters(?=,| and|$)/i, `remove all ${kind} counters from ~`);
+  if ((m = new RegExp(`^(?:then )?if (?:there are ${NUM} or more ([\\w+/-]+) counters on (?:it|~)|~ has ${NUM} or more ([\\w+/-]+) counters on it|it has ${NUM} or more ([\\w+/-]+) counters on it), (.+)$`, "i").exec(s)) && typeof amount((m[1] ?? m[3] ?? m[5])!) === "number" && !(m[5] && result.effects.at(-1)?.type === "counterEvent")) {
+    const kind = counterKind((m[2] ?? m[4] ?? m[6])!);
+    c.pendingSelfCounters = { from: result.effects.length, kind, atLeast: amount((m[1] ?? m[3] ?? m[5])!) as number };
+    s = c.s = m[7]!.replace(/^remove (?:those counters|all of them)(?=,| and|$)/i, `remove all ${kind} counters from ~`);
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
     // Une suite d'actions sans cible (« remove …, transform ~, and create … ») : lue comme un texte à part.
-    if (/, /.test(s)) {
+    if (/, | and create /.test(s)) {
       const rest = parseSpellEffects(`${s}.`, cardName);
       if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
         result.effects.push(...rest.effects);

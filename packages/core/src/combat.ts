@@ -320,7 +320,10 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_HASTE) && !hasKeyword(g, blocker, "Haste")) return true;
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_DEFENDER) && !hasKeyword(g, blocker, "Defender")) return true;
     for (const k of granted) {
-      if (k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX) && !hasCreatureType(g, blocker, k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length).replace(/^./, (c) => c.toUpperCase()))) return true;
+      if (!k.startsWith(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX)) continue;
+      const wanted = k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length);
+      // Rime Transfusion : « snow » est un supertype, pas un type de créature.
+      if (wanted === "snow" ? !/\bSnow\b/.test(cardTypeLine(g, blocker)) : !hasCreatureType(g, blocker, wanted.replace(/^./, (c) => c.toUpperCase()))) return true;
     }
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_FLYING_REACH) && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return true;
   }

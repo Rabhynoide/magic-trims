@@ -188,6 +188,11 @@ export function lireCombatControle(c: Lecture): boolean {
     });
     return true;
   }
+  // Cone of Cold : « Until your next turn, creatures your opponents control enter tapped. »
+  if (/^until your next turn, creatures your opponents control enter tapped$/i.test(s)) {
+    result.effects.push({ type: "playerUntilNextTurn", lifeCantChange: false, protection: false, opponentsCreaturesEnterTapped: true });
+    return true;
+  }
   if ((m = /^(?:all|each) (.+?) phases? out$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (!filter) {

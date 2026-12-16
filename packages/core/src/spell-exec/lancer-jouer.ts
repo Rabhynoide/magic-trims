@@ -151,6 +151,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière ce tour-ci.`);
       break;
     }
+    case "playFromGraveyardTurn": {
+      let c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c = editCardOf(g, c);
+      c.castPermission = { free: false, turn: g.turn.number, reason: `${sourceName}, depuis le cimetière`, caster: caster.id, lands: true, ...(effect.tapped ? { entersTapped: true } : {}) };
+      log(g, null, `${caster.name} peut jouer ${cardName(g, c)} depuis son cimetière ce tour-ci${effect.tapped ? " (il arrivera engagé)" : ""}.`);
+      break;
+    }
     case "playFromGraveyard": {
       const c = card(effect.target);
       if (!c || c.zone !== "graveyard") break;

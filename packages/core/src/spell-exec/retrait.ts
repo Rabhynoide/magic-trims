@@ -130,7 +130,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (c.zone === "battlefield") log(g, null, `${cardName(g, c)} n'a pas attaqué ce tour : elle n'est pas détruite.`);
         break;
       }
-      if (c && c.zone === "battlefield") destroy(c);
+      // 603.7 : la destruction est une capacité retardée, faite au début de l'étape de fin de combat.
+      if (c && c.zone === "battlefield" && effect.atEndOfCombat) (g.endOfCombatDestroy ??= []).push(c.instanceId);
+      else if (c && c.zone === "battlefield") destroy(c);
       break;
     }
     case "sacrificeEvent": {
@@ -560,6 +562,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         const victim = self2.controllerId;
         sacrificePermanent(g, self2);
         state.paid = true;
+        // « If you do » (Marit Lage's Slumber) : la suite marquée `ifPaid` a lieu.
+        state.optionalDone = true;
         log(g, null, `${g.players[victim]?.name ?? caster.name} sacrifie ${name}.`);
         // Bronze Bombshell : « If the player does, ~ deals 7 damage to the player. »
         if (effect.thenDamage) state.dealt += dealDamage(g, name, { kind: "player", id: victim }, effect.thenDamage, damageFrom);

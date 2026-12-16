@@ -389,6 +389,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.test(l)) {
     return { kind: "doesntUntap", attached: true };
   }
+  // Winter's Rest : « As long as you control another snow permanent, enchanted creature doesn't untap during its controller's untap step. »
+  if ((m = /^as long as (.+?), (?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.exec(l))) {
+    const when = parseStaticCondition(m[1]!);
+    if (when) return { kind: "doesntUntap", attached: true, when };
+  }
   // Meekstone, Hokori, Intruder Alarm, Back to Basics, Choke : « Lands don't untap during their controllers' untap steps. »
   if ((m = /^(.+?) (?:don't|doesn't) untap during (?:their controllers'|its controller's) untap steps?$/i.exec(l)) && !/^(?:~|enchanted|equipped|this|it|that|those|they|players)\b/i.test(m[1]!)) {
     const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
@@ -1046,7 +1051,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // « Affinity for artifacts » : {1} de moins par artefact que l'on contrôle.
   // Banish to Another Universe : « Affinity for historic permanents » (702.41a).
-  if ((m = /^affinity for ((?:historic )?\w+)$/i.exec(l))) {
+  if ((m = /^affinity for ((?:historic |snow )?\w+)$/i.exec(l))) {
     const filter = parsePermanentSubject(`${m[1]!} you control`);
     return filter ? { kind: "selfCost", amount: 1, per: { kind: "permanents", filter } } : null;
   }

@@ -393,7 +393,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 }
 
 
-export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean): void {
+export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
   const id = `token:${name}`;
@@ -403,8 +403,8 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
     name,
     manaCost: "",
     manaValue: 0,
-    typeLine: `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
-    oracleText: NAMED_TOKENS[name] ?? "",
+    typeLine: def ? `Token ${def.snow ? "Snow " : ""}Artifact` : `Token ${name === "Shard" ? "Enchantment" : "Artifact"} — ${name}`,
+    oracleText: def?.oracleText ?? NAMED_TOKENS[name] ?? "",
     colors: [],
     colorIdentity: [],
     keywords: [],

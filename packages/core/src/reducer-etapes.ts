@@ -4,7 +4,7 @@ import { emptyPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
 import { doesntUntap, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
-import { canAttack, canBlock } from "./combat.js";
+import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
 import { type GameState, type PlayerId } from "./types.js";
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
@@ -15,6 +15,7 @@ import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
+import { replaceDestruction } from "./reducer-degats.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
@@ -144,6 +145,20 @@ export function enterStep(g: GameState, step: TurnStep): void {
       log(g, null, `${g.players[c.controllerId]?.name ?? ""} sacrifie ${name} (fin du combat).`);
     }
     delete g.endOfCombatSacrifice;
+  }
+  // Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat ».
+  if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatDestroy?.length) {
+    for (const id of g.endOfCombatDestroy) {
+      const c = g.cards[id];
+      if (c?.zone !== "battlefield") continue;
+      const name = cardName(g, c);
+      if (hasKeyword(g, c, "Indestructible")) log(g, null, `${name} est indestructible.`);
+      else if (!replaceDestruction(g, c)) {
+        log(g, null, `${name} est détruit(e) (fin du combat).`);
+        moveCardTo(g, c.instanceId, "graveyard", "top");
+      }
+    }
+    delete g.endOfCombatDestroy;
   }
   // Myriade : les jetons sont exilés à la fin du combat.
   if ((step === "endCombat" || step === "main2" || step === "end") && g.endOfCombatExile?.length) {

@@ -606,6 +606,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifEventNoMana = true;
         body = noManaSpent[1]!;
       }
+      // Boreal Outrider : « if {S} of any of that spell's colors was spent to cast it, … » (intervening if, 603.4).
+      let ifEventSnowColor = false;
+      const snowColor = /^if \{S\} of any of that spell's colors was spent to cast it, (.+)$/i.exec(body);
+      if (snowColor && condition?.on === "cast") {
+        ifEventSnowColor = true;
+        body = snowColor[1]!;
+      }
       let ifCastAlt: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" | undefined;
       const altPaid = /^if its (surge|spectacle|blitz|dash|prowl) cost was paid, (.+)$/i.exec(body);
       if (altPaid && condition?.on === "enters" && condition.self) {
@@ -699,6 +706,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifCastAlt ? { ifCastAlt } : {}),
         ...(ifManaSpent ? { ifManaSpent } : {}),
         ...(ifEventNoMana ? { ifEventNoMana } : {}),
+        ...(ifEventSnowColor ? { ifEventSnowColor } : {}),
       });
       continue;
     }

@@ -949,6 +949,11 @@ export function moveCardTo(
   }
   // Spider-Woman : « Artifacts and creatures your opponents control enter tapped. »
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && entersTappedByOthers(g, card)) card.tapped = true;
+  // Jorn (Kaldring) : « If you do, it enters tapped ».
+  if (card.entersTappedOnce && to !== "stack") {
+    if (to === "battlefield") card.tapped = true;
+    delete card.entersTappedOnce;
+  }
 
   if (card.faceDown) {
     card.revealedTo = [card.controllerId];

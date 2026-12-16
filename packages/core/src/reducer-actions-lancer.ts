@@ -758,6 +758,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (gyCast?.exile || permission?.exileInstead) cast.exileIfLeaves = true;
     if (gyCast) log(g, actor.id, `${actor.name} lance ${name} depuis son cimetière (${gyCast.reason}) pour ${gyCast.mana}${gyCast.escapeN ? ` et ${gyCast.escapeN} cartes exilées` : ""}.`);
     if (permission?.suspend) cast.suspendCast = true;
+    if (permission?.entersTapped) cast.entersTappedOnce = true;
     if (gyCast?.escapeN) cast.escaped = true;
     if (spec?.maxWithCommander !== undefined && withCommander) cast.castWithCommander = true;
     if (earlyModes) {
