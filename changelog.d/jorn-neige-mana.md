@@ -1,1 +1,0 @@
-- **Mana de neige {S}** : le symbole {S} n'est payé que par du mana d'une source neige (terrains « Snow », artefacts neige), et « the amount of {S} spent to cast ~ » compte le mana neige dépensé (Graven Lore gérée). Moteur 102.
