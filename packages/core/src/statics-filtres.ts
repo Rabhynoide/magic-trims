@@ -65,6 +65,8 @@ export function parsePermanentGroup(text: string, whose: PermFilter["whose"]): P
     else if (lw === "nonlegendary") filter.nonlegendary = true;
     else if (lw === "nontoken") filter.nontoken = true;
     else if (lw === "nonbasic") filter.nonbasic = true;
+    else if (lw === "snow") filter.snow = true;
+    else if (lw === "nonsnow") filter.nonsnow = true;
     else if (lw === "basic") filter.basic = true;
     else if (/^non-[a-z]/i.test(w) && !filter.notSubtype) filter.notSubtype = capitalize(w.slice(4));
     else if (lw === "token") filter.token = true;

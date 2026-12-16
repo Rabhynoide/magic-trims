@@ -99,6 +99,8 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.notTypes?.some(has)) return false;
   if (filter.nonbasic && st.supertypes.includes("Basic")) return false;
   if (filter.basic && !st.supertypes.includes("Basic")) return false;
+  if (filter.snow && !st.supertypes.includes("Snow")) return false;
+  if (filter.nonsnow && st.supertypes.includes("Snow")) return false;
   if (filter.notSubtype && stateHasCreatureType(st, filter.notSubtype)) return false;
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
