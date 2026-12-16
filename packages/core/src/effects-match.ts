@@ -444,6 +444,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     }
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.snow && !/\bSnow\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     const colorCount = (data?.colors ?? []).length;
     if (f.multicolored && colorCount < 2) return false;
     if (f.monocolored && colorCount !== 1) return false;

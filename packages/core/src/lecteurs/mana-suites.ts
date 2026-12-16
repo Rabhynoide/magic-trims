@@ -94,6 +94,11 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "manaRider", rider: "creatureHaste" });
     return true;
   }
+  // Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort lancé de l'événement).
+  if ((m = /^that creature enters with an additional (\+1\/\+1) counter on it$/i.exec(s))) {
+    result.effects.push({ type: "eventSpellEntersCounter", kind: m[1]!, count: 1 });
+    return true;
+  }
   // Biophagus : « Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it. »
   if (/^if (?:this|that) mana is spent (?:to cast|on) a creature spell, (?:that creature|it) enters with an additional \+1\/\+1 counter on it$/i.test(s) && (result.effects.at(-1)?.type === "manaAny" || result.effects.at(-1)?.type === "mana")) {
     result.effects.push({ type: "manaRider", rider: "creatureCounter" });
@@ -138,6 +143,11 @@ export function lireManaSuites(c: Lecture): boolean {
       result.effects.push({ type: "untapAll", filter: last.filter });
       return true;
     }
+  }
+  // Cone of Cold : « Tap all creatures your opponents control. Those creatures don't untap during their controllers' next untap steps. » (les mêmes créatures : le filtre de l'effet précédent).
+  if (/^those creatures don't untap during their controllers' next untap steps?$/i.test(s) && result.effects.at(-1)?.type === "tapAll") {
+    result.effects.push({ type: "noUntap", on: { filter: (result.effects.at(-1) as Extract<Effect, { type: "tapAll" }>).filter } });
+    return true;
   }
   // Najeela, Karlach, Hellkite Charger : « Untap all attacking creatures. They gain first strike until end of turn. » : les mêmes créatures (le filtre de l'effet précédent).
   if ((m = /^(?:they|those creatures) gain (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "untapAll" && keywordList(m[1]!).length > 0 && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {

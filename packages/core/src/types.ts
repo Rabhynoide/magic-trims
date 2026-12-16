@@ -457,6 +457,8 @@ export interface CardInstance {
   /** Distorsion (702.185) : le tour où ce permanent est arrivé pour son coût de warp (il sera exilé à la prochaine étape de fin). */
   warped?: number;
   castPermission?: {
+    /** Jorn (Kaldring) : « If you do, it enters tapped » : le permanent joué ou lancé grâce à cette permission arrive engagé. */
+    entersTapped?: boolean;
     free: boolean;
     turn: number;
     step?: TurnStep;
@@ -602,6 +604,8 @@ export interface CardInstance {
   /** Mana de source neige dépensé pour lancer ce permanent ou ce sort (une lettre par mana : sa couleur ; « the amount of {S} spent »). */
   snowSpentCast?: string;
   /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
+  /** Jorn : la carte jouée ou lancée avec `castPermission.entersTapped` arrive engagée (posé en la jouant ou en la lançant, consommé à l'arrivée). */
+  entersTappedOnce?: boolean;
   targetedThisTurn?: { turn: number; by: Record<PlayerId, number> };
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
   kickedWith?: string[];
@@ -880,7 +884,7 @@ export interface PlayerState {
    * au début de son prochain tour. `lifeCantChange` : ses points de vie ne changent pas ;
    * `protection` : protection contre tout (ni ciblé, ni blessé) ; `protectionFromOpponents` : protection contre chaque adversaire.
    */
-  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean };
+  untilNextTurn?: { lifeCantChange?: boolean; protection?: boolean; protectionFromOpponents?: boolean; noMaxHandSize?: boolean; /** Cone of Cold : les créatures des adversaires de ce joueur arrivent engagées jusqu'à son prochain tour. */ opponentsCreaturesEnterTapped?: boolean };
   /** « You have no maximum hand size for the rest of the game » (Praetor's Counsel, Wisdom of Ages, Sea Gate Restoration). */
   noMaxHandSizeGame?: boolean;
   /** Terrains joués ce tour (un seul par tour, règle 305.2). */
@@ -1140,6 +1144,8 @@ export interface GameState {
   endOfCombatExile?: CardInstanceId[];
   /** L'Anneau (niveau 3) : les créatures sacrifiées par leur contrôleur à la fin du combat. */
   endOfCombatSacrifice?: CardInstanceId[];
+  /** Ohran Viper : permanents à détruire au début de l'étape de fin de combat (capacité retardée). */
+  endOfCombatDestroy?: CardInstanceId[];
   /**
    * Le monarque (règle 724) : il pioche une carte au début de son étape de fin, et le
    * joueur dont une créature lui inflige des blessures de combat le devient. Absent : personne.

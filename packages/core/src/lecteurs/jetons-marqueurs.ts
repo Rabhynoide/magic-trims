@@ -18,6 +18,11 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." »
+  if ((m = new RegExp(`^(?:you )?create ${NUM} colorless (snow )?artifact tokens? named ([A-Z][\\w' -]*?) with "([^"]+)"$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "customArtifactToken", name: m[3]!, count: amount(m[1]!), text: m[4]!, ...(m[2] ? { snow: true } : {}) });
+    return true;
+  }
   if ((m = /^(?:you )?create an? ((?:white|blue|black|red|green)(?: and (?:white|blue|black|red|green))?) Aura enchantment token named ([A-Z][^.]+?) attached to (.+)$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&
     (c.mm2 = /^that token has enchant creature and "(Enchanted creature [^"]+?)\.?"\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "")) &&
     parsePermanentAbilities(`${c.mm2[1]!}.`, m[2]!).statics.length === 1 &&

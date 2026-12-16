@@ -1,3 +1,4 @@
+import { colorsOf } from "./combat.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
@@ -244,6 +245,11 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifCastAlt && g.cards[card.instanceId]?.castAlt !== trigger.ifCastAlt) return;
           if (trigger.ifManaSpent && !manaSpentHolds(g.cards[card.instanceId]?.manaSpentCast, trigger.ifManaSpent)) return;
           if (trigger.ifEventNoMana && (event.type !== "cast" || (g.cards[event.cardId]?.manaSpentCast ?? "") !== "")) return;
+          if (trigger.ifEventSnowColor) {
+            const spell = event.type === "cast" ? g.cards[event.cardId] : undefined;
+            const cols = spell ? colorsOf(g, spell) : [];
+            if (!spell || ![...(spell.snowSpentCast ?? "")].some((m) => cols.includes(m))) return;
+          }
           if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
           // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
           if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;

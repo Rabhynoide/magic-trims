@@ -214,6 +214,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »
   if (/^destroy it$/i.test(s)) return [{ type: "destroyEvent" }];
   if (/^destroy that creature if it attacked this turn$/i.test(s)) return [{ type: "destroyEvent", ifAttacked: true }];
+  // Ohran Viper : « destroy that creature at end of combat ».
+  if (/^destroy (?:it|that creature) at end of combat$/i.test(s)) return [{ type: "destroyEvent", atEndOfCombat: true }];
   if (/^sacrifice that permanent$/i.test(s)) return [{ type: "sacrificeEvent" }];
   // Mindcrank : « Whenever an opponent loses life, that player mills that many cards. »
   if (/^that player mills that many cards$/i.test(s)) return [{ type: "mill", who: "event", count: "event" }];
@@ -310,6 +312,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Arbalest Elite, Samite Alchemist : « This creature doesn't untap during your next untap step. »
   if (/^~ doesn't untap during your next untap step$/i.test(s)) return [{ type: "noUntap", on: "self" }];
+  // Icebreaker Kraken : « artifacts and creatures target opponent controls don't untap during that player's next untap step ».
+  if ((m = /^(.+?) target (player|opponent) controls don't untap during (?:that player's|their controller's) next untap step$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!.replace(/ and /g, " or "));
+    if (filter && !filter.controller) return [{ type: "noUntap", on: { filter, player: target(playerTarget(`target ${m[2]!.toLowerCase()}`)) } }];
+  }
   // Rhonas's Last Stand : « Lands you control don't untap during your next untap step. »
   if ((m = /^(.+? you control) don't untap during your next untap step$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

@@ -52,6 +52,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     // Le terrain est joué avant d'arriver : « joue Game Trail » précède « révèle Forest : Game Trail arrive dégagé ».
     log(g, actor.id, `${actor.name} joue ${cardName(g, card)}.`);
     const oneOf = card.castPermission?.oneOf;
+    if (card.castPermission?.entersTapped) card.entersTappedOnce = true;
     const played = moveCardTo(g, cardId, "battlefield", "top", { untapChoice: untap ?? false, ...(fromExile ? { controllerId: actor.id } : {}) });
     consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;

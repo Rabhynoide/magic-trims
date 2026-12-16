@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, type GameAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
+import { creatureStats } from "../src/combat.js";
+import { doesntUntap } from "../src/statics.js";
 import { parseManaCost, payFromPool, emptyPool } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, keepTriggerOrder } from "./helpers.js";
@@ -221,5 +223,208 @@ describe("Into the North : recherche d'un terrain de neige", () => {
     g = resolveAll(g);
     expect(g.cards[lib[7]!]!.zone).toBe("battlefield");
     expect(g.cards[lib[7]!]!.tapped).toBe(true);
+  });
+});
+
+describe("Ohran Viper : détruit la créature blessée à la fin du combat (603.7)", () => {
+  it("le bloqueur blessé survit au combat puis est détruit en fin de combat", () => {
+    let g = toMain(newTestGame(2));
+    let viper: string, wall: string;
+    [g, viper] = put(g, "p1", real("Ohran Viper"));
+    [g, wall] = put(g, "p2", fakeCard("Mur", { typeLine: "Creature — Wall", power: "0", toughness: "6", manaCost: "{1}" }));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: viper, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: wall, attackerId: viper }] });
+    g = act(g, "p1", { type: "nextStep", to: "combatDamage" });
+    g = resolveAll(g);
+    expect(g.cards[wall]!.zone).toBe("battlefield");
+    expect(g.cards[wall]!.damage).toBeGreaterThan(0);
+    g = act(g, "p1", { type: "nextStep", to: "endCombat" });
+    g = resolveAll(g);
+    expect(g.cards[wall]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Cone of Cold : table d20, engagement, pas de dégagement, créatures adverses engagées", () => {
+  it("selon le dé : 1-9 engage seulement ; 10+ garde les créatures engagées ; 20 engage aussi les arrivées jusqu'au prochain tour", () => {
+    const seen = { low: false, mid: false, high: false };
+    for (let seed = 1; seed < 400 && !(seen.low && seen.mid && seen.high); seed++) {
+      let g = toMain(newTestGame(2, seed));
+      let cone: string, bear: string;
+      [g, bear] = put(g, "p2", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}" }));
+      for (let i = 0; i < 5; i++) [g] = put(g, "p1", fakeCard("Snow-Covered Island", { typeLine: "Basic Snow Land — Island", oracleText: "({T}: Add {U}.)", manaCost: "" }));
+      [g, cone] = inHand(g, "p1", real("Cone of Cold"));
+      try {
+        g = act(g, "p1", { type: "castSpell", cardId: cone });
+      } catch {
+        continue;
+      }
+      g = resolveAll(g);
+      expect(g.cards[bear]!.tapped).toBe(true);
+      const noUntap = !!g.cards[bear]!.skipUntap;
+      const enterTapped = !!g.players.p1!.untilNextTurn?.opponentsCreaturesEnterTapped;
+      if (!noUntap && !enterTapped) seen.low = true;
+      else if (noUntap && !enterTapped) seen.mid = true;
+      else if (noUntap && enterTapped) seen.high = true;
+      else throw new Error("combinaison impossible");
+    }
+    expect(seen).toEqual({ low: true, mid: true, high: true });
+  });
+});
+
+describe("Kaldring : jouer un permanent de neige depuis le cimetière, il arrive engagé", () => {
+  const kaldring = () => fakeCard("Kaldring", { typeLine: "Legendary Snow Artifact", oracleText: "{T}: You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped.", manaCost: "{1}" });
+
+  it("un terrain de neige du cimetière se joue et arrive engagé ; un terrain normal n'est pas une cible", () => {
+    let g = toMain(newTestGame(2));
+    let k: string;
+    [g, k] = put(g, "p1", kaldring());
+    g = structuredClone(g);
+    const [snowLand, plainLand] = g.players.p1!.zones.library.slice(0, 2) as [string, string];
+    setData(g, snowLand, fakeCard("Forêt de neige", { typeLine: "Basic Snow Land — Forest", manaCost: "" }));
+    setData(g, plainLand, fakeCard("Forêt", { typeLine: "Basic Land — Forest", manaCost: "" }));
+    for (const id of [snowLand, plainLand]) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    expect(() => act(g, "p1", { type: "activateAbility", cardId: k, index: 0, targets: [{ kind: "card", id: plainLand }] })).toThrow();
+    g = act(g, "p1", { type: "activateAbility", cardId: k, index: 0, targets: [{ kind: "card", id: snowLand }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "playLand", cardId: snowLand });
+    expect(g.cards[snowLand]!.zone).toBe("battlefield");
+    expect(g.cards[snowLand]!.tapped).toBe(true);
+  });
+
+  it("une créature de neige du cimetière se lance (coût normal) et arrive engagée", () => {
+    let g = toMain(newTestGame(2));
+    let k: string;
+    [g, k] = put(g, "p1", kaldring());
+    g = structuredClone(g);
+    const id = g.players.p1!.zones.library[0]!;
+    setData(g, id, fakeCard("Elfe de neige", { typeLine: "Snow Creature — Elf", power: "1", toughness: "1", manaCost: "{1}" }));
+    g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    [g] = put(g, "p1", fakeCard("Île", { typeLine: "Basic Land — Island", oracleText: "({T}: Add {U}.)", manaCost: "" }));
+    g = act(g, "p1", { type: "activateAbility", cardId: k, index: 0, targets: [{ kind: "card", id }] });
+    g = resolveAll(g);
+    g = act(g, "p1", { type: "castSpell", cardId: id });
+    g = resolveAll(g);
+    expect(g.cards[id]!.zone).toBe("battlefield");
+    expect(g.cards[id]!.tapped).toBe(true);
+  });
+});
+
+describe("Winter's Rest et Narfi", () => {
+  it("Winter's Rest : la créature enchantée ne se dégage pas tant qu'on contrôle un autre permanent de neige", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, aura: string, snow: string;
+    [g, bear] = put(g, "p2", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}" }));
+    [g, aura] = put(g, "p1", real("Winter's Rest"));
+    g = structuredClone(g);
+    g.cards[aura]!.attachedTo = bear;
+    g.cards[bear]!.tapped = true;
+    expect(doesntUntap(g, g.cards[bear]!)).toBe(false);
+    [g, snow] = put(g, "p1", fakeCard("Terrain neige", { typeLine: "Basic Snow Land — Forest", manaCost: "" }));
+    expect(doesntUntap(g, g.cards[bear]!)).toBe(true);
+    expect(snow).toBeTruthy();
+  });
+
+  it("Narfi : +1/+1 aux autres créatures de neige et aux Zombies, pas aux autres", () => {
+    let g = toMain(newTestGame(2));
+    let narfi: string, snowy: string, zombie: string, bear: string;
+    [g, narfi] = put(g, "p1", real("Narfi, Betrayer King"));
+    [g, snowy] = put(g, "p1", fakeCard("Elfe de neige", { typeLine: "Snow Creature — Elf", power: "1", toughness: "1", manaCost: "{1}" }));
+    [g, zombie] = put(g, "p1", fakeCard("Zombie", { typeLine: "Creature — Zombie", power: "1", toughness: "1", manaCost: "{1}" }));
+    [g, bear] = put(g, "p1", fakeCard("Ours", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}" }));
+    expect(creatureStats(g, g.cards[snowy]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(creatureStats(g, g.cards[zombie]!)).toMatchObject({ power: 2, toughness: 2 });
+    expect(creatureStats(g, g.cards[bear]!)).toMatchObject({ power: 2, toughness: 2 });
+    // Narfi (créature de neige) ne se renforce pas lui-même (« other »).
+    expect(creatureStats(g, g.cards[narfi]!)).toMatchObject({ power: 4, toughness: 3 });
+  });
+});
+
+describe("Replicating Ring, Marit Lage's Slumber, Boreal Outrider, Rime Transfusion, Icebreaker Kraken", () => {
+  /** Joue jusqu'à l'entretien du joueur p1 du tour suivant (les déclencheurs d'entretien sont mis sur la pile). */
+  function toNextUpkeep(g: GameState): GameState {
+    g = structuredClone(g);
+    for (const p of Object.values(g.players)) p.zones.hand.splice(3);
+    for (let i = 0; i < 40; i++) {
+      if (g.turn.activePlayerId === "p1" && g.turn.step === "upkeep" && g.turn.number > 1) return g;
+      if (g.stack.length > 0) g = resolveAll(g);
+      const r = applyAction(g, { actorId: g.priority?.playerId ?? g.turn.activePlayerId, action: { type: "nextStep" } as GameAction });
+      if (!r.ok) throw new Error(r.error);
+      g = keepTriggerOrder(r.state);
+    }
+    throw new Error("entretien non atteint");
+  }
+
+  it("Replicating Ring : au huitième marqueur nuit, il les retire et crée huit Replicated Ring de neige", () => {
+    let g = toMain(newTestGame(2));
+    let ring: string;
+    [g, ring] = put(g, "p1", real("Replicating Ring"));
+    g = structuredClone(g);
+    g.cards[ring]!.counters = { night: 7 };
+    g = toNextUpkeep(g);
+    g = resolveAll(g);
+    expect(g.cards[ring]!.counters.night ?? 0).toBe(0);
+    const tokens = Object.values(g.cards).filter((c) => c.zone === "battlefield" && g.cardData[c.cardId]?.name === "Replicated Ring");
+    expect(tokens).toHaveLength(8);
+    expect(g.cardData[tokens[0]!.cardId]!.typeLine).toMatch(/Snow/);
+  });
+
+  it("Replicating Ring : en dessous de huit marqueurs, un seul marqueur de plus et pas de jeton", () => {
+    let g = toMain(newTestGame(2));
+    let ring: string;
+    [g, ring] = put(g, "p1", real("Replicating Ring"));
+    g = toNextUpkeep(g);
+    g = resolveAll(g);
+    expect(g.cards[ring]!.counters.night).toBe(1);
+    expect(Object.values(g.cards).some((c) => g.cardData[c.cardId]?.name === "Replicated Ring")).toBe(false);
+  });
+
+  it("Marit Lage's Slumber : avec dix permanents de neige, le sacrifice crée Marit Lage 20/20 volante et indestructible", () => {
+    let g = toMain(newTestGame(2));
+    let slumber: string;
+    for (let i = 0; i < 4; i++) g = act(g, "p1", { type: "moveCard", cardId: g.players.p1!.zones.library[0]!, to: "hand", force: true });
+    for (let i = 0; i < 9; i++) [g] = put(g, "p1", fakeCard(`Terrain neige ${i}`, { typeLine: "Basic Snow Land — Forest", manaCost: "" }));
+    [g, slumber] = put(g, "p1", real("Marit Lage's Slumber"));
+    // Le « scry 1 » de l'arrivée n'est pas l'objet du test.
+    g = structuredClone(g);
+    for (const id of g.stack) g.cards[id]!.zone = "exile";
+    g.stack = [];
+    g = toNextUpkeep(g);
+    g = resolveAll(g);
+    expect(g.cards[slumber]!.zone).toBe("graveyard");
+    const marit = Object.values(g.cards).find((c) => c.zone === "battlefield" && g.cardData[c.cardId]?.name === "Marit Lage");
+    expect(marit).toBeTruthy();
+    expect(creatureStats(g, marit!)).toMatchObject({ power: 20, toughness: 20 });
+  });
+
+  it("Boreal Outrider : une créature lancée avec du mana de neige de sa couleur arrive avec un marqueur +1/+1", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Boreal Outrider"));
+    [g] = put(g, "p1", fakeCard("Forêt enneigée", { typeLine: "Basic Snow Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" }));
+    let bear: string;
+    [g, bear] = inHand(g, "p1", fakeCard("Ours vert", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{G}", colors: ["G"] }));
+    g = act(g, "p1", { type: "castSpell", cardId: bear });
+    g = resolveAll(g);
+    expect(g.cards[bear]!.zone).toBe("battlefield");
+    expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Boreal Outrider : du mana d'une source non neige ne donne pas de marqueur", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Boreal Outrider"));
+    [g] = put(g, "p1", fakeCard("Forêt", { typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" }));
+    let bear: string;
+    [g, bear] = inHand(g, "p1", fakeCard("Ours vert", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{G}", colors: ["G"] }));
+    g = act(g, "p1", { type: "castSpell", cardId: bear });
+    g = resolveAll(g);
+    expect(g.cards[bear]!.zone).toBe("battlefield");
+    expect(g.cards[bear]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Rime Transfusion et Icebreaker Kraken sont entièrement gérées", () => {
+    for (const name of ["Rime Transfusion", "Icebreaker Kraken", "Boreal Outrider", "Replicating Ring", "Marit Lage's Slumber"]) {
+      expect(cardSupport(real(name)).level, name).toBe("full");
+    }
   });
 });

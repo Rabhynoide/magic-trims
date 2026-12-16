@@ -132,6 +132,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
       break;
     }
+    case "customArtifactToken": {
+      createNamedTokens(g, caster, effect.name, Math.max(0, amountOf(effect.count)), false, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}) });
+      break;
+    }
     case "distributeAmong": {
       // Blessing of Frost : chaque marqueur est attribué, un par un, à l'un des permanents du filtre (choix du contrôleur, `distributeKey`).
       const n = Math.max(0, Math.min(99, amountOf(effect.amount)));
@@ -416,6 +420,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       addCounters(g, self, "+1/+1", effect.count);
       emit(g, { type: "monstrous", cardId: self.instanceId });
       log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
+      break;
+    }
+    case "eventSpellEntersCounter": {
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack") break;
+      editCardOf(g, spell).enterExtraCounters = [...(spell.enterExtraCounters ?? []), { kind: effect.kind, n: effect.count }];
       break;
     }
     case "counterSelfEvent": {

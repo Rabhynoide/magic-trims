@@ -16,7 +16,9 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       if (effect.lifeCantChange) shield.lifeCantChange = true;
       if (effect.protection) shield.protection = true;
       if (effect.protectionFromOpponents) shield.protectionFromOpponents = true;
+      if (effect.opponentsCreaturesEnterTapped) shield.opponentsCreaturesEnterTapped = true;
       const parts = [
+        effect.opponentsCreaturesEnterTapped ? "les créatures de ses adversaires arrivent engagées" : "",
         effect.lifeCantChange ? "ses points de vie ne peuvent pas changer" : "",
         effect.protection ? "il a la protection contre tout" : "",
         effect.protectionFromOpponents ? "il a la protection contre chaque adversaire" : "",

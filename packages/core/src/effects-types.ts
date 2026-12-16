@@ -174,6 +174,8 @@ export interface GraveyardFilter {
   subtype?: string;
   /** « legendary card » (Kethis). */
   legendary?: boolean;
+  /** « snow permanent card » (Jorn) : supertype neige. */
+  snow?: boolean;
   /** « nonlegendary creature card », « multicolored card », « monocolored », « colorless » (couleurs de la carte). */
   notLegendary?: boolean;
   multicolored?: boolean;
@@ -212,7 +214,7 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+  return `carte${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
@@ -240,7 +242,7 @@ function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   text = text
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn| that was milled this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn| that was milled this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -257,7 +259,7 @@ function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     ...(m[12] && /milled/.test(m[12]) ? { milledThisTurn: true } : {}),
     whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : "opponent",
     ...(m[1] ? { another: true } : {}),
-    ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless" }[m[2].trim().toLowerCase()]!]: true } : {}),
+    ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless", snow: "snow" }[m[2].trim().toLowerCase()]!]: true } : {}),
     ...(m[7] ? { manaValueX: true } : {}),
     ...(m[8] ? { [`${m[10] === "greater" ? "min" : "max"}${m[8]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[9]!, 10) } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
@@ -678,7 +680,7 @@ type EffectBase =
   | { type: "exileEventCard" }
   /** No Mercy : « Whenever a creature deals damage to you, destroy it. » (la créature de l'événement). */
   /** `ifAttacked` : Berserk, « destroy that creature if it attacked this turn ». */
-  | { type: "destroyEvent"; ifAttacked?: boolean }
+  | { type: "destroyEvent"; ifAttacked?: boolean; /** Ohran Viper, Thicket Basilisk : « destroy that creature at end of combat » (capacité retardée, 603.7). */ atEndOfCombat?: boolean }
   /** Grafted Exoskeleton : « sacrifice that permanent » (le permanent de l'événement, s'il est encore là et qu'on le contrôle). */
   | { type: "sacrificeEvent" }
   /** Berserk : « At the beginning of the next end step, destroy that creature if it attacked this turn. » (capacité retardée, 603.7). */
@@ -795,7 +797,14 @@ type EffectBase =
    *  `upTo` : « jusqu'à X » (aucun minimum) ; `bigX` : si X vaut 6 ou plus, elles sont aussi des créatures 4/4. */
   | { type: "returnCards"; count: number | "X"; /** Port of Karfell : « return a creature card from your graveyard to the battlefield tapped » (choix obligatoire s'il y en a un, arrive engagée). */ required?: boolean; tapped?: boolean; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean; permanents?: boolean; upTo?: boolean; bigX?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
+  /**
+   * Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." » :
+   * un jeton d'artefact (non créature) défini par son nom et son texte ; `snow` : supertype neige.
+   */
+  | { type: "customArtifactToken"; name: string; count: Amount; text: string; snow?: boolean }
   | { type: "playFromGraveyard"; target: number }
+  /** Jorn (Kaldring) : « You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped » (permission jusqu'à la fin du tour, coût normal ; `tapped` : arrive engagé). */
+  | { type: "playFromGraveyardTurn"; target: number; tapped?: boolean }
   /** Emry : « Choose target artifact card in your graveyard. You may cast that card this turn. » (en payant, aux timings normaux). */
   | { type: "castFromGraveyardTurn"; target: number; /** Jace, Telepath Unbound : « If that spell would be put into your graveyard, exile it instead. » */ exileInstead?: boolean }
   /** Conduit of Worlds : lancer la carte ciblée de son cimetière si aucun sort n'a été lancé ce tour ; plus aucun sort ensuite. */
@@ -900,7 +909,7 @@ type EffectBase =
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
   | { type: "phaseOutProliferated" }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
-  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean }
+  | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean; /** Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (614.1c, remplacement). */ opponentsCreaturesEnterTapped?: boolean }
   /** `fromIndex` : Vronos, « For each opponent, return up to one target nonland permanent that player controls to its owner's hand » (toutes les cibles à partir de `target`). */
   | { type: "bounce"; target: number; fromIndex?: boolean }
   /** « Return each nonland permanent you don't control to its owner's hand » (Cyclonic Rift surchargé). */
@@ -1410,7 +1419,7 @@ type EffectBase =
    * ou `filter` tous les permanents du filtre (« Lands you control don't untap during your next untap step »).
    * `steps` : « next two untap steps » (Telekinesis). `hold` : « for as long as you control ~ » (Icefall Regent) ou « …~ remains tapped » (Amber Prison).
    */
-  | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
+  | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter; /** Icebreaker Kraken : « artifacts and creatures target opponent controls don't untap … » (n° de la cible joueur : seulement les permanents de ce joueur). */ player?: number }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
   /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
   | { type: "untapAttached" }
   /** Waterknot : « tap enchanted creature » (le permanent auquel la source est attachée). */
@@ -1640,6 +1649,8 @@ type EffectBase =
   | { type: "delayReturnSelfAttached" }
   /** Captain Marvel, Apex Avenger : « put the same number and kind of counters on ~ » (ceux de l'événement). */
   | { type: "counterSelfEvent" }
+  /** Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort de l'événement, 614.1c). */
+  | { type: "eventSpellEntersCounter"; kind: string; count: number }
   | { type: "returnSelfAttached" }
   /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
   | { type: "grantTrigger"; target: number; text: string }

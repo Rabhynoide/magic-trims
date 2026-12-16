@@ -506,7 +506,9 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     const granted = text[1] ?? text[2]!.replace(/^ward/i, "Ward");
     return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [granted] };
   }
-  const parts = m[1]!.split(RE_SEPARATEUR_LISTE).filter(Boolean);
+  // Narfi, Betrayer King : « Other snow and Zombie creatures you control » = « other snow creatures » ou « other Zombie creatures » (union de deux groupes).
+  const subject = m[1]!.replace(/^([Oo]ther )?snow and ([A-Z][a-z]+) (creatures .+)$/, "$1snow $3, $1$2 $3");
+  const parts = subject.split(RE_SEPARATEUR_LISTE).filter(Boolean);
   const filters: PermFilter[] = [];
   let you = false;
   for (const part of parts) {

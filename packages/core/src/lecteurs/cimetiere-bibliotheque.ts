@@ -67,6 +67,14 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^you may cast that card this turn$/i);
     return true;
   }
+  // Jorn, God of Winter (Kaldring) : « You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped. »
+  if ((m = /^you may play (target (?:\w+ )*card from your graveyard) this turn$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    const tapped = /^if you do, it enters tapped\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    result.effects.push({ type: "playFromGraveyardTurn", target: target({ label: graveyardLabel(filter), graveyard: filter }), ...(tapped ? { tapped: true } : {}) });
+    if (tapped) followUps.push(/^if you do, it enters tapped$/i);
+    return true;
+  }
   if ((m = /^you may play (target \w+ card from your graveyard) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
     const filter = parseGraveyardTarget(m[1]!)!;
     result.effects.push({ type: "playFromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
