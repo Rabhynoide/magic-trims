@@ -460,6 +460,8 @@ export type Quantity =
   | { commanderCasts: number | "you"; plusX?: boolean }
   /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
   | { energyPaid: true }
+  /** Graven Lore, Blessing of Frost : « the amount of {S} spent to cast ~ » (le mana de source neige dépensé pour lancer le sort, 107.4h). */
+  | { snowSpent: true }
   /** Coalition Relic : « for each charge counter removed this way » (retirés par l'effet, pas par un coût). */
   | { countersRemoved: true }
   /** Combustible Gearhulk : « the total mana value of those cards » (les cartes meulées par l'effet précédent). */

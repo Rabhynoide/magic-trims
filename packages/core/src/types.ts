@@ -599,6 +599,8 @@ export interface CardInstance {
   colorsSpent?: number;
   /** Mana dépensé pour lancer ce permanent (symboles W U B R G C, « if {W}{W} was spent to cast it », 603.4) ; suit le permanent sur le champ de bataille. */
   manaSpentCast?: string;
+  /** Mana de source neige dépensé pour lancer ce permanent ou ce sort (une lettre par mana : sa couleur ; « the amount of {S} spent »). */
+  snowSpentCast?: string;
   /** Valiant : nombre de fois où ce permanent est devenu la cible d'un sort ou d'une capacité de chaque joueur, ce tour. */
   targetedThisTurn?: { turn: number; by: Record<PlayerId, number> };
   /** Plusieurs kickers distincts (702.33b, « Kicker {W} and/or {2}{B} ») : les coûts payés (« kicked with its {W} kicker »). */
@@ -887,6 +889,8 @@ export interface PlayerState {
   extraLands?: { turn: number; count: number };
   /** Réserve de mana ; elle se vide à la fin de chaque étape (règle 500.4). */
   manaPool: ManaPool;
+  /** Parmi `manaPool`, le mana produit par une source neige (107.4h) : par couleur (jamais plus que la réserve). */
+  snowMana?: ManaPool;
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */

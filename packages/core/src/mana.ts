@@ -283,6 +283,8 @@ export type CostSymbol =
   | { kind: "color"; mana: ManaType }
   | { kind: "generic"; amount: number }
   | { kind: "x" }
+  /** {S} (107.4h) : du mana produit par une source neige (« snow source »). */
+  | { kind: "snow" }
   /** Hybride : {G/W}. */
   | { kind: "hybrid"; options: ManaType[] }
   /** Hybride à deux génériques : {2/W}. */
@@ -290,7 +292,7 @@ export type CostSymbol =
   /** Phyrexian : {G/P}, la couleur ou 2 points de vie. */
   | { kind: "phyrexian"; mana: ManaType };
 
-/** Lit un coût comme « {2}{G}{G} », « {X}{R} », « {G/W}{U/P} ». Les symboles inconnus ({S}…) comptent comme génériques. */
+/** Lit un coût comme « {2}{G}{G} », « {X}{R} », « {G/W}{U/P} ». {S} = mana d'une source neige ; les autres symboles inconnus comptent comme génériques. */
 export function parseManaCost(cost: string): CostSymbol[] {
   const symbols: CostSymbol[] = [];
   for (const [, raw] of cost.matchAll(/\{([^}]+)\}/g)) {
@@ -298,6 +300,7 @@ export function parseManaCost(cost: string): CostSymbol[] {
     if (/^\d+$/.test(s)) {
       if (Number(s) > 0) symbols.push({ kind: "generic", amount: Number(s) });
     } else if (s === "X") symbols.push({ kind: "x" });
+    else if (s === "S") symbols.push({ kind: "snow" });
     else if (isManaType(s)) symbols.push({ kind: "color", mana: s });
     else if (/^[WUBRG]\/P$/.test(s) || /^P\/[WUBRG]$/.test(s)) symbols.push({ kind: "phyrexian", mana: s.replace(/\/?P\/?/, "") as ManaType });
     else if (/^2\/[WUBRG]$/.test(s)) symbols.push({ kind: "twoOrColor", mana: s[2] as ManaType });
@@ -308,10 +311,10 @@ export function parseManaCost(cost: string): CostSymbol[] {
 }
 
 /** Ce qui manque pour payer : une couleur précise, l'une de plusieurs, ou du mana quelconque. */
-export type ManaNeed = { kind: "color"; options: ManaType[] } | { kind: "any" };
+export type ManaNeed = { kind: "color"; options: ManaType[] } | { kind: "any" } | { kind: "snow" };
 
 type PaymentResult =
-  | { ok: true; pool: ManaPool; spent: ManaType[]; life: number }
+  | { ok: true; pool: ManaPool; spent: ManaType[]; life: number; /** Mana de source neige dépensé (une couleur par mana ; {S} spent). */ snowSpent: ManaType[] }
   | { ok: false; need: ManaNeed };
 
 /**
@@ -319,11 +322,20 @@ type PaymentResult =
  * passent d'abord, puis les hybrides, puis le générique avec ce qui reste
  * (l'incolore en premier, puis la couleur la plus abondante).
  */
-export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGeneric = 0): PaymentResult {
+export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGeneric = 0, snow?: ManaPool): PaymentResult {
   const left: ManaPool = { ...pool };
   const spent: ManaType[] = [];
+  const snowSpent: ManaType[] = [];
+  // Mana de source neige restant dans la réserve (jamais plus que le mana de cette couleur).
+  const snowLeft: ManaPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  for (const m of MANA_TYPES) snowLeft[m] = Math.min(snow?.[m] ?? 0, left[m]);
   let life = 0;
+  // Le mana qui ne vient pas d'une source neige part d'abord : le mana neige reste pour les {S}.
   const take = (m: ManaType) => {
+    if (left[m] <= snowLeft[m]) {
+      snowLeft[m] -= 1;
+      snowSpent.push(m);
+    }
     left[m] -= 1;
     spent.push(m);
   };
@@ -342,6 +354,16 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
       else life += 2;
     }
   }
+  // {S} : un mana de source neige (107.4h), de préférence incolore.
+  for (const s of cost) {
+    if (s.kind !== "snow") continue;
+    const m = (["C", ...MANA_TYPES.filter((t) => t !== "C").sort((a, b) => snowLeft[b] - snowLeft[a])] as ManaType[]).find((t) => snowLeft[t] > 0);
+    if (!m) return { ok: false, need: { kind: "snow" } };
+    snowLeft[m] -= 1;
+    left[m] -= 1;
+    spent.push(m);
+    snowSpent.push(m);
+  }
   // {X}{X} (Numa) : chaque symbole {X} vaut X.
   let generic = x * Math.max(1, cost.filter((s) => s.kind === "x").length) + extraGeneric;
   for (const s of cost) {
@@ -353,13 +375,12 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
     }
   }
   for (let i = 0; i < generic; i++) {
-    const m = (["C", ...[...MANA_TYPES].filter((t) => t !== "C").sort((a, b) => left[b] - left[a])] as ManaType[]).find(
-      (t) => left[t] > 0,
-    );
+    const order = ["C", ...[...MANA_TYPES].filter((t) => t !== "C").sort((a, b) => left[b] - left[a])] as ManaType[];
+    const m = order.find((t) => left[t] > snowLeft[t]) ?? order.find((t) => left[t] > 0);
     if (!m) return { ok: false, need: { kind: "any" } };
     take(m);
   }
-  return { ok: true, pool: left, spent, life };
+  return { ok: true, pool: left, spent, life, snowSpent };
 }
 
 /** Le coût contient-il {X} ? */

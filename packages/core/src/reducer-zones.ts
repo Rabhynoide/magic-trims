@@ -850,6 +850,7 @@ export function moveCardTo(
       delete card.kickedWith;
       delete card.giftTo;
       delete card.manaSpentCast;
+      delete card.snowSpentCast;
     }
   }
   if (from === "battlefield" && to !== "battlefield") {
@@ -880,6 +881,7 @@ export function moveCardTo(
     delete card.kickedWith;
     delete card.giftTo;
     delete card.manaSpentCast;
+    delete card.snowSpentCast;
     delete card.attackedTurn;
   }
   if ((from === "exile" || from === "graveyard") && to !== from) {
