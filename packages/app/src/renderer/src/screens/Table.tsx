@@ -22,6 +22,40 @@ import { TurnClock, PlayerArea, OpeningHandPanel, Hand } from "./table/joueur";
 import { TurnBand, Toolbar } from "./table/barre";
 import { SharedZones, CenterStack, RevealPanel, Log, ZoneViewer } from "./table/centre";
 
+/** Onglet affiché dans la colonne de droite (journal ou discussion) et nombre de messages non lus des autres. */
+function useChatTabs(me: string, logOpen: boolean) {
+  const s = useSession();
+  const [tab, setTab] = useState<"journal" | "chat">("journal");
+  const lastChatAt = s.chat.at(-1)?.at ?? 0;
+  const [seenAt, setSeenAt] = useState(() => Date.now());
+  const chatVisible = logOpen && tab === "chat";
+  useEffect(() => {
+    if (chatVisible) setSeenAt(lastChatAt);
+  }, [chatVisible, lastChatAt]);
+  const unread = chatVisible ? 0 : s.chat.filter((c) => c.at > seenAt && c.fromId !== me).length;
+  return { tab, setTab, unread };
+}
+
+/** Onglets Journal / Discussion ; l'onglet Discussion clignote tant qu'il y a des messages non lus. */
+function ChatTabs({ tab, setTab, unread }: { tab: "journal" | "chat"; setTab: (t: "journal" | "chat") => void; unread: number }) {
+  return (
+    <div className="sidebar-tabs" role="tablist">
+      <button role="tab" aria-selected={tab === "journal"} data-testid="onglet-journal" className={tab === "journal" ? "active" : ""} onClick={() => setTab("journal")}>
+        Journal
+      </button>
+      <button
+        role="tab"
+        aria-selected={tab === "chat"}
+        data-testid="onglet-discussion"
+        className={`${tab === "chat" ? "active" : ""} ${unread > 0 ? "blink" : ""}`}
+        onClick={() => setTab("chat")}
+      >
+        Discussion{unread > 0 && <span className="unread-badge" data-testid="non-lus">{unread}</span>}
+      </button>
+    </div>
+  );
+}
+
 /** Mode spectateur : la table et le journal de tous les joueurs, sans main ni commande de jeu. */
 function SpectatorTable() {
   const s = useSession();
@@ -32,6 +66,7 @@ function SpectatorTable() {
   const bgPrefs = useSyncExternalStore(tableBackground.subscribe, tableBackground.getPrefs);
   const fond = backgroundCss(bgPrefs, TABLE_BG_IMAGES);
   const players = view.turnOrder;
+  const { tab, setTab, unread } = useChatTabs(view.viewerId, logOpen);
   return (
     <StackTargetsProvider view={view}>
       <div className={`table ${logOpen ? "" : "log-closed"}`} data-testid="table-spectateur">
@@ -53,13 +88,15 @@ function SpectatorTable() {
             </div>
           </div>
         </div>
-        <button className={`sidebar-toggle ${logOpen ? "open" : ""}`} onClick={() => { storage.setLogOpen(!logOpen); setLogOpen(!logOpen); }}>
+        <button className={`sidebar-toggle ${logOpen ? "open" : ""} ${!logOpen && unread > 0 ? "blink" : ""}`} onClick={() => { storage.setLogOpen(!logOpen); setLogOpen(!logOpen); }}>
           {logOpen ? "▸" : "◂ Journal"}
+          {!logOpen && unread > 0 && <span className="unread-badge">{unread}</span>}
         </button>
         {logOpen && (
           <aside className="sidebar">
             <SharedZones view={view} />
-            <Log view={view} />
+            <ChatTabs tab={tab} setTab={setTab} unread={unread} />
+            {tab === "journal" ? <Log view={view} /> : <Chat />}
           </aside>
         )}
         <EndScreen view={view} />
@@ -87,14 +124,7 @@ function PlayerTable() {
   // Largeur du journal : relative à la fenêtre par défaut, ou celle choisie en tirant son bord gauche.
   const [logWidth, setLogWidth] = useState(() => storage.getLogWidth());
   // Colonne de droite : journal de partie ou discussion ; pastille de messages non lus des autres joueurs.
-  const [tab, setTab] = useState<"journal" | "chat">("journal");
-  const lastChatAt = s.chat.at(-1)?.at ?? 0;
-  const [seenAt, setSeenAt] = useState(() => Date.now());
-  const chatVisible = logOpen && tab === "chat";
-  useEffect(() => {
-    if (chatVisible) setSeenAt(lastChatAt);
-  }, [chatVisible, lastChatAt]);
-  const unread = chatVisible ? 0 : s.chat.filter((c) => c.at > seenAt && c.fromId !== me).length;
+  const { tab, setTab, unread } = useChatTabs(me, logOpen);
 
   // Les adversaires, dans l'ordre du tour à partir du joueur suivant.
   const myIndex = view.turnOrder.indexOf(me);
@@ -180,7 +210,7 @@ function PlayerTable() {
 
       {/* Colonne du journal, sur toute la hauteur ; on peut la fermer pour agrandir la table. */}
       <button
-        className={`sidebar-toggle ${logOpen ? "open" : ""}`}
+        className={`sidebar-toggle ${logOpen ? "open" : ""} ${!logOpen && unread > 0 ? "blink" : ""}`}
         data-testid="bouton-journal"
         title={logOpen ? "Fermer le journal" : "Ouvrir le journal"}
         aria-expanded={logOpen}
@@ -221,14 +251,7 @@ function PlayerTable() {
             }}
           />
           <SharedZones view={view} />
-          <div className="sidebar-tabs" role="tablist">
-            <button role="tab" aria-selected={tab === "journal"} data-testid="onglet-journal" className={tab === "journal" ? "active" : ""} onClick={() => setTab("journal")}>
-              Journal
-            </button>
-            <button role="tab" aria-selected={tab === "chat"} data-testid="onglet-discussion" className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}>
-              Discussion{unread > 0 && <span className="unread-badge" data-testid="non-lus">{unread}</span>}
-            </button>
-          </div>
+          <ChatTabs tab={tab} setTab={setTab} unread={unread} />
           {tab === "journal" ? <Log view={view} /> : <Chat />}
         </aside>
       )}

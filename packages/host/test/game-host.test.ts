@@ -396,7 +396,6 @@ describe("partie", () => {
       const before = host.state!.version;
       for (const msg of [
         { type: "action", requestId: "x", action: { type: "passTurn" } },
-        { type: "chat", text: "coucou" },
         { type: "start" },
         { type: "kick", playerId: welcomes[1]!.playerId },
       ] as ClientMessage[]) {
@@ -405,6 +404,21 @@ describe("partie", () => {
       }
       expect(host.state!.version).toBe(before);
       expect(conns[0]!.received.some((m) => m.type === "chat")).toBe(false);
+    });
+
+    it("peut parler dans la discussion, que les joueurs et les autres spectateurs reçoivent", () => {
+      const { host, conns } = kept();
+      const spec = spectate(host);
+      const other = spectate(host, "autre");
+      const version = host.state!.version;
+      spec.send({ type: "chat", text: "  salut  " });
+      spec.send({ type: "chat", text: "   " });
+      for (const c of [conns[0]!, other, spec]) {
+        const chats = c.received.filter((m) => m.type === "chat");
+        expect(chats).toHaveLength(1);
+        expect(chats[0]).toMatchObject({ fromName: "👁 Curieux", text: "salut" });
+      }
+      expect(host.state!.version).toBe(version);
     });
 
     it("refuse avant le début de la partie, aux joueurs assis et au-delà de la limite", () => {
