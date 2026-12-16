@@ -77,7 +77,7 @@ function answerChoices(g: GameState): GameState {
     const choosing = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice);
     if (!choosing) break;
     const ch = choosing.cardChoice!;
-    g = act(g, ch.playerId, { type: "chooseCards", cardId: choosing.instanceId, cardIds: ch.options.slice(0, ch.min) });
+    g = act(g, ch.playerId ?? choosing.controllerId, { type: "chooseCards", cardId: choosing.instanceId, cardIds: ch.options.slice(0, ch.min) });
     g = settle(g);
   }
   return g;
@@ -169,8 +169,8 @@ describe("Hideous Taskmaster", () => {
     expect(g.cards[b3]!.controllerId).toBe("p1");
     expect(g.cards[b2]!.tapped).toBeFalsy();
     for (const id of [b2, b3]) {
-      expect(hasKeyword(g, g.cards[id]!, "trample")).toBe(true);
-      expect(hasKeyword(g, g.cards[id]!, "haste")).toBe(true);
+      expect(hasKeyword(g, g.cards[id]!, "Trample")).toBe(true);
+      expect(hasKeyword(g, g.cards[id]!, "Haste")).toBe(true);
     }
     // L'annihilateur gagné se déclenche à l'attaque : p2 sacrifie un permanent.
     g = act(g, "p1", { type: "nextStep" });
