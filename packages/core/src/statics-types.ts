@@ -512,6 +512,10 @@ export type StaticAbility =
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
   | { kind: "playExiledLinked"; anyColor: boolean }
   | { kind: "playerShroud" }
+  /** Thrun, Breaker of Silence : « can't be the target of nongreen spells your opponents control or abilities from nongreen sources your opponents control » (couleur permise : `color`). */
+  | { kind: "targetOnlyByColor"; color: string }
+  /** Tajuru Preserver : « Spells and abilities your opponents control can't cause you to sacrifice permanents. » (le joueur qui contrôle la source). */
+  | { kind: "noOpponentSacrifice" }
   /** Dennick, Pious Apparition : « Cards in graveyards can't be the targets of spells or abilities. » */
   | { kind: "graveyardUntargetable" }
   | { kind: "skipDraw" }

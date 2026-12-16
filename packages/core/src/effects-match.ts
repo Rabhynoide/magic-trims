@@ -6,6 +6,7 @@ import { parseCopyExcept } from "./effects-helpers.js";
 import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
+import { staticsOfKind } from "./statics.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
@@ -357,6 +358,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     const src = sourceId ? g.cards[sourceId] : undefined;
     const srcPerm = src?.ability ? g.cards[src.ability.sourceId] : src;
     if (srcPerm && protectedFromObject(g, card, srcPerm, casterId)) return false;
+    // Thrun : pas ciblé par un sort ou une capacité d'un adversaire qui n'est pas de la couleur permise (un objet incolore n'est pas de cette couleur).
+    if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId) && staticsOfKind(g, card, "targetOnlyByColor").some((s) => !colorsOf(g, srcPerm).includes(s.color as never))) return false;
     // Veil of Summer : « hexproof from blue » : pas ciblé par un sort ou une capacité bleu(e) d'un adversaire.
     if (srcPerm && card.controllerId !== casterId && !areTeammates(g, card.controllerId, casterId)) {
       const names: Record<string, string> = { W: "white", U: "blue", B: "black", R: "red", G: "green" };

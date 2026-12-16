@@ -506,15 +506,16 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[2]!) ? "hand" : "battlefield", reveal: false, anyNumber: true, ...(m[3] ? { tapped: true } : {}) });
     return true;
   }
+  // Traverse the Outlands : « … where X is the greatest power among creatures you control. Put those cards onto the battlefield tapped, then shuffle. » (sans « reveal »).
   // Oreskos Explorer : « Search your library for up to X Plains cards, where X is the number of players who control more lands than you.
   // Reveal those cards, put them into your hand, then shuffle. »
   if ((m = /^search your library for up to X ((?:basic )?(?:land|plains|island|swamp|mountain|forest)) cards, where X is (.+)$/i.exec(s))) {
     const q = quantityOf(m[2]!, -1);
-    const next = /^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (into your hand|onto the battlefield( tapped)?)(?:, then shuffle)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
+    const next = /^(?:reveal (?:those cards|them), (?:then )?)?put (?:them|those cards) (into your hand|onto the battlefield( tapped)?)(?:, then shuffle)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
     if (q && next) {
       const word = m[1]!.toLowerCase();
-      result.effects.push({ type: "search", types: [word.replace(/^basic /, "")], to: /hand/i.test(next[1]!) ? "hand" : "battlefield", reveal: true, countAmount: q, ...(/^basic /.test(word) ? { basic: true } : {}), ...(next[2] ? { tapped: true } : {}) });
-      followUps.push(/^reveal (?:those cards|them), (?:then )?put (?:them|those cards) (?:into your hand|onto the battlefield(?: tapped)?)$/i);
+      result.effects.push({ type: "search", types: [word.replace(/^basic /, "")], to: /hand/i.test(next[1]!) ? "hand" : "battlefield", reveal: /^reveal/i.test(sentences[sentences.indexOf(sentence) + 1] ?? ""), countAmount: q, ...(/^basic /.test(word) ? { basic: true } : {}), ...(next[2] ? { tapped: true } : {}) });
+      followUps.push(/^(?:reveal (?:those cards|them), (?:then )?)?put (?:them|those cards) (?:into your hand|onto the battlefield(?: tapped)?)$/i);
       return true;
     }
   }

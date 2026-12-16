@@ -343,6 +343,17 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       }
     }
   }
+  // Ordeal of Nylea : « Whenever enchanted creature attacks, put a +1/+1 counter on it. Then if it has three or more +1/+1 counters on it, sacrifice this Aura. »
+  // (« it » : la créature de l'événement, qui vient de recevoir le marqueur ; la suite est lue comme une phrase à part).
+  if ((m = new RegExp(`^then if it has ${NUM} or more ([\\w+/-]+) counters on it, (.+)$`, "i").exec(s)) && typeof amount(m[1]!) === "number" && result.effects.at(-1)?.type === "counterEvent") {
+    const kind = counterKind(m[2]!);
+    const rest = parseSpellEffects(`${m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1)}.`, cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      for (const e of rest.effects) e.ifSelfCounters = { kind, atLeast: amount(m[1]!) as number, event: true };
+      result.effects.push(...rest.effects);
+      return true;
+    }
+  }
   // Reckoner Bankbuster : « Then if there are no charge counters on this Vehicle, create … ».
   if ((m = /^(?:then )?if (?:there are no (\w+) counters on ~|~ has no (\w+) counters on it), (.+)$/i.exec(s))) {
     c.pendingNoCounters = { from: result.effects.length, kind: counterKind((m[1] ?? m[2])!) };

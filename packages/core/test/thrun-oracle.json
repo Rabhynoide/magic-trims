@@ -1,0 +1,86 @@
+[
+ {
+  "name": "Traverse the Outlands",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for up to X basic land cards, where X is the greatest power among creatures you control. Put those cards onto the battlefield tapped, then shuffle.",
+  "manaCost": "{4}{G}"
+ },
+ {
+  "name": "Nylea's Colossus",
+  "typeLine": "Enchantment Creature — Giant",
+  "oracleText": "Constellation — Whenever this creature or another enchantment you control enters, double target creature's power and toughness until end of turn.",
+  "manaCost": "{6}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Tanuki Transplanter",
+  "typeLine": "Artifact Creature — Equipment Dog",
+  "oracleText": "Whenever this creature or equipped creature attacks, add an amount of {G} equal to its power. Until end of turn, you don't lose this mana as steps and phases end.\nReconfigure {3} ({3}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+  "manaCost": "{3}{G}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Soul's Majesty",
+  "typeLine": "Sorcery",
+  "oracleText": "Draw cards equal to the power of target creature you control.",
+  "manaCost": "{4}{G}"
+ },
+ {
+  "name": "Ordeal of Nylea",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nWhenever enchanted creature attacks, put a +1/+1 counter on it. Then if it has three or more +1/+1 counters on it, sacrifice this Aura.\nWhen you sacrifice this Aura, search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Unnatural Growth",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each combat, double the power and toughness of each creature you control until end of turn.",
+  "manaCost": "{1}{G}{G}{G}{G}"
+ },
+ {
+  "name": "Thrun, Breaker of Silence",
+  "typeLine": "Legendary Creature — Troll Shaman",
+  "oracleText": "This spell can't be countered.\nTrample\nThrun can't be the target of nongreen spells your opponents control or abilities from nongreen sources your opponents control.\nDuring your turn, Thrun has indestructible.",
+  "manaCost": "{3}{G}{G}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Zopandrel, Hunger Dominus",
+  "typeLine": "Legendary Creature — Phyrexian Horror",
+  "oracleText": "Reach\nAt the beginning of each combat, double the power and toughness of each creature you control until end of turn.\n{G/P}{G/P}, Sacrifice two other creatures: Put an indestructible counter on Zopandrel. ({G/P} can be paid with either {G} or 2 life.)",
+  "manaCost": "{5}{G}{G}",
+  "power": "4",
+  "toughness": "6"
+ },
+ {
+  "name": "Giant Ankheg",
+  "typeLine": "Creature — Insect",
+  "oracleText": "Trample\nWard {2} (Whenever this creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {2}.)\nOther creatures you control have trample and ward {2}.",
+  "manaCost": "{6}{G}{G}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Hunter's Insight",
+  "typeLine": "Instant",
+  "oracleText": "Choose target creature you control. Whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Tajuru Preserver",
+  "typeLine": "Creature — Elf Shaman",
+  "oracleText": "Spells and abilities your opponents control can't cause you to sacrifice permanents.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Staff of Titania",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +X/+X, where X is the number of Forests you control.\nWhenever equipped creature attacks, create a 1/1 green Forest Dryad land creature token. (It's affected by summoning sickness.)\nEquip {3}",
+  "manaCost": "{2}"
+ }
+]

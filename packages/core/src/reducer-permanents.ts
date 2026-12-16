@@ -2,7 +2,7 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { isLegalTarget, type Amount, type ExchangeRelation, type Target, type TargetSpec } from "./effects.js";
 import { type TriggerEvent } from "./triggers.js";
-import { counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { opponentSacrificeBlocked, counterRemovalLocked, playersCantGetCounters, entersTappedStatic, entersUntappedChoice, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { type TurnStep } from "./turn.js";
@@ -185,6 +185,11 @@ export function tokenShielded(g: GameState, card: CardInstance): boolean {
 
 export function sacrificePermanent(g: GameState, card: CardInstance): void {
   if (tokenShielded(g, card)) return;
+  // Tajuru Preserver : le sort ou la capacité en cours de résolution (`countersActor`) appartient à un adversaire du joueur protégé.
+  if (V.countersActor && card.zone === "battlefield" && opponentSacrificeBlocked(g, card.controllerId, V.countersActor)) {
+    log(g, null, `${cardName(g, card)} n'est pas sacrifié(e) : les sorts et capacités des adversaires ne peuvent pas faire sacrifier de permanent à ${g.players[card.controllerId]!.name}.`);
+    return;
+  }
   const event: TriggerEvent = {
     type: "sacrificed",
     cardId: card.instanceId,

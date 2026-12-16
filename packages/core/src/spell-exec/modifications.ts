@@ -173,6 +173,16 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, `${cardName(g, c)} perd toutes ses capacités ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
+    case "doublePt": {
+      // 701.10b : la créature gagne +X/+Y (X sa force, Y son endurance) au moment où l'effet se résout ; un groupe est fixé ici (611.2c).
+      const list = effect.filter ? allMatching(effect.filter).filter((c) => c.zone === "battlefield") : [card(effect.target ?? -1)].filter((c): c is NonNullable<typeof c> => !!c && c.zone === "battlefield");
+      const gains = list.map((c) => ({ c, ...creatureStats(g, c) }));
+      for (const { c, power, toughness } of gains) {
+        addPtBoost(g, c, power, toughness);
+        log(g, null, `${cardName(g, liveCard(g, c))} voit sa force et son endurance doublées (+${power}/+${toughness}) jusqu'à la fin du tour.`);
+      }
+      break;
+    }
     case "switchPT": {
       // Twisted Image, Inside Out : la force et l'endurance sont échangées jusqu'à la fin du tour (couche 7d, 613.4d).
       if (effect.filter) {

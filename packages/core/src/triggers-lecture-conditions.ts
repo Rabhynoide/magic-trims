@@ -341,6 +341,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you lose control of ~$/i.test(t)) return { on: "lostControl" };
   if (/^~ exiles a card this way$/i.test(t)) return { on: "replacedExile" };
   if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
+  // Ordeal of Nylea : « When you sacrifice this Aura » (la source elle-même).
+  if (/^you sacrifice ~$/i.test(t)) return { on: "sacrificed", whose: "you", nontoken: false, self: true };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
@@ -455,7 +457,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "dealsDamage", by: "yours", creature: true, ...(m[1] ? { combat: true } : {}), ...(m[2] ? { yourTurn: true } : {}) };
   }
   // Tamiyo, Field Researcher (capacité retardée, filtrée sur ses créatures visées) : « a creature deals combat damage » (une fois par créature, 603.2c).
-  if ((m = /^a creature deals (combat )?damage$/i.exec(t))) return { on: "dealsDamage", by: "any", creature: true, ...(m[1] ? { combat: true } : {}) };
+  // Hunter's Insight : « that creature deals combat damage to a player or planeswalker » (capacité retardée liée à la créature choisie).
+  if ((m = /^a creature deals (combat )?damage(?: to (a player or planeswalker))?$/i.exec(t))) return { on: "dealsDamage", by: "any", creature: true, ...(m[1] ? { combat: true } : {}), ...(m[2] ? { to: "playerOrPlaneswalker" as const } : {}) };
   // Chandra's Spitfire : « an opponent is dealt noncombat damage » (une fois par adversaire blessé).
   if ((m = /^an opponent is dealt (combat |noncombat )?damage$/i.exec(t))) {
     const kind = (m[1] ?? "").trim().toLowerCase();

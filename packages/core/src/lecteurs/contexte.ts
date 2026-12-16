@@ -54,7 +54,7 @@ interface EtatLecture {
   pendingPerVote: { from: number; option: string; sentence: string } | null;
   rollRow: { from: number; min: number; max: number } | null;
   pendingNoCounters: { from: number; kind: string } | null;
-  pendingSelfCounters: { from: number; kind: string; atLeast: number } | null;
+  pendingSelfCounters: { from: number; kind: string; atLeast: number; event?: boolean } | null;
   pendingXAtLeast: { from: number; n: number } | null;
   pendingTargetIs: { from: number; cond: NonNullable<Effect["ifTargetIs"]> } | null;
   pendingThisWay: { from: number; way: ThisWay } | null;
@@ -359,7 +359,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (c.pendingMainPhase !== null) for (const e of result.effects.slice(c.pendingMainPhase)) e.ifMainPhase = true;
     if (c.pendingNoCounters) for (const e of result.effects.slice(c.pendingNoCounters.from)) e.ifSelfNoCounters = c.pendingNoCounters.kind;
     c.pendingNoCounters = null;
-    if (c.pendingSelfCounters) for (const e of result.effects.slice(c.pendingSelfCounters.from)) e.ifSelfCounters = { kind: c.pendingSelfCounters.kind, atLeast: c.pendingSelfCounters.atLeast };
+    if (c.pendingSelfCounters) for (const e of result.effects.slice(c.pendingSelfCounters.from)) e.ifSelfCounters = { kind: c.pendingSelfCounters.kind, atLeast: c.pendingSelfCounters.atLeast, ...(c.pendingSelfCounters.event ? { event: true } : {}) };
     c.pendingSelfCounters = null;
     if (c.pendingXAtLeast) for (const e of result.effects.slice(c.pendingXAtLeast.from)) e.ifXAtLeast = c.pendingXAtLeast.n;
     c.pendingXAtLeast = null;

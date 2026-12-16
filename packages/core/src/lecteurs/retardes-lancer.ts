@@ -58,6 +58,16 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Hunter's Insight : « Choose target creature you control. Whenever that creature deals combat damage to a player or planeswalker this turn, draw that many cards. »
+  // (603.7c : la créature visée par la phrase précédente ; une fois par blessure, tout le tour).
+  if ((m = /^(Whenever) that creature (deals combat damage to a player or planeswalker) this turn, (.+)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent) {
+    const text = `Whenever a creature ${m[2]!}, ${m[3]!}.`;
+    const ability = parsePermanentAbilities(text, cardName);
+    if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+      result.effects.push({ type: "delayedTrigger", text, once: false, target: result.targets.length - 1 });
+      return true;
+    }
+  }
   // Capacités retardées jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, … » (la créature ciblée), « Whenever a creature dies this turn, … ».
   if ((m = /^(When|Whenever) (that creature|an? (?:[\w-]+ )*creature(?: you control| an opponent controls)?) dies this turn, (.+)$/i.exec(s))) {
     const that = /^that creature$/i.test(m[2]!);

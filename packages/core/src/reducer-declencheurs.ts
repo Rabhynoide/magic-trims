@@ -58,7 +58,7 @@ export function flushTriggers(g: GameState): boolean {
   // Repérer les capacités déclenchées ne modifie pas la partie (sauf l'usage « once each turn », hors des couches) : une seule évaluation des couches par permanent.
   withLayerScope(g, () => {
     for (const event of events) {
-      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean };
+      type Source = { card: CardInstance; dataId: string; faceIndex: number; granted?: string[]; spell?: boolean; graveyard?: boolean; suspendOnly?: boolean; lostControl?: boolean; sacrificedSelf?: boolean };
       const sources: Source[] = permanents.map((c) => ({
         card: c,
         dataId: c.cardId,
@@ -120,6 +120,11 @@ export function flushTriggers(g: GameState): boolean {
       if (event.type === "unattached" && g.cards[event.cardId]?.zone !== "battlefield") {
         const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId, controllerId: event.controllerId } as CardInstance);
         sources.push({ card: { ...gone, controllerId: event.controllerId }, dataId: event.dataId, faceIndex: event.faceIndex });
+      }
+      // Ordeal of Nylea : « When you sacrifice this Aura » : la source sacrifiée regarde en arrière (603.10a).
+      if (event.type === "sacrificed" && g.cards[event.cardId]?.zone !== "battlefield") {
+        const gone = g.cards[event.cardId] ?? ({ instanceId: event.cardId } as CardInstance);
+        sources.push({ card: { ...gone, zone: "battlefield", controllerId: event.controllerId }, dataId: event.dataId, faceIndex: event.faceIndex, sacrificedSelf: true });
       }
       // Recyclage : la carte recyclée regarde en arrière depuis le cimetière (« When you cycle this card »).
       if (event.type === "cycled") {
@@ -205,7 +210,7 @@ export function flushTriggers(g: GameState): boolean {
           sources.push({ card: { ...aura, controllerId: a.controllerId }, dataId: a.dataId, faceIndex: a.faceIndex });
         }
       }
-      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl } of sources) {
+      for (const { card, dataId, faceIndex, granted, spell, graveyard, suspendOnly, lostControl, sacrificedSelf } of sources) {
         // Un permanent qui a perdu ses capacités (Darksteel Mutation) n'a plus ses capacités déclenchées imprimées.
         const own = (suspendOnly || lostPrintedAbilities(g, card) || textBoxOf(g, card) ? [] : abilitiesOf(g.cardData[dataId], faceIndex).triggers).map((trigger, index) => ({ trigger, index, grantedText: undefined as string | undefined }));
         const sourceName = g.cardData[dataId]?.faces?.[faceIndex]?.name ?? g.cardData[dataId]?.name ?? "?";
@@ -216,6 +221,7 @@ export function flushTriggers(g: GameState): boolean {
         [...own, ...given].forEach(({ trigger, index, grantedText }) => {
           if (spell && !(trigger.condition.on === "cast" && trigger.condition.self)) return;
           if (!!lostControl !== (trigger.condition.on === "lostControl")) return;
+          if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
           if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && card.zone !== "graveyard") return;
           if (!conditionMatches(g, trigger.condition, event, card)) return;
