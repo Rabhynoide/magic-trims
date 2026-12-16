@@ -381,6 +381,19 @@ test("fond de table : « Par défaut », pierre, bois et image perso ; l'image e
   await expect(table).toHaveCSS("background-image", /stone[^"]*\.webp/);
 });
 
+test("pile masquable : « Masquer » cache la fenêtre de pile, « Afficher » la ramène", async () => {
+  appli = await lancer(jetDe());
+  const { page } = appli;
+  await menuDeCarte(page, appli.ids.rouleur!);
+  await page.getByTestId("menu-entree").filter({ hasText: /Activer/ }).first().click();
+  const boite = page.locator(".center-stack-box");
+  await expect(boite).toBeVisible();
+  await page.getByTestId("pile-masquer").click();
+  await expect(boite).toHaveCount(0);
+  await page.getByTestId("pile-afficher").click();
+  await expect(boite).toBeVisible();
+});
+
 test("jet de dé visuel : le d20 roule puis s'arrête sur le résultat du journal", async () => {
   appli = await lancer(jetDe());
   const { page } = appli;

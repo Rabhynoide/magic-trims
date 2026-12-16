@@ -1433,6 +1433,13 @@ textarea:focus {
   pointer-events: none;
   opacity: 0.25;
 }
+.center-stack-toggle {
+  pointer-events: auto;
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
 .center-stack-title {
   font-size: 13px;
   color: var(--text-dim);
@@ -3180,4 +3187,18 @@ textarea:focus {
   font-size: 11px;
   line-height: 16px;
   text-align: center;
+}
+
+/* Nouveau message dans la discussion : l'onglet (ou le bouton du journal replié) clignote jusqu'à lecture. */
+@keyframes chat-blink {
+  0%, 100% { background: transparent; box-shadow: none; }
+  50% { background: rgba(221, 51, 51, 0.55); box-shadow: 0 0 8px rgba(221, 51, 51, 0.9); }
+}
+.sidebar-tabs button.blink,
+.sidebar-toggle.blink {
+  animation: chat-blink 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-tabs button.blink,
+  .sidebar-toggle.blink { animation: none; background: rgba(221, 51, 51, 0.55); }
 }

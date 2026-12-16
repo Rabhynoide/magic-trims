@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- La fenêtre de pile peut se masquer (bouton « Masquer », puis « Afficher la pile ») pour voir ou cibler une carte qu'elle cache ; rendu non vérifié à l'écran Windows (PR 764).
+- Les spectateurs d'une partie peuvent écrire dans la discussion (onglet Discussion à côté du journal), et l'onglet Discussion clignote quand un nouveau message arrive (PR 763).
 - Les tuteurs qui révèlent la carte trouvée (Perceptrice éclairée, Worldly Tutor…) la montrent maintenant aux adversaires, et le journal la nomme (PR 762).
 - Ugin, the Spirit Dragon −10 : les sept cartes sont piochées avant de choisir les permanents à poser, qui peuvent donc en faire partie (PR 762).
 - Deck Ulalek, Fused Atrocity : Ulalek (copie de tous tes sorts et capacités), Benthic Anomaly, Echoes of Eternity, Hideous Taskmaster, Eldrazi Mimic et Scorched Ruins sont gérés automatiquement (PR 758).
