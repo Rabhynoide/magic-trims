@@ -68,6 +68,20 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       }
       continue;
     }
+    // Blessing of Frost : le contrôleur attribue chaque marqueur, l'un après l'autre, à l'une de ses créatures (aucune cible, 601.2d ne s'applique pas).
+    if (effect.type === "distributeAmong") {
+      const n = Math.max(0, Math.min(99, resolveAmount(effect.amount, card.xValue ?? 0, 0, { quantity: (q) => ("snowSpent" in q ? (card.snowSpentCast ?? "").length : 0) })));
+      const options = controller.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, controller.id));
+      if (options.length > 1) {
+        for (let j = 0; j < n; j++) {
+          const key = distributeKey(index, j);
+          if (card.choices?.[key]) continue;
+          card.cardChoice = { index: key, options, min: 1, max: 1, label: `Choisis la créature qui reçoit le marqueur ${j + 1} sur ${n}` };
+          return true;
+        }
+      }
+      continue;
+    }
     // Forgotten Ancient : chaque marqueur déplacé est attribué à une autre créature, un par un ; aucune créature choisie : on s'arrête.
     if (effect.type === "moveCountersFromSelf") {
       const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
@@ -1509,7 +1523,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       addRevealed(g, top, [controller.id]);
       const chosen = card.chosenType ?? g.cards[card.ability?.sourceId ?? ""]?.chosenType;
       const data = g.cardData[top.cardId];
-      const matches = !!chosen && typeLineHasCreatureType(currentTypeLine(g, top), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen);
+      const matches = effect.snow ? /\bSnow\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "") : !!chosen && typeLineHasCreatureType(currentTypeLine(g, top), data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "", chosen);
       const handKey = digPickKey(index, 0);
       const gyKey = digPickKey(index, 1);
       const name = cardName(g, top);
@@ -1537,12 +1551,14 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
             const d = g.cardData[g.cards[id]!.cardId];
             return !!chosen && /\bCreature\b/.test(currentTypeLine(g, g.cards[id]!)) && typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", chosen);
           })
-        : effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!))) : looked;
+        : effect.legendary ? looked.filter((id) => /\bLegendary\b/.test(currentTypeLine(g, g.cards[id]!)))
+        : effect.snowPermanent ? looked.filter((id) => /\bSnow\b/.test(currentTypeLine(g, g.cards[id]!)) && /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(currentTypeLine(g, g.cards[id]!)))
+        : looked;
       const take = digTake(g, controller, effect);
       const max = take === "any" ? options.length : Math.min(take, options.length);
       const min = take === "any" || effect.optional ? 0 : max;
       if (options.length === 0 && looked.length > 0) {
-        card.cardChoice = { index, options: [], min: 0, max: 0, shown: looked, label: viewLabel(effect.legendary ? "légendaire" : "à prendre", effect.rest) };
+        card.cardChoice = { index, options: [], min: 0, max: 0, shown: looked, label: viewLabel(effect.legendary ? "légendaire" : effect.snowPermanent ? "permanent de neige" : "à prendre", effect.rest) };
         return true;
       }
       if (options.length === 0 || (min === options.length && max === options.length)) {
@@ -1550,7 +1566,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         if (askBottomOrder(g, card, effect, index, controller)) return true;
         continue;
       }
-      const what = effect.legendary ? "carte(s) légendaire(s)" : plural(max, "carte");
+      const what = effect.legendary ? "carte(s) légendaire(s)" : effect.snowPermanent ? "carte(s) de permanent de neige" : plural(max, "carte");
       const rest = restWhere(effect.rest);
       card.cardChoice = { index, options, min, max, shown: looked, label: take === "any" ? `Choisis les ${what} à mettre dans ta main (le reste va ${rest})` : `Choisis ${what} à mettre dans ta main (le reste va ${rest})` };
       return true;
@@ -1822,6 +1838,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       }
       const isBasic = (id: CardInstanceId) => /\bBasic\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
       // Tuteurs filtrés (Sisay) : légendaire, valeur de mana bornée (calculée maintenant, à la résolution).
+      const isSnow = (id: CardInstanceId) => /\bSnow\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
       const isLegendary = (id: CardInstanceId) => /\bLegendary\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
       const mv = effect.mv;
       const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
@@ -1864,7 +1881,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
         const v = parseInt(String(printed ?? "0"), 10) || 0;
         return effect.stat.cmp === "le" ? v <= effect.stat.n : v >= effect.stat.n;
       };
-      const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && mvOk(id) && colorOk(id) && statOk(id);
+      const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
       // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
       const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
       if (!zones) {
@@ -1874,7 +1891,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
       options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
       if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
       const what = [
-        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+        effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
         effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
         mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : mv.cmp === "ge" ? "au moins" : "au plus"} ${bound}` : "",
       ]

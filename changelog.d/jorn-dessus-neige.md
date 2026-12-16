@@ -1,0 +1,1 @@
+- **Jorn : cartes de neige (dessus de bibliothèque)** : Frost Augur, Scrying Sheets, Glacial Revelation, Blessing of Frost, Blood on the Snow et Into the North sont gérées ; la ligne « Then … » qui suit les puces d'un sort à modes s'applique à chaque mode. Moteur 104.
