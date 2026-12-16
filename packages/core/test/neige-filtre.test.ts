@@ -15,7 +15,7 @@ describe("Filtre neige", () => {
     expect(parsePermanentFilterText("snow land")).toMatchObject({ types: ["land"], snow: true });
     expect(parsePermanentFilterText("nonsnow creature")).toMatchObject({ types: ["creature"], notTypes: ["snow"] });
     expect(parsePermanentGroup("snow permanents", "you")).toMatchObject({ snow: true });
-    expect(parsePermanentGroup("nonsnow creatures", "any")).toMatchObject({ types: ["creature"], nonsnow: true });
+    expect(parsePermanentGroup("nonsnow creatures", "all")).toMatchObject({ types: ["creature"], nonsnow: true });
   });
 
   it("Sunstone : gérée, sacrifie seulement un terrain neige", () => {
