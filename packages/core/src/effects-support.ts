@@ -197,7 +197,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p) || (parts.length > 1 && /^(?:and )?annihilator \d+$/.test(p)))) {
       known++;
       continue;
     }

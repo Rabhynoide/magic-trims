@@ -396,8 +396,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "entersTapped", unlessControl: [m[1]!, m[2]].filter((w): w is string => !!w).map(cap) };
   }
   // Mox Diamond, Lake of the Dead : le coût (défausser une carte de terrain, sacrifier un Marais) remplace l'arrivée, sinon la carte va au cimetière.
-  if ((m = /^if ~ would enter, (you may )?(?:discard an? (land|creature|artifact|enchantment|instant|sorcery) card|sacrifice an? (Plains|Island|Swamp|Mountain|Forest)) instead\. if you do, put ~ onto the battlefield\. if you don't, put it into its owner's graveyard$/i.exec(l))) {
-    return { kind: "entersInstead", optional: !!m[1], pay: m[2] ? { discard: m[2].toLowerCase() } : { sacrifice: m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1).toLowerCase() } };
+  // Scorched Ruins, Lotus Vale : « sacrifice two untapped lands instead » ; Soldevi Excavations : « an untapped Island ».
+  if ((m = /^if ~ would enter, (you may )?(?:discard an? (land|creature|artifact|enchantment|instant|sorcery) card|sacrifice (an?|two|three) (untapped )?(Plains|Islands?|Swamps?|Mountains?|Forests?|lands?)) instead\. if you do, put ~ onto the battlefield\. if you don't, put it into its owner's graveyard$/i.exec(l))) {
+    if (m[2]) return { kind: "entersInstead", optional: !!m[1], pay: { discard: m[2].toLowerCase() } };
+    const count = /^an?$/i.test(m[3]!) ? 1 : NUMBER_WORDS[m[3]!.toLowerCase()]!;
+    const type = m[5]!.replace(/(?<!Plain)s$/i, "");
+    const sacrifice = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
+    return { kind: "entersInstead", optional: !!m[1], pay: { sacrifice, ...(count > 1 ? { count } : {}), ...(m[4] ? { untapped: true } : {}) } };
   }
   // Witch's Cottage : « This land enters tapped unless you control three or more other Swamps. »
   if ((m = /^~ enters tapped unless you control (\w+) or more other (Plains|Island|Swamp|Mountain|Forest)s?$/i.exec(l))) {
@@ -934,6 +939,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if ((m = /^if a triggered ability of another (\w+) you control triggers, it triggers an additional time$/i.exec(l))) {
     return { kind: "triggerDoubler", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
+  }
+  // Echoes of Eternity : « If a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time. »
+  if (/^if a triggered ability of a colorless spell you control or another colorless permanent you control triggers, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", colorlessSpellOrOther: true };
   }
   // Annie Joins Up : « If a triggered ability of a legendary creature you control triggers, that ability triggers an additional time. »
   if (/^if a triggered ability of a legendary creature you control triggers, that ability triggers an additional time$/i.test(l)) {

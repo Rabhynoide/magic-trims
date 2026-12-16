@@ -128,6 +128,12 @@ export function lireCombatControle(c: Lecture): boolean {
     if (draw) followUps.push(/^for each permanent exiled this way, its controller draws a card$/i);
     return true;
   }
+  // Hideous Taskmaster : « for each opponent, gain control of up to one target creature that player controls until end of turn » (une cible par adversaire).
+  if ((m = /^for each opponent, gain control of up to one target (.+?) that player controls until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true, untilEndOfTurn: true });
+    return true;
+  }
   if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »
     const filter = parsePermanentFilter(m[1]!)!;
@@ -241,6 +247,14 @@ export function lireCombatControle(c: Lecture): boolean {
   if (/^(?:they|it|that creature) gains? haste until end of turn$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {
     (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).haste = true;
     return true;
+  }
+  // Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn. » après une prise de contrôle.
+  if ((m = /^(?:they|it|that creature|those creatures) gains? (.+?) until end of turn$/i.exec(s)) && result.effects.at(-1)?.type === "takeControl") {
+    const kws = keywordList(m[1]!);
+    if (kws.length > 0 && kws.every((k) => KEYWORD_HELP[k] || /^annihilator \d+$/.test(k))) {
+      (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).keywords = kws;
+      return true;
+    }
   }
   if ((m = /^(?:it|that creature|that [A-Z][a-z]+) gains (.+?) until end of turn$/i.exec(s)) &&
     result.targets.length === 0 &&

@@ -144,6 +144,12 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       // Aurora Shifter : « except it has this ability and "Whenever this creature deals combat damage to a player, you get that many {E}." »
       out.thisAbility = true;
       (out.abilities ??= []).push(m[1]!.replace(/~/g, "this creature").replace(/\.?$/, "."));
+    } else if ((m = /^it's an? (colorless|white|blue|black|red|green) ((?:[A-Z][a-z]+ )*)creature$/.exec(part))) {
+      // Benthic Anomaly : « it's a colorless Eldrazi creature » : couleurs, types de carte et types de créature remplacés (205.1a, 707.9b).
+      out.setColors = m[1] === "colorless" ? [] : [COPY_COLORS[m[1]!]!];
+      out.setTypes = ["Creature"];
+      const subs = m[2]!.trim().split(" ").filter(Boolean);
+      if (subs.length > 0) out.setSubtypes = subs;
     } else if ((m = /^it's (white|blue|black|red|green)$/i.exec(part))) {
       out.setColors = [COPY_COLORS[m[1]!.toLowerCase()]!];
     } else if (/^it has no mana cost$/i.test(part)) {

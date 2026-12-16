@@ -76,6 +76,15 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "animate", self: true, keywords: [], types: ["Artifact"] });
     return true;
   }
+  // Eldrazi Mimic, Shapeshifter : « you may have this creature's base power and toughness become equal to that creature's power and toughness until end of turn ».
+  if ((m = /^(?:you may )?have (?:~|this creature)'s base power and toughness become equal to (that creature's|its) power and toughness until end of turn$/i.exec(s)) && result.targets.length === 0) {
+    const power = quantityOf(`${m[1]!} power`, -1);
+    const toughness = quantityOf(`${m[1]!} toughness`, -1);
+    if (power && toughness) {
+      result.effects.push({ type: "setBasePT", selfPowerOnly: true, power, toughness });
+      return true;
+    }
+  }
   // Belligerent Yearling : « you may have this creature's base power become equal to that creature's power until end of turn ».
   if ((m = /^(?:you may )?have (?:~|this creature)'s base power become equal to (that creature's|its) power until end of turn$/i.exec(s)) && result.targets.length === 0) {
     const stat = quantityOf(`${m[1]!} power`, -1);

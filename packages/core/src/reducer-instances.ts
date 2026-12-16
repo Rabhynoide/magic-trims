@@ -4,7 +4,7 @@ import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
 import { maxHandSizeOf, staticsOf, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
-import { isCreature } from "./combat.js";
+import { colorsOf, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { removeFromZone, zoneList } from "./reducer-zones.js";
 import { activePlayers } from "./reducer-verification.js";
@@ -475,6 +475,8 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
       if (st.combatDamageToPlayer && ((event.type === "combatDamage" && event.controllerId === doubler.controllerId) || (event.type === "damageDealt" && event.combat && event.playerId !== undefined && event.controllerId === doubler.controllerId))) extra++;
       // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
+      // Echoes of Eternity : un sort incolore (« When you cast this spell ») ou un autre permanent incolore (couleurs vues par les couches, 105.2c).
+      if (st.colorlessSpellOrOther && !source.ability && (source.zone === "stack" || (wasOnBattlefield && doubler.instanceId !== source.instanceId)) && colorsOf(g, source).length === 0) extra++;
       if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
       if (st.subtypes) {
         const data = g.cardData[dataId];

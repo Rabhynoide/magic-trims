@@ -166,27 +166,37 @@ function paidEntersInstead(g: GameState, card: CardInstance, instead: NonNullabl
   const player = g.players[playerId]!;
   const name = cardName(g, card);
   const discard = "discard" in instead.pay ? instead.pay.discard : undefined;
+  const sac = "sacrifice" in instead.pay ? instead.pay : undefined;
+  const count = sac?.count ?? 1;
   const candidates = discard
     ? player.zones.hand.filter((id) => id !== card.instanceId && new RegExp(`\\b${discard}\\b`, "i").test(currentTypeLine(g, g.cards[id]!)))
-    : player.zones.battlefield.filter((id) => id !== card.instanceId && new RegExp(`\\b${(instead.pay as { sacrifice: string }).sacrifice}\\b`).test(currentTypeLine(g, g.cards[id]!)));
-  if (candidates.length === 0) {
-    log(g, null, `${player.name} ne peut pas ${discard ? "défausser de terrain" : "sacrifier de Marais"} : ${name} va au cimetière.`);
+    : player.zones.battlefield.filter((id) => id !== card.instanceId && new RegExp(`\\b${sac!.sacrifice}\\b`).test(currentTypeLine(g, g.cards[id]!)) && (!sac!.untapped || !g.cards[id]!.tapped));
+  const what = discard ? "défausser de terrain" : `sacrifier ${count > 1 ? `${count} ` : ""}${sac!.untapped ? "terrain(s) dégagé(s)" : sac!.sacrifice}`;
+  // 614.12 / 117.3 : sans assez de permanents pour payer, la carte va au cimetière.
+  if (candidates.length < count) {
+    log(g, null, `${player.name} ne peut pas ${what} : ${name} va au cimetière.`);
     return false;
   }
   const NONE = "non";
-  const options = candidates.map((id) => ({ id, label: `${discard ? "Défausser" : "Sacrifier"} ${cardName(g, g.cards[id]!)}` }));
-  if (instead.optional) options.push({ id: NONE, label: `Ne pas défausser : ${name} va au cimetière` });
-  // Une seule carte possible et paiement obligatoire (Lake of the Dead avec un seul Marais) : pas de question.
-  const answer = options.length === 1 && !instead.optional ? options[0]!.id : askReplacementChoice(playerId, `${name} arrive sur le champ de bataille`, options, instead.optional ? NONE : candidates[0]!);
-  if (answer === NONE) {
-    log(g, null, `${player.name} ne défausse pas de terrain : ${name} va au cimetière.`);
-    return false;
+  const chosen: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const left = candidates.filter((id) => !chosen.includes(id));
+    const options = left.map((id) => ({ id, label: `${discard ? "Défausser" : "Sacrifier"} ${cardName(g, g.cards[id]!)}${count > 1 ? ` (${i + 1}/${count})` : ""}` }));
+    if (instead.optional && i === 0) options.push({ id: NONE, label: `Ne pas payer : ${name} va au cimetière` });
+    // Une seule carte possible et paiement obligatoire (Lake of the Dead avec un seul Marais) : pas de question.
+    const answer = options.length === 1 && !instead.optional ? options[0]!.id : askReplacementChoice(playerId, `${name} arrive sur le champ de bataille`, options, instead.optional && i === 0 ? NONE : left[0]!);
+    if (answer === NONE) {
+      log(g, null, `${player.name} ne paie pas : ${name} va au cimetière.`);
+      return false;
+    }
+    chosen.push(answer);
   }
-  const paid = g.cards[answer]!;
-  const paidName = cardName(g, paid);
-  if (discard) discardCard(g, answer);
-  else sacrificePermanent(g, paid);
-  log(g, null, `${player.name} ${discard ? "défausse" : "sacrifie"} ${paidName} à la place : ${name} arrive sur le champ de bataille.`);
+  const names = chosen.map((id) => cardName(g, g.cards[id]!)).join(", ");
+  for (const id of chosen) {
+    if (discard) discardCard(g, id);
+    else sacrificePermanent(g, g.cards[id]!);
+  }
+  log(g, null, `${player.name} ${discard ? "défausse" : "sacrifie"} ${names} à la place : ${name} arrive sur le champ de bataille.`);
   return true;
 }
 

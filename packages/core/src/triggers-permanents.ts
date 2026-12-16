@@ -253,7 +253,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       continue;
     }
     // Annihilateur N : le joueur défenseur sacrifie N permanents.
-    const annihilator = /^Annihilator (\d+)$/i.exec(line);
+    // Hideous Taskmaster : « Trample, haste, annihilator 1 » (liste de mots-clés : l'annihilateur y est une capacité déclenchée, 702.86a).
+    const annihilator = /^Annihilator (\d+)$/i.exec(line) ?? /^(?:[a-z]+(?: [a-z]+)?, )+(?:and )?annihilator (\d+)$/i.exec(line);
     if (annihilator) {
       result.triggers.push({
         text: line,

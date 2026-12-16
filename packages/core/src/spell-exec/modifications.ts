@@ -153,8 +153,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (effect.selfPowerOnly) {
         // 611.2c : la valeur est fixée à la résolution (608.2h) ; seule la force de base change (couche 7b).
         if (!src || src.zone !== "battlefield") break;
-        addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power } });
-        log(g, null, `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
+        // Eldrazi Mimic : la force et l'endurance de base de la source.
+        const both = effect.toughness !== undefined;
+        addContinuousEffect(g, { layer: "7b", duration: { type: "endOfTurn" }, affected: [src.instanceId], mod: { kind: "basePT", power, ...(both ? { toughness } : {}) } });
+        log(g, null, both ? `${cardName(g, src)} a une force et une endurance de base de ${power}/${toughness} jusqu'à la fin du tour.` : `${cardName(g, src)} a une force de base de ${power} jusqu'à la fin du tour.`);
         break;
       }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));
@@ -588,8 +590,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "takeControl": {
       const chosen = effect.chosen ? (state.randomChosen ? g.cards[state.randomChosen] : undefined) : undefined;
-      const targets = effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? [card(effect.target)].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
-      for (const c of targets) {
+      const taken = effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
+      for (const c of taken) {
         // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
         // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
         const src = ability ? g.cards[ability.sourceId] : self;
@@ -597,6 +599,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : effect.whileControlSource ? { type: "sourceControlled", playerId: caster.id } : { type: "forever" }, effect.whileControlSource ? src!.instanceId : undefined);
         if (effect.untap) untap(g, c);
         if (effect.haste) grantKeywords(g, c, ["haste"]);
+        if (effect.keywords) grantKeywords(g, c, effect.keywords);
       }
       break;
     }

@@ -256,6 +256,8 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   let [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
   // 707.9b : « it's a legendary Alien » : les sous-types sont remplacés.
   if (except.setSubtypes) subs = except.setSubtypes.join(" ");
+  // 205.1a : « it's a colorless Eldrazi creature » : les types de carte sont remplacés, les supertypes restent.
+  if (except.setTypes) types = [...types.split(/\s+/).filter((w) => /^(?:Legendary|Basic|Snow|World|Ongoing)$/.test(w)), ...except.setTypes].join(" ");
   for (const t of except.types ?? []) {
     if (!new RegExp(`\\b${t}\\b`).test(types)) types = /\bCreature\b/.test(types) ? types.replace(/\bCreature\b/, `${t} Creature`) : `${types} ${t}`;
   }
