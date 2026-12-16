@@ -99,12 +99,23 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
     const min = kind === "two" ? 2 : kind === "three" ? 3 : kind === "four" ? 4 : kind === "five" ? 5 : kind === "any number" ? 0 : 1;
     const list: { label: string; effects: Effect[]; targets?: TargetSpec[] }[] = [];
     const bullets = modal[5]!.split("•").map((b) => b.trim()).filter(Boolean);
+    // Blood on the Snow : la ligne « Then … » qui suit la dernière puce vaut pour chaque mode choisi (700.2), pas pour la seule dernière puce.
+    let common: Effect[] = [];
+    const lastBullet = bullets.at(-1);
+    const tailAt = lastBullet?.search(/\nThen /);
+    if (lastBullet && tailAt !== undefined && tailAt > 0) {
+      const tail = parseSpellEffects(lastBullet.slice(tailAt + 1), cardName, options);
+      if (tail.unknown.length === 0 && tail.effects.length > 0 && tail.targets.length === 0 && !tail.modes) {
+        common = tail.effects;
+        bullets[bullets.length - 1] = lastBullet.slice(0, tailAt).trim();
+      }
+    }
     for (const bullet of bullets) {
       const named = /^([^—.]+?) — (.+)$/s.exec(bullet);
       const parsed = parseSpellEffects(named ? named[2]! : bullet, cardName, options);
       if (parsed.unknown.length > 0 || parsed.effects.length === 0) result.unknown.push(bullet);
       // Le libellé s'arrête à la fin de la ligne : les lignes de mots-clés qui suivent (« Rebound ») n'en font pas partie.
-      list.push({ label: bullet.split("\n")[0]!.trim(), effects: parsed.effects, ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
+      list.push({ label: bullet.split("\n")[0]!.trim(), effects: [...parsed.effects, ...common], ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}) });
     }
     // Doomsday Confluence : « Choose X. You may choose the same mode more than once. » : exactement X modes (X payé, `countX`).
     const max = kind === "x" ? 99 : kind === "one or more" || kind === "one or both" || kind === "any number" ? list.length : min;

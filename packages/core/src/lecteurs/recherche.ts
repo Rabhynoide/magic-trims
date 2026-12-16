@@ -242,6 +242,11 @@ export function lireRecherche(c: Lecture): boolean {
     if (!m[6]) followUps.push(/^shuffle and put (?:that|the) card on top$/i);
     return true;
   }
+  // Into the North : « Search your library for a snow land card, put it onto the battlefield tapped, then shuffle. »
+  if ((m = /^search your library for an? snow (land|creature|artifact|enchantment) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)( tapped)?$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2], snow: true, ...(m[4] ? { tapped: true } : {}) });
+    return true;
+  }
   // Time of Need, Open the Armory : « Search your library for a legendary creature card », « an Aura or Equipment card, reveal it, put it into your hand ».
   if ((m = /^search your library for an? (legendary )?((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+))?) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1).replace(/^earch/, "earch"))) && !/^(?:Basic|Legendary|Nonland)\b/.test(m[2]!)) {
     result.effects.push({ type: "search", types: m[2]!.toLowerCase().split(" or "), to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], ...(m[1] ? { legendary: true } : {}) });

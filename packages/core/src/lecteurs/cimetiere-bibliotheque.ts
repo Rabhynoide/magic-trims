@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder.
  * Effets produits : `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `tokenForController`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`.
  */
+import { quantityOf } from "../effects-variable.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
@@ -192,8 +193,21 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     return true;
   }
   // Comet, Stellar Pup : « return a card with mana value 2 or less from your graveyard to your hand » (choix à la résolution, pas une cible).
+  // Blood on the Snow : « Then return a creature or planeswalker card with mana value X or less from your graveyard to the battlefield, where X is the amount of {S} spent to cast this spell. »
+  if ((m = /^(?:then )?return an? ((?:[a-z]+ )*card) with mana value X or less from your graveyard to the battlefield, where X is (the amount of \{S\} spent to cast (?:this spell|~))$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from your graveyard`) && quantityOf(m[2]!, -1)) {
+    result.effects.push({ type: "graveyardCardChoice", filter: parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!, to: "battlefield", maxMv: quantityOf(m[2]!, -1)! });
+    return true;
+  }
   if ((m = /^return an? ((?:[a-z]+ )*card(?: with mana value \d+ or less)?) from your graveyard to your hand$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from your graveyard`)) {
     result.effects.push({ type: "graveyardCardChoice", filter: parseGraveyardTarget(`target ${m[1]!} from your graveyard`)!, to: "hand" });
+    return true;
+  }
+  // Glacial Revelation : « Reveal the top six cards of your library. You may put any number of snow permanent cards from among them into your hand. Put the rest into your graveyard. »
+  if ((m = new RegExp(`^(look at|reveal) the top ${NUM} cards of your library$`, "i").exec(s)) && typeof amount(m[2]!) === "number" &&
+    /^you may put any number of snow permanent cards from among them into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "") &&
+    /^put the rest into your graveyard\.?$/i.test(sentences[sentences.indexOf(sentence) + 2] ?? "")) {
+    result.effects.push({ type: "digTop", count: amount(m[2]!) as number, take: "any", reveal: /^reveal/i.test(m[1]!), rest: "graveyard", snowPermanent: true });
+    followUps.push(/^you may put any number of snow permanent cards from among them into your hand$/i, /^put the rest into your graveyard$/i);
     return true;
   }
   if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
@@ -215,6 +229,13 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     return true;
   }
   // Gathering Stone : « Look at the top card of your library. If it's a card of the chosen type, you may reveal it and put it into your hand. If you don't put the card into your hand, you may put it into your graveyard. »
+  // Frost Augur, Scrying Sheets : « Look at the top card of your library. If it's a snow card (If that card is snow), you may reveal it and put it into your hand. »
+  if (/^look at the top card of your library$/i.test(s) &&
+    /^if (?:it's a snow card|that card is snow), you may reveal it and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "lookTopChosen", mayGraveyard: false, snow: true });
+    followUps.push(/^if (?:it's a snow card|that card is snow), you may reveal it and put it into your hand$/i);
+    return true;
+  }
   if (/^look at the top card of your library$/i.test(s) &&
     /^if it's a card of the chosen type, you may reveal it and put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     const next = sentences[sentences.indexOf(sentence) + 2] ?? "";

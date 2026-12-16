@@ -80,13 +80,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "graveyardCardChoice": {
-      const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const filter = effect.maxMv !== undefined ? { ...effect.filter, maxManaValue: Math.max(0, amountOf(effect.maxMv)) } : effect.filter;
+      const spec = { label: graveyardLabel(filter), graveyard: filter };
       const options = caster.zones.graveyard.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, caster.id, ability?.sourceId ?? source.instanceId, x));
       if (options.length === 0) break;
-      const pick = options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte de ton cimetière mettre dans ta main ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
+      const pick = options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte de ton cimetière ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "mettre dans ta main"} ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
       const name = cardName(g, g.cards[pick]!);
-      moveCardTo(g, pick, "hand", "top");
-      log(g, null, `${caster.name} reprend ${name} de son cimetière dans sa main (${sourceName}).`);
+      if (effect.to === "battlefield") {
+        moveCardTo(g, pick, "battlefield", "top", { controllerId: caster.id });
+        log(g, null, `${caster.name} remet ${name} de son cimetière sur le champ de bataille (${sourceName}).`);
+      } else {
+        moveCardTo(g, pick, "hand", "top");
+        log(g, null, `${caster.name} reprend ${name} de son cimetière dans sa main (${sourceName}).`);
+      }
       break;
     }
     case "graveyardCards": {

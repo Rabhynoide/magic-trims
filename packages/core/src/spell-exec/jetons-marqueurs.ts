@@ -1,7 +1,7 @@
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
-import { type Effect, isLegalTarget, parseToken } from "../effects.js";
+import { type Effect, isLegalTarget, matchesPermanent, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
@@ -130,6 +130,26 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       c = editCardOf(g, c);
       c.counters.shield = (c.counters.shield ?? 0) + 1;
       log(g, null, `${cardName(g, c)} reçoit un marqueur bouclier.`);
+      break;
+    }
+    case "distributeAmong": {
+      // Blessing of Frost : chaque marqueur est attribué, un par un, à l'un des permanents du filtre (choix du contrôleur, `distributeKey`).
+      const n = Math.max(0, Math.min(99, amountOf(effect.amount)));
+      const options = caster.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
+      if (n <= 0 || options.length === 0) break;
+      const given = new Map<CardInstanceId, number>();
+      for (let j = 0; j < n; j++) {
+        const pick = source.choices?.[distributeKey(effects.indexOf(effect), j)]?.[0] ?? options[0]!;
+        const target = options.includes(pick) ? pick : options[0]!;
+        given.set(target, (given.get(target) ?? 0) + 1);
+      }
+      const parts: string[] = [];
+      for (const [id, k] of given) {
+        const c = g.cards[id]!;
+        if (addCounters(g, c, effect.kind, k) === 0) continue;
+        parts.push(`${cardName(g, liveCard(g, c))} (${k})`);
+      }
+      log(g, null, `${plural(n, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)} répartis : ${parts.join(", ")}.`);
       break;
     }
     case "distributeCounters": {

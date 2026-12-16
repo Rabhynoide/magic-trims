@@ -5,6 +5,7 @@
  * Effets produits : `damageCreaturesOf`, `damageGroup`, `damageEach`, `damage`, `damageSelf`, `damageEventController`, `damageControllerOf`, `countersDivided`, `damageDivided`, `life`.
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
@@ -130,6 +131,14 @@ export function lireDegats(c: Lecture): boolean {
     // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
     result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
     return true;
+  }
+  // Blessing of Frost : « Distribute X +1/+1 counters among any number of creatures you control, where X is the amount of {S} spent to cast ~. » (aucune cible : attribués à la résolution)
+  if ((m = /^distribute X (\+1\/\+1|-1\/-1) counters among any number of ((?:[a-z]+ )?creatures you control), where X is (the amount of \{S\} spent to cast (?:this spell|~))$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const x = quantityOf(m[3]!, -1);
+    if (x) {
+      result.effects.push({ type: "distributeAmong", filter: parsePermanentFilter(m[2]!)!, kind: m[1]!, amount: x });
+      return true;
+    }
   }
   if ((m = new RegExp(`^distribute ${NUM} (\\+1/\\+1|-1/-1) counters among (.+)$`, "i").exec(s)) && dividedTargets(amount(m[1]!), m[3]!)) {
     // Grove's Bounty : « Distribute X +1/+1 counters among any number of target creatures you control. » (601.2d, un emplacement par marqueur ; au plus X).
