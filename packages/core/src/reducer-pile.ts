@@ -177,7 +177,7 @@ export function payMana(
   extraGeneric: number,
   excludeId: CardInstanceId | undefined,
   what: string,
-  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number },
+  spell?: { typeLine: string; oracleText: string; ability?: boolean; commander?: boolean; manaValue?: number; /** Draugr Necromancer : mana de source neige dépensé comme s'il était de n'importe quelle couleur. */ snowAnyColor?: boolean },
   payWith?: ManaSource[],
 ): { spent: ManaType[]; life: number; snowSpent: ManaType[]; riders: NonNullable<PlayerState["manaRiders"]> } {
   const cost = parseManaCost(costText);
@@ -209,21 +209,23 @@ export function payMana(
       tapForMana(g, actor, card, choice);
     }
   }
-  let payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana);
+  let payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana, !!spell?.snowAnyColor);
   // Essai sans copie : si même toutes les sources possibles ne suffisent pas, le paiement automatique échouera
   // (il n'engage que ces sources-là) ; inutile de les engager une à une.
   if (!payment.ok && !manual && g === V.dryState && manaSurelyShort(g, actor, poolWith(), cost, x, extraGeneric, excludeId ?? "", spell, xCost)) {
     throw new ActionError(`Pas assez de mana pour ${what}.`);
   }
   while (!payment.ok) {
-    const source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
+    let source = manual ? null : findManaSource(g, actor, payment.need, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
+    // Draugr Necromancer : faute de source de cette couleur, une source neige de n'importe quelle couleur convient.
+    if (!source && !manual && spell?.snowAnyColor && payment.need.kind === "color") source = findManaSource(g, actor, { kind: "snow" }, excludeId ?? "", spell, xCost, { pool: poolWith(), cost, x, extraGeneric });
     if (source) V.paymentRecorder?.sources.push({ cardId: source.card.instanceId, choice: source.choice });
     if (!source) {
       const missing = payment.need.kind === "color" ? payment.need.options.map((m) => `{${m}}`).join(" ou ") : payment.need.kind === "snow" ? "du mana d'une source neige ({S})" : "du mana";
       throw new ActionError(`Pas assez de mana pour ${what} : il manque ${missing}.`);
     }
     tapForMana(g, actor, source.card, source.choice);
-    payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana);
+    payment = payFromPool(poolWith(), cost, x, extraGeneric, actor.snowMana, !!spell?.snowAnyColor);
   }
   // Le mana réservé est dépensé en premier.
   const reserved = usable();

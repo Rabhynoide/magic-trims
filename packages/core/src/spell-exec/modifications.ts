@@ -3,7 +3,7 @@ import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../co
 import { counterLabel } from "../counters.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
 import type { CardInstance } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -682,6 +682,25 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const [ca, cb] = [a.controllerId, b.controllerId];
       giveControl(g, a, cb);
       giveControl(g, b, ca);
+      break;
+    }
+    case "exchangeControlSelf": {
+      // Gilded Drake (701.12a-b) : échange seulement si la source est encore là et que les deux permanents ont des contrôleurs différents ;
+      // sinon « sacrifice ~ » (la source, si on la contrôle encore).
+      const me = ability ? g.cards[ability.sourceId] : undefined;
+      const other = card(effect.b);
+      if (me?.zone === "battlefield" && other?.zone === "battlefield" && me.controllerId !== other.controllerId) {
+        const [ca, cb] = [me.controllerId, other.controllerId];
+        giveControl(g, editCardOf(g, me), cb);
+        giveControl(g, other, ca);
+        log(g, null, `${cardName(g, me)} et ${cardName(g, other)} changent de contrôleur.`);
+        break;
+      }
+      if (effect.sacrificeIfNot && me?.zone === "battlefield" && me.controllerId === caster.id) {
+        const name = cardName(g, me);
+        sacrificePermanent(g, editCardOf(g, me));
+        log(g, null, `Aucun échange : ${caster.name} sacrifie ${name}.`);
+      }
       break;
     }
     case "rotateControl": {

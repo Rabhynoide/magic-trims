@@ -322,7 +322,7 @@ type PaymentResult =
  * passent d'abord, puis les hybrides, puis le générique avec ce qui reste
  * (l'incolore en premier, puis la couleur la plus abondante).
  */
-export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGeneric = 0, snow?: ManaPool): PaymentResult {
+export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGeneric = 0, snow?: ManaPool, /** Draugr Necromancer : le mana de source neige se dépense comme s'il était de n'importe quelle couleur. */ snowAnyColor = false): PaymentResult {
   const left: ManaPool = { ...pool };
   const spent: ManaType[] = [];
   const snowSpent: ManaType[] = [];
@@ -341,7 +341,16 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
   };
   for (const s of cost) {
     if (s.kind !== "color") continue;
-    if (left[s.mana] < 1) return { ok: false, need: { kind: "color", options: [s.mana] } };
+    if (left[s.mana] < 1) {
+      // Draugr Necromancer : un mana de source neige de n'importe quel type paie ce symbole coloré.
+      const other = snowAnyColor ? MANA_TYPES.find((t) => snowLeft[t] > 0) : undefined;
+      if (!other) return { ok: false, need: { kind: "color", options: [s.mana] } };
+      snowLeft[other] -= 1;
+      left[other] -= 1;
+      spent.push(other);
+      snowSpent.push(other);
+      continue;
+    }
     take(s.mana);
   }
   for (const s of cost) {

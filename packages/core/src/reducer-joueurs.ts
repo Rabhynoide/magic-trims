@@ -1,6 +1,8 @@
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { areTeammates, teamOf, turnDriverId } from "./modes.js";
-import { staticsOfData } from "./statics.js";
+import { staticsOf, staticsOfData } from "./statics.js";
+import { battlefield } from "./statics-acces.js";
+import { exilePermissionHolds } from "./reducer-sorts.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
 import { cardName, log, logGameEnd, names, setMonarch, takeInitiative } from "./reducer-divers.js";
@@ -285,6 +287,26 @@ export function emblemExilePermissions(g: GameState): void {
       for (const c of Object.values(g.cards)) {
         if (c.zone !== "exile" || c.exiledWith !== emblem.exileLink || c.faceDown || c.castPermission) continue;
         c.castPermission = { free: false, turn: g.turn.number, reason: cardName(g, emblem), lands: true, lasting: true, caster: p.id, ...(st.anyColor ? { anyColor: true } : {}) };
+      }
+    }
+  }
+}
+
+
+/**
+ * Draugr Necromancer : « You may cast spells from among cards in exile your opponents own with ice counters on them » : chaque carte exilée
+ * d'un adversaire qui porte ce marqueur reçoit la permission du contrôleur de la source, tant que la source reste sur le champ de bataille
+ * (sorts seulement, pas de terrain) ; une permission encore valable n'est pas remplacée.
+ */
+export function exileCounterPermissions(g: GameState): void {
+  for (const src of battlefield(g)) {
+    for (const st of staticsOf(g, src)) {
+      if (st.kind !== "castExiledCounter") continue;
+      const me = src.controllerId;
+      for (const c of Object.values(g.cards)) {
+        if (c.zone !== "exile" || c.faceDown || (c.counters[st.counter] ?? 0) <= 0 || c.ownerId === me || areTeammates(g, c.ownerId, me)) continue;
+        if (c.castPermission && exilePermissionHolds(g, c)) continue;
+        editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, ...(st.snowAnyColor ? { snowAnyColor: true } : {}) };
       }
     }
   }

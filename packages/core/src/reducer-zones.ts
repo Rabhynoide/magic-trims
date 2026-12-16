@@ -269,6 +269,8 @@ export function enterAsCopyData(g: GameState, card: CardInstance, asCopy: EnterA
   if (asCopy.except) copyDataId = copyDataWith(g, copyDataId, 0, asCopy.except);
   // Spark Double : un marqueur en plus selon ce qu'est la copie (+1/+1 pour une créature, loyauté pour un planeswalker).
   if (asCopy.except?.extraX && (card.xValue ?? 0) > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: asCopy.except.extraX, n: card.xValue! }];
+  // Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it ».
+  if (asCopy.except?.ifCreature?.counters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: asCopy.except.ifCreature.counters, ifType: "Creature" }];
   if (asCopy.except?.extraCounters) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: 1, ifType: "Creature" }, { kind: "loyalty", n: 1, ifType: "Planeswalker" }];
   log(g, null, `${cardName(g, card)} arrive en copie de ${cardName(g, copied)}.`);
   return copyDataId;

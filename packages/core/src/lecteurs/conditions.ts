@@ -314,6 +314,17 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Ascendant Spirit : « If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4. »
+  // (sous-type de la source vérifié à la résolution ; « it » = la source : la suite est lue comme un texte à part).
+  if ((m = /^[Ii]f ~ is an? ([A-Z][a-z]+), (.+)$/.exec(s)) && (cond = parseStaticCondition(`~ is a ${m[1]!}`))) {
+    const body = m[2]!.replace(/ on it and it /i, " on ~. ~ ").replace(/^it /i, "~ ");
+    const rest = parseSpellEffects(`${body.charAt(0).toUpperCase()}${body.slice(1)}.`, c.cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      for (const e of rest.effects) e.ifCond = cond;
+      result.effects.push(...rest.effects);
+      return true;
+    }
+  }
   // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
   if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
     c.pendingCond = { from: result.effects.length, cond };
