@@ -6,6 +6,7 @@ import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
 import { emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { noteScry } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
 import { cardTypeLine, sharesCreatureType, hasCreatureType, hasSuspend, searchHijacker, typeLineHasCreatureType } from "../statics.js";
@@ -579,6 +580,38 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         for (const id of [...p.zones.hand]) moveCardTo(g, id, "library", "bottom");
         log(g, null, `${p.name} met ${plural(n, "carte")} de sa main au-dessous de sa bibliothèque.`);
         drawCards(g, p, n);
+      }
+      break;
+    }
+    case "scryPlayer": {
+      // 701.22 : le joueur visé regarde les N cartes du dessus de sa bibliothèque, en met autant qu'il veut au-dessous (dans l'ordre de son choix) et le reste au-dessus (dans l'ordre de son choix).
+      for (const p of whoOf(effect.who)) {
+        const n = Math.min(Math.max(0, amountOf(effect.count)), p.zones.library.length);
+        if (n === 0) continue;
+        const looked = p.zones.library.slice(0, n);
+        log(g, null, `${p.name} regarde ${plural(n, "carte")} du dessus de sa bibliothèque (regard ${n}).`);
+        const top: CardInstanceId[] = [];
+        const bottom: CardInstanceId[] = [];
+        looked.forEach((id, k) => {
+          const where = askReplacementChoice(p.id, `${sourceName} : ${cardName(g, g.cards[id]!)} (carte ${k + 1} sur ${n}) : au-dessus ou au-dessous de ta bibliothèque ?`, [{ id: "top", label: "Au-dessus" }, { id: "bottom", label: "Au-dessous" }], "top", true);
+          (where === "bottom" ? bottom : top).push(id);
+        });
+        const order = (ids: CardInstanceId[], what: string): CardInstanceId[] => {
+          const left = [...ids];
+          const out: CardInstanceId[] = [];
+          while (left.length > 1) {
+            const pick = askReplacementChoice(p.id, `${sourceName} : ${what} : choisis la première parmi celles qui restent (place ${out.length + 1} sur ${ids.length})`, left.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), left[0]!, true);
+            out.push(pick);
+            left.splice(left.indexOf(pick), 1);
+          }
+          return [...out, ...left];
+        };
+        const topOrdered = order(top, "ordre des cartes remises au-dessus");
+        const bottomOrdered = order(bottom, "ordre des cartes mises au-dessous");
+        p.zones.library.splice(0, n, ...topOrdered);
+        p.zones.library.push(...bottomOrdered);
+        log(g, null, `${p.name} garde ${plural(topOrdered.length, "carte")} au-dessus et en met ${bottomOrdered.length} au-dessous.`);
+        noteScry(g, p);
       }
       break;
     }

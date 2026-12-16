@@ -1164,6 +1164,8 @@ type EffectBase =
   /** `haste` : « It gains haste » ; `exileIfLeaves` : « If it would leave the battlefield, exile it instead… » (Unearth 702.84a). */
   /** Talon Gates of Madara : « {4}: Put this card from your hand onto the battlefield. » (capacité activée depuis la main, 113.6b ; ce n'est pas jouer un terrain, 305.1). */
   | { type: "putSelfFromHand" }
+  /** Kozilek's Command : « Target player scries X » (701.22) : c'est le joueur visé qui range les cartes du dessus, une question (secrète) par carte, pendant la résolution. */
+  | { type: "scryPlayer"; who: Who; count: Amount }
   | { type: "returnSelfToBattlefield"; faceChoice: boolean; /** Retrofitted Transmogrant : « with two +1/+1 counters on it ». */ counters?: { kind: string; n: number }; haste?: boolean; exileIfLeaves?: boolean; /** Jocasta : « tapped and attacking ». */ tapped?: boolean; attacking?: boolean; /** Journey to Eternity : « return this card to the battlefield transformed under your control » (712.14a ; sous le contrôle du contrôleur de la capacité). */ transformed?: boolean; underYou?: boolean }
   /** « ~ gets +1/+1 until end of turn. » */
   /** `keywords` : « ~ can't be blocked this turn » (pseudo-mot-clé « can't be blocked »). */
@@ -1701,6 +1703,7 @@ type EffectBase =
   | {
       type: "castThatExiledFree";
       /** Amped Raptor : « by paying an amount of {E} equal to its mana value rather than paying its mana cost ». */ energyForMv?: boolean;
+      /** Bismuth Mindrender : « by paying life equal to the spell's mana value rather than paying its mana cost » (118.9, `castPermission.lifeForMv`). */ lifeForMv?: boolean;
       /** Chandra, Torch of Defiance : « You may cast that card » (pendant la résolution, 608.2g, en payant ses coûts). */
       paying?: boolean;
       /** « If you don't, Chandra deals 2 damage to each opponent » : effets appliqués si le joueur renonce à lancer la carte (ou ne peut pas). */
