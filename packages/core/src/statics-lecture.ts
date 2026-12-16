@@ -658,6 +658,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (Number.isFinite(n)) return { kind: "exileAtCounters", counter: m[2]!.toLowerCase(), count: n };
   }
   if (/^you have shroud$/i.test(l)) return { kind: "playerShroud" };
+  // Thrun, Breaker of Silence : « ~ can't be the target of nongreen spells your opponents control or abilities from nongreen sources your opponents control. »
+  if ((m = /^~ can't be the target of non(white|blue|black|red|green) spells your opponents control or abilities from non\1 sources your opponents control$/i.exec(l))) return { kind: "targetOnlyByColor", color: ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[m[1]!.toLowerCase()]! };
+  if (/^spells and abilities your opponents control can't cause you to sacrifice permanents$/i.test(l)) return { kind: "noOpponentSacrifice" };
   if (/^cards in graveyards can't be the targets of spells or abilities$/i.test(l)) return { kind: "graveyardUntargetable" };
   if (/^if ~ would be put into a graveyard from anywhere, exile it instead$/i.test(l)) return { kind: "exileInsteadOfGraveyard" };
   {

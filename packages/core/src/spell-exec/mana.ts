@@ -58,7 +58,13 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       caster.manaPool[color] += count;
-      log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}.`);
+      if (effect.persist && count > 0) {
+        // Tanuki Transplanter : le mana reste jusqu'à la fin du tour.
+        const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
+        keep[color] += count;
+        caster.manaPersist = { turn: g.turn.number, mana: keep };
+      }
+      log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
     }
     case "lifeForMana":

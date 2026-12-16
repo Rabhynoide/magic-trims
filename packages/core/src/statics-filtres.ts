@@ -490,6 +490,13 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
     if (!filter) return null;
     return { kind: "anthem", filters: [filter], keywords: [], power: 0, toughness: 0, grantText: [`Fabricate ${fabricate[1]!}`] };
   }
+  // Giant Ankheg : « Other creatures you control have trample and ward {2} » : mots-clés simples, puis le Ward donné en texte (couche 6).
+  const kwWard = /^ha(?:s|ve) ([a-z]+(?:,? (?:and )?[a-z]+)*?),? and ward ((?:\{[^}]+\})+)$/i.exec(m[2]!);
+  if (kwWard) {
+    const kws = grant(`have ${kwWard[1]!}`);
+    const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));
+    if (filter && kws && kws.keywords.length > 0 && !kws.addTypes && !kws.perCount) return { kind: "anthem", filters: [filter], keywords: kws.keywords, power: kws.power, toughness: kws.toughness, grantText: [`Ward ${kwWard[2]!}`] };
+  }
   const text = /^ha(?:s|ve) (?:"((?:When|Whenever|At) .+)"|(ward (?:\{[^}]+\})+))$/i.exec(m[2]!);
   if (text) {
     const filter = parsePermanentSubject(m[1]!.replace(/^each /i, ""));

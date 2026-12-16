@@ -26,6 +26,19 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "switchPT", filter: parsePermanentFilter(m[1]!)! });
     return true;
   }
+  // Unnatural Growth, Zopandrel : « double the power and toughness of each creature you control until end of turn » (701.10b).
+  if ((m = /^double the power and toughness of each (.+?) until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
+    result.effects.push({ type: "doublePt", filter: parsePermanentFilter(m[1]!)! });
+    return true;
+  }
+  // Nylea's Colossus : « double target creature's power and toughness until end of turn ».
+  if ((m = /^double target (.+?)'s power and toughness until end of turn$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter?.types.includes("creature")) {
+      result.effects.push({ type: "doublePt", target: target({ label: permanentLabel(filter), permanent: filter }) });
+      return true;
+    }
+  }
   // Reverse the Polarity : « Creatures can't be blocked this turn. » (toutes les créatures, sans cible).
   if ((m = /^(creatures(?: you control| your opponents control)?|(?:nontoken |attacking )?creatures you control) can't be blocked this turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "grantAll", filter: parsePermanentFilter(m[1]!)!, keywords: [CANT_BE_BLOCKED] });

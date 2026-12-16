@@ -292,6 +292,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   }
   // Pioche (impérative) : « Draw cards equal to the greatest toughness among creatures you control. », « Draw a card for each creature you control. »
   // (avec un sujet : « target player draws cards equal to … » passe par effects-subject.ts)
+  // Soul's Majesty : « Draw cards equal to the power of target creature you control. » (la cible est choisie à la mise sur la pile, lue à la résolution).
+  if ((m = /^draw cards equal to the (power|toughness) of target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[2]!);
+    if (!filter) return null;
+    const t = target({ label: permanentLabel(filter), permanent: filter });
+    return [{ type: "draw", who: "you", count: { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: t } } }];
+  }
   if ((m = /^draw cards equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[1]!, lastTarget());
     return q ? [{ type: "draw", who: "you", count: q }] : null;

@@ -559,7 +559,8 @@ export type Effect = EffectBase & {
   /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
   ifSelfNoCounters?: string;
   /** Treasure Map : « Then if there are three or more landmark counters on it, … » (la source a au moins autant de marqueurs de ce genre). */
-  ifSelfCounters?: { kind: string; atLeast: number };
+  /** Ordeal of Nylea : `event` : « if it has three or more +1/+1 counters on it » (la créature de l'événement déclencheur, après le marqueur posé). */
+  ifSelfCounters?: { kind: string; atLeast: number; event?: boolean };
   /** Azor's Gateway : « If cards with five or more different mana values are exiled with ~, … » (cartes liées à la source, 607.2a). */
   ifExiledWithDistinctMv?: number;
   /** Chandra, Fire of Kaladesh : « If ~ has dealt 3 or more damage this turn, … » (la source, ce tour, le même objet). */
@@ -1142,7 +1143,7 @@ type EffectBase =
   | { type: "manaRider"; rider: "commanderCounters" | "commanderScry" | "creatureHaste" | "creatureCounter" }
   /** « Add {G} for each Elf you control », « Add an amount of {G} equal to ~'s power » ; `mana: "any"` : n mana de la couleur choisie. */
   /** `restrict` : « Spend this mana only to cast noncreature spells » (Immortus) : mot de type, éventuellement « Noncreature ». */
-  | { type: "manaPer"; mana: string; amount: Amount; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
+  | { type: "manaPer"; mana: string; amount: Amount; /** Tanuki Transplanter : « Until end of turn, you don't lose this mana as steps and phases end ». */ persist?: boolean; restrict?: string; /** Elementalist's Palette : « Spend this mana only on costs that contain {X} ». */ xOnly?: boolean }
   /** « Add four mana in any combination of colors » (Baxter Building), « Add X mana in any combination of {U} and/or {R} » (Vivi) : le joueur choisit chaque mana (`GameState.pendingMana`). */
   | { type: "manaCombo"; count: Amount; allowed: string[]; /** Photon : « add that much mana of any one color » : tout le mana est de la même couleur. */ sameColor?: boolean; /** Photon : « you don't lose this mana as steps and phases end ». */ persist?: boolean; /** Ashling, Rimebound : « Spend this mana only to cast spells with mana value 4 or greater ». */ restrictMinMv?: number; /** Interplanar Beacon : « two mana of different colors ». */ distinct?: boolean; /** « Spend this mana only to cast planeswalker spells » : type de sort permis (comme manaPer.restrict). */ restrict?: string }
   /**
@@ -1489,6 +1490,8 @@ type EffectBase =
   | { type: "becomeCopyExiledWith"; types: string[]; mvX?: boolean }
   | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
+  /** 701.10b : « double target creature's power and toughness until end of turn » (Nylea's Colossus) ou « double the power and toughness of each creature you control » (Unnatural Growth, Zopandrel) : +X/+Y, X et Y lus à la résolution. */
+  | { type: "doublePt"; target?: number; filter?: PermanentFilter }
   | { type: "switchPT"; target?: number; /** Aeromoeba : « Switch this creature's power and toughness » (la source). */ self?: boolean; /** Reverse the Polarity : « Switch each creature's power and toughness until end of turn » (les créatures présentes à la résolution, 611.2c). */ filter?: PermanentFilter }
   /**
    * `self` : la source elle-même (Inkmoth Nexus : « This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect
@@ -1958,6 +1961,8 @@ export interface TokenSpec {
   /** Capacités entre guillemets (« with "This token crews Vehicles as though its power were 2 greater." »). */
   abilities?: string[];
   artifact: boolean;
+  /** Staff of Titania : « 1/1 green Forest Dryad land creature token » (jeton terrain-créature : ses sous-types de terrain lui donnent le mana). */
+  land?: boolean;
   /** Tunnel Surveyor : « 1/1 white Glimmer enchantment creature token ». */
   enchantment?: boolean;
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */

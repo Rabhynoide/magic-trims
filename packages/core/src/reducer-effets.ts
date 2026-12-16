@@ -134,7 +134,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     // Treasure Map : la condition est vérifiée une fois, avant « remove those counters » (les effets suivants de la même phrase la gardent).
     if (effect.ifSelfCounters) {
-      c.state.selfCountersHeld ??= self?.zone === "battlefield" && (self.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
+      const holder = effect.ifSelfCounters.event ? (c.ability?.eventCardId ? g.cards[c.ability.eventCardId] : undefined) : self;
+      c.state.selfCountersHeld ??= holder?.zone === "battlefield" && (holder.counters[effect.ifSelfCounters.kind] ?? 0) >= effect.ifSelfCounters.atLeast;
       if (!c.state.selfCountersHeld) continue;
     }
     if (effect.ifTargetType) {

@@ -16,6 +16,12 @@ export function playerHasShroud(g: GameState, playerId: PlayerId): boolean {
 }
 
 
+/** Tajuru Preserver : un sort ou une capacité d'un adversaire peut-il faire sacrifier un permanent à ce joueur ? */
+export function opponentSacrificeBlocked(g: GameState, victimId: PlayerId, actorId: PlayerId): boolean {
+  return actorId !== victimId && !areTeammates(g, actorId, victimId) && controls(g, victimId, "noOpponentSacrifice");
+}
+
+
 /** Dennick, Pious Apparition : les cartes des cimetières ne peuvent pas être ciblées (115.4). */
 export function graveyardsUntargetable(g: GameState): boolean {
   return g.turnOrder.some((id) => controls(g, id, "graveyardUntargetable"));
