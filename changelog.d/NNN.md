@@ -1,1 +1,0 @@
-- Les spectateurs d'une partie peuvent écrire dans la discussion (onglet Discussion à côté du journal), et l'onglet Discussion clignote quand un nouveau message arrive.
