@@ -1,6 +1,6 @@
 import { editCardOf, memoEtatGele } from "./etat-copie.js";
 import { isActivePlayer, turnDriverId } from "./modes.js";
-import { type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
+import { emptyPool, type CostSymbol, type ManaPool, formatMana, manaRestrictionLabel, isManaType, manaOptionsDetailed, type ManaOption, type ManaRestriction, grantedManaAbility, manaTapEffect, manaTapSourceFits, type ManaTapEffect, MANA_TYPES, type ManaNeed, type ManaType, payFromPool } from "./mana.js";
 import { abilitiesAsThoughHaste, staticsOf, cardTypeLine, lostPrintedAbilities, colorsAmongPermanents, typeLineHasCreatureType, parseStaticCondition, staticConditionHolds } from "./statics.js";
 import { withLayerScope, characteristicsBeforePT, memoInScope } from "./layers.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -20,6 +20,11 @@ function manaTapSick(g: GameState, card: CardInstance): boolean {
   return !!card.summoningSick && isCreature(g, card) && !hasKeyword(g, card, "Haste") && !abilitiesAsThoughHaste(g, card.controllerId);
 }
 
+
+/** Une source de mana neige : un permanent avec le supertype neige (205.4, 107.4h). */
+export function isSnowSource(g: GameState, card: CardInstance): boolean {
+  return /\bSnow\b/.test(faceTypeLine(g, card, card.faceIndex));
+}
 
 export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance, choice: number): void {
   const mana = cardManaOptions(g, card)[choice];
@@ -71,6 +76,11 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const bonus = (g.manaBonuses ?? []).filter((b) => b.turn === g.turn.number && new RegExp(`\\b${b.subtype}\\b`).test(typeLine)).map((b) => b.mana);
   const all = [...produced, ...bonus, ...extra];
   for (const m of all) pool[m] += 1;
+  // Mana de source neige (107.4h) : noté par couleur dans la réserve, pour les {S} et « the amount of {S} spent ».
+  if (isSnowSource(g, card)) {
+    const snow = (owner.snowMana ??= emptyPool());
+    for (const m of all) snow[m] += 1;
+  }
   log(g, actor.id, `${actor.name} engage ${cardName(g, card)} pour ${formatMana(all)}${lifeNote}.`);
 }
 
@@ -123,7 +133,8 @@ function findManaSourceIn(
     options.forEach((mana, choice) => {
       const only = restrictions[choice];
       if (only && !restrictionFits(only, spell, xCost)) return;
-      const fits = need.kind === "any" || mana.some((m: ManaType) => need.options.includes(m));
+      if (need.kind === "snow" && !isSnowSource(g, card)) return;
+      const fits = need.kind === "any" || need.kind === "snow" || mana.some((m: ManaType) => need.options.includes(m));
       if (!fits) return;
       const isLandCard = /\bLand\b/.test(faceTypeLine(g, card, card.faceIndex));
       // Pour le générique : l'incolore d'abord.
@@ -133,7 +144,9 @@ function findManaSourceIn(
       if (finish) {
         const pool = { ...finish.pool };
         for (const m of mana) pool[m] += 1;
-        const paid = payFromPool(pool, finish.cost, finish.x, finish.extraGeneric);
+        const snow = { ...(actor.snowMana ?? emptyPool()) };
+        if (isSnowSource(g, card)) for (const m of mana) snow[m] += 1;
+        const paid = payFromPool(pool, finish.cost, finish.x, finish.extraGeneric, snow);
         if (paid.ok) {
           const waste = MANA_TYPES.reduce((n, m) => n + paid.pool[m], 0);
           if (!finishing || waste < finishing.waste || (waste === finishing.waste && score < finishing.score)) finishing = { card, choice, waste, score };
@@ -173,6 +186,7 @@ export function manaSurelyShort(
       total += 1;
     } else if (s.kind === "hybrid") total += 1;
     else if (s.kind === "generic") generic += s.amount;
+    else if (s.kind === "snow") generic += 1;
   }
   total += Math.max(0, generic);
   const avail: Record<ManaType, number> = { ...pool };

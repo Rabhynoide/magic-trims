@@ -233,6 +233,11 @@ export function enterStep(g: GameState, step: TurnStep): void {
       for (const k of Object.keys(kept) as ManaType[]) kept[k] = Math.min(p.manaPool[k], p.manaPersist.mana[k]);
       p.manaPersist = { turn: g.turn.number, mana: { ...kept } };
     } else delete p.manaPersist;
+    if (p.snowMana) {
+      const snow = emptyPool();
+      for (const k of Object.keys(snow) as ManaType[]) snow[k] = Math.min(p.snowMana[k], kept[k]);
+      p.snowMana = snow;
+    }
     p.manaPool = kept;
     delete p.restrictedMana;
     delete p.manaRiders;

@@ -48,6 +48,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Ulalek, Fused Atrocity (cartes délicates) | `docs/regles/deck-ulalek-delicates.md` | 6 |
 | Deck Ulalek, Fused Atrocity (cartes simples) | `docs/regles/deck-ulalek-simples.md` | 7 |
 | Deck Thrun, Breaker of Silence | `docs/regles/deck-thrun.md` | 8 |
+| Deck Jorn, God of Winter (cartes simples) | `docs/regles/deck-jorn-simples.md` | 1 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

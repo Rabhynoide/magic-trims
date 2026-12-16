@@ -1,0 +1,215 @@
+[
+ {
+  "name": "Icebreaker Kraken",
+  "typeLine": "Snow Creature — Kraken",
+  "oracleText": "Affinity for snow lands (This spell costs {1} less to cast for each snow land you control.)\nWhen this creature enters, artifacts and creatures target opponent controls don't untap during that player's next untap step.\nReturn three snow lands you control to their owner's hand: Return this creature to its owner's hand.",
+  "manaCost": "{10}{U}{U}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Graven Lore",
+  "typeLine": "Snow Instant",
+  "oracleText": "Scry X, where X is the amount of {S} spent to cast this spell, then draw three cards. ({S} is mana from a snow source.)",
+  "manaCost": "{3}{U}{U}"
+ },
+ {
+  "name": "Scrying Sheets",
+  "typeLine": "Snow Land",
+  "oracleText": "{T}: Add {C}.\n{1}{S}, {T}: Look at the top card of your library. If that card is snow, you may reveal it and put it into your hand. ({S} can be paid with one mana from a snow source.)"
+ },
+ {
+  "name": "Rime Tender",
+  "typeLine": "Snow Creature — Human Druid",
+  "oracleText": "{T}: Untap another target snow permanent.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Narfi, Betrayer King",
+  "typeLine": "Legendary Snow Creature — Zombie Wizard",
+  "oracleText": "Other snow and Zombie creatures you control get +1/+1.\n{S}{S}{S}: Return this card from your graveyard to the battlefield tapped. ({S} can be paid with one mana from a snow source.)",
+  "manaCost": "{3}{U}{B}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Boreal Outrider",
+  "typeLine": "Snow Creature — Elf Warrior",
+  "oracleText": "Whenever you cast a creature spell, if {S} of any of that spell's colors was spent to cast it, that creature enters with an additional +1/+1 counter on it. ({S} is mana from a snow source.)",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Replicating Ring",
+  "typeLine": "Snow Artifact",
+  "oracleText": "{T}: Add one mana of any color.\nAt the beginning of your upkeep, put a night counter on this artifact. Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\"",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Blessing of Frost",
+  "typeLine": "Snow Sorcery",
+  "oracleText": "Distribute X +1/+1 counters among any number of creatures you control, where X is the amount of {S} spent to cast this spell. Then draw a card for each creature you control with power 4 or greater.",
+  "manaCost": "{3}{G}"
+ },
+ {
+  "name": "Sunstone",
+  "typeLine": "Artifact",
+  "oracleText": "{2}, Sacrifice a snow land: Prevent all combat damage that would be dealt this turn.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Into the North",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a snow land card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Blood on the Snow",
+  "typeLine": "Snow Sorcery",
+  "oracleText": "Choose one —\n• Destroy all creatures.\n• Destroy all planeswalkers.\nThen return a creature or planeswalker card with mana value X or less from your graveyard to the battlefield, where X is the amount of {S} spent to cast this spell. ({S} is mana from a snow source.)",
+  "manaCost": "{4}{B}{B}"
+ },
+ {
+  "name": "Dead of Winter",
+  "typeLine": "Sorcery",
+  "oracleText": "All nonsnow creatures get -X/-X until end of turn, where X is the number of snow permanents you control.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Cone of Cold",
+  "typeLine": "Sorcery",
+  "oracleText": "Roll a d20.\n1—9 | Tap all creatures your opponents control.\n10—19 | Tap all creatures your opponents control. Those creatures don't untap during their controllers' next untap steps.\n20 | Tap all creatures your opponents control. Those creatures don't untap during their controllers' next untap steps. Until your next turn, creatures your opponents control enter tapped.",
+  "manaCost": "{3}{U}"
+ },
+ {
+  "name": "Sculptor of Winter",
+  "typeLine": "Snow Creature — Elf Rogue",
+  "oracleText": "{T}: Untap target snow land.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Ascendant Spirit",
+  "typeLine": "Snow Creature — Spirit",
+  "oracleText": "{S}{S}: This creature becomes a Spirit Warrior with base power and toughness 2/3.\n{S}{S}{S}: If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4.\n{S}{S}{S}{S}: If this creature is an Angel, put two +1/+1 counters on it and it gains \"Whenever this creature deals combat damage to a player, draw a card.\"",
+  "manaCost": "{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Moritte of the Frost",
+  "typeLine": "Legendary Snow Creature — Shapeshifter",
+  "oracleText": "Changeling (This card is every creature type.)\nYou may have Moritte enter as a copy of a permanent you control, except it's legendary and snow in addition to its other types and, if it's a creature, it enters with two additional +1/+1 counters on it and has changeling.",
+  "manaCost": "{2}{G}{U}{U}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Gilded Drake",
+  "typeLine": "Creature — Drake",
+  "oracleText": "Flying\nWhen this creature enters, exchange control of this creature and up to one target creature an opponent controls. If you don't or can't make an exchange, sacrifice this creature. This ability still resolves if its target becomes illegal.",
+  "manaCost": "{1}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Frost Augur",
+  "typeLine": "Snow Creature — Human Wizard",
+  "oracleText": "{S}, {T}: Look at the top card of your library. If it's a snow card, you may reveal it and put it into your hand. ({S} can be paid with one mana from a snow source.)",
+  "manaCost": "{U}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Ohran Viper",
+  "typeLine": "Snow Creature — Snake",
+  "oracleText": "Whenever this creature deals combat damage to a creature, destroy that creature at end of combat.\nWhenever this creature deals combat damage to a player, you may draw a card.",
+  "manaCost": "{1}{G}{G}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Conifer Wurm",
+  "typeLine": "Snow Creature — Wurm",
+  "oracleText": "Trample\n{3}{G}: This creature gets +X/+X until end of turn, where X is the number of snow permanents you control.",
+  "manaCost": "{4}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Glacial Revelation",
+  "typeLine": "Sorcery",
+  "oracleText": "Reveal the top six cards of your library. You may put any number of snow permanent cards from among them into your hand. Put the rest into your graveyard.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Abominable Treefolk",
+  "typeLine": "Snow Creature — Treefolk",
+  "oracleText": "Trample\nAbominable Treefolk's power and toughness are each equal to the number of snow permanents you control.\nWhen this creature enters, tap target creature an opponent controls. That creature doesn't untap during its controller's next untap step.",
+  "manaCost": "{2}{G}{U}",
+  "power": "*",
+  "toughness": "*"
+ },
+ {
+  "name": "Winter's Rest",
+  "typeLine": "Snow Enchantment — Aura",
+  "oracleText": "Enchant creature\nWhen this Aura enters, tap enchanted creature.\nAs long as you control another snow permanent, enchanted creature doesn't untap during its controller's untap step.",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Marit Lage's Slumber",
+  "typeLine": "Legendary Snow Enchantment",
+  "oracleText": "Whenever Marit Lage's Slumber or another snow permanent you control enters, scry 1.\nAt the beginning of your upkeep, if you control ten or more snow permanents, sacrifice Marit Lage's Slumber. If you do, create Marit Lage, a legendary 20/20 black Avatar creature token with flying and indestructible.",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Jorn, God of Winter // Kaldring, the Rimestaff",
+  "typeLine": "Legendary Snow Creature — God // Legendary Snow Artifact",
+  "oracleText": "Whenever Jorn attacks, untap each snow permanent you control.\n//\n{T}: You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped.",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Jorn, God of Winter",
+    "typeLine": "Legendary Snow Creature — God",
+    "oracleText": "Whenever Jorn attacks, untap each snow permanent you control.",
+    "manaCost": "{2}{G}",
+    "power": "3",
+    "toughness": "3"
+   },
+   {
+    "name": "Kaldring, the Rimestaff",
+    "typeLine": "Legendary Snow Artifact",
+    "oracleText": "{T}: You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped.",
+    "manaCost": "{1}{U}{B}"
+   }
+  ]
+ },
+ {
+  "name": "Draugr Necromancer",
+  "typeLine": "Snow Creature — Zombie Cleric",
+  "oracleText": "If a nontoken creature an opponent controls would die, exile that card with an ice counter on it instead.\nYou may cast spells from among cards in exile your opponents own with ice counters on them, and you may spend mana from snow sources as though it were mana of any color to cast those spells.",
+  "manaCost": "{3}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Rime Transfusion",
+  "typeLine": "Snow Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature gets +2/+1 and has \"{S}: This creature can't be blocked this turn except by snow creatures.\" ({S} can be paid with one mana from a snow source.)",
+  "manaCost": "{1}{B}"
+ },
+ {
+  "name": "Ice-Fang Coatl",
+  "typeLine": "Snow Creature — Snake",
+  "oracleText": "Flash\nFlying\nWhen this creature enters, draw a card.\nThis creature has deathtouch as long as you control at least three other snow permanents.",
+  "manaCost": "{G}{U}",
+  "power": "1",
+  "toughness": "1"
+ }
+]
