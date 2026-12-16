@@ -1,0 +1,1 @@
+- Deck Jorn, God of Winter : les 23 cartes simples sont gérées (Ohran Viper, Cone of Cold, Narfi, Winter's Rest, Kaldring, Icebreaker Kraken, Marit Lage's Slumber, Replicating Ring, Boreal Outrider, Rime Transfusion…). Moteur 105.
