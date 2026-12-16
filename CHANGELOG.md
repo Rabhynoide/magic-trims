@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Les tuteurs qui révèlent la carte trouvée (Perceptrice éclairée, Worldly Tutor…) la montrent maintenant aux adversaires, et le journal la nomme (PR 762).
+- Ugin, the Spirit Dragon −10 : les sept cartes sont piochées avant de choisir les permanents à poser, qui peuvent donc en faire partie (PR 762).
 - Deck Ulalek, Fused Atrocity : Ulalek (copie de tous tes sorts et capacités), Benthic Anomaly, Echoes of Eternity, Hideous Taskmaster, Eldrazi Mimic et Scorched Ruins sont gérés automatiquement (PR 758).
 - Deck Ulalek, Fused Atrocity : 22 cartes simples gérées (annihilator X, Ward sacrifice, Food Chain, Eye of Ugin, Selective Obliteration, Kozilek's Command…) (PR 759).
 - **Correctif : clones mis en jeu sans être lancés** : Spark Double, Clone et les autres « arrive en copie de… » proposent maintenant la copie quand ils arrivent par The Prismatic Bridge, une réanimation ou toute autre mise en jeu, au lieu d'arriver en 0/0 et de mourir. Moteur 97 (PR 756).
