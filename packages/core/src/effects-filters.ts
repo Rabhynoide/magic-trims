@@ -387,7 +387,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
         (filter.notColors ??= []).push(COLORS[mod.slice(3)]!);
         w = base;
       } else {
-        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary", "basic"].includes(mod.slice(3))) return null;
+        if (!mod.startsWith("non") || ![...CARD_TYPES, "legendary", "basic", "snow"].includes(mod.slice(3))) return null;
         filter.notTypes.push(mod.slice(3));
         w = base;
       }
@@ -511,10 +511,11 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const twoAdj = /^(non[a-z]+), (nontoken|non[a-z]+) (.+)$/i.exec(t);
   if (twoAdj) return parsePermanentFilter(`${twoAdj[2]} ${twoAdj[1]} ${twoAdj[3]}`);
   // « nontoken creature you control », « multicolored permanent », « colorless creature », « historic permanent », « basic land you control ».
-  const adj = /^(nontoken|multicolored|monocolored|colorless|colored|historic|basic) (.+)$/i.exec(t);
+  // Sunstone : « snow land » ; Rime Tender : « snow permanent » (supertype Snow, 205.4a).
+  const adj = /^(nontoken|multicolored|monocolored|colorless|colored|historic|basic|snow) (.+)$/i.exec(t);
   if (adj) {
     const inner = parsePermanentFilter(adj[2]!);
-    const key = adj[1]!.toLowerCase() as "nontoken" | "multicolored" | "monocolored" | "colorless" | "colored" | "historic" | "basic";
+    const key = adj[1]!.toLowerCase() as "nontoken" | "multicolored" | "monocolored" | "colorless" | "colored" | "historic" | "basic" | "snow";
     if (inner && !inner[key]) return { ...inner, [key]: true };
     return null;
   }
