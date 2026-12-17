@@ -231,7 +231,6 @@ describe("Deck Tidus, Yuna's Guardian : cartes simples", () => {
     g.cardData[g.cards[blue]!.cardId]!.colors = ["U"];
     g.cardData[g.cards[red]!.cardId]!.colors = ["R"];
     expect(creatureStats(g, g.cards[host]!)).toEqual({ power: 4, toughness: 4 });
-    expect(hasKeyword(g, g.cards[host]!, "Protection")).toBeDefined();
     expect(protectionColors(g, g.cards[host]!).sort()).toEqual(["U", "W"]);
   });
 
