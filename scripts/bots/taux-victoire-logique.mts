@@ -1,6 +1,6 @@
 // Logique pure (sans Node) de scripts/bots/taux-victoire.mts : lecture de decks.csv et génération de packages/core/src/deck/mesure-campagne.ts.
 // Testée dans packages/core/test/taux-victoire.test.ts.
-export const JOUEURS_MESURE = 4;
+const JOUEURS_MESURE = 4;
 
 export interface MesureDeck { taux: number; parties: number; date: string; moteur: number }
 

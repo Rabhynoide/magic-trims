@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const FICHIER_MESURE = resolve(import.meta.dirname, "../../packages/core/src/deck/mesure-campagne.ts");
+const FICHIER_MESURE = resolve(import.meta.dirname, "../../packages/core/src/deck/mesure-campagne.ts");
 import { fusionnerMesure } from "./taux-victoire-logique.mts";
 
 /** Fusionne la campagne du dossier dans mesure-campagne.ts. Renvoie un message pour la console. */

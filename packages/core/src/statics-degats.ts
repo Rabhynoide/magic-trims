@@ -175,7 +175,7 @@ export function redirectApplies(g: GameState, r: DamageRedirect, source: DamageS
  * prévention (Goldnight Castigator, Glacial Chasm, Statecraft, Nine Lives…).
  * Peut poser des marqueurs (Nine Lives) : appelé seulement sur l'état modifiable.
  */
-export interface ModifyDamageOptions {
+interface ModifyDamageOptions {
   /** Effets déjà appliqués à cet événement avant une redirection (614.5 : un effet ne s'applique qu'une fois). */
   skip?: ReadonlySet<string>;
   /** Reçoit les identifiants des effets appliqués. */

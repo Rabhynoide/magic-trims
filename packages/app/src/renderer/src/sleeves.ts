@@ -8,7 +8,7 @@ import { cleanSleeve, SLEEVE_IDENTITIES, SLEEVE_MAX_LENGTH, SLEEVE_PRESETS } fro
 const IMAGES = import.meta.glob<string>("./assets/sleeves/*.webp", { eager: true, query: "?url", import: "default" });
 
 /** URL de l'image fournie pour une identité (`WU`, `C`…). */
-export function identityImage(id: string): string | undefined {
+function identityImage(id: string): string | undefined {
   return IMAGES[`./assets/sleeves/${id}.webp`];
 }
 

@@ -663,7 +663,7 @@ function chooseBlocks(g: GameState, botId: PlayerId): { cardId: CardInstanceId; 
 }
 
 /** Une main de départ injouable : au plus un terrain, ou au plus un sort pour tout le reste (jamais après deux mulligans). */
-export function botShouldMulligan(g: GameState, me: GameState["players"][string]): boolean {
+function botShouldMulligan(g: GameState, me: GameState["players"][string]): boolean {
   if (me.mulligans >= 2) return false;
   const hand = me.zones.hand.map((id) => g.cards[id]!);
   const lands = hand.filter((c) => /\bLand\b/.test(typeLine(g, c))).length;

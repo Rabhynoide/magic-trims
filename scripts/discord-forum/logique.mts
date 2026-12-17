@@ -42,7 +42,7 @@ export interface EtiquetteForum {
 }
 
 /** Minuscules, sans accents ni ponctuation autour : « Accepté ! » → « accepte ». */
-export function normaliser(texte: string): string {
+function normaliser(texte: string): string {
   return texte
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -122,7 +122,7 @@ export function blocNonFiable(texte: string): string {
 }
 
 /** Nom affiché d'un auteur, neutralisé (pas de @, pas de Markdown). */
-export function nomAuteur(a: AuteurDiscord): string {
+function nomAuteur(a: AuteurDiscord): string {
   const brut = a.global_name || a.username || a.id;
   return brut.replace(/[@`*_~<>[\]#|]/g, "");
 }
@@ -264,7 +264,7 @@ export function corpsIssue(d: DonneesIssue): string {
 // ---------------------------------------------------------------------------
 
 /** Limite d'un message Discord (2000 caractères). */
-export const TAILLE_MAX_MESSAGE_DISCORD = 2000;
+const TAILLE_MAX_MESSAGE_DISCORD = 2000;
 
 /** Identifiant du fil Discord d'une issue, lu dans son marqueur caché. */
 export function filDeIssue(corps: string | null | undefined): string | null {
