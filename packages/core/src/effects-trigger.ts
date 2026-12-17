@@ -536,7 +536,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = new RegExp(`^~ deals ${NUM} damage to each other creature you control$`, "i").exec(s))) {
     return [{ type: "damageEach", who: "yourOtherCreatures", amount: amount(m[1]!) }];
   }
-  if (/^put (?:the same number and kind of|its) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
+  if (/^put (?:the same number and kind of|its|those) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];
   // The Locust God, Rienne : « return it to its owner's hand at the beginning of the next end step » (603.7 : capacité retardée sur la carte de l'événement, au cimetière).
   // Tiana, Ship's Caretaker : « you may return that card … » (le choix à la résolution de la capacité retardée).
@@ -720,6 +720,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».
   if ((m = /^~ (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s))) {
     return [{ type: "pumpSelf", power: m[1] ? parseInt(m[1], 10) : 0, toughness: m[2] ? parseInt(m[2], 10) : 0, keywords: [CANT_BE_BLOCKED] }];
+  }
+  // Rikku, Resourceful Guardian : « until end of turn, that creature can't be blocked by creatures your opponents control » (les créatures qui bloquent sont toujours celles des adversaires : « can't be blocked »).
+  if ((m = /^(?:until end of turn, )?(~|it|that creature) can't be blocked(?: by creatures your opponents control)?(?: this turn| until end of turn)?$/i.exec(s)) && (m[1] === "~" || lastTarget() < 0)) {
+    return [{ type: m[1] === "~" ? "pumpSelf" : "pumpEvent", power: 0, toughness: 0, keywords: [CANT_BE_BLOCKED] }];
   }
   // Rhonas's Stalwart : « it gets +1/+1 until end of turn and can't be blocked by creatures with power 2 or less this turn » (la créature de l'événement, ou la source).
   if ((m = /^(~|it) gets ([+-]\d+)\/([+-]\d+) until end of turn and can't be blocked by creatures with power 2 or less this turn$/i.exec(s)) && (m[1] === "~" || lastTarget() < 0)) {

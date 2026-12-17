@@ -210,7 +210,7 @@ export function lireRegardMelange(c: Lecture): boolean {
   }
   // Heroic Sacrifice (capacité donnée) : « put its counters on up to one target creature you control and draw a card ».
   // Star Pupil, Hei Bai : « When this creature dies, put its counters on target creature you control. » (les marqueurs de la dernière information connue).
-  if ((m = /^put its counters on (up to one )?target (creature you control)$/i.exec(s))) {
+  if ((m = /^put (?:its|those) counters on (up to one )?target (creature(?: you control)?)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!)!;
     const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) });
     result.effects.push({ type: "counterEventTo", target: t });

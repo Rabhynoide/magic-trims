@@ -27,6 +27,14 @@ interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // Lulu, Stern Guardian : « …, choose target creature attacking you. Put a stun counter on that creature. » = « …, put a stun counter on target creature attacking you. » (la cible choisie à l'avance, 601.2c).
+    id: "choisir-cible-puis-marqueur",
+    example: "Whenever an opponent attacks you, choose target creature attacking you. Put a stun counter on that creature.",
+    from: /^(.+?), choose (target [^.,"]+)\. (Put an? [^.,"]+? counters? on) that (?:creature|permanent)\.$/i,
+    to: "$1, $3 $2.",
+    force: true,
+  },
+  {
     // Un déclencheur d'arrivée sans cible : « its mana value » est celle du permanent arrivé (603.2, l'objet de l'événement).
     id: "arrivee-sa-valeur-de-mana",
     example: "Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value.",
@@ -123,6 +131,10 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "jetons-engages-attaquants", example: "Create two tapped and attacking 1/1 red Goblin creature tokens.", from: /\bcreate (two|three|four|five|x|\d+) tapped and attacking ([^.,"]+? tokens)\b/gi, to: "create $1 $2 that are tapped and attacking" },
   // Jace's Ruse : « Return up to two target creatures to their owner's hand. » (Oracle au singulier quand un seul joueur possède tout) = « owners' hands ».
   { id: "main-de-leur-proprietaire", example: "Return up to two target creatures to their owner's hand.", from: /\bto their owner's hand\b/gi, to: "to their owners' hands" },
+  // Dawn's Truce : « If the gift was promised, permanents you control also gain indestructible until end of turn. » : « also » ne change pas la lecture.
+  { id: "aussi-gagnent", example: "If the gift was promised, permanents you control also gain indestructible until end of turn.", from: /\b(permanents|creatures) you control also (gain|have)\b/gi, to: "$1 you control $2" },
+  // Maester Seymour : « put a number of +1/+1 counters equal to ~'s power on another target creature you control » = « put X +1/+1 counters on …, where X is ~'s power ».
+  { id: "un-nombre-de-marqueurs-egal", example: "Put a number of +1/+1 counters equal to ~'s power on another target creature you control.", from: /^put a number of (\+1\/\+1|-1\/-1|[a-z]+) counters equal to (.+?) on (.+?)(\.?)$/i, to: "Put X $1 counters on $3, where X is $2$4" },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

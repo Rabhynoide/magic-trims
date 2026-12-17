@@ -282,6 +282,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Yuna, Grand Summoner : « When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it. » (603.7 : capacité retardée, une seule fois).
+  if ((m = /^when you next cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn, (.+)$/i.exec(s))) {
+    const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
+    if (body.unknown.length === 0 && body.targets.length === 0 && body.effects.length > 0) {
+      result.effects.push({ type: "castTriggerThisTurn", once: true, types: [m[1]!.toLowerCase()], text: `Whenever you cast ${/^[aeiou]/i.test(m[1]!) ? "an" : "a"} ${m[1]!.toLowerCase()} spell, ${m[2]!}.` });
+      return true;
+    }
+  }
   // Okoye : « Whenever that creature attacks the monarch this turn, it gains double strike and trample until end of turn. »
   if ((m = /^whenever that creature attacks the monarch this turn, (?:it|that creature) (.+)$/i.exec(s)) && result.targets.length > 0) {
     result.effects.push({ type: "grantTrigger", target: result.targets.length - 1, text: `Whenever ~ attacks the monarch, ~ ${m[1]!}.` });

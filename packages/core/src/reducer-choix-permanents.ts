@@ -136,7 +136,10 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     }
     // Expansion Algorithm : « Proliferate X times » : un choix par prolifération (les marqueurs ajoutés par les premières ne créent pas de nouvelle option).
     if (effect.times !== undefined) {
-      const n = Math.max(0, Math.min(99, resolveAmount(effect.times, card.xValue ?? 0, 0)));
+      // Tromell : « Proliferate X times, where X is the number of nontoken creatures you control that entered this turn » (décompte de permanents).
+      const count = (filter: Parameters<typeof matchesPermanent>[2], all: boolean) =>
+        g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => (all || g.cards[id]!.controllerId === controller.id) && matchesPermanent(g, g.cards[id]!, filter, controller.id)).length;
+      const n = Math.max(0, Math.min(99, resolveAmount(effect.times, card.xValue ?? 0, 0, { count })));
       const j = Array.from({ length: n }, (_, k) => k).find((k) => !card.choices?.[distributeKey(index, k)]);
       if (j === undefined) return false;
       card.cardChoice = { index: distributeKey(index, j), options, min: 0, max: options.length, label: `Prolifération ${j + 1} sur ${n} : choisis les permanents et les joueurs qui reçoivent un marqueur de plus de chaque type déjà présent`, proliferate: true };

@@ -11,6 +11,10 @@ import type { EffectContext } from "./context.js";
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
   const { g, source, effects, targets, legal, caster, ability, sourceName, state, eventAmount, self, whoOf, card, player, allMatching } = c;
   switch (effect.type) {
+    case "lifeLockTurn":
+      caster.lifeLockTurn = g.turn.number;
+      log(g, null, `Jusqu'à la fin du tour, les points de vie de ${caster.name} ne peuvent pas changer.`);
+      break;
     case "playerUntilNextTurn": {
       const shield = (caster.untilNextTurn ??= {});
       if (effect.lifeCantChange) shield.lifeCantChange = true;

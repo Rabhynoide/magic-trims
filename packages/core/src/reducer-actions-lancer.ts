@@ -364,7 +364,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Émergence (702.119a) : sacrifier une créature ; le coût baisse de sa valeur de mana.
     const emergeFilter = castAlt === "emerge" ? { types: ["creature"], notTypes: [], controller: "you" as const } : undefined;
     if (emergeFilter && (effects?.sacrifice || printedCost?.sacrifice)) throw new ActionError("Émergence : un seul sacrifice est géré pour ce sort.");
-    const sacrificeFilter = emergeFilter ?? effects?.sacrifice ?? printedCost?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
+    const sacrificeFilter = emergeFilter ?? (alternative ? effects?.alternativeSacrifice : undefined) ?? effects?.sacrifice ?? printedCost?.sacrifice ?? (kickSacrifice ? { ...kickSacrifice, controller: "you" as const } : undefined);
     const tapFilter = effects?.tapCost ?? printedCost?.tapCost ?? (kickTap ? { ...kickTap, controller: "you" as const } : undefined);
     // Coût supplémentaire : sacrifier un permanent (Village Rites, Kicker—Sacrifice a creature…).
     let sacrificed: CardInstance | undefined;

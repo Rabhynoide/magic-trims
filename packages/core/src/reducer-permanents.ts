@@ -279,7 +279,7 @@ export function pairedPartner(g: GameState, card: CardInstance): CardInstance | 
 
 
 export function lifeLocked(g: GameState, playerId: PlayerId): boolean {
-  return lifeSharers(g, playerId).some((p) => p.untilNextTurn?.lifeCantChange);
+  return lifeSharers(g, playerId).some((p) => p.untilNextTurn?.lifeCantChange || p.lifeLockTurn === g.turn.number);
 }
 
 

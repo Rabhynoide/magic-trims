@@ -107,6 +107,8 @@ export type EffectPart2 =
   | { type: "phaseOutAll"; filter: PermanentFilter; until?: "leaves"; /** Out of Time : « Put a time counter on ~ for each creature that phased out this way ». */ countersPerPhased?: string }
   /** Ripples of Potential : « Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those permanents phase out. » (parmi ceux qui prolifèrent). */
   | { type: "phaseOutProliferated" }
+  /** Flare of Fortitude : « Until end of turn, your life total can't change » (614, 119.7 : ni gain ni perte jusqu'à la fin du tour). */
+  | { type: "lifeLockTurn" }
   /** Teferi's Protection : « Until your next turn, your life total can't change and you gain protection from everything. » */
   | { type: "playerUntilNextTurn"; lifeCantChange: boolean; protection: boolean; protectionFromOpponents?: boolean; /** Cone of Cold : « Until your next turn, creatures your opponents control enter tapped » (614.1c, remplacement). */ opponentsCreaturesEnterTapped?: boolean }
   /** `fromIndex` : Vronos, « For each opponent, return up to one target nonland permanent that player controls to its owner's hand » (toutes les cibles à partir de `target`). */
@@ -126,6 +128,7 @@ export type EffectPart2 =
   /** Oversimplify : « Each player creates a 0/0 … token and puts a number of +1/+1 counters on it equal to the total power of creatures they controlled that were exiled this way. » */
   | { type: "eachPlayerTokenExiledPower"; token: TokenSpec; kind: string }
   /** Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. » (122.5 : retirés puis mis). */
+  /** The Ozolith : « move all counters from ~ onto target creature » (`from: -1` : la source). */
   | { type: "moveAllCounters"; from: number; to: number }
   /** Nesting Grounds : « Move a counter from target permanent you control onto a second target permanent » (le genre de marqueur est choisi à la résolution s'il y en a plusieurs ; `kind` : genre imposé). */
   | { type: "moveCounter"; from: number; to: number; kind?: string }

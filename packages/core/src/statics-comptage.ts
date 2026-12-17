@@ -215,7 +215,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
         Object.values(g.cards).reduce((n, c) => n + (c.zone === "battlefield" ? Object.values(c.counters).reduce((m, v) => m + (v ?? 0), 0) : 0), 0)
       );
     case "countersAmong":
-      return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (c.counters[spec.counter] ?? 0), 0);
+      return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (spec.counter === "*" ? Object.values(c.counters).reduce((a, v) => a + (v ?? 0), 0) : (c.counters[spec.counter] ?? 0)), 0);
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":

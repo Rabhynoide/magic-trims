@@ -498,6 +498,18 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         const prime = /\byou control a prime number of (.+)$/i.exec(stateIf[1]!);
         if (prime) body = body.replace(/\bput that many (\+1\/\+1) counters on it\b/i, `put a number of $1 counters on it equal to the number of ${prime[1]!} you control`);
       }
+      // Wakka, Devoted Guardian : « if a counter was put on ~ this turn, … » (603.4).
+      const counterThisTurn = /^if a counter was put on ~ this turn, (.+)$/i.exec(body);
+      if (counterThisTurn) {
+        ifState = { ...ifState, selfCounterThisTurn: true };
+        body = counterThisTurn[1]!;
+      }
+      // The Ozolith : « if ~ has counters on it, … » (603.4 : vérifié au déclenchement et à la résolution).
+      const selfHasCounters = /^if ~ has (?:one or more )?counters on it, (.+)$/i.exec(body);
+      if (selfHasCounters) {
+        ifState = { ...ifState, condition: { kind: "selfCounters", counter: "*", min: 1 } };
+        body = selfHasCounters[1]!;
+      }
       // Young Hero Role : « if its toughness is 3 or less, … » (la source du déclencheur).
       const selfStat = /^if its (power|toughness) is (\w+) or (less|greater), (.+)$/i.exec(body);
       if (selfStat && NUMBER_WORDS_AND_DIGITS(selfStat[2]!) !== undefined && !!condition) {
@@ -576,8 +588,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = hadNo[2]!;
       }
       let ifHadCounters = false;
-      const hadSome = /^if it had counters on it, (.+)$/i.exec(body);
-      if (hadSome && condition?.on === "dies") {
+      const hadSome = /^if it had (?:one or more )?counters on it, (.+)$/i.exec(body);
+      if (hadSome && (condition?.on === "dies" || condition?.on === "leaves")) {
         ifHadCounters = true;
         body = hadSome[1]!;
       }
