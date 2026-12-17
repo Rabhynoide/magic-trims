@@ -1,0 +1,283 @@
+import { type Effect } from "./effects.js";
+import { type GameState } from "./types.js";
+import { BOTTOM_ORDER_LABEL, WORD_OPTION, actingPermanent, askOrder, conniveKey, inChosenOrder, orderKey, pileOpponentKey, pilePickKey, pileSplitKey } from "./reducer-effets.js";
+import { currentTypeLine } from "./reducer-mana.js";
+import { cardName, drawCards, log, names } from "./reducer-divers.js";
+import { addRevealed, announceReveal } from "./reducer-instances.js";
+import { discardCard, moveCardTo } from "./reducer-zones.js";
+import { changeLife, opponentsOf } from "./reducer-degats.js";
+import { sacrificePermanent } from "./reducer-permanents.js";
+import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
+import { addCounters } from "./reducer-marqueurs.js";
+import { type ContexteChoix } from "./reducer-choix-cartes.js";
+
+/**
+ * Étape de `startCardChoice` (reducer-choix-cartes.ts) : punitions au choix (perdre des points de vie ou sacrifier / défausser), conniver, séparations, piles.
+ * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
+ */
+export function choixSanctions(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
+  const { g, card, targets, legal, controller } = c;
+  // Ad Nauseam : chaque passe (révéler, mettre en main, perdre des PV) se joue ici, suivie d'une question « répéter ? ».
+  if (effect.type === "revealTopLoseLifeRepeat") {
+    const answer = card.choices?.[index];
+    if (answer && !card.loopState) return false; // terminé
+    if (answer?.length === 0) {
+      delete card.loopState;
+      card.choices![index] = [];
+      log(g, controller.id, `${controller.name} arrête.`);
+      return false;
+    }
+    if (answer) delete card.choices![index];
+    const top = controller.zones.library[0];
+    if (!top) {
+      log(g, null, `${controller.name} n'a plus de carte dans sa bibliothèque.`);
+      delete card.loopState;
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    const revealed = g.cards[top]!;
+    addRevealed(g, revealed, g.turnOrder);
+    announceReveal(g, controller.id, [top]);
+    const mv = g.cardData[revealed.cardId]?.manaValue ?? 0;
+    const name = cardName(g, revealed);
+    moveCardTo(g, top, "hand", "top");
+    log(g, null, `${controller.name} révèle ${name} et la met dans sa main.`);
+    changeLife(g, controller.id, -mv);
+    card.loopState = { index, done: (card.loopState?.done ?? 0) + 1, player: 0 };
+    card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Répéter le processus (révéler la carte suivante) ?`, confirm: true };
+    return true;
+  }
+  // Torment of Hailfire : à chaque tour, chaque adversaire choisit : perdre les PV, sacrifier un permanent non-terrain ou défausser une carte.
+  if (effect.type === "lifeUnlessSacrificeOrDiscard") {
+    const answer = card.choices?.[index];
+    if (answer && !card.loopState) return false; // terminé
+    const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : 1;
+    // Liste des adversaires figée au début (800.4a : un joueur qui quitte la partie en cours de résolution est sauté, sans décaler les autres).
+    const st = card.loopState ?? { index, done: 0, player: 0 };
+    if (!st.players) st.players = opponentsOf(g, controller.id).map((p) => p.id);
+    const opps = st.players;
+    const present = (id: string | undefined) => !!id && !!g.players[id] && !g.players[id]!.hasConceded;
+    if (answer) {
+      // La réponse de l'adversaire de ce tour : un permanent (sacrifié), une carte de sa main (défaussée) ou le sort (il perd les PV).
+      const oppId = opps[st.player];
+      const opp = oppId ? g.players[oppId] : undefined;
+      const picked = g.cards[answer[0]!];
+      delete card.choices![index];
+      if (!opp || !present(oppId)) {
+        // Il a quitté la partie pendant son choix : rien ne se passe pour lui.
+      } else if (picked && picked.zone === "battlefield" && picked.controllerId === opp.id) {
+        const n = cardName(g, picked);
+        sacrificePermanent(g, picked);
+        log(g, null, `${opp.name} sacrifie ${n}.`);
+      } else if (picked && picked.zone === "hand" && picked.ownerId === opp.id) {
+        const n = cardName(g, picked);
+        discardCard(g, picked.instanceId);
+        log(g, null, `${opp.name} défausse ${n}.`);
+      } else changeLife(g, opp.id, -effect.life);
+      st.player++;
+    }
+    while (st.done < total) {
+      while (st.player < opps.length) {
+        if (!present(opps[st.player])) {
+          st.player++;
+          continue;
+        }
+        const opp = g.players[opps[st.player]!]!;
+        const options = [...opp.zones.battlefield.filter((id) => !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!))), ...opp.zones.hand];
+        if (options.length === 0) {
+          // Rien à sacrifier ni à défausser : il perd les PV.
+          changeLife(g, opp.id, -effect.life);
+          st.player++;
+          continue;
+        }
+        card.loopState = st;
+        card.cardChoice = {
+          index,
+          options: [card.instanceId, ...options],
+          min: 1,
+          max: 1,
+          label: `${cardName(g, card)} : perdre ${effect.life} PV (choisis le sort), sacrifier un permanent non-terrain, ou défausser une carte (choisis-la)`,
+          playerId: opp.id,
+        };
+        return true;
+      }
+      st.player = 0;
+      st.done++;
+    }
+    delete card.loopState;
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
+  // Conniver (701.50) : le contrôleur de la créature pioche, puis choisit la carte à défausser.
+  if (effect.type === "connive" && effect.on !== "convokers") {
+    if (card.choices?.[index]) return false;
+    const who = actingPermanent(g, card, effect.on, targets, legal);
+    if (!who) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    const p = g.players[who.controllerId]!;
+    if (!card.choices?.[conniveKey(index)]) {
+      drawCards(g, p, 1);
+      card.choices = { ...(card.choices ?? {}), [conniveKey(index)]: [] };
+    }
+    const options = [...p.zones.hand];
+    if (options.length <= 1) {
+      card.choices = { ...(card.choices ?? {}), [index]: options };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 1, max: 1, label: `${cardName(g, who)} connive : choisis la carte à défausser (si ce n'est pas un terrain, elle reçoit un marqueur +1/+1)`, playerId: p.id };
+    return true;
+  }
+  // Affrontement : choix de l'adversaire, révélation, puis chacun (ordre APNAP) choisit dessus ou dessous ; les cartes bougent ensuite.
+  // Deux tas (Fact or Fiction) : révéler, séparer, choisir ; le tas retenu va dans la main, l'autre au cimetière ou dessous.
+  // Liliana of the Veil −6 : le lanceur sépare les permanents du joueur ciblé en deux tas, ce joueur choisit le tas à sacrifier.
+  if (effect.type === "separatePermanentsSacrifice") {
+    if (card.choices?.[index]) return false;
+    const t = targets[effect.target];
+    const victim = legal[effect.target] && t?.kind === "player" ? g.players[t.id] : undefined;
+    const all = victim ? [...victim.zones.battlefield] : [];
+    if (!victim || all.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    const names = (ids: string[]) => ids.map((id) => cardName(g, g.cards[id]!)).join(", ");
+    if (!card.choices?.[pileSplitKey(index)]) {
+      card.cardChoice = { index: pileSplitKey(index), options: all, min: 0, max: all.length, label: `Sépare les permanents de ${victim.name} en deux tas : choisis ceux du premier tas (les autres forment le second)`, playerId: controller.id, kind: "pilesSplit" };
+      return true;
+    }
+    const first = all.filter((id) => card.choices![pileSplitKey(index)]!.includes(id));
+    const second = all.filter((id) => !first.includes(id));
+    if (!card.choices?.[pilePickKey(index)]) {
+      card.cardChoice = {
+        index: pilePickKey(index),
+        options: [`${WORD_OPTION}Tas 1 : ${first.length > 0 ? names(first) : "(vide)"}`, `${WORD_OPTION}Tas 2 : ${second.length > 0 ? names(second) : "(vide)"}`],
+        min: 1,
+        max: 1,
+        label: "Choisis le tas dont tu sacrifies tous les permanents",
+        playerId: victim.id,
+        shown: all,
+        kind: "pilesPick",
+        piles: [first, second],
+      };
+      return true;
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
+  // Karn, Scion of Urza −1 : une carte que le joueur possède, exilée avec ce marqueur, retourne dans sa main.
+  if (effect.type === "exileCounterToHand") {
+    if (card.choices?.[index]) return false;
+    const owned = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]!.ownerId === controller.id && (g.cards[id]!.counters[effect.counter] ?? 0) > 0);
+    const key = pileSplitKey(index);
+    if (owned.length > 1 && !card.choices?.[key]) {
+      card.cardChoice = { index: key, options: owned, min: 1, max: 1, label: `Choisis une carte que tu possèdes avec un marqueur ${effect.counter} à mettre dans ta main`, playerId: controller.id };
+      return true;
+    }
+    const taken = (card.choices?.[key] ?? owned)[0];
+    if (taken && g.cards[taken]?.zone === "exile") {
+      moveCardTo(g, taken, "hand", "top");
+      log(g, null, `${controller.name} met ${cardName(g, g.cards[taken]!)} dans sa main.`);
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
+  // Karn, Scion of Urza +1 : l'adversaire choisit l'une des cartes révélées (dans la main), l'autre est exilée avec un marqueur.
+  if (effect.type === "revealOpponentPicks") {
+    if (card.choices?.[index]) return false;
+    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+    const top = controller.zones.library.slice(0, Math.max(0, want));
+    const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+    if (top.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    const oppKey = pileOpponentKey(index);
+    if (!card.choices?.[oppKey]) {
+      for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, controller.id, top);
+      if (opps.length > 1) {
+        card.cardChoice = { index: oppKey, options: opps.map((p) => `${PROLIFERATE_PLAYER}${p.id}`), min: 1, max: 1, label: "Choisis l'adversaire qui choisit l'une des cartes révélées", shown: top };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [oppKey]: opps.length === 1 ? [`${PROLIFERATE_PLAYER}${opps[0]!.id}`] : [] };
+    }
+    const opp = card.choices![oppKey]![0] ? g.players[card.choices![oppKey]![0].slice(PROLIFERATE_PLAYER.length)] : undefined;
+    let pick: string[];
+    if (top.length === 1 || !opp) pick = top.slice(0, 1);
+    else if (card.choices?.[pileSplitKey(index)]) pick = card.choices[pileSplitKey(index)]!;
+    else {
+      card.cardChoice = { index: pileSplitKey(index), options: top, min: 1, max: 1, label: `Choisis la carte révélée que ${controller.name} met dans sa main (l'autre est exilée)`, playerId: opp.id };
+      return true;
+    }
+    const taken = pick[0] ?? top[0]!;
+    moveCardTo(g, taken, "hand", "top");
+    log(g, null, `${controller.name} met ${cardName(g, g.cards[taken]!)} dans sa main.`);
+    for (const id of top.filter((x) => x !== taken)) {
+      const exiled = moveCardTo(g, id, "exile", "top");
+      addCounters(g, exiled, effect.counter, 1);
+      log(g, null, `${cardName(g, exiled)} est exilée avec un marqueur ${effect.counter}.`);
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
+  if (effect.type === "twoPiles") {
+    const cardNames = (_: GameState, ids: string[]) => ids.map((id) => cardName(g, g.cards[id]!)).join(", ");
+    if (card.choices?.[index]) return false;
+    const finish = () => {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+    };
+    const want = typeof effect.count === "number" ? effect.count : effect.count === "X" ? (card.xValue ?? 0) : 0;
+    const top = controller.zones.library.slice(0, Math.max(0, want));
+    const opps = opponentsOf(g, controller.id).filter((p) => !p.hasConceded);
+    if (top.length === 0 || opps.length === 0) {
+      finish();
+      return false;
+    }
+    for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
+    announceReveal(g, controller.id, top);
+    const oppKey = pileOpponentKey(index);
+    if (!card.choices?.[oppKey]) {
+      if (opps.length > 1) {
+        card.cardChoice = { index: oppKey, options: opps.map((p) => `${PROLIFERATE_PLAYER}${p.id}`), min: 1, max: 1, label: "Choisis l'adversaire qui intervient dans le partage en deux tas", shown: top };
+        return true;
+      }
+      card.choices = { ...(card.choices ?? {}), [oppKey]: [`${PROLIFERATE_PLAYER}${opps[0]!.id}`] };
+      log(g, null, `${controller.name} révèle ${cardNames(g, top)}.`);
+    }
+    const opp = g.players[card.choices![oppKey]![0]!.slice(PROLIFERATE_PLAYER.length)]!;
+    const separator = effect.separator === "opponent" ? opp : controller;
+    const chooser = effect.separator === "opponent" ? controller : opp;
+    if (!card.choices?.[pileSplitKey(index)]) {
+      card.cardChoice = { index: pileSplitKey(index), options: top, min: 0, max: top.length, label: "Sépare les cartes révélées en deux tas : choisis celles du premier tas (les autres forment le second)", playerId: separator.id, kind: "pilesSplit" };
+      return true;
+    }
+    const first = top.filter((id) => card.choices![pileSplitKey(index)]!.includes(id));
+    const second = top.filter((id) => !first.includes(id));
+    const label = (n: number, pile: string[]) => `${WORD_OPTION}Tas ${n} : ${pile.length > 0 ? cardNames(g, pile) : "(vide)"}`;
+    if (!card.choices?.[pilePickKey(index)]) {
+      card.cardChoice = {
+        index: pilePickKey(index),
+        options: [label(1, first), label(2, second)],
+        min: 1,
+        max: 1,
+        label: effect.separator === "opponent" ? "Choisis le tas à mettre dans ta main" : `Choisis le tas que ${controller.name} met dans sa main`,
+        playerId: chooser.id,
+        shown: top,
+        kind: "pilesPick",
+        piles: [first, second],
+      };
+      return true;
+    }
+    const kept = card.choices[pilePickKey(index)]![0]!.startsWith(`${WORD_OPTION}Tas 1`) ? first : second;
+    const other = kept === first ? second : first;
+    // 401.4 : « on the bottom of your library in any order » : le contrôleur range l'autre tas avant que les cartes bougent.
+    if (effect.rest !== "graveyard" && askOrder(card, orderKey(index), other, BOTTOM_ORDER_LABEL, controller.id)) return true;
+    for (const id of kept) moveCardTo(g, id, "hand", "top");
+    for (const id of effect.rest === "graveyard" ? other : inChosenOrder(card, orderKey(index), other)) moveCardTo(g, id, effect.rest === "graveyard" ? "graveyard" : "library", effect.rest === "graveyard" ? "top" : "bottom");
+    log(g, null, `${controller.name} met ${kept.length > 0 ? cardNames(g, kept) : "aucune carte"} dans sa main${other.length > 0 ? ` et ${cardNames(g, other)} ${effect.rest === "graveyard" ? "au cimetière" : "au-dessous de sa bibliothèque"}` : ""}.`);
+    finish();
+    return false;
+  }
+  return undefined;
+}
