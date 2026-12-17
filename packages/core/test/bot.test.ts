@@ -527,3 +527,37 @@ describe("choix de commandant avant choix de mana (#669, #720)", () => {
     expect(chooseBotAction(g, "p3")).toEqual({ type: "commanderZone", cardId: cmd, accept: true });
   });
 });
+
+describe("campagne 1163682609 : interblocages du mana et de la provocation", () => {
+  it("mana « any combination » en attente et ordre de capacités en attente (Culling Ritual + Butcher of Malakir) : le mana se choisit d'abord", () => {
+    const g = structuredClone(newTestGame(3));
+    g.pendingMana = { playerId: "p3", count: 2, allowed: ["B", "G"], sourceName: "Culling Ritual" };
+    g.triggerOrder = [{ playerId: "p2", ids: ["a", "b"] }];
+    const a = chooseBotAction(g, "p3")!;
+    expect(a).toEqual({ type: "chooseMana", mana: ["B", "B"] });
+    const r = applyAction(g, { actorId: "p3", action: a });
+    expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    expect(chooseBotAction(r.ok ? r.state : g, "p2")).toEqual({ type: "orderTriggers", ids: ["a", "b"] });
+  });
+
+  it("Ravener et provocation par le même joueur : attaquer le provocateur ou un autre joueur est permis (508.1d), le bot n'est plus bloqué", () => {
+    let g = newTestGame(3);
+    const id = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[id]!.cardId] = { ...fakeCard("Ours", { typeLine: "Creature — Bear", manaCost: "{1}", power: "2", toughness: "2" }), id: g.cards[id]!.cardId };
+    const m = applyAction(g, { actorId: "p1", action: { type: "moveCard", cardId: id, to: "battlefield", force: true } });
+    if (!m.ok) throw new Error(m.error);
+    g = m.state;
+    delete g.cards[id]!.summoningSick;
+    g.cards[id]!.goadedBy = ["p2"];
+    g.forcedPlayerAttacks = [{ creatureId: id, defender: "p2", turn: g.turn.number }];
+    const n = applyAction(g, { actorId: "p1", action: { type: "nextStep", to: "declareAttackers" } });
+    if (!n.ok) throw new Error(n.error);
+    for (const defender of ["p2", "p3"]) {
+      const r = applyAction(n.state, { actorId: "p1", action: { type: "declareAttackers", attackers: [{ cardId: id, defender }] } });
+      expect(r.ok, r.ok ? "" : r.error).toBe(true);
+    }
+    const a = chooseBotAction(n.state, "p1")!;
+    expect(a.type).toBe("declareAttackers");
+    expect((a as { attackers: unknown[] }).attackers).toHaveLength(1);
+  });
+});

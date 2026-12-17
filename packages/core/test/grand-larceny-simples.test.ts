@@ -399,6 +399,25 @@ describe("Grand Larceny : cartes simples", () => {
     expect(theirs).toBeTruthy();
   });
 
+  it("Bladegriff Prototype (campagne 1163682609) : le joueur blessé éliminé par les blessures ne choisit plus, un autre adversaire le fait à sa place (800.4g)", () => {
+    let g = toMain(newTestGame(3));
+    let griff: string, theirs: string;
+    [g, griff] = put(g, "p1", real("Bladegriff Prototype", { power: "3", toughness: "3" }));
+    [g, theirs] = put(g, "p3", bear("Petit"));
+    [g] = put(g, "p2", bear("Autre"));
+    g = attackAndHit(g, griff, () => null);
+    // La capacité attend le choix de p2 ; p2 quitte la partie (éliminé par d'autres blessures au même moment) : p3, autre adversaire, choisit.
+    expect(g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)?.ability?.targetChooser).toBe("p2");
+    g = act(g, "p2", { type: "concede" });
+    expect(g.players.p2!.hasConceded).toBe(true);
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    expect(waiting.ability?.targetChooser).toBe("p3");
+    const a = stackDecision(g, "p3");
+    expect(a).toMatchObject({ type: "chooseTargets", cardId: waiting.instanceId });
+    g = settle(act(g, "p3", a!));
+    expect(zoneOf(g, theirs)).toBe("graveyard");
+  });
+
   it("Gonti, Canny Acquisitor, Doc Aurlock et Sage of the Beyond : réductions de coût selon la zone d'origine et le propriétaire", () => {
     const spell = (zone?: string, ownerId?: string) => ({ typeLine: "Instant", colors: ["U"], oracleText: "", zone, ownerId });
     let g = toMain(newTestGame(2));

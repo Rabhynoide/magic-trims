@@ -251,7 +251,10 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     // ne vont sur la pile, et leur ordre ne se choisit (603.3b), qu'à la fin de la résolution, quand un joueur recevrait la priorité :
     // pendant le lancer en attente, l'ordre attend (le lancer d'abord, puis l'ordre de toutes les capacités).
     const castFirst = !!draft.pendingCast && PENDING_CAST_ACTIONS.has(envelope.action.type);
-    if (draft.triggerOrder?.length && !TRIGGER_ORDER_ACTIONS.has(envelope.action.type) && !castFirst) {
+    // Même chose pour le mana « any combination » en attente (Culling Ritual) : il se choisit pendant la résolution, avant l'ordre des capacités
+    // déclenchées par ce qu'elle a détruit (sinon interblocage : l'ordre attend le mana, le mana attend l'ordre).
+    const manaFirst = !!draft.pendingMana && MANA_CHOICE_ACTIONS.has(envelope.action.type);
+    if (draft.triggerOrder?.length && !TRIGGER_ORDER_ACTIONS.has(envelope.action.type) && !castFirst && !manaFirst) {
       const waiting = draft.triggerOrder.map((o) => draft.players[o.playerId]!.name).join(", ");
       throw new ActionError(`En attente de l'ordre des capacités déclenchées de ${waiting}.`);
     }

@@ -111,6 +111,11 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         if (!defender || !canAttack(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender, true) > 0) continue;
         if (attackers.some((a) => a.cardId === id && a.defender === defender && !a.permanent)) continue;
         if (maxOneCreature(g, true) && attackers.some((a) => forcedPlayerAttackFor(g, a.cardId) === a.defender && !a.permanent)) continue;
+        // 508.1d : une créature provoquée par le joueur que Ravener lui désigne ne peut remplir les deux obligations (« un autre joueur que le provocateur »
+        // et « ce joueur ») : l'une ou l'autre attaque respecte autant d'obligations, donc celle qui attaque un autre joueur est permise.
+        const goaders = goadersOf(g, c);
+        const declared = attackers.find((a) => a.cardId === id);
+        if (goaders.includes(defender) && declared && !declared.permanent && !goaders.includes(declared.defender)) continue;
         throw new ActionError(`${cardName(g, c)} doit attaquer ${getPlayer(g, defender).name} si elle le peut.`);
       }
       // Provocation : la créature doit attaquer, et un autre joueur que celui qui l'a provoquée si elle le peut.
@@ -133,7 +138,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
         const others = allowed.filter((f) => !goaders.includes(f));
         // 508.1d : l'obligation est remplie au maximum. Une limite par défenseur (Judoon Enforcers) peut empêcher d'envoyer
         // toutes les créatures provoquées vers un autre joueur que celui qui les a provoquées : seul le surplus évitable est refusé.
-        if (others.length > 0 && goaders.includes(declared.defender) && !goadViolationUnavoidable(g, actor, attackers, foes)) {
+        if (others.length > 0 && goaders.includes(declared.defender) && (declared.permanent || forcedPlayerAttackFor(g, id) !== declared.defender) && !goadViolationUnavoidable(g, actor, attackers, foes)) {
           throw new ActionError(`${name} est provoqué(e) : elle doit attaquer un autre joueur que ${names(goaders.map((p) => g.players[p]!))}.`);
         }
       }
