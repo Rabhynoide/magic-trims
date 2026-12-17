@@ -1,0 +1,174 @@
+import type { DamageRedirectSpec } from "./damage-redirect.js";
+import { amount } from "./effects-filters.js";
+import type { DamageModify } from "./damage-modify.js";
+import { type Amount, type FaceDownAs, type Who } from "./effects-types-quantites.js";
+import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
+import { type Effect } from "./effects-types-condition.js";
+
+export type EffectPart7 =
+  /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
+  /** `counters` : « with a +1/+1 counter on it » (Résurrection : Vorapede ; persistance : Glen Elendra Archmage). */
+  | { type: "returnEventCard"; tapped: boolean; owner: boolean; /** Yedora : « face down » ; `faceDownAs` : « It's a Forest land. » (708.2a). */ faceDown?: boolean; faceDownAs?: FaceDownAs; counters?: { kind: string; count: number }; /** Ojer Pakpatiq : la carte revient transformée (face arrière, 712.14a). */ transformed?: boolean; /** Cartes « Enduring » : « It's an enchantment. » (seulement ce type de carte, couche 4, pour toujours). */ setTypes?: string[]; /** Otherworldly Escort : « It's a Spirit Detective. » (types de créature remplacés, pour toujours). */ setCreatureTypes?: string[]; /** Harold and Bob : « It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '…'". ~ loses all other abilities. » : revient en Aura attachée à un permanent du filtre, qui reçoit `grant` tant que l'Aura le reste. */ asAura?: { enchant: PermanentFilter; grant: string } }
+  /** Ojer Pakpatiq : « Whenever you cast an instant spell from your hand, it gains rebound » : le sort de l'événement a le rebond (702.88). */
+  | { type: "grantReboundEvent" }
+  /**
+   * Gift of Immortality : « Return this card to the battlefield attached to that creature at the beginning of the next end step. »
+   * (`delayReturnSelfAttached` programme la capacité retardée, `returnSelfAttached` la résout : l'Aura revient depuis le cimetière, attachée à la créature revenue).
+   */
+  | { type: "delayReturnSelfAttached" }
+  /** Captain Marvel, Apex Avenger : « put the same number and kind of counters on ~ » (ceux de l'événement). */
+  | { type: "counterSelfEvent" }
+  /** Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort de l'événement, 614.1c). */
+  | { type: "eventSpellEntersCounter"; kind: string; count: number }
+  | { type: "returnSelfAttached" }
+  /** « Until end of turn, that creature gains "When this creature dies, …" » : une capacité déclenchée donnée. */
+  | { type: "grantTrigger"; target: number; text: string }
+  /** Overlord of the Hauntwoods : « create a tapped colorless land token named Everywhere that is every basic land type ». */
+  | { type: "landToken"; name: string; subtypes: string[]; tapped: boolean; count: number }
+  /** Whisperwood Elemental : « Until end of turn, face-up nontoken creatures you control gain "When this creature dies, …" » (groupe fixé à la résolution, 611.2c). */
+  | { type: "grantTriggerAll"; filter: PermanentFilter; text: string }
+  /** Heroic Sacrifice : « Until end of turn, all damage that would be dealt to you and creatures you control is dealt to the chosen creature instead » (`target` : la créature choisie). */
+  | { type: "redirectDamageTo"; target: number; /** Gideon's Sacrifice : « you and permanents you control » (au lieu des créatures). */ permanents?: boolean }
+  /** 614.9 : redirection jusqu'à la fin du tour (en-Kor, Kor Chant, Beacon of Destiny, Harm's Way…) : `damage-redirect.ts`, appliquée par `routeDamage`. */
+  | { type: "redirectDamage"; spec: DamageRedirectSpec }
+  /** Heroic Sacrifice : « put its counters on up to one target creature you control » (les marqueurs que portait la créature morte, dernière information connue). */
+  | { type: "counterEventTo"; target: number }
+  /** Improvisation Capstone : « Exile cards from the top of your library until you exile cards with total mana value 4 or greater. » */
+  | { type: "exileUntilTotalMv"; mv: number }
+  /** Improvisation Capstone : « You may cast any number of spells from among them without paying their mana costs. » (les cartes exilées par l'effet précédent) */
+  /** Villainous Wealth : « … spells with mana value X or less … » (`maxMvX`, le X du sort). Mind's Dilation : une seule carte exilée, « if it's a nonland card, you may cast it ». */
+  | { type: "castAmongExiled"; maxMvX?: boolean }
+  /**
+   * Dazzling Sphinx, Chaos Wand, Stolen Goods : « [that player / target opponent] exiles cards from the top of their library until they exile an instant or sorcery card
+   * [a nonland card] ». `castFree` : « You may cast that card without paying its mana cost » pendant la résolution (608.2g) ; `bottomRest` : « Then … puts the exiled cards that
+   * weren't cast this way on the bottom of their library in a random order ». Sinon, les cartes restent exilées et la dernière (« that card ») est la carte exilée par l'effet.
+   */
+  | { type: "exileUntil"; who: Who; /** Types acceptés (« instant or sorcery ») ; vide : toute carte non-terrain. */ types: string[]; castFree?: boolean; bottomRest?: boolean }
+  /** Chiffrement (702.99a) : « its controller may cast a copy of the encoded card without paying its mana cost » (les cartes chiffrées sur la source, une copie à la fois, au choix). */
+  | { type: "castCopyEncoded" }
+  /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */
+  | { type: "castCopyEventCard" }
+  /**
+   * Mysterious Stranger : « for each graveyard …, exile target instant or sorcery card from that graveyard. If two or more cards are exiled
+   * this way, choose one of them at random and copy it. You may cast the copy without paying its mana cost. » (cibles à partir de `first`).
+   */
+  | { type: "exileGraveyardTargetsCopyRandom"; first: number; min: number }
+  /** Hurkyl : « reveal the top five cards of your library. For each card type among noncreature spells you've cast this turn, you may put a card of that type from among the revealed cards into your hand. Put the rest on the bottom of your library in a random order. » */
+  | { type: "revealPerType"; count: number; /** Atraxa, Grand Unifier : « For each card type » (les huit types de carte, 205.2a), pas seulement ceux des sorts non-créatures lancés. */ allTypes?: boolean }
+  /** Power Pack : « exile target … card from your graveyard chosen at random ». */
+  | { type: "exileGraveyardCard"; target: number }
+  /** King Narfi's Betrayal : « you may exile a creature or planeswalker card from each graveyard » (choix à la résolution, au plus une par cimetière, liée à la source). */
+  | { type: "exileFromEachGraveyardChoose"; types: string[] }
+  /** King Narfi's Betrayal : « Until end of turn, you may cast spells from among cards exiled with this Saga » (607.2a). */
+  | { type: "castExiledWithThisTurn"; anyColor?: boolean }
+  /** Lightning Helix-like : « If that creature would die this turn, exile it instead. » (remplacement 614, la cible de l'effet précédent). */
+  | { type: "exileIfDies"; target: number; /** « a creature dealt damage this way » : seulement si cette cible a reçu des blessures de l'objet. */ ifDealt?: boolean }
+  /** 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III). */
+  | { type: "damageModifyTurn"; mod: DamageModify }
+  /** Power Pack : « At the beginning of your next upkeep, you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent) ; `exileInstead` : « If that spell would be put into your graveyard, exile it instead ». */
+  | { type: "delayedCastExiled"; target: number; exileInstead?: boolean }
+  /**
+   * Capacité déclenchée retardée jusqu'à la fin du tour (603.7c) : « When that creature dies this turn, create a 1/1 … » (Blessed Defiance :
+   * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
+   * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
+   */
+  | { type: "delayedTrigger"; text: string; target?: number; /** Tamiyo, Field Researcher : « whenever either of those creatures deals combat damage » : plusieurs cibles, la capacité ne vaut que pour celles qui sont encore légales. */ targets?: number[]; /** « Until your next turn, whenever … » : valable jusqu'au début du prochain tour du lanceur (603.7c) au lieu de la fin de ce tour. */ untilNextTurn?: boolean; once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
+  /**
+   * Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (`from: "discarded"` : la carte défaussée par l'effet précédent, restée au cimetière) ;
+   * Rona, Herald of Invasion : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. » (`from: "exiled"`, `landToBattlefield` : la carte exilée par l'effet précédent).
+   */
+  | { type: "castLastFree"; from: "discarded" | "exiled"; landToBattlefield?: boolean }
+  /** Rona : « that source's controller exiles a card from their hand at random » (`who` : ce joueur) ; la carte exilée devient « it » pour la phrase suivante. */
+  | { type: "exileHandRandom"; who: Who }
+  /** Power Pack : le corps de la capacité retardée : « you may cast that card without paying its mana cost » (la carte de l'événement, restée en exil). */
+  | { type: "castEventCardFree"; exileInstead?: boolean }
+  /** Ensnared by the Mara : « then you may cast that card without paying its mana cost » (la carte exilée par l'effet précédent, pendant la résolution, 608.2g). */
+  | {
+      /**
+       * The Seventh Doctor : « choose a card in your hand. Defending player guesses whether that card's mana value is greater than the number
+       * of artifacts you control. If they guessed wrong, you may cast it without paying its mana cost. If you don't cast a spell this way, … »
+       */
+      type: "guessHandCard";
+      count: PermanentFilter;
+      ifNotCast: Effect[];
+    }
+  | {
+      type: "castThatExiledFree";
+      /** Amped Raptor : « by paying an amount of {E} equal to its mana value rather than paying its mana cost ». */ energyForMv?: boolean;
+      /** Bismuth Mindrender : « by paying life equal to the spell's mana value rather than paying its mana cost » (118.9, `castPermission.lifeForMv`). */ lifeForMv?: boolean;
+      /** Chandra, Torch of Defiance : « You may cast that card » (pendant la résolution, 608.2g, en payant ses coûts). */
+      paying?: boolean;
+      /** « If you don't, Chandra deals 2 damage to each opponent » : effets appliqués si le joueur renonce à lancer la carte (ou ne peut pas). */
+      ifNotCast?: Effect[];
+    }
+  /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
+  | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée (pour toujours, 611.2a). */ forever?: boolean }
+  /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
+  | { type: "manaBonus"; subtype: string; mana: string }
+  /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */
+  /** `finality` : avec un marqueur de finalité (s'il devait aller au cimetière, il est exilé à la place). */
+  /** `libraryBottom` : Bow of Nylea, « on the bottom of your library in any order » (dans l'ordre des cibles choisies). */
+  | { type: "fromGraveyard"; target: number; to: "battlefield" | "hand" | "libraryTop" | "libraryBottom"; /** The Master, Transcendent : « It's a green Mutant with base power and toughness 3/3. (It loses its other colors and creature types.) » : couleurs (couche 5), types de créature (couche 4) et F/E de base (7b) du permanent arrivé, sans fin. */ becomes?: { colors?: string[]; creatureTypes?: string[]; power?: number; toughness?: number }; /** « …to the battlefield tapped » (Grave Betrayal…). */ tapped?: boolean; /** Winter Soldier : « If a Hero enters this way, it enters with an additional +1/+1 counter ». */ extraCounter?: { subtype: string; kind: string }; finality?: boolean; haste?: boolean; exileIfLeaves?: boolean; /** Yore-Tiller Nephilim : « tapped and attacking ». */ attacking?: boolean; /** Evil Reawakened : « with two additional +1/+1 counters on it ». */ counters?: { kind: string; n: number }; /** « under your control » (carte d'un autre cimetière) ; sinon la carte arrive sous le contrôle de son propriétaire (110.2). */ yourControl?: boolean; /** Emeria Shepherd : « If that land is a Plains, you may return that … card to the battlefield instead » (sous-type du permanent de l'événement). */ battlefieldIfEvent?: string }
+  /** Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield » / « Put all creature cards from all graveyards onto the battlefield under your control » (aucun choix, aucune cible). */
+  | { type: "graveyardAll"; filter: GraveyardFilter; to: "battlefield" | "hand"; tapped?: boolean; yourControl?: boolean; /** Hourglass of the Lost : « with mana value X » (le X payé). */ manaValueX?: boolean }
+  /** « Search your library for a land card, put it into your hand » : le lanceur choisit dans la fenêtre de choix. */
+  /**
+   * `types` : au moins un de ces types ou sous-types (« Forest or Island ») ; `basic` : terrain de base ;
+   * `count` : « up to two » ; `split` : Cultivate (la première carte sur le champ de bataille engagée, les autres en main).
+   * `legendary` : carte légendaire ; `mv` : valeur de mana bornée (« with mana value less than ~'s power », « 3 or less »).
+   */
+  /**
+   * `to` : où va la carte trouvée. `libraryTop` : Vampiric Tutor, « then shuffle and put that card on top » (le mélange est compris) ;
+   * `graveyard` : Entomb ; `exile` : Beseech the Mirror / Praetor's Grasp (face cachée : seul le lanceur la voit, `exiledThisWay`).
+   * `libraryOf` : la bibliothèque d'un joueur ciblé (Praetor's Grasp : « Search target opponent's library »).
+   * `colors` : « green creature card » (Natural Order, Green Sun's Zenith) ; `alsoGraveyard` : Finale of Devastation,
+   * « Search your library and/or graveyard » (la carte peut aussi venir du cimetière du lanceur).
+   */
+  | { type: "search"; /** Imperial Recruiter : « a creature card with power 2 or less » (force ou endurance imprimée de la carte dans la bibliothèque). */ stat?: { stat: "power" | "toughness"; cmp: "le" | "ge"; n: number }; /** Nahiri, the Harbinger : « It gains haste. » (la carte mise sur le champ de bataille). */ haste?: boolean; types: string[]; to: "hand" | "battlefield" | "libraryTop" | "graveyard" | "exile"; libraryOf?: number; /** Extract : « exile it » (face visible, sans « face down »). */ faceUp?: boolean; /** Bribery : « put that card onto the battlefield under your control » (carte d'une bibliothèque adverse). */ yourControl?: boolean; reveal: boolean; who?: Who; tapped?: boolean; basic?: boolean; count?: number; countAmount?: Amount; split?: boolean; sameLandType?: boolean; legendary?: boolean; /** Into the North : « a snow land card » (supertype neige). */ snow?: boolean; mv?: { cmp: "lt" | "le" | "eq" | "ge"; amount: Amount; /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */ ofSource?: boolean }; untapIfLands?: number; colors?: string[]; /** Eye of Ugin, Conduit of Ruin : « a colorless creature card » (carte sans couleur). */ colorless?: boolean; alsoGraveyard?: boolean; /** Ashiok's Forerunner : « a card named X » (ou « X or Y »). */ names?: string[]; /** Circuitous Route : « basic land cards and/or Gate cards » (types acceptés en plus, sans « de base »). */ orTypes?: string[]; /** The World Tree : « any number of God cards ». */ anyNumber?: boolean; /** Archdruid's Charm : « Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. » (un terrain trouvé arrive engagé). */ landToBattlefieldTapped?: boolean; /** The Five Doctors : « If ~ was kicked, put those cards onto the battlefield instead of putting them into your hand. » */ kickedTo?: "battlefield" }
+  /**
+   * Jace, Architect of Thought : « For each player, search that player's library for a nonland card and exile it, then that player shuffles. »
+   * Le contrôleur cherche dans chaque bibliothèque (une carte au plus, 701.19b), dans l'ordre du tour. `castFree` : « You may cast those cards
+   * without paying their mana costs » (pendant la résolution, 608.2g, une carte à la fois).
+   */
+  /** Gideon Jura : « During target opponent's next turn, creatures that player controls attack ~ if able. » */
+  /** Ravener : « target creature attacks target opponent this turn if able » (`creature` / `player` : numéros des cibles). */
+  | { type: "forceAttackPlayer"; creature: number; player: number }
+  | { type: "forceAttackSelf"; target: number; /** Gideon, Battle-Forged : « Up to one target creature an opponent controls attacks ~ during its controller's next turn if able » (la cible est la créature). */ creature?: boolean }
+  /** The Chain Veil : « For each planeswalker you control, you may activate one of its loyalty abilities once this turn as though none … had been activated » (606.3). */
+  | { type: "extraLoyaltyEach" }
+  | { type: "searchEachExile"; types: string[]; castFree?: boolean }
+  /** Field of Ruin : « Each player searches their library for a basic land card, puts it onto the battlefield, then shuffles. » (chacun choisit dans sa bibliothèque). */
+  | { type: "searchEachBasic"; tapped?: boolean }
+  /** `ifLibrarySearched` : Finale of Devastation, « If you search your library this way, shuffle » (pas de mélange si la carte vient du cimetière). */
+  | { type: "shuffle"; who?: Who; ifLibrarySearched?: boolean }
+  /** « Target opponent reveals their hand. » */
+  | { type: "revealHand"; who: Who }
+  /**
+   * Valki, God of Lies : « For each opponent, exile a creature card they revealed this way until ~ leaves the battlefield. » (après `revealHand` ;
+   * le contrôleur choisit une carte par adversaire, liée à la source, qui retourne dans la main quand la source part, 610.3).
+   */
+  | { type: "exileRevealedEach"; types: string[] }
+  /** « You choose a creature or planeswalker card from it. That player discards that card. » */
+  /** `filter` : « You choose a noncreature, nonland card from it » (Duress), « a nonland card from it with mana value 3 or less » (Inquisition of Kozilek). */
+  | { type: "chooseDiscard"; who: Who; types: string[]; filter?: PermanentFilter }
+  | { type: "discardHand"; who: Who }
+  /** Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one » : chacun défausse, puis chacun pioche autant moins `minus`. */
+  | { type: "discardHandDraw"; who: Who; minus: number }
+  /**
+   * Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.
+   * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.
+   */
+  | { type: "revealTopLoseLifeRepeat" }
+  /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
+  | { type: "exileAllButBottom"; target: number }
+  /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
+  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop" }
+  /**
+   * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
+   * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).
+   */
+  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean }
+  /** « Sacrifice ~. » */
+  | { type: "sacrificeSelf"; thenDamage?: number; /** Uro : « sacrifice it unless it escaped » (702.138c). */ unlessEscaped?: boolean }
+  /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
+  | { type: "siegeDefeated" };

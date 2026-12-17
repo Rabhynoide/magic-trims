@@ -1,0 +1,165 @@
+import type { PlayerId } from "./types.js";
+import { type GraveyardFilter, type PermanentFilter, type SpellFilter } from "./effects-types-filtres.js";
+
+/** Une cible choisie au lancement : une carte (champ de bataille ou pile) ou un joueur. */
+export type Target = { kind: "card"; id: string } | { kind: "player"; id: PlayerId };
+
+
+/** Ce qu'une cible doit être. */
+export interface TargetSpec {
+  /** Texte à afficher (« créature », « n'importe quelle cible »…). */
+  label: string;
+  /** Une carte sur le champ de bataille correspondant au filtre peut être choisie. */
+  permanent?: PermanentFilter;
+  /** La source de la capacité peut elle-même être choisie (coût « engager N permanents » sans {T} : 302.6). */
+  allowSource?: boolean;
+  /** Un sort sur la pile correspondant au filtre peut être choisi. */
+  spell?: SpellFilter;
+  /** Un joueur peut être choisi. */
+  player?: boolean;
+  /** Seulement un adversaire du lanceur. */
+  opponent?: boolean;
+  /** Un choix (sacrifice…) et non une cible : le linceul et la défense talismanique ne comptent pas. */
+  choice?: boolean;
+  /** Une carte de sa propre main (choix d'une défausse). */
+  hand?: boolean;
+  /** Une carte dans un cimetière (« target creature card from your graveyard »). */
+  graveyard?: GraveyardFilter;
+  /** « target player other than ~'s owner » (Crown of Doom). */
+  notOwner?: boolean;
+  /** « target creature that crewed it this turn » (Mindlink Mech) : parmi celles qui ont piloté la source ce tour. */
+  crewedIt?: boolean;
+  /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
+  triggeredAbility?: boolean;
+  /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean };
+  /** Misdirection : « target spell with a single target » (115.7). */
+  singleTarget?: boolean;
+  /** Wyll's Reversal : « target spell or ability with one or more targets ». */
+  withTargets?: boolean;
+  /** Siren Stormtamer : « target spell or ability that targets you or a creature you control » (une des cibles est le lanceur ou une de ses créatures). */
+  targetsYours?: boolean;
+  /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
+  onlyPermanentOrPlayer?: boolean;
+  /** « up to one target » : la cible peut être omise. */
+  upTo?: boolean;
+  /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
+  distinct?: boolean;
+  /** « another target » : pas le permanent source de la capacité. */
+  another?: boolean;
+  /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
+  random?: boolean;
+  /** Clockspinning : « target permanent or suspended card » : une carte suspendue en exil peut aussi être ciblée (702.62b). */
+  suspended?: boolean;
+  /** Time Reaper : « target face-up card they own in exile » : une carte face visible en exil, possédée par le joueur de l'événement. */
+  exiledOfEvent?: boolean;
+  /** Void Attendant : « a card an opponent owns from exile » (carte face visible en exil appartenant à un adversaire de celui qui choisit). */
+  exiledOfOpponent?: boolean;
+  /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
+  chosenByEvent?: boolean;
+  /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
+  exiledWithSource?: { manaValueX?: boolean };
+  /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
+  perOpponent?: boolean;
+  /** « For each player, choose target … that player controls » (Guff Rewrites History) : un exemplaire par joueur, vous compris (une cible au plus par joueur). */
+  perPlayer?: boolean;
+  /** Avec `perPlayer` sans « up to one » : chaque joueur qui contrôle un permanent valide doit en avoir un ciblé (601.2c). */
+  eachRequired?: boolean;
+  /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
+  anyNumber?: boolean;
+  /** V.A.T.S. : « any number of target creatures with equal toughness » (contrainte sur l'ensemble des cibles, 601.2c). */
+  sameToughness?: boolean;
+  /** Rampaging Yao Guai : « any number of target artifacts and/or enchantments with total mana value X or less » (X : le X de la source). */
+  totalMvAtMostX?: boolean;
+  /** Avec `anyNumber` : au plus ce nombre de cibles (« up to four target cards »). */
+  max?: number;
+  /** Avec `anyNumber` : au plus X cibles, X choisi au lancement (Silkguard : « each of up to X target creatures you control »). */
+  maxX?: boolean;
+  /** Avec `maxX` : exactement X cibles (Curse of the Swine : « Exile X target creatures », 601.2c). */
+  exactX?: boolean;
+  /** Avec `anyNumber` : au plus autant de cibles que le nombre de l'événement, fixé en mettant la capacité réflexe sur la pile (Nyssa of Traken : « tap up to that many target creatures »). */
+  maxEvent?: boolean;
+  /** Avec `anyNumber` : au plus autant de cibles que de paiements du kicker de la source (Marshal's Anthem : « up to X target …, where X is the number of times ~ was kicked »), fixé en mettant la capacité sur la pile. */
+  maxKicks?: boolean;
+  /** The Wise Mothman : « up to X target creatures, where X is the number of nonland cards milled this way » (X = le nombre de l'événement du déclencheur, fixé quand la capacité va sur la pile). */
+  maxEventAmount?: boolean;
+  /** Decompose : « from a single graveyard » : toutes les cartes visées sont dans le même cimetière. */
+  singleGraveyard?: boolean;
+  /** Dwell on the Past : « target player shuffles up to four target cards from their graveyard » : les cartes sont dans le cimetière du joueur visé par cette cible (indice). */
+  ofPlayer?: number;
+  /** Avec `anyNumber` : le même objet peut revenir (blessures réparties, Fire Covenant : chaque emplacement vaut 1 blessure, 601.2d). */
+  repeatable?: boolean;
+  /** Shatterskull Smashing : « divided as you choose among up to two target … » : au plus ce nombre d'objets différents parmi les emplacements. */
+  maxDistinct?: number;
+  /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
+  eventPlayer?: boolean;
+}
+
+
+/** Une cible « pour chaque adversaire » devient autant de cibles facultatives que d'adversaires (voir `perOpponent`). */
+export function expandTargetSpecs(specs: TargetSpec[], opponents: number, anySlots = 30): TargetSpec[] {
+  return specs.flatMap((s) =>
+    s.perOpponent || s.perPlayer
+      ? Array.from({ length: Math.max(1, opponents + (s.perPlayer ? 1 : 0)) }, () => s)
+      : s.anyNumber
+        ? // « Any number of target » : autant d'emplacements facultatifs et distincts que d'objets qui pourraient être visés.
+          Array.from({ length: Math.max(1, s.repeatable && s.maxX ? Math.max(anySlots, 40) : Math.min(s.max ?? anySlots, anySlots)) }, () => ({ ...s, upTo: true, distinct: !s.repeatable }))
+        : [s],
+  );
+}
+
+
+/**
+ * Choix groupé de plusieurs cibles (ou cartes à payer) dans une même liste : à partir de la cible n° `i`,
+ * les emplacements consécutifs identiques (au « up to » près) et marqués `distinct` viennent d'un même
+ * mot « target » ou d'un même coût (« up to six target cards », « exile six cards from your graveyard ») :
+ * le joueur les choisit d'un coup, des objets tous différents (115.3), entre `min` et `count`.
+ * Les emplacements facultatifs doivent finir le groupe, et un groupe incomplet n'est permis que s'il finit
+ * la liste (les emplacements suivants gardent leur rang). `null` : un seul emplacement à choisir.
+ */
+export function targetGroup(specs: TargetSpec[], i: number): { count: number; min: number } | null {
+  const first = specs[i];
+  if (!first?.distinct) return null;
+  const key = (s: TargetSpec) => JSON.stringify({ ...s, upTo: undefined });
+  let end = i + 1;
+  while (end < specs.length && key(specs[end]!) === key(first)) end++;
+  const run = specs.slice(i, end);
+  const min = run.findIndex((s) => s.upTo);
+  const required = min === -1 ? run.length : min;
+  if (run.slice(required).some((s) => !s.upTo)) return null;
+  if (required < run.length && end < specs.length) return null;
+  return run.length > 1 ? { count: run.length, min: required } : null;
+}
+
+
+/** Les emplacements d'un choix de `min` à `max` objets différents de même nature (coûts : fouille, cartes à exiler…). */
+export function multiTargetSpecs(spec: TargetSpec, min: number, max: number): TargetSpec[] {
+  return Array.from({ length: max }, (_, i) => ({ ...spec, distinct: true, ...(i >= min ? { upTo: true } : {}) }));
+}
+
+
+/** La spécification de la cible n° `i` : la dernière « pour chaque adversaire » vaut pour toutes les suivantes. */
+export function specAt(specs: TargetSpec[], i: number): TargetSpec | undefined {
+  const last = specs[specs.length - 1];
+  return specs[i] ?? (last?.perOpponent || last?.perPlayer || last?.anyNumber ? last : undefined);
+}
+
+
+/** Un coût payé pendant la résolution (`mayPayCost`), lu par `resolutionCostOf` (activated.ts) : seulement des parties sans mana. */
+export interface ResolutionCost {
+  /** Texte du coût, pour le journal et la question (« sacrifier une créature »). */
+  text: string;
+  /** Engager la source (« you may tap him »). */
+  tapSelf?: boolean;
+  life?: number;
+  energy?: number;
+  sacrifice?: { filter: PermanentFilter; count: number; another?: boolean };
+  /** « tap two untapped creatures you control » : d'autres permanents dégagés à engager. */
+  tapOthers?: { filter: PermanentFilter; count: number };
+  exileFromGraveyard?: { filter: GraveyardFilter; count: number };
+  /** Ugin's Binding : « you may exile this card from your graveyard. When you do, … » : la source elle-même, depuis le cimetière. */
+  exileSelfFromGraveyard?: boolean;
+  discard?: { count: number; type?: string; subtype?: string; filter?: PermanentFilter };
+  /** Marqueurs retirés de la source (« remove two oil counters from it »). */
+  removeCounter?: { kind: string; count: number };
+}

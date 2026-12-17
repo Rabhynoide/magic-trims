@@ -1,0 +1,162 @@
+import type { CountSpec } from "./statics.js";
+import { type PermanentFilter } from "./effects-types-filtres.js";
+
+/** Ce qu'on compte chez chaque joueur : ses permanents (« they control ») ou ses cartes dans une zone (« in their graveyard »). */
+/** `lifeFraction` : Dire Fleet Ravager, « a third of their life, rounded up » (107.1a) : ⌈vie / n⌉ (0 si la vie est négative). */
+export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number; /** « rounded down » (107.1a) au lieu de « rounded up ». */ down?: boolean };
+
+
+/** Un nombre : fixe, ou X (choisi au lancement). */
+/**
+ * Un nombre : fixe, X (choisi au lancement), ou « that much » d'une capacité
+ * déclenchée (la quantité de l'événement : PV gagnés ou perdus).
+ */
+export type Amount =
+  | number
+  | "X"
+  | "-X"
+  | "event"
+  | "-event"
+  | "dealt"
+  | "hand"
+  /** Castle Locthwain : « you lose life equal to the number of cards in your hand ». */
+  | "-hand"
+  | "given"
+  | "devotion"
+  | "-devotion"
+  | "lost"
+  | "-lostThisTurn"
+  /** « for each creature you control » ; `all` : « for each creature on the battlefield » (tous les joueurs). */
+  | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean }
+  /**
+   * Quantité propre à chaque joueur touché (Stronghold Discipline : « each player loses 1 life for each creature they control »,
+   * Nature's Resurgence : « … for each creature card in their graveyard ») : évaluée séparément pour chacun.
+   */
+  | { perPlayer: PlayerCount; times?: number; negative?: boolean }
+  /** « equal to its power », « equal to the greatest toughness among creatures you control »… */
+  /** `plus` : Eldritch Evolution, « 2 plus the sacrificed creature's mana value ». */
+  | { q: Quantity; times?: number; negative?: boolean; plus?: number; /** Hydroid Krasis : « half X, round down » (`down`) ; The Goose Mother : « half X …, rounded up » (`up`) (107.1a). */ half?: "down" | "up" };
+
+
+/**
+ * Une quantité lue sur le jeu à la résolution : la force ou l'endurance d'une
+ * cible (`of` : son numéro, valeur au moment où le sort commence à se résoudre)
+ * ou de la source de la capacité (`"self"`), ou la plus grande parmi des permanents.
+ */
+export type Quantity =
+  /** `of` : une cible (son numéro), la source (`"self"`) ou la créature de l'événement déclencheur (`"event"` : « its toughness »). */
+  | { stat: "power" | "toughness"; of: number | "self" | "event" }
+  /** Ulamog, the Defiler : « the top half of their library, rounded up » (les cartes de la bibliothèque du joueur ciblé, n° de cible). */
+  | { libraryOf: number }
+  /** Aura Mutation : « where X is that enchantment's mana value » : la valeur de mana de la cible (`of`), lue au début de la résolution (avant qu'elle ne quitte le champ de bataille). */
+  | { manaValueOf: number }
+  /** Skemfar Shadowsage : « the greatest number of creatures you control that have a creature type in common ». */
+  | { commonType: true }
+  /** Windfall : « the greatest number of cards a player discarded this way » (le plus grand nombre de cartes défaussées par un joueur, par l'effet précédent). */
+  | { mostDiscarded: true }
+  /** Shared Animosity : « each other attacking creature that shares a creature type with it » (la créature de l'événement). */
+  | { sharedTypeAttackers: true }
+  /** Groupe (700.8) : « the number of creatures in your party » (au plus un Clerc, un Voleur, un Guerrier et un Magicien, chaque créature n'en remplissant qu'un). */
+  | { party: true }
+  /** The Master of Keys : « mill twice X cards » (le X payé, multiplié par `times`). */
+  | { xPaid: true }
+  /** Commander's Insight : « X cards plus an additional card for each time they've cast a commander from the command zone this game » (joueur visé `of`, X en plus si `plusX`). */
+  | { commanderCasts: number | "you"; plusX?: boolean }
+  /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
+  | { energyPaid: true }
+  /** Graven Lore, Blessing of Frost : « the amount of {S} spent to cast ~ » (le mana de source neige dépensé pour lancer le sort, 107.4h). */
+  | { snowSpent: true }
+  /** Coalition Relic : « for each charge counter removed this way » (retirés par l'effet, pas par un coût). */
+  | { countersRemoved: true }
+  /** Combustible Gearhulk : « the total mana value of those cards » (les cartes meulées par l'effet précédent). */
+  | { milledMv: true }
+  /** Satya : « its mana value » (l'objet de la capacité retardée ou de l'événement, 707.2 : une copie a la valeur de mana de l'original). */
+  | { eventManaValue: true }
+  /** Myr Battlesphere : le X de « tap X untapped Myr you control » (permanents engagés ainsi). */
+  | { tappedThisWay: true }
+  /** Razorfield Ripper : « the amount of {E} you have » (marqueurs du contrôleur, à la résolution). */
+  | { playerCounter: string }
+  /** Vault 12 : « the total number of rad counters among players » (tous les joueurs encore en jeu). */
+  | { playerCounterTotal: string }
+  /** Fraying Sanity : « the number of cards put into their graveyard from anywhere this turn » (le joueur enchanté par l'Aura source). */
+  | { toGraveyardThisTurnOfEnchanted: true }
+  /** Nykthos : « your devotion to that color » (la couleur choisie en activant la capacité). */
+  | { devotionToChosen: true }
+  /** Voice of Many : « each opponent who controls fewer creatures than you » (leur nombre). */
+  | { opponentsFewerCreatures: true }
+  /** Tyranid Invasion : « the number of opponents you have » (adversaires encore en jeu). */
+  | { opponentsCount: true }
+  /** Oreskos Explorer : « the number of players who control more lands than you ». */
+  | { playersMoreLands: true }
+  /** Jace, Mirror Mage : la valeur de mana de la carte piochée et révélée par l'effet précédent (`drawReveal`). */
+  | { revealedDrawnMv: true }
+  | { greatest: "power" | "toughness" | "manaValue"; filter: PermanentFilter }
+  /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût) ; Eldritch Evolution : sa valeur de mana. */
+  | { sacrificed: "power" | "toughness" | "manaValue" }
+  /** Luck Bobblehead : « for each even result » (dés lancés par l'effet précédent). */
+  | { evenDice: true }
+  /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
+  | { counters: string }
+  /** Multikicker (702.33c) : « for each time it was kicked » : le nombre de fois que le kicker de la source a été payé (0 sinon). */
+  | { kicks: true }
+  /** Dilemme du conseil : le nombre de votes pour une option (Orchard Elemental : « for each sprout vote »). */
+  | { votes: string }
+  /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
+  | { chosenTypeOf: number }
+  /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
+  | { eventSpell: "colors" | "manaValue" | "underpaid" }
+  /** Immortus : « for each card you've drawn this turn ». */
+  | { drawnThisTurn: true }
+  /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
+  | { eventCounters: string }
+  /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
+  | { eventAmount: true }
+  /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
+  | { handOf: number }
+  /** Kaya, Orzhov Usurper : « the number of cards that player owns in exile » (les cartes exilées dont le joueur ciblé (n° de cible) est le propriétaire). */
+  | { exileOf: number }
+  /** Sycorax Commander : « the number of cards in their hand » (le joueur de l'événement). */
+  | { eventHand: true }
+  /** Ensnared by the Mara : « the total mana value of those exiled cards » (cartes exilées par l'effet précédent ; celles du joueur de l'événement s'il y en a un). */
+  | { exiledMv: true }
+  /** Sandstone Oracle : « the difference » entre la main du joueur choisi (n° de cible) et la sienne, si elle est plus grande (0 sinon). */
+  | { handDifference: number }
+  /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
+  | { colorsAmong: "permanentsAndSpells" }
+  /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */
+  | { graveyard: { types: string[]; notTypes: string[] } }
+  /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
+  | { blockingSelf: true; beyondFirst?: boolean }
+  /**
+   * « for each card exiled this way », « the number of creatures destroyed this way », « card discarded this way » : les cartes
+   * déplacées par l'effet précédent de la même résolution (le plus récent qui en a déplacé), avec leur zone de départ / d'arrivée et leur type.
+   */
+  | { thisWay: ThisWay }
+  /** Décompte des effets statiques (`parseCount` de statics.ts), réutilisé par les effets : domaine (Gaea's Might), « other creature you control », « opponent you have »… */
+  | { count: CountSpec };
+
+
+/** Les cartes déplacées « this way » : zones (départ, arrivée) et types (« creature card », « nonland card »). */
+export interface ThisWay {
+  from?: "battlefield" | "hand" | "library" | "graveyard";
+  to?: "exile" | "graveyard" | "hand" | "library" | "battlefield";
+  types?: string[];
+  /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
+  anyTypes?: string[];
+  notTypes?: string[];
+}
+
+
+/** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
+/** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
+/** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+
+/** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
+/** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */
+export type FaceDownAs = { types: string[]; subtypes: string[]; power: number; toughness: number; /** Yedora : « It's a Forest land » (pas une créature). */ notCreature?: boolean };
+
+export type VillainWho = { villain: number; option: number };
+
+/** Qui fait face à un choix scélérat : un `Who`, le propriétaire d'une cible (This Is How It Ends), les adversaires qui ont perdu au moins N PV ce tour (Davros), l'adversaire qui a le plus de PV (The Master, Gallifrey's End), ou le contrôleur de chaque cible (Hunted by The Family). */
+export type VillainFacing = Who | { ownerOf: number } | { lostLifeAtLeast: number } | "mostLife" | { controllersOf: number[] };

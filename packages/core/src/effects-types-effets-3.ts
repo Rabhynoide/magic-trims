@@ -1,0 +1,172 @@
+import { amount } from "./effects-filters.js";
+import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./effects-types-quantites.js";
+import { type TokenSpec } from "./effects-types-sorts.js";
+
+export type EffectPart3 =
+  /** Cosima : s'exiler pour voyager (`voyage` à 0). */
+  | { type: "voyageStart" }
+  /** Cosima, terrain arrivé pendant le voyage : accepter = un marqueur voyage ; refuser = retour avec X marqueurs +1/+1 et X cartes. */
+  | { type: "voyage" }
+  /** Tezzeret : « You get an emblem with "…" » (une carte « Emblem » en zone de commandement, ses capacités se lisent comme celles d'un permanent). */
+  /**
+   * `who` : Chandra, Awakened Inferno, « Each opponent gets an emblem with "…" » (chaque joueur reçoit le sien et le contrôle).
+   * `untilYourNextTurn` : Jace, Architect of Thought, « Until your next turn, whenever … » : capacité déclenchée retardée à durée (603.7),
+   * portée par un objet de la zone de commandement qui disparaît au début du prochain tour du lanceur (`expiresTurnOf`).
+   */
+  | { type: "emblem"; text: string; /** `dealtThisWay` : Chandra, Roaring Flame, « Each player dealt damage this way gets an emblem with "…" ». */ who?: "opponents" | "dealtThisWay"; untilYourNextTurn?: boolean }
+  /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
+  /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
+  | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; /** The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield ». */ goadWhileSource?: boolean; sizeX?: Amount; forOpponents?: boolean; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** Sokenzan : « They gain haste until end of turn. » */ hasteEOT?: boolean; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
+  /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
+  /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
+  /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */
+  /** Reverse the Polarity : « Counter all other spells. » (sorts seulement, pas les capacités ; le sort qui résout n'est pas compté). */
+  | { type: "counterAllSpells" }
+  | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop" }
+  /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
+  | { type: "spellToZone"; target: number; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
+  /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
+  | { type: "counterTriggering" }
+  /** `persist` : le mana reste jusqu'à la fin du tour (Colossal Plow). */
+  /** `restrict` : Castle Garenbrig, « Spend this mana only to cast creature spells or activate abilities of creatures » (mana réservé, voir `ManaRestriction`). */
+  | { type: "mana"; mana: string[]; persist?: boolean; restrict?: { subtype: string; abilities: boolean } }
+  /** Marqueurs sur la source de la capacité (« put a +1/+1 counter on ~ »). */
+  /** `times` : multiplicateur (Orchard Elemental : « two +1/+1 counters … for each sprout vote »). */
+  /** Forgotten Ancient : « move any number of +1/+1 counters from ~ onto other creatures » : le contrôleur attribue chaque marqueur, un par un (`distributeKey`), ou s'arrête. */
+  | { type: "moveCountersFromSelf"; kind: string }
+  /** Hydra's Growth : « put a +1/+1 counter on enchanted creature », « double the number of +1/+1 counters on enchanted creature » (le permanent auquel la source est attachée). */
+  /** 722.3a : « ~ becomes prepared » (Striding Shotcaller, Yavimaya Bloomsage) : désignation « préparé », copie du sort préparé en exil (722.3c). */
+  | { type: "becomePrepared" }
+  | { type: "counterAttached"; kind: string; count: number; double?: boolean }
+  | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean; /** Évolution (702.100d) : des marqueurs mis ainsi font « évoluer » la source (événement `evolves`). */ evolve?: boolean }
+  /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
+  | { type: "castExiledFree"; maxMv: number }
+  /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
+  /**
+   * `maxMv` absent : toute valeur de mana ; `subtype` : West Coast Expansion, « a Hero spell » ; `ifX` : « If X is 5 or more, … »
+   * (rien à lancer si X est plus petit).
+   */
+  /** Everybody Lives! : « Players gain hexproof until end of turn », « Players can't lose life this turn and players can't lose the game or win the game this turn ». */
+  | { type: "playersTurnShield"; hexproof?: boolean; cantLoseLife?: boolean; cantLoseGame?: boolean; cantWinGame?: boolean }
+  /** Extract Brain : « Target opponent chooses X cards from their hand. Look at those cards. » (le joueur visé choisit, le lanceur les regarde ; `castFromHandFree.fromChosen` suit). */
+  | { type: "opponentChoosesHand"; who: Who; count: Amount }
+  | { type: "castFromHandFree"; /** Extract Brain : seulement parmi les cartes choisies par l'effet `opponentChoosesHand` précédent. */ fromChosen?: boolean; /** Silent-Blade Oni : « look at that player's hand. You may cast a spell from among those cards » (main vue seulement par le lanceur, tout sort non-terrain si `types` est absent). */ lookOnly?: boolean; /** Mindclaw Shaman : « You may cast an instant or sorcery spell from among those cards without paying its mana cost » (la main révélée de ce joueur ; `types` : types acceptés). */ revealedOf?: Who; types?: string[]; maxMv?: number; subtype?: string; ifX?: number; drawFirst?: Amount; /** The Face of Boe : un sort avec la suspension, pour son coût de suspension (au lieu de gratuit). */ suspendCost?: boolean }
+  /** Beseech the Mirror : « put the exiled card into your hand if it wasn't cast this way ». */
+  | { type: "exiledToHandUnlessCast" }
+  /** Sower of Discord : « the other chosen player also loses that much life » (le joueur blessé est celui de l'événement). */
+  | { type: "otherChosenLoses" }
+  /** Amass (701.47) : « amass Orcs 1 » (Orcish Bowmasters) : une Armée reçoit N marqueurs +1/+1 et devient du sous-type donné. */
+  | { type: "amass"; subtype: string; count: number }
+  /** Enquêter (701.16) : créer un jeton Indice, autant de fois que `count` (Tireless Tracker, « investigate twice ») ; `who` : le joueur qui enquête (« its controller investigates »). */
+  | { type: "investigate"; count: Amount; who?: Who }
+  /**
+   * Explorer (701.44) : révéler le dessus ; un terrain va en main, sinon la créature reçoit un marqueur +1/+1 et son contrôleur peut mettre la carte au cimetière.
+   * `on` : « ~ explores » (la source), « it explores » (la créature de l'événement, à défaut la source), ou une cible (Enter the Unknown).
+   */
+  | { type: "explore"; on: "self" | "event" | { target: number } }
+  /** Ascension d'un sort (702.131a) : à la résolution, dix permanents ou plus → bénédiction de la cité (Secrets of the Golden City). */
+  | { type: "ascend" }
+  /** Détenir (701.35) : jusqu'au prochain tour du contrôleur, le permanent ne peut ni attaquer, ni bloquer, ni activer ses capacités (Azorius Arrester). */
+  | { type: "detain"; target: number }
+  /** Koma, Cosmos Serpent : « Its activated abilities can't be activated this turn » (capacités de mana comprises, jusqu'à la fin du tour). */
+  | { type: "noActivationsTurn"; target: number }
+  /** Zimone, Mystery Unraveler : « you may turn a permanent you control face up » (choisi à la résolution, 701.40g pour un éphémère / rituel). */
+  | { type: "turnFaceUpChoose"; optional: boolean }
+  /** Hauntwoods Shrieker : « Reveal target face-down permanent. If it's a creature card, you may turn it face up. » */
+  | { type: "revealFaceDown"; target: number; mayTurnUpIfCreature: boolean }
+  /** Brine Elemental : « each opponent skips their next untap step ». */
+  | { type: "skipNextUntap"; who: Who }
+  /** Conniver (701.50) : piocher, défausser ; si la carte défaussée n'est pas un terrain, marqueur +1/+1 sur la créature (Raffine's Silencer). */
+  | { type: "connive"; on: "self" | "event" | { target: number } | /** Lethal Scheme : « Each creature that convoked ~ connives » (701.50c, l'une après l'autre). */ "convokers" }
+  /** Découvrir N (701.57) : exiler jusqu'à une carte non-terrain de valeur de mana N ou moins, la lancer gratuitement ou la prendre en main (Hit the Mother Lode). `who` : « that player discovers ». */
+  | { type: "discover"; count: Amount; who?: Who }
+  /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
+  | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number }; /** Hot Pursuit : « As long as ~ remains on the battlefield, that creature is also goaded ». */ goadWhileSource?: boolean }
+  /** Pile ou face (705) : le contrôleur tire ; « if you win the flip » / « if you lose the flip » lisent le résultat (Chaotic Strike). */
+  | { type: "flipCoin" }
+  /**
+   * Affronter un adversaire choisi (Lash Out) : chacun révèle la carte du dessus de sa bibliothèque, puis choisit de la laisser
+   * dessus ou de la mettre dessous ; on gagne si sa valeur de mana est plus grande. `optional` : « you may clash ».
+   */
+  | { type: "clash"; optional?: boolean }
+  /** Vote (701.38) : « starting with you, each player votes for grace or condemnation » ; chacun vote à son tour (Magister of Worth). */
+  | {
+      type: "vote";
+      options: string[];
+      /** Conseil secret (Mob Verdict), Prisoner's Dilemma : les votes sont exprimés en secret, puis révélés ensemble. */
+      secret?: boolean;
+      /** « votes for another player » : les options sont les autres joueurs. */
+      forPlayer?: boolean;
+      /** Prisoner's Dilemma : « each opponent secretly chooses » (un choix, pas un vote : pas de vote supplémentaire, 701.38d). */
+      voters?: "opponents";
+      /** Vault 11 : « votes for up to one creature » (les options sont les créatures sur le champ de bataille, ou aucune). */
+      forCreature?: boolean;
+    }
+  /** Vault 11 : « If no creature got votes, each player draws a card. Otherwise, destroy each creature with the most votes or tied for most votes. » */
+  | { type: "voteCreatureOutcome" }
+  /**
+   * Blessures selon les votes (Mob Verdict : « For each vote an opponent received, ~ deals 2 damage to that player and each creature that player controls ») ;
+   * Prisoner's Dilemma : `unanimous` (« If each opponent chose silence, ~ deals 4 damage to each of them »), `otherwise` (« … to each opponent who chose silence »).
+   */
+  /** Stalking Leonin : « secretly choose an opponent » (gardé sur le permanent source, caché aux autres joueurs). */
+  | { type: "chooseSecretOpponent" }
+  | { type: "voteDamage"; perVote?: { amount: number; creatures: boolean }; unanimous?: Record<string, number>; otherwise?: { option: string; amount: number } }
+  /**
+   * Choix scélérat (701.55) : « Each opponent faces a villainous choice — A, or B » (Davros, The Dalek Emperor). Chaque joueur concerné choisit
+   * une option, dans l'ordre APNAP (701.55d) ; les effets qui suivent portent `villain` (ou un `Who` `{ villain }`) et n'ont lieu que pour qui les a pris.
+   * `labels` : le texte anglais de chaque option (montré traduit par l'interface).
+   */
+  /** « chaos ensues » (701.31 / 901.9b) : les capacités « Whenever chaos ensues » du plan actif (Planechase) ; sans plan, rien. */
+  | { type: "chaosEnsues" }
+  /** Day of the Moon : « Choose a creature card name, then goad all creatures with a name chosen for this enchantment » (noms gardés sur la source). */
+  | { type: "goadChosenName" }
+  /**
+   * Mettre des cartes sur le champ de bataille face cachée sous son contrôle (708) : la carte de l'événement (Missy : « return it … face down and
+   * tapped »), les cartes de créature meulées par l'effet précédent (The Cyber-Controller), les N du dessus de la bibliothèque du joueur de l'événement
+   * (Cybership), les cartes de créature exilées avec la source (Death in Heaven). `as` : « They're 2/2 Cyberman artifact creatures ».
+   */
+  | { type: "faceDownBattlefield"; from: "event" | "milledThisWay" | "exiledWith" | { top: number }; tapped?: boolean; as?: FaceDownAs }
+  /** Cyber Conversion : « Turn target creature face down. It's a 2/2 Cyberman artifact creature. » (701.? : retourner face cachée). */
+  | { type: "turnFaceDown"; target: number; as?: FaceDownAs }
+  /** This Is How It Ends : « they shuffle another creature they own into their library » : chaque joueur concerné choisit une créature qu'il possède. */
+  | { type: "shuffleOwnCreature"; who: Who }
+  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string]; /** Combustible Gearhulk : « target opponent may have you A. If the player doesn't, B » : un choix à deux options qui n'est pas un choix scélérat (pas de 701.55c). */ notVillainous?: boolean }
+  /**
+   * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
+   * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.
+   */
+  /** Liliana of the Veil −6 : le lanceur sépare en deux tas les permanents du joueur ciblé, qui sacrifie le tas de son choix. */
+  | { type: "separatePermanentsSacrifice"; target: number }
+  /** Karn, Scion of Urza : « Reveal the top two cards of your library. An opponent chooses one of them. Put that card into your hand and exile the other with a silver counter on it. » */
+  | { type: "revealOpponentPicks"; count: Amount; counter: string }
+  /** Karn, Scion of Urza : « Put a card you own with a silver counter on it from exile into your hand. » (le joueur choisit parmi ses cartes exilées qui portent ce marqueur). */
+  | { type: "exileCounterToHand"; counter: string }
+  | { type: "twoPiles"; count: Amount; separator: "opponent" | "you"; rest: "graveyard" | "bottom" }
+  /** Lancer un dé à N faces (706) : « roll a d20 » ; les lignes de table « 1—9 | … » lisent le résultat (Lae'zel's Acrobatics). */
+  | { type: "rollDie"; sides: number; /** Wyll's Reversal : « and add the greatest power among creatures you control » (modificateur, 706.2). */ add?: Amount; /** Luck Bobblehead : « Roll X six-sided dice ». */ count?: Amount; /** Mr. House : « plus an additional six-sided die for each mana from Treasures spent to activate this ability ». */ plusTreasureMana?: boolean }
+  /** Delina : « You may roll again » (706.3c) : relancer le même dé, avec les mêmes modificateurs, et relire la table. */
+  | { type: "rollAgain"; optional?: boolean }
+  /** Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. » (903.3). */
+  | { type: "commandersFromCommandZone" }
+  /**
+   * Karn, the Great Creator −2 : « You may reveal an artifact card you own from outside the game or choose a face-up artifact card you own in exile.
+   * Put that card into your hand. » : seulement la carte en exil (Commander n'a pas de réserve, 400.11a, 903.11).
+   */
+  | { type: "ownExiledToHand"; types: string[] }
+  /**
+   * Grist, the Hunger Tide : « …, then mill a card. If an Insect card was milled this way, put a loyalty counter on ~ and repeat this process. » :
+   * reprend la résolution à l'effet `from` (le « processus » : ici toute la capacité) tant que sa condition tient (`ifThisWay`).
+   */
+  | { type: "repeatProcess"; from: number }
+  /**
+   * Calamity, Galloping Inferno : « choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it.
+   * Sacrifice that token at the beginning of the next end step. Repeat this process once. » (`times` : 2).
+   */
+  | { type: "copySaddler"; times: number }
+  /**
+   * Radiant Performer : « Copy that spell or ability for each other permanent or player the spell or ability could target.
+   * Each copy targets a different one of those permanents and players. »
+   */
+  | { type: "copyForEachOtherTarget"; target: number }
+  /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
+  | { type: "populate" };

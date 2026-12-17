@@ -1,0 +1,187 @@
+import { amount } from "./effects-filters.js";
+import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type Amount, type Who } from "./effects-types-quantites.js";
+import { type ResolutionCost } from "./effects-types-cibles.js";
+import { type SpellEffects } from "./effects-types-sorts.js";
+import { type Effect } from "./effects-types-condition.js";
+
+export type EffectPart5 =
+  /** « Untap all lands you control. », « Tap all creatures your opponents control. » : tous les permanents du filtre (un marqueur d'étourdissement retenu à la place d'un dégagement, 122.1g). */
+  /** `player` : Naya Charm, « Tap all creatures target player controls » (n° de la cible joueur). */
+  | { type: "tapAll"; filter: PermanentFilter; player?: number; /** Shrieking Mogg : « tap all other creatures » (sauf la source). */ exceptSelf?: boolean }
+  | { type: "untapAll"; filter: PermanentFilter; player?: number; exceptSelf?: boolean }
+  /** Numa, Joraga Chieftain : « distribute X +1/+1 counters among any number of target Elves » (X payé : `xValue` de la capacité). Répartition équitable entre les cartes choisies. */
+  | { type: "distributeCounters"; filter: PermanentFilter; kind: string }
+  /**
+   * Blessing of Frost : « Distribute X +1/+1 counters among any number of creatures you control, where X is the amount of {S} spent to cast ~ » :
+   * pas de cible (601.2d ne s'applique pas) ; à la résolution, le contrôleur attribue chaque marqueur, un par un, à l'un de ses permanents du filtre.
+   */
+  | { type: "distributeAmong"; filter: PermanentFilter; kind: string; amount: Amount }
+  /**
+   * 601.2d : « Distribute X +1/+1 counters among any number of target creatures you control » (Grove's Bounty), « distribute three +1/+1 counters
+   * among one, two, or three target creatures » : un emplacement de cible par marqueur, à partir de `from` (comme `damageDivided`).
+   */
+  | { type: "countersDivided"; from: number; amount: Amount; kind: string }
+  /** The Thing : « double the number of each kind of counter on any number of target permanents you control » (cibles choisies à la résolution, comme Numa). */
+  | {
+      type: "doubleCounters";
+      /** Première cible (toutes les suivantes avec `anyNumber`, sinon celle-ci seulement : `single`). Absente : `on`. */
+      target?: number;
+      single?: boolean;
+      /** Tanazir Quandrix, Primordial Hydra : « double the number of +1/+1 counters » (une seule sorte ; absente : chaque sorte). */
+      kind?: string;
+      /** Primordial Hydra : « on ~ » (`self`) ; Fractal Harness : « on it » (la créature de l'événement, `event`). */
+      on?: "self" | "event";
+    }
+  /**
+   * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant
+   * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
+   */
+  | { type: "mayPayCost"; cost: ResolutionCost }
+  /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
+  | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Vraska, Golgari Queen : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : pas de capacité réflexe (603.12), la suite s'applique tout de suite si le coût a été payé. */ inline?: boolean; /** Dream Eater : « When you do, you may … » (le contrôleur choisit à la résolution). */ optional?: true; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
+  /** « Target creature gets +2/+2 and gains haste until end of turn. » */
+  /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
+  /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
+  /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
+  | { type: "pumpTarget"; target: number; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; untilNextTurn?: boolean; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  /** « Creatures you control gain lifelink until end of turn. » */
+  /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
+  /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */
+  /** `untap` : « … get +1/+1 until end of turn. Untap those creatures. » (Jeskai Ascendancy). */
+  | { type: "grantAll"; filter: PermanentFilter; keywords: string[]; /** Linvala, Shield of Sea Gate : « Choose hexproof or indestructible. Creatures you control gain that ability » : le contrôleur choisit à la résolution (`keywords` est alors rempli par le choix). */ chooseKeyword?: string[]; /** « loses flying until end of turn ». */ lose?: string[]; power?: number | "X" | "-X"; toughness?: number | "X" | "-X"; others?: boolean; untilNextTurn?: boolean; xFrom?: Amount; untap?: boolean; sameDefender?: boolean; /** « Creatures target player controls get -1/-1 until end of turn » (Marsh Casualties) : le numéro de la cible joueur. */ ofTarget?: number; /** Localized Destruction : « each creature you control with power equal to the amount of {E} paid this way » (force comparée à la résolution). */ powerEquals?: Amount }
+  /** Équiper : attache la source à la cible. */
+  | { type: "attach"; target: number }
+  /** Reconfigurer (702.151a) : « Unattach this permanent » (Lizard Blades). */
+  | { type: "unattachSelf" }
+  /** Seller (702.171a) : la Monture devient sellée jusqu'à la fin du tour. */
+  | { type: "saddled" }
+  /** Station : des marqueurs de charge égaux à la force de la créature engagée. */
+  | { type: "station" }
+  /** Fabrication (702.167a) : la carte exilée revient sur le champ de bataille transformée. */
+  | { type: "craftReturn" }
+  /** Fusion (701.42) : la source et la carte nommée, possédées et contrôlées par le lanceur, sont exilées puis fusionnées (Gisela et Bruna). */
+  | { type: "meld"; partner: string; partnerType: string; into: string }
+  /** Hammer of Nazahn : « attach that Equipment to target creature you control » (l'équipement de l'événement). */
+  | { type: "attachEventTo"; target: number }
+  /** Thieving Skydiver : « If that artifact is an Equipment, attach it to ~ » (l'Équipement visé s'attache à la source). */
+  | { type: "attachTargetToSelf"; target: number }
+  /** Hero's Blade : « attach ~ to it » (la créature de l'événement). */
+  | { type: "attachEvent" }
+  /** « Sacrifice a creature » (au choix du contrôleur, à la résolution). */
+  | { type: "sacrifice"; filter: PermanentFilter; another?: boolean; orElse?: Effect[] }
+  /**
+   * Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné (`who` : « each player », « that player »)
+   * sacrifie `count` permanents du filtre, choisis par lui-même.
+   */
+  /** All Is Dust : « Each player sacrifices all permanents they control that are one or more colors » (aucun choix : tous les permanents qui conviennent, 701.21). */
+  /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
+  | { type: "chooseColorExileOthers" }
+  | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number }
+  /**
+   * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
+   * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
+   * `upTo` : « up to two creatures » (garder moins est permis).
+   */
+  /**
+   * Agitator Ant, Orzhov Advokist : « each player may put two +1/+1 counters on a creature they control » ; Promise of Loyalty :
+   * « Each player puts a vow counter on a creature they control and sacrifices the rest » (`sacrificeRest`). Chaque joueur choisit, APNAP.
+   */
+  | { type: "eachPutCounter"; who: Who; kind: string; count: number; optional: boolean; sacrificeRest?: boolean }
+  /** Orzhov Advokist : « If a player does, creatures that player controls can't attack you or planeswalkers you control until your next turn ». */
+  | { type: "banAttackThisWay"; /** The Second Doctor : « Each opponent who does can't attack you or permanents you control during their next turn » : les adversaires qui ont pioché avec l'effet précédent (`drawUpTo`). */ fromDrew?: boolean }
+  /** Promise of Loyalty, Immortal Obligation : « Each of those creatures can't attack you or planeswalkers you control for as long as it has a vow counter on it ». */
+  | { type: "cantAttackYouWhileCounter"; kind: string; /** Immortal Obligation : aussi provoquée par vous, et ne peut pas bloquer vos créatures. */ goaded?: boolean; cantBlockYours?: boolean }
+  | { type: "sacrificeKeep"; who: Who; pool: PermanentFilter; groups: { filter: PermanentFilter; count: number; upTo?: boolean }[] }
+  /** Rhys the Exiled : « Regenerate ~ » (bouclier de régénération jusqu'à la fin du tour). */
+  /** `target` : Ezuri, « Regenerate another target Elf » (le bouclier va sur la cible). */
+  | { type: "regenerate"; target?: number }
+  /** « tap ~ ». */
+  | { type: "tapSelf" }
+  /** « Tap target creature » (Dispatch). */
+  | { type: "tap"; target: number; /** Avec une cible `anyNumber` : toutes les cibles à partir de `target` (Nyssa of Traken). */ each?: boolean }
+  /** Trial of a Time Lord : « the owner of each card exiled with this Saga puts that card on the bottom of their library » (401.4 : chaque propriétaire range les siennes). */
+  | { type: "exiledWithToBottom" }
+  /** Champion of the Path : « When this creature leaves the battlefield, return the exiled card to its owner's hand » (la carte exilée comme coût, liée à la source par `exiledWith`). */
+  | { type: "returnExiledToHand" }
+  /** The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. » (un choix par permanent qui a des marqueurs, à la résolution). */
+  /** Ichormoon Gauntlet : « Choose a counter on target permanent. Put an additional counter of that kind on that permanent. » (obligatoire : le joueur choisit la sorte parmi celles de la cible). */
+  | { type: "extraCounterKindTarget"; target: number }
+  | { type: "extraCounterKindEach"; filter: PermanentFilter }
+  /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
+  | { type: "sacrificeAny"; filter: PermanentFilter }
+  | { type: "untapSelf"; /** « untap it » : la créature de l'événement du déclencheur (sinon la source). */ event?: boolean }
+  /**
+   * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible
+   * déjà choisie, la source (« it » d'un déclencheur de la carte), le permanent de l'événement (« that creature » : Labyrinth Minotaur),
+   * ou `filter` tous les permanents du filtre (« Lands you control don't untap during your next untap step »).
+   * `steps` : « next two untap steps » (Telekinesis). `hold` : « for as long as you control ~ » (Icefall Regent) ou « …~ remains tapped » (Amber Prison).
+   */
+  | { type: "noUntap"; on: { target: number } | "self" | "event" | { filter: PermanentFilter; /** Icebreaker Kraken : « artifacts and creatures target opponent controls don't untap … » (n° de la cible joueur : seulement les permanents de ce joueur). */ player?: number }; steps?: number; hold?: "control" | "tapped"; /** Kashi-Tribe Warriors : « tap that creature and it doesn't untap… » (engage d'abord). */ tap?: boolean }
+  /** Instill Energy : « Untap enchanted creature » (la créature à laquelle la source est attachée). */
+  | { type: "untapAttached" }
+  /** Waterknot : « tap enchanted creature » (le permanent auquel la source est attachée). */
+  | { type: "tapAttached" }
+  /** Renfort (702.165a, Saiba Cryptomancer) : si la cible n'est pas la source, elle gagne jusqu'à la fin du tour les capacités imprimées après « Backup N ». */
+  | { type: "backupGrant"; target: number }
+  /** Malédictions de Commander 2017 : « Each opponent attacking that player does the same » : les effets précédents, pour le joueur attaquant s'il est un adversaire. */
+  | { type: "attackerDoesSame"; effects: Effect[] }
+  /** Comeuppance (suite de prévention, 615.5) : la source créature reçoit les blessures prévenues (`toCreature`), sinon son contrôleur (`toController`). */
+  | { type: "reflectPrevented"; toCreature?: boolean; toController?: boolean }
+  /** Labyrinth of Skophos : « Remove target attacking or blocking creature from combat » (506.4). */
+  | { type: "removeFromCombat"; target: number }
+  /** Redemption Arc : « Exile enchanted creature », « Destroy enchanted creature » (le permanent auquel la source est attachée). */
+  | { type: "removeAttached"; action: "exile" | "destroy" }
+  /** Umbral Mantle : « equipped creature gets +2/+2 until end of turn » (la créature à laquelle la source est attachée). */
+  | { type: "pumpAttached"; power: number; toughness: number }
+  /** Équipage (« Crew N ») : le Véhicule devient une créature-artefact jusqu'à la fin du tour. */
+  | { type: "crewed" }
+  /**
+   * « Target noncreature artifact you control becomes an artifact creature » (Katsumasa, Tezzeret, Mech Hangar) ;
+   * sans `target`, tous les permanents du `filter` (« Vehicles you control become artifact creatures »,
+   * Armed and Armored ; « each noncreature artifact you control becomes a 4/4 artifact creature », Cyberdrive Awakener).
+   * `power` / `toughness` : force et endurance de base ; `unlessVehicle` : seulement s'il n'est pas un Véhicule.
+   * `forever` : sans « until end of turn » (Tezzeret −2).
+   */
+  /**
+   * « This artifact becomes a copy of target artifact, creature, enchantment, or land until end of turn » (Mirage Mirror) ;
+   * `except` : « except it's 4/3, it's a Vehicle artifact in addition to its other types, and it has flying » (Mindlink Mech).
+   */
+  /**
+   * Artificer Class : « reveal cards from the top of your library until you reveal an artifact card. Put that card into your hand
+   * and the rest on the bottom of your library in a random order. » (`not` : « a nonland card »).
+   */
+  | {
+      type: "revealUntil";
+      types: string[];
+      /** Time Lord Regeneration : « a Time Lord creature card » : ce type de créature en plus de `types`. */
+      subtype?: string;
+      /** An Unearthly Child : « a Doctor card, a card with doctor's companion, or a Vehicle card » : l'un de ces sous-types, ou un texte qui a ce mot-clé (`types` ignoré). */
+      anyOf?: { subtypes: string[]; keyword?: string };
+      not?: boolean;
+      /** `cast` : Plargg, Dean of Chaos, « You may cast that card without paying its mana cost » (depuis la bibliothèque, 608.2g ; sinon dessous avec le reste). */
+      to: "hand" | "battlefield" | "exile" | "cast";
+      /** « a nonland card with mana value 3 or greater » (Sibylline Soothsayer). */
+      minMv?: number;
+      /** Plargg : « a nonlegendary, nonland card with mana value 3 or less » (`types` vide : toute carte qui n'a aucun de ces types). */
+      maxMv?: number;
+      notTypes?: string[];
+      /** « Exile cards from the top of your library until … » : les autres cartes exilées y restent (The Tenth Doctor). */
+      restExile?: boolean;
+      /** « Put three time counters on it » / « Exile that card with three time counters on it ». */
+      timeCounters?: number;
+      /** « If it doesn't have suspend, it gains suspend. » */
+      gainSuspend?: boolean;
+      /** The Day of the Doctor : « You may play that card for as long as this Saga remains on the battlefield. » */
+      playWhileSource?: boolean;
+      /** Ensnared by the Mara : « They exile cards from the top of their library until they exile a nonland card » (la bibliothèque du joueur de l'événement). */
+      libraryOf?: "event" | { controllerOf: number };
+      /** Wild Magic Surge : « a permanent card that shares a card type with that permanent » (le permanent ciblé `sharesTypeWith`, au moment de la résolution ; `types` ignoré). */
+      sharesTypeWith?: number;
+      /** Aspiring Champion : « then shuffle the rest into your library » (au lieu de les mettre dessous dans un ordre aléatoire). */
+      shuffleRest?: boolean;
+      /** Open the Way : « until you reveal X land cards. Put those land cards onto the battlefield tapped » (nombre de cartes à trouver ; arrivée engagée). */
+      count?: Amount;
+      tapped?: boolean;
+    };

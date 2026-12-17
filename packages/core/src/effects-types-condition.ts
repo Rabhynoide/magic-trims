@@ -1,0 +1,87 @@
+import type { StaticCondition } from "./statics.js";
+import { type EffectBase } from "./effects-types-effets-8.js";
+import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type ThisWay } from "./effects-types-quantites.js";
+
+/** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
+export type Effect = EffectBase & {
+  /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
+  ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
+  /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
+  ifGraveyard?: { types: string[]; atLeast: number; /** Maîtrise des sorts : « instant and/or sorcery cards » : l'un ou l'autre type. */ anyOf?: boolean; /** La phrase remplacée par « If there are … in your graveyard, instead … » (seuil) : seulement sans le seuil. */ not?: boolean };
+  /** Reckoner Bankbuster : « if there are no charge counters on this Vehicle, … » (la source n'a plus de marqueurs de ce genre). */
+  ifSelfNoCounters?: string;
+  /** Treasure Map : « Then if there are three or more landmark counters on it, … » (la source a au moins autant de marqueurs de ce genre). */
+  /** Ordeal of Nylea : `event` : « if it has three or more +1/+1 counters on it » (la créature de l'événement déclencheur, après le marqueur posé). */
+  ifSelfCounters?: { kind: string; atLeast: number; event?: boolean };
+  /** Azor's Gateway : « If cards with five or more different mana values are exiled with ~, … » (cartes liées à la source, 607.2a). */
+  ifExiledWithDistinctMv?: number;
+  /** Chandra, Fire of Kaladesh : « If ~ has dealt 3 or more damage this turn, … » (la source, ce tour, le même objet). */
+  ifSelfDealtAtLeast?: number;
+  /** Rescue : « If it was an artifact, … » : la cible (déjà retournée en main) avait ce type de carte. */
+  ifTargetType?: { target: number; type: string };
+  /** « If a land card was milled this way, … » (Hedge Whisperer) : au moins une carte de ce genre a été déplacée par un effet précédent. */
+  ifThisWay?: ThisWay;
+  /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */
+  ifExiledSubtype?: string;
+  /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
+  ifMainPhase?: boolean;
+  /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
+  ifKicked?: boolean;
+  /** Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » : ce coût-là a été payé. */
+  ifKickedWith?: string;
+  /** « if it was kicked twice » (Archangel of Wrath) : le kicker a été payé au moins autant de fois. */
+  ifKickedTimes?: number;
+  /** « If you win the flip, … » / « If you lose the flip, … » (705) : selon le dernier tirage à pile ou face du sort. */
+  ifFlip?: "win" | "lose";
+  /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */
+  ifRoll?: { min: number; max: number };
+  /** Luck Bobblehead : « If you rolled 6 exactly seven times » (résultats des dés lancés par cet effet). */
+  ifDiceFace?: { face: number; times: number };
+  /** Mr. House : « If you rolled 6 or higher » (le résultat du dé de l'événement déclencheur). */
+  ifEventAmount?: { min: number };
+  /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
+  ifClash?: "win" | "lose";
+  /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */
+  ifVote?: { option: string; tie?: boolean };
+  /** Choix scélérat (701.55a) : l'effet fait partie de l'option `option` du choix d'indice `index` ; il a lieu une fois pour chaque joueur qui l'a prise (« that player » = ce joueur). */
+  villain?: { index: number; option: number };
+  /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
+  ifNotKicked?: boolean;
+  /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi. */
+  ifGift?: boolean;
+  /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé. */
+  ifPaid?: boolean;
+  /** Tevesh Szat, Doom of Fools : « then draw another card if the sacrificed permanent was a commander » (le permanent sacrifié par le coût facultatif). */
+  ifSacrificedCommander?: boolean;
+  /** Zimone, Mystery Unraveler : « if this is the first time this ability has resolved this turn » (`true`) ; « Otherwise, … » (`false`). */
+  ifFirstResolution?: boolean;
+  /** Satya : « sacrifice that token unless you pay … {E} » : seulement s'il n'a pas payé (`payEnergy` qui précède). */
+  ifNotPaid?: boolean;
+  /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
+  ifCastFromHand?: boolean;
+  /** « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
+  ifNotGift?: boolean;
+  /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
+  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+  /** « … instead » après une phrase précédente : celle-ci n'a lieu que sans ce coût (Rix Maadi Reveler). */
+  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+  /** « If X is 5 or more, … » (Martial Coup). */
+  ifXAtLeast?: number;
+  /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */
+  ifOpponentCast?: { colors: string[] };
+  /** Return Upon the Tide : « If it's an Elf, … » : la cible (par son numéro) a ce sous-type. */
+  ifTargetIs?: { target: number; subtype?: string; /** General's Enforcer : « If it was a creature card » (type imprimé de la carte visée). */ cardType?: string; /** Yavimaya Bloomsage : « Then if that creature has power 7 or greater » (permanent visé, encore sur le champ de bataille). */ minPower?: number; /** Hadana's Climb : « Then if that creature has three or more +1/+1 counters on it ». */ minCounters?: { kind: string; atLeast: number } };
+  /** Cours (Court of Grace) : « If you're the monarch, … » (724), « if you have the initiative » (725), « if you've completed a dungeon » (309.7) ; `not` : « If you're not the monarch, … » et la phrase remplacée par un « … instead ». */
+  ifDesignation?: { which: "monarch" | "initiative" | "completedDungeon"; not?: boolean };
+  /** « … if an opponent was dealt 7 or more damage this turn » (Spinerock Knoll) : condition lue par `parseStaticCondition`, vérifiée à la résolution. */
+  ifCond?: StaticCondition;
+  /** Lily Bowen : « … if its power is 16 or less » (`max`) / « Otherwise, … » (`over`) : la force de la source de la capacité à la résolution. */
+  ifSelfPower?: { max?: number; over?: number };
+  /** Marcus, Mutant Mayor : « draw a card if that creature has a +1/+1 counter on it. If it doesn't, put a +1/+1 counter on it » : la créature de l'événement a (ou non, `not`) un marqueur de ce genre à la résolution. */
+  ifEventHasCounter?: { kind: string; not?: boolean };
+  /** Vexing Radgull : « that player gets two rad counters if they don't have any rad counters. Otherwise, proliferate » : le joueur de l'événement n'a aucun marqueur de radiation (`none`) ou en a (`some`), vérifié à la résolution. */
+  ifEventPlayerRad?: "none" | "some";
+  /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
+  ifEventPower?: number;
+};
