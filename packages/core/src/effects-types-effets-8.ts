@@ -1,0 +1,183 @@
+import { amount } from "./effects-filters.js";
+import { type Amount, type Who } from "./effects-types-quantites.js";
+import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type CopyExcept, type TokenSpec } from "./effects-types-sorts.js";
+import { type EffectPart1 } from "./effects-types-effets-1.js";
+import { type EffectPart2 } from "./effects-types-effets-2.js";
+import { type EffectPart3 } from "./effects-types-effets-3.js";
+import { type EffectPart4 } from "./effects-types-effets-4.js";
+import { type EffectPart5 } from "./effects-types-effets-5.js";
+import { type EffectPart6 } from "./effects-types-effets-6.js";
+import { type EffectPart7 } from "./effects-types-effets-7.js";
+
+export type EffectPart8 =
+  /** « Flip a coin. If you lose the flip, ~ deals 3 damage to you. » */
+  | { type: "coinFlipDamage"; amount: number }
+  /** « Shuffle ~ and your graveyard into their owner's library. » */
+  | { type: "shuffleSelfAndGraveyard" }
+  | { type: "exileGraveyards" }
+  /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
+  | { type: "exileGraveyard"; who: Who }
+  /** « Each opponent mills cards equal to the number of cards in their hand. » */
+  | { type: "mill"; who: Who; count: Amount | "theirHand" }
+  /** « Untap up to three lands. » (les terrains engagés du lanceur, choisis d'office) */
+  | { type: "untapLands"; count: number }
+  /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
+  | { type: "untapChosen"; filter: PermanentFilter }
+  /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
+  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
+  /**
+   * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
+   * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),
+   * ou chaque permanent correspondant au filtre (Asinine Antics : « For each creature your opponents control, … attached to that creature »).
+   */
+  | { type: "roleToken"; role: string; host: { target: number } | "it" | { each: PermanentFilter }; /** The Rani : jeton Aura nommé (« named Mark of the Rani »), ses couleurs et son texte (pas un Rôle). */ custom?: { colors: string[]; text: string } }
+  /** « Create a token that's a copy of target Elemental you control. » */
+  /** Valakut Awakening : « Put any number of cards from your hand on the bottom of your library, then draw that many cards plus one. » */
+  | { type: "handToBottomDraw"; plus: number }
+  /** Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. » */
+  | { type: "copyEach"; filter: PermanentFilter }
+  | { type: "copyTarget"; target: number; except?: CopyExcept; /** Satya : « create a tapped and attacking token that's a copy of … » (508.4 : sans être déclaré attaquant). */ attacking?: boolean; /** Romana II : « create a tapped token that's a copy of … ». */ tapped?: boolean }
+  /** Council of Reeds : « create a token that's a copy of ~ » (copie de la source, même si elle a quitté le champ de bataille : dernières informations connues, 608.2h). */
+  | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
+  /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
+  | { type: "fight"; a: number; b: number }
+  /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
+  | { type: "fightSelf"; b: number }
+  /**
+   * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
+   * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
+   */
+  /** Missy : « Each artifact creature you control deals 1 damage to that opponent » : chaque créature est la source de ses blessures (`to` : le joueur de l'événement ou une cible joueur). */
+  /** `eventCreature` : Sarkhan the Masterless, « each Dragon you control deals 1 damage to that creature » (la créature de l'événement). */
+  | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | "eventCreature" | number }
+  /** Garruk Relentless : « That creature deals damage equal to its power to him. » (la cible `a` blesse la source). */
+  | { type: "biteSelf"; a: number }
+  | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
+  /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
+  | { type: "forceBlock"; target: number }
+  /**
+   * Prolifération (701.27) : le contrôleur choisit autant de permanents et/ou de joueurs qu'il veut parmi ceux qui ont un marqueur,
+   * puis chacun reçoit un marqueur de plus de chaque type déjà présent (Bloom Hulk, Contagion Clasp).
+   */
+  /** 701.27. Expansion Algorithm : « Proliferate X times » (`times`, un choix par prolifération). */
+  | { type: "proliferate"; times?: Amount }
+  /**
+   * Voyage dans le temps (701.56a) : pour chaque permanent que l'on contrôle avec un marqueur de temps et chaque carte suspendue que l'on possède,
+   * en mettre ou en retirer un, au choix (Time Beetle, All of History, All at Once). Une action par effet (« three times » : trois effets).
+   */
+  | { type: "timeTravel" }
+  /** Rory Williams : « exile it with three time counters on it. It gains suspend. » (le sort lancé, encore sur la pile). */
+  | { type: "exileEventSpell"; timeCounters: number; gainSuspend?: boolean }
+  /** Clockspinning : « Choose a counter on target permanent or suspended card. Remove that counter … or put another of those counters on it. » */
+  | { type: "counterTweak"; target: number }
+  /** Amy Pond : « choose a suspended card you own and remove that many time counters from it ». */
+  | { type: "removeTimeSuspended"; amount: Amount }
+  /** « Exile ~ » dans la capacité d'un permanent : la source est exilée si elle est encore sur le champ de bataille. */
+  | { type: "exileSelfPermanent" }
+  /**
+   * The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
+   * Choix des créatures gardées (`subtype`, `max`), puis oui / non ; `damage` : blessures infligées au contrôleur si l'exil a lieu.
+   */
+  | { type: "chooseKeepExileOthers"; subtype: string; max: number; damage: number }
+  /**
+   * Cartes exilées par l'effet précédent (`exiledThisWay`) : des marqueurs de temps (`count` ou leur valeur de mana), et la suspension
+   * (Ecstatic Beauty : « Put four time counters on each of those cards that has suspend » ; The Parting of the Ways : « For each nonland card
+   * exiled this way, put a number of time counters on that card equal to its mana value. If it doesn't have suspend, it gains suspend. »).
+   */
+  | { type: "timeCountersExiled"; count: number | "mv"; onlySuspend?: boolean; nonland?: boolean; gainSuspend?: boolean }
+  /**
+   * The Wedding of River Song, The Eleventh Doctor : « you may exile a [nonland] card from your hand with a number of time counters on it
+   * equal to its mana value » ; `who` : « Then target opponent does the same » ; `gainSuspend` : « Cards exiled this way that don't have suspend gain suspend ».
+   */
+  | { type: "exileFromHandTime"; nonland?: boolean; who: "you" | { target: number }; gainSuspend?: boolean }
+  /** Pistus Strike, Fynn : « Its controller gets a poison counter », « that player gets two poison counters ». */
+  | { type: "poison"; who: Who; count: number }
+  /** Fight for the Throne : « When that creature dies this turn, if you control your commander, you become the monarch. » */
+  | { type: "monarchIfDies"; target: number; ifCommander: boolean }
+  /** King Solomon's Frogs : « for each opponent, exile up to one target permanent that player controls with mana value 3 or greater. For each permanent exiled this way, its controller draws a card. » */
+  | { type: "exileTargets"; first: number; draw: boolean; /** Curse of the Swine : « For each creature exiled this way, its controller creates a 2/2 green Boar creature token. » */ tokenForController?: TokenSpec; /** The Parting of the Ways : « destroy up to one target … » par adversaire. */ destroy?: boolean; /** Grasp of Fate : « … until ~ leaves the battlefield » (610.3). */ untilLeaves?: boolean }
+  /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
+  | { type: "blinkSelf"; /** « …, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer : 712.14a, face arrière ; « If you do » suit, `ifPaid`). */ transformed?: boolean }
+  /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
+  | { type: "monstrosity"; count: number }
+  /** Helm of the Host : « create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste. » */
+  | { type: "copyEquipped"; nonLegendary: boolean; haste?: boolean }
+  /**
+   * « copy it » / « copy this spell » dans une capacité « When you cast this spell » : copies du sort source sur la pile.
+   * `perCommanderCast` : une copie par lancement de votre commandant depuis la zone de commandement (Hatut Zeraze) ;
+   * `newTargets` : « You may choose new targets for the copy ».
+   */
+  /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
+  /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
+ | { type: "copySpell"; /** Repeated Reverberation : « copy that spell twice ». */ times?: number; /** Démonstration (702.144a) : « choose an opponent to also copy it » : la copie de cet adversaire (choisi, numéro de la cible). */ forPlayer?: number; /** Démonstration (702.144a) : « If you do, choose an opponent to also copy it » : l'adversaire est choisi à la résolution, après la première copie. */ chooseOpponent?: boolean; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept }
+  /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
+  | { type: "copyEventSpellPerCreature" }
+  /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */
+  | { type: "copyThisSpell"; ifCastFromGraveyard?: boolean; optional?: boolean; newTargets?: boolean }
+  /** Mister Fantastic : « Copy target triggered ability you control twice. You may choose new targets for the copies. » */
+  | { type: "copyTriggered"; target: number; times: number; newTargets?: boolean }
+  /** Rampage N (702.23a) : +N/+N jusqu'à la fin du tour pour chaque créature qui la bloque au-delà de la première. */
+  | { type: "rampage"; n: number }
+  /** Renommée (702.112a) : « … and it becomes renowned ». */
+  | { type: "becomeRenowned" }
+  /** Greffe (702.58a) : « move a +1/+1 counter from ~ onto that creature ». */
+  | { type: "moveCounterToEvent"; kind: string }
+  /** Rings of Brighthearth : « copy that ability » (la capacité activée de l'événement). */
+  /** Unbound Flourishing : « double the value of X » (le X du sort de l'événement, encore sur la pile). */
+  | { type: "doubleEventX" }
+  /** Channel : « Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}. » */
+  | { type: "lifeForMana" }
+  | { type: "copyEventAbility"; newTargets?: boolean; /** « copy that ability twice » (Repeated Reverberation). */ times?: number }
+  /**
+   * Capacité retardée « la prochaine fois / jusqu'à la fin du tour » qui copie (603.7) : Jaya's Phoenix (`texts` : une capacité de loyauté), Repeated
+   * Reverberation (deux textes liés : le premier qui se déclenche retire l'autre), Leori (`chooseType` : un type de planeswalker choisi à la résolution, `repeat`).
+   */
+  | { type: "delayedCopyTriggers"; texts: string[]; repeat?: boolean; chooseType?: boolean; /** Ce qui sera copié, pour le journal (« le prochain sort ou la prochaine capacité à {X} »). */ label?: string }
+  /** Twincast, Lithoform Engine : « Copy target instant or sorcery spell [you control]. You may choose new targets for the copy. » (707.10) */
+  /** Ulalek, Fused Atrocity : « copy all spells you control, then copy all other activated and triggered abilities you control » (707.10 : les objets copiés sont ceux de la pile à la résolution ; `abilities` : puis les capacités, sauf celle qui se résout). */
+  /**
+   * Benthic Anomaly : « for each opponent, choose a creature that player controls. Create a token that's a copy of one of those creatures, except its power
+   * is equal to the total power of those creatures, its toughness is equal to the total toughness of those creatures, and it's a colorless Eldrazi creature. »
+   * Choix à la résolution (pas des cibles) ; `totalPT` : force et endurance de la copie = totaux des créatures choisies (707.9b).
+   */
+  | { type: "tokenCopyOfChosenEach"; filter: PermanentFilter; totalPT?: boolean; except?: CopyExcept }
+  | { type: "copyAllOnStack"; abilities: boolean; newTargets?: boolean }
+  | { type: "copyStackSpell"; target: number; times: number; newTargets?: boolean }
+  /** Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell » (capacité retardée, 603.7). */
+  | { type: "delayedCopyCast"; types: string[]; newTargets?: boolean }
+  /** Idris (Empreinte) : « exile another artifact you control until ~ leaves the battlefield » (choisi à la résolution, sans cible). */
+  | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean; /** Abdel Adrian : « exile any number of other nonland permanents you control » (`"any"`) ou « up to N » : de 0 à N permanents au lieu d'un seul obligatoire. */ upTo?: number | "any" }
+  /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
+  | { type: "nextSpellCascade" }
+  /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
+  | { type: "castTriggerThisTurn"; types: string[]; text: string }
+  /** « ~ deals 2 damage to each creature target player controls. » */
+  | { type: "damageCreaturesOf"; target: number; amount: Amount }
+  /** « Put a shield counter on a creature you control. » (choisie à la résolution) */
+  | { type: "shieldCounter" }
+  /** « Scry 2 » : le contrôleur range les cartes du dessus avant le reste de la résolution (seulement en premier effet). */
+  /** `shuffleEventFirst` : Cavalier of Gales, la carte morte est d'abord mélangée dans la bibliothèque. */
+  | {
+      type: "scry";
+      count: number;
+      /** Oath of Jace : « scry X, where X is the number of planeswalkers you control » (compté au moment du regard). */
+      countOf?: Amount;
+      shuffleEventFirst?: boolean;
+      ifForetold?: boolean;
+      /** Ponder : « Look at the top three cards of your library, then put them back in any order » (rien au-dessous). */
+      topOnly?: boolean;
+      /** Ponder : « You may shuffle. » (choisi en rangeant les cartes). */
+      mayShuffle?: boolean;
+      /** Surveillance (701.25, Consider : « Surveil 1. ») : les cartes écartées vont au cimetière au lieu du dessous de la bibliothèque. */
+      surveil?: boolean;
+      /** Price of Fame : « Destroy target creature. Surveil 2. » : la surveillance vient après les autres effets (la résolution attend le choix à la fin). */
+      after?: boolean;
+      /** Thassa's Oracle : « Put up to one of them on top of your library and the rest on the bottom of your library in a random order » (une carte au plus au-dessus, le dessous mélangé au hasard). */
+      keepOne?: boolean;
+    }
+  /** Thassa's Oracle : « If X is greater than or equal to the number of cards in your library, you win the game » (X relu à la résolution, 104.2a). */
+  | { type: "winIfLibraryAtMost"; amount: Amount };
+
+
+export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8;

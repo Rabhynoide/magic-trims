@@ -1,0 +1,160 @@
+import { amount } from "./effects-filters.js";
+import { type CopyExcept } from "./effects-types-sorts.js";
+import { type ExchangeRelation, type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
+import { type Amount, type Who } from "./effects-types-quantites.js";
+
+export type EffectPart6 =
+  /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
+  | { type: "attachAllEquipment"; target: number }
+  /** Aspiring Champion : « If that creature is a Demon, it deals damage equal to its power to each opponent. » (la créature mise sur le champ de bataille par `revealUntil`). */
+  | { type: "revealedDamagesOpponents"; subtype: string }
+  /** Classe : « {1}{U}: Level 2 » — monte la Classe au niveau suivant. */
+  | { type: "classLevel"; level: number }
+  /** Nanogene Conversion : « Each other creature becomes a copy of that creature until end of turn, except it isn't legendary. » */
+  | {
+      type: "othersBecomeCopy";
+      target: number;
+      except?: CopyExcept;
+      /** Brudiclad : « you may choose a token you control » : le modèle est choisi à la résolution (pas une cible), parmi ce filtre ; `target` est ignoré. */
+      chosen?: PermanentFilter;
+      /** Brudiclad : « each other token you control » (sinon : chaque autre créature). */
+      others?: PermanentFilter;
+      /** Sans « until end of turn » : la copie dure (611.2). */
+      forever?: boolean;
+    }
+  /** Valki, God of Lies : « Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card. » (choix à la résolution, pour toujours). */
+  | { type: "becomeCopyExiledWith"; types: string[]; mvX?: boolean }
+  | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
+  /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
+  /** 701.10b : « double target creature's power and toughness until end of turn » (Nylea's Colossus) ou « double the power and toughness of each creature you control » (Unnatural Growth, Zopandrel) : +X/+Y, X et Y lus à la résolution. */
+  | { type: "doublePt"; target?: number; filter?: PermanentFilter }
+  | { type: "switchPT"; target?: number; /** Aeromoeba : « Switch this creature's power and toughness » (la source). */ self?: boolean; /** Reverse the Polarity : « Switch each creature's power and toughness until end of turn » (les créatures présentes à la résolution, 611.2c). */ filter?: PermanentFilter }
+  /**
+   * `self` : la source elle-même (Inkmoth Nexus : « This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect
+   * until end of turn. It's still a land. ») ; `types`, `subtypes`, `colors` : ce qu'il devient ; `replaceCreatureTypes` : Scale Up,
+   * « becomes a green Wurm with base power and toughness 6/4 » (le nouveau type de créature remplace les autres, 205.1b).
+   * `ptX` / `ptFrom` : Obuun, « becomes an X/X … where X is Obuun's power » (X fixé à la résolution, 608.2h).
+   */
+  | { type: "animate"; target?: number; filter?: PermanentFilter; self?: boolean; power?: number; toughness?: number; /** The Curse of Fenric : « … legendary Horror creature named Fenric ». */ name?: string; legendary?: boolean; unlessVehicle?: boolean; keywords: string[]; forever?: boolean; types?: string[]; subtypes?: string[]; replaceCreatureTypes?: boolean; colors?: string[]; ptX?: true; ptFrom?: Amount; /** Zur : « has base power and base toughness each equal to its mana value » (valeur fixée à la résolution, 608.2h). */ ptMv?: true; /** Hunted by The Family : « becomes a 1/1 white Human creature and loses all abilities » (types remplacés, 205.1a ; capacités perdues). */ setTypes?: boolean; loseAbilities?: boolean; /** Sparkshaper Visionary : « they become … » : toutes les cibles à partir de `target` (spécification `anyNumber`). */ each?: boolean; /** Vronos : « and gains … "This creature can't be blocked." » : capacités données (couche 6, même durée). */ abilities?: string[]; /** Wrenn and Realmbreaker, Karn, the Great Creator : « until your next turn ». */ untilNextTurn?: boolean }
+  /** Jinxed Choker : « deals damage to you equal to the number of charge counters on it ». */
+  | { type: "selfCounterDamage"; kind: string }
+  /** Comet, Stellar Pup : « ~ deals damage equal to the number of loyalty counters on him to a creature or player » (le lanceur choisit à la résolution, sans cible). */
+  | { type: "selfCounterDamageChoice"; kind: string }
+  /** Comet, Stellar Pup : « you may activate ~'s loyalty ability two more times this turn » (606.3). */
+  | { type: "extraLoyaltySelf"; count: number }
+  /** « Return a card with mana value 2 or less from your graveyard to your hand » (Comet) : une carte du cimetière du lanceur, choisie à la résolution (sans cible). */
+  | { type: "graveyardCardChoice"; filter: GraveyardFilter; to: "hand" | "battlefield"; /** Blood on the Snow : « with mana value X or less …, where X is the amount of {S} spent to cast this spell » (remplace `filter.maxManaValue`, lu à la résolution). */ maxMv?: Amount }
+  /** « it gets +2/+0 until end of turn » : la créature de l'événement (Crown of Doom). */
+  /**
+   * 613.4b, couche 7b, jusqu'à la fin du tour. Quandrix Charm : « Target creature has base power and toughness 5/5 » ; Biomass Mutation :
+   * « Creatures you control have base power and toughness X/X » ; Tanazir Quandrix : « … become equal to ~'s power and toughness »
+   * (`fromSource`, valeurs lues à la résolution, 608.2h ; `exceptSelf` : « other creatures »).
+   */
+  | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement ; avec `toughness`, Eldrazi Mimic : la force et l'endurance). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Admiral Brass, Unsinkable : « It has base power and toughness 4/4. » sans durée : pour toujours (611.2a). */ forever?: boolean; /** Mass Diminish, Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number }
+  /** Warkite Marauder : « target creature … loses all abilities … until end of turn » (couche 6, 613.1f ; effet stocké, 611.2c). */
+  | { type: "loseAllAbilities"; target: number; /** Will Kenrith : « until your next turn ». */ untilNextTurn?: boolean }
+  | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
+  /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
+  | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
+  /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
+  | { type: "counterBatch"; kind: string; count: number }
+  /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
+  /** Lily Bowen : « remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way » (la source). */
+  | { type: "removeCountersKeepGain"; kind: string; keep: number; gain: number }
+  | { type: "counterEvent"; kind: string; count: number; /** The Master of Keys : « put X +1/+1 counters on it » (multiplie `count`). */ times?: Amount; /** She-Hulk : « for each creature blocking it » (multiplie par le nombre de bloqueurs). */ perBlocker?: boolean }
+  /** Odric, Lunarch Marshal : chaque mot-clé qu'a une de vos créatures est donné à toutes jusqu'à la fin du tour. */
+  | { type: "shareKeywords"; keywords: string[] }
+  /** « Target opponent gains control of target permanent you control » ; `permanent` : une cible, ou la source. */
+  /** `player` : une cible, ou le joueur de l'événement (Coveted Jewel : « that player … gains control of ~ »). */
+  /**
+   * `fromIndex` : Coveted Falcon, « gains control of any number of target permanents you control » (toutes les cibles à partir
+   * de `permanent`) ; `drawPer` : « Draw a card for each one they gained control of this way ».
+   */
+  | { type: "gainControl"; permanent: number | "self"; player: number | "event"; fromIndex?: boolean; drawPer?: boolean }
+  /** Exchange of Words : « choose two target creatures. For as long as … remains on the battlefield, exchange the text boxes of those creatures » (612.5). */
+  | { type: "exchangeText"; a: number; b: number }
+  /** New Blood : « change the text of that creature by replacing all instances of one creature type with Vampire » (612.2), le type est choisi à la résolution. */
+  | { type: "replaceCreatureType"; target: number; to: string }
+  /** « Exchange control of target land you control and target land an opponent controls. » */
+  /**
+   * Aminatou, the Fateshifter −6 : le contrôleur choisit gauche ou droite ; chaque joueur prend le contrôle des permanents `filter`
+   * du joueur suivant dans ce sens (`exceptSelf` : sauf la source). Gauche = sens du tour.
+   */
+  | { type: "rotateControl"; filter: PermanentFilter; exceptSelf?: boolean }
+  | { type: "exchangeControl"; a: number; b: number; relation?: ExchangeRelation }
+  /** Gilded Drake : « exchange control of ~ and up to one target creature an opponent controls » (la source et la cible `b`, 701.12b) ;
+   *  `sacrificeIfNot` : « If you don't or can't make an exchange, sacrifice ~ » (aucune cible, cible illégale, source partie ou même contrôleur). */
+  | { type: "exchangeControlSelf"; b: number; sacrificeIfNot?: true }
+  /**
+   * « Gain control of target creature until end of turn. Untap that creature. It gains haste until end of turn. »
+   * (une cible) ou « Gain control of all nonland permanents until end of turn. Untap them. They gain haste… » (un filtre).
+   */
+  /**
+   * Midnight Crusader Shuttle : « you gain control of a creature of your choice that player controls until end of turn » (`who` : le joueur visé) ;
+   * `attacking` : « If you gain control of a creature this way, tap it, and it's attacking that player » (508.4 : elle n'a pas été déclarée attaquante).
+   */
+  | { type: "takeControlChosen"; who: Who; attacking?: boolean }
+  /** The Nipton Lottery : « Choose a creature at random » (le permanent tiré devient « that creature » pour la suite). */
+  | { type: "chooseRandomPermanent"; filter: PermanentFilter }
+  | { type: "takeControl"; target?: number; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Kellogg : « for as long as you control ~ » (611.2b). */ whileControlSource?: boolean }
+  /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
+  | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
+  /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
+  /** `position` numérique : Teferi, Hero of Dominaria −3, « third from the top » (index 2 depuis le dessus). */
+  | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number }
+  /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
+  /** Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (`any` : autant de cartes qu'on veut, parmi celles exilées du joueur visé par `exileTop`). */
+  | { type: "putExiledLand"; types: string[]; any?: boolean }
+  /** Aminatou's Augury : « Until end of turn, for each nonland card type, you may cast a spell of that type from among the exiled cards without paying its mana cost. » */
+  | { type: "castExiledPerType" }
+  /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
+  | { type: "selfToLibrary"; position: "top" | "bottom" }
+  /** Terminus : « Put all creatures on the bottom of their owners' libraries » (chaque propriétaire range ses cartes, 401.4). */
+  | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom" }
+  /** Ashling : « create a token that's a copy of it » (la carte sacrifiée), avec la célérité et un sacrifice à la fin du tour. */
+  /** Ratadrabik : `except` (« except it's not legendary and it's a 2/2 black Zombie… »). */
+  | { type: "copyEventCard"; haste?: boolean; endStepUnless?: string; sacrificeAtEnd?: boolean; except?: CopyExcept }
+  /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
+  | { type: "extraUpkeep" }
+  /** Time Warp : « target player takes an extra turn after this one » (500.7). */
+  | { type: "extraTurn"; who: Who; /** Time Stretch : « two extra turns ». */ count?: number }
+  /** Mindslaver : « you control target player during that player's next turn » (722) */
+  | { type: "controlPlayerTurn"; target: number }
+  /** Emrakul, the Promised End : « After that turn, that player takes an extra turn » (suite de l'effet précédent). */
+  | { type: "controlThenExtraTurn" }
+  /** Aggravated Assault : « after this main phase, there is an additional combat phase followed by an additional main phase » (500.8). */
+  | { type: "extraPhases"; phases: ("combat" | "main" | "beginning")[]; during: "main" | "combat" | "any"; /** Tifa, Overpowering Attack : « If it's the first combat phase of the turn / your main phase, there is… » (condition de cette phrase seule). */ onlyIf?: "firstCombat" | "firstCombatYourTurn" | "yourMainPhase"; /** Great Train Heist : « If it's your combat phase » : seulement pendant la phase de combat de son propre tour. */ yourTurn?: boolean }
+  /** Wedding Ring : « target opponent creates a token that's a copy of it ». */
+  /** Perplexing Chimera : « exchange control of ~ and that spell » (le sort de l'événement) ; `newTargets` : « you may choose new targets for the spell ». */
+  | { type: "exchangeWithEventSpell"; newTargets?: boolean }
+  /** Fractured Identity : « Each player other than its controller creates a token that's a copy of it. » (le permanent exilé juste avant). */
+  | { type: "copyExiledForOthers" }
+  | { type: "copyToken"; player: number }
+  /** Approach of the Second Sun. */
+  | { type: "approach"; position: number; life: number }
+  /** Modify Memory : « If you control neither creature, draw three cards. » */
+  | { type: "drawIfNeither"; a: number; b: number; count: number }
+  /** « If you have 40 or more life, you win the game. » */
+  | { type: "winIf"; life?: number; handExactly?: number; /** Gallifrey Stands : « Then if you control thirteen or more Doctors, you win the game » (la condition est portée par `ifControls`). */ always?: boolean }
+  /** Nicol Bolas, Dragon-God −8 : chaque adversaire qui ne contrôle aucun permanent correspondant perd la partie. */
+  | { type: "opponentsLoseUnlessControl"; filter: PermanentFilter }
+  /** `who` : « that player loses the game » (Summon: Primal Odin : le joueur blessé) ; sinon le contrôleur. */
+  | { type: "loseGame"; who?: Who }
+  /** « target opponent loses the game » (Mirrodin Besieged). */
+  | { type: "targetLoses"; target: number }
+  /** « You lose life equal to that permanent's mana value. » (valeur de mana de la cible n° `target`) */
+  | { type: "loseLifeManaValue"; target: number }
+  /** Peer into the Abyss : piocher la moitié de sa bibliothèque et perdre la moitié de ses PV (arrondi au supérieur). */
+  | { type: "halfLibraryHalfLife"; who: Who }
+  /** Teferi's Puzzle Box : mettre sa main au-dessous de sa bibliothèque, puis piocher autant de cartes. */
+  | { type: "wheelHand"; who: Who }
+  /** Veil of Summer : « Spells you control can't be countered this turn. » */
+  | { type: "spellsUncounterable" }
+  /** Praetor's Counsel : « You have no maximum hand size for the rest of the game » (`game`) ; Enter the Infinite : « … until your next turn » (`nextTurn`). */
+  | { type: "noMaxHandSize"; duration: "game" | "nextTurn" }
+  /** Veil of Summer : « You and permanents you control gain hexproof from blue and from black until end of turn. » */
+  | { type: "hexproofFromColors"; colors: string[] }
+  /** 702.11d : « You gain hexproof until end of turn » (Surge of Salvation : « You and permanents you control gain hexproof until end of turn », suivi d'un `grantAll`). */
+  | { type: "playerHexproof" }
+  /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
+  | { type: "shuffleHandGraveyard"; who: Who };

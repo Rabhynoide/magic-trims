@@ -1,0 +1,249 @@
+
+
+export interface GraveyardFilter {
+  /** Au moins un de ces types (vide : n'importe quelle carte). */
+  types: string[];
+  maxManaValue?: number;
+  /** « your graveyard », « a graveyard » ou « an opponent's graveyard » (Scavenging Ooze : carte appartenant à un adversaire). */
+  whose: "you" | "any" | "opponent";
+  /** « another target creature card » : pas la source de la capacité. */
+  another?: boolean;
+  /** « target Elemental card » : un type de créature. */
+  subtype?: string;
+  /** « legendary card » (Kethis). */
+  legendary?: boolean;
+  /** « snow permanent card » (Jorn) : supertype neige. */
+  snow?: boolean;
+  /** « nonlegendary creature card », « multicolored card », « monocolored », « colorless » (couleurs de la carte). */
+  notLegendary?: boolean;
+  multicolored?: boolean;
+  monocolored?: boolean;
+  colorless?: boolean;
+  /** « creature card with power 4 or greater » : force imprimée (carte dans un cimetière). */
+  minPower?: number;
+  maxPower?: number;
+  minToughness?: number;
+  maxToughness?: number;
+  /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
+  maxManaValueSelfPower?: boolean;
+  /** Liliana, Defiant Necromancer : « with mana value X » (le X payé pour la capacité, 107.3m). */
+  manaValueX?: boolean;
+  /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
+  putThisTurn?: boolean;
+  /** Ghost of Ramirez DePietro : « that was discarded or put there from a library this turn ». */
+  discardedOrMilledThisTurn?: boolean;
+  /** The Master, Transcendent : « that was milled this turn » (meulée ce tour-ci, 701.17). */
+  milledThisTurn?: boolean;
+  /** « permanent card » / « nonland permanent card » : seulement pour le libellé (les types sont déjà développés). */
+  permanent?: "any" | "nonland";
+  /** « noncreature, nonland card » (Warden of the Eye) : aucun de ces types. */
+  notTypes?: string[];
+  /** « Aura or Equipment card » (Brotherhood Outcast) : au moins un de ces sous-types. */
+  subtypes?: string[];
+  /** From the Rubble : « creature card of the chosen type » (le type de créature choisi par la source en arrivant). */
+  ofChosenType?: boolean;
+  /** Desdemona : « that's an artifact or that has mana value 3 or less » (l'un ou l'autre). */
+  typeOrMaxMv?: { type: string; maxManaValue: number };
+}
+
+
+/** « carte de créature (valeur de mana 3 ou moins) de ton cimetière ». */
+export function graveyardLabel(f: GraveyardFilter): string {
+  const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
+  const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
+  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
+  const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
+  return `carte${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+}
+
+
+/** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
+export function parseGraveyardTarget(text: string): GraveyardFilter | null {
+  // From the Rubble : « target creature card of the chosen type from your graveyard » : le type choisi se lit sur la source à la résolution.
+  if (/ card of the chosen type (?:from|in) /.test(text)) {
+    const inner = parseGraveyardTargetBase(text.replace(" card of the chosen type", " card"));
+    return inner ? { ...inner, ofChosenType: true } : null;
+  }
+  return parseGraveyardTargetBase(text);
+}
+
+
+export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
+  // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
+  // Admiral Brass, Unsinkable : « target Pirate creature card from your graveyard » (sous-type et type de carte à la fois).
+  const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*)( creature| artifact)? card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
+  if (sub && !sub[2]!.split(" or ").some((w) => /^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(w))) {
+    const names = sub[2]!.split(" or ");
+    return { types: sub[3] ? [sub[3].trim()] : [], ...(names.length > 1 ? { subtypes: names } : { subtype: names[0]! }), whose: sub[5]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[4] ? { maxManaValue: parseInt(sub[4], 10) } : {}) };
+  }
+  // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
+  const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
+  // « instant, sorcery, or creature card » → « instant or sorcery or creature card » ; « noncreature, nonland card » : types exclus.
+  const notTypes: string[] = [];
+  text = text
+    .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
+    .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was discarded or put there from a library this turn| that was milled this turn)?$`, "i").exec(text.trim());
+  if (!m) return null;
+  let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
+  const permanent = types.includes("permanent");
+  if (permanent) types = [...new Set(types.flatMap((t) => (t === "permanent" ? PERMANENT_TYPES : [t])))];
+  if (m[3]) types = types.filter((t) => t !== "land");
+  if (m[3] && types.length === 0) notTypes.push("land");
+  return {
+    types,
+    ...(notTypes.length > 0 ? { notTypes } : {}),
+    ...(m[5] ? { maxManaValue: parseInt(m[5], 10) } : {}),
+    ...(m[6] ? { maxManaValueSelfPower: true } : {}),
+    ...(m[12] && /anywhere/.test(m[12]) ? { putThisTurn: true } : {}),
+    ...(m[12] && /discarded/.test(m[12]) ? { discardedOrMilledThisTurn: true } : {}),
+    ...(m[12] && /milled/.test(m[12]) ? { milledThisTurn: true } : {}),
+    whose: m[11]!.toLowerCase() === "your" ? "you" : m[11]!.toLowerCase() === "a" ? "any" : "opponent",
+    ...(m[1] ? { another: true } : {}),
+    ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless", snow: "snow" }[m[2].trim().toLowerCase()]!]: true } : {}),
+    ...(m[7] ? { manaValueX: true } : {}),
+    ...(m[8] ? { [`${m[10] === "greater" ? "min" : "max"}${m[8]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[9]!, 10) } : {}),
+    ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
+  } as GraveyardFilter;
+}
+
+
+export const PERMANENT_TYPES = ["artifact", "creature", "enchantment", "land", "planeswalker", "battle"];
+
+
+export interface PermanentFilter {
+  /** Au moins un de ces types (vide : n'importe quel permanent). */
+  types: string[];
+  /** Aucun de ces types. */
+  notTypes: string[];
+  /** Tous ces types en plus (« artifact creature » : types [artifact], alsoTypes [creature]). */
+  alsoTypes?: string[];
+  controller?: "you" | "notYou";
+  /** Coveted Falcon : « permanent you own but don't control » (le propriétaire est le lanceur). */
+  owner?: "you";
+  /** `attackingOrBlocking` : « target attacking or blocking creature » (Eiganjo, Seat of the Empire). */
+  state?: "attacking" | "blocking" | "attackingOrBlocking" | "tapped" | "untapped" | "unblocked";
+  /** « with total power and toughness 5 or less » (Cut Down). */
+  maxTotalPT?: number;
+  /** Un sous-type (« Enchant Forest »). */
+  subtype?: string;
+  /** L'un de ces sous-types (« Equip Shaman, Warlock, or Wizard »). */
+  anySubtype?: string[];
+  /** « non-Elf creature » : pas de ce sous-type (Ruthless Winnower). */
+  notSubtype?: string;
+  /** Whelming Wave : « except for Krakens, Leviathans, Octopuses, and Serpents » (aucun de ces sous-types). */
+  notSubtypes?: string[];
+  /** « legendary creature » : seulement les permanents légendaires. */
+  legendary?: boolean;
+  /** « artifact creatures and/or Vehicles » (Mechtitan Core) : un permanent qui correspond, ou un Véhicule (en plus du filtre). */
+  orVehicle?: boolean;
+  /** « nonblack » : aucune de ces couleurs. */
+  notColors?: string[];
+  /** « green creature » (Natural Order) : au moins une de ces couleurs. */
+  colors?: string[];
+  /** « with mana value 4 or greater » (W'Kabi), « … 3 or less ». */
+  minManaValue?: number;
+  /** Anticausal Vestige : « mana value less than or equal to the number of lands you control » (compté à la résolution). */
+  maxManaValueLands?: boolean;
+  maxManaValue?: number;
+  /** Kinetic Ooze : « with mana value X or less » (`max`) ; Entrancing Melody : « with mana value X » (`eq`) : le X du sort ou de la capacité (vérifié pour une cible). */
+  manaValueX?: "max" | "eq";
+  /** « creature with power 4 or greater » (Ornery Dilophosaur). */
+  minPower?: number;
+  maxPower?: number;
+  /** Mentor (702.134a) : « with lesser power » : force inférieure à celle de la source (vérifié pour une cible). */
+  lesserPowerThanSource?: boolean;
+  /** The Master, Mesmerist : « with power less than or equal to ~'s power » (force de la source, au moment de cibler et de résoudre). */
+  powerAtMostSource?: boolean;
+  /** « with toughness 4 or greater » (Valorous Stance). */
+  minToughness?: number;
+  maxToughness?: number;
+  /** « creature with flying » (Jagged-Scar Archers) : a ce mot-clé (en minuscules). */
+  withKeyword?: string;
+  /** « creature without flying » (Thunder Dragon) : n'a pas ce mot-clé (en minuscules). */
+  withoutKeyword?: string;
+  /** « creature with flying or reach » : a l'un de ces mots-clés (en minuscules). */
+  withAnyKeyword?: string[];
+  /** « creature with flying and haste » : a tous ces mots-clés (en minuscules). */
+  withAllKeywords?: string[];
+  /** « multicolored permanent » (700.6 : au moins deux couleurs), « monocolored » (exactement une), « colorless » (aucune). */
+  multicolored?: boolean;
+  monocolored?: boolean;
+  colorless?: boolean;
+  /** « permanent that's one or more colors » (Ugin) : au moins une couleur (105.2). */
+  colored?: boolean;
+  /** « historic permanent » (700.6) : artefact, légendaire ou Saga. */
+  historic?: boolean;
+  /** « basic land » : supertype « Basic ». */
+  basic?: boolean;
+  /** « snow land », « snow permanent » : supertype « Snow » (205.4a) ; « nonsnow creature » passe par `notTypes: ["snow"]`. */
+  snow?: boolean;
+  /** « nontoken Elf » : seulement les cartes ; `token` : seulement les jetons. */
+  nontoken?: boolean;
+  token?: boolean;
+  /** The Wasp : « creature defending player controls » : contrôlée par le joueur que la source attaque. */
+  defendingPlayer?: boolean;
+  /** Modifiée (700.9) : a un marqueur, est équipée, ou est enchantée par une Aura de son contrôleur (Iron Man, Araña). */
+  modified?: boolean;
+  /** « that was dealt damage this turn » (Fatal Blow, Stingblade Assassin) : a reçu des blessures ce tour (`CardInstance.lastDamagedTurn`). */
+  damagedThisTurn?: boolean;
+  /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
+  controllerCombatDamagedBy?: { subtype: string; min: number };
+  /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour). */
+  commander?: boolean;
+  enteredThisTurn?: boolean;
+  /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */
+  quietThisTurn?: boolean;
+  /** « creatures that attacked this turn » (Waves of Aggression) : déclarées attaquantes ce tour (`attackedTurn`). */
+  attackedThisTurn?: boolean;
+  /** The Curse of Fenric : « creature named Fenric » (nom actuel, après les couches). */
+  named?: string;
+  /** Nelly Borca, Hot Pursuit : « suspected creatures », « goaded creature », « goaded and/or suspected creatures » (701.15, 701.60). */
+  status?: "goaded" | "suspected" | "goadedOrSuspected";
+  /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
+  enchanted?: boolean;
+  /** Soul Snare, Stalking Leonin : « creature that's attacking you (or a planeswalker you control) » (du point de vue du contrôleur de l'effet). */
+  attackingYou?: "you" | "youOrPlaneswalker" | "opponent";
+  /** Otherworldly Escort : « creature that dealt damage to you this turn » (`CardInstance.dealtDamageTo`). */
+  dealtDamageToYou?: boolean;
+  /** « with no counters on them » (Damning Verdict) : `none` ; « with a counter on it » : `any`. */
+  counters?: "none" | "any";
+  /** Hauntwoods Shrieker : « target face-down permanent » (`true`) ; Whisperwood Elemental : « face-up » (`false`). */
+  faceDown?: boolean;
+  /** « without a +1/+1 counter on it » (Wave Goodbye) : pas de marqueur de ce genre. */
+  withoutCounter?: string;
+  /** « with a +1/+1 counter on it » : au moins un marqueur de ce genre. */
+  withCounter?: string;
+  /** « that aren't of the chosen type » (Raise the Palisade) : exclut / exige le type choisi à la résolution. */
+  chosenType?: "is" | "isNot";
+  /**
+   * Union de filtres aux adjectifs différents : « enchantment, tapped artifact, or tapped creature » (Nahiri, the Harbinger),
+   * « legendary creature and planeswalker you control » (Mobilized District). Le permanent correspond à l'un d'eux ;
+   * `types` est l'union de leurs types, le contrôleur du filtre parent s'applique à chacun.
+   */
+  anyOf?: PermanentFilter[];
+}
+
+
+/** Condition entre les deux permanents échangés, vérifiée à la résolution. */
+export type ExchangeRelation = "differentPlayers" | "sharePermanentType" | "shareCardType" | "lesserManaValue";
+
+
+export interface SpellFilter {
+  types: string[];
+  notTypes: string[];
+  /** Spell Queller : « spell with mana value 4 or less » (valeur de mana sur la pile, X compris, 202.3e). */
+  maxManaValue?: number;
+  /** Tale's End : « legendary spell ». */
+  legendary?: boolean;
+  /** Consign to Memory : « colorless spell ». */
+  colorless?: boolean;
+  /** Null Elemental Blast : « multicolored spell » (deux couleurs ou plus). */
+  multicolored?: boolean;
+  /** « monocolored spell » (une seule couleur). */
+  monocolored?: boolean;
+  /** Lithoform Engine : « target instant or sorcery spell you control ». */
+  youControl?: boolean;
+  /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
+  opponentControls?: boolean;
+}

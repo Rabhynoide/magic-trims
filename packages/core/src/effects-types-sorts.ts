@@ -1,0 +1,202 @@
+import { amount } from "./effects-filters.js";
+import { type PermanentFilter } from "./effects-types-filtres.js";
+import { type TargetSpec } from "./effects-types-cibles.js";
+import { type Effect } from "./effects-types-condition.js";
+
+export interface TokenSpec {
+  power: string;
+  toughness: string;
+  colors: string[];
+  subtypes: string[];
+  /** Mots-clés du jeton (« with flying »). */
+  keywords: string[];
+  /** Capacités entre guillemets (« with "This token crews Vehicles as though its power were 2 greater." »). */
+  abilities?: string[];
+  artifact: boolean;
+  /** Staff of Titania : « 1/1 green Forest Dryad land creature token » (jeton terrain-créature : ses sous-types de terrain lui donnent le mana). */
+  land?: boolean;
+  /** Tunnel Surveyor : « 1/1 white Glimmer enchantment creature token ». */
+  enchantment?: boolean;
+  /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
+  name?: string;
+  legendary?: boolean;
+  /** « that's all colors » (Mechtitan) : les cinq couleurs. */
+  allColors?: boolean;
+  /** « When that token leaves the battlefield, return all cards exiled with this Vehicle… » : le jeton garde le lien vers sa source (`exileLink`). */
+  linkExile?: boolean;
+  /** Ugin, the Ineffable : « Exile the top card of your library face down … Create a 2/2 … token. When that token leaves the battlefield, put the exiled card into your hand. » : la carte exilée par l'effet précédent est liée au jeton (`exiledWith`). */
+  linkExiledCard?: boolean;
+}
+
+
+/** Les destinataires d'une prévention : toi, tes planeswalkers, tous les joueurs, des créatures, la source elle-même, ou la cible numéro `target`. */
+export interface PreventTo {
+  /** Mutational Advantage : « to those permanents » : les permanents touchés par l'effet de groupe précédent (`grantAll`), fixés à la résolution. */
+  thoseGranted?: boolean;
+  you?: boolean;
+  planeswalkers?: boolean;
+  players?: boolean;
+  creatures?: PermanentFilter;
+  self?: boolean;
+  target?: number;
+}
+
+/** Les propriétés d'une source choisie (609.7b, 615.9 : revérifiées au moment des blessures) : une de ces couleurs, un de ces types. */
+export interface ChosenSource {
+  colors?: string[];
+  types?: string[];
+}
+
+/** La source des blessures prévenues : certaines créatures (sauf un sous-type, adverses, filtre), la source elle-même ou la cible numéro `target`. */
+export interface PreventBy {
+  /** Comeuppance : « by sources you don't control ». */
+  notYours?: boolean;
+  creatures?: { notType?: string; opponents?: boolean; filter?: PermanentFilter };
+  /** 609.7 : « a [red] source of your choice », « an artifact source of your choice », « a creature of your choice » : choisie à la résolution parmi les objets qui ont ces propriétés. */
+  chosen?: ChosenSource;
+  /** Surge of Salvation : « black and/or red sources » (au moins une de ces couleurs, vérifiée au moment des blessures). */
+  colors?: string[];
+  /** « sources of the color of your choice » (Prismatic Strands, Avacyn) : la couleur est choisie à la résolution (608.2d). */
+  colorOfChoice?: boolean;
+  self?: boolean;
+  target?: number;
+}
+
+
+/**
+ * Un coût supplémentaire de sort (601.2b) autre que le sacrifice ou l'engagement d'un seul permanent : « exile a creature card from your graveyard »
+ * (Makeshift Mauler), « discard two cards », « return a land you control to its owner's hand » (Deprive), « pay 2 life », « sacrifice two creatures »,
+ * « tap two untapped creatures you control », « reveal a Dinosaur card from your hand ». `orMana` : « … or pay {2} » (le joueur choisit l'un ou l'autre).
+ */
+export type AdditionalCost = (
+  | { kind: "exileGraveyard"; count: number; types?: string[] }
+  | { kind: "discard"; count: number; random?: boolean; land?: boolean }
+  | { kind: "bounce"; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; count: number; filter: PermanentFilter }
+  | { kind: "tapMany"; count: number; filter: PermanentFilter }
+  | { kind: "payLife"; amount: number }
+  | { kind: "reveal"; subtype: string }
+  /** Champion of the Path (701.4a) : « behold an Elemental and exile it » : une carte de la main ou un permanent que tu contrôles de ce type, exilé(e) (lié(e) au sort par `exiledWith`). */
+  | { kind: "beholdExile"; subtype: string }
+) & { orMana?: string };
+
+
+export interface SpellEffects {
+  /** Gilded Drake : « This ability still resolves if its target becomes illegal. » (exception à 608.2b : la capacité se résout même sans cible légale). */
+  resolvesIfTargetIllegal?: boolean;
+  /** Open the Way : « X can't be greater than the number of players in the game. » (vérifié au lancement, 601.2b). */
+  maxXPlayers?: boolean;
+  /** Cadeau (702.174) : « Gift a … » ; le lanceur peut promettre un cadeau à un adversaire (coût supplémentaire facultatif). */
+  gift?: boolean;
+  /** Coûts supplémentaires autres que le sacrifice, l'engagement ou la défausse d'une seule carte (voir `AdditionalCost`). */
+  additionalCosts?: AdditionalCost[];
+  targets: TargetSpec[];
+  /** Coût supplémentaire : sacrifier un permanent (« As an additional cost to cast this spell, sacrifice a creature »). */
+  sacrifice?: PermanentFilter;
+  /** Coût supplémentaire : engager un permanent dégagé (New Blood : « tap an untapped Vampire you control »). */
+  tapCost?: PermanentFilter;
+  /** Coût alternatif (« You may pay {1}{B} rather than pay this spell's mana cost »). */
+  alternativeCost?: string;
+  /** Le coût alternatif est une surcharge : « target » devient « each » (Cyclonic Rift). */
+  overload?: boolean;
+  /** Éveil N (702.113a) : `alternativeCost` est le coût d'éveil ; le sort lancé ainsi anime un terrain avec N marqueurs +1/+1. */
+  awaken?: number;
+  /** Le coût alternatif n'est permis que si l'on contrôle un commandant (Flawless Maneuver : « {0} »). */
+  alternativeIf?: "commander";
+  /** Snuff Out : « If you control a Swamp, you may pay 4 life rather than pay this spell's mana cost » (coût alternatif en PV, sous condition). */
+  alternativeLife?: number;
+  alternativeIfControls?: PermanentFilter;
+  /** Blasphemous Edict : « You may pay {B} rather than pay this spell's mana cost if there are thirteen or more creatures on the battlefield » (tous les joueurs). */
+  alternativeIfOnBattlefield?: { filter: PermanentFilter; atLeast: number };
+  /** Invigorate : « you may have an opponent gain 3 life » (coût alternatif : un adversaire choisi par le lanceur gagne ces PV). */
+  alternativeOpponentLife?: number;
+  /** Force of Vigor : « you may exile a green card from your hand rather than pay ~'s mana cost » (couleur exigée, en lettre). */
+  alternativeExileColor?: string;
+  /** Force of Vigor : « If it's not your turn, … » (coût alternatif seulement hors de son tour). */
+  alternativeNotYourTurn?: boolean;
+  /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */
+  payLifeX?: boolean;
+  /** Thrill of Possibility : « As an additional cost to cast this spell, discard a card. » (payé par `castSpell`, `discardCost`). */
+  discardCost?: boolean;
+  /**
+   * « Choose one or more — • … » : les modes. Sans cible, ils sont choisis à la résolution ;
+   * si un mode a des cibles (`targets`, numérotées dans le mode), ils sont choisis en lançant le sort.
+   */
+  /** `maxWithCommander` : le maximum si le lanceur contrôle un commandant (Akroma's Will). */
+  /** `cost` : le coût supplémentaire d'un mode de Spree (« + {2} — … »), payé en lançant le sort. */
+  /** Escalade (702.120) : coût payé pour chaque mode choisi au-delà du premier ; `mana` (« Escalate {1} ») ou `tap` (« Escalate—Tap an untapped creature you control »). */
+  escalate?: { mana?: string; tap?: PermanentFilter };
+  modes?: { min: number; max: number; maxWithCommander?: number; /** « choose one that hasn't been chosen » (Kimoyo Beads) */ exclusive?: boolean; /** Parapet Thrasher : « that hasn't been chosen this turn » (la liste des modes pris repart à zéro chaque tour). */ exclusiveThisTurn?: boolean; /** Planewide Celebration : « You may choose the same mode more than once » (le nombre de modes est exact). */ repeat?: boolean; /** Doomsday Confluence : « Choose X » (exactement X modes, X payé en lançant le sort). */ countX?: boolean; /** Cult of Skaro : « choose one at random » (le mode est tiré au hasard). */ random?: boolean; /** Jinxed Choker : « put a counter on ~ or remove one from it » : pas un sort modal (700.2), le choix se fait à la résolution (608.2d). */ atResolution?: boolean; /** Intrication (702.42) : coût payé pour choisir tous les modes à la place d'un seul (« Entwine {2} »). */ entwine?: string; list: { label: string; effects: Effect[]; targets?: TargetSpec[]; cost?: string }[] };
+  effects: Effect[];
+  /** Paradigme (Improvisation Capstone) : le sort est exilé en se résolvant ; la première fois, on pourra en lancer une copie au début de chacune de ses premières phases principales. */
+  paradigm?: boolean;
+  /** « Exile ~. » : le sort va en exil et non au cimetière en se résolvant. */
+  exileSelf?: boolean;
+  /** « Exile ~ with three time counters on it » (Arc Blade, Inspiring Refrain) : le sort s'exile avec ces marqueurs et sa suspension (702.62) le relance. */
+  exileSelfCounters?: { kind: string; n: number };
+  /** Green Sun's Zenith : « Shuffle ~ into its owner's library. » (le sort va dans la bibliothèque, mélangée, en se résolvant). */
+  shuffleSelf?: boolean;
+  /** Phrases que le moteur ne sait pas appliquer. */
+  unknown: string[];
+}
+
+
+/** Une prise parmi les cartes regardées : les types acceptés (« legendary creature », « permanent »…), et où elle va. */
+export interface DigPick {
+  types: string[];
+  /** `cast` : « You may cast a spell from among them without paying its mana cost » (Aetherworks Marvel), pendant la résolution (608.2g). */
+  to: "hand" | "battlefield" | "cast";
+  tapped?: boolean;
+  /** « with an indestructible counter on it » */
+  counter?: string;
+  /** Sylvan Messenger : « Put all Elf cards revealed this way into your hand » (pas de choix, toutes les cartes du type). */
+  all?: boolean;
+  /** « with mana value 3 or less » (Wilfred Mott). */
+  maxMv?: number;
+  /** Gishath : « any number of Dinosaur creature cards from among them » (un sous-type de créature, autant de cartes que l'on veut). */
+  subtype?: string;
+  any?: boolean;
+}
+
+
+/** Ce qu'une copie a de différent (« except it's not legendary and it's a 2/2 black Zombie… »). */
+export interface CopyExcept {
+  /** Altered Ego : « except it enters with X additional +1/+1 counters on it » (sorte du marqueur ; X du sort). */
+  extraX?: string;
+  nonLegendary?: boolean;
+  power?: string;
+  toughness?: string;
+  /** Couleurs en plus (« black » → B). */
+  colors?: string[];
+  /** Types de carte en plus (« an artifact »). */
+  types?: string[];
+  /** Sous-types en plus (« Zombie »). */
+  subtypes?: string[];
+  haste?: boolean;
+  /** « it has flying » : mots-clés en plus (minuscules). */
+  keywords?: string[];
+  /** Embaumement : « it's white » (les couleurs remplacées). */
+  setColors?: string[];
+  /** Embaumement, éternisation : « it has no mana cost » (valeur de mana 0). */
+  noManaCost?: boolean;
+  /** Mercurial Pretender : « except it has "{2}{U}{U}: Return this creature to its owner's hand." » : capacités en plus, lignes du texte Oracle. */
+  abilities?: string[];
+  /** Benthic Anomaly : « it's a colorless Eldrazi creature » : types de carte remplacés (205.1a ; les supertypes restent). */
+  setTypes?: string[];
+  /** The Eleventh Hour : « except it's a legendary Alien named Prisoner Zero » : légendaire, sous-types remplacés, nouveau nom. */
+  legendary?: boolean;
+  setSubtypes?: string[];
+  name?: string;
+  /** Flesh Duplicate : « except it has vanishing 3 if that creature doesn't have vanishing ». */
+  vanishingIfNone?: number;
+  /** Thespian's Stage : « except it has this ability » (le texte est ajouté à `abilities` par la lecture de la capacité). */
+  thisAbility?: boolean;
+  /** Spark Double : « it enters with an additional +1/+1 counter on it if it's a creature, it enters with an additional loyalty counter on it if it's a planeswalker ». */
+  extraCounters?: boolean;
+  /** Jace, Mirror Mage : « its starting loyalty is 1 » (707.9b : une valeur copiable modifiée). */
+  startingLoyalty?: string;
+  /** Moritte of the Frost : « it's legendary and snow in addition to its other types » : supertypes ajoutés (en plus de `legendary`). */
+  supertypes?: string[];
+  /** Moritte of the Frost : « if it's a creature, it enters with two additional +1/+1 counters on it and has changeling » (seulement si la copie est une créature). */
+  ifCreature?: { counters?: number; keywords?: string[] };
+}
