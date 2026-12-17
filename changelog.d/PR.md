@@ -1,1 +1,0 @@
-- Docs : journal des lots archivé (etat-chantiers.md 128 Ko → 6 Ko), CLAUDE.md allégé (17,7 → 13,3 Ko, détail dans docs/connaissances/consignes-detaillees.md) pour que chaque fil relise moins de texte. Aucun changement de comportement.
