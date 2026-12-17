@@ -61,14 +61,15 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const me = g.players[botId];
   if (!me || me.hasConceded) return null;
 
-  // Mana « any combination » : le bot prend la première couleur permise. Le moteur l'exige avant tout autre choix, même celui d'un commandant (#669).
-  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
-  if (g.pendingMana) return null;
-
-  // Commandant : le bot le remet toujours dans la zone de commandement (903.9).
+  // Commandant : le bot le remet toujours dans la zone de commandement (903.9). Le moteur exige ce choix avant tout autre,
+  // même le mana « any combination » en attente d'un autre joueur (sinon interblocage, #720).
   const mine = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
   if (g.commanderChoices?.length) return null;
+
+  // Mana « any combination » : le bot prend la première couleur permise (une fois les choix de commandant faits).
+  if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
+  if (g.pendingMana) return null;
 
   // Psychic Paper : le nom et le type de la créature équipée, sans changement.
   if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
@@ -204,14 +205,14 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       if (spec.perPlayer) {
         for (const pid of g.turnOrder) {
           // Mysterious Stranger : « for each graveyard … » : une carte par cimetière.
-          const t = g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].find((id) => isLegalTarget(g, spec, { kind: "card", id }, botId, waiting.instanceId));
+          const t = g.players[pid]!.zones[spec.graveyard ? "graveyard" : "battlefield"].find((id) => isLegalTarget(g, spec, { kind: "card", id }, waiting.controllerId, waiting.instanceId));
           if (t) picked.push({ kind: "card", id: t });
         }
         continue;
       }
       // Une cible « distincte » (115.3, « another target ») se cherche parmi les objets pas encore choisis :
       // sinon la 2e reprenait la 1re (Saheeli + Repeated Reverberation) et le bot passait la priorité en boucle.
-      const t = candidates.find((c) => isLegalTarget(g, spec, c, botId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
+      const t = candidates.find((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId) && !(spec.distinct && picked.some((p) => p.kind === c.kind && p.id === c.id)));
       if (t && !spec.anyNumber) picked.push(t);
       else if (!spec.upTo && !spec.anyNumber) ok = false;
     }
@@ -219,7 +220,7 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     // ne forme pas toujours une paire légale ; on cherche une paire acceptée par le moteur (sinon le bot recommençait le même choix).
     const eff = waiting.ability ? abilityEffects(g, waiting) : spellEffectsOf(g, waiting);
     if (ok && eff?.effects.some((e) => e.type === "exchangeControl" && e.relation) && !specs.some((s) => s.perPlayer) && !exchangePairLegal(g, eff, (i) => (picked[i] ? [picked[i]!] : []))) {
-      const lists = specs.map((spec) => candidates.filter((c) => isLegalTarget(g, spec, c, botId, waiting.instanceId)));
+      const lists = specs.map((spec) => candidates.filter((c) => isLegalTarget(g, spec, c, waiting.controllerId, waiting.instanceId)));
       const found: Target[] = [];
       const search = (i: number): boolean => {
         if (i === specs.length) return exchangePairLegal(g, eff, (k) => (found[k] ? [found[k]!] : []));

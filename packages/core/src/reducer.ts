@@ -372,7 +372,7 @@ const REPLACEMENT_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseReplaceme
 
 const NAME_TYPE_ACTIONS = new Set<GameAction["type"]>(["chooseNameType", "keepLegend", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
-const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
+const MANA_CHOICE_ACTIONS = new Set<GameAction["type"]>(["chooseMana", "commanderZone", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
 const LEGEND_CHOICE_ACTIONS = new Set<GameAction["type"]>(["keepLegend", "chooseNameType", "commanderZone", "orderTriggers", "concede", "setPriorityStops", "setAutoPass", "rollDie"]);
 
