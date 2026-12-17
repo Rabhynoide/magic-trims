@@ -4,6 +4,7 @@ import { creatureStats } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "./preparation.js";
+import { stackDecision } from "../src/bot.js";
 import { costReductions } from "../src/statics.js";
 import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
@@ -376,6 +377,26 @@ describe("Grand Larceny : cartes simples", () => {
     expect(refuse(g, "p2", { type: "chooseTargets", cardId: waiting!.instanceId, targets: [card(land)] })).toMatch(/Cible invalide/);
     g = settle(act(g, "p2", { type: "chooseTargets", cardId: waiting!.instanceId, targets: [card(mine)] }));
     expect(zoneOf(g, mine)).toBe("graveyard");
+  });
+
+  it("Bladegriff Prototype (#721) : le bot du joueur blessé ne choisit jamais un permanent du contrôleur de la capacité", () => {
+    let g = toMain(newTestGame(3));
+    let griff: string, theirs: string;
+    [g, griff] = put(g, "p1", real("Bladegriff Prototype", { power: "3", toughness: "3" }));
+    // Une créature plus forte chez le contrôleur : le bot la prenait avant, le moteur la refusait.
+    [g] = put(g, "p1", fakeCard("Géant", { typeLine: "Creature — Giant", manaCost: "{5}", power: "9", toughness: "9" }));
+    [g, theirs] = put(g, "p2", bear("Petit"));
+    [g] = put(g, "p2", bear("Autre"));
+    g = attackAndHit(g, griff, () => null);
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets)!;
+    expect(waiting.ability?.targetChooser).toBe("p2");
+    const a = stackDecision(g, "p2");
+    expect(a).toMatchObject({ type: "chooseTargets", cardId: waiting.instanceId });
+    const t = (a as { targets: { id: string }[] }).targets[0]!;
+    expect(g.cards[t.id]!.controllerId).toBe("p2");
+    g = settle(act(g, "p2", a!));
+    expect(zoneOf(g, t.id)).toBe("graveyard");
+    expect(theirs).toBeTruthy();
   });
 
   it("Gonti, Canny Acquisitor, Doc Aurlock et Sage of the Beyond : réductions de coût selon la zone d'origine et le propriétaire", () => {

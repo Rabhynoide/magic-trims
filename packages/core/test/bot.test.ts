@@ -501,13 +501,29 @@ describe("Bot en fin de partie : sortir des impasses (#456)", () => {
   });
 });
 
-describe("choix de mana avant choix de commandant (#669)", () => {
-  it("le bot qui doit répartir son mana répond, l'autre attend (Culling Ritual avec Ashling)", () => {
-    const g = structuredClone(newTestGame(3));
+describe("choix de commandant avant choix de mana (#669, #720)", () => {
+  it("le propriétaire du commandant répond d'abord, le bot au mana attend (Culling Ritual avec Ashling) : plus d'interblocage", () => {
+    let g = structuredClone(newTestGame(3));
     const cmd = g.players.p1!.zones.command[0]!;
     g.commanderChoices = [{ cardId: cmd, zone: "graveyard", ownerId: "p1" }];
     g.pendingMana = { playerId: "p3", count: 2, allowed: ["B", "G"], sourceName: "Ashling" };
+    // Le moteur refuse tout sauf le choix de commandant tant qu'il est en attente.
+    expect(chooseBotAction(g, "p3")).toBeNull();
+    const a = chooseBotAction(g, "p1")!;
+    expect(a).toEqual({ type: "commanderZone", cardId: cmd, accept: true });
+    const r = applyAction(g, { actorId: "p1", action: a });
+    if (!r.ok) throw new Error(r.error);
+    g = r.state;
     expect(chooseBotAction(g, "p3")).toEqual({ type: "chooseMana", mana: ["B", "B"] });
-    expect(chooseBotAction(g, "p1")).toBeNull();
+    const m = applyAction(g, { actorId: "p3", action: chooseBotAction(g, "p3")! });
+    expect(m.ok).toBe(true);
+  });
+
+  it("le même joueur : commandant d'abord, puis mana", () => {
+    const g = structuredClone(newTestGame(3));
+    const cmd = g.players.p3!.zones.command[0]!;
+    g.commanderChoices = [{ cardId: cmd, zone: "graveyard", ownerId: "p3" }];
+    g.pendingMana = { playerId: "p3", count: 2, allowed: ["B", "G"], sourceName: "Ashling" };
+    expect(chooseBotAction(g, "p3")).toEqual({ type: "commanderZone", cardId: cmd, accept: true });
   });
 });
