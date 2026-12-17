@@ -10,7 +10,7 @@
 //           quelques tours plus loin, packages/core/src/ia/) · --temps-ia MS : temps de réflexion par décision de ces bots
 //           --ia-alterner : les bots tournent d'une partie à l'autre (mêmes decks, bots échangés) ; le résumé compte alors les victoires par bot
 // Sortie : un résumé court sur la sortie standard ; replays dans <sortie>/parties-<date>.jsonl.gz (ligne 1 : en-tête avec decks et version,
-// puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée.
+// puis une ligne par partie : graine, résultat, actions). Code de sortie 1 s'il y a un plantage ou un gel. --delai S (60) = silence maximal d'une partie avant de la déclarer gelée ; --duree-partie S (300) = durée maximale d'une partie.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,7 +60,7 @@ const parties = num("parties", 10);
 const baseSeed = num("graine", (Math.random() * 2 ** 31) >>> 0);
 const maxActions = num("max-actions", 20_000);
 const maxTurns = num("max-tours", 60);
-const timeoutMs = num("delai", 60) * 1000;
+const timeoutMs = num("delai", 60) * 1000, dureePartieMs = num("duree-partie", 300) * 1000;
 const rotate = args.includes("--tourner");
 const iaArg = (opt("ia") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 if (iaArg.some((k) => k !== "simple" && k !== "evalue" && k !== "recherche" && k !== "test")) throw new Error("--ia attend une liste de « simple », « evalue », « recherche » ou « test ».");
@@ -89,7 +89,7 @@ const botWins = new Map<BotKind, number>();
  * (le thread gelé est arrêté et remplacé). Les résultats sont repris dans l'ordre des parties : même sortie qu'en série.
  */
 const runGame = (slot: Slot, gameDecks: SimDeck[], seed: number, bots: BotKind[]) =>
-  runGameIn(slot, { decks: gameDecks, seed, maxActions, maxTurns, bots, botTimeMs }, timeoutMs);
+  runGameIn(slot, { decks: gameDecks, seed, maxActions, maxTurns, bots, botTimeMs }, timeoutMs, dureePartieMs);
 const threads = Math.max(1, Math.min(num("fils", availableParallelism()), parties));
 const games = Array.from({ length: parties }, (_, i) => ({
   seed: (baseSeed + i) >>> 0,

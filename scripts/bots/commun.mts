@@ -116,11 +116,11 @@ export interface Slot { worker: Worker }
 export const newSlot = (): Slot => ({ worker: new Worker(new URL("./partie-worker.mts", import.meta.url), { execArgv: ["--import", "tsx"] }) });
 
 /** Joue une partie dans le thread du slot ; au bout de `timeoutMs` de silence, la partie est déclarée gelée et le thread arrêté (le slot est alors à remplacer). */
-export async function runGame(slot: Slot, req: PartieDemande, timeoutMs: number): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
+export async function runGame(slot: Slot, req: PartieDemande, timeoutMs: number, dureeMaxMs = Infinity): Promise<{ result: SimResult; replay: SimAction[]; frozen: boolean }> {
   let progress = { actions: 0, turn: 1 };
   return await new Promise((res, rej) => {
     const { worker } = slot;
-    const cleanup = () => { clearTimeout(timer); worker.off("message", onMessage); worker.off("error", onError); };
+    const cleanup = () => { clearTimeout(timer); clearTimeout(plafond); worker.off("message", onMessage); worker.off("error", onError); };
     const timer = setTimeout(() => {
       cleanup();
       void worker.terminate();
@@ -130,6 +130,16 @@ export async function runGame(slot: Slot, req: PartieDemande, timeoutMs: number)
         frozen: true,
       });
     }, timeoutMs);
+    // Durée maximale d'une partie, même si elle progresse (actions très lentes) : déclarée gelée, graine à rejouer.
+    const plafond = setTimeout(() => {
+      cleanup();
+      void worker.terminate();
+      res({
+        result: { seed: req.seed, end: "gel", winners: [], turns: progress.turn, actions: progress.actions, refusals: [], eliminated: {}, detail: `durée maximale de ${Math.round(dureeMaxMs / 1000)} s dépassée, après ~${progress.actions} actions (tour ${progress.turn}) ; rejouer avec la même graine` },
+        replay: [],
+        frozen: true,
+      });
+    }, dureeMaxMs === Infinity ? 2 ** 31 - 1 : dureeMaxMs);
     const onMessage = (m: { progress?: typeof progress; done?: { result: SimResult; replay: SimAction[] } }) => {
       if (m.progress) { progress = m.progress; timer.refresh(); }
       if (m.done) { cleanup(); res({ ...m.done, frozen: false }); }
