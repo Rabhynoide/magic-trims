@@ -11,7 +11,7 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 | [`tests-interface.md`](tests-interface.md) | Tests d'interface Playwright + Electron : lancer, scénarios, `data-testid`, CI |
 | [`consignes-detaillees.md`](consignes-detaillees.md) | Détail déplacé de `CLAUDE.md` : rôles des compétences, Discord, version du moteur, deux Claude |
 | [`etudes.md`](etudes.md) | Index des études (Forge, XMage, argentum…) : où elles sont, ce qu'il faut en retenir |
-| [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
+| [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `bots.md` ; études terminées dans `../archives/` : `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
 
 ## Règle de mise à jour (obligatoire)
 

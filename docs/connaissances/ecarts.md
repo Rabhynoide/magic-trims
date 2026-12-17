@@ -24,7 +24,7 @@ Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution),
 
 ## 1. Remplacements, prévention, redirections, dernière information (G, L)
 Cause commune : les remplacements 614/615 sont appliqués par motifs directs, sans l'étape de choix 616.1. Dernière information connue de la source d'une capacité (608.2h, 113.7a) : brique `CardInstance.lastKnown` / `StackAbility.sourceMoves` / `sourceLastKnown` (PR 378), à réutiliser. Piste : étude `docs/etudes/moteurs-ouverts.md` (couches de remplacement façon Forge). Lire `regles.md` sections « Remplacement, prévention, couches ».
-- 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : ~~appliquées avant remplacements et préventions, sans choix d'ordre~~ comblé (PR 689 : le joueur touché choisit entre une redirection et « les autres effets d'abord ») ; reste : le choix « les autres effets d'abord » applique d'un coup tous ceux du destinataire actuel (dans l'ordre choisi par le joueur), sans pouvoir en garder un pour après la redirection ; « the next N » d'une redirection compte les blessures au moment où elle s'applique (PR 284, 343, 689).
+- 614.9 / 616.1 redirections de blessures (Heroic Sacrifice, Pariah, en-Kor, Kor Chant, Beacon of Destiny) : ordre redirection / autres effets choisi par le joueur touché (PR 689) ; reste : le choix « les autres effets d'abord » applique d'un coup tous ceux du destinataire actuel (dans l'ordre choisi par le joueur), sans pouvoir en garder un pour après la redirection ; « the next N » d'une redirection compte les blessures au moment où elle s'applique (PR 284, 343, 689).
 - 615 prévention, formes non lues (déjà lues : « prevent the next N damage », « a source of your choice », « for each 1 damage prevented », suites 615.5, 615.8, 615.12) : boucliers répartis entre cibles (Embolden, Remedy, Angel of Salvation : lus, PR 689 ; restent Serra's Hymn « where X is », Pollen Remedy kické), « of the color of your choice » (Prismatic Strands, Avacyn : lus, PR 689), « of the chosen color » (Story Circle, Prismatic Circle, Harsh Judgment), suites en capacité déclenchée (« When / Whenever damage is prevented this way » : New Way Forward, Samite Ministration), suites des statiques (Phyrexian Hydra, Swans of Bryn Argoll), « Create a … token for each 1 damage prevented this way » d'un statique (Hostility) ; préventions conditionnelles « As long as … / During your turn, prevent … » lues (PR 685), restent « a permanent of each color » (Spirit of Resistance), « has an ice counter … and it has defender » (Woolly Razorback) (PR 258, 336, 337).
 - 613.1c New Blood : types proposés = ceux des cartes de la partie (la règle permet tout type de créature ; un type absent ne change rien aujourd'hui) (PR 208).
 
@@ -44,7 +44,7 @@ Cause commune : choix du joueur pris au début de la résolution ou à la mise s
 
 ## 3. Mots-clés et coûts alternatifs partiels (d, G pour kicker et morph, L)
 Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. Lire la ligne du mot-clé dans `regles.md` section « Mots-clés ». Un mot-clé = un motif (`moteur-motif`).
-- 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem). Comblés le 12/12 : cibles qui dépendent du kicker (702.33g, Tear Asunder), « X can't be 0 » (Thieving Skydiver), kicker « instead » de Sadistic Sacrament.
+- 702.33 kicker : « Spend only colored mana on X » (Emblazoned Golem).
 - 702.37 morph : coût « sacrifier » ou à plusieurs cartes ; révélation des cartes face cachée en fin de partie.
 - 702.176 imminence : à ton étape de fin, le marqueur temps est retiré même quand il n'en reste plus (sans effet) (PR 423).
 - 702.27 rachat, 702.177 épuisement, 702.129 éternisation : seulement les coûts en mana (PR 263) ; rachat « Sacrifice a land » lu (PR 603).
@@ -108,7 +108,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 ## 8. Interface et face cachée (d, S)
 - 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
 - 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) ; « can't attack you or planeswalkers you control » (Sandwurm Convergence) ne protège pas les batailles (PR 423).
-- 508.1d « une seule créature peut attaquer » : comblé pour l'attaquante (meilleure attaque d'une seule créature, #570) ; un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
+- 508.1d « une seule créature peut attaquer » : un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
 - 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 

@@ -24,7 +24,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Zones (400 à 404, 110, 111, 400.7) | `docs/regles/zones.md` | 4 |
 | Commander (903) et multijoueur (800) | `docs/regles/commander-et-multijoueur.md` | 10 |
 | Mots-clés (702) : lus ou non (sondage du 2026-11-29) | `docs/regles/mots-cles.md` | 0 |
-| Effets repris d'argentum-engine (PR #263) | `docs/regles/effets-repris-d-argentum-engine.md` | 60 |
+| Effets repris d'argentum-engine (PR #263) | `docs/archives/effets-repris-d-argentum-engine.md` (archivé) | 60 |
 | Deck Captain America, Team Leader | `docs/regles/deck-captain-america-team-leader.md` | 24 |
 | Deck Creative Energy (Satya, Aetherflux Genius, PR 372) | `docs/regles/deck-creative-energy.md` | 12 |
 | Deck Ahoy Mateys (Admiral Brass, Unsinkable : cartes simples et délicates) | `docs/regles/deck-ahoy-mateys.md` | 26 |
