@@ -10,7 +10,7 @@
 // Sources : sans option, préconstruits + decks importés dans l'appli + decks partagés du groupe (tous à 100 % auto). --sources precons,importes,communaute en restreint la liste.
 //   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
 //   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
-// Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel »)
+// Options : --parties N par deck (12) · --joueurs K par partie (4) · --graine S · --fils N (un par cœur) · --delai S (60, silence avant « gel ») · --duree-partie S (300, durée maximale d'une partie avant « gel »)
 //   --max-tours N (60) · --max-actions N (20000) · --ia test|simple|evalue|recherche (test) · --temps-ia MS · --duree-max MINUTES (n'en lance plus ensuite)
 // Reprise : relancer la même commande avec le même dossier --sortie ; les parties déjà jouées (campagne.jsonl) sont sautées.
 // Taux de victoire : à la fin d'une campagne complète à 4 joueurs, met à jour packages/core/src/deck/mesure-campagne.ts (liste des decks de l'appli ;
@@ -139,7 +139,7 @@ for (let k = 0; k < config.parties; k++) {
     plan.push({ cle: `${decks[d]!.name}#${k}`, graine: (config.graine + d * 100003 + k) >>> 0, ordre, siege, deck: d });
   }
 }
-const maxTours = num("max-tours", 60), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000;
+const maxTours = num("max-tours", 60), maxActions = num("max-actions", 20000), delai = num("delai", 60) * 1000, dureePartie = num("duree-partie", 300) * 1000;
 const botTimeMs = opt("temps-ia") === undefined ? undefined : num("temps-ia", 0);
 const demande = (j: Job) => ({ decks: j.ordre.map((i) => decks[i]!), seed: j.graine, maxActions, maxTurns: maxTours, bots: j.ordre.map(() => ia), botTimeMs, checkInvariants: true, collectStats: true });
 
@@ -186,7 +186,7 @@ await Promise.all(Array.from({ length: fils }, async () => {
     const t1 = Date.now();
     let sortie;
     try {
-      sortie = await runGame(slot, demande(j), delai);
+      sortie = await runGame(slot, demande(j), delai, dureePartie);
     } catch (e) {
       // Erreur dans le thread lui-même (hors partie) : noté comme plantage, thread remplacé.
       sortie = { result: { seed: j.graine, end: "plantage" as const, winners: [], turns: 0, actions: 0, refusals: [], eliminated: {}, crash: `Thread : ${e instanceof Error ? (e.stack ?? e.message) : String(e)}` }, replay: [], frozen: true };
