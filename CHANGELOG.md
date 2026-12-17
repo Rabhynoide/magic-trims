@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Docs : journal des lots archivé (etat-chantiers.md 128 Ko → 6 Ko), CLAUDE.md allégé (17,7 → 13,3 Ko, détail dans docs/connaissances/consignes-detaillees.md) pour que chaque fil relise moins de texte. Aucun changement de comportement. (PR 775)
 - Docs : état des lieux du dépôt pour économiser des tokens, avec 9 lots de nettoyage chiffrés (PR 774).
 - Deck Jorn, God of Winter : les 23 cartes simples sont gérées (Ohran Viper, Cone of Cold, Narfi, Winter's Rest, Kaldring, Icebreaker Kraken, Marit Lage's Slumber, Replicating Ring, Boreal Outrider, Rime Transfusion…). Moteur 105.
 - **Deck Jorn (cartes délicates)** : Gilded Drake (échange de contrôle, sacrifiée sans échange), Ascendant Spirit (devient Guerrier puis Ange), Moritte of the Frost (copie légendaire et neige), Draugr Necromancer (créatures adverses exilées avec un marqueur glace, lançables avec le mana neige) deviennent automatiques ; 10 cartes de plus gérées. Moteur 104 (PR 771).
