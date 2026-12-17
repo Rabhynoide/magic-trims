@@ -5,7 +5,7 @@ import { type Effect, isLegalTarget, matchesPermanent, parseToken } from "../eff
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
 import { changeLife, PROLIFERATE_PLAYER, addCounters, playerCounterCount, addRevealed, announceReveal, eachCounterKey, sacrificeOrder, pairedPartner, counterTweakOptions, removeCounters, timeTravelObjects, timeTravelRemoveKey, cardName, createLandTokens, createNamedTokens, createRoleTokens, currentTypeLine, drawCards, dealDamage, distributeKey, actingPermanent, discardCard, emit, givePoison, grantCitysBlessing, log, moveCardTo, newInstance, opponentsOf, plural, sacrificePermanent, retargetSlotsToSelf, stackTargetSpecs } from "../reducer.js";
-import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters } from "../statics.js";
+import { cantBeCountered, countersForbiddenOn, hasSuspend, isSuspended, playersCantGetCounters, proliferateCount } from "../statics.js";
 import { askReplacementChoice } from "../replacement.js";
 import { apnapRank } from "../reducer-effets.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
@@ -379,9 +379,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     case "proliferate": {
       // Prolifération (701.27) : chaque permanent ou joueur choisi qui a des marqueurs en reçoit un de plus de chaque type.
       const at = effects.indexOf(effect);
-      const rounds = effect.times !== undefined ? Math.max(0, Math.min(99, amountOf(effect.times))) : 1;
+      // Tekuthal (614.1a) : « If you would proliferate, proliferate twice instead » (même compte que pour les choix, `proliferateCount`).
+      const rounds = proliferateCount(g, caster.id, effect.times !== undefined ? Math.max(0, Math.min(99, amountOf(effect.times))) : 1);
+      const multi = effect.times !== undefined || rounds !== 1;
       for (let round = 0; round < rounds; round++) {
-      const chosen = (effect.times !== undefined ? source.choices?.[distributeKey(at, round)] : source.choices?.[at]) ?? [];
+      const chosen = (multi ? source.choices?.[distributeKey(at, round)] : source.choices?.[at]) ?? [];
       const grown: string[] = [];
       for (const id of chosen) {
         if (id.startsWith(PROLIFERATE_PLAYER)) {

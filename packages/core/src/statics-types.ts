@@ -445,6 +445,8 @@ export type StaticAbility =
   | { kind: "tokenReplace"; token: string }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
   | { kind: "tokenDouble" }
+  /** Tekuthal, Inquiry Dominus : « If you would proliferate, proliferate twice instead. » (614.1a ; deux Tekuthal : quatre fois). */
+  | { kind: "proliferateTwice" }
   /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */
   | { kind: "drawEmptyWins" }
   /** Notion Thief : les pioches d'un adversaire (sauf la première de son étape de pioche) deviennent les vôtres. */

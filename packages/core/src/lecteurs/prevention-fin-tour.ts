@@ -114,6 +114,13 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     result.effects.length = effects;
     result.targets.length = targets;
   }
+  // Gatta and Luzzu (615.1a, 615.5) : « choose target creature you control. If damage would be dealt to that creature this turn, prevent that damage and put that many
+  // +1/+1 counters on it » : la cible de la phrase d'avant est protégée jusqu'à la fin du tour, et reçoit autant de marqueurs que de blessures prévenues.
+  if ((m = /^if damage would be dealt to (?:that creature|it) this turn, prevent that damage and put that many (\S+) counters on (?:it|that creature)$/i.exec(s)) && result.targets.length > 0 && result.targets.at(-1)!.permanent?.types.includes("creature")) {
+    const at = result.targets.length - 1;
+    result.effects.push({ type: "preventDamage", to: { target: at }, then: [{ type: "counterTarget", target: at, kind: m[1]!.toLowerCase(), count: 1, x: "event" }] });
+    return true;
+  }
   // Prévention jusqu'à la fin du tour (615) : « Prevent all combat damage that would be dealt this turn. », « Prevent the next 1 damage that would be dealt to any target this turn. »,
   // « Prevent all damage that would be dealt to creatures you control this turn. », « Prevent all combat damage that would be dealt to and dealt by target creature this turn. »
   // Gideon Jura : « Prevent all damage that would be dealt to him this turn » (le pronom désigne la source qui vient de s'animer).

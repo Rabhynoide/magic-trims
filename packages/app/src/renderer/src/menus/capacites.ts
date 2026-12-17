@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
-import { counterLabel, expandTargetSpecs, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, permanentLabel, type GameAction, type ManaType } from "@magic-trims/core";
+import { counterLabel, expandTargetSpecs, abilitiesWithLayers, formatMana, stateFromView, commanderColors, graveyardLabel, matchesPermanent, permanentLabel, type GameAction, type ManaType } from "@magic-trims/core";
 import { cardData, cardName, translateOracleLine } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -115,6 +115,18 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         if (n === null || n === undefined || n < 0 || n > have) return;
         removed = n;
       }
+      // Tekuthal, O'aka : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » : une ligne par marqueur, cochées d'un coup.
+      let counters: { id: string; kind: string }[] | undefined;
+      if (ability.cost.removeCountersAmong) {
+        const need = ability.cost.removeCountersAmong;
+        const state = stateFromView(view);
+        const pool = (view.players[view.viewerId]?.zones.battlefield ?? [])
+          .filter((c): c is VisibleCardView => !c.hidden && !!c.instanceId && !(need.other && c.instanceId === id) && !!state.cards[c.instanceId] && matchesPermanent(state, state.cards[c.instanceId]!, need.filter, view.viewerId))
+          .flatMap((c) => Object.entries(c.counters ?? {}).filter(([k, n]) => n > 0 && (!need.kind || k === need.kind)).flatMap(([k, n]) => Array.from({ length: n }, (_, i) => ({ id: c.instanceId, kind: k, label: `${cardName(view, c)} : marqueur ${counterLabel(k)}${n > 1 ? ` (${i + 1}/${n})` : ""}` }))));
+        const picked = await ui.chooseModes(`${name} : choisis ${need.count} marqueur${need.count > 1 ? "s" : ""} à retirer`, pool.map((p) => p.label), need.count, need.count);
+        if (!picked) return;
+        counters = picked.map((i) => ({ id: pool[i]!.id, kind: pool[i]!.kind }));
+      }
       // Chandra, Awakened Inferno : « −X » : on choisit X (pas plus que la loyauté du planeswalker).
       if (ability.cost.loyaltyX) {
         const have = card.counters["loyalty"] ?? 0;
@@ -152,6 +164,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         ...(discard ? { discard } : {}),
         ...(color ? { color } : {}),
         ...(removed !== undefined ? { x: removed } : {}),
+        ...(counters ? { counters } : {}),
       };
       const payWith = await chooseManaSources(view, `Payer ${name}`, activateAction, ability.cost.tap ? id : undefined);
       if (payWith === null) return;

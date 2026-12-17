@@ -1,5 +1,5 @@
 import { type GameView } from "@magic-trims/core";
-import { stateFromView, crewCost, crewPower, graveyardLabel, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
+import { stateFromView, counterLabel, crewCost, crewPower, graveyardLabel, permanentLabel, type ActivationCost, type ManaType, type AdditionalCost, type PermanentFilter, type TargetSpec } from "@magic-trims/core";
 import { creaturePT } from "../cards";
 import { session } from "../session";
 import { ui } from "../ui-store";
@@ -105,6 +105,7 @@ export function costLabel(cost: ActivationCost): string {
     cost.discardX ? "défausser X cartes" : "",
     cost.discardHand ? "défausser sa main" : "",
     cost.discardCards && cost.discardRandom ? `défausser ${cost.discardCards > 1 ? `${cost.discardCards} cartes` : "une carte"} au hasard` : cost.discardCards ? (cost.discardCards > 1 ? `défausser ${cost.discardCards} cartes` : `défausser une carte${cost.discardSubtype ? ` ${cost.discardSubtype}` : cost.discardType ? ` ${DISCARD_TYPES_FR[cost.discardType] ?? cost.discardType}` : ""}`) : "",
+    cost.removeCountersAmong ? `retirer ${cost.removeCountersAmong.count > 1 ? `${cost.removeCountersAmong.count} marqueurs` : "un marqueur"}${cost.removeCountersAmong.kind ? ` ${counterLabel(cost.removeCountersAmong.kind)}` : ""} de ${cost.removeCountersAmong.other ? "tes autres" : "tes"} ${permanentLabel(cost.removeCountersAmong.filter).replace(/ que tu contrôles$/, "")}` : "",
     cost.tapOthers ? `engager ${cost.tapOthers.count} × ${permanentLabel(cost.tapOthers.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}` : "",
   ].filter(Boolean);
   return parts.join(", ") || "gratuit";

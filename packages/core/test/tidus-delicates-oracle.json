@@ -1,0 +1,26 @@
+[
+ {
+  "name": "Incubation Druid",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add one mana of any type that a land you control could produce. If this creature has a +1/+1 counter on it, add three mana of that type instead.\n{3}{G}{G}: Adapt 3. (If this creature has no +1/+1 counters on it, put three +1/+1 counters on it.)",
+  "manaCost": "{1}{G}",
+  "power": "0",
+  "toughness": "2"
+ },
+ {
+  "name": "Tekuthal, Inquiry Dominus",
+  "typeLine": "Legendary Creature — Phyrexian Horror",
+  "oracleText": "Flying\nIf you would proliferate, proliferate twice instead.\n{1}{U/P}{U/P}, Remove three counters from among other artifacts, creatures, and planeswalkers you control: Put an indestructible counter on Tekuthal. ({U/P} can be paid with either {U} or 2 life.)",
+  "manaCost": "{2}{U}{U}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Gatta and Luzzu",
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Flash\nWhen Gatta and Luzzu enters, choose target creature you control. If damage would be dealt to that creature this turn, prevent that damage and put that many +1/+1 counters on it.",
+  "manaCost": "{2}{W}",
+  "power": "1",
+  "toughness": "1"
+ }
+]

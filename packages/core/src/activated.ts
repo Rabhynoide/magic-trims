@@ -91,6 +91,11 @@ export interface ActivationCost {
   revealSecretPlayer?: boolean;
   /** Barrenton Medic : « Put a -1/-1 counter on this creature: Untap this creature. » (coût : poser des marqueurs sur la source). */
   putCounter?: { kind: string; count: number };
+  /**
+   * Tekuthal : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » ; O'aka : « Remove a counter from a nonland
+   * permanent you control » : des marqueurs de ses permanents du filtre (`kind` : d'une seule sorte), choisis à l'activation (`counters` de l'action, un par marqueur).
+   */
+  removeCountersAmong?: { count: number; filter: PermanentFilter; kind?: string; other?: boolean };
   removeCounter?: { kind: string; count: number; /** « Remove any number of storage counters » / « Remove X … » : le joueur choisit le nombre retiré (`x` de l'action) ; il devient le X de la capacité (« removed this way »). */ any?: boolean };
   /** Équipage (« Crew 3 ») : engager d'autres créatures dégagées de force totale au moins égale, choisies à l'activation. */
   crew?: number;
@@ -162,6 +167,16 @@ function parseActivationCost(text: string): ActivationCost | null {
     const n = parseInt(loyalty[2]!, 10);
     cost.loyalty = loyalty[1] === "+" ? n : loyalty[1] ? -n : 0;
     return cost;
+  }
+  // Le filtre peut contenir des virgules (« artifacts, creatures, and planeswalkers ») : la partie est lue avant le découpage.
+  const among = /(?:^|,\s*)remove (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:([\w+/-]+) )?counters? from (?:among )?(other |another )?(?:an? )?(.+?) you control$/i.exec(text.trim());
+  if (among) {
+    const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+    const filter = parsePermanentFilterText(`${among[4]!} you control`);
+    if (!filter) return null;
+    cost.removeCountersAmong = { count: words[among[1]!.toLowerCase()] ?? parseInt(among[1]!, 10), filter: { ...filter, controller: "you" }, ...(among[2] ? { kind: counterKey(among[2]) } : {}), ...(among[3] ? { other: true } : {}) };
+    text = text.trim().slice(0, among.index);
+    if (!text.trim()) return cost;
   }
   for (const raw of text.split(/,\s*/)) {
     const part = raw.trim();
@@ -336,7 +351,7 @@ export function resolutionCostOf(text: string): ResolutionCost | null {
       continue;
     }
     const c = parseActivationCost(part.charAt(0).toUpperCase() + part.slice(1));
-    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapAttached || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.exileFromGraveyard?.countX || c.removeCounter?.any) return null;
+    if (!c || c.mana || c.tap || c.loyalty !== undefined || c.loyaltyX || c.sacrificeSelf || c.exert || c.exileSelf || c.discardSelf || c.libraryBottomSelf || c.fromGraveyard || c.fromHand || c.craft || c.crew !== undefined || c.station || c.untapAttached || c.energyX || c.lifeCommanderColors || c.revealSecretPlayer || c.discardRandom || c.discardHand || c.discardX || c.sacrificeExile || c.sacrificeReturn || c.exileFromGraveyard?.countX || c.removeCounter?.any || c.removeCountersAmong) return null;
     if (c.life) out.life = (out.life ?? 0) + c.life;
     if (c.energy) out.energy = (out.energy ?? 0) + c.energy;
     if (c.sacrifice) {
