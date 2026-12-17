@@ -277,17 +277,18 @@ function collect(ctx: Ctx): void {
   }
   if (g.nameTypeChoice) return;
 
+  // Le choix d'ordre des remplacements passe avant un lancer gratuit en attente (sinon interblocage : « declineCast » refusé).
+  if (g.replacementChoice?.playerId === playerId) {
+    return offerAll(ctx, g.replacementChoice.options.map((o) => ({ type: "chooseReplacement", optionId: o.id }) as GameAction));
+  }
+  if (g.replacementChoice) return;
+
   if (g.pendingCast?.playerId === playerId) {
     offer(ctx, { type: "declineCast", cardId: g.pendingCast.cardId });
     castVariants(ctx, g.cards[g.pendingCast.cardId]!);
     return;
   }
   if (g.pendingCast) return;
-
-  if (g.replacementChoice?.playerId === playerId) {
-    return offerAll(ctx, g.replacementChoice.options.map((o) => ({ type: "chooseReplacement", optionId: o.id }) as GameAction));
-  }
-  if (g.replacementChoice) return;
 
   const order = g.triggerOrder?.find((o) => o.playerId === playerId);
   if (order) {
