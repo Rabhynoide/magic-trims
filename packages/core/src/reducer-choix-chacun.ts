@@ -1,0 +1,125 @@
+import { counterLabel } from "./counters.js";
+import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
+import { isCreature } from "./combat.js";
+import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
+import { faceTypeLine } from "./reducer-mana.js";
+import { cardName, log, plural } from "./reducer-divers.js";
+import { addRevealed } from "./reducer-instances.js";
+import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
+import { type ContexteChoix } from "./reducer-choix-cartes.js";
+
+/**
+ * Étape de `startCardChoice` (reducer-choix-cartes.ts) : chaque joueur choisit tour à tour (APNAP) : sacrifices, recherches, marqueurs.
+ * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
+ */
+export function choixChacun(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
+  const { g, card, targets, legal, controller } = c;
+  // Annihilateur : le joueur défenseur choisit ses permanents à sacrifier.
+  // Tergrid's Shadow, Ruthless Winnower : chaque joueur concerné choisit ses sacrifices, dans l'ordre du tour.
+  if (effect.type === "sacrificeMany") {
+    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
+      const key = sacrificeKey(index, seat);
+      if (card.choices?.[key]) continue;
+      const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.count;
+      if (options.length <= count) {
+        card.choices = { ...(card.choices ?? {}), [key]: options };
+        continue;
+      }
+      card.cardChoice = { index: key, options, min: count, max: count, label: `Choisis ${plural(count, "permanent")} (${permanentLabel(effect.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "")}) à sacrifier`, playerId: p.id };
+      log(g, null, `${p.name} choisit quoi sacrifier pour ${cardName(g, card)}.`);
+      return true;
+    }
+    return false;
+  }
+  // Field of Ruin : chaque joueur cherche un terrain de base dans sa propre bibliothèque (choix dans l'ordre APNAP, 101.4).
+  if (effect.type === "searchEachBasic") {
+    for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
+      const key = eachSearchKey(index, seat);
+      if (card.choices?.[key]) continue;
+      const options = p.zones.library.filter((id) => /\bBasic\b/.test(faceTypeLine(g, g.cards[id]!, 0)) && /\bLand\b/.test(faceTypeLine(g, g.cards[id]!, 0)));
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
+      for (const id of options) addRevealed(g, g.cards[id]!, [p.id]);
+      card.cardChoice = { index: key, options, min: 0, max: 1, label: "Cherche dans ta bibliothèque un terrain de base à mettre sur le champ de bataille", playerId: p.id };
+      return true;
+    }
+    return false;
+  }
+  // Jace, Architect of Thought : le contrôleur cherche dans la bibliothèque de chaque joueur, dans l'ordre du tour.
+  if (effect.type === "searchEachExile") {
+    for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {
+      const key = eachSearchKey(index, seat);
+      if (card.choices?.[key]) continue;
+      const options = p.zones.library.filter((id) => {
+        const tl = faceTypeLine(g, g.cards[id]!, 0);
+        return effect.types.every((t) => (t === "nonland" ? !/\bLand\b/.test(tl) : new RegExp(`\\b${t}\\b`, "i").test(tl)));
+      });
+      if (options.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
+      for (const id of options) addRevealed(g, g.cards[id]!, [controller.id]);
+      card.cardChoice = { index: key, options, min: 0, max: 1, label: `Cherche dans la bibliothèque de ${p.id === controller.id ? "ta bibliothèque" : p.name} une carte à exiler`.replace("bibliothèque de ta bibliothèque", "ta bibliothèque") };
+      return true;
+    }
+    return false;
+  }
+  // Agitator Ant, Promise of Loyalty : chaque joueur choisit (APNAP, 101.4) la créature qui reçoit les marqueurs ; « may » : il peut n'en choisir aucune.
+  if (effect.type === "eachPutCounter") {
+    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
+      const key = eachCounterKey(index, seat);
+      if (card.choices?.[key]) continue;
+      const options = p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
+      if (options.length === 0 || (!effect.optional && options.length === 1)) {
+        card.choices = { ...(card.choices ?? {}), [key]: options };
+        continue;
+      }
+      const what = plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`);
+      card.cardChoice = { index: key, options, min: effect.optional ? 0 : 1, max: 1, label: `${effect.optional ? "Tu peux choisir" : "Choisis"} une créature que tu contrôles qui reçoit ${what}${effect.sacrificeRest ? " (les autres seront sacrifiées)" : ""}`, playerId: p.id };
+      log(g, null, `${p.name} choisit une créature pour ${cardName(g, card)}.`);
+      return true;
+    }
+    return false;
+  }
+  // Cataclysm : chaque joueur choisit ce qu'il garde, dans l'ordre du tour ; le reste est sacrifié à la résolution.
+  if (effect.type === "sacrificeKeep") {
+    const eventPlayer = card.ability?.eventPlayerId ? g.players[card.ability.eventPlayerId] : undefined;
+    for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
+      for (const [gi, group] of effect.groups.entries()) {
+        const key = keepSeatKey(index, seat, gi);
+        if (card.choices?.[key]) continue;
+        const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.pool, p.id) && matchesPermanent(g, g.cards[id]!, group.filter, p.id));
+        if (options.length <= group.count) {
+          card.choices = { ...(card.choices ?? {}), [key]: options };
+          continue;
+        }
+        const noun = permanentLabel(group.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
+        card.cardChoice = { index: key, options, min: group.upTo ? 0 : group.count, max: group.count, label: `Choisis ${group.upTo ? "jusqu'à " : ""}${plural(group.count, "permanent")} (${noun}) à garder ; le reste sera sacrifié`, playerId: p.id };
+        log(g, null, `${p.name} choisit ce qu'il garde pour ${cardName(g, card)}.`);
+        return true;
+      }
+    }
+    return false;
+  }
+  if (effect.type === "defenderSacrifices") {
+    const attacker = card.ability?.eventCardId;
+    const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
+    const defender = defenderId ? g.players[defenderId] : undefined;
+    const options = defender && !defender.hasConceded ? [...defender.zones.battlefield] : [];
+    const host = card.ability ? g.cards[card.ability.sourceId] : undefined;
+    const sacCount = effect.countOf !== undefined ? Math.max(0, resolveAmount(effect.countOf, card.xValue ?? 0, 0, { quantity: (q) => ("counters" in q ? ((host?.zone !== "battlefield" && card.ability?.sourceCounters ? card.ability.sourceCounters : host?.counters)?.[q.counters] ?? 0) : 0) })) : effect.count;
+    if (!defender || options.length <= sacCount) {
+      card.choices = { ...(card.choices ?? {}), [index]: options };
+      return false;
+    }
+    card.cardChoice = { index, options, min: sacCount, max: sacCount, label: `Choisis ${plural(sacCount, "permanent")} à sacrifier`, playerId: defender.id };
+    log(g, null, `${defender.name} choisit ${plural(sacCount, "permanent")} à sacrifier.`);
+    return true;
+  }
+  return undefined;
+}
