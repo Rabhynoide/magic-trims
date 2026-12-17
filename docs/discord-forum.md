@@ -30,7 +30,7 @@ Tout fil qui traite une issue `discord` écrit, **à la fusion de la PR qui corr
 Réponse Discord : <texte en français, simple, adressé au joueur : ce qui n'allait pas, ce qui est corrigé (ou pourquoi ce n'est pas un bug), à partir de quelle version / après la mise à jour automatique>
 ```
 
-- Le commentaire commence par « Réponse Discord : » (casse et accents indifférents) ; tout ce qui suit est posté tel quel dans le post, 2 000 caractères au plus (coupé au-delà). Pas de mention `@`, pas de lien vers du code : le joueur lit un message, pas une PR. Les mentions sont de toute façon neutralisées.
+- **Un commentaire à part, sans rien avant** : l'analyse interne (cause, règle, journal) va dans un autre commentaire ; si « Réponse Discord : » n'est pas tout au début, le relais ignore le commentaire (cas #769/#770). Le commentaire commence par « Réponse Discord : » (casse et accents indifférents) ; tout ce qui suit est posté tel quel dans le post, 2 000 caractères au plus (coupé au-delà). Pas de mention `@`, pas de lien vers du code : le joueur lit un message, pas une PR. Les mentions sont de toute façon neutralisées.
 - Relayé seulement si l'auteur est le propriétaire du dépôt, un membre / collaborateur ou un compte Claude (`claude…[bot]`) ; les autres commentaires sont ignorés. Les commentaires des 7 derniers jours sont examinés.
 - **Une seule fois** : après l'envoi, le workflow ajoute la réaction 🚀 au commentaire (marque « relayé »). Pour renvoyer une réponse corrigée, écrire un nouveau commentaire ; ne pas modifier l'ancien.
 - Plusieurs réponses possibles sur une même issue (ex. « corrigé » puis « disponible dans la version 0.1.N »).
