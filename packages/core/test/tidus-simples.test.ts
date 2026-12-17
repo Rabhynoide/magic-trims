@@ -98,8 +98,8 @@ const grantedKeywordsOf = (g: GameState, id: string) => grantedTo(g, g.cards[id]
 const counters = (g: GameState, id: string) => g.cards[id]!.counters;
 
 describe("Deck Tidus, Yuna's Guardian : cartes simples", () => {
-  it("les cartes simples du deck sont « full » (sauf O'aka, voir plus bas)", () => {
-    for (const c of (deck as OracleCard[]).filter((d) => !/^O'aka/.test(d.name))) expect(cardSupport(c as never).level, c.name).toBe("full");
+  it("les 20 cartes simples du deck sont « full »", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(c as never).level, c.name).toBe("full");
   });
 
   it("Wakka : un marqueur mis ce tour donne un marqueur à chaque autre créature à la fin du tour", () => {
@@ -489,5 +489,18 @@ describe("Deck Tidus, Yuna's Guardian : cartes simples", () => {
     }
     // Tromell, A et B sont arrivées ce tour : prolifération 3 fois (le +1/+1 de Tromell compte aussi sur A et B).
     expect(counters(g, tgt)["+1/+1"]).toBe(4);
+  });
+
+  it("O'aka : engagée, retire un marqueur d'un permanent non-terrain qu'on contrôle pour piocher une carte", () => {
+    let g = toMain(newTestGame(2));
+    let oaka: string, host: string;
+    [g, oaka] = put(g, "p1", real("O'aka, Traveling Merchant"));
+    [g, host] = put(g, "p1", bear("Hôte"), 1);
+    g = act(g, "p1", { type: "adjustCardCounter", cardId: host, kind: "+1/+1", delta: 1 });
+    const hand = g.players.p1!.zones.hand.length;
+    g = act(g, "p1", { type: "activateAbility", cardId: oaka, index: 0, counters: [{ id: host, kind: "+1/+1" }] });
+    g = settle(g);
+    expect(counters(g, host)["+1/+1"] ?? 0).toBe(0);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
   });
 });

@@ -1,0 +1,1 @@
+- Deck Tidus, Yuna's Guardian : 20 cartes simples gérées (marqueurs, Flare of Fortitude, Yuna, Rikku, Ozolith…), +81 cartes Commander « full » au total (PR PRNUM).

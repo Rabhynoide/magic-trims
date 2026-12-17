@@ -51,6 +51,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Jorn, God of Winter (cartes simples) | `docs/regles/deck-jorn-simples.md` | 1 |
 | Deck Jorn, God of Winter (cartes délicates) | `docs/regles/deck-jorn-delicates.md` | 5 |
 | Deck Tidus, Yuna's Guardian (cartes délicates) | `docs/regles/deck-tidus-delicates.md` | 4 |
+| Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir
