@@ -1,1 +1,0 @@
-- Nouvelle compétence `decoupage-module` (découpage du moteur par script) et scripts de découpage versionnés dans `scripts/outils/`, pour que tous les comptes Claude y aient accès.
