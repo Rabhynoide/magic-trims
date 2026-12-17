@@ -7,6 +7,8 @@ description: Travailler sur l'appli Electron + React de Magic Trims (`packages/a
 
 ## Contraintes du user (fermes)
 
+- Décisions détaillées (agencement de la table, ambiance, raccourcis, zoom, piles, animations) : `docs/connaissances/decisions-interface.md`, à lire avant de changer l'un de ces écrans.
+
 - **Hauteur des lignes du tableau des decks (`DeckBrowser`) : ne jamais la changer.**
 - Libellés, messages, journal : **français**.
 - **Texte de carte affiché** : dans la langue du client si disponible, anglais en repli, toujours via `packages/app/src/renderer/src/localization.ts` (`localizer`) ; jamais l'Oracle anglais en dur. Scryfall passe par la file de requêtes existante (pas d'appel direct : erreurs 429).

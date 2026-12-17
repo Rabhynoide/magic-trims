@@ -5,9 +5,9 @@ Rapports complets dans `docs/etudes/` (à lire par section : `grep -n "^#"`). Id
 | Rapport | Sujet |
 |---|---|
 | `moteurs-ouverts.md` | Forge, XMage, argentum (2026-11-30) : remplacements 616 / prévention 615, retardés 603.7, kicker, face cachée, couches 613.8, effets manquants, idées d'architecture |
-| `inventaire-effets.md` | Motifs manquants classés par famille et par nombre de cartes Commander (relance du 2026-12-01 ; une famille = une issue `effet`) |
-| `argentum-ecarts.md` | Effets d'argentum absents chez nous, en 9 lots (tous faits) |
-| `argentum-affichage-effets.md` | Interfaces de choix d'argentum comparées aux nôtres (faites en PR 270) |
+| `../archives/inventaire-effets.md` | (archivé) Motifs manquants classés par famille et par nombre de cartes Commander (relance du 2026-12-01 ; une famille = une issue `effet`) |
+| `../archives/argentum-ecarts.md` | (archivé) Effets d'argentum absents chez nous, en 9 lots (tous faits) |
+| `../archives/argentum-affichage-effets.md` | (archivé) Interfaces de choix d'argentum comparées aux nôtres (faites en PR 270) |
 | `../serveur-maison.md`, `../discord-forum.md` | Jeu en ligne et signalement des bugs (2026-12-10) : décisions du user, code, API, installation, pièges, restes (l'étude des lots `parties-en-ligne.md` y a été fondue) |
 | `bots.md` | Avenir des bots (2026-12-08) : objectifs du user (entraînement seul, test des decks, niveau « piquant », hors ligne, quelques secondes), approches comparées, feuille de route en 4 étapes (bot contre bot, évaluation, MCTS, apprentissage optionnel) |
 | `../audit/2026-12-audit.md` | Audit du code (2026-12-08) : gros fichiers à découper (`parseSpellEffects` 4 735 lignes, `reducer.ts` 11 665), profil CPU du moteur, code mort du jeu manuel, poids des consignes, sécurité, typecheck 4 min 24, lots proposés par modèle (issues `proposal`) |

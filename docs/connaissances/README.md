@@ -10,7 +10,7 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 | [`suivi-ajout-deck.md`](suivi-ajout-deck.md) | Une ligne par deck ajouté : modèle, taille du fil, durée, cartes gagnées |
 | [`tests-interface.md`](tests-interface.md) | Tests d'interface Playwright + Electron : lancer, scénarios, `data-testid`, CI |
 | [`etudes.md`](etudes.md) | Index des études (Forge, XMage, argentum…) : où elles sont, ce qu'il faut en retenir |
-| [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
+| [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `bots.md` ; études terminées dans `../archives/` : `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
 
 ## Règle de mise à jour (obligatoire)
 
