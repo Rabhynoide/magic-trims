@@ -222,3 +222,16 @@ export function isPrime(n: number): boolean {
   for (let d = 2; d * d <= n; d++) if (n % d === 0) return false;
   return true;
 }
+
+/**
+ * Tekuthal, Inquiry Dominus (614.1a) : « If you would proliferate, proliferate twice instead. » Chaque prolifération du joueur est remplacée
+ * par deux ; chaque Tekuthal s'applique une fois à chaque prolifération (614.5), d'où deux fois plus de proliférations par Tekuthal.
+ */
+export function proliferateCount(g: GameState, playerId: PlayerId, base: number): number {
+  let n = base;
+  for (const c of battlefield(g)) {
+    if (c.controllerId !== playerId) continue;
+    for (const s of staticsOf(g, c)) if (s.kind === "proliferateTwice") n *= 2;
+  }
+  return Math.min(n, 99);
+}

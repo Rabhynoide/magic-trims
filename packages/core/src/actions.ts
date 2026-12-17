@@ -179,6 +179,8 @@ export type GameAction =
       color?: ManaType;
       /** La valeur de X quand le coût de mana de la capacité en contient (Shark Typhoon : « Cycling {X}{1}{U} »). */
       x?: number;
+      /** Les marqueurs retirés pour le coût « Remove three counters from among … you control » (Tekuthal) : un élément par marqueur. */
+      counters?: { id: CardInstanceId; kind: string }[];
     }
   /** Répond à une capacité facultative (« you may ») sur la pile ; `choice` : le permanent choisi (sacrifice). */
   /** `x` : la valeur payée pour « you may pay {X} » (Well of Lost Dreams). */

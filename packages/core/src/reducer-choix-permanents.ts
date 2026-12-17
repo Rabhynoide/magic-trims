@@ -1,6 +1,6 @@
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
-import { cantBeCountered } from "./statics.js";
+import { cantBeCountered, proliferateCount } from "./statics.js";
 import { parseTypeLine, characteristics } from "./layers.js";
 import { isCreature } from "./combat.js";
 import { makeEffectContext } from "./spell-exec/context.js";
@@ -100,7 +100,9 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   }
   // Ripples of Potential : parmi les permanents à soi qui prolifèrent (choisis juste avant), ceux qui seront mis hors phase.
   if (effect.type === "phaseOutProliferated") {
-    const options = (card.choices?.[index - 1] ?? []).filter((id) => {
+    // Tekuthal : plusieurs proliférations, un choix chacune (`distributeKey`) : tous les permanents choisis au moins une fois.
+    const proliferated = [...new Set([...(card.choices?.[index - 1] ?? []), ...Array.from({ length: 99 }, (_, k) => card.choices?.[distributeKey(index - 1, k)] ?? []).flat()])];
+    const options = proliferated.filter((id) => {
       const c = g.cards[id];
       return !!c && c.zone === "battlefield" && c.controllerId === controller.id && Object.values(c.counters).some((n) => n > 0);
     });
@@ -135,8 +137,10 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
       return false;
     }
     // Expansion Algorithm : « Proliferate X times » : un choix par prolifération (les marqueurs ajoutés par les premières ne créent pas de nouvelle option).
-    if (effect.times !== undefined) {
-      const n = Math.max(0, Math.min(99, resolveAmount(effect.times, card.xValue ?? 0, 0)));
+    // Tekuthal (614.1a) : chaque prolifération en devient deux.
+    const rounds = proliferateCount(g, controller.id, effect.times !== undefined ? Math.max(0, Math.min(99, resolveAmount(effect.times, card.xValue ?? 0, 0))) : 1);
+    if (effect.times !== undefined || rounds !== 1) {
+      const n = rounds;
       const j = Array.from({ length: n }, (_, k) => k).find((k) => !card.choices?.[distributeKey(index, k)]);
       if (j === undefined) return false;
       card.cardChoice = { index: distributeKey(index, j), options, min: 0, max: options.length, label: `Prolifération ${j + 1} sur ${n} : choisis les permanents et les joueurs qui reçoivent un marqueur de plus de chaque type déjà présent`, proliferate: true };
