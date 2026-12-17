@@ -2,7 +2,7 @@
 export const FORMAT_VERSION = 1;
 export const TASKS = ["sort", "declencheur", "activee", "statique"] as const;
 export type Tache = (typeof TASKS)[number];
-export const CONSIGNES: Record<Tache, string> = {
+const CONSIGNES: Record<Tache, string> = {
   sort: "Convertis ce texte Oracle de sort Magic en JSON {targets, effects, ...} lu par le moteur Magic Trims.",
   declencheur: "Convertis cette capacité déclenchée Magic en JSON {condition, effects, ...} lu par le moteur Magic Trims.",
   activee: "Convertis cette capacité activée Magic en JSON {cost, effects, ...} lu par le moteur Magic Trims.",

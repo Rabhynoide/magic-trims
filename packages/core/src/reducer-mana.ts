@@ -22,7 +22,7 @@ function manaTapSick(g: GameState, card: CardInstance): boolean {
 
 
 /** Une source de mana neige : un permanent avec le supertype neige (205.4, 107.4h). */
-export function isSnowSource(g: GameState, card: CardInstance): boolean {
+function isSnowSource(g: GameState, card: CardInstance): boolean {
   return /\bSnow\b/.test(faceTypeLine(g, card, card.faceIndex));
 }
 

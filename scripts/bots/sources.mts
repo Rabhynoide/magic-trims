@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { CentralClient, type ResolvedDeck, type SimDeck } from "../../packages/core/src/index.ts";
 
-export const SOURCES = ["precons", "importes", "communaute"] as const;
+const SOURCES = ["precons", "importes", "communaute"] as const;
 export type Source = (typeof SOURCES)[number];
 export const LIBELLE_SOURCE: Record<Source, string> = { precons: "préconstruit", importes: "importé", communaute: "communauté" };
 
@@ -38,12 +38,12 @@ function candidatsMiroir(): string[] {
   return [...new Set(out)];
 }
 
-export function trouverMiroir(explicite?: string): string | undefined {
+function trouverMiroir(explicite?: string): string | undefined {
   if (explicite) return explicite;
   return candidatsMiroir().find((f) => existsSync(f));
 }
 
-export function lireMiroir(fichier: string): MiroirAppli {
+function lireMiroir(fichier: string): MiroirAppli {
   const m = JSON.parse(readFileSync(fichier, "utf8")) as Partial<MiroirAppli>;
   return { decks: Array.isArray(m.decks) ? m.decks : [], central: m.central ?? null };
 }

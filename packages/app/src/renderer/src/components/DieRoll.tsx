@@ -3,11 +3,11 @@ import type { TableEvent } from "@magic-trims/core";
 import { animationPrefs } from "../animations";
 
 /** Durée du roulé selon le réglage d'animations (« Aucune » : le résultat s'affiche tout de suite). */
-export const ROLL_MS = { full: 1000, reduced: 300, off: 0 } as const;
+const ROLL_MS = { full: 1000, reduced: 300, off: 0 } as const;
 
 /** Nombre de côtés du polygone qui représente le dé (0 : rond, pour les dés sans forme usuelle). */
 /** Vrai pendant la durée du roulé (selon le réglage d'animations), faux ensuite ; `tick` avance pour les chiffres décoratifs. */
-export function useRolling(): { rolling: boolean; tick: number } {
+function useRolling(): { rolling: boolean; tick: number } {
   const level = useSyncExternalStore(animationPrefs.subscribe, animationPrefs.getLevel);
   const duration = ROLL_MS[level];
   const [rolling, setRolling] = useState(duration > 0);

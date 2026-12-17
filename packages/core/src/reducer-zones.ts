@@ -309,7 +309,7 @@ function selfCopyEntry(g: GameState, card: CardInstance, controllerId: PlayerId)
  * Un objet qui n'est pas une carte (copie de sort, 707.10a ; jeton, 111.7) cesse d'exister. Les capacités déclenchées retardées
  * qu'il a créées existent indépendamment de lui (603.7) : elles gardent de quoi se déclencher (nom, données, contrôleur).
  */
-export function ceaseToExist(g: GameState, card: CardInstance): void {
+function ceaseToExist(g: GameState, card: CardInstance): void {
   // Tableau recopié : l'état précédent peut partager ces entrées (copie à l'écriture).
   if (g.delayedTriggers?.some((d) => d.sourceId === card.instanceId && !d.lostSource)) {
     const lostSource = { cardId: card.cardId, faceIndex: card.faceIndex, ownerId: card.ownerId, controllerId: card.controllerId, isToken: card.isToken };

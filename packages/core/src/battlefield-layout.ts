@@ -8,7 +8,7 @@
 /** Format d'une carte : 63 × 88 mm. */
 export const CARD_RATIO = 88 / 63;
 
-export interface BattlefieldRowCount {
+interface BattlefieldRowCount {
   /** Nombre de cartes de la rangée. */
   count: number;
   /** Dont engagées (tournées d'un quart de tour : elles occupent leur hauteur en largeur). */

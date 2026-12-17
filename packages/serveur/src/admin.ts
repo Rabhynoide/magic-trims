@@ -74,7 +74,7 @@ const cookies = (req: IncomingMessage): Record<string, string> =>
   );
 
 /** Vérifie que les octets d'une image `data:` sont bien ceux d'un png, d'un jpeg ou d'un webp (pas seulement son en-tête annoncé). */
-export function imageValide(donnees: string): boolean {
+function imageValide(donnees: string): boolean {
   const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(donnees);
   if (!m) return false;
   const o = Buffer.from(m[2]!, "base64");

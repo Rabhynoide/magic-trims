@@ -2,7 +2,7 @@ import type { MemberPresence, OnlineMember } from "@magic-trims/core";
 import type { TableInfo } from "./tables.js";
 
 /** Un battement d'appli plus vieux que ce délai : le membre n'est plus en ligne. */
-export const PRESENCE_TTL_MS = 60_000;
+const PRESENCE_TTL_MS = 60_000;
 
 interface Beat {
   at: number;

@@ -53,7 +53,7 @@ function str(value: unknown, max: number): string | undefined {
 export const HOTES_IMAGES = ["cards.scryfall.io", "cdn.discordapp.com", "media.discordapp.net", "i.imgur.com", "www.magic-ville.com", "magic-ville.com", "smfcorp.net", "www.smfcorp.net"];
 
 /** Image intégrée (carte saisie à la main, `data:`) : png, jpeg ou webp, 400 000 caractères au plus (≈ 300 Ko). */
-export const MAX_IMAGE_DONNEES = 400_000;
+const MAX_IMAGE_DONNEES = 400_000;
 const IMAGE_DONNEES = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 function imageUrl(value: unknown): string | undefined {

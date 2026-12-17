@@ -27,7 +27,7 @@ import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
 
 /** Un morceau de blessures après les redirections : `skip` = effets de remplacement ou de prévention déjà appliqués à l'événement (614.5). */
-export interface RoutedDamage {
+interface RoutedDamage {
   t: Target;
   amount: number;
   skip?: ReadonlySet<string>;

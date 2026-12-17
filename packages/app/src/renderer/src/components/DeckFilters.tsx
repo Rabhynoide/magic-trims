@@ -25,8 +25,8 @@ export interface DeckFilters {
 
 export const NO_FILTERS: DeckFilters = { colors: [], brackets: [], modes: [] };
 
-export const FILTER_COLORS = ["W", "U", "B", "R", "G", "C"] as const;
-export const FILTER_BRACKETS = [1, 2, 3, 4, 5] as const;
+const FILTER_COLORS = ["W", "U", "B", "R", "G", "C"] as const;
+const FILTER_BRACKETS = [1, 2, 3, 4, 5] as const;
 
 /** Ce qu'il faut savoir d'un deck pour le filtrer. */
 export interface DeckFacts {
@@ -35,7 +35,7 @@ export interface DeckFacts {
   legalIn: (mode: GameModeType) => boolean;
 }
 
-export function filtersActive(f: DeckFilters): boolean {
+function filtersActive(f: DeckFilters): boolean {
   return f.colors.length + f.brackets.length + f.modes.length > 0;
 }
 

@@ -1,0 +1,10 @@
+# Ignoré par ripgrep (et donc par l'outil Grep) : gros fichiers de données et archives
+# dont les lignes géantes noient les résultats. `grep -r` et `rg --no-ignore` les lisent encore.
+CHANGELOG.md
+package-lock.json
+docs/archives/
+docs/connaissances/archives/
+packages/core/src/deck/combos.ts
+*-oracle.json
+precons.json
+token-images.json
