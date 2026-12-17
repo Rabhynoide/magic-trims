@@ -100,7 +100,8 @@ export type EffectPart8 =
   /** Kimoyo Beads : « Exile ~, then return it to the battlefield under its owner's control. » */
   | { type: "blinkSelf"; /** « …, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer : 712.14a, face arrière ; « If you do » suit, `ifPaid`). */ transformed?: boolean }
   /** « Monstrosity 1 » : si elle n'est pas monstrueuse, N marqueurs +1/+1 et elle le devient. */
-  | { type: "monstrosity"; count: number }
+  /** Maester Seymour : « Monstrosity X, where X is the number of counters among creatures you control » (`x` : la quantité, lue à la résolution). */
+  | { type: "monstrosity"; count: number; x?: Amount }
   /** Helm of the Host : « create a token that's a copy of equipped creature, except the token isn't legendary. That token gains haste. » */
   | { type: "copyEquipped"; nonLegendary: boolean; haste?: boolean }
   /**
@@ -151,7 +152,8 @@ export type EffectPart8 =
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
-  | { type: "castTriggerThisTurn"; types: string[]; text: string }
+  /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
+  | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
   | { type: "damageCreaturesOf"; target: number; amount: Amount }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */

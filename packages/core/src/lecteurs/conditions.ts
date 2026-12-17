@@ -55,6 +55,12 @@ export function lireConditions(c: Lecture): boolean {
     result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
     return true;
   }
+  // Flare of Fortitude : « You may sacrifice a nontoken white creature rather than pay ~'s mana cost. »
+  if ((m = /^you may sacrifice an? (.+?) rather than pay ~'s mana cost$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
+    result.alternativeCost = "{0}";
+    result.alternativeSacrifice = { ...parsePermanentFilter(`${m[1]!} you control`)!, controller: "you" };
+    return true;
+  }
   // Force of Vigor : « If it's not your turn, you may exile a green card from your hand rather than pay ~'s mana cost. »
   if ((m = /^(if it's not your turn, )?you may exile an? (white|blue|black|red|green) card from your hand rather than pay ~'s mana cost$/i.exec(s))) {
     result.alternativeCost = "{0}";
@@ -327,6 +333,11 @@ export function lireConditions(c: Lecture): boolean {
   }
   // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
   if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Sab-Sunen : « Then if it has an odd number of counters on it, draw two cards. » (la source, vérifiée à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (?:it|~) has an? (?:odd|even) number of counters on (?:it|~), (.+)$/i.exec(s)) && (cond = parseStaticCondition(s.replace(/^(?:then )?if /i, "").replace(/,.*$/, "")))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }

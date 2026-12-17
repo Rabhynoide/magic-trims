@@ -174,6 +174,11 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     if (!q) return null;
     return [{ type: "counterEvent", kind: (m[1] ?? m[2])!, count: 1, times: q }];
   }
+  // Yuna, Grand Summoner : « put that number of +1/+1 counters on target creature » (le nombre de marqueurs, tous genres, que le permanent avait en partant).
+  if ((m = /^put that number of (\+1\/\+1|-1\/-1|[a-z]+) counters on (up to one )?target (.+)$/i.exec(s)) && parsePermanentFilter(m[3]!)) {
+    const filter = parsePermanentFilter(m[3]!)!;
+    return [{ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }), kind: m[1]!.toLowerCase(), count: 0, x: { q: { eventCounters: "*" } } }];
+  }
   // Modular (702.43a) : « put its +1/+1 counters on target artifact creature » (les marqueurs de la créature morte).
   if ((m = /^put its (\+1\/\+1) counters on target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

@@ -43,6 +43,11 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   card = editCardOf(g, card);
   if (detail?.noUntapNext) card.skipUntap = { player: owner.id, steps: (card.skipUntap?.player === owner.id ? card.skipUntap.steps : 0) + 1 };
   if (detail?.life) payLife(g, owner, detail.life);
+  // Yuna, Grand Summoner : « When you next cast a creature spell this turn, … » : la capacité retardée est créée par l'activation (603.7).
+  if (detail?.nextCast) {
+    (g.delayedTriggers ??= []).push({ text: detail.nextCast.text, sourceId: card.instanceId, controllerId: owner.id, cardId: card.instanceId, step: "cast", playerId: owner.id, turn: g.turn.number, castTypes: detail.nextCast.types });
+    log(g, null, `${owner.name} : à son prochain sort ${detail.nextCast.types.join(" ou ")} ce tour, ${detail.nextCast.text.replace(/^Whenever you cast an? \w+ spell, /, "").replace(/\.$/, "")} (${cardName(g, card)}).`);
+  }
   // Le coût en points de vie (Mana Confluence, City of Brass…) est dit dans le journal : sinon la perte est invisible.
   const lifeNote = detail?.life ? ` en payant ${detail.life} PV (${owner.life} PV)` : "";
   if (detail?.damage) dealDamage(g, cardName(g, card), { kind: "player", id: owner.id }, detail.damage, { controllerId: owner.id, spell: false, combat: false, colors: g.cardData[card.cardId]?.colors ?? [], sourceId: card.instanceId });
@@ -304,6 +309,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),
+    ...(o.nextCast ? { nextCast: o.nextCast } : {}),
     ...(o.only ? { only: { subtype: o.only.subtype === "chosen" ? (card.chosenType ?? "") : o.only.subtype, abilities: o.only.abilities, ...(o.only.anyAbility ? { anyAbility: true } : {}), ...(o.only.xCost ? { xCost: true } : {}), ...(o.only.minMv !== undefined ? { minMv: o.only.minMv } : {}) } } : {}),
   }));
   // Chrome Mox : une couleur de la carte exilée avec l'empreinte (rien si elle est incolore ou n'existe plus).

@@ -29,3 +29,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-16 | Jorn, God of Winter, cartes délicates (5, PR 766 et 771) | Opus | 1 | ≈ 1 h | 5 / 5 (+23 avec le filtre neige, +10 délicates Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-16 | Jorn, God of Winter, cartes simples (23, PR 767, 768 et lot 2) | Sonnet | 3 | ≈ 3 h | 23 / 23 (+23 Commander full au lot 2) | oui (avec `prompt-moteur`) |
 | 2026-12-17 | Tidus, Yuna's Guardian, cartes délicates (3) | Opus | 1 | ≈ 1 h | 3 / 3 (+23 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-17 | Tidus, Yuna's Guardian, cartes simples (20) | Sonnet | 1 | ≈ 3 h | 20 / 20 (+81 Commander full) | oui (avec `prompt-moteur`) |

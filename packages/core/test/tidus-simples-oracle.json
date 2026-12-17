@@ -1,0 +1,152 @@
+[
+ {
+  "name": "Sab-Sunen, Luxa Embodied",
+  "typeLine": "Legendary Creature — God",
+  "oracleText": "Reach, trample, indestructible\nSab-Sunen can't attack or block unless it has an even number of counters on it. (Zero is even.)\nAt the beginning of your first main phase, put a +1/+1 counter on Sab-Sunen. Then if it has an odd number of counters on it, draw two cards.",
+  "manaCost": "{3}{G}{U}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "The Ozolith",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Whenever a creature you control leaves the battlefield, if it had counters on it, put those counters on The Ozolith.\nAt the beginning of combat on your turn, if The Ozolith has counters on it, you may move all counters from The Ozolith onto target creature.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Luminous Broodmoth",
+  "typeLine": "Creature — Insect",
+  "oracleText": "Flying\nWhenever a creature you control without flying dies, return it to the battlefield under its owner's control with a flying counter on it.",
+  "manaCost": "{2}{W}{W}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Herald of Secret Streams",
+  "typeLine": "Creature — Merfolk Warrior",
+  "oracleText": "Creatures you control with +1/+1 counters on them can't be blocked.",
+  "manaCost": "{3}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Dawn's Truce",
+  "typeLine": "Instant",
+  "oracleText": "Gift a card (You may promise an opponent a gift as you cast this spell. If you do, they draw a card before its other effects.)\nYou and permanents you control gain hexproof until end of turn. If the gift was promised, permanents you control also gain indestructible until end of turn.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Flare of Fortitude",
+  "typeLine": "Instant",
+  "oracleText": "You may sacrifice a nontoken white creature rather than pay this spell's mana cost.\nUntil end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
+  "manaCost": "{2}{W}{W}"
+ },
+ {
+  "name": "Auron, Venerated Guardian",
+  "typeLine": "Legendary Creature — Human Spirit Samurai",
+  "oracleText": "Vigilance\nShooting Star — Whenever Auron attacks, put a +1/+1 counter on it. When you do, exile target creature defending player controls with power less than Auron's power until Auron leaves the battlefield.",
+  "manaCost": "{3}{W}",
+  "power": "2",
+  "toughness": "5"
+ },
+ {
+  "name": "Sword of Truth and Justice",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +2/+2 and has protection from white and from blue.\nWhenever equipped creature deals combat damage to a player, put a +1/+1 counter on a creature you control, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)\nEquip {2}",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Rikku, Resourceful Guardian",
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "Whenever you put one or more counters on a creature, until end of turn, that creature can't be blocked by creatures your opponents control.\nSteal — {1}, {T}: Move a counter from target creature an opponent controls onto target creature you control. Activate only as a sorcery.",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Reluctant Role Model",
+  "typeLine": "Creature — Human Survivor",
+  "oracleText": "Survival — At the beginning of your second main phase, if this creature is tapped, put a flying, lifelink, or +1/+1 counter on it.\nWhenever this creature or another creature you control dies, if it had counters on it, put those counters on up to one target creature.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Fathom Mage",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Evolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)\nWhenever a +1/+1 counter is put on this creature, you may draw a card.",
+  "manaCost": "{2}{G}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Arwen, Mortal Queen",
+  "typeLine": "Legendary Creature — Elf Noble",
+  "oracleText": "Arwen enters with an indestructible counter on her.\n{1}, Remove an indestructible counter from Arwen: Another target creature gains indestructible until end of turn. Put a +1/+1 counter and a lifelink counter on that creature and a +1/+1 counter and a lifelink counter on Arwen.",
+  "manaCost": "{1}{G}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Lulu, Stern Guardian",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Whenever an opponent attacks you, choose target creature attacking you. Put a stun counter on that creature.\n{3}{U}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Yuna, Grand Summoner",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Grand Summon — {T}: Add one mana of any color. When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it.\nWhenever another permanent you control is put into a graveyard from the battlefield, if it had one or more counters on it, you may put that number of +1/+1 counters on target creature.",
+  "manaCost": "{1}{G}{W}{U}",
+  "power": "1",
+  "toughness": "5"
+ },
+ {
+  "name": "Bristly Bill, Spine Sower",
+  "typeLine": "Legendary Creature — Plant Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.\n{3}{G}{G}: Double the number of +1/+1 counters on each creature you control.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Maester Seymour",
+  "typeLine": "Legendary Creature — Human Elf Cleric",
+  "oracleText": "At the beginning of combat on your turn, put a number of +1/+1 counters equal to Maester Seymour's power on another target creature you control.\n{3}{G}{G}: Monstrosity X, where X is the number of counters among creatures you control. (If this creature isn't monstrous, put X +1/+1 counters on it and it becomes monstrous.)",
+  "manaCost": "{2}{G}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "O'aka, Traveling Merchant",
+  "typeLine": "Legendary Creature — Human Citizen",
+  "oracleText": "{T}, Remove a counter from a nonland permanent you control: Draw a card.",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Tromell, Seymour's Butler",
+  "typeLine": "Legendary Creature — Elf Advisor",
+  "oracleText": "Each other nontoken creature you control enters with an additional +1/+1 counter on it.\n{1}, {T}: Proliferate X times, where X is the number of nontoken creatures you control that entered this turn. (To proliferate, choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Sphere Grid",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control deals combat damage to a player, put a +1/+1 counter on that creature.\nUnlock Ability — Creatures you control with +1/+1 counters on them have reach and trample.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Wakka, Devoted Guardian",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Reach, trample\nWhenever Wakka deals combat damage to a player, destroy up to one target artifact that player controls and put a +1/+1 counter on Wakka.\nBlitzball Captain — At the beginning of your end step, if a counter was put on Wakka this turn, put a +1/+1 counter on each other creature you control.",
+  "manaCost": "{2}{G}{W}",
+  "power": "4",
+  "toughness": "4"
+ }
+]

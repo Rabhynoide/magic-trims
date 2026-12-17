@@ -241,8 +241,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const effects = flat ? giftEffects(flat, gift !== undefined) : flat;
           // Coût supplémentaire : la créature à sacrifier (Village Rites…).
           let sacrifice: string | undefined;
-          if (effects?.sacrifice) {
-            const chosen = await chooseSacrifice(cardName(view, card), id, effects.sacrifice);
+          const altSacrifice = alternative ? effects?.alternativeSacrifice : undefined;
+          if (effects?.sacrifice || altSacrifice) {
+            const chosen = await chooseSacrifice(cardName(view, card), id, (altSacrifice ?? effects?.sacrifice)!);
             if (!chosen) return;
             sacrifice = chosen;
           }
@@ -500,6 +501,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       // Invigorate : un adversaire gagne des PV à la place du coût de mana.
       else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
       // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
+      // Flare of Fortitude : sacrifier une créature à la place du coût de mana.
+      else if (alt && altEffects?.alternativeSacrifice) items.push({ label: `Lancer ${f.name} en sacrifiant ${permanentLabel(altEffects.alternativeSacrifice)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });
       // Omniscience, One with the Multiverse, Demon of Fate's Design : coût alternatif donné par un permanent.

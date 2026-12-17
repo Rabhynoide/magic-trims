@@ -112,6 +112,8 @@ export interface SpellEffects {
   alternativeOpponentLife?: number;
   /** Force of Vigor : « you may exile a green card from your hand rather than pay ~'s mana cost » (couleur exigée, en lettre). */
   alternativeExileColor?: string;
+  /** Flare of Fortitude : « You may sacrifice a nontoken white creature rather than pay ~'s mana cost » (coût alternatif : le sacrifice remplace le coût de mana, 118.9). */
+  alternativeSacrifice?: PermanentFilter;
   /** Force of Vigor : « If it's not your turn, … » (coût alternatif seulement hors de son tour). */
   alternativeNotYourTurn?: boolean;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */

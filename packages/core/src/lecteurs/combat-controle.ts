@@ -12,6 +12,7 @@ import { countOf } from "../effects-variable.js";
 import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
+import { parseSpellEffects } from "../effects.js";
 
 /** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
 export function lireCombatControle(c: Lecture): boolean {
@@ -178,6 +179,14 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "manaPer", mana: "any", amount: { q: { devotionToChosen: true } } });
     followUps.push(/^add an amount of mana of that color equal to your devotion to that color$/i);
     return true;
+  }
+  // Flare of Fortitude : « Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible. »
+  if ((m = /^until end of turn, your life total can't change, and (.+)$/i.exec(s))) {
+    const rest = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} until end of turn.`, cardName);
+    if (rest.unknown.length === 0 && rest.targets.length === 0 && rest.effects.length > 0) {
+      result.effects.push({ type: "lifeLockTurn" }, ...rest.effects);
+      return true;
+    }
   }
   if ((m = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(s)) && m[1]!.split(/,? and |, /).every((p) => /^(your life total can't change|you gain protection from (?:everything|each opponent))$/i.test(p.trim()))) {
     result.effects.push({

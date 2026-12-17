@@ -149,6 +149,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
     };
   }
+  // Luminous Broodmoth : « a creature you control without flying dies » (mots-clés de la dernière information connue).
+  if ((m = /^(?:a|another) creature( you control| an opponent controls)? (with|without) (flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible) dies$/i.exec(t))) {
+    const controls = (m[1] ?? "").trim().toLowerCase();
+    return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", keyword: { keywords: [m[3]!.toLowerCase()], ...(m[2]!.toLowerCase() === "without" ? { without: true } : {}) } };
+  }
   // Thieving Amalgam : « a creature you control but don't own dies » (contrôlée, mais d'un autre propriétaire, 108.3).
   if ((m = /^a creature you control but don't own dies$/i.exec(t))) return { on: "dies", self: false, others: true, whose: "you", notOwned: true };
   if ((m = /^(you|an opponent|a player) draws? a card$/i.exec(t))) return { on: "draw", whose: whose(m[1]!)! };
@@ -370,10 +375,14 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^the (second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) {
     return { on: "countersPut", kind: m[2]!.toLowerCase(), nth: ["", "", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"].indexOf(m[1]!.toLowerCase()) };
   }
+  // Fathom Mage : « Whenever a +1/+1 counter is put on this creature » (chaque pose de marqueurs de ce genre).
+  if ((m = /^an? (\+1\/\+1|-1\/-1|[a-z]+) counter is put on ~$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase() };
   if ((m = /^one or more counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: "*", ...(m[1] ? { firstEachTurn: true } : {}) };
   if ((m = /^one or more (\+1\/\+1|-1\/-1|[a-z]+) counters are put on ~( for the first time each turn)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), ...(m[2] ? { firstEachTurn: true } : {}) };
   if ((m = /^you put one or more (\+1\/\+1|-1\/-1) counters on a creature( you control)?$/i.exec(t))) return { on: "countersPut", kind: m[1]!, byYouOnAny: true, ...(m[2] ? { yours: true } : {}) };
   if ((m = /^you put one or more ([a-z]+) counters on a permanent you control$/i.exec(t))) return { on: "countersPut", kind: m[1]!.toLowerCase(), byYouOnPermanent: true, yours: true };
+  // Rikku, Resourceful Guardian : « you put one or more counters on a creature » (n'importe quelle créature, la source comprise).
+  if (/^you put one or more counters on a creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnAny: true };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
   // Nelly Borca : « one or more creatures an opponent controls deal combat damage to one or more of your opponents » : une fois par contrôleur (603.2c).
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
@@ -487,6 +496,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   // Sphinx of the Second Sun : « At the beginning of each of your postcombat main phases » (chaque phase principale après un combat).
   if ((m = /^the beginning of (?:each of )?(your|each player's|each opponent's) postcombat main phases?$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
+  // Reluctant Role Model : « At the beginning of your second main phase » (la seconde phase principale = la phase principale d'après combat, 505.1).
+  if ((m = /^the beginning of (your|each player's|each opponent's) (?:second|postcombat) main phase$/i.exec(t))) return { on: "step", step: "main2", whose: whose(m[1]!)! };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (?:first|precombat) main phase$/i.exec(t))) {
     return { on: "step", step: "main1", whose: whose(m[1]!)! };
   }

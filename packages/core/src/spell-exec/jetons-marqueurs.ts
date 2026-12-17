@@ -204,7 +204,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "moveAllCounters": {
-      const a = card(effect.from);
+      const a = effect.from < 0 ? self : card(effect.from);
       const b = card(effect.to);
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || a.instanceId === b.instanceId) break;
       const parts: string[] = [];
@@ -269,7 +269,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // 701.10e : doubler, c'est donner autant de marqueurs qu'il y en a déjà (remplacements et déclencheurs « counters are put » compris).
       // The Thing : chaque sorte de marqueur sur les permanents visés (autant de cibles que voulu) ; Tanazir Quandrix : une cible, une sorte.
       const hosts: CardInstance[] = [];
-      if (effect.target === undefined) {
+      if (effect.each) hosts.push(...allMatching(effect.each));
+      else if (effect.target === undefined) {
         const c = effect.on === "self" ? self : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (c) hosts.push(c);
       } else
@@ -418,10 +419,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "monstrosity": {
       if (!self || self.zone !== "battlefield" || self.monstrous) break;
+      const n = effect.x !== undefined ? Math.max(0, amountOf(effect.x)) : effect.count;
       self.monstrous = true;
-      addCounters(g, self, "+1/+1", effect.count);
+      addCounters(g, self, "+1/+1", n);
       emit(g, { type: "monstrous", cardId: self.instanceId });
-      log(g, null, `${cardName(g, self)} devient monstrueux (${plural(effect.count, "marqueur +1/+1", "marqueurs +1/+1")}).`);
+      log(g, null, `${cardName(g, self)} devient monstrueux (${plural(n, "marqueur +1/+1", "marqueurs +1/+1")}).`);
       break;
     }
     case "eventSpellEntersCounter": {
@@ -495,15 +497,19 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "counterSelf": {
       if (!self || self.zone !== "battlefield") break;
-      const had = self.counters[effect.kind] ?? 0;
+      // Reluctant Role Model : le genre de marqueur est choisi à la résolution.
+      const kind = effect.choiceKinds
+        ? askReplacementChoice(caster.id, `${sourceName} : quel marqueur mettre sur ${cardName(g, self)} ?`, effect.choiceKinds.map((k) => ({ id: k, label: `Marqueur ${counterLabel(k)}` })), effect.kind)
+        : effect.kind;
+      const had = self.counters[kind] ?? 0;
       let count = effect.all ? -had : effect.count * (effect.times !== undefined ? amountOf(effect.times) : 1);
       if (effect.all) state.countersRemoved = had;
       if (count === 0) break;
       // Mettre des marqueurs passe par les remplacements (Hardened Scales, Doubling Season) et prévient les déclencheurs (« counter is put on »).
       if (count > 0) {
-        count = addCounters(g, self, effect.kind, count);
+        count = addCounters(g, self, kind, count);
         if (count === 0) break;
-        log(g, null, `${cardName(g, self)} reçoit ${plural(count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        log(g, null, `${cardName(g, self)} reçoit ${plural(count, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)}.`);
         if (effect.evolve) emit(g, { type: "evolves", cardId: self.instanceId });
         break;
       }

@@ -7,7 +7,7 @@ import { sagaChapters } from "./triggers.js";
 import { type GraveyardReplace, enterAsCopyOf, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
@@ -569,6 +569,7 @@ export function moveCardTo(
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
           stats: creatureStats(g, card),
+          keywords: COMBAT_KEYWORDS.filter((k) => hasKeyword(g, card, k)).map((k) => k.toLowerCase()),
           subtypes: (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean),
         } as const)
       : null;

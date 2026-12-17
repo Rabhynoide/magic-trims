@@ -76,6 +76,8 @@ export interface ManaOption {
   insteadIfPower?: { minPower: number; mana: ManaType[] };
   /** Tainted Isle, Tainted Field : « Activate only if you control a Swamp » (602.5b) : le texte de la condition, jugé à l'activation par le moteur (`parseStaticCondition`) ; sans elle, ce choix n'est pas proposé. */
   activateIf?: string;
+  /** Yuna, Grand Summoner : « When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it » (capacité retardée créée à l'activation, 603.7). */
+  nextCast?: { types: string[]; text: string };
 }
 
 /**
@@ -92,9 +94,10 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
   let noUntapNext = false;
   let insteadIfPower: ManaOption["insteadIfPower"];
   let activateIf: string | undefined;
+  let nextCast: ManaOption["nextCast"];
   const add = (mana: ManaType[]) => {
     if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext && o.insteadIfPower?.mana.join() === insteadIfPower?.mana.join() && o.activateIf === activateIf)) {
-      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}), ...(insteadIfPower ? { insteadIfPower } : {}), ...(activateIf ? { activateIf } : {}) });
+      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}), ...(insteadIfPower ? { insteadIfPower } : {}), ...(activateIf ? { activateIf } : {}), ...(nextCast ? { nextCast } : {}) });
     }
   };
 
@@ -111,7 +114,7 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     const maxSpeed = /^Max speed\s*[—–-]\s*/i.exec(line);
     if (maxSpeed) line = line.slice(maxSpeed[0].length);
     // Mot de capacité sans effet de jeu (Glistening Sphere : « Corrupted — {T}: Add … Activate only if … ») : la condition est lue après.
-    const abilityWord = !maxSpeed ? /^Corrupted\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
+    const abilityWord = !maxSpeed ? /^(?:Corrupted|Grand Summon)\s*[—–-]\s*(?=\{T\})/.exec(line) : null;
     if (abilityWord) line = line.slice(abilityWord[0].length);
     const match = /^\{T\}(?:, Pay (\d+) life)?: Add ([^.]+)\./.exec(line);
     if (!match) continue;
@@ -123,6 +126,8 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     life = (match[1] ? Number(match[1]) : 0) + (lost ? Number(lost[1]) : 0);
     noUntapNext = /\b(?:this land|~) doesn't untap during your next untap step\b/i.test(rest);
     only = manaRestriction(line);
+    const next = /\bWhen you next cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn, ([^.]+)\./i.exec(rest);
+    nextCast = next ? { types: [next[1]!.toLowerCase()], text: `Whenever you cast a${/^[aeiou]/i.test(next[1]!) ? "n" : ""} ${next[1]!.toLowerCase()} spell, ${next[2]!}.` } : undefined;
     activateIf = maxSpeed ? "your speed is 4" : /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
     const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
     insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;

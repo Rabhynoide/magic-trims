@@ -122,6 +122,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (n === undefined) return null;
     return /fewer$/.test(q) ? { kind: "selfCounters", counter: m[2]!.toLowerCase(), max: n } : { kind: "selfCounters", counter: m[2]!.toLowerCase(), min: n };
   }
+  // Sab-Sunen, Luxa Embodied : « it has an odd number of counters on it » / « ~ has an even number of counters on it » (tous genres de marqueurs ; zéro est pair).
+  if ((m = /^(?:it|~) has an? (odd|even) number of counters on (?:it|~)$/i.exec(t))) return { kind: "selfCounters", counter: "*", parity: m[1]!.toLowerCase() as "odd" | "even" };
   // Temple of Cyclical Time : « it has no time counters on it ».
   if ((m = /^it has no ([^ ]+) counters on it$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase(), max: 0 };
   // « you've cast two or more spells this turn », « you've drawn two or more cards this turn ».
@@ -298,8 +300,11 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     }
     case "targets":
       return !!castTargets?.some((t) => t.kind === "card" && !!g.cards[t.id] && matchesPermanent(g, g.cards[t.id]!, cond.filter, source.controllerId));
-    case "selfCounters":
-      return within(source.counters[cond.counter] ?? 0);
+    case "selfCounters": {
+      const held = cond.counter === "*" ? Object.values(source.counters).reduce((a, n) => a + (n ?? 0), 0) : (source.counters[cond.counter] ?? 0);
+      if (cond.parity) return held % 2 === (cond.parity === "odd" ? 1 : 0);
+      return within(held);
+    }
     case "opponentControlsMore": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       const mine = count(source.controllerId);

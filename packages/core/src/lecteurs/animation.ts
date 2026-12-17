@@ -358,6 +358,11 @@ export function lireAnimation(c: Lecture): boolean {
     result.effects.push({ type: "proliferate", times: m[1] ? amount(m[1]) : 2 });
     return true;
   }
+  // Tromell, Seymour's Butler : « Proliferate X times, where X is the number of nontoken creatures you control that entered this turn. »
+  if ((m = /^proliferate x times, where x is (.+)$/i.exec(s)) && quantityOf(m[1]!, -1) !== null) {
+    result.effects.push({ type: "proliferate", times: quantityOf(m[1]!, -1)! });
+    return true;
+  }
   // Open the Way : « X can't be greater than the number of players in the game. »
   if (/^X can't be greater than the number of players in the game$/i.test(s)) {
     result.maxXPlayers = true;
@@ -385,12 +390,18 @@ export function lireAnimation(c: Lecture): boolean {
     return true;
   }
   // Nesting Grounds : « Move a counter from target permanent you control onto a second target permanent. » ; « Move a +1/+1 counter from target creature onto another target creature. »
-  if ((m = /^move an? (counter|[+\-\/\d]+ counter|[a-z]+ counter) from target (.+?) onto (?:another|a second) target (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[3]!)) {
+  if ((m = /^move an? (counter|[+\-\/\d]+ counter|[a-z]+ counter) from target (.+?) onto (?:(?:another|a second) )?target (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!) && parsePermanentFilter(m[3]!)) {
     const a = parsePermanentFilter(m[2]!)!;
     const b = parsePermanentFilter(m[3]!)!;
     const from = target({ label: permanentLabel(a), permanent: a, distinct: true });
     const kind = /^counter$/i.test(m[1]!) ? undefined : m[1]!.replace(/ counter$/i, "").toLowerCase();
     result.effects.push({ type: "moveCounter", from, to: target({ label: permanentLabel(b), permanent: b, distinct: true }), ...(kind ? { kind } : {}) });
+    return true;
+  }
+  // The Ozolith : « You may move all counters from ~ onto target creature. » (la source, 122.5).
+  if ((m = /^(?:you may )?move all counters from ~ onto target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const b = parsePermanentFilter(m[1]!)!;
+    result.effects.push({ type: "moveAllCounters", from: -1, to: target({ label: permanentLabel(b), permanent: b }) });
     return true;
   }
   // Nexus Mentality : « Move all counters from target nonland permanent you control onto another target nonland permanent you control. »

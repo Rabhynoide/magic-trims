@@ -870,6 +870,8 @@ export interface PlayerState {
   noMoreSpellsTurn?: number;
   /** Everybody Lives! : jusqu'à la fin de ce tour (numéro du tour), le joueur a la défense talismanique, ne peut pas perdre de PV, ne peut pas perdre ni gagner la partie. */
   hexproofTurn?: number;
+  /** Flare of Fortitude : « until end of turn, your life total can't change » (numéro du tour). */
+  lifeLockTurn?: number;
   cantLoseLifeTurn?: number;
   cantLoseGameTurn?: number;
   cantWinGameTurn?: number;

@@ -50,7 +50,8 @@ describe("Conditions en pièces : lecture", () => {
   });
 
   it("refuse une précision qu'on ne lit plus hors du champ de bataille, et l'accord du verbe", () => {
-    expect(parseTriggerCondition("a creature you control with flying dies")).toBeNull();
+    expect(parseTriggerCondition("a creature you control with flying dies")).toMatchObject({ on: "dies", keyword: { keywords: ["flying"] } });
+    expect(parseTriggerCondition("a creature you control with a shiny hat dies")).toBeNull();
     expect(parseTriggerCondition("one or more creatures you control attacks")).toBeNull();
   });
 

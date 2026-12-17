@@ -42,6 +42,14 @@ export function splitPropositions(s: string): string[] | null {
   // Trygon Prime : « Put a +1/+1 counter on it and a +1/+1 counter on up to one other target attacking creature » (la source, puis une cible).
   const selfAndTarget = /^put ((?:an?|\w+) \S+ counters?) on (?:it|~) and ((?:an?|\w+) \S+ counters? on (?:up to \w+ )?(?:other )?target .+)$/i.exec(text);
   if (selfAndTarget) return [`Put ${selfAndTarget[1]!} on ~.`, `Put ${selfAndTarget[2]!}.`];
+  // Arwen, Mortal Queen : « Put a +1/+1 counter and a lifelink counter on that creature and a +1/+1 counter and a lifelink counter on ~ » (plusieurs genres de marqueurs, éventuellement sur deux objets).
+  const KIND = "(?:an?|\\w+) \\S+ counters?";
+  const DEST = "(?:that creature|it|~|(?:another )?target [^,]+?)";
+  const twoDest = new RegExp(`^put (${KIND}(?: and ${KIND})*) on (that creature|it|~) and (${KIND}(?: and ${KIND})*) on (that creature|it|~)$`, "i").exec(text);
+  const oneDest = new RegExp(`^put (${KIND}(?: and ${KIND})+) on (${DEST})$`, "i").exec(text);
+  const kindsOf = (list: string) => list.split(new RegExp(` and (?=${KIND})`, "i"));
+  if (twoDest) return [...kindsOf(twoDest[1]!).map((k) => `Put ${k} on ${twoDest[2]!}.`), ...kindsOf(twoDest[3]!).map((k) => `Put ${k} on ${twoDest[4]!}.`)];
+  if (oneDest) return kindsOf(oneDest[1]!).map((k, i) => `Put ${k} on ${i === 0 ? oneDest[2]! : /^(?:another )?target /i.test(oneDest[2]!) ? "it" : oneDest[2]!}.`);
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

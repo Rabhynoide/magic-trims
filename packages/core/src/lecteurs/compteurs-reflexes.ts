@@ -86,6 +86,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     followUps.push(/^untap the chosen permanents you control$/i, /^tap the chosen permanents you don't control$/i);
     return true;
   }
+  // Reluctant Role Model : « put a flying, lifelink, or +1/+1 counter on it » (la source ; le genre est choisi à la résolution).
+  if ((m = /^put an? ([\w+\/ -]+(?:, [\w+\/ -]+)*,? or [\w+\/ -]+?) counter on (?:it|~)$/i.exec(s))) {
+    const kinds = m[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean);
+    if (kinds.length >= 2 && kinds.every((k) => KEYWORD_HELP[k] || /^[+-]\d+\/[+-]\d+$/.test(k))) {
+      result.effects.push({ type: "counterSelf", kind: kinds[0]!, count: 1, choiceKinds: kinds });
+      return true;
+    }
+  }
   // The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it. » (la cible de l'effet précédent).
   if ((m = /^put your choice of an? (.+?) counter on it$/i.exec(s)) && result.targets.length > 0) {
     const kinds = m[1]!.split(/,? or |, /).map((k) => k.trim().toLowerCase()).filter(Boolean);
@@ -294,6 +302,20 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   if ((m = /^if X is (\d+) or more, (?!destroy |those |~ deals twice X damage divided |you may cast an? [A-Z][a-z]+ spell from your hand )(.+)$/i.exec(s))) {
     c.pendingXAtLeast = { from: result.effects.length, n: parseInt(m[1]!, 10) };
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
+  // Maester Seymour : « Monstrosity X, where X is the number of counters among creatures you control. » (701.31 : X lu au moment de la résolution).
+  if ((m = /^monstrosity x, where x is (.+)$/i.exec(s))) {
+    const q = quantityOf(m[1]!, -1);
+    if (q !== null) {
+      result.effects.push({ type: "monstrosity", count: 0, x: q });
+      return true;
+    }
+  }
+  // Bristly Bill, Spine Sower : « Double the number of +1/+1 counters on each creature you control. »
+  if ((m = /^double the number of (each kind of counter|\+1\/\+1 counters|-1\/-1 counters|[a-z]+ counters) on each (.+? you control)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const kind = /^each kind/i.test(m[1]!) ? undefined : counterKind(m[1]!.replace(/ counters$/i, ""));
+    result.effects.push({ type: "doubleCounters", each: parsePermanentFilter(m[2]!)!, ...(kind ? { kind } : {}) });
+    return true;
   }
   // 701.10e. Tanazir Quandrix : « double the number of +1/+1 counters on target creature you control » ; Kinetic Ooze : « … on any number of
   // other target creatures » ; Primordial Hydra : « … on ~ » ; Fractal Harness : « … on it » (la créature qui attaque).

@@ -32,6 +32,8 @@ export type EffectPart5 =
       kind?: string;
       /** Primordial Hydra : « on ~ » (`self`) ; Fractal Harness : « on it » (la créature de l'événement, `event`). */
       on?: "self" | "event";
+      /** Bristly Bill, Spine Sower : « double the number of +1/+1 counters on each creature you control » (tous les permanents du filtre, sans cible). */
+      each?: PermanentFilter;
     }
   /**
    * 603.12 / 608.2c : « you may <coût>. When you do, … » (Kitt Kanto, Grist −2, Kishla Trawlers) : un coût facultatif (non de mana) payé pendant

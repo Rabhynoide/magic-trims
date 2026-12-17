@@ -9,6 +9,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
 | 17/12 | Deck Tidus, cartes délicates (Opus) : proliférer deux fois, coût « remove N counters from among … », prévention → marqueurs, mana triple | 109 | 20 027 → 20 050 | cartes simples du deck dans un autre fil |
+| 17/12 | Deck Tidus, cartes simples (Sonnet) : déclencheurs de marqueurs, mots-clés à la mort, coût alternatif par sacrifice, mana « prochain sort », verrou de points de vie | 110 | 20 050 → 20 131 | deck Tidus terminé à 100 % |
 | 16/12 | Deck Jorn, God of Winter, cartes simples (Sonnet) | 105 | 20 004 → 20 027 | deck à 100 % avec le lot délicat |
 | 16/12 | Deck Jorn, cartes délicates (Opus, PR 771) | 104 | 19 987 → 19 997 | — |
 | 16/12 | Filtre neige (Opus, PR 766) | 103 | 19 963 → 19 986 | le mana {S} est payé comme du générique |

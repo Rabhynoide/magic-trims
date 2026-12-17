@@ -133,7 +133,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(t.slice(0, anyCounter.index));
     return base ? { ...base, counters: /^no/i.test(anyCounter[1]!) ? "none" : "any" } : null;
   }
-  const withCounter = / with an? (\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
+  const withCounter = / with (?:an? )?(\+1\/\+1|-1\/-1|[a-z]+) counters? on (?:it|them)$/i.exec(t);
   if (withCounter) {
     const base = parsePermanentSubject(t.slice(0, withCounter.index));
     return base ? { ...base, withCounter: withCounter[1]!.toLowerCase() } : null;
@@ -196,9 +196,10 @@ export function parseCount(text: string): CountSpec | null {
   if (/^times? you've cast your commander from the command zone this game$/i.test(t)) return { kind: "commanderCasts" };
   if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
   if (/^counters? among players and permanents$/i.test(t)) return { kind: "countersEverywhere" };
-  if ((m = /^(?:the number of )?([a-z]+) counters among (.+)$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
+  // Maester Seymour : « the number of counters among creatures you control » (tous les genres de marqueurs : `*`).
+  if ((m = /^(?:the number of )?(?:([a-z]+|\+1\/\+1|-1\/-1) )?counters among (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[2]!);
-    if (f) return { kind: "countersAmong", counter: m[1]!.toLowerCase(), filter: f };
+    if (f) return { kind: "countersAmong", counter: (m[1] ?? "*").toLowerCase(), filter: f };
   }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
@@ -419,8 +420,10 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
   if (rest) {
     const has = /^(?:has|have) (.+)$/i.exec(rest);
     if (!has) return null;
-    keywords = [...keywords, ...keywordList(has[1]!)];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k))) return null;
+    // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
+    const COLOR = "white|blue|black|red|green";
+    keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green)$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
 }
@@ -463,7 +466,7 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
 
 
 function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
-  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with an? (?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+)$/i.exec(l);
+  const m = /^(.+? (?:you control but don't own|you control|you own|your opponents control|an opponent controls|on the battlefield)(?: of the chosen type| of the chosen color| with (?:an? )?(?:\+1\/\+1 |-1\/-1 |[a-z]+ )?counters? on (?:it|them)| with counters on them| that entered (?:the battlefield )?(?:under your control )?this turn| with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)?|you|all [a-z-]+(?: [a-z-]+)?) (gets? .+|ha(?:s|ve) .+|can't be blocked)$/i.exec(l);
   if (!m) return null;
   // « All Slivers have "{2}, Sacrifice this permanent: Draw a card." », « Creatures you control get +1/+0 and have "Whenever …" » :
   // capacités données entre guillemets (couche 6), vérifiées par `parsePermanentAbilities`.

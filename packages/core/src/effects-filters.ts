@@ -296,6 +296,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.lesserPowerThanSource = true;
     t = t.replace(/ with lesser power$/, "");
   }
+  // Auron, Venerated Guardian : « with power less than ~'s power » (force strictement inférieure à celle de la source).
+  if (/ with power less than (?:~|this creature)'s power$/.test(t)) {
+    filter.lesserPowerThanSource = true;
+    t = t.replace(/ with power less than (?:~|this creature)'s power$/, "");
+  }
   if (/ with power less than or equal to (?:~|this creature)'s power$/.test(t)) {
     filter.powerAtMostSource = true;
     t = t.replace(/ with power less than or equal to (?:~|this creature)'s power$/, "");
@@ -482,7 +487,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(atkOpp[1]!);
     return inner && !inner.attackingYou && !inner.state ? { ...inner, attackingYou: "opponent" } : null;
   }
-  const atk = /^(.+?) that's attacking you( or a planeswalker you control)?$/i.exec(t);
+  const atk = /^(.+?) (?:that's )?attacking you( or a planeswalker you control)?$/i.exec(t);
   if (atk) {
     const inner = parsePermanentFilter(atk[1]!);
     return inner && !inner.attackingYou && !inner.state ? { ...inner, attackingYou: atk[2] ? "youOrPlaneswalker" : "you" } : null;

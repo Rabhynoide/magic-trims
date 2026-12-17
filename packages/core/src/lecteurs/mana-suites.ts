@@ -95,8 +95,9 @@ export function lireManaSuites(c: Lecture): boolean {
     return true;
   }
   // Boreal Outrider : « that creature enters with an additional +1/+1 counter on it » (le sort lancé de l'événement).
-  if ((m = /^that creature enters with an additional (\+1\/\+1) counter on it$/i.exec(s))) {
-    result.effects.push({ type: "eventSpellEntersCounter", kind: m[1]!, count: 1 });
+  // Yuna, Grand Summoner : « that creature enters with two additional +1/+1 counters on it ».
+  if ((m = new RegExp(`^that creature enters with ${NUM} additional (\\+1/\\+1) counters? on it$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "eventSpellEntersCounter", kind: m[2]!, count: amount(m[1]!) as number });
     return true;
   }
   // Biophagus : « Add one mana of any color. If this mana is spent to cast a creature spell, that creature enters with an additional +1/+1 counter on it. »

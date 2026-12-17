@@ -102,6 +102,10 @@ export function conditionMatches(
         const face = data?.faces?.[event.faceIndex];
         if (!c.subtypes.some((s) => typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", s))) return false;
       }
+      if (c.keyword && event.cardId !== source.instanceId) {
+        const had = c.keyword.keywords.some((k) => (event.keywords ?? []).includes(k));
+        if (c.keyword.without ? had : !had) return false;
+      }
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;
@@ -370,7 +374,7 @@ export function conditionMatches(
     case "countersPut":
       if (c.on === "countersPut" && c.byYouOnAny) {
         const target = g.cards[event.cardId];
-        return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && event.kind === c.kind && (!c.yours || target.controllerId === source.controllerId);
+        return !!target && target.zone === "battlefield" && /\bCreature\b/.test(cardTypeLine(g, target)) && event.by === source.controllerId && (c.kind === "*" || event.kind === c.kind) && (!c.yours || target.controllerId === source.controllerId);
       }
       if (c.on === "countersPut" && c.byYouOnPermanent) {
         const target = g.cards[event.cardId];
@@ -575,6 +579,7 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const src = here && lastKnown ? { ...here, counters: lastKnown.counters, controllerId: lastKnown.controllerId, tapped: lastKnown.tapped } : here;
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
+  if (ifState.selfCounterThisTurn && g.cards[sourceId]?.countersPutTurn !== g.turn.number) return false;
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
   if (ifState.selfAttackedWith !== undefined) {
     const declared = g.combat?.declared ?? [];
