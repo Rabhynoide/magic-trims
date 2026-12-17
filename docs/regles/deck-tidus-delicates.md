@@ -1,0 +1,10 @@
+# Deck Tidus, Yuna's Guardian (cartes délicates)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Fil Opus ; les cartes simples sont traitées dans un autre fil.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 614.1a / 614.5 / 701.27 « If you would proliferate, proliferate twice instead » : chaque prolifération du joueur devient deux, chaque Tekuthal s'applique une fois (deux Tekuthal : quatre) ; « Proliferate X times » : 2X : Tekuthal, Inquiry Dominus | R | statique `proliferateTwice`, `proliferateCount` (`statics-divers.ts`), un choix par prolifération (`distributeKey`, `reducer-choix-permanents.ts`), `case "proliferate"` (`jetons-marqueurs.ts`) ; Ripples of Potential voit tous les permanents choisis | | #72 |
+| 602.2b / 118.3 coût « Remove three counters from among other artifacts, creatures, and planeswalkers you control » (marqueurs de n'importe quelle sorte, choisis à l'activation) : Tekuthal ; « Remove a counter from a nonland permanent you control » : O'aka | R | `ActivationCost.removeCountersAmong` (`activated.ts`, lu avant le découpage aux virgules), action `activateAbility.counters` (un élément par marqueur), `reducer-activation.ts` ; choix dans l'interface (`menus/capacites.ts`) et par le bot (`ia/coups.ts`) | | #62 |
+| 615.1a / 615.5 « choose target creature you control. If damage would be dealt to that creature this turn, prevent that damage and put that many +1/+1 counters on it » : Gatta and Luzzu | R | `lecteurs/prevention-fin-tour.ts` → `preventDamage` sur la cible + suite `counterTarget` (`x: "event"`) | les marqueurs sont posés juste après l'événement de blessures (file `preventionFollowUps`, avant les actions d'état), comme pour Test of Faith | #65 |
+| 605.3b / 106.7 « Add one mana of any type that a land you control could produce. If this creature has a +1/+1 counter on it, add three mana of that type instead » : Incubation Druid | R | `cardManaDetailed` (`reducer-mana.ts`, marqueur jugé à l'activation), `effects-support.ts` | | #65 |

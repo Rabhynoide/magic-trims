@@ -42,6 +42,7 @@ export function activateAbility(
   tapIds: CardInstanceId[] = [],
   payWith?: ManaSource[],
   xPaid = 0,
+  counterPicks: { id: CardInstanceId; kind: string }[] = [],
 ): void {
   let card = getCard(g, cardId);
   const ability = card.faceDown ? undefined : abilitiesOfCard(g, card).activated[index];
@@ -237,6 +238,27 @@ export function activateAbility(
     const needed = crewCost(g, card, cost.crew);
     if (power < needed) throw new ActionError(`Équipage ${needed} : il faut engager des créatures de force totale ${needed} ou plus (ici ${power}).`);
   }
+  // Tekuthal, O'aka : « Remove three counters from among other artifacts, creatures, and planeswalkers you control » : un choix par marqueur retiré.
+  const removedAmong = new Map<CardInstanceId, Map<string, number>>();
+  if (cost.removeCountersAmong) {
+    const need = cost.removeCountersAmong;
+    const label = permanentLabel(need.filter).replace(RE_SUFFIXE_QUE_TU_CONTROLES, "");
+    const available = actor.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.controllerId === actor.id && !(need.other && c.instanceId === card.instanceId) && matchesPermanent(g, c, need.filter, actor.id))
+      .reduce((n, c) => n + Object.entries(c.counters).filter(([k, v]) => v > 0 && (!need.kind || k === need.kind)).reduce((t, [, v]) => t + v, 0), 0);
+    if (available < need.count) throw new ActionError(`Pas assez de marqueurs à retirer pour activer ${name} (${available} sur ${need.count}).`);
+    if (counterPicks.length !== need.count) throw new ActionError(`Choisis ${plural(need.count, "marqueur")} à retirer (${label}${need.other ? ", autre que la source" : ""}).`);
+    for (const { id, kind } of counterPicks) {
+      const c = getCard(g, id);
+      if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, need.filter, actor.id) || (need.other && c.instanceId === card.instanceId)) {
+        throw new ActionError(`Il faut retirer des marqueurs de ${label} que tu contrôles${need.other ? " (autres que la source)" : ""}.`);
+      }
+      if (need.kind && kind !== need.kind) throw new ActionError(`Il faut retirer des marqueurs ${counterLabel(need.kind)}.`);
+      const per = removedAmong.get(id) ?? new Map<string, number>();
+      per.set(kind, (per.get(kind) ?? 0) + 1);
+      removedAmong.set(id, per);
+      if ((c.counters[kind] ?? 0) < per.get(kind)!) throw new ActionError(`${cardName(g, c)} n'a pas assez de marqueurs ${counterLabel(kind)}.`);
+    }
+  }
   if (cost.removeCounter && (card.counters[cost.removeCounter.kind] ?? 0) < (cost.removeCounter.any ? xPaid : cost.removeCounter.count)) {
     throw new ActionError(`${name} n'a pas assez de marqueurs ${counterLabel(cost.removeCounter.kind)}.`);
   }
@@ -310,6 +332,8 @@ export function activateAbility(
     actor.loyaltyActivated = { turn: g.turn.number, count: (actor.loyaltyActivated?.turn === g.turn.number ? actor.loyaltyActivated.count : 0) + 1 };
   }
   if (cost.removeCounter) removeCounters(g, card, cost.removeCounter.kind, cost.removeCounter.any ? xPaid : cost.removeCounter.count);
+  for (const [id, per] of removedAmong) for (const [kind, n] of per) removeCounters(g, g.cards[id]!, kind, n);
+  card = editCard(g, cardId);
   if (cost.putCounter) addCounters(g, card, cost.putCounter.kind, cost.putCounter.count);
   if (ability.oncePerTurn || ability.maxPerTurn) card.usedAbilities = { turn: g.turn.number, indices: [...used, usedKey] };
   if (ability.powerUp || ability.exhaust || ability.onlyOnce) card.powerUpUsed = [...(card.powerUpUsed ?? []), index];
@@ -323,6 +347,7 @@ export function activateAbility(
     lifeCost > 0 ? `${lifeCost} PV` : "",
     energyCost ? `${energyCost} marqueur${energyCost > 1 ? "s" : ""} d'énergie` : "",
     cost.removeCounter ? `en retirant ${plural(cost.removeCounter.any ? xPaid : cost.removeCounter.count, `marqueur ${counterLabel(cost.removeCounter.kind)}`, `marqueurs ${counterLabel(cost.removeCounter.kind)}`)}` : "",
+    removedAmong.size > 0 ? `en retirant ${[...removedAmong].map(([id, per]) => `${[...per].map(([kind, n]) => plural(n, `marqueur ${counterLabel(kind)}`, `marqueurs ${counterLabel(kind)}`)).join(" et ")} de ${cardName(g, g.cards[id]!)}`).join(", ")}` : "",
     cost.loyaltyX ? `−${xPaid} loyauté` : cost.loyalty !== undefined ? `${cost.loyalty > 0 ? "+" : ""}${cost.loyalty} loyauté` : "",
     crew.length > 0 ? `en engageant ${crew.map((c) => cardName(g, c)).join(", ")}` : "",
     tapped.length > 0 ? `en engageant ${tapped.map((c) => cardName(g, c)).join(", ")}` : "",

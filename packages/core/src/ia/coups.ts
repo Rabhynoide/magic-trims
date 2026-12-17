@@ -792,6 +792,23 @@ function activationVariants(ctx: Ctx, card: CardInstance): void {
       const pool = mine.filter((id) => (!cost.tap || id !== card.instanceId) && !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId));
       costChoices.push(subsets(pool, count, count, ctx.limit, ctx).map((tap) => ({ tap })));
     }
+    // Tekuthal, O'aka : les marqueurs à retirer, un élément par marqueur ; les combinaisons identiques (même permanent, même sorte) ne comptent qu'une fois.
+    if (cost.removeCountersAmong) {
+      const { count, filter, kind, other } = cost.removeCountersAmong;
+      const pool = mine
+        .filter((id) => !(other && id === card.instanceId) && matchesPermanent(g, g.cards[id]!, filter, playerId))
+        .flatMap((id) => Object.entries(g.cards[id]!.counters).filter(([k, n]) => n > 0 && (!kind || k === kind)).flatMap(([k, n]) => Array.from({ length: Math.min(n, count) }, () => ({ id, kind: k }))));
+      const seen = new Set<string>();
+      const picks: { id: CardInstanceId; kind: string }[][] = [];
+      for (const set of subsets(pool, count, count, ctx.limit * 4, ctx)) {
+        const key = set.map((p) => `${p.id}|${p.kind}`).sort().join(",");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        picks.push(set);
+        if (picks.length >= ctx.limit) break;
+      }
+      costChoices.push(picks.map((counters) => ({ counters })));
+    }
     if (cost.crew !== undefined) costChoices.push(crewChoices(ctx, card, cost.crew).map((crew) => ({ crew })));
     const costs = product(costChoices, ctx.limit, ctx).map((parts) => Object.assign({}, ...parts) as Partial<Activate>);
     const hasX = /\{X\}/.test(cost.mana ?? "") || cost.loyaltyX || cost.energyX;
