@@ -75,6 +75,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
+- 800.4g Bladegriff Prototype (joueur blessé éliminé) : le premier autre adversaire du contrôleur choisit les cibles à sa place, au lieu que le contrôleur désigne qui (campagne 1163682609).
 
 ## 6. Mécaniques à moitié lues (d, M)
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).

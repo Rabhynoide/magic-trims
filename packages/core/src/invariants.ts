@@ -65,6 +65,8 @@ export function checkInvariants(g: GameState, baseline?: DeckBaseline): string[]
   if (baseline) {
     const now = countDeckCards(g, baseline.dataIds);
     for (const p of Object.values(g.players)) {
+      // 727.2 : au redémarrage de la partie (Karn Liberated −14), les cartes d'un joueur déjà parti ne reviennent pas (sauf celles que Karn laisse en exil) : elles ont quitté la partie (800.4a).
+      if (p.hasConceded && (now[p.id] ?? 0) < baseline.counts[p.id]!) continue;
       if ((now[p.id] ?? 0) !== baseline.counts[p.id]) out.push(`Cartes perdues ou créées : ${p.name} possède ${now[p.id] ?? 0} cartes de son deck au lieu de ${baseline.counts[p.id]}`);
     }
   }

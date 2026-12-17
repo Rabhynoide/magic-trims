@@ -150,6 +150,17 @@ export function leaveGame(g: GameState, leaving: PlayerState[]): void {
  * un autre joueur pour le faire (un autre adversaire si le joueur parti était son adversaire, si possible).
  */
 export function settleLeftChoices(g: GameState): void {
+  // Cibles d'une capacité au choix d'un joueur parti (Bladegriff Prototype : le joueur blessé éliminé par ces blessures) : 800.4g, un autre
+  // adversaire du contrôleur les choisit s'il en reste (le premier dans l'ordre du tour), sinon le contrôleur. Approximation : le contrôleur ne choisit pas lequel.
+  for (const id of g.stack) {
+    const c = g.cards[id];
+    const chooser = c?.ability?.needsTargets ? c.ability.targetChooser : undefined;
+    if (!c || !chooser || !g.players[chooser]?.hasConceded || g.players[c.controllerId]?.hasConceded) continue;
+    const next = opponentsOf(g, c.controllerId).find((p) => p.id !== chooser)?.id ?? c.controllerId;
+    const card = editCardOf(g, c);
+    card.ability = { ...card.ability!, targetChooser: next };
+    log(g, null, `${g.players[chooser]!.name} a quitté la partie : ${g.players[next]!.name} choisit les cibles de la capacité de ${card.ability.sourceName} à sa place (800.4g).`);
+  }
   const retried = new Set<string>();
   for (let guard = 0; guard < 20; guard++) {
     let card = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice && g.players[c.cardChoice.playerId ?? c.controllerId]?.hasConceded);
