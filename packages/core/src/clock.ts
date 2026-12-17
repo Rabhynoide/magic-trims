@@ -87,13 +87,13 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
 
   if (g.nameTypeChoice?.playerId === playerId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
+  // Ordre des effets de remplacement (avant un lancer en attente : la question du coût d'un lancer le précède) : à défaut de réponse, l'ordre le plus favorable au joueur.
+  if (g.replacementChoice?.playerId === playerId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
+  if (g.replacementChoice) return null;
+
   // Lancer gratuit (cascade, suspension) : à défaut de réponse, le joueur y renonce.
   if (g.pendingCast?.playerId === playerId) return { type: "declineCast", cardId: g.pendingCast.cardId };
   if (g.pendingCast) return null;
-
-  // Ordre des effets de remplacement : à défaut de réponse, l'ordre le plus favorable au joueur.
-  if (g.replacementChoice?.playerId === playerId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
-  if (g.replacementChoice) return null;
 
   // Règle des légendes : à défaut de réponse, la plus récente est gardée.
   const legend = g.legendChoices?.find((c) => c.playerId === playerId);

@@ -406,8 +406,9 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const shields = tc.counters.shield ?? 0;
     if (shields > 0) {
       prevent(`shield:${tc.instanceId}`, "Marqueur bouclier", () => 0, () => {
-        if (shields > 1) tc.counters.shield = shields - 1;
-        else delete tc.counters.shield;
+        const cible = editCardOf(g, tc);
+        if (shields > 1) cible.counters.shield = shields - 1;
+        else delete cible.counters.shield;
       });
     }
     for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {

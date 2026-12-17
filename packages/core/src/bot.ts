@@ -74,6 +74,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   // Psychic Paper : le nom et le type de la créature équipée, sans changement.
   if (g.nameTypeChoice?.playerId === botId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;
+  // Ordre des effets de remplacement (avant un lancer en attente : la question du coût d'un lancer le précède) : le bot prend l'ordre le plus favorable pour lui.
+  if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
+  if (g.replacementChoice) return null;
+
   // Lancer pendant une résolution (cascade, suspension, Mindclaw Shaman…) : il lance le sort s'il le peut, sinon il y renonce.
   // Avant l'ordre des capacités déclenchées : elles ne vont sur la pile qu'à la fin de la résolution (603.3, #626).
   if (g.pendingCast?.playerId === botId) return pendingCastAction(g, botId) ?? { type: "declineCast", cardId: g.pendingCast.cardId };
@@ -83,10 +87,6 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
   const order = g.triggerOrder?.find((o) => o.playerId === botId);
   if (order) return { type: "orderTriggers", ids: [...order.ids] };
   if (g.triggerOrder?.length) return null;
-
-  // Ordre des effets de remplacement : le bot prend l'ordre le plus favorable pour lui.
-  if (g.replacementChoice?.playerId === botId) return { type: "chooseReplacement", optionId: g.replacementChoice.recommended };
-  if (g.replacementChoice) return null;
 
   // Règle des légendes : le bot garde le plus récent.
   const legend = g.legendChoices?.find((c) => c.playerId === botId);
