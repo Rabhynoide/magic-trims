@@ -9,6 +9,7 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 | [`preferences-et-workflow.md`](preferences-et-workflow.md) | Préférences du user, file de travail, façon de fusionner, économie de tokens |
 | [`suivi-ajout-deck.md`](suivi-ajout-deck.md) | Une ligne par deck ajouté : modèle, taille du fil, durée, cartes gagnées |
 | [`tests-interface.md`](tests-interface.md) | Tests d'interface Playwright + Electron : lancer, scénarios, `data-testid`, CI |
+| [`consignes-detaillees.md`](consignes-detaillees.md) | Détail déplacé de `CLAUDE.md` : rôles des compétences, Discord, version du moteur, deux Claude |
 | [`etudes.md`](etudes.md) | Index des études (Forge, XMage, argentum…) : où elles sont, ce qu'il faut en retenir |
 | [`../etudes/`](../etudes/) | Les rapports complets (`moteurs-ouverts.md`, `inventaire-effets.md`, `argentum-ecarts.md`, `argentum-affichage-effets.md`) |
 
@@ -19,6 +20,6 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 - une nouvelle préférence ou règle de travail donnée par le user : `preferences-et-workflow.md` ;
 - une nouvelle étude : l'ajouter à `etudes.md` et déposer le rapport dans `docs/etudes/`.
 
-**Une seule section « Reprise » courte en tête de `etat-chantiers.md`** : à chaque nouvelle reprise, déplacer l'ancienne en bas de `archives/reprises-anterieures.md` (les chantiers terminés par famille vont dans `archives/chantiers-familles.md`). Ne lire les archives que pour reprendre une famille précise.
+**`etat-chantiers.md` = totaux, tableau « Derniers lots » (une ligne ≤ 300 caractères par PR), file de travail suivante.** Le détail va dans la PR et `changelog.d/`. Au-delà d'une douzaine de lignes, déplacer les plus anciennes dans `archives/reprises-2026-12-08-a-17.md` (bots et vitesse : `archives/bots-et-vitesse.md` ; familles terminées : `archives/chantiers-familles.md`). Ne lire les archives que pour reprendre une famille précise.
 
 Pas d'informations personnelles dans ces fichiers (pas d'email, pas de coordonnées). Garder chaque section courte : des faits, la raison, où reprendre. Les chiffres sont ceux de la dernière PR fusionnée.
