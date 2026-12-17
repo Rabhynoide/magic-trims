@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Campagne de bots : nouvelle option `--duree-partie` (300 s par défaut) qui déclare « gel » une partie trop longue même si elle progresse, avec sa graine à rejouer (PR 784).
 - Correctif : parties bloquées en bots corrigées (Culling Ritual avec des capacités à ordonner, cibles de Bladegriff Prototype quand le joueur blessé est éliminé, Ravener contre une provocation du même joueur) et fausse alerte du redémarrage de Karn Liberated (campagne 1163682609).
 - Correctif : plus de partie figée quand un commandant est détruit pendant un choix de mana (Culling Ritual), ni quand le joueur blessé choisit la cible de Bladegriff Prototype (PR 782).
 - Nouvelle compétence `decoupage-module` (découpage du moteur par script) et scripts de découpage versionnés dans `scripts/outils/`, pour que tous les comptes Claude y aient accès. (PR 781)
