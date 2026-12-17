@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Interne : le module des choix de cartes du moteur est découpé en neuf fichiers par famille de choix, sans changement de jeu (PR 780).
 - Ménage du dépôt : `.rgignore`, scripts de brouillon supprimés, exports inutiles retirés (PR 776).
 - Docs : journal des lots archivé (etat-chantiers.md 128 Ko → 6 Ko), CLAUDE.md allégé (17,7 → 13,3 Ko, détail dans docs/connaissances/consignes-detaillees.md) pour que chaque fil relise moins de texte. Aucun changement de comportement. (PR 775)
 - Docs : état des lieux du dépôt pour économiser des tokens, avec 9 lots de nettoyage chiffrés (PR 774).
