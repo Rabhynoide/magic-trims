@@ -6,7 +6,7 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 |---|---|
 | [`etat-chantiers.md`](etat-chantiers.md) | État chiffré du moteur et des chantiers par famille d'effets : fait, restes chiffrés, où reprendre |
 | [`ecarts.md`](ecarts.md) | Écarts aux règles ouverts, par famille (gravité, coût, priorité) : prendre une famille entière |
-| [`preferences-et-workflow.md`](preferences-et-workflow.md) | Préférences du user, file de travail, façon de fusionner, économie de tokens |
+| [`preferences-et-workflow.md`](preferences-et-workflow.md) | Préférences du user, choix du modèle, façon de fusionner, économie de tokens |
 | [`suivi-ajout-deck.md`](suivi-ajout-deck.md) | Une ligne par deck ajouté : modèle, taille du fil, durée, cartes gagnées |
 | [`tests-interface.md`](tests-interface.md) | Tests d'interface Playwright + Electron : lancer, scénarios, `data-testid`, CI |
 | [`consignes-detaillees.md`](consignes-detaillees.md) | Détail déplacé de `CLAUDE.md` : rôles des compétences, Discord, version du moteur, deux Claude |
