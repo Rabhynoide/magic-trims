@@ -159,7 +159,7 @@ export type EffectPart1 =
   | { type: "sacrificeOneReveal" }
   /** `permanents` : cartes d'artefact et/ou d'enchantement non-Aura de valeur de mana X ou moins (Dance of the Manse) ;
    *  `upTo` : « jusqu'à X » (aucun minimum) ; `bigX` : si X vaut 6 ou plus, elles sont aussi des créatures 4/4. */
-  | { type: "returnCards"; count: number | "X"; /** Port of Karfell : « return a creature card from your graveyard to the battlefield tapped » (choix obligatoire s'il y en a un, arrive engagée). */ required?: boolean; tapped?: boolean; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean; permanents?: boolean; upTo?: boolean; bigX?: boolean }
+  | { type: "returnCards"; /** Bloodline Bidding : « return all creature cards of the chosen type » : toutes les cartes qui conviennent, sans choix. */ all?: boolean; count: number | "X"; /** Port of Karfell : « return a creature card from your graveyard to the battlefield tapped » (choix obligatoire s'il y en a un, arrive engagée). */ required?: boolean; tapped?: boolean; chosenType?: boolean; allIfForetold?: boolean; sacrificeAtEnd?: boolean; permanents?: boolean; upTo?: boolean; bigX?: boolean }
   /** Horde of Notions : la carte ciblée du cimetière se joue gratuitement ce tour-ci. */
   /**
    * Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." » :

@@ -69,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -424,3 +424,25 @@ describe("Kardur, Doomscourge", () => {
   });
 });
 void nextStepNoBlocks;
+
+describe("Bloodline Bidding", () => {
+  it("le type de créature est choisi en lançant le sort : toutes les cartes de ce type reviennent, les autres restent", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, other: string, theirs: string, bidding: string;
+    [g, a] = put(g, "p1", creature("Diable A", 1, 1, { typeLine: "Creature — Devil" }));
+    [g, b] = put(g, "p1", creature("Diable B", 2, 2, { typeLine: "Creature — Devil" }), 1);
+    [g, other] = put(g, "p1", creature("Ours", 2, 2), 2);
+    [g, theirs] = put(g, "p2", creature("Diable adverse", 1, 1, { typeLine: "Creature — Devil" }));
+    for (const id of [a, b, other, theirs]) {
+      const r = applyAction(g, { actorId: "p1", action: { type: "moveCard", cardId: id, to: "graveyard" } as never });
+      if (!r.ok) throw new Error(r.error);
+      g = r.state;
+    }
+    [g, bidding] = inHand(g, "p1", real("Bloodline Bidding"), 0);
+    g = resolveAll(act(mana(g, "p1", "CCCCCCBB"), "p1", { type: "castSpell", cardId: bidding, chosenType: "Devil" }));
+    expect(g.cards[a]!.zone).toBe("battlefield");
+    expect(g.cards[b]!.zone).toBe("battlefield");
+    expect(g.cards[other]!.zone).toBe("graveyard");
+    expect(g.cards[theirs]!.zone).not.toBe("battlefield");
+  });
+});

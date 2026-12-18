@@ -158,7 +158,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       }
       return /\bCreature\b/.test(t) && (!effect.chosenType || (!!type && typeLineHasCreatureType(t, d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", type)));
     });
-    const count = effect.allIfForetold && card.foretold ? options.length : effect.count === "X" ? (card.xValue ?? 0) : effect.count;
+    const count = effect.all || (effect.allIfForetold && card.foretold) ? options.length : effect.count === "X" ? (card.xValue ?? 0) : effect.count;
     if (options.length === 0 || (options.length <= count && !effect.upTo)) {
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;
