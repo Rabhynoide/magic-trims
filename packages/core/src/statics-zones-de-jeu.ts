@@ -96,6 +96,12 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     }).length;
     if (need && n >= need) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   }
+  // Gravecrawler : « You may cast this card from your graveyard as long as you control a Zombie. » (un permanent de ce sous-type ou de ce type).
+  const ownKind = /^You may cast this card from your graveyard as long as you control an? ([A-Z][a-z]+)\.?$/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  if (ownKind && g.players[playerId]!.zones.battlefield.some((id) => {
+    const c = g.cards[id]!;
+    return hasCreatureType(g, c, ownKind[1]!) || new RegExp(`\\b${ownKind[1]!}\\b`).test(cardTypeLine(g, c));
+  })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
@@ -263,6 +269,7 @@ export function grantedAltCosts(g: GameState, playerId: PlayerId, card: CardInst
       if (st.kind !== "castAltGrant") continue;
       if (st.zones !== "any" && !(st.zones as string[]).includes(zone)) continue;
       if (st.spellTypes && !st.spellTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (st.spellSubtype && !new RegExp(`\\b${st.spellSubtype}\\b`).test(typeLine.split("—")[1] ?? "")) continue;
       if (st.colorless && (g.cardData[card.cardId]?.colors.length ?? 0) > 0) continue;
       if (st.oncePerTurn && ((!st.anyTurn && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number)) continue;
       if (st.maxMvCounters !== undefined && (g.cardData[card.cardId]?.manaValue ?? 0) > (source.counters[st.maxMvCounters] ?? 0)) continue;

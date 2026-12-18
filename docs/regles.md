@@ -54,6 +54,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Deck Rograkh & Ardenn (cartes simples) | `docs/regles/deck-rograkh-ardenn.md` | 13 |
 | Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
+| Deck Wilhelt, the Rotcleaver (cartes simples) | `docs/regles/deck-wilhelt-simples.md` | 8 |
 | Deck Wilhelt, the Rotcleaver (cartes délicates : The Scarab God, Cleaver Skaab, Victimize) | `docs/regles/deck-wilhelt-delicates.md` | 5 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 

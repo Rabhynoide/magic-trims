@@ -58,6 +58,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: target({ label: targetsYours ? `${label} qui vous cible ou cible l'une de vos créatures` : label, stackAbility, ...(spell ? { spell } : {}), ...(targetsYours ? { targetsYours: true } : {}) }) });
     return true;
   }
+  // Keep Safe : « Counter target spell that targets a permanent you control. » (une des cibles du sort est un permanent que vous contrôlez).
+  if (/^counter target spell that targets a permanent you control$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort qui cible un permanent que vous contrôlez", spell: { types: [], notTypes: [] }, targetsYourPermanent: true }) });
+    return true;
+  }
   if ((m = /^counter target (?:(.+) )?spell(?: unless its controller pays (?:((?:\{[^}]+\})+)(?: plus an additional \{(\d+)\} for each (.+))?|\{(\d+)\} for each (.+?)|\{X\}, where X is (.+?)))?$/i.exec(s))) {
     const spec = m[1] ? parseSpellFilter(m[1]) : { types: [], notTypes: [] };
     if (!spec) {

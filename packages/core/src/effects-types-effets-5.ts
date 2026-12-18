@@ -80,7 +80,7 @@ export type EffectPart5 =
   /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
   | { type: "chooseColorExileOthers" }
   | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
-  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.
@@ -112,7 +112,7 @@ export type EffectPart5 =
   | { type: "extraCounterKindTarget"; target: number }
   | { type: "extraCounterKindEach"; filter: PermanentFilter }
   /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
-  | { type: "sacrificeAny"; filter: PermanentFilter }
+  | { type: "sacrificeAny"; filter: PermanentFilter; /** Ravenous Rotbelly : « sacrifice up to three Zombies » (au plus). */ max?: number; /** Empty the Laboratory : « sacrifice X Zombies » (exactement ce nombre, au plus ce que le joueur a : 701.21). */ count?: Amount }
   | { type: "untapSelf"; /** « untap it » : la créature de l'événement du déclencheur (sinon la source). */ event?: boolean }
   /**
    * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible

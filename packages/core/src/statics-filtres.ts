@@ -115,7 +115,7 @@ export function parsePermanentSubject(text: string): PermFilter | null {
     const base = parsePermanentSubject(t.slice(0, statSuffix.index));
     return base && !base.stat ? { ...base, stat: { stat: statSuffix[1]!.toLowerCase() as "power" | "toughness", cmp: statSuffix[3]!.toLowerCase() === "greater" ? "ge" : "le", n: parseInt(statSuffix[2]!, 10) } } : null;
   }
-  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate))*)$/i.exec(t);
+  const kwFilter = / (with|without) ((?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed)(?:(?:,| or|,? or) (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|double strike|defender|hexproof|indestructible|shadow|horsemanship|fear|intimidate|decayed))*)$/i.exec(t);
   if (kwFilter) {
     const base = parsePermanentSubject(t.slice(0, kwFilter.index));
     const keywords = kwFilter[2]!.toLowerCase().split(/,? or |, /).filter(Boolean);
@@ -445,6 +445,12 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
   // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).
   const bare = /^((?:other )?(?:(?:white|blue|black|red|green|non[a-z]+) )?(?:creatures|lands|artifacts|enchantments))( with(?:out)? (?:flying|reach|trample|haste|vigilance|menace|deathtouch|lifelink|first strike|defender))? (gets? .+|ha(?:s|ve) .+)$/i.exec(line);
   if (bare) return parseAnthem(`${bare[1]!} on the battlefield${bare[2] ?? ""} ${bare[3]!}`, noQuoted);
+  // Lord of the Undead, Zombie Master : « Other Zombie creatures get +1/+1 », « Other Zombies have "…" » (un sous-type, tous les contrôleurs).
+  const bareSubtype = /^((?:Other )?[A-Z][a-z]+(?: creatures|s)) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  if (bareSubtype && !/^(?:Other )?(?:All|Each|Enchanted|Equipped|Creatures|Lands|Artifacts|Enchantments|Players|Permanents)\b/.test(bareSubtype[1]!)) {
+    const read = parseAnthem(`${bareSubtype[1]!} on the battlefield ${bareSubtype[2]!}`, noQuoted);
+    if (read) return read;
+  }
   // Sylvan Advocate : « As long as you control six or more lands, … land creatures you control get +2/+2 » : la condition en tête.
   const lead = /^as long as ([^,]+), (.+)$/i.exec(line);
   if (lead) return parseAnthem(`${lead[2]!} as long as ${lead[1]!}`, noQuoted);

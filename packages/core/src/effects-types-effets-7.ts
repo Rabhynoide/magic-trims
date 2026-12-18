@@ -162,7 +162,7 @@ export type EffectPart7 =
   /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
   | { type: "exileAllButBottom"; target: number }
   /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
-  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop" }
+  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop"; /** Isolated Watchtower : « a basic land card » (supertype de base). */ basic?: true; /** « …onto the battlefield tapped ». */ tapped?: true; /** « you may reveal the top card » : le joueur choisit de révéler ou non. */ mayReveal?: true }
   /**
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
    * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).

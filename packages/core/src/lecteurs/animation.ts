@@ -368,6 +368,24 @@ export function lireAnimation(c: Lecture): boolean {
     result.maxXPlayers = true;
     return true;
   }
+  // Empty the Laboratory : « Sacrifice X Zombies, then reveal cards from the top of your library until you reveal a number of Zombie creature cards equal to the number of Zombies sacrificed this way.
+  // Put those cards onto the battlefield and the rest on the bottom of your library in a random order. » (la phrase est coupée à « , then »).
+  if ((m = /^sacrifice X ([A-Z][a-z]+)s$/i.exec(s)) && sentences.some((x) => /^(?:then )?reveal cards from the top of your library until you reveal a number of /i.test(x))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "sacrificeAny", filter: { ...filter, controller: "you" }, count: "X" });
+      return true;
+    }
+  }
+  if (
+    (m = /^reveal cards from the top of your library until you reveal a number of ([A-Z][a-z]+) creature cards equal to the number of \1s sacrificed this way$/i.exec(s)) &&
+    result.effects.at(-1)?.type === "sacrificeAny" &&
+    sentences.some((x) => /^put those cards onto the battlefield and the rest on the bottom of your library in a random order\.?$/i.test(x))
+  ) {
+    result.effects.push({ type: "revealUntil", types: ["creature"], subtype: m[1]!, to: "battlefield", count: "event" });
+    followUps.push(/^put those cards onto the battlefield and the rest on the bottom/i);
+    return true;
+  }
   // Open the Way : « Reveal cards from the top of your library until you reveal X land cards. Put those land cards onto the battlefield tapped and the rest
   // on the bottom of your library in a random order. »
   if (

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Deck Wilhelt, cartes simples (Sonnet) : délabrement, seigneurs « Other Zombie », terrains aux noms différents (comptage corrigé), Gravecrawler, Rooftop Storm, déclenchement par lot, Pièces, sacrifice de Zombies | 114 | 20 180 → 20 236 | deck 100 % une fois la PR 790 fusionnée |
 | 18/12 | Deck Wilhelt, cartes délicates (Opus, PR 790) : copie « sauf 4/4 Zombie noir » (types de créature remplacés), copie de la carte ciblée exilée, copies de la créature sacrifiée, « and you scry X », Victimize | 113 | 20 176 → 20 180 | 17 cartes simples du deck dans un autre fil |
 | 18/12 | Deck Rograkh & Ardenn, cartes simples (Sonnet) : Équipements attachés par effet, coûts et vitesse d'équipement, protection contre les créatures, recherche d'un Équipement, Sunforger, Akiri, Baird | 112 | 20 133 → 20 176 | deck Rograkh & Ardenn terminé à 100 % avec Andúril |
 | 18/12 | Deck Rograkh & Ardenn, carte délicate (Opus) : Andúril, jetons « instead » engagés et attaquants si la créature équipée est légendaire | 111 | 20 132 → 20 133 | 20 cartes simples du deck dans un autre fil |

@@ -489,7 +489,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = heroTurn[3]!;
       }
       // Délire, seuil… : « if there are four or more card types among cards in your graveyard, … » (les conditions des « as long as », lues par `parseStaticCondition`).
-      const stateIf = /^if (an opponent is the monarch|it's the first combat phase of (?:the|your) turn|it's your main phase|an? land entered the battlefield under your control this turn.*?|an? creature entered the battlefield under (?:your|an opponent's) control this turn|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control three or more creatures with different |you control a creature with power greater than its |a permanent left the battlefield |a card is exiled with|\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
+      const stateIf = /^if (an opponent is the monarch|it's the first combat phase of (?:the|your) turn|it's your main phase|an? land entered the battlefield under your control this turn.*?|an? creature entered the battlefield under (?:your|an opponent's) control this turn|(?:there (?:are|is) |you descended|you control no |you(?:'ve| have)? (?:gained|attacked|cast|drawn|the city's|completed)|you didn't activate a loyalty |you're |you have (?!\d+ or more life)|an opponent (?:has \w+ or more \w+|is poison)|an? creature died|(?:another|an?) [A-Z][a-z]+ died under |you control \w+ or more lands with different |you control three or more creatures with different |you control a creature with power greater than its |a permanent left the battlefield |a card is exiled with|\w+ or more players have lost|the number of .+? is greater than the number of ).+?), (.+)$/i.exec(body);
       const stateCond = stateIf ? parseStaticCondition(stateIf[1]!) : null;
       if (stateIf && stateCond && (stateCond.kind !== "self" || ["firstCombatPhase", "firstCombatPhaseYourTurn", "yourMainPhase"].includes(stateCond.state)) && stateCond.kind !== "targets") {
         ifState = { ...ifState, condition: stateCond };
@@ -534,6 +534,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (notKind && condition?.on === "dies" && condition.self) {
         ifDiedNotSubtype = notKind[1]!;
         body = notKind[2]!;
+      }
+      // Wilhelt : « Whenever another Zombie you control dies, if it didn't have decayed, … » : mots-clés de la dernière information connue (603.10a), comme « a creature without flying dies ».
+      const didntHave = /^if it didn't have ([a-z ]+), (.+)$/i.exec(body);
+      if (didntHave && condition?.on === "dies" && !condition.self && !condition.keyword) {
+        condition = { ...condition, keyword: { keywords: [didntHave[1]!.toLowerCase()], without: true } };
+        conditions = [condition, ...(conditions?.slice(1) ?? [])];
+        body = didntHave[2]!;
       }
       // Renommée (702.112a) : « if it isn't renowned ».
       const notRenowned = /^if (?:it|~) isn't renowned, (.+)$/i.exec(body);

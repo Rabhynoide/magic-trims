@@ -268,7 +268,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
           return n + [...cost.matchAll(/\{([^}]+)\}/g)].filter((m) => m[1]!.toUpperCase().split("/").some((s) => spec.colors.includes(s))).length;
         }, devotionBonus(g, me.id));
     case "namedLands":
-      return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name)).size;
+      return new Set(battlefield(g).filter((c) => c.controllerId === me.id && stateTypeLine(stateOf(g, c)).includes("Land")).map((c) => stateOf(g, c).name ?? g.cardData[c.cardId]?.faces?.[c.faceIndex]?.name ?? g.cardData[c.cardId]?.name ?? c.instanceId)).size;
     case "drawnThisTurn":
       return me.drawsThisTurn?.turn === g.turn.number ? me.drawsThisTurn.count : 0;
     case "attached": {

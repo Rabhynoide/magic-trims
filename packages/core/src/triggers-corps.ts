@@ -316,6 +316,16 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);
   if (mayHave) return { effects: parseSpellEffects(cap(`${mayHave[1]!} ${mayHave[2]!.toLowerCase()}s ${mayHave[3]!}`), "~"), optional: true };
+  // Hordewing Skaab : « you may draw cards equal to the number of opponents dealt damage this way. If you do, discard that many cards » (accepter = piocher, puis défausser autant).
+  if (/^you may draw cards equal to the number of opponents dealt damage this way\. If you do, discard that many cards\.?$/i.test(text)) {
+    return { effects: { targets: [], effects: [{ type: "discardChoose", count: 0, countEvent: true, drawFirst: "event" }], unknown: [] }, optional: true };
+  }
+  // Gempalm Polluter : « you may have target player lose life equal to the number of Zombies on the battlefield » (accepter = l'effet a lieu).
+  const mayLose = /^you may have (target player|target opponent|each opponent|that player) lose ([^.]+)\.?$/i.exec(text);
+  if (mayLose) {
+    const parsed = parseSpellEffects(cap(`${mayLose[1]!} loses ${mayLose[2]!}`), "~");
+    if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
+  }
   // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.
   const energyReflex = /^you may pay ((?:\{E\})+)\. When you do, (choose (?:one|two|one or more|one or both)\b.+)$/is.exec(bare);
   if (energyReflex) {

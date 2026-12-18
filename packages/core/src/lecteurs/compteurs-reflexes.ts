@@ -107,6 +107,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
     return true;
   }
+  // Ravenous Rotbelly : « you may sacrifice up to three Zombies » (facultatif : on peut s'arrêter à tout moment).
+  if ((m = /^(?:you may )?sacrifice up to (\w+) (.+)$/i.exec(s)) && NUMBER_WORDS[m[1]!.toLowerCase()] && parsePermanentFilter(m[2]!.replace(/s$/i, "")) && /^when you sacrifice one or more /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[2]!.replace(/s$/i, ""))!, controller: "you" }, max: NUMBER_WORDS[m[1]!.toLowerCase()]! });
+    return true;
+  }
   if ((m = /^when you sacrifice one or more (.+?) this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "sacrificeAny") {
     const body = parseSpellEffects(m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1), "~");
     result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, sacrificedThisWay: true });

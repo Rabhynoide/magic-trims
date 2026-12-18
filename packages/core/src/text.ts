@@ -216,6 +216,8 @@ export function keywordReminderLines(line: string): string[] | null {
   }
   // Démonstration (702.144a).
   if (/^demonstrate$/i.test(l)) return ["When you cast this spell, you may copy it. If you do, choose an opponent to also copy it."];
+  // Décomposition (702.147a) : une capacité statique (ne peut pas bloquer) et une capacité déclenchée (sacrifice en fin de combat).
+  if (/^decayed$/i.test(l)) return ["This creature can't block.", "When this creature attacks, sacrifice it at end of combat."];
   if (/^living weapon$/i.test(l)) return ["When this Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this Equipment to it."];
   if ((m = /^vanishing (\d+)$/i.exec(l))) {
     return [`This permanent enters with ${counters(n(m[1]!), "time")} on it.`, VANISHING_UPKEEP, "When the last time counter is removed from this permanent, sacrifice this permanent."];

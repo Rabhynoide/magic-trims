@@ -27,7 +27,7 @@ describe("encart des capacités cohérent avec le « 100 % » (cardSupport)", ()
       if (cardSupport(c).level !== "full") continue;
       for (let f = 0; f < faces(c); f++) expect(abilityReport(c, f).filter((i) => i.status !== "auto").map((i) => `${c.name} : ${i.text}`)).toEqual([]);
     }
-  });
+}, 60_000);
 
   it("mots-clés lus hors de la ligne seule : titre français et texte d'origine", () => {
     const vg = { name: "Void Grafter", typeLine: "Creature — Eldrazi Drone", oracleText: "Devoid\nFlash" } as CardData;

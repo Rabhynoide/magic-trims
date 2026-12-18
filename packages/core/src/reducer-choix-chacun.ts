@@ -22,7 +22,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;
       const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
-      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.count;
+      const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
       if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };
         continue;

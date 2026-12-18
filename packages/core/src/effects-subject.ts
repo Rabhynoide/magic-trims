@@ -168,6 +168,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const fraction = { half: 2, third: 3, quarter: 4, tenth: 10 }[m[1]!.toLowerCase() as "half"]!;
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction, filter: { ...filter, controller: "you" } }];
   }
+  // Ravenous Rotbelly : « each opponent sacrifices that many creatures of their choice » (autant que de Zombies sacrifiés, `eventAmount` de la capacité réflexe).
+  if ((m = /^sacrifices? that many (.+?)(?: of their choice)?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+    const filter = parsePermanentFilter(m[1]!.replace(/^creatures$/i, "creature"));
+    if (filter) return [{ type: "sacrificeMany", who: who(), count: 0, countEvent: true, filter: { ...filter, controller: "you" } }];
+  }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
   if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));

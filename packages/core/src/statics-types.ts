@@ -354,7 +354,7 @@ export type StaticAbility =
    * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
-  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; /** Rooftop Storm : « Zombie creature spells you cast » (sous-type du sort). */ spellSubtype?: string; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
   /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
@@ -789,7 +789,7 @@ export type StaticCondition =
   /** « if it targets a tapped creature » (Fate of the Sun-Cryst) : une des cibles choisies en lançant le sort correspond au filtre. */
   | { kind: "targets"; filter: PermanentFilter }
   /** Verge Rangers : « an opponent controls more lands than you » (un adversaire suffit). */
-  | { kind: "opponentControlsMore"; filter: PermFilter }
+  | { kind: "opponentControlsMore"; filter: PermFilter; /** Isolated Watchtower : « at least two more lands than you » (écart minimal ; 1 par défaut). */ by?: number }
   /** Beza, the Bounding Spring : « an opponent has more life than you », « an opponent has more cards in hand than you » (un adversaire suffit). */
   | { kind: "opponentHasMore"; stat: "life" | "hand" }
   /** Hagra Mauling : « an opponent controls no basic lands » (un adversaire suffit ; le filtre est lu « you control » et compté chez chaque adversaire). */

@@ -1,7 +1,7 @@
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, matchesCardInHand, permanentLabel, type Effect, typeLineMatches } from "./effects.js";
 import { manaValueOfCost } from "./triggers.js";
-import { suspendInfo, typeLineHasCreatureType, sharesCreatureType } from "./statics.js";
+import { staticConditionHolds, suspendInfo, typeLineHasCreatureType, sharesCreatureType } from "./statics.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { TYPE_FR } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
@@ -19,33 +19,43 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   const { g, card, targets, legal, controller } = c;
   // Greater Good : « discard three cards » (choisies dans la main).
   if (effect.type === "discardChoose") {
+    // Hordewing Skaab : « discard that many cards » (le nombre d'adversaires blessés, `eventAmount`).
+    const count = effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
     if (effect.drawFirst !== undefined && !card.drewFirst) {
-      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0, card.ability?.sacrificedStats));
+      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0, card.ability?.sacrificedStats, undefined, card.ability?.eventAmount ?? 0));
       card.drewFirst = true;
     }
     if (effect.unlessCostNonbasicLand && card.ability?.sacrificedNonbasicLandType) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
+    if (effect.unlessCond && staticConditionHolds(g, effect.unlessCond, card.ability ? (g.cards[card.ability.sourceId] ?? card) : card)) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
     const options = [...controller.zones.hand];
+    if (count <= 0 && !effect.optional) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
     const typed = effect.unlessType ? options.filter((id) => new RegExp(`\\b${effect.unlessType}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")) : [];
     if (effect.optional) {
       if (options.length === 0) {
         card.choices = { ...(card.choices ?? {}), [index]: [] };
         return false;
       }
-      card.cardChoice = { index, options, min: 0, max: Math.min(effect.count, options.length), label: `Tu peux défausser ${effect.anyNumber ? "autant de cartes que tu veux" : plural(effect.count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""}${effect.learn ? " (apprendre)" : ""}` };
+      card.cardChoice = { index, options, min: 0, max: Math.min(count, options.length), label: `Tu peux défausser ${effect.anyNumber ? "autant de cartes que tu veux" : plural(count, "carte")}${effect.thenDraw ? ` pour piocher ${plural(effect.thenDraw, "carte")}` : ""}${effect.learn ? " (apprendre)" : ""}` };
       return true;
     }
-    if (options.length <= effect.count && typed.length === 0) {
+    if (options.length <= count && typed.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;
     }
     if (typed.length > 0) {
-      card.cardChoice = { index, options, min: 1, max: Math.min(effect.count, options.length), label: `Choisis ${plural(effect.count, "carte")} de ta main à défausser (une seule suffit si c'est une carte ${effect.unlessType === "artifact" ? "d'artefact" : effect.unlessType})`, lessIfType: effect.unlessType! };
+      card.cardChoice = { index, options, min: 1, max: Math.min(count, options.length), label: `Choisis ${plural(count, "carte")} de ta main à défausser (une seule suffit si c'est une carte ${effect.unlessType === "artifact" ? "d'artefact" : effect.unlessType})`, lessIfType: effect.unlessType! };
       return true;
     }
-    card.cardChoice = { index, options, min: effect.count, max: effect.count, label: `Choisis ${plural(effect.count, "carte")} de ta main à ${effect.exileLinked ? "exiler" : "défausser"}` };
+    card.cardChoice = { index, options, min: count, max: count, label: `Choisis ${plural(count, "carte")} de ta main à ${effect.exileLinked ? "exiler" : "défausser"}` };
     return true;
   }
   // Cavalier of Gales : les cartes de la main à remettre sur le dessus.
