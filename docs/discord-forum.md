@@ -1,7 +1,7 @@
 # Signalement des bugs : appli → forum Discord → issues GitHub
 
 1. **Bouton « 🐞 Signaler un bug »** (accueil, salon, partie ; `app/…/components/BugReport.tsx`) : capture de la fenêtre, titre, « ce qui s'est passé », « ce que j'attendais ». Envoi au serveur maison (`POST /api/bug-reports`, `central/src/handler.ts`), qui ouvre un post dans le forum `bug` par le webhook `DISCORD_BUGS_WEBHOOK_URL` (`DISCORD_BUGS_TAG_IDS` facultatif ; réglages dans `docs/serveur-maison.md`). Aucun jeton dans l'appli. Sans serveur : « Enregistrer sur ce PC » (`rapports-bugs/` du dossier de données).
-2. **Relais** (`.github/workflows/discord-forum.yml`, toutes les 15 minutes (hh:07, :22, :37, :52), `scripts/discord-forum/relais.mts` + `logique.mts`) : lit le forum par l'API REST de Discord (bot jamais « en ligne »), ne relaie un fil que si le user y a écrit un message qui **commence** par « accepté » (casse et accents indifférents ; « pas accepté », « refusé », bots et webhooks ne comptent pas). Issue avec les labels `discord`, `a-verifier` (+ `bug` / `enhancement` selon l'étiquette du forum) et le marqueur caché `<!-- discord-fil:<id> -->` (un fil n'est relayé qu'une fois, même issue fermée).
+2. **Relais** (`.github/workflows/discord-forum.yml`, toutes les 15 minutes (hh:07, :22, :37, :52), `scripts/discord-forum/relais.mts` + `logique.mts`) : lit le forum par l'API REST de Discord (bot jamais « en ligne »), relaie **tout fil actif** sans attendre de « accepté » (un fil déjà archivé n'est repris que s'il porte un message de l'approbateur qui **commence** par « accepté » : casse et accents indifférents, bots et webhooks ne comptent pas). Issue avec les labels `discord`, `a-verifier` (+ `bug` / `enhancement` selon l'étiquette du forum) et le marqueur caché `<!-- discord-fil:<id> -->` (un fil n'est relayé qu'une fois, même issue fermée).
 3. **Réponse au joueur** (même workflow, même passage) : un commentaire de l'issue qui **commence** par `Réponse Discord :` est recopié, une seule fois, dans le post d'origine (retrouvé par le marqueur `<!-- discord-fil:<id> -->` de l'issue). Voir « Répondre au joueur » plus bas.
 4. **Vérification par Claude**, seulement quand le user dit « vérifie les signalements Discord » (pas de tâche planifiée) : voir plus bas.
 
@@ -42,7 +42,7 @@ Lister `gh api 'repos/Rabhynoide/magic-trims/issues?labels=a-verifier&state=open
 
 ## Pièges rencontrés
 
-- Sans **Message Content Intent**, le texte des messages arrive vide : aucun « accepté » n'est vu (le journal de l'action le dit).
+- Sans **Message Content Intent**, le texte des messages arrive vide : aucun « accepté » n'est vu (les fils archivés ne sont plus relayés) (le journal de l'action le dit).
 - Les identifiants Discord sont des **variables** GitHub, pas des secrets : un secret mal rangé = « non configuré ».
 - Le webhook des bugs doit être créé **sur le forum** (un webhook de salon ne sait pas ouvrir de fil).
 - Une session Claude n'atteint pas le CDN de Discord (403) et ses liens expirent : d'où la copie des pièces jointes sur `rapports-discord`.

@@ -1,7 +1,7 @@
 name: Forum Discord vers issues
 
 # Toutes les 15 minutes : lit le forum Discord « bug / suggestion », crée une
-# issue pour chaque post où l'approbateur a répondu « accepté », et recopie dans
+# issue pour chaque post actif (plus d'attente de « accepté »), et recopie dans
 # le post les commentaires d'issue « Réponse Discord : … » (réponse au joueur).
 # Réglages (docs/discord-forum.md) : secret DISCORD_TOKEN ; variables
 # DISCORD_GUILD_ID, DISCORD_FORUM_ID, DISCORD_APPROBATEUR_ID (et

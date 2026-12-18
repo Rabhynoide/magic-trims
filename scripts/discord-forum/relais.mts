@@ -2,7 +2,7 @@
 // `.github/workflows/discord-forum.yml` (aucun serveur à héberger : le bot n'a
 // pas besoin d'être « en ligne », on lit seulement l'API REST de Discord).
 //
-// Pour chaque fil du forum ayant un message « accepté » de l'approbateur et pas
+// Pour chaque fil actif du forum (plus d'attente de « accepté »), pas
 // encore relayé, crée une issue GitHub (labels `discord`, `a-verifier`, plus
 // `bug` / `enhancement` selon l'étiquette du forum). Docs : docs/discord-forum.md.
 //
@@ -93,12 +93,15 @@ async function github<T>(chemin: string, init: RequestInit = {}): Promise<T> {
 }
 
 /** Fils actifs du forum + fils archivés récents (un fil inactif s'archive seul). */
-async function filsDuForum(): Promise<FilForum[]> {
+async function filsDuForum(): Promise<(FilForum & { archive: boolean })[]> {
   const actifs = await discord<{ threads: FilForum[] }>(`/guilds/${serveurId}/threads/active`);
   const archives = await discord<{ threads: FilForum[] }>(
     `/channels/${forumId}/threads/archived/public?limit=100`,
   );
-  const tous = [...actifs.threads.filter((f) => f.parent_id === forumId), ...archives.threads];
+  const tous = [
+    ...actifs.threads.filter((f) => f.parent_id === forumId).map((f) => ({ ...f, archive: false })),
+    ...archives.threads.map((f) => ({ ...f, archive: true })),
+  ];
   return [...new Map(tous.map((f) => [f.id, f])).values()];
 }
 
@@ -304,9 +307,11 @@ async function principal(): Promise<void> {
   for (const fil of fils) {
     if (dejaFaits.has(fil.id)) continue;
     const messages = await messagesDuFil(fil.id);
+    // Plus d'attente de « accepté » : tout fil actif est relayé. Un fil déjà archivé
+    // (ancien) n'est repris que s'il porte un « accepté » (évite d'inonder le dépôt d'anciens posts).
     const approbation = trouverApprobation(messages, approbateurId);
-    if (!approbation) {
-      console.log(`Fil ${fil.id} non relayé : ${diagnosticSansApprobation(messages, approbateurId)}.`);
+    if (fil.archive && !approbation) {
+      console.log(`Fil ${fil.id} archivé sans « accepté » : non relayé (${diagnosticSansApprobation(messages, approbateurId)}).`);
       continue;
     }
 
