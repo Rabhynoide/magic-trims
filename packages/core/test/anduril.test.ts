@@ -41,7 +41,7 @@ function settle(g: GameState, max = 60): GameState {
 }
 const spirits = (g: GameState) => Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && g.cardData[c.cardId]?.typeLine?.includes("Spirit"));
 
-function attackWith(creature: CardData): GameState {
+function attackWith(creature: CardData, beforeResolve?: (g: GameState, host: string) => GameState): GameState {
   let g = newTestGame(2, 7);
   g = act(g, "p1", { type: "nextStep", to: "main1" });
   let host: string, anduril: string;
@@ -51,6 +51,7 @@ function attackWith(creature: CardData): GameState {
   g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
   g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: host, defender: "p2" }] });
   g = advanceUntil(g, (s) => s.stack.length > 0 || s.turn.step !== "declareAttackers", 10);
+  if (beforeResolve) g = beforeResolve(g, host);
   return settle(g);
 }
 
@@ -77,5 +78,32 @@ describe("Andúril, Flame of the West", () => {
       expect(c.tapped).toBe(true);
       expect(g.combat?.attackers[c.instanceId]).toBe("p2");
     }
+  });
+
+  it("608.2h : la créature légendaire partie avant la résolution compte encore comme légendaire (dernière information connue)", () => {
+    const g = attackWith(fakeCard("Héros", { typeLine: "Legendary Creature — Human Warrior", power: "2", toughness: "2" }), (s, host) => {
+      expect(s.stack.length).toBeGreaterThan(0);
+      return act(s, "p1", { type: "moveCard", cardId: host, to: "graveyard", force: true });
+    });
+    const t = spirits(g);
+    expect(t).toHaveLength(2);
+    for (const c of t) expect(g.combat?.attackers[c.instanceId]).toBe("p2");
+  });
+
+  it("608.2h : un Clone copiant une créature légendaire, parti avant la résolution, compte comme légendaire (pas sa carte imprimée)", () => {
+    const g = attackWith(fakeCard("Héros", { typeLine: "Legendary Creature — Human Warrior", power: "2", toughness: "2" }), (s, host) => {
+      s = structuredClone(s);
+      // Le permanent est une copie : sa carte d'origine (hors du champ de bataille) est un Clone non légendaire.
+      const cloneData = fakeCard("Clone", { typeLine: "Creature — Shapeshifter", power: "0", toughness: "0" });
+      const base = "clone-base";
+      s.cardData[base] = { ...cloneData, id: base };
+      s.cards[host]!.copyBaseId = base;
+      s = act(s, "p1", { type: "moveCard", cardId: host, to: "graveyard", force: true });
+      expect(s.cardData[s.cards[host]!.cardId]!.name).toBe("Clone");
+      return s;
+    });
+    const t = spirits(g);
+    expect(t).toHaveLength(2);
+    for (const c of t) expect(g.combat?.attackers[c.instanceId]).toBe("p2");
   });
 });

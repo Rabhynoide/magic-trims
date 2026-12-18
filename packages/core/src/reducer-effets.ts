@@ -105,8 +105,12 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) continue;
     }
     if (effect.ifEventLegendary) {
-      const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
-      if (!ev || /\bLegendary\b/.test(currentTypeLine(g, ev)) === !!effect.ifEventLegendary.not) continue;
+      // 608.2h : la créature encore sur le champ de bataille (même objet) est lue telle qu'elle est ; partie, sa dernière information connue.
+      const ab = source.ability;
+      const ev = ab?.eventCardId ? g.cards[ab.eventCardId] : undefined;
+      const same = !!ev && ev.zone === "battlefield" && (ab?.eventCardMoves === undefined || (ev.moves ?? 0) === ab.eventCardMoves);
+      const typeLine = !ev ? undefined : same ? currentTypeLine(g, ev) : (ev.lastKnown?.typeLine ?? currentTypeLine(g, ev));
+      if (typeLine === undefined || /\bLegendary\b/.test(typeLine) === !!effect.ifEventLegendary.not) continue;
     }
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
