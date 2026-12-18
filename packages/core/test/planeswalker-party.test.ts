@@ -441,6 +441,21 @@ describe("Combat autour des planeswalkers", () => {
     g = attackOn(g, "p2", [{ id: b1, defender: "p1" }]);
     expect(g.players.p2!.life).toBe(life - 2);
   });
+  it("Norn's Annex : le joueur choisit de payer {W/P} en PV même s'il a du mana blanc (107.4f)", () => {
+    let g = toMain(newTestGame(2));
+    let b1: string, b2: string;
+    [g] = put(g, "p1", real("Norn's Annex"));
+    g = toP2Main(g);
+    [g, b1] = put(g, "p2", bear("A"), 0);
+    [g, b2] = put(g, "p2", bear("B"), 1);
+    const life = g.players.p2!.life;
+    g = act(g, "p2", { type: "nextStep", to: "declareAttackers" });
+    g = mana(g, "p2", "WW");
+    // Un {W/P} en PV, l'autre en mana blanc.
+    g = act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: b1, defender: "p1" }, { cardId: b2, defender: "p1" }], phyrexianLife: 1 });
+    expect(g.players.p2!.life).toBe(life - 2);
+    expect(g.players.p2!.manaPool.W).toBe(1);
+  });
   it("Mangara : piocher quand un adversaire attaque avec deux créatures ou plus (joueur et/ou planeswalkers)", () => {
     let g = toMain(newTestGame(2));
     let walker: string, b1: string, b2: string;

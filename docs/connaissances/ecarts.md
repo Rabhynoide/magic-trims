@@ -14,7 +14,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 3 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 12 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 6 | d | S | 4 |
+| 7 | Mana, coûts, réserve | 5 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 12 | d | S | 5 |
 
@@ -97,7 +97,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 113 Umbral Mantle : capacité donnée portée par l'équipement et non la créature équipée (PR 249). 113.6 Jocasta / Deathmist Raptor : voir `regles.md`.
 
 ## 7. Mana, coûts, réserve (d, S)
-- Norn's Annex : {W/P} de la taxe d'attaque payé automatiquement (mana s'il y en a, sinon 2 PV), sans choix du joueur (PR 375).
 - Opal Palace, Study Hall : le mana porteur est suivi par couleur (dépensé d'abord pour le commandant, gardé sinon tant qu'il reste du mana de cette couleur), sans demander au joueur ; « scry X » de Study Hall mis directement sur la pile (PR 377).
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).

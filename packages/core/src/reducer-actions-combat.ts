@@ -14,13 +14,13 @@ import { cardName, log, names } from "./reducer-divers.js";
 import { continueCombatDamage, damageSplitError, defendingSide, markBlocksDeclared, pendingBlockers, permanentDefender } from "./reducer-combat.js";
 import { attackDutyBreach, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, goadViolationUnavoidable } from "./reducer-tour.js";
 import { payMana } from "./reducer-pile.js";
-import { tapCard } from "./reducer-permanents.js";
+import { payLife, tapCard } from "./reducer-permanents.js";
 import { blockRequirementsOf, planBlockRequirements, requirementObeyed } from "./reducer-cibles.js";
 
 export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" | "declareBlockers"]: Handler<T> } = {
 
 
-  declareAttackers(g, actor, { attackers }) {
+  declareAttackers(g, actor, { attackers, phyrexianLife }) {
     assertActive(g, actor);
     if (g.turn.step !== "declareAttackers" || !g.combat) {
       throw new ActionError("Les attaquants se déclarent à l'étape de déclaration des attaquants.");
@@ -155,9 +155,17 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       taxMana += t.mana;
     }
     if (tax > 0 || taxMana) {
-      // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f).
-      const paid = payMana(g, actor, taxMana, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`);
-      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${paid.life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${paid.life} PV` : ""} pour attaquer.`);
+      // Norn's Annex : {W/P} se paie avec {W} ou 2 points de vie (107.4f) : le joueur dit combien il en paie en PV (`phyrexianLife`),
+      // les autres se paient en mana s'il en a (sinon en PV, comme pour un sort).
+      const total = taxMana.match(/\{[WUBRG]\/P\}/g)?.length ?? 0;
+      const asLife = Math.max(0, Math.min(total, Math.floor(phyrexianLife ?? 0)));
+      let rest = taxMana;
+      for (let i = 0; i < asLife; i++) rest = rest.replace(/\{[WUBRG]\/P\}/, "");
+      if (asLife > 0 && actor.life < 2 * asLife) throw new ActionError(`Tu n'as que ${actor.life} PV : tu ne peux pas payer ${2 * asLife} PV pour la taxe d'attaque.`);
+      const paid = rest || tax > 0 ? payMana(g, actor, rest, 0, tax, undefined, `attaquer (taxe de ${taxMana}${tax > 0 ? `{${tax}}` : ""})`) : { spent: [], life: 0 };
+      if (asLife > 0) payLife(g, actor, 2 * asLife);
+      const life = paid.life + 2 * asLife;
+      log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : ""}${life > 0 ? `${paid.spent.length > 0 ? " et " : ""}${life} PV` : ""} pour attaquer.`);
     }
     const combat = g.combat;
     combat.attackersDeclared = true;
