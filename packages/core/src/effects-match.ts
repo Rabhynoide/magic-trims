@@ -505,7 +505,7 @@ function mapTargets<T>(value: T, f: (i: number) => number): T {
 }
 
 /** Décale les numéros de cible d'un effet (les cibles d'un mode passent après celles du sort). */
-function offsetTargets<T>(value: T, offset: number): T {
+export function offsetTargets<T>(value: T, offset: number): T {
   return offset === 0 ? value : mapTargets(value, (i) => i + offset);
 }
 
@@ -596,7 +596,7 @@ export function resolveAmount(
     devotion?: number;
     lost?: number;
     lostThisTurn?: number;
-    count?: (filter: PermanentFilter, all: boolean) => number;
+    count?: (filter: PermanentFilter, all: boolean, ofPlayer?: number | "event") => number;
     quantity?: (q: Quantity) => number;
     /** Quantité propre à un joueur (« for each creature they control ») : évaluée pour le joueur touché. */
     perPlayer?: (c: PlayerCount) => number;
@@ -608,7 +608,7 @@ export function resolveAmount(
         ? halve((context.quantity?.(a.q) ?? 0) * (a.times ?? 1) + (a.plus ?? 0), a.half)
         : "perPlayer" in a
           ? (context.perPlayer?.(a.perPlayer) ?? 0) * (a.times ?? 1)
-          : (context.count?.(a.perPermanent, !!a.all) ?? 0) * (a.times ?? 1);
+          : halve((context.count?.(a.perPermanent, !!a.all, a.ofPlayer) ?? 0) * (a.times ?? 1), a.half);
     return a.negative ? -v : v;
   }
   if (a === "dealt") return context.dealt ?? 0;

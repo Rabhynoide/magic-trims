@@ -399,6 +399,18 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               delve.push(...chosen);
             }
           }
+          // Gorex : « you may exile any number of creature cards from your graveyard. This spell costs {2} less … » : les cartes exilées en coût additionnel.
+          const exileCost: string[] = [];
+          const exileCostMatch = /you may exile any number of ([a-z]+) cards from your graveyard\. This spell costs \{\d+\} less to cast for each card exiled this way/i.exec(faceData?.oracleText ?? data.oracleText);
+          if (exileCostMatch) {
+            const type = exileCostMatch[1]!.toLowerCase();
+            const mine = (view.players[view.viewerId]?.zones.graveyard ?? []).filter((c) => c.instanceId !== id && new RegExp(`\\b${type}\\b`, "i").test(cardData(view, c)?.typeLine ?? "")).length;
+            if (mine > 0) {
+              const chosen = await ui.chooseCards(cardName(view, card), id, { label: `carte de ${type} de ton cimetière à exiler (coût additionnel)`, graveyard: { types: [type], whose: "you" }, choice: true }, 0, mine);
+              if (!chosen) return;
+              exileCost.push(...chosen);
+            }
+          }
           // Convoke : les créatures engagées pour payer {1} ou un mana de leur couleur.
           const convoke: string[] = [];
           if ((/^Convoke\b/m.test(faceData?.oracleText ?? data.oracleText) || spellGrants.includes("Convoke"))) {
@@ -479,6 +491,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(modes ? { modes } : {}),
             ...(improvise.length > 0 ? { improvise } : {}),
             ...(delve.length > 0 ? { delve } : {}),
+            ...(exileCost.length > 0 ? { exileCost } : {}),
             ...(convoke.length > 0 ? { convoke } : {}),
           };
           const payWith = await chooseManaSources(view, `Payer ${f.name}`, castAction, id);

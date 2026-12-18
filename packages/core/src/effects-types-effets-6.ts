@@ -110,6 +110,12 @@ export type EffectPart6 =
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */
   /** `position` numérique : Teferi, Hero of Dominaria −3, « third from the top » (index 2 depuis le dessus). */
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number }
+  /** Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library » (401.4 : le propriétaire choisit aussi l'ordre de ses cartes). */
+  | { type: "groupToLibraryChoice"; filter: PermanentFilter }
+  /** Stitcher Geralf : « Exile up to two creature cards put into graveyards this way » : le lanceur choisit jusqu'à `count` cartes (de ces types) mises dans un cimetière par l'effet précédent ; elles sont exilées (« cards exiled this way »). */
+  | { type: "exileFromThisWay"; count: number; types: string[] }
+  /** Tomb Tyrant : « Return a Zombie creature card at random from your graveyard to the battlefield » (une carte tirée au hasard parmi celles qui correspondent ; aucune cible). */
+  | { type: "returnRandomFromGraveyard"; filter: GraveyardFilter; to: "battlefield" | "hand" }
   /** Aminatou's Augury : « You may put a land card from among them onto the battlefield » (parmi les cartes exilées juste avant). */
   /** Oblivion Sower : « then you may put any number of land cards that player owns from exile onto the battlefield under your control » (`any` : autant de cartes qu'on veut, parmi celles exilées du joueur visé par `exileTop`). */
   | { type: "putExiledLand"; types: string[]; any?: boolean }

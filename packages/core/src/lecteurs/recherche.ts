@@ -52,6 +52,13 @@ export function lireRecherche(c: Lecture): boolean {
   // Dark Deal : « Each player discards all the cards in their hand, then draws that many cards minus one. »
   // Sycorax Commander : « That opponent discards all the cards in their hand, then draws that many cards minus one » (choix scélérat).
   // Heartwarming Redemption : « Discard all the cards in your hand, then draw that many cards plus one. » ; Wheel of Fortune-like : « …, then draws that many cards ».
+  // Forgotten Creation : « You may discard all the cards in your hand. If you do, draw that many cards. » (le joueur choisit de défausser ; piocher autant).
+  // Dans une capacité déclenchée, le « you may » est lu par le déclencheur : seule la défausse reste (« discard … hand. If you do, draw that many cards »).
+  if ((m = /^(you may )?discard (?:all the cards in )?your hand$/i.exec(s)) && /^if you do, draw that many cards\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "discardHandDraw", who: "you", minus: 0, ...(m[1] ? { optional: true } : {}) });
+    followUps.push(/^if you do, draw that many cards$/i);
+    return true;
+  }
   if ((m = /^(?:(each player|that opponent|that player|each opponent) discards|discard) (?:all the cards in )?(?:their|your) hand$/i.exec(s))) {
     const next = /^(?:then )?draws? that many cards(?: (minus|plus) (one|two|three))?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "");
     const who = !m[1] ? "you" : /^each player/i.test(m[1]) ? "all" : /^each opponent/i.test(m[1]) ? "opponents" : "event";

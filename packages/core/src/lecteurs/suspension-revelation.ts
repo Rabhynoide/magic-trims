@@ -195,6 +195,17 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
     return true;
   }
+  // Curse of Unbinding : « Put that card onto the battlefield under your control. That player puts the rest of the revealed cards into their graveyard. »
+  if (prev?.type === "revealUntil" && /^put that card onto the battlefield under your control$/i.test(s)) {
+    prev.to = "battlefield";
+    prev.takeControl = true;
+    return true;
+  }
+  if (prev?.type === "revealUntil" && /^(?:that player|they) puts? the rest of the revealed cards into their graveyard$/i.test(s)) {
+    delete prev.restExile;
+    prev.restGraveyard = true;
+    return true;
+  }
   // Brudiclad, Telchor Engineer : « Then you may choose a token you control. If you do, each other token you control becomes a copy of that token. »
   let mb: RegExpExecArray | null;
   if ((m = /^(?:then )?you may choose an? (.+?)$/i.exec(s)) && (mb = /^if you do, each other (.+?) becomes a copy of that (\w+)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {

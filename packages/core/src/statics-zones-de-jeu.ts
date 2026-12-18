@@ -120,6 +120,9 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
+      // Gisa and Geralf : seulement les sorts de ces types (jamais un terrain) et de ce sous-type.
+      if (s.spellTypes && (/\bLand\b/.test(typeLine) || !s.spellTypes.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (s.spellSubtype && !typeLineHasCreatureType(typeLine, data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "", s.spellSubtype)) continue;
       return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
     }
   }

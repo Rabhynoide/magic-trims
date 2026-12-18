@@ -27,7 +27,7 @@ export type Amount =
   | "lost"
   | "-lostThisTurn"
   /** « for each creature you control » ; `all` : « for each creature on the battlefield » (tous les joueurs). */
-  | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean }
+  | { perPermanent: PermanentFilter; all?: boolean; times?: number; negative?: boolean; /** Endless Ranks of the Dead : « half the number of Zombies you control, rounded down » (107.1a). */ half?: "down" | "up"; /** Dark Salvation : « for each Zombie that player controls » : les permanents de ce joueur (n° de cible ; `"event"` avant d'être relié par `bindThatPlayer`). */ ofPlayer?: number | "event" }
   /**
    * Quantité propre à chaque joueur touché (Stronghold Discipline : « each player loses 1 life for each creature they control »,
    * Nature's Resurgence : « … for each creature card in their graveyard ») : évaluée séparément pour chacun.
@@ -119,12 +119,15 @@ export type Quantity =
   | { eventHand: true }
   /** Ensnared by the Mara : « the total mana value of those exiled cards » (cartes exilées par l'effet précédent ; celles du joueur de l'événement s'il y en a un). */
   | { exiledMv: true }
+  /** Stitcher Geralf : « the total power of the cards exiled this way » (force imprimée des cartes exilées par l'effet précédent). */
+  | { exiledPower: true }
   /** Sandstone Oracle : « the difference » entre la main du joueur choisi (n° de cible) et la sienne, si elle est plus grande (0 sinon). */
   | { handDifference: number }
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
   | { colorsAmong: "permanentsAndSpells" }
   /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */
-  | { graveyard: { types: string[]; notTypes: string[] } }
+  /** `of` : Corpse Augur, « in target player's graveyard » (n° de la cible joueur) ; sinon le cimetière du lanceur. */
+  | { graveyard: { types: string[]; notTypes: string[]; of?: number } }
   /** Rampage-like : « for each creature blocking it [beyond the first] » (Elvish Berserker, Hunding Gjornersen) : les bloqueurs de la source. */
   | { blockingSelf: true; beyondFirst?: boolean }
   /**

@@ -14,7 +14,7 @@ import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
 import { emitTargeted, splitSecondSpell, targetName } from "./reducer-cibles.js";
 import { bestowData, checkModes, controlsCommander, exilePermissionHolds, fusedData, prototypeData, splicedData, subtypesOf } from "./reducer-sorts.js";
-import { convokeCards, counterCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters } from "./reducer-marqueurs.js";
+import { convokeCards, counterCostReduction, exileCostReduction, delveCards, escapeCards, graveyardCastOption, improviseCards, removeCounters } from "./reducer-marqueurs.js";
 import { applyCommanderManaRiders, cardName, consumeOneOf, log, usePlayPermission } from "./reducer-divers.js";
 import { assertSorceryTiming, currentTypeLine, sorceryTimingNow } from "./reducer-mana.js";
 import { TYPE_FR } from "./reducer-effets.js";
@@ -26,7 +26,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -443,6 +443,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const delved = delveCards(g, actor, card, faceData?.oracleText ?? data.oracleText, delve ?? [], paidCost, xValue, tax - reduction - improvised.length);
     // Coût additionnel facultatif : retirer des marqueurs +1/+1 de ses créatures ({2} de moins par marqueur).
     const cutCounters = counterCostReduction(g, actor, card, faceData?.oracleText ?? data.oracleText, counterCost ?? [], parseManaCost(paidCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length);
+    // Gorex : « you may exile any number of creature cards from your graveyard. This spell costs {2} less to cast for each card exiled this way » (601.2b, 601.2f).
+    const cutExile = exileCostReduction(g, actor, card, faceData?.oracleText ?? data.oracleText, exileCost ?? [], parseManaCost(paidCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - cutCounters.reduction);
     // Convoke : chaque créature engagée paie {1} ou un mana de sa couleur.
     const convoked = convokeCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Convoke") ? "\nConvoke" : ""), convoke ?? [], paidCost, xValue);
     paidCost = convoked.cost;
@@ -552,17 +554,23 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       if (!helper || helper.id === actor.id || !offer || offer.from === actor.id || offer.from !== helper.id || offer.turn !== g.turn.number || assist.amount > offer.amount) {
         throw new ActionError("Aide : ce joueur n'a pas proposé de payer autant ce tour.");
       }
-      const generic = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - cutCounters.reduction - convoked.generic + (parseManaCost(payableCost).some((s) => s.kind === "x") ? xValue : 0);
+      const generic = parseManaCost(payableCost).reduce((n, s) => n + (s.kind === "generic" ? s.amount : 0), 0) + tax - reduction - improvised.length - delved.length - (cutCounters.reduction + cutExile.reduction) - convoked.generic + (parseManaCost(payableCost).some((s) => s.kind === "x") ? xValue : 0);
       if (assist.amount > generic) throw new ActionError(`Aide : au plus ${Math.max(0, generic)} mana générique à payer.`);
       payMana(g, helper, `{${assist.amount}}`, 0, 0, card.instanceId, `aider à lancer ${name}`);
       assisted = assist.amount;
       delete actor.assistOffer;
       log(g, helper.id, `${helper.name} aide ${actor.name} en payant {${assisted}} pour ${name}.`);
     }
-    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - cutCounters.reduction - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
+    const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
     for (const p of counterCost ?? []) removeCounters(g, getCard(g, p.cardId), "+1/+1", p.n);
+    // Les cartes exilées sont liées à ce sort, puis au permanent (« exiled with Gorex », 607.2).
+    for (const c of cutExile.cards) {
+      const exiled = moveCardTo(g, c.instanceId, "exile", "top");
+      if (exiled.zone === "exile") editCardOf(g, exiled).exiledWith = card.instanceId;
+    }
+    if (cutExile.cards.length > 0) log(g, actor.id, `${actor.name} exile ${cutExile.cards.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière pour lancer ${name} à moindre coût.`);
     if (cutCounters.total > 0) log(g, actor.id, `${actor.name} retire ${cutCounters.total} marqueur(s) +1/+1 de ses créatures pour lancer ${name}.`);
     for (const c of delved) moveCardTo(g, c.instanceId, "exile", "top");
     if (delved.length > 0) log(g, actor.id, `${actor.name} exile ${delved.map((c) => cardName(g, liveCard(g, c))).join(", ")} de son cimetière (fouille).`);

@@ -114,6 +114,8 @@ export type GameAction =
       delve?: CardInstanceId[];
       /** Coût additionnel facultatif « retire n marqueurs +1/+1 parmi tes créatures » (coûte {2} de moins par marqueur retiré). */
       counterCost?: { cardId: CardInstanceId; n: number }[];
+      /** Coût additionnel facultatif « exile n cartes de créature de ton cimetière » (Gorex : coûte {2} de moins par carte exilée). */
+      exileCost?: CardInstanceId[];
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */

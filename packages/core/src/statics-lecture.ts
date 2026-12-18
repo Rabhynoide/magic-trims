@@ -733,6 +733,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^once during each of your turns, you may cast a spell from among cards in your graveyard that were milled this turn$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, milledThisTurn: true };
   }
+  // Gisa and Geralf : « Once during each of your turns, you may cast a Zombie creature spell from your graveyard. »
+  if ((m = /^once during each of your turns, you may cast an? (?:(?!artifact|creature|enchantment|planeswalker)([a-z]+) )?(artifact|creature|enchantment|planeswalker) spell from your graveyard$/i.exec(l))) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, spellTypes: [m[2]!.toLowerCase()], ...(m[1] ? { spellSubtype: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() } : {}) };
+  }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };

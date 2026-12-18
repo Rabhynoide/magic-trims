@@ -227,6 +227,10 @@ export function parseCount(text: string): CountSpec | null {
   if ((m = /^([A-Z][a-z]+) cards? in (your|all) graveyards?$/.exec(t)) && !/^(Creature|Artifact|Enchantment|Land|Instant|Sorcery|Planeswalker)$/.test(m[1]!)) {
     return { kind: "graveyard", types: [], whose: m[2]!.toLowerCase() === "your" ? "you" : "all", subtype: m[1]! };
   }
+  // Tomb Tyrant : « Zombie creature cards in your graveyard » (un sous-type et un type de carte).
+  if ((m = /^([A-Z][a-z]+) (creature|artifact|enchantment|land) cards? in (your|all) graveyards?$/.exec(t)) && !/^(Creature|Artifact|Enchantment|Land|Instant|Sorcery|Planeswalker|Legendary|Token)$/.test(m[1]!)) {
+    return { kind: "graveyard", types: [m[2]!], whose: m[3]!.toLowerCase() === "your" ? "you" : "all", subtype: m[1]! };
+  }
   // Bedlam Reveler : « instant and sorcery cards in your graveyard » ; Ghalta-like : « noncreature, nonland cards in your graveyard ».
   if ((m = /^(instant|sorcery|creature|artifact|enchantment|land|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|land|planeswalker) cards? in your graveyard$/i.exec(t))) {
     return { kind: "graveyard", types: [m[1]!.toLowerCase(), m[2]!.toLowerCase()], whose: "you", anyOf: true };

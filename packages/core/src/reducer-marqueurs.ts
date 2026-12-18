@@ -535,6 +535,29 @@ export type StateBasedScan = {
 };
 
 
+/**
+ * Gorex, the Tombshell : « As an additional cost to cast this spell, you may exile any number of creature cards from your graveyard. This spell costs {2}
+ * less to cast for each card exiled this way. » Valide le choix (cartes du type voulu, dans son cimetière) et renvoie la réduction générique ;
+ * l'exil se fait au paiement.
+ */
+export function exileCostReduction(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, ids: CardInstanceId[], generic: number): { cards: CardInstance[]; reduction: number } {
+  if (ids.length === 0) return { cards: [], reduction: 0 };
+  const name = cardName(g, spell);
+  const m = /you may exile any number of ([a-z]+) cards from your graveyard\. This spell costs \{(\d+)\} less to cast for each card exiled this way/i.exec(oracleText);
+  if (!m) throw new ActionError(`${name} n'a pas ce coût additionnel.`);
+  const type = m[1]!.toLowerCase();
+  const cards = [...new Set(ids)].map((id) => getCard(g, id));
+  for (const c of cards) {
+    if (c.zone !== "graveyard" || c.ownerId !== actor.id || c.instanceId === spell.instanceId || !new RegExp(`\\b${type}\\b`, "i").test(g.cardData[c.cardId]?.typeLine ?? "")) {
+      throw new ActionError(`Coût additionnel : il faut exiler des cartes de ${type} de ton cimetière.`);
+    }
+  }
+  const per = parseInt(m[2]!, 10);
+  if (cards.length * per > Math.max(0, generic) + per - 1) throw new ActionError(`Coût additionnel : trop de cartes exilées pour le coût générique (${generic}).`);
+  return { cards, reduction: cards.length * per };
+}
+
+
 /** « As an additional cost, you may remove any number of +1/+1 counters from among creatures you control. This spell costs {2} less for each counter removed this way. » Valide le choix et renvoie la réduction générique ; le retrait se fait au paiement. */
 export function counterCostReduction(g: GameState, actor: PlayerState, spell: CardInstance, oracleText: string, picks: { cardId: CardInstanceId; n: number }[], generic: number): { total: number; reduction: number } {
   if (picks.length === 0) return { total: 0, reduction: 0 };

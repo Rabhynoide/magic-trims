@@ -40,6 +40,8 @@ export type Effect = EffectBase & {
   ifDiceFace?: { face: number; times: number };
   /** Mr. House : « If you rolled 6 or higher » (le résultat du dé de l'événement déclencheur). */
   ifEventAmount?: { min: number };
+  /** Prowling Geistcatcher : « If that creature was a token, … » : l'objet de l'événement déclencheur (sacrifié) était un jeton (dernière information connue). */
+  ifEventToken?: boolean;
   /** Affrontement : « If you win, … » / « Otherwise, … » après « Clash with an opponent » (Lash Out). */
   ifClash?: "win" | "lose";
   /** Volonté du conseil : « If grace gets more votes, … » ; `tie` : « … or the vote is tied » (Magister of Worth). */

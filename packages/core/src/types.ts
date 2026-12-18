@@ -700,6 +700,8 @@ export interface StackAbility {
   eventControllerId?: PlayerId;
   /** Carte de l'événement (« return that card »), et la zone où elle est allée. */
   eventCardId?: CardInstanceId;
+  /** L'objet de l'événement (sacrifié) était un jeton : « If that creature was a token » (Prowling Geistcatcher). */
+  eventWasToken?: boolean;
   /** Déplacements (`moves`) de la carte de l'événement quand la capacité s'est déclenchée : un autre nombre à la résolution = un nouvel objet (400.7), on lit alors sa dernière information connue (608.2h ; Andúril : « If that creature is legendary »). */
   eventCardMoves?: number;
   /** Données de la carte de l'événement (Ashling copie l'Élémental sacrifié). */

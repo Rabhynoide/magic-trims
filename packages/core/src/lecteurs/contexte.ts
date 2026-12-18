@@ -7,6 +7,7 @@
 import { chosenSourceOf } from "../damage-redirect.js";
 import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { damageTarget } from "../effects-helpers.js";
+import { offsetTargets } from "../effects-match.js";
 import type { Amount, ChosenSource, Effect, PreventBy, PreventTo, SpellEffects, TargetSpec, ThisWay } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { selfToTilde } from "../text.js";
@@ -435,13 +436,19 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   };
   // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).
   // `readAfterOther` : la phrase n'est pas la première du texte.
-  const readAlone = (inner: string) => {
+  const readAlone = (inner: string, shiftTargets = false) => {
     const read = parseSpellEffects(`${inner.charAt(0).toUpperCase()}${inner.slice(1)}.`, cardName);
     const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
     if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
     // Seulement si la carte n'a pas encore de cible (numéros des cibles, pronoms « it », « that creature »).
     // Exception (Malanthrope : « Exile target player's graveyard. Put a +1/+1 counter on ~ for each creature card exiled this way ») : une phrase
     // d'après, sans cible ni pronom (gardés par le contrôle plus bas), ne dépend d'aucun numéro de cible.
+    // Dark Salvation (`shiftTargets`) : « up to one target creature gets -1/-1 … for each Zombie that player controls » après « Target player creates … » :
+    // les cibles de la phrase viennent après celles déjà lues, leurs numéros sont décalés.
+    if (shiftTargets && c.readAfterOther && result.targets.length > 0 && read.targets.length > 0) {
+      const off = result.targets.length;
+      return { effects: read.effects.map((e) => offsetTargets(e, off)), targets: read.targets };
+    }
     if (result.targets.length > 0 && (read.targets.length > 0 || !c.readAfterOther)) return null;
     // Après une autre phrase, un pronom renvoie à ce qu'elle a désigné (« Destroy all creatures target player controls. For each
     // creature that died this way, that player creates … ») : relue seule, la phrase le lirait autrement.

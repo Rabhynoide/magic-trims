@@ -16,7 +16,7 @@ import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf, thisWayOf } from "./effects-variable.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
-type InnerParse = (sentence: string) => { effects: Effect[]; targets: TargetSpec[] } | null;
+type InnerParse = (sentence: string, shiftTargets?: boolean) => { effects: Effect[]; targets: TargetSpec[] } | null;
 
 /**
  * Champ `Amount` (le nombre de l'effet) de chaque type d'effet qui en a un. Liste fermée : un champ `count: number`
@@ -152,7 +152,18 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     // « counters on it », « its power », « that creature's power » : avec une cible dans la phrase, le pronom serait lu comme la cible
     // alors qu'il désigne souvent la source ou la créature de l'événement : pas lu.
     if (/\b(?:it|its|that creature's|their|his|her)\b/i.test(m[2]!) && read.targets.length > 0) return null;
-    const q = quantityOf(m[2]!, read.targets.length - 1);
+    // Corpse Augur : « the number of creature cards in target player's graveyard » : la cible joueur est ajoutée à la lecture.
+    let qText = m[2]!;
+    let ofTarget: number | undefined;
+    const tg = /^(the number of .*?cards? in )target (player|opponent)'s graveyard$/i.exec(qText);
+    if (tg && read.targets.length === 0) {
+      ofTarget = 0;
+      read.targets.push(tg[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
+      qText = `${tg[1]!}your graveyard`;
+    }
+    const q = quantityOf(qText, read.targets.length - 1);
+    if (q && typeof q === "object" && "q" in q && "graveyard" in q.q && ofTarget !== undefined) q.q.graveyard.of = ofTarget;
+    else if (ofTarget !== undefined) return null;
     if (!q || (typeof q === "object" && "perPermanent" in q && OTHER_PLAYER.test(m[2]!))) return null;
     let n = 0;
     for (const e of read.effects) {
@@ -166,13 +177,20 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     }
     return n > 0 && !hasSpellX(read.effects) ? read : null;
   }
-  if ((m = /^(.+?) for each (.+)$/i.exec(s)) && !/\bX\b/.test(s) && !/\bfor each\b/i.test(m[2]!) && !OTHER_PLAYER.test(m[2]!)) {
-    const per = countOf(m[2]!);
+  // Dark Salvation : « … for each Zombie that player controls » : les permanents du joueur désigné plus tôt (relié par `bindThatPlayer`).
+  const thatPlayer = (m = /^(.+?) for each (.+?) that player controls$/i.exec(s)) && !/\bX\b/.test(s) ? [m[1]!, `${m[2]!} you control`] : null;
+  if (thatPlayer) m = [s, thatPlayer[0], thatPlayer[1]] as unknown as RegExpExecArray;
+  if ((thatPlayer || (m = /^(.+?) for each (.+)$/i.exec(s))) && !/\bX\b/.test(s) && !/\bfor each\b/i.test(m![2]!) && !OTHER_PLAYER.test(m![2]!)) {
+    let per = countOf(m![2]!);
+    if (per && thatPlayer) {
+      if (typeof per !== "object" || !("perPermanent" in per)) return null;
+      per = { ...per, ofPlayer: "event" };
+    }
     if (!per) return null;
-    const read = inner(m[1]!);
+    const read = inner(m![1]!, !!thatPlayer);
     if (!read || read.effects.length !== 1) return null;
     // « for each creature blocking it » désigne la source : pas lu quand la phrase a une cible.
-    if (/\b(?:it|its)\b/i.test(m[2]!) && read.targets.length > 0) return null;
+    if (/\b(?:it|its)\b/i.test(m![2]!) && read.targets.length > 0) return null;
     const e = read.effects[0]!;
     if (scalePump(e, per)) return read;
     const numeric = slots(e).filter((slot) => typeof slot.value === "number" && slot.value !== 0);

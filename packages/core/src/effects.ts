@@ -140,8 +140,11 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       const factored = result.targets.length === c.current.targets.length ? parseFactoredSentence(c.current.sentence, readAlone) : null;
       if (factored) {
         restore(c.current);
+        const effectsBefore = result.effects.length;
+        const targetsBefore = result.targets.length;
         result.targets.push(...factored.targets);
         result.effects.push(...factored.effects);
+        bindThatPlayer(c.current.sentence, result, effectsBefore, targetsBefore);
       } else {
         // Synonymes (effects-synonyms.ts) : la phrase est réécrite sous la forme que les motifs lisent, puis éventuellement découpée.
         const rewritten = rewriteSentence(c.current.sentence);
@@ -220,6 +223,7 @@ function bindThatPlayer(s: string, result: SpellEffects, effectsBefore: number, 
     if (!o || typeof o !== "object") return;
     const r = o as Record<string, unknown>;
     if (r.who === "event") r.who = { target: idx };
+    if (r.ofPlayer === "event") r.ofPlayer = idx;
     if (r.type === "damage" && r.target === "event") r.target = idx;
     const q = (r.q ?? null) as Record<string, unknown> | null;
     if (q && q.eventHand === true && Object.keys(q).length === 1) r.q = { handOf: idx };
