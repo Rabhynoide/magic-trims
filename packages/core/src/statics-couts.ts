@@ -12,10 +12,36 @@ export function costReduction(g: GameState, playerId: PlayerId, spell: { typeLin
 }
 
 
-/** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
-export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: string[] } {
+/** Une réduction d'un mana coloré (Morophon, Edgewalker) ; `toGeneric` : sans « This effect reduces only the amount of colored mana you pay », elle réduit le générique quand le coût n'a pas ce mana (118.7b, 118.7c). */
+export type ColoredReduction = { color: string; toGeneric: boolean };
+
+/**
+ * Applique les réductions de mana coloré à un coût (118.7, 601.2f) : d'abord les symboles de cette couleur, puis un symbole hybride ou
+ * phyrexian qui la contient (le joueur choisit la moitié payée avant le calcul du coût total : ruling de Morophon), enfin le générique
+ * si la réduction le permet (118.7b, 118.7c). Les hausses et baisses génériques étant additionnées ensuite, l'ordre « hausses puis
+ * baisses » de 601.2f est respecté. Rend le coût restant et le générique à retirer en plus.
+ */
+export function applyColoredReductions(cost: string, colored: ColoredReduction[]): { cost: string; generic: number } {
+  let left = cost;
+  const pending: ColoredReduction[] = [];
+  for (const r of colored) {
+    const exact = `{${r.color}}`;
+    if (left.includes(exact)) left = left.replace(exact, "");
+    else pending.push(r);
+  }
   let generic = 0;
-  const colored: string[] = [];
+  for (const r of pending) {
+    const hybrid = new RegExp(`\\{(?:${r.color}/[^}]+|[^}]+/${r.color})\\}`).exec(left);
+    if (hybrid) left = left.slice(0, hybrid.index) + left.slice(hybrid.index + hybrid[0].length);
+    else if (r.toGeneric) generic++;
+  }
+  return { cost: left, generic };
+}
+
+/** Réductions de coût : le générique, et le mana coloré retiré (Morophon). */
+export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[]; oracleText?: string; hasX?: boolean; manaValue?: number; zone?: string; ownerId?: PlayerId; /** Cibles choisies du sort (Kasmina, Enigmatic Mentor). */ targets?: Target[] }): { generic: number; colored: ColoredReduction[] } {
+  let generic = 0;
+  const colored: ColoredReduction[] = [];
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   for (const pid of g.turnOrder) {
@@ -80,7 +106,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           continue;
         }
         generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.amount;
-        if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => x[1]!));
+        if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));
       }
     }
   }

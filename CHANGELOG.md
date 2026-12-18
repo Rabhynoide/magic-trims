@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Réductions de coût colorées : Morophon réduit aussi les symboles hybrides et phyrexians, Edgewalker est géré, et une réduction « coûte {R} de moins » sans restriction réduit le générique quand le sort n'a pas de {R} (règles 118.7 et 601.2f) (PR 807).
+- **Monarque : 8 cartes de plus gérées** : « whenever you / an opponent becomes the monarch » (Custodi Lich, Knights of the Black Rose), Archivist of Gondor, Ginger (jeton Gingerbrute), Loot Dispute (attaquer le joueur qui a l'initiative), Forth Eorlingas!, Fall from Favor, Regal Sliver. Moteur 124 (PR 806).
 - Docs : CLAUDE.md et l'index des connaissances renvoient la file de travail vers etat-chantiers.md (PR 779).
 - **Deck Toph, the First Metalbender, cartes délicates** : Liquimetal Torque (un permanent devient aussi un artefact), Roaming Throne (type de créature choisi et déclenchement supplémentaire) et Gogo, Mysterious Mime (copie jusqu'à la fin du tour) sont gérés ; aussi Memnarch, Argent Mutation, Liquimetal Coating. 20 353 → 20 362 cartes Commander gérées. Moteur 123 (PR 805).
 - Le relais du forum Discord crée l'issue sans attendre « accepté » (fils actifs) et archive/verrouille le fil quand l'issue est fermée (PR 804).
