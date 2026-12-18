@@ -144,3 +144,4 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Gorex, Prowling Geistcatcher (400.7) : le lien « exilée avec » repose sur l'instance de la source, non réinitialisé au changement de zone (même approximation que `beholdExile`). PR 793.
 - Stitcher Geralf (608.2) : la puissance totale des cartes exilées utilise la puissance imprimée. PR 793.
 - Aetherspouts (401.4) : l'ordre des cartes est demandé carte par carte. PR 793.
+- Deck Toph, cartes délicates (moteur 123, PR 805) : Gogo, Mysterious Mime, « If you do » n'est pas revérifié si Gogo a quitté le champ de bataille avant la résolution (la copie n'a pas lieu mais l'autre créature reçoit quand même +2/+0, la célérité et l'obligation d'attaquer).

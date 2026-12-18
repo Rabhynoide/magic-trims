@@ -15,7 +15,7 @@ export function installTriggerTextCheck(check: (text: string) => boolean, static
 }
 /** Lecture d'effets statiques seuls (Arlinn : « Until your next turn, you may cast creature spells as though they had flash, and … »). */
 let staticTextReadable: ((text: string) => boolean) | undefined;
-import { ALL_MUST_BLOCK, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
+import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, CANT_BE_BLOCKED, CANT_BE_BLOCKED_POWER_LE_2, MUST_BE_BLOCKED, NUMBER_WORDS, keywordList } from "./text.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR, RE_DEFAUSSER_SA_MAIN, RE_EXILER_DESSUS_BIBLIOTHEQUE, RE_LA_TENTATION_DE_LANNEAU } from "./motifs-phrases.js";
 
 /**
@@ -185,12 +185,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "life", who: { controllerOf: lastTarget() }, amount: m[1]!.toLowerCase() === "loses" ? -n : n }];
   }
   // Snakeskin Veil : « It gains hexproof until end of turn » (la cible précédente).
-  if ((m = /^(?:it|that creature) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn$/i.exec(s)) && lastTarget() >= 0) {
+  // Gogo, Mysterious Mime : « … and attacks this turn if able » (508.1d : obligation d'attaquer jusqu'à la fin du tour).
+  if ((m = /^(?:it|that creature) (?:gets ([+-]\d+)\/([+-]\d+) and gains (.+?)|gains (.+?)|gets ([+-]\d+)\/([+-]\d+)) until end of turn( and attacks this turn if able)?$/i.exec(s)) && lastTarget() >= 0) {
     const keywords = keywordList(m[3] ?? m[4] ?? "");
     if (keywords.every((k) => KEYWORD_HELP[k])) {
       const pw = m[1] ?? m[5];
       const th = m[2] ?? m[6];
-      return [{ type: "pumpTarget", target: lastTarget(), power: pw ? parseInt(pw, 10) : 0, toughness: th ? parseInt(th, 10) : 0, keywords }];
+      return [{ type: "pumpTarget", target: lastTarget(), power: pw ? parseInt(pw, 10) : 0, toughness: th ? parseInt(th, 10) : 0, keywords: m[7] ? [...keywords, ATTACKS_EACH_COMBAT] : keywords }];
     }
   }
   if ((m = new RegExp(`^(?:they|that player) loses? ${AMT} life and draws? ${NUM} cards?$`, "i").exec(s))) {

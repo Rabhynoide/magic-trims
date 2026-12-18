@@ -309,9 +309,11 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   if (/^you may draw a card\. If you do, discard a card\.?$/i.test(text)) return { effects: parseSpellEffects("Draw a card, then discard a card.", "~"), optional: true };
   // Duelist's Heritage : « you may have target attacking creature gain double strike until end of turn » (accepter = l'effet a lieu).
   // Sunfrill Imitator : « you may have it become a copy of another target Dinosaur you control, except … » (accepter = la copie a lieu).
-  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of [^.]+?)\.?$/i.exec(text);
+  // Gogo, Mysterious Mime : « … become a copy of another target creature you control until end of turn, except its name is ~. If you do, … »
+  // (la suite n'a lieu que si la copie a eu lieu : accepter = la copie, puis la suite).
+  const mayBecome = /^you may have (?:it|~|this creature) become (a copy of [^.]+?)(?:\. If you do, (.+?))?\.?$/i.exec(text);
   if (mayBecome) {
-    const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}`, "~");
+    const parsed = parseSpellEffects(`~ becomes ${mayBecome[1]!}.${mayBecome[2] ? ` ${cap(mayBecome[2])}.` : ""}`, "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
   const mayHave = /^you may have (target [^.]+?) (gain|get) ([^.]+)\.?$/i.exec(text);

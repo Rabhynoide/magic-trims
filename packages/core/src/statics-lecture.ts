@@ -991,6 +991,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: m[1] === "-" ? -1 : 1, toughness: m[2] === "-" ? -1 : 1, count } : null;
   }
+  // Roaming Throne : « If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time. » (603.2d).
+  if (/^if a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", chosenCreatureType: true };
+  }
   if ((m = /^if a triggered ability of another (\w+) you control triggers, it triggers an additional time$/i.exec(l))) {
     return { kind: "triggerDoubler", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() };
   }
@@ -1323,7 +1327,8 @@ function parseLayered(l: string): StaticAbility | null {
   }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {
-    const filter = parsePermanentSubject(m[1]!);
+    // Roaming Throne : « This creature is the chosen type in addition to its other types » (la source seule, couche 4).
+    const filter: PermFilter | null = /^~$/.test(m[1]!) ? { types: [], whose: "all", self: true } : parsePermanentSubject(m[1]!);
     if (!filter) return null;
     if (/^every basic land type$/i.test(m[2]!)) return { kind: "layered", filters: [filter], addSubtypes: "basicLandTypes" };
     if (/^the chosen type$/i.test(m[2]!)) return { kind: "layered", filters: [filter], addSubtypes: "chosen" };
