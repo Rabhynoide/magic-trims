@@ -259,7 +259,7 @@ describe("Goblin Traprunner", () => {
     expect(goblins).toHaveLength(2);
     for (const id of goblins) {
       expect(g.cards[id]!.tapped).toBe(true);
-      expect(g.combat?.attackers?.[id] ?? g.cards[id]!.attacking).toBeTruthy();
+      expect(g.combat?.attackers?.[id]).toBe("p2");
     }
   });
 });
