@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
-import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { creatureStats, hasKeyword } from "../src/combat.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
+import { applyAction } from "./preparation.js";
 import { act, creature, inHand, mana, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 import deck from "./rakdos-simples-oracle.json" with { type: "json" };
 
@@ -67,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Raphael, Fiendish Savior", "Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -294,5 +296,48 @@ describe("Rakdos, Lord of Riots", () => {
     // 3 PV perdus : il reste seulement {G} (la réduction ne touche pas le mana coloré).
     g = resolveAll(act(mana(g, "p1", "G"), "p1", { type: "castSpell", cardId: ours }));
     expect(g.cards[ours]!.zone).toBe("battlefield");
+  });
+});
+
+describe("Raphael, Fiendish Savior", () => {
+  const devils = (g: GameState, pid: string) => g.players[pid]!.zones.battlefield.filter((id) => g.cards[id]!.isToken && g.cardData[g.cards[id]!.cardId]?.typeLine.includes("Devil"));
+  /** Met la carte au cimetière de son propriétaire (une carte de créature « mise au cimetière de n'importe où »). */
+  const toGraveyard = (g: GameState, id: string): GameState => {
+    const r = applyAction(g, { actorId: "p1", action: { type: "moveCard", cardId: id, to: "graveyard" } as never });
+    if (!r.ok) throw new Error(r.error);
+    return r.state;
+  };
+
+  it("lord : les autres Démons, Diables, Diablotins et Tieflings gagnent +1/+1 et le lien de vie ; pas les autres types ni Raphael lui-même", () => {
+    let g = newTestGame(2);
+    let raph: string, imp: string, bear: string;
+    [g, raph] = put(g, "p1", real("Raphael, Fiendish Savior"));
+    [g, imp] = put(g, "p1", creature("Diablotin", 1, 1, { typeLine: "Creature — Imp" }));
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2));
+    const st = (id: string) => `${creatureStats(g, g.cards[id]!).power}/${creatureStats(g, g.cards[id]!).toughness}`;
+    expect(st(imp)).toBe("2/2");
+    expect(hasKeyword(g, g.cards[imp]!, "Lifelink")).toBe(true);
+    expect(st(bear)).toBe("2/2");
+    expect(hasKeyword(g, g.cards[bear]!, "Lifelink")).toBe(false);
+    expect(st(raph)).toBe("4/4");
+  });
+
+  it("à la fin du tour, si une carte de créature est allée dans ton cimetière ce tour : un Diable 1/1 rouge", () => {
+    let g = newTestGame(2);
+    let dead: string;
+    [g] = put(g, "p1", real("Raphael, Fiendish Savior"));
+    [g, dead] = put(g, "p1", creature("Mort", 1, 1));
+    g = toGraveyard(g, dead);
+    g = advanceUntil(g, (x) => x.turn.step === "end" && x.stack.length === 0, 30);
+    g = settle(g);
+    expect(devils(g, "p1")).toHaveLength(1);
+  });
+
+  it("sans carte de créature au cimetière ce tour : pas de Diable (condition « intervening if », 603.4)", () => {
+    let g = newTestGame(2);
+    [g] = put(g, "p1", real("Raphael, Fiendish Savior"));
+    g = advanceUntil(g, (x) => x.turn.step === "end" && x.stack.length === 0, 30);
+    g = settle(g);
+    expect(devils(g, "p1")).toHaveLength(0);
   });
 });

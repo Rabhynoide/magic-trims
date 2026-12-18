@@ -527,7 +527,10 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   }
   // Narfi, Betrayer King : « Other snow and Zombie creatures you control » = « other snow creatures » ou « other Zombie creatures » (union de deux groupes).
   const subject = m[1]!.replace(/^([Oo]ther )?snow and ([A-Z][a-z]+) (creatures .+)$/, "$1snow $3, $1$2 $3");
-  const parts = subject.split(RE_SEPARATEUR_LISTE).filter(Boolean);
+  // Raphael, Fiendish Savior : « Other Demons, Devils, Imps, and Tieflings you control » = une union de sous-types, chacun avec « you control ».
+  const typeList = /^([Oo]ther )?([A-Z][a-z]+s(?:,? (?:and |or )?[A-Z][a-z]+s)+) (you control|your opponents control)$/.exec(subject);
+  const expanded = typeList ? typeList[2]!.split(/,? and |,? or |, /).map((t) => `${typeList[1] ?? ""}${t} ${typeList[3]!}`).join(", ") : subject;
+  const parts = expanded.split(RE_SEPARATEUR_LISTE).filter(Boolean);
   const filters: PermFilter[] = [];
   let you = false;
   for (const part of parts) {

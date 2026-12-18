@@ -840,6 +840,8 @@ export interface PlayerState {
   creaturesEnteredThisTurn?: { turn: number; count: number };
   /** « Descended » (700.11) : cartes de permanent mises dans son cimetière, d'où que ce soit, ce tour (Enterprising Scallywag). */
   descendedThisTurn?: { turn: number; count: number };
+  /** Raphael, Fiendish Savior : cartes de créature (pas des jetons) mises dans le cimetière de ce joueur ce tour-ci, d'où que ce soit. */
+  creatureCardsToGraveyardThisTurn?: { turn: number; count: number };
   /** Cartes piochées pendant l'étape de pioche de ce tour (Orcish Bowmasters). */
   drawStepDraws?: { turn: number; count: number };
   /** Reed Richards : remplacements « the first time you would draw a card each turn » déjà appliqués ce tour (identifiants). */
