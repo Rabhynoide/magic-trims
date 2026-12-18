@@ -31,3 +31,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-17 | Tidus, Yuna's Guardian, cartes délicates (3) | Opus | 1 | ≈ 1 h | 3 / 3 (+23 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-17 | Tidus, Yuna's Guardian, cartes simples (20) | Sonnet | 1 | ≈ 3 h | 20 / 20 (+81 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-18 | Rograkh & Ardenn, carte délicate (Andúril) | Opus | 1 | ≈ 30 min | 1 / 1 (+1 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-18 | Rakdos, the Showstopper, cartes simples (15) | Sonnet | 1 | ≈ 1 h 15 | 15 / 15 (+34 Commander full) | oui (avec `prompt-moteur`) |
