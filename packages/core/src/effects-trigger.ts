@@ -210,6 +210,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
   if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
+  // Undead Alchemist : « Whenever a creature card is put into an opponent's graveyard from their library, exile that card … » (la carte de l'événement, si elle y est encore, 400.7).
+  if (/^exile that card$/i.test(s)) return [{ type: "exileEventCard" }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
   if (/^exile that card from your graveyard$/i.test(s)) return [{ type: "exileEventCard" }];
   // No Mercy : « Whenever a creature deals damage to you, destroy it. »

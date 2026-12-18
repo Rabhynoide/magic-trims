@@ -56,6 +56,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
 | Deck Wilhelt, the Rotcleaver (cartes simples) | `docs/regles/deck-wilhelt-simples.md` | 8 |
 | Deck Wilhelt, the Rotcleaver (cartes délicates : The Scarab God, Cleaver Skaab, Victimize) | `docs/regles/deck-wilhelt-delicates.md` | 5 |
+| Deck Undead Unleashed (cartes délicates : Liliana, Shadow Kin, Undead Alchemist, Hour of Eternity) | `docs/regles/deck-undead-unleashed-delicates.md` | 5 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

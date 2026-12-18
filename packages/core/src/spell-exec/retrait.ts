@@ -945,6 +945,19 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "exileGraveyardCard": {
+      if (effect.all) {
+        // Hour of Eternity : chaque cible encore légale est exilée (608.2b) ; « exiled this way » = celles-ci seulement.
+        state.exiledThisWay = [];
+        for (let i = effect.target; i < targets.length; i++) {
+          const c = legal[i] ? card(i) : undefined;
+          if (!c || c.zone !== "graveyard") continue;
+          const name = cardName(g, c);
+          const moved = moveCardTo(g, c.instanceId, "exile", "top");
+          if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
+          log(g, null, `${caster.name} exile ${name} de son cimetière (${sourceName}).`);
+        }
+        break;
+      }
       const c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       const moved = moveCardTo(g, c.instanceId, "exile", "top");

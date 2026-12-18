@@ -218,6 +218,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const type = /^an? (\w+)$/.exec(head)?.[1];
     return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
   }
+  // Undead Alchemist : « a creature card is put into an opponent's graveyard from their library » (meule ou autre, une fois par carte).
+  if ((m = /^(a|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's) graveyard from (?:their|your|its owner's) library$/i.exec(t))) {
+    const type = /^an? (\w+)$/i.exec(m[1]!)?.[1]?.toLowerCase();
+    const w = m[2]!.toLowerCase();
+    return { on: "toGraveyard", whose: w === "your" ? "you" : w === "a player's" ? "any" : "opponent", ...(type ? { cardType: type } : {}), fromLibrary: true };
+  }
   // Dennick, Pious Apparition : « one or more creature cards are put into graveyards from anywhere » (avec « triggers only once each turn » : une fois par tour suffit).
   // Sefris of the Hidden Ways : « one or more creature cards are put into your graveyard from anywhere ».
   if ((m = /^one or more (land|creature|artifact|enchantment|instant|sorcery|planeswalker) cards are put into (graveyards|your graveyard|an opponent's graveyard) from anywhere$/i.exec(t))) return { on: "toGraveyard", whose: /^your/i.test(m[2]!) ? "you" : /^an opp/i.test(m[2]!) ? "opponent" : "any", cardType: m[1]!.toLowerCase(), batched: true };

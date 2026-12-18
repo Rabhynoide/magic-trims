@@ -973,7 +973,7 @@ export function moveCardTo(
   insertAt(zoneList(g, card), id, to, position);
   if (splitting) splitMerged(g, card, to, position);
   // Une carte (pas un jeton) est mise dans un cimetière, de n'importe où (Bloodchief Ascension).
-  if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id });
+  if (to === "graveyard" && from !== "graveyard") emit(g, { type: "toGraveyard", playerId: card.ownerId, cardId: id, from });
   // « Descended » (700.11) : une carte de permanent (pas un jeton) arrive dans le cimetière de son propriétaire, d'où que ce soit.
   if (to === "graveyard" && from !== "graveyard" && !card.isToken && RE_TYPE_PERMANENT.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
     const owner = g.players[card.ownerId];

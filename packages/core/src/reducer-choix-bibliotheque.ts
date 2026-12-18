@@ -253,6 +253,25 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     card.cardChoice = { index, options, min: 0, max: owners.size, perPlayer: true, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) de chaque cimetière (cartes meulées comprises)` };
     return true;
   }
+  // Shadow Kin : après « Each player mills three cards », au plus une carte du type demandé parmi les cartes qui seront meulées (révélées : elles vont au cimetière).
+  if (effect.type === "exileMilledBecomeCopy") {
+    const mill = effects[index - 1];
+    const n = mill?.type === "mill" && typeof mill.count === "number" ? mill.count : 0;
+    const who = mill?.type === "mill" ? mill.who : undefined;
+    const players = who === "all" ? g.turnOrder.filter((pid) => !g.players[pid]!.hasConceded) : who === "you" ? [controller.id] : [];
+    const options: CardInstanceId[] = [];
+    for (const pid of players) {
+      const milled = g.players[pid]!.zones.library.slice(0, n);
+      for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
+      options.push(...milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types)));
+    }
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux exiler une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront meulées : ta créature en deviendra une copie` };
+    return true;
+  }
   if (effect.type === "takeMilled") {
     const mill = effects[index - 1];
     const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;
