@@ -423,6 +423,12 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
   }
   if (target.card) {
     let tc = target.card;
+    // « prevent that damage and put that many +1/+1 counters on … » : « that many » = les blessures prévenues (615.5) ; si elles ne peuvent pas l'être, l'effet s'applique sans rien prévenir, donc zéro marqueur (615.12).
+    const addCountersInstead = (card: CardInstance, n: number) => {
+      if (unpreventable || n <= 0) return;
+      const cible = editCardOf(g, card);
+      cible.counters["+1/+1"] = (cible.counters["+1/+1"] ?? 0) + n;
+    };
     // Panther Habit : la créature équipée reçoit des marqueurs à la place des blessures.
     // Marqueur bouclier : prévient les blessures et se retire.
     const shields = tc.counters.shield ?? 0;
@@ -435,12 +441,14 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
     for (const c of battlefield(g).filter((c) => c.attachedTo === tc.instanceId)) {
       staticsOf(g, c).forEach((s, i) => {
-        if (s.kind === "damageToCounters" && /\bCreature\b/.test(typeLineOf(g, tc))) {
-          prevent(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => void (tc.counters["+1/+1"] = (tc.counters["+1/+1"] ?? 0) + n));
+        if (s.kind === "damageToCounters" && !s.self && /\bCreature\b/.test(typeLineOf(g, tc))) {
+          prevent(`damageToCounters:${c.instanceId}:${i}`, `${nm(g, c)} : marqueurs à la place des blessures`, () => 0, (n) => addCountersInstead(tc, n));
         }
       });
     }
     staticsOf(g, tc).forEach((s, i) => {
+      // Anti-Venom : ses propres blessures sont prévenues et deviennent autant de marqueurs +1/+1 (615.1a).
+      if (s.kind === "damageToCounters" && s.self) prevent(`damageToCountersSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : marqueurs à la place des blessures`, () => 0, (n) => addCountersInstead(tc, n));
       if (s.kind === "doubleDamage" && s.self) add(`doubleDamageSelf:${tc.instanceId}:${i}`, `${nm(g, tc)} : blessures doublées`, (n) => n * 2);
       // Khârn : les blessures sont prévenues et un adversaire choisi par son contrôleur en prend le contrôle (appliqué par le moteur juste après).
       if (s.kind === "preventSelfGiveControl") {

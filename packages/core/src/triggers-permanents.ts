@@ -662,7 +662,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;
       }
-      const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
+      const wasCast = /^if (?:(?:it|he|she) was cast|you cast (?:it|him|her)), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
         body = wasCast[1]!;
