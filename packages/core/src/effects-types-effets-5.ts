@@ -46,7 +46,7 @@ export type EffectPart5 =
   /** `untilNextTurn` : « until your next turn » (Dihada) au lieu de la fin du tour. */
   /** `x` : « gets +X/+X, where X is … » (Bast) : X s'ajoute à la force et/ou à l'endurance, lu à la résolution. */
   /** `each` : « any number of target creatures each get +1/+1 … » (Desperate Stand) : toutes les cibles à partir de `target` (spécification `anyNumber`). */
-  | { type: "pumpTarget"; target: number; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; untilNextTurn?: boolean; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
+  | { type: "pumpTarget"; target: number; /** Thancred Waters : « gains indestructible for as long as you control ~ » : les mots-clés durent tant que la source reste sous le contrôle du lanceur (611.2b). */ whileControlSource?: boolean; /** Giver of Runes : protection contre « incolore ou la couleur de ton choix », choisie à la résolution. */ protectionChoice?: boolean; power: number; toughness: number; keywords: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; untilNextTurn?: boolean; x?: { amount: Amount; power: boolean; toughness: boolean }; each?: boolean }
   /** « Creatures you control gain lifelink until end of turn. » */
   /** « Legendary creatures you control get +1/+0 and gain indestructible until end of turn. » ; `others` : sauf la source. */
   /** `power`/`toughness` : un nombre, ou X (Toxic Deluge : « All creatures get -X/-X »). */

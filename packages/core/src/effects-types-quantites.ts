@@ -19,6 +19,8 @@ export type Amount =
   | "-event"
   | "dealt"
   | "hand"
+  /** Cut a Deal : « … for each opponent who drew a card this way » (adversaires du lanceur qui ont pioché pendant cette résolution). */
+  | "drew"
   /** Castle Locthwain : « you lose life equal to the number of cards in your hand ». */
   | "-hand"
   | "given"
@@ -44,6 +46,8 @@ export type Amount =
  * ou de la source de la capacité (`"self"`), ou la plus grande parmi des permanents.
  */
 export type Quantity =
+  /** Conformer Shuriken : « … equal to the difference » : de combien la force de la cible (n° de cible) dépasse celle de la source (0 si elle ne la dépasse pas). */
+  | { powerDifference: number }
   /** `of` : une cible (son numéro), la source (`"self"`) ou la créature de l'événement déclencheur (`"event"` : « its toughness »). */
   | { stat: "power" | "toughness"; of: number | "self" | "event" }
   /** Ulamog, the Defiler : « the top half of their library, rounded up » (les cartes de la bibliothèque du joueur ciblé, n° de cible). */

@@ -157,6 +157,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       dealt: state.dealt,
       lost: state.lost,
       hand: caster.zones.hand.length,
+      drew: a === "drew" ? new Set((state.drewThisWay ?? []).filter((id) => opponentsOf(g, caster.id).some((o) => o.id === id))).size : 0,
       given: a === "given" ? given() : 0,
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
       count: (filter, all, ofPlayer) => {
@@ -194,6 +195,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         }
         if ("party" in q) return partySize(g, caster.id);
         if ("xPaid" in q) return x;
+        if ("powerDifference" in q) {
+          const t = legal[q.powerDifference] && targets[q.powerDifference]?.kind === "card" ? g.cards[targets[q.powerDifference]!.id] : undefined;
+          const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
+          return t && t.zone === "battlefield" && src.zone === "battlefield" ? Math.max(0, creatureStats(g, t).power - creatureStats(g, src).power) : 0;
+        }
         if ("commanderCasts" in q) {
           const p = q.commanderCasts === "you" ? caster : legal[q.commanderCasts] && targets[q.commanderCasts]?.kind === "player" ? g.players[targets[q.commanderCasts]!.id] : undefined;
           return Object.values(p?.commanderCasts ?? {}).reduce((a, b) => a + b, 0) + (q.plusX ? x : 0);

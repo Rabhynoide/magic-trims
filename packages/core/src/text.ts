@@ -182,6 +182,10 @@ export const CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX = "can't be blocked except by ty
 export const CANT_BE_REGENERATED = "can't be regenerated";
 /** « ~ can attack this turn as though it didn't have defender » (Krotiq Nestguard) : le défenseur (702.3) n'empêche plus d'attaquer. */
 export const CAN_ATTACK_DESPITE_DEFENDER = "can attack as though it didn't have defender";
+/** Baldin, Bill the Pony : « ~ assigns combat damage equal to its toughness rather than its power » (510.1a : l'endurance remplace la force). */
+export const ASSIGNS_TOUGHNESS = "assigns combat damage equal to its toughness rather than its power";
+/** Bark of Doran : « As long as … toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power ». */
+export const ASSIGNS_TOUGHNESS_IF_GREATER = "assigns combat damage equal to its toughness rather than its power if its toughness is greater than its power";
 
 /**
  * Mots-clés définis entièrement par leur texte de rappel (702) : la ligne est remplacée par ce texte, lu comme le reste

@@ -464,6 +464,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "phaseOutAttached": {
+      const host = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
+      if (host?.zone === "battlefield") phaseOut(g, [host]);
+      break;
+    }
     case "phaseOutSelf": {
       if (self?.zone === "battlefield") phaseOut(g, [self]);
       break;

@@ -1,4 +1,4 @@
-import { areTeammates } from "./modes.js";
+import { areTeammates, setCannotLoseHook } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
@@ -42,6 +42,22 @@ export function attackTaxPerCreature(g: GameState, defenderId: PlayerId, planesw
 export function typeLineOf(g: GameState, card: CardInstance): string {
   const data = g.cardData[card.cardId];
   return data?.faces?.[card.faceIndex]?.typeLine ?? data?.typeLine ?? "";
+}
+
+
+/** Grand Abolisher : pourquoi ce joueur ne peut pas activer les capacités de ce permanent (pendant le tour de l'adversaire qui le contrôle), ou `null`. */
+export function activationRestriction(g: GameState, playerId: PlayerId, card: CardInstance): string | null {
+  const type = typeLineOf(g, card).toLowerCase();
+  for (const owner of g.turnOrder) {
+    if (owner === playerId || g.turn.activePlayerId !== owner || areTeammates(g, owner, playerId)) continue;
+    for (const id of g.players[owner]!.zones.battlefield) {
+      const src = g.cards[id]!;
+      for (const s of staticsOfKind(g, src, "opponentsCantCastOnYourTurn")) {
+        if (s.abilitiesOf?.some((t) => new RegExp(`\\b${t}\\b`).test(type))) return `${g.cardData[src.cardId]?.name ?? "?"} : tu ne peux pas activer les capacités de ${g.cardData[card.cardId]?.name ?? "ce permanent"} pendant le tour de ${g.players[owner]!.name}.`;
+      }
+    }
+  }
+  return null;
 }
 
 
@@ -200,6 +216,23 @@ export function noLoseAtZeroLife(g: GameState, playerId: PlayerId): boolean {
 }
 
 
+/** 104.3b : ce joueur ne peut pas perdre la partie (Platinum Angel, Herald of Eternal Dawn, ou un effet du tour : Everybody Lives!). La concession reste toujours possible (104.3a). */
+export function cantLoseGame(g: GameState, playerId: PlayerId): boolean {
+  const p = g.players[playerId];
+  if (!p || p.hasConceded) return false;
+  if (p.cantLoseGameTurn === g.turn.number) return true;
+  return p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "gameShield").some((s) => s.lose));
+}
+
+
+/** 104.2b : ce joueur ne peut pas gagner la partie (un adversaire contrôle Platinum Angel, Herald of Eternal Dawn…, ou un effet du tour). */
+export function cantWinGame(g: GameState, playerId: PlayerId): boolean {
+  if (g.players[playerId]?.cantWinGameTurn === g.turn.number) return true;
+  return g.turnOrder.some((id) => id !== playerId && !g.players[id]!.hasConceded && !areTeammates(g, id, playerId)
+    && g.players[id]!.zones.battlefield.some((cid) => staticsOfKind(g, g.cards[cid]!, "gameShield").some((s) => s.opponentsCantWin)));
+}
+
+
 /** Solemnity : un permanent sur le champ de bataille empêche-t-il les joueurs de recevoir des marqueurs ? */
 export function playersCantGetCounters(g: GameState): boolean {
   return g.turnOrder.some((id) => !g.players[id]!.hasConceded && controls(g, id, "playersNoCounters"));
@@ -273,3 +306,5 @@ export function searchHijacker(g: GameState, searcherId: PlayerId): PlayerId | u
   }
   return undefined;
 }
+
+setCannotLoseHook(cantLoseGame);

@@ -354,6 +354,11 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Claim Jumper : « Then if an opponent controls more lands than you, repeat this process once. » : la recherche précédente est refaite une fois, si la condition tient encore (vérifiée à la résolution, `ifCond`).
+  if (/^then if an opponent controls more lands than you, repeat this process once$/i.test(s) && result.effects.at(-1)?.type === "search" && (cond = parseStaticCondition("an opponent controls more lands than you"))) {
+    result.effects.push({ ...result.effects.at(-1)!, ifCond: cond } as Effect);
+    return true;
+  }
   // Beza, the Bounding Spring : « Create a Treasure token if an opponent controls more lands than you. » (suffixe : un adversaire a plus de terrains, de PV, de cartes en main…).
   if ((m = /^(.+?),? if (an opponent (?:controls|has) more .+? than you)$/i.exec(s)) && (cond = parseStaticCondition(m[2]!))) {
     c.pendingCond = { from: result.effects.length, cond };

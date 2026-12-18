@@ -49,6 +49,12 @@ export function lireTete(c: Lecture): boolean {
       return true;
     }
   }
+  // Conformer Shuriken : « If that creature has greater power than ~, put a number of +1/+1 counters on ~ equal to the difference. » (la cible précédente ;
+  // la différence vaut 0 si sa force n'est pas supérieure : aucun marqueur).
+  if (/^if that creature has greater power than (?:~|this creature), put a number of \+1\/\+1 counters on (?:~|this creature) equal to the difference$/i.test(s) && result.targets.at(-1)?.permanent) {
+    result.effects.push({ type: "counterSelf", kind: "+1/+1", count: 1, times: { q: { powerDifference: result.targets.length - 1 } } });
+    return true;
+  }
   // Aradesh, the Founder : « If that creature's power is 4 or greater, draw a card. » (la créature de l'événement, sans cible).
   {
     const ep = /^if that creature's power is (\d+) or greater, (.+)$/i.exec(s);

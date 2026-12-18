@@ -427,6 +427,8 @@ const FILTER_KEYWORDS = "flying|reach|trample|haste|vigilance|deathtouch|lifelin
  * « token » en fin ; « with X or Y », « with X and Y » ; un type de créature suivi de « with … »), sans changer une lecture existante.
  */
 export function parsePermanentFilter(text: string): PermanentFilter | null {
+  // Brave the Elements : « White creatures you control gain … » : au début d'une phrase, le mot de couleur porte une majuscule (ce n'est pas un sous-type).
+  text = text.replace(/^(White|Blue|Black|Red|Green|Colorless) (?=(?:creatures?|permanents?|artifacts?|lands?|enchantments?|nontoken|nonland)\b)/, (w) => w.toLowerCase());
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
