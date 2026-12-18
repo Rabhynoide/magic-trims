@@ -17,7 +17,6 @@ import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { replaceDestruction } from "./reducer-degats.js";
-import { askReplacementChoice } from "./replacement.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
