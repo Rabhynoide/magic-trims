@@ -7,6 +7,7 @@
 import { parseDamageModify } from "../damage-modify.js";
 import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { Effect } from "../effects-types.js";
+import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseGraveyardReplace } from "../statics.js";
 import { keywordList } from "../text.js";
@@ -172,6 +173,15 @@ export function lirePileRemplacements(c: Lecture): boolean {
       return true;
     }
     if (gr && !gr.turn && gr.rep.self && gr.rep.anywhere) return true;
+  }
+  // Hour of Eternity : « Exile X target creature cards from your graveyard. » : exactement X cibles distinctes, choisies au lancement (601.2c).
+  if ((m = /^exile X target (.+?) cards from your graveyard$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} card from your graveyard`);
+    if (filter) {
+      const t = target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, maxX: true, exactX: true });
+      result.effects.push({ type: "exileGraveyardCard", target: t, all: true });
+      return true;
+    }
   }
   // Power Pack : « exile target instant or sorcery card from your graveyard chosen at random ».
   if ((m = /^exile target (instant or sorcery|instant|sorcery) card from your graveyard chosen at random$/i.exec(s))) {

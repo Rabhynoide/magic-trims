@@ -447,6 +447,8 @@ export type StaticAbility =
   | { kind: "preventSome"; amount: number }
   /** Panther Habit : « If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it. » */
   | { kind: "damageToCounters" }
+  /** Undead Alchemist : « If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. » (614.1a : les blessures ne sont pas infligées ; ce n'est pas une prévention, 615.12 ne l'empêche pas). */
+  | { kind: "combatDamageToMill"; filter: PermanentFilter }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
   | { kind: "tokenReplace"; token: string }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */

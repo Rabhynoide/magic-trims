@@ -6,7 +6,7 @@
  */
 import { quantityOf } from "../effects-variable.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
-import { parseToken } from "../effects-helpers.js";
+import { parseCopyExcept, parseToken } from "../effects-helpers.js";
 import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseFlashClasses } from "../statics.js";
 import { OPPONENT_UNTARGETABLE } from "../text.js";
@@ -26,6 +26,18 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   if ((m = /^(?:then )?you may exile an? ((?:creature|artifact|enchantment|land|planeswalker|instant|sorcery)(?:(?:,| or|, or) (?:creature|artifact|enchantment|land|planeswalker|instant|sorcery))*) card from each graveyard$/i.exec(s))) {
     result.effects.push({ type: "exileFromEachGraveyardChoose", types: m[1]!.toLowerCase().split(/,? or |, /).filter(Boolean) });
     return true;
+  }
+  // Shadow Kin : « Each player mills three cards. You may exile a creature card from among the cards milled this way. If you do, this creature
+  // becomes a copy of that card, except it has this ability. » (707.2 : valeurs copiables de la carte exilée ; 707.9b : l'exception fait partie de la copie).
+  if ((m = new RegExp(`^you may exile an? ${CARD_TYPE_LIST} card from among the cards milled this way$`, "i").exec(s)) && result.effects.at(-1)?.type === "mill") {
+    const next = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
+    const copy = /^if you do, (?:~|this creature) becomes a copy of that card(?:, except (.+))?$/i.exec(next);
+    const except = copy?.[1] ? parseCopyExcept(copy[1]) : {};
+    if (copy && except) {
+      result.effects.push({ type: "exileMilledBecomeCopy", types: cardTypeList(m[1]!), ...(copy[1] ? { except } : {}) });
+      followUps.push(new RegExp(`^${escapeRe(next)}$`, "i"));
+      return true;
+    }
   }
   // King Narfi's Betrayal : « Until end of turn, you may cast spells from among cards exiled with this Saga, and you may spend mana as though it were mana of any color to cast those spells. »
   if ((m = /^until end of turn, you may cast spells from among cards exiled with (?:~|this [a-z]+)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(s))) {

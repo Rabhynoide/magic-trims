@@ -641,6 +641,9 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     } else if (e.mod.kind === "setColors") {
       const colors = e.mod.colors;
       out.push({ id: e.id, layer: 5, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, colors: [...colors] }) });
+    } else if (e.mod.kind === "addColors") {
+      const colors = e.mod.colors;
+      out.push({ id: e.id, layer: 5, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, colors: [...new Set([...o.colors, ...colors])] }) });
     } else if (e.mod.kind === "basePT") {
       const { power, toughness } = e.mod;
       out.push({ id: e.id, layer: "7b", timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, power: power ?? o.power, toughness: toughness ?? o.toughness }) });

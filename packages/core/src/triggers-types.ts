@@ -59,7 +59,7 @@ export type TriggerEvent =
   /** `playerId` a manifesté la terreur (701.62) ; `cardId` : la carte mise dans son cimetière de cette façon (Paranormal Analyst). */
   | { type: "manifestedDread"; playerId: PlayerId; cardId?: CardInstanceId }
   /** Une carte (pas un jeton) est mise dans le cimetière de `playerId` (son propriétaire), de n'importe où : Bloodchief Ascension. */
-  | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId }
+  | { type: "toGraveyard"; playerId: PlayerId; cardId: CardInstanceId; /** La zone d'où vient la carte (Undead Alchemist : « from their library »). */ from?: Zone }
   /** Cartes meulées (701.17) en une instruction : `amount` = les cartes non-terrain (The Wise Mothman, Mirelurk Queen), `total` = toutes. */
   | { type: "milled"; playerId: PlayerId; amount: number; total: number; cardIds: CardInstanceId[] }
   /** Une carte meulée (Glowing One : « a player mills a nonland card ») ; un événement par carte. */
@@ -244,7 +244,7 @@ type TriggerConditionBase =
   /** `cardType` : « you discard a land card », « a noncreature, nonland card » (la carte défaussée a ces types, mots séparés par « , ») ; `notSelf` : « cycle or discard another card » (pas la source). */
   /** « Whenever one or more nonland cards are milled » (`each` = « a player mills a nonland card » : une fois par carte). */
   | { on: "milled"; whose: Whose; nonland?: boolean; each?: boolean }
-  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean; /** Worldspine Wurm : « When ~ is put into a graveyard from anywhere » (la carte elle-même, capacité qui fonctionne depuis le cimetière). */ selfOnly?: boolean }
+  | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Undead Alchemist : « a creature card is put into an opponent's graveyard from their library » (seulement depuis la bibliothèque). */ fromLibrary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean; /** Worldspine Wurm : « When ~ is put into a graveyard from anywhere » (la carte elle-même, capacité qui fonctionne depuis le cimetière). */ selfOnly?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */

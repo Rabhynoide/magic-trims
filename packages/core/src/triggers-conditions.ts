@@ -330,6 +330,7 @@ export function conditionMatches(
       if (c.on !== "toGraveyard" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
       if (c.selfOnly) return event.cardId === source.instanceId;
       if (c.notSelf && event.cardId === source.instanceId) return false;
+      if (c.fromLibrary && event.from !== "library") return false;
       if (c.cardType) {
         const card = g.cards[event.cardId];
         const data = card && g.cardData[card.cardId];

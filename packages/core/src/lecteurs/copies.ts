@@ -200,6 +200,14 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
+  // Hour of Eternity : « For each card exiled this way, create a token that's a copy of that card, except it's a 4/4 black Zombie. »
+  if ((m = /^for each card exiled this way, create a token that's a copy of that card(?:, except (.+))?$/i.exec(s)) && prev?.type === "exileGraveyardCard" && prev.all) {
+    const except = m[1] ? parseCopyExcept(m[1]) : {};
+    if (except) {
+      result.effects.push({ type: "copyEventCard", eachExiled: true, ...(m[1] ? { except } : {}) });
+      return true;
+    }
+  }
   // Cleaver Skaab : « Create two tokens that are copies of the sacrificed creature. » (valeurs copiables de la créature sacrifiée pour le coût, 707.2).
   if ((m = new RegExp(`^create (a|${NUM}) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of the sacrificed (?:creature|permanent|artifact)$`, "i").exec(s)) && (m[1]!.toLowerCase() === "a" || typeof amount(m[1]!) === "number")) {
     const n = m[1]!.toLowerCase() === "a" ? 1 : (amount(m[1]!) as number);

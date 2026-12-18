@@ -11,6 +11,9 @@ import { battlefield, staticsOf, staticsOfKind } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { controls } from "./statics-mots-cles.js";
 
+/** Actions du moteur appelées depuis un remplacement (installées par `reducer-degats.ts`, pour éviter un cycle d'imports). */
+export const damageHooks: { mill?: (g: GameState, playerId: PlayerId, n: number, note: string) => void } = {};
+
 /** D'où viennent des blessures : pour les effets qui les modifient. */
 export interface DamageSource {
   controllerId: PlayerId;
@@ -381,6 +384,19 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
         if ((s.to && c.attachedTo === target.card?.instanceId) || (s.by && !source.spell && c.attachedTo === sourcePermanent?.instanceId)) {
           prevent(`preventDamageAttached:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0);
         }
+      });
+    }
+  }
+  // Undead Alchemist : les blessures de combat d'un Zombie qu'il contrôle à un joueur sont remplacées par autant de cartes meulées (614.1a).
+  // Effet de remplacement (pas de prévention) : il s'applique même quand les blessures ne peuvent pas être prévenues ; le joueur touché en choisit l'ordre (616.1).
+  if (source.combat && target.player !== undefined && sourcePermanent && sourcePermanent.zone === "battlefield" && !source.spell) {
+    const hitId = target.player;
+    for (const c of battlefield(g)) {
+      staticsOf(g, c).forEach((s, i) => {
+        if (s.kind !== "combatDamageToMill" || !matchesPermanent(g, sourcePermanent, s.filter, c.controllerId)) return;
+        add(`combatDamageToMill:${c.instanceId}:${i}`, `${nm(g, c)} : meule à la place des blessures`, () => 0, (before) => {
+          if (before > 0) damageHooks.mill?.(g, hitId, before, `${nm(g, c)} : à la place de ${before} blessure${before > 1 ? "s" : ""} de combat de ${nm(g, sourcePermanent)}`);
+        });
       });
     }
   }

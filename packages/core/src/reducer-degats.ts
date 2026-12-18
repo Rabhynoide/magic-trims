@@ -19,12 +19,13 @@ import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
 import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
 import { cardName, drawCards, log, names, plural } from "./reducer-divers.js";
-import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, newInstance } from "./reducer-instances.js";
+import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
 import { V } from "./reducer-variables.js";
 import { lifeLocked, pairedPartner, tapCard } from "./reducer-permanents.js";
-import { moveCardTo } from "./reducer-zones.js";
+import { millTop, moveCardTo } from "./reducer-zones.js";
+import { damageHooks } from "./statics-degats.js";
 
 /** Un morceau de blessures après les redirections : `skip` = effets de remplacement ou de prévention déjà appliqués à l'événement (614.5). */
 interface RoutedDamage {
@@ -127,9 +128,11 @@ export function dealDamage(g: GameState, sourceName: string, t: Target, raw: num
 function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: number, from: DamageSource, skip?: ReadonlySet<string>): number {
   if (raw <= 0) return 0;
   const target = t.kind === "player" ? { player: t.id } : { card: g.cards[t.id] };
-  const amount = modifyDamage(g, from, target, raw, skip ? { skip } : {});
+  const applied: string[] = [];
+  const amount = modifyDamage(g, from, target, raw, { ...(skip ? { skip } : {}), applied });
   if (amount <= 0) {
-    log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
+    // Undead Alchemist : remplacées par de la meule (déjà écrite au journal), pas prévenues.
+    if (!applied.some((id) => id.startsWith("combatDamageToMill:"))) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;
   }
   // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
@@ -469,3 +472,18 @@ export function createRoleTokens(g: GameState, owner: PlayerState, role: string,
 
 /** Les familles d'effets, essayées dans l'ordre ; chacune ignore les effets qui ne sont pas les siens. */
 export const EFFECT_FAMILIES: ((c: EffectContext, effect: Effect) => boolean)[] = [applyRetraitEffect, applyBibliothequeEffect, applyLancerJouerEffect, applyCopiesEffect, applyJetonsMarqueursEffect, applyManaEffect, applyBlessuresVieEffect, applyModificationsEffect, applyTourCombatEffect];
+
+
+/** Undead Alchemist (614.1a) : le joueur meule `n` cartes à la place des blessures (701.17a), au moment de l'événement remplacé. */
+damageHooks.mill = (g, playerId, n, note) => {
+  const p = g.players[playerId];
+  if (!p || p.hasConceded) return;
+  const ids: string[] = [];
+  for (let k = 0; k < n && p.zones.library.length > 0; k++) {
+    const id = p.zones.library[0]!;
+    millTop(g, p);
+    ids.push(id);
+  }
+  log(g, null, `${p.name} meule ${plural(ids.length, "carte")} (${note}).`);
+  emitMilled(g, p.id, ids);
+};
