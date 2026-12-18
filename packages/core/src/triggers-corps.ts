@@ -493,6 +493,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\bIf there are \w+ or more [a-z]+ counters on ~, you may cast the discarded card without paying its mana cost\.?$/i, "")
     // Rona : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost » (choix à la résolution, `castLastFree`).
     .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
+    // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).
+    .replace(/\bany opponent may sacrifice an? [^.]+? of their choice\./i, "")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

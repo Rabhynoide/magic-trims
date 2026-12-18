@@ -3,8 +3,9 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
+import { tapCard } from "../reducer-permanents.js";
 import { flipCoin } from "../pile-ou-face.js";
 import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -378,6 +379,31 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (p.hasConceded || p.life === value) continue;
         changeLife(g, p.id, value - p.life);
         log(g, null, `Le total de vie de ${p.name} devient ${value}.`);
+      }
+      break;
+    }
+    case "opponentsMaySacrifice": {
+      // Un par un (le joueur actif en premier, puis dans l'ordre du tour) : chaque adversaire peut sacrifier une créature de son choix (question rejouée avec la même graine).
+      const order = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));
+      const start = Math.max(0, order.indexOf(g.turn.activePlayerId));
+      for (const oppId of [...order.slice(start), ...order.slice(0, start)]) {
+        const opp = g.players[oppId]!;
+        const options = opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
+        if (options.length === 0) continue;
+        const answer = askReplacementChoice(
+          opp.id,
+          `${sourceName} : sacrifier une créature pour l'engager et lui donner un marqueur ?`,
+          [{ id: "none", label: "Ne rien sacrifier" }, ...options.map((id) => ({ id, label: `Sacrifier ${cardName(g, g.cards[id]!)}` }))],
+          "none",
+        );
+        const picked = g.cards[answer];
+        if (!picked || picked.zone !== "battlefield" || picked.controllerId !== opp.id) continue;
+        log(g, null, `${opp.name} sacrifie ${cardName(g, picked)}.`);
+        sacrificePermanent(g, picked);
+        const me = g.cards[ability?.sourceId ?? source.instanceId];
+        if (!me || me.zone !== "battlefield") continue;
+        if (effect.tapSelf) tapCard(g, me);
+        if (effect.counterOnSelf) addCounters(g, me, effect.counterOnSelf, 1);
       }
       break;
     }

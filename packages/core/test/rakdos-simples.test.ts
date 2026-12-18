@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
-import { advanceUntil, endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
 import { applyAction } from "./preparation.js";
@@ -69,11 +69,9 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Desecration Demon"]);
-
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
-    for (const c of deck as OracleCard[]) if (!EN_COURS.has(c.name)) expect(cardSupport(real(c.name)).level, c.name).toBe("full");
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)).level, c.name).toBe("full");
   });
 });
 
@@ -136,7 +134,6 @@ describe("Liliana's Contract", () => {
     expect(g.players.p2!.lostReason).toBeDefined();
   });
 });
-void inHand;
 
 describe("Spawn of Mayhem", () => {
   it("à l'entretien : 1 blessure à chaque joueur, puis un marqueur +1/+1 seulement à 10 PV ou moins", () => {
@@ -423,7 +420,6 @@ describe("Kardur, Doomscourge", () => {
     expect(g.players.p1!.life).toBe(l1 + 1);
   });
 });
-void nextStepNoBlocks;
 
 describe("Bloodline Bidding", () => {
   it("le type de créature est choisi en lançant le sort : toutes les cartes de ce type reviennent, les autres restent", () => {
@@ -497,5 +493,36 @@ describe("Planar Chaos", () => {
   it("le joueur qui lance le sort gagne le tirage : son sort se résout", () => {
     const { g } = cast(true);
     expect(g.players.p2!.life).toBe(37);
+  });
+});
+
+describe("Desecration Demon", () => {
+  function atCombat() {
+    let g = newTestGame(2);
+    let demon: string, theirs: string;
+    [g, demon] = put(g, "p1", real("Desecration Demon"));
+    [g, theirs] = put(g, "p2", creature("Ours", 2, 2));
+    g = toMain(g);
+    g = act(g, "p1", { type: "nextStep", to: "beginCombat" });
+    return { g, demon, theirs };
+  }
+
+  it("un adversaire qui sacrifie une créature : le Démon s'engage et reçoit un marqueur +1/+1", () => {
+    const { g: g0, demon, theirs } = atCombat();
+    let g = resolveAll(g0);
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    g = resolveAll(act(g, "p2", { type: "chooseReplacement", optionId: theirs }));
+    expect(g.cards[theirs]!.zone).toBe("graveyard");
+    expect(g.cards[demon]!.tapped).toBe(true);
+    expect(counters(g, demon, "+1/+1")).toBe(1);
+  });
+
+  it("l'adversaire refuse : rien ne change", () => {
+    const { g: g0, demon, theirs } = atCombat();
+    let g = resolveAll(g0);
+    g = resolveAll(act(g, "p2", { type: "chooseReplacement", optionId: "none" }));
+    expect(g.cards[theirs]!.zone).toBe("battlefield");
+    expect(g.cards[demon]!.tapped).toBe(false);
+    expect(counters(g, demon, "+1/+1")).toBe(0);
   });
 });
