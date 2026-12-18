@@ -118,7 +118,7 @@ export type EffectPart4 =
   /** Chrome Mox : « Imprint — … you may exile a nonartifact, nonland card from your hand » : la carte exilée est liée à la source (`imprinted`). */
   | { type: "imprint"; notTypes: string[]; /** Ugin's Labyrinth : « a colorless card with mana value 7 or greater » (carte sans couleur, valeur de mana minimale). */ colorless?: boolean; minManaValue?: number }
   /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
-  | { type: "eventCardToHand"; /** Undying Beast : « put it on top of its owner's library » (au lieu de la main). */ libraryTop?: true; /** God-Eternal Oketra : « put it into its owner's library third from the top » (index depuis le dessus, 2 pour la troisième). */ libraryPosition?: number }
+  | { type: "eventCardToHand"; /** Undying Beast : « put it on top of its owner's library » (au lieu de la main). */ libraryTop?: true; /** Murderous Rider : « put it on the bottom of its owner's library » (avec `libraryTop`). */ libraryBottom?: true; /** God-Eternal Oketra : « put it into its owner's library third from the top » (index depuis le dessus, 2 pour la troisième). */ libraryPosition?: number }
   /** The Locust God : « return it to its owner's hand at the beginning of the next end step » (capacité retardée sur la carte de l'événement là où elle est) ; `optional` : « you may » (Tiana). */
   | { type: "eventCardToHandAtEnd"; optional?: true }
   /** Windscouter : « When ~ attacks or blocks, return it to its owner's hand at end of combat » ; Wall of Tears : « return that creature … » (la créature de l'événement) ;

@@ -40,6 +40,12 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "attachTargetToSelf", target: e });
     return true;
   }
+  // Cloud, Ex-SOLDIER : « When Cloud enters, attach up to one target Equipment you control to it. »
+  if (/^attach up to one target equipment you control to (?:~|it|this creature)$/i.test(s)) {
+    const e = target({ label: "Équipement que vous contrôlez", permanent: { types: ["artifact"], notTypes: [], controller: "you", subtype: "Equipment" }, upTo: true });
+    result.effects.push({ type: "attachTargetToSelf", target: e });
+    return true;
+  }
   if (/^attach target equipment you control to target creature you control$/i.test(s)) {
     const e = target({ label: "Équipement que vous contrôlez", permanent: { types: ["artifact"], notTypes: [], controller: "you", subtype: "Equipment" } });
     const to = target({ label: "créature que vous contrôlez", permanent: { types: ["creature"], notTypes: [], controller: "you" } });
