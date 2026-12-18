@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Arrivée depuis un cimetière, Linvala, retours du cimetière : 12 cartes de plus gérées** : « enters from a graveyard » (Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie), conditions de vie et de créatures de Linvala, Garna (cartes arrivées ce tour), « Dragon permanent card » (Bladewing), « each of up to two other target creatures » (Alharu). Moteur 128 (PR 808).
 - « You may search your library … then shuffle » (Demolition Field, Path to Exile) : quand une carte de ta bibliothèque est connue, tu peux refuser de chercher, et ta bibliothèque n'est alors pas mélangée (PR 810).
 - Cibles : « another target » désigne bien un autre objet que la cible précédente (par exemple « Target creature gets +1/+0. Another target creature gets -1/-0 ») (PR 809).
 - Réductions de coût colorées : Morophon réduit aussi les symboles hybrides et phyrexians, Edgewalker est géré, et une réduction « coûte {R} de moins » sans restriction réduit le générique quand le sort n'a pas de {R} (règles 118.7 et 601.2f) (PR 807).
