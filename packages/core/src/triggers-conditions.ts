@@ -44,6 +44,7 @@ export function conditionMatches(
       if (c.on !== "enters") return false;
       if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
       if (c.ifCast && !event.cast) return false;
+      if (c.tapped && !event.tapped) return false;
       if (c.self) return event.cardId === source.instanceId;
       if (c.enchantedPlayer && (g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]?.attachedPlayer !== event.controllerId)) return false;
       if (c.commander) {
@@ -476,6 +477,8 @@ export function conditionMatches(
       }
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     }
+    case "crime":
+      return c.on === "crime" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "connived":
       if (c.on !== "connived") return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);

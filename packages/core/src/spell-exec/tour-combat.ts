@@ -89,7 +89,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         break;
       }
       // Les phases créées plus tard ont lieu avant celles créées plus tôt (500.8).
+      const before = g.turn.extraPhases?.length ?? 0;
       g.turn.extraPhases = [...effect.phases, ...(g.turn.extraPhases ?? [])];
+      // Position depuis la fin : elle ne bouge pas quand d'autres phases s'ajoutent en tête ou sont consommées (voir `extraCombatOnly`).
+      if (effect.onlyAttackers) effect.phases.forEach((p, i) => { if (p === "combat") (g.turn.extraCombatOnly ??= {})[before + effect.phases.length - 1 - i] = effect.onlyAttackers!; });
       log(g, null, `Après cette phase : ${effect.phases.map((p) => (p === "combat" ? "une phase de combat supplémentaire" : p === "beginning" ? "une phase de début supplémentaire" : "une phase principale supplémentaire")).join(", puis ")}.`);
       break;
     }

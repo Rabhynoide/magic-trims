@@ -174,7 +174,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
         const what = effect.subtypes || effect.colors
           ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
-          : effect.ptMv ? "une créature" : "une créature-artefact";
+          : effect.types?.includes("Artifact") ? "une créature-artefact" : "une créature";
         log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       }
       break;

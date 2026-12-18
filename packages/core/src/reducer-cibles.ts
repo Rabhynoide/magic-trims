@@ -8,6 +8,7 @@ import { maxOneCreature, hasCreatureType, combatDuties, sourceLastKnown } from "
 import { withLayerScope, withReadOnlyLayers } from "./layers.js";
 import { blockRestriction, minBlockersOf, cantBlock, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { areTeammates } from "./modes.js";
 import { modesAlreadyChosen, startModes, withModes } from "./reducer-sorts.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { TRIGGER_KEY, anyNumberSlots, emit } from "./reducer-instances.js";
@@ -327,6 +328,13 @@ export function assignAbilityTargets(g: GameState, instance: CardInstance, specs
 
 /** Garde (ward) : chaque permanent visé par ce sort ou cette capacité « devient la cible » (règle 702.21). */
 export function emitTargeted(g: GameState, instance: CardInstance): void {
+  // 700.13 : commettre un crime : le sort ou la capacité (copies exclues) cible un adversaire, ce qu'il contrôle ou une carte de son cimetière.
+  if (!instance.spellCopy && (instance.targets ?? []).some((t) => (t.kind === "player" ? t.id !== instance.controllerId && !areTeammates(g, t.id, instance.controllerId) && !g.players[t.id]?.hasConceded : (() => {
+    const c = g.cards[t.id];
+    if (!c) return false;
+    const mine = (id: string) => id === instance.controllerId || areTeammates(g, id, instance.controllerId);
+    return c.zone === "graveyard" ? !mine(c.ownerId) : (c.zone === "battlefield" || c.zone === "stack") && !mine(c.controllerId);
+  })()))) emit(g, { type: "crime", playerId: instance.controllerId });
   const seen = new Set<string>();
   for (const t of instance.targets ?? []) {
     if (t.kind !== "card" || seen.has(t.id) || g.cards[t.id]?.zone !== "battlefield") continue;

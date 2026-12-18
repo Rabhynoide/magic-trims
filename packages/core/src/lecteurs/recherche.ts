@@ -493,6 +493,36 @@ export function lireRecherche(c: Lecture): boolean {
       return true;
     }
   }
+  // Brightglass Gearhulk : « search your library for up to two artifact, creature, and/or enchantment cards with mana value 1 or less, reveal them, put them into your hand ».
+  if (
+    (m = new RegExp(
+      `^search your library for up to ${NUM} ((?:(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker)(?:,? and\\/or |, or |,? or |, )?)+) cards with mana value (\\w+) or less, (reveal them, )?(?:and )?put them (into your hand|onto the battlefield)$`,
+      "i",
+    ).exec(s)) &&
+    typeof amount(m[1]!) === "number"
+  ) {
+    const types = m[2]!.toLowerCase().split(/,? and\/or |, or |,? or |, /).map((t) => t.trim()).filter(Boolean);
+    const bound = amount(m[3]!);
+    if (types.length > 0 && typeof bound === "number" && !Number.isNaN(bound)) {
+      result.effects.push({ type: "search", types, to: /hand/i.test(m[5]!) ? "hand" : "battlefield", reveal: !!m[4], count: amount(m[1]!) as number, mv: { cmp: "le", amount: bound } });
+      return true;
+    }
+  }
+  // Moonsilver Key : « Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand ».
+  if ((m = /^search your library for an? artifact card with a mana ability or a basic land card,( reveal it,)? put it into your hand$/i.exec(s))) {
+    result.effects.push({ type: "search", types: ["artifact"], to: "hand", reveal: !!m[1], manaAbility: true, orBasicLand: true });
+    return true;
+  }
+  // Urza's Saga : « Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield » (coût de mana imprimé).
+  if ((m = /^search your library for an? artifact card with mana cost (\{\d\}) or (\{\d\}),( reveal it,)? put it (onto the battlefield|into your hand)$/i.exec(s))) {
+    result.effects.push({ type: "search", types: ["artifact"], to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], manaCosts: [m[1]!, m[2]!] });
+    return true;
+  }
+  // Scapeshift : « Sacrifice any number of lands. Search your library for up to that many land cards, put them onto the battlefield tapped » (autant que de lands sacrifiés).
+  if ((m = /^search your library for up to that many (land|creature|artifact|enchantment) cards, put them onto the battlefield( tapped)?$/i.exec(s)) && result.effects.at(-1)?.type === "sacrificeAny") {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: "battlefield", reveal: false, thatMany: true, ...(m[2] ? { tapped: true } : {}) });
+    return true;
+  }
   // Imperial Recruiter : « Search your library for a creature card with power 2 or less, reveal it, put it into your hand » (force imprimée).
   if ((m = /^search your library for an? (creature) card with (power|toughness) (\d+) or (less|greater),? (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
     result.effects.push({

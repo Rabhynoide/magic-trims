@@ -495,7 +495,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         cardId: t?.kind === "card" ? t.id : source.instanceId,
         step: "event",
         playerId: caster.id,
-        ...(until ? {} : { turn: g.turn.number }),
+        ...(until || effect.forever ? {} : { turn: g.turn.number }),
+        ...(effect.forever ? { forever: true } : {}),
         ...(t ? { onlyCard: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });

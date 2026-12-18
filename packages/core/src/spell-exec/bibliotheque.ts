@@ -655,8 +655,21 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "search": {
       // The Five Doctors : sorte kickée → champ de bataille au lieu de la main.
       const sEff = effect.kickedTo && source.kicked ? { ...effect, to: effect.kickedTo } : effect;
-      const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
+      let chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       const finder = sEff.who ? (whoOf(sEff.who)[0] ?? caster) : caster;
+      // Scapeshift : « up to that many » : autant que de permanents sacrifiés par l'effet précédent, choisis un à un (le joueur peut s'arrêter).
+      if (sEff.thatMany) {
+        const limit = Math.max(0, state.sacrificedCount ?? 0);
+        const picked: CardInstanceId[] = [];
+        while (picked.length < limit) {
+          const pool = finder.zones.library.filter((id) => !picked.includes(id) && g.cards[id] && typeLineMatches((g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "").toLowerCase(), sEff.types));
+          if (pool.length === 0) break;
+          const pick = askReplacementChoice(finder.id, `${sourceName} : choisir une carte de ta bibliothèque (${picked.length} choisie${picked.length > 1 ? "s" : ""} sur ${limit} au plus) ?`, [{ id: "stop", label: picked.length > 0 ? "Terminer" : "Ne rien prendre" }, ...pool.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], "stop");
+          if (pick === "stop") break;
+          picked.push(pick);
+        }
+        chosen = picked;
+      }
       if (sEff.to === "exile") state.exiledThisWay = [];
       // Archivist of Oghma : « whenever an opponent searches their library » (le joueur fouille sa propre bibliothèque, même s'il ne trouve rien).
       if (sEff.libraryOf === undefined) emit(g, { type: "searched", playerId: source.searchedBy ?? finder.id });

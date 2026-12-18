@@ -121,6 +121,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifTargetIs) {
       const back = card(effect.ifTargetIs.target);
       if (effect.ifTargetIs.tapped && !(back?.zone === "battlefield" && back.tapped)) continue;
+      if (back && effect.ifTargetIs.color && !colorsOf(g, back).includes(effect.ifTargetIs.color)) continue;
       if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
       if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) continue;
       if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;

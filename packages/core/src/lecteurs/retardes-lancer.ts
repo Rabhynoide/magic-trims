@@ -9,6 +9,7 @@ import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-ty
 import { parseSpellEffects } from "../effects.js";
 import { keywordList, selfToTilde } from "../text.js";
 import { parsePermanentAbilities } from "../triggers.js";
+import { grantedTextsRead } from "../triggers-acces.js";
 import type { Lecture } from "./contexte.js";
 
 /** Déclencheurs retardés et lancer depuis une autre zone : « when/whenever … this turn », « at the beginning of your next … », lancer depuis le cimetière ou l'exil, capacités déclenchées accordées. */
@@ -297,14 +298,14 @@ export function lireRetardesLancer(c: Lecture): boolean {
   }
   // Strength of Will, Supernatural Stamina : « Until end of turn, target creature [you control] gets +2/+0 and gains deathtouch and "When ~ dies, return it to the battlefield…" »
   // (bonus numérique et mots-clés facultatifs, puis une capacité déclenchée donnée entre guillemets, ou seulement des mots-clés).
-  if ((m = /^until end of turn, target creature( you control)? (.+?)(?: and)?(?: "((?:When|Whenever) [^"]+?)\.?")?\.?$/i.exec(sentence.trim())) && (m[3] || /^gets /i.test(m[2]!))) {
-    const mod = /^(?:gets ([+-]\d+)\/([+-]\d+))?(?:,? and |, )?(?:gains (.+))?$/i.exec(m[2]!.replace(/(?: and)? gains$/i, "").trim());
+  if ((m = /^until end of turn, target creature( you control)?(?: with power (\d+) or greater)? (.+?)(?: and)?(?: "((?:When|Whenever) [^"]+?)\.?")?\.?$/i.exec(sentence.trim())) && (m[4] || /^gets /i.test(m[2]!))) {
+    const mod = /^(?:gets ([+-]\d+)\/([+-]\d+))?(?:,? and |, )?(?:gains (.+))?$/i.exec(m[3]!.replace(/(?: and)? gains$/i, "").trim());
     const kws = mod?.[3] ? keywordList(mod[3]) : [];
     const plainKeywords = kws.every((k) => /^[a-z]+(?: strike)?$/.test(k) && !/^(?:all|the|its|your)$/.test(k));
-    if (mod && (mod[1] || kws.length > 0 || m[3]) && plainKeywords) {
-      const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [], ...(m[1] ? { controller: "you" as const } : {}) } });
+    if (mod && (mod[1] || kws.length > 0 || m[4]) && plainKeywords) {
+      const t = target({ label: m[2] ? `créature de force ${m[2]} ou plus` : "créature", permanent: { types: ["creature"], notTypes: [], ...(m[1] ? { controller: "you" as const } : {}), ...(m[2] ? { minPower: parseInt(m[2], 10) } : {}) } });
       result.effects.push({ type: "pumpTarget", target: t, power: mod[1] ? parseInt(mod[1], 10) : 0, toughness: mod[2] ? parseInt(mod[2], 10) : 0, keywords: kws });
-      if (m[3]) result.effects.push({ type: "grantTrigger", target: t, text: `${m[3]}.` });
+      if (m[4]) result.effects.push({ type: "grantTrigger", target: t, text: `${m[4]}.` });
       return true;
     }
   }
@@ -352,6 +353,16 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const one = granted.unknown.length === 0 && granted.statics.length === 0 && granted.triggers.length + granted.activated.length === 1 && [...granted.triggers, ...granted.activated].every((a) => a.effects.unknown.length === 0);
     if (one && base.unknown.length === 0 && base.targets.length === 0 && base.effects.length === 1 && base.effects[0]!.type === "animate") {
       result.effects.push(base.effects[0]!, { type: "grantTriggerSelf", text });
+      return true;
+    }
+  }
+  // Urza's Saga : « This Saga gains "{T}: Add {C}." » / « This Saga gains "{2}, {T}: Create a 0/0 … Construct … token …" » (capacité activée ou de mana donnée, sans durée : 611.2a).
+  if ((m = /^~ gains "(\{[^"]+?)\.?"\.?$/i.exec(sentence.trim()))) {
+    // Les citations imbriquées du texte Oracle sont entre apostrophes (« with 'This token gets +1/+1 …' ») : le moteur lit des guillemets.
+    const inner = m[1]!.replace(/ with '([^']+)'$/, ' with "$1"');
+    const text = /[.'"]$/.test(inner) ? inner : `${inner}.`;
+    if (grantedTextsRead([text], sentence, cardName)) {
+      result.effects.push({ type: "grantTriggerSelf", text, forever: true });
       return true;
     }
   }

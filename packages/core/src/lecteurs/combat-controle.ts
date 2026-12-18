@@ -157,6 +157,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true, untilEndOfTurn: true });
     return true;
   }
+  // Candelabra of Tawnos : « {X}, {T}: Untap X target lands. » (exactement X cibles distinctes, choisies à l'activation).
+  if ((m = /^untap X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = parsePermanentFilter(m[1]!.replace(/s$/, ""))!;
+    result.effects.push({ type: "untapTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true, exactX: true }), each: true });
+    return true;
+  }
   if ((m = /^exile X target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Curse of the Swine : « Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token. »
     const filter = parsePermanentFilter(m[1]!)!;
