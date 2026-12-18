@@ -265,6 +265,17 @@ export function lireDefausseDivers(c: Lecture): boolean {
   }
   // Isolated Watchtower : « you may reveal the top card of your library. If a basic land card is revealed this way, put it onto the battlefield tapped. »
   if (/^you may reveal the top card of your library$/i.test(s)) {
+    // B'Elanna Torres, Scrapper : « Surveil 2, then you may reveal the top card of your library. If an artifact card is revealed this way, draw a card.
+    // If you don't draw a card this way, put two +1/+1 counters on ~. »
+    const idx = sentences.indexOf(sentence);
+    const md = /^if an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card is revealed this way, draw a card\.?$/i.exec(sentences[idx + 1]?.trim() ?? "");
+    const mk = /^if you don't draw a card this way, put (a|an|one|two|three|\d+) \+1\/\+1 counters? on (?:~|[^.]+)\.?$/i.exec(sentences[idx + 2]?.trim() ?? "");
+    if (md && mk) {
+      const words: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+      result.effects.push({ type: "revealTopDrawOrCounters", types: [md[1]!.toLowerCase()], counters: words[mk[1]!.toLowerCase()] ?? Number(mk[1]) });
+      followUps.push(/^if an? [a-z]+ card is revealed this way, draw a card$/i, /^if you don't draw a card this way, put .+ counters? on .+$/i);
+      return true;
+    }
     const mw = /^if an? (basic )?(land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card is revealed this way, put it (onto the battlefield|into your hand)( tapped)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
     if (mw) {
       result.effects.push({ type: "revealTopSort", types: [mw[2]!.toLowerCase()], match: /battlefield/i.test(mw[3]!) ? "battlefield" : "hand", otherwise: "libraryTop", mayReveal: true, ...(mw[1] ? { basic: true as const } : {}), ...(mw[4] ? { tapped: true as const } : {}) });
