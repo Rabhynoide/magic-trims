@@ -188,6 +188,8 @@ export interface CopyExcept {
   /** The Eleventh Hour : « except it's a legendary Alien named Prisoner Zero » : légendaire, sous-types remplacés, nouveau nom. */
   legendary?: boolean;
   setSubtypes?: string[];
+  /** The Scarab God : « it's a 4/4 black Zombie » : seuls les types de créature sont remplacés (205.1a), les autres sous-types restent (Équipement…). */
+  setCreatureTypes?: string[];
   name?: string;
   /** Flesh Duplicate : « except it has vanishing 3 if that creature doesn't have vanishing ». */
   vanishingIfNone?: number;

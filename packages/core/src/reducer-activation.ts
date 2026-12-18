@@ -24,7 +24,7 @@ import { opponentsOf } from "./reducer-degats.js";
 import { V } from "./reducer-variables.js";
 import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
-import { addCounters, counterCount, removeCounters, setCounter } from "./reducer-marqueurs.js";
+import { addCounters, copiable, counterCount, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 
@@ -382,7 +382,8 @@ export function activateAbility(
     ...(grantedActivation !== undefined ? { grantedText: grantedActivation } : {}),
     ...(anyColor ? { color: color! } : {}),
     // Pyre of Heroes : la créature sacrifiée, telle qu'elle était.
-    ...(sacrificed ? { eventDataId: sacrificed.cardId, eventFaceIndex: sacrificed.faceIndex } : {}),
+    // Cleaver Skaab : ses valeurs copiables (707.2 : une copie de Clone sacrifiée reste ce qu'elle copiait ; face cachée, la 2/2 sans nom).
+    ...(sacrificed ? (({ dataId, faceIndex }) => ({ eventDataId: dataId, eventFaceIndex: faceIndex }))(copiable(g, sacrificed)) : {}),
     // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
     ...(sacrificed ? { sacrificedStats: { ...(isCreature(g, sacrificed) ? creatureStats(g, sacrificed) : { power: 0, toughness: 0 }), manaValue: sacrificed.faceDown || sacrificed.isToken ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } } : {}),
     // Wonderscape Sage : « unless that land had a nonbasic land type » (types de terrain hors Plains, Island, Swamp, Mountain, Forest : 205.3i).

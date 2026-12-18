@@ -186,6 +186,16 @@ export function lireConditions(c: Lecture): boolean {
       return true;
     }
   }
+  // Victimize : « Choose two target creature cards in your graveyard. Sacrifice a creature. If you do, return the chosen cards to the battlefield tapped. »
+  // Exactement deux cibles distinctes (115.3 : pas de « up to ») ; elles sont gardées pour « the chosen cards ».
+  if ((m = /^choose (two|three|four|five) target (.+?) cards in your graveyard$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} card from your graveyard`);
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()];
+    if (filter && n) {
+      c.chosenGroup = Array.from({ length: n }, () => target({ label: graveyardLabel(filter), graveyard: filter, distinct: true }));
+      return true;
+    }
+  }
   // Desdemona : « target creature card in your graveyard that's an artifact or that has mana value 3 or less gains escape until end
   // of turn. The escape cost is equal to its mana cost plus exile two other cards from your graveyard. »
   if ((m = /^target (.+? card) in your graveyard(?: that's an? ([a-z]+) or that has mana value (\d+) or less)? gains escape until end of turn$/i.exec(s))) {
@@ -392,6 +402,11 @@ export function lireConditions(c: Lecture): boolean {
       for (const e of rest.effects) result.effects.push({ ...e, ifPaid: true });
       return true;
     }
+  }
+  // Victimize : les cartes choisies reviennent ensemble, seulement si une créature a bien été sacrifiée (`ifPaid`).
+  if ((m = /^if you do, return the chosen cards to the battlefield( tapped)?$/i.exec(s)) && prevEffect?.type === "sacrifice" && c.chosenGroup.length > 0) {
+    for (const t of c.chosenGroup) result.effects.push({ type: "fromGraveyard", target: t, to: "battlefield", ...(m[1] ? { tapped: true } : {}), ifPaid: true });
+    return true;
   }
   if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrifice" || (prevEffect?.type === "counterSelf" && prevEffect.count < 0))) {
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);

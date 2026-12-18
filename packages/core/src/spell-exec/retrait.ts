@@ -1094,7 +1094,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // 603.12 : la capacité réflexe qui suit lit la créature sacrifiée (« that creature's power »).
       if (ability && isCreature(g, chosen)) ability.sacrificedStats = { ...creatureStats(g, chosen), manaValue: chosen.faceDown ? 0 : (g.cardData[chosen.cardId]?.manaValue ?? 0) };
       sacrificePermanent(g, chosen);
-      state.paid = true;
+      // Victimize : « Sacrifice a creature. If you do, … » (`ifPaid`).
+      state.paid = state.optionalDone = true;
       log(g, null, `${caster.name} sacrifie ${name}.`);
       // Exploit : « quand ~ exploite une créature ».
       if (ability && ability.text === "Exploit") emit(g, { type: "exploits", cardId: ability.sourceId });

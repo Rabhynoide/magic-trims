@@ -185,17 +185,26 @@ export function lireCopies(c: Lecture): boolean {
   }
   // Ashling : « create a token that's a copy of it. The token gains haste until end of turn.
   // At the beginning of your next end step, sacrifice it unless you pay {W}{U}{B}{R}{G}. »
+  // The Scarab God : « Exile target creature card from a graveyard. Create a token that's a copy of it, except it's a 4/4 black Zombie. »
+  // (« it » : la carte ciblée que la phrase d'avant vient d'exiler, pas la carte d'un événement.)
+  const exiled = prev?.type === "exileGraveyardCard" ? prev.target : undefined;
   if (/^create a token that's a copy of it$/i.test(s)) {
-    result.effects.push({ type: "copyEventCard" });
+    result.effects.push({ type: "copyEventCard", ...(exiled !== undefined ? { target: exiled } : {}) });
     return true;
   }
   // Ratadrabik : « create a token that's a copy of that creature, except it's not legendary and it's a 2/2 black Zombie… ».
-  if ((m = /^create a token that's a copy of (?:it|that creature)(?:, except (.+))?$/i.exec(s))) {
+  if ((m = /^create a token that's a copy of (?:it|that creature|that card)(?:, except (.+))?$/i.exec(s))) {
     const except = m[1] ? parseCopyExcept(m[1]) : {};
     if (except) {
-      result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}) });
+      result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}), ...(exiled !== undefined ? { target: exiled } : {}) });
       return true;
     }
+  }
+  // Cleaver Skaab : « Create two tokens that are copies of the sacrificed creature. » (valeurs copiables de la créature sacrifiée pour le coût, 707.2).
+  if ((m = new RegExp(`^create (a|${NUM}) tokens? that(?:'s| are) (?:a )?cop(?:y|ies) of the sacrificed (?:creature|permanent|artifact)$`, "i").exec(s)) && (m[1]!.toLowerCase() === "a" || typeof amount(m[1]!) === "number")) {
+    const n = m[1]!.toLowerCase() === "a" ? 1 : (amount(m[1]!) as number);
+    result.effects.push({ type: "copyEventCard", ...(n !== 1 ? { count: n } : {}) });
+    return true;
   }
   if (/^each player other than its controller creates a token that's a copy of it$/i.test(s) && prev?.type === "exile") {
     result.effects.push({ type: "copyExiledForOthers" });
