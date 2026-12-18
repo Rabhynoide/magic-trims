@@ -312,6 +312,18 @@ export function emblemExilePermissions(g: GameState): void {
 export function exileCounterPermissions(g: GameState): void {
   for (const src of battlefield(g)) {
     for (const st of staticsOf(g, src)) {
+      // Valgavoth, Terror Eater : les cartes exilées avec ce permanent (607.2a) se jouent pendant le tour de son contrôleur, en PV pour un sort.
+      if (st.kind === "playExiledLinked") {
+        const me = src.controllerId;
+        for (const c of Object.values(g.cards)) {
+          if (c.zone !== "exile" || c.faceDown || c.exiledWith !== src.instanceId) continue;
+          const held = c.castPermission;
+          if (held && held.whileOnBattlefield === src.instanceId && held.caster === me) continue;
+          if (held && !held.whileOnBattlefield && exilePermissionHolds(g, c)) continue;
+          editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, lands: true, ...(st.yourTurn ? { casterTurnOnly: true } : {}), ...(st.lifeForMv ? { lifeForMv: true } : {}), ...(st.anyColor ? { anyColor: true } : {}) };
+        }
+        continue;
+      }
       if (st.kind !== "castExiledCounter") continue;
       const me = src.controllerId;
       for (const c of Object.values(g.cards)) {

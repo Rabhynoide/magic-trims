@@ -490,6 +490,8 @@ export interface CardInstance {
     plotted?: boolean;
     /** Conduit of Worlds : seulement si aucun sort n'a été lancé ce tour, et plus aucun ensuite. */
     alone?: boolean;
+    /** Valgavoth : seulement pendant le tour du joueur qui a la permission (`caster`). */
+    casterTurnOnly?: boolean;
     /** Gix : aucune limite de durée, la carte reste jouable tant qu'elle reste exilée. */
     lasting?: boolean;
     /** « Until the end of your next turn, you may play those cards » (Reckless Impulse) : valable jusqu'au nettoyage du prochain tour du lanceur (`caster`). */
@@ -1126,7 +1128,7 @@ export interface GameState {
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
   /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
-  damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify }[];
+  damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */

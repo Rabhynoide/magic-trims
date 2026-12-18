@@ -548,6 +548,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^you control your opponents while they're searching their libraries$/i.test(l)) return { kind: "searchHijack" };
   if (/^while an opponent is searching their library, they exile each card they find\. you may play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast them$/i.test(l)) return { kind: "searchHijack" };
   if (/^if an opponent would lose life during your turn, they lose twice that much life instead$/i.test(l)) return { kind: "opponentsLoseDoubleLife" };
+  if (/^(?:~|this (?:enchantment|artifact|creature|permanent)) enters under the control of an opponent of your choice$/i.test(l)) return { kind: "entersUnderOpponent" };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/i.test(l)) return { kind: "extraCoin" };
   if (/^if you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll$/i.test(l)) return { kind: "extraDie" };
   if ((m = /^if another source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus (\d+) instead$/i.exec(l))) return { kind: "otherSourceDamageBonus", amount: parseInt(m[1]!, 10) };
@@ -670,6 +671,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (parseStaticLine(inner)) return { kind: "enterEmblem", text: `${inner}.` };
   }
   if ((m = /^you may cast spells from among cards in exile your opponents own with ([a-z]+) counters on them(, and you may spend mana from snow sources as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "castExiledCounter", counter: m[1]!.toLowerCase(), snowAnyColor: !!m[2] };
+  if (/^during your turn, you may play cards exiled with ~\. if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost$/i.test(l)) return { kind: "playExiledLinked", anyColor: false, yourTurn: true, lifeForMv: true };
   if ((m = /^you may play cards exiled with (?:~|.+?)(, and you may spend mana as though it were mana of any color to cast those spells)?$/i.exec(l))) return { kind: "playExiledLinked", anyColor: !!m[1] };
   if ((m = /^as ~ transforms into ~, it becomes a copy of a creature card exiled with it, except (.+?)\. Put a number of (\+1\/\+1) counters on ~ equal to the number of creature cards exiled with it$/i.exec(l))) {
     const except = parseCopyExceptHook(m[1]!);

@@ -308,6 +308,15 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // The Darkness Crystal : « Put target creature card exiled with ~ onto the battlefield tapped under your control with two additional +1/+1 counters on it. »
+  if ((m = new RegExp(`^put target (creature |artifact |enchantment |permanent )?card exiled with (?:~|this [a-z]+) onto the battlefield( tapped)? under your control(?: with ${NUM} additional \\+1/\\+1 counters? on it)?$`, "i").exec(s)) && (!m[3] || typeof amount(m[3]) === "number")) {
+    const kind = m[1]?.trim().toLowerCase();
+    const types = kind === "permanent" ? ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"] : kind ? [kind] : undefined;
+    const t = target({ label: kind === "creature" ? "carte de créature exilée avec cette source" : "carte exilée avec cette source", exiledWithSource: { ...(types ? { types } : {}) } });
+    const n = m[3] ? (/^an?$/i.test(m[3]) ? 1 : (amount(m[3]) as number)) : 0;
+    result.effects.push({ type: "fromGraveyard", target: t, to: "battlefield", fromExile: true, yourControl: true, ...(m[2] ? { tapped: true } : {}), ...(n > 0 ? { counters: { kind: "+1/+1", n } } : {}) });
+    return true;
+  }
   // Bronzebeak Foragers : « put target card with mana value X exiled with this creature into its owner's graveyard ».
   if ((m = /^put target card( with mana value X)? exiled with (?:~|this [a-z]+|it) into its owner's graveyard$/i.exec(s))) {
     result.effects.push({ type: "exiledToGraveyard", target: target({ label: "carte exilée avec cette créature", exiledWithSource: { ...(m[1] ? { manaValueX: true } : {}) } }) });

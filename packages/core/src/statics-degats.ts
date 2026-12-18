@@ -307,7 +307,13 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     }
     (g.damageModifiers ?? []).forEach((d, i) => {
       const holder = d.sourceCardId ? g.cards[d.sourceCardId] : undefined;
-      if (applies(d.mod, d.controllerId, holder?.zone === "battlefield" ? holder : undefined)) add(`damageModifyTurn:${i}`, `${d.sourceName} : ${damageOpLabel(d.mod.op)}`, op(d.mod));
+      if (d.byCardIds && (source.spell || !srcPerm || !d.byCardIds.includes(srcPerm.instanceId))) return;
+      // 614.1a « the next time … » : une seule fois (toutes les blessures du même événement comprises).
+      if (d.once && d.used && !(d.usedIn !== undefined && d.usedIn === g.damageEvent)) return;
+      if (applies(d.mod, d.controllerId, holder?.zone === "battlefield" ? holder : undefined)) add(`damageModifyTurn:${i}`, `${d.sourceName} : ${damageOpLabel(d.mod.op)}`, op(d.mod), d.once ? () => {
+        d.used = true;
+        if (g.damageEvent !== undefined) d.usedIn = g.damageEvent;
+      } : undefined);
     });
   }
   // Préventions jusqu'à la fin du tour (615) : sorts et capacités résolus (Darkness, Take the Bait…).
