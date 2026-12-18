@@ -178,7 +178,7 @@ describe("Elas il-Kor : cartes délicates", () => {
 });
 
 describe("Ocelot Pride", () => {
-  const atEndStepDone = (g: GameState) => advanceUntil(g, (s) => s.turn.step === "end" && s.stack.length === 0 && !s.pendingTriggers?.length, 40);
+  const atEndStepDone = (g: GameState) => advanceUntil(g, (s) => s.turn.step === "end" && s.stack.length === 0, 40);
   const gainLife = (g: GameState) => {
     g = structuredClone(g);
     g.players.p1!.lifeGainedThisTurn = { turn: g.turn.number, amount: 1 };
