@@ -351,6 +351,11 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
   if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {
     c.pendingFromHand = result.effects.length;

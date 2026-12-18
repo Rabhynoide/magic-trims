@@ -167,6 +167,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const n = numberOf(m[1]!);
     return n === undefined ? null : { kind: "count", count: { kind: "namedLands" }, min: n };
   }
+  // Liliana's Contract : « you control four or more Demons with different names ».
+  if ((m = /^you control (\w+) or more (.+?) with different names$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const filter = parsePermanentSubject(`${m[2]!} you control`);
+    if (filter) return { kind: "count", count: { kind: "namedPermanents", filter }, min: numberOf(m[1]!)! };
+  }
   // « you control three or more artifacts », « you control a Swamp », « you control another artifact », « you control no untapped lands ».
   if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();

@@ -648,6 +648,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (b < 1) return null;
     return [{ type: "drawIfNeither", a: b - 1, b, count: amount(m[1]!) as number }];
   }
+  if (/^you win the game$/i.test(s)) return [{ type: "winIf", always: true }];
   if ((m = /^if you have (\d+) or more life, you win the game$/i.exec(s))) return [{ type: "winIf", life: parseInt(m[1]!, 10) }];
   if ((m = new RegExp(`^if you have exactly (${NUM.slice(1, -1)}|thirteen) cards in your hand, you win the game$`, "i").exec(s))) {
     const n = m[1]!.toLowerCase() === "thirteen" ? 13 : (amount(m[1]!) as number);

@@ -753,6 +753,8 @@ export type CountSpec =
   | { kind: "devotion"; colors: string[] }
   /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
   | { kind: "namedLands" }
+  /** Liliana's Contract : « four or more Demons with different names » (noms distincts parmi les permanents du filtre). */
+  | { kind: "namedPermanents"; filter: PermFilter }
   /** « card you've drawn this turn » (Inspired Fire). */
   | { kind: "drawnThisTurn" }
   /**

@@ -1,0 +1,1 @@
+- **Pile ou face : les tirages gagnés sont un événement.** Tavern Scoundrel (deux Trésors), Chance Encounter (marqueurs de chance, victoire à dix), Liliana's Contract (quatre Démons de noms différents) et Spawn of Mayhem sont gérés. Moteur 119.

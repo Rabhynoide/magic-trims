@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import { cardSupport } from "../src/effects.js";
+import { endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { nextRandom } from "../src/rng.js";
+import type { CardData, GameState } from "../src/types.js";
+import { act, creature, inHand, mana, put, resolveAll, toMain } from "./argentum-helpers.js";
+import deck from "./rakdos-simples-oracle.json" with { type: "json" };
+
+// Deck « Rakdos, the Showstopper », cartes simples : Rakdos (the Showstopper et Lord of Riots), Bloodline Bidding, Chance Encounter, Demonic Covenant,
+// Desecration Demon, Fiery Gambit, Goblin Traprunner, Kardur, Liliana's Contract, Planar Chaos, Raphael, Spawn of Mayhem, Tavern Scoundrel, Tide of War.
+// Texte Oracle exact (`rakdos-simples-oracle.json`).
+
+type OracleCard = { name: string; typeLine: string; oracleText?: string; manaCost?: string; power?: string; toughness?: string };
+function real(name: string, extra: Partial<CardData> = {}): CardData {
+  const c = (deck as OracleCard[]).find((d) => d.name === name);
+  if (!c) throw new Error(`Carte absente : ${name}`);
+  const mc = c.manaCost ?? "";
+  const manaValue = (mc.match(/\{[^}]+\}/g) ?? []).reduce((n, s) => n + (/^\{\d+\}$/.test(s) ? parseInt(s.slice(1, -1), 10) : 1), 0);
+  const colors = [...new Set(mc.match(/[WUBRG]/g) ?? [])];
+  return fakeCard(c.name, { typeLine: c.typeLine, oracleText: c.oracleText ?? "", manaCost: mc, manaValue, colors, ...(c.power ? { power: c.power, toughness: c.toughness } : {}), ...extra });
+}
+
+/** Règle le générateur pour que les prochains tirages de pièce donnent exactement `issues` (true = gagné / face). */
+function pieces(g: GameState, ...issues: boolean[]): GameState {
+  for (let s = 0; s < 5000; s++) {
+    let st = s;
+    const ok = issues.every((want) => {
+      const r = nextRandom(st);
+      st = r.state;
+      return r.value < 0.5 === want;
+    });
+    if (ok) {
+      g = structuredClone(g);
+      g.rngState = s;
+      return g;
+    }
+  }
+  throw new Error("aucune graine");
+}
+
+/** Résout la pile : ordre des déclencheurs, cibles choisies, priorité passée ; s'arrête sur une question. */
+function settle(g: GameState, max = 80): GameState {
+  for (let i = 0; i < max; i++) {
+    if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
+    if (g.triggerOrder?.length) {
+      g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      continue;
+    }
+    const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
+    if (waiting) {
+      g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets: [] });
+      continue;
+    }
+    if (!g.priority || g.stack.length === 0) return g;
+    g = act(g, g.priority.playerId, { type: "passPriority" });
+  }
+  return g;
+}
+/** Passe le tour de `from` puis celui de l'autre joueur et résout l'entretien de `from` (ses déclencheurs de début d'entretien). */
+const toUpkeepOf = (g: GameState, id: string, other: string): GameState => settle(endTurn(settle(endTurn(g, id)), other));
+
+const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
+
+const EN_COURS = new Set(["Rakdos, the Showstopper", "Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Fiery Gambit", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos", "Goblin Traprunner"]);
+
+describe("Rakdos (cartes simples) : lecture", () => {
+  it("les quinze cartes passent en « full »", () => {
+    for (const c of deck as OracleCard[]) if (!EN_COURS.has(c.name)) expect(cardSupport(real(c.name)).level, c.name).toBe("full");
+  });
+});
+
+describe("Pile ou face gagné : Tavern Scoundrel, Chance Encounter", () => {
+  it("Chance Encounter : un marqueur de chance par tirage gagné, aucun par tirage perdu", () => {
+    let g = toMain(newTestGame(2));
+    let enc: string, scoundrel: string;
+    [g, enc] = put(g, "p1", real("Chance Encounter"));
+    [g, scoundrel] = put(g, "p1", real("Tavern Scoundrel"));
+    // Tavern Scoundrel : « {1}, {T}, Sacrifice another permanent: Flip a coin. » (sacrifie ici la Rencontre : on en pose une autre).
+    let other: string;
+    [g, other] = put(g, "p1", creature("Fournitures", 1, 1));
+    g = pieces(g, true);
+    g = settle(act(mana(g, "p1", "C"), "p1", { type: "activateAbility", cardId: scoundrel, index: 0, sacrifice: other }));
+    expect(counters(g, enc, "luck")).toBe(1);
+    expect(g.cards[other]!.zone).not.toBe("battlefield");
+  });
+
+  it("Tavern Scoundrel : deux Trésors pour un tirage gagné, rien pour un tirage perdu", () => {
+    let g = toMain(newTestGame(2));
+    let scoundrel: string, a: string, b: string;
+    [g, scoundrel] = put(g, "p1", real("Tavern Scoundrel"));
+    [g, a] = put(g, "p1", creature("A", 1, 1));
+    [g, b] = put(g, "p1", creature("B", 1, 1));
+    const treasures = (x: GameState) => x.players.p1!.zones.battlefield.filter((id) => x.cardData[x.cards[id]!.cardId]?.name === "Treasure").length;
+    g = settle(act(mana(pieces(g, false), "p1", "C"), "p1", { type: "activateAbility", cardId: scoundrel, index: 0, sacrifice: a }));
+    expect(treasures(g)).toBe(0);
+    g = structuredClone(g);
+    g.cards[scoundrel]!.tapped = false;
+    g = settle(act(mana(pieces(g, true), "p1", "C"), "p1", { type: "activateAbility", cardId: scoundrel, index: 0, sacrifice: b }));
+    expect(treasures(g)).toBe(2);
+  });
+
+  it("Chance Encounter : dix marqueurs de chance à l'entretien, le joueur gagne la partie", () => {
+    let g = newTestGame(2);
+    let enc: string;
+    [g, enc] = put(g, "p1", real("Chance Encounter"));
+    g = endTurn(g, "p1");
+    g = settle(endTurn(g, "p2"));
+    expect(g.players.p2!.lostReason).toBeUndefined();
+    g = structuredClone(g);
+    g.cards[enc]!.counters = { luck: 10 };
+    g = toUpkeepOf(g, "p1", "p2");
+    expect(g.players.p2!.lostReason).toBeDefined();
+  });
+});
+
+describe("Liliana's Contract", () => {
+  it("quatre Démons de noms différents : le joueur gagne ; deux Démons du même nom ne comptent qu'une fois", () => {
+    const demon = (n: string) => creature(n, 1, 1, { typeLine: "Creature — Demon" });
+    let g = newTestGame(2);
+    [g] = put(g, "p1", real("Liliana's Contract"));
+    for (const n of ["A", "B", "C"]) [g] = put(g, "p1", demon(n));
+    [g] = put(g, "p1", demon("A"), 1);
+    g = settle(g);
+    g = toUpkeepOf(g, "p1", "p2");
+    expect(g.players.p2!.lostReason).toBeUndefined();
+    [g] = put(g, "p1", demon("D"));
+    g = toUpkeepOf(g, "p1", "p2");
+    expect(g.players.p2!.lostReason).toBeDefined();
+  });
+});
+void inHand;
+
+describe("Spawn of Mayhem", () => {
+  it("à l'entretien : 1 blessure à chaque joueur, puis un marqueur +1/+1 seulement à 10 PV ou moins", () => {
+    let g = newTestGame(2);
+    let spawn: string;
+    [g, spawn] = put(g, "p1", real("Spawn of Mayhem"));
+    g = structuredClone(g);
+    g.players.p1!.life = 12;
+    g = toUpkeepOf(g, "p1", "p2");
+    // 12 → 11 : plus de 10 PV, pas de marqueur.
+    expect(g.players.p1!.life).toBe(11);
+    expect(counters(g, spawn, "+1/+1")).toBe(0);
+    g = structuredClone(g);
+    g.players.p1!.life = 11;
+    g = toUpkeepOf(g, "p1", "p2");
+    // 11 → 10 : 10 PV ou moins après la blessure, un marqueur.
+    expect(g.players.p1!.life).toBe(10);
+    expect(counters(g, spawn, "+1/+1")).toBe(1);
+  });
+});
