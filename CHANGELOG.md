@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Toph, the First Metalbender, cartes délicates** : Liquimetal Torque (un permanent devient aussi un artefact), Roaming Throne (type de créature choisi et déclenchement supplémentaire) et Gogo, Mysterious Mime (copie jusqu'à la fin du tour) sont gérés ; aussi Memnarch, Argent Mutation, Liquimetal Coating. 20 353 → 20 362 cartes Commander gérées. Moteur 123 (PR 805).
 - Le relais du forum Discord crée l'issue sans attendre « accepté » (fils actifs) et archive/verrouille le fil quand l'issue est fermée (PR 804).
 - **Correctif : cartes à double face et neige** : une carte à double face transformable (Jorn, God of Winter) est maintenant de sa vraie couleur dans la zone de pile et en main ; Boreal Outrider lui donne bien son marqueur +1/+1 quand du mana de neige de sa couleur a été dépensé. Moteur 122 (PR 803).
 - **Correctif : Ugin's Labyrinth** : avec une carte exilée par l'empreinte, il produit bien {C}{C} au lieu de {C}. Moteur 122 (PR 803).
