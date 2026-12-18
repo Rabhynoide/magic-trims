@@ -149,6 +149,8 @@ export interface ThisWay {
   /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */
   anyTypes?: string[];
   notTypes?: string[];
+  /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
+  sharedTypes?: boolean;
 }
 
 

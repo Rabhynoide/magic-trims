@@ -517,6 +517,12 @@ export function countThisWay(state: EffectState, w: ThisWay): number {
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
   for (let i = state.current; i >= 0; i--) {
     const found = (state.moves[i] ?? []).filter(fits);
+    if (w.sharedTypes) {
+      // Les types de carte (avant « — ») : un même ensemble pour au moins deux cartes.
+      const sets = found.map((m) => [...new Set(m.typeLine.split("—")[0]!.split(/\s+/).filter(Boolean))].sort().join(" "));
+      if (found.length > 0) return sets.some((x, k) => sets.indexOf(x) !== k) ? 1 : 0;
+      continue;
+    }
     if (found.length > 0) return found.length;
   }
   return 0;

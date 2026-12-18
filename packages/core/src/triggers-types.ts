@@ -450,7 +450,7 @@ type TriggerConditionBase =
   /** Archivist of Oghma : « Whenever an opponent searches their library ». */
   | { on: "searchedLibrary"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
-  | { on: "attackPlayer"; whose: Whose; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
+  | { on: "attackPlayer"; whose: Whose; /** Demonic Covenant : « one or more Demons you control attack a player » : au moins un attaquant contre ce joueur correspond au filtre. */ attackersWith?: PermanentFilter; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */

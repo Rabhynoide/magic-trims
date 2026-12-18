@@ -5,7 +5,7 @@ import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
 import { applyAction } from "./preparation.js";
-import { act, creature, inHand, mana, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, creature, inHand, inLibrary, mana, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 import deck from "./rakdos-simples-oracle.json" with { type: "json" };
 
 // Deck « Rakdos, the Showstopper », cartes simples : Rakdos (the Showstopper et Lord of Riots), Bloodline Bidding, Chance Encounter, Demonic Covenant,
@@ -69,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -339,5 +339,50 @@ describe("Raphael, Fiendish Savior", () => {
     g = advanceUntil(g, (x) => x.turn.step === "end" && x.stack.length === 0, 30);
     g = settle(g);
     expect(devils(g, "p1")).toHaveLength(0);
+  });
+});
+
+describe("Demonic Covenant", () => {
+  const demons = (g: GameState) => g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken && g.cardData[g.cards[id]!.cardId]?.typeLine.includes("Demon"));
+  /** Deux cartes connues au-dessus de la bibliothèque de p1, puis la fin du tour : le Pacte crée un Démon et meule ces deux cartes. */
+  function endStepWith(top: [CardData, CardData]) {
+    let g = newTestGame(2);
+    let cov: string;
+    [g, cov] = put(g, "p1", real("Demonic Covenant"));
+    [g] = inLibrary(g, "p1", top[1], 1);
+    [g] = inLibrary(g, "p1", top[0], 0);
+    g = advanceUntil(g, (x) => x.turn.step === "end" && x.stack.length === 0, 30);
+    return { g: settle(g), cov };
+  }
+  const land = (n: string) => fakeCard(n, { typeLine: "Basic Land — Swamp" });
+  const spell = (n: string) => fakeCard(n, { typeLine: "Artifact Creature — Golem", power: "1", toughness: "1" });
+
+  it("à la fin du tour : un Démon 5/5 noir volant, puis deux cartes meulées ; types différents : l'enchantement reste", () => {
+    const { g, cov } = endStepWith([land("T"), spell("G")]);
+    expect(demons(g)).toHaveLength(1);
+    expect(creatureStats(g, g.cards[demons(g)[0]!]!).power).toBe(5);
+    expect(g.cards[cov]!.zone).toBe("battlefield");
+  });
+
+  it("deux cartes meulées qui partagent tous leurs types de carte : l'enchantement est sacrifié", () => {
+    const { g, cov } = endStepWith([land("T1"), land("T2")]);
+    expect(demons(g)).toHaveLength(1);
+    expect(g.cards[cov]!.zone).toBe("graveyard");
+  });
+
+  it("des Démons attaquent un joueur : une carte piochée et 1 PV perdu (une seule fois pour plusieurs Démons)", () => {
+    let g = newTestGame(2);
+    let a: string, b: string;
+    [g] = put(g, "p1", real("Demonic Covenant"));
+    [g, a] = put(g, "p1", creature("Démon A", 2, 2, { typeLine: "Creature — Demon" }));
+    [g, b] = put(g, "p1", creature("Démon B", 2, 2, { typeLine: "Creature — Demon" }));
+    g = toMain(g);
+    const hand = g.players.p1!.zones.hand.length;
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p2" }] });
+    g = settle(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    expect(g.players.p1!.life).toBe(life - 1);
   });
 });

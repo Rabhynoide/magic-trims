@@ -259,6 +259,7 @@ export function conditionMatches(
     case "playerAttacked":
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
       if (c.on !== "attackPlayer" || !whoseMatches(g, c.whose, source.controllerId, event.attackerId)) return false;
+      if (c.attackersWith && !(event.cardIds ?? []).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
       return !c.equipped || (event.cardIds ?? []).some((id) => Object.values(g.cards).some((a) => a.attachedTo === id && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))));
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
