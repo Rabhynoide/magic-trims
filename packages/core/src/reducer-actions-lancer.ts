@@ -6,7 +6,7 @@ import { formatMana, parseManaCost } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -403,7 +403,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;
-    const reduction = permission?.free || grant || (alternative && effects?.alternativeIf) ? 0 : reductions.generic + selfReduction + emergeReduction;
+    const noReduction = !!(permission?.free || grant || (alternative && effects?.alternativeIf));
+    let reduction = noReduction ? 0 : reductions.generic + selfReduction + emergeReduction;
     // Morophon : retire du coût le mana coloré indiqué (une fois chaque symbole).
     // Spree : le coût supplémentaire de chaque mode choisi.
     let paidCost = costText + selfFlashExtra + modesCost(parsedEffects, earlyModes) + spliceCosts.join("") + striveExtraCost(g, card, faceIndex, chosen.length);
@@ -430,7 +431,12 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Kicker : coût supplémentaire facultatif, payé en même temps que le coût du sort (601.2b, 601.2f).
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
-    for (const c of reductions.colored) paidCost = paidCost.replace(`{${c}}`, "");
+    // Réductions colorées (Morophon, Edgewalker) : symboles de la couleur, puis hybrides, puis générique (118.7b, 118.7c), après les hausses (601.2f).
+    if (!noReduction && reductions.colored.length > 0) {
+      const applied = applyColoredReductions(paidCost, reductions.colored);
+      paidCost = applied.cost;
+      reduction += applied.generic;
+    }
     // Defiler of Faith : coût supplémentaire facultatif (601.2b) de PV ; le sort coûte alors un {W} de moins (le mana coloré seulement, 118.7e/118.7f : un symbole {W}, hybride ou Phyrexian de cette couleur).
     let optionalLife = 0;
     for (const o of optionalLifeCosts(g, actor.id, { typeLine, colors: data.colors })) {

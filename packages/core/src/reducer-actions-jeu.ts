@@ -1,7 +1,7 @@
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions } from "./statics.js";
+import { plotCostReduction, cantPlayLands, landsFromGraveyard, castRestriction, morphInfo, faceUpCost, suspendInfo, topPlayOption, graveyardPlayOption, landPlaysAllowed, entersUntappedChoice, entersTappedForRad, chooseTypeOf, chooseOptionsOf, foretellCostFor, plotCost, costReductions, applyColoredReductions } from "./statics.js";
 import { type CardInstance, type CastRecord } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { checkChosenType, payLife, untap } from "./reducer-permanents.js";
@@ -142,7 +142,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (actor.noMoreSpellsTurn === g.turn.number) throw new ActionError("Tu ne peux plus lancer de sort ce tour (Conduit of Worlds).");
     // Le sort face cachée est une créature sans nom ni couleur, de valeur de mana 0 ; il coûte {3}.
     const reductions = costReductions(g, actor.id, { typeLine: "Creature", colors: [], oracleText: "" });
-    const payment = payMana(g, actor, "{3}", 0, -reductions.generic, card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
+    const payment = payMana(g, actor, "{3}", 0, -(reductions.generic + applyColoredReductions("{3}", reductions.colored).generic), card.instanceId, "lancer une carte face cachée", { typeLine: "Creature", oracleText: "" }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     const stormCount = spellsCastThisTurn(g);
     actor.spellsCast = { turn: g.turn.number, count: castThisTurn + 1 };
