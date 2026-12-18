@@ -295,6 +295,41 @@ async function reponsesAuxJoueurs(): Promise<void> {
   console.log(`${envoyes} réponse(s) postée(s) sur Discord.`);
 }
 
+/**
+ * Issue `discord` fermée sur GitHub → fil Discord archivé et verrouillé (une seule fois :
+ * un fil déjà verrouillé est laissé tel quel). Le marqueur de l'issue empêche de toute façon
+ * de relayer un fil une seconde fois. Demande la permission « Gérer les fils » au bot.
+ */
+async function fermerFilsDesIssuesFermees(): Promise<void> {
+  if (process.env.DISCORD_FERMER_FILS === "0") return;
+  const depuis = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
+  let fermes = 0;
+  for (let page = 1; page <= 5; page++) {
+    const lot = await github<{ body: string | null; pull_request?: unknown }[]>(
+      `/repos/${depot}/issues?labels=discord&state=closed&since=${depuis}&per_page=100&page=${page}`,
+    );
+    for (const issue of lot) {
+      const filId = filDeIssue(issue.body);
+      if (!filId) continue;
+      try {
+        const fil = await discord<{ thread_metadata?: { locked?: boolean } }>(`/channels/${filId}`);
+        if (fil.thread_metadata?.locked) continue;
+        if (simulation) {
+          console.log(`[simulation] fil ${filId} serait archivé et verrouillé (issue fermée).`);
+          continue;
+        }
+        await discord(`/channels/${filId}`, { method: "PATCH", body: JSON.stringify({ archived: true, locked: true }) });
+        fermes++;
+        console.log(`Fil ${filId} archivé et verrouillé (issue fermée).`);
+      } catch (e) {
+        console.warn(`Fil ${filId} non fermé : ${e}`);
+      }
+    }
+    if (lot.length < 100) break;
+  }
+  console.log(`${fermes} fil(s) fermé(s) sur Discord.`);
+}
+
 async function principal(): Promise<void> {
   const forum = await discord<{ available_tags?: EtiquetteForum[]; type: number }>(`/channels/${forumId}`);
   if (forum.type !== 15) console.warn(`Attention : le salon ${forumId} n'est pas un forum (type ${forum.type}).`);
@@ -360,3 +395,4 @@ async function principal(): Promise<void> {
 
 await principal();
 await reponsesAuxJoueurs();
+await fermerFilsDesIssuesFermees();
