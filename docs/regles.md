@@ -62,6 +62,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Elas il-Kor, Sadistic Pilgrim (cartes délicates : Teysa Karlov, Ocelot Pride) | `docs/regles/deck-elas-il-kor-delicates.md` | 2 |
 | Deck Rakdos, the Showstopper (cartes simples : Liliana's Contract, Chance Encounter, Tavern Scoundrel, Spawn of Mayhem, Fiery Gambit, Kardur…) | `docs/regles/deck-rakdos-simples.md` | 16 |
 | Deck Rakdos, the Showstopper (cartes délicates : Krark's Thumb, copies, remplacements, exil lié) | `docs/regles/deck-rakdos-delicates.md` | 9 |
+| Deck Toph, the First Metalbender (cartes délicates : Gogo, Liquimetal Torque, Roaming Throne) | `docs/regles/deck-toph-delicates.md` | 3 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

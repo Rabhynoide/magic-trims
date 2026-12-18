@@ -489,6 +489,8 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
       // Echoes of Eternity : un sort incolore (« When you cast this spell ») ou un autre permanent incolore (couleurs vues par les couches, 105.2c).
       if (st.colorlessSpellOrOther && !source.ability && (source.zone === "stack" || (wasOnBattlefield && doubler.instanceId !== source.instanceId)) && colorsOf(g, source).length === 0) extra++;
+      // Roaming Throne : une autre créature de son contrôleur du type choisi, vue par les couches (205.3, changelin compris).
+      if (st.chosenCreatureType && doubler.chosenType && wasOnBattlefield && doubler.instanceId !== source.instanceId && isCreature(g, source) && typeLineHasCreatureType(currentTypeLine(g, source), source.faceDown ? "" : (g.cardData[source.cardId]?.oracleText ?? ""), doubler.chosenType)) extra++;
       if (st.legendaryCreature && wasOnBattlefield && isCreature(g, source) && /\bLegendary\b/.test(currentTypeLine(g, source))) extra++;
       if (st.subtypes) {
         const data = g.cardData[dataId];

@@ -50,6 +50,13 @@ export function splitPropositions(s: string): string[] | null {
   const kindsOf = (list: string) => list.split(new RegExp(` and (?=${KIND})`, "i"));
   if (twoDest) return [...kindsOf(twoDest[1]!).map((k) => `Put ${k} on ${twoDest[2]!}.`), ...kindsOf(twoDest[3]!).map((k) => `Put ${k} on ${twoDest[4]!}.`)];
   if (oneDest) return kindsOf(oneDest[1]!).map((k, i) => `Put ${k} on ${i === 0 ? oneDest[2]! : /^(?:another )?target /i.test(oneDest[2]!) ? "it" : oneDest[2]!}.`);
+  // Gogo, Mysterious Mime : « ~ and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able » : la même
+  // proposition pour chacun des deux objets (verbes au singulier).
+  const each = /^(~|it|that creature) and (~|it|that creature) each ((?:get|gain|lose|attack)\b.+)$/i.exec(text);
+  if (each && each[1]!.toLowerCase() !== each[2]!.toLowerCase()) {
+    const singular = each[3]!.replace(/\b(get|gain|lose|attack)\b/gi, "$1s");
+    return [`${cap(each[1]!)} ${singular}.`, `${cap(each[2]!)} ${singular}.`];
+  }
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

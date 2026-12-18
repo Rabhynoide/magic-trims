@@ -113,6 +113,17 @@ export function lireAnimation(c: Lecture): boolean {
     prev.unlessVehicle = true;
     return true;
   }
+  // Liquimetal Torque : « Target nonland permanent becomes an artifact in addition to its other types until end of turn » ; Argent Mutation, Memnarch :
+  // la durée en tête ou absente (sans durée : pour toujours, 611.2a). « That creature becomes an artifact … » : la cible précédente.
+  if ((m = /^(until end of turn, )?(target (.+?)|that creature|it) becomes an (artifact|enchantment) in addition to its other types( until end of turn)?$/i.exec(s))) {
+    const filter = m[3] ? parsePermanentFilter(m[3]) : null;
+    const prevTarget = !m[3] && result.targets.at(-1)?.permanent ? result.targets.length - 1 : -1;
+    if ((m[3] && filter) || prevTarget >= 0) {
+      const t = filter ? target({ label: permanentLabel(filter), permanent: filter }) : prevTarget;
+      result.effects.push({ type: "addCardTypes", target: t, types: [m[4]!.toLowerCase() === "artifact" ? "Artifact" : "Enchantment"], ...(!m[1] && !m[5] ? { forever: true } : {}) });
+      return true;
+    }
+  }
   // Coward : « Target creature can't block this turn and becomes a Coward in addition to its other types until end of turn » (le nom de la
   // carte, remplacé par « ~ » à la lecture, est ici un sous-type).
   if ((m = /^target (.+?) (can't block this turn and )?becomes an? (~|[A-Z][a-z]+) in addition to its other (?:creature )?types until end of turn$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {

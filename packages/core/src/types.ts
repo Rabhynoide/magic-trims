@@ -199,6 +199,8 @@ type EffectMod =
   | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
+  /** Couche 4 : gagne ces types de carte en plus des siens (Liquimetal Torque : « becomes an artifact in addition to its other types »), 205.1b. */
+  | { kind: "addCardTypes"; types: string[] }
   /** Couche 4 : perd ces types de carte et leurs sous-types (« ~ isn't a creature until end of turn »). */
   | { kind: "removeCardTypes"; types: string[] }
   /** Couche 6 : gagne cette capacité déclenchée (texte « When ~ dies, … »), 613.1f. */

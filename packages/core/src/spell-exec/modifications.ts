@@ -735,6 +735,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       log(g, null, "Jusqu'à la fin du tour, les créatures qui arriveraient depuis l'exil (ou lancées depuis l'exil) sont mélangées dans la bibliothèque de leur propriétaire.");
       break;
     }
+    case "addCardTypes": {
+      // Liquimetal Torque : couche 4 (613.1d), l'objet touché fixé à la résolution (611.2c).
+      const c = card(effect.target);
+      if (!c || c.zone !== "battlefield") break;
+      addContinuousEffect(g, { layer: 4, duration: effect.forever ? { type: "forever" } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "addCardTypes", types: effect.types } });
+      const noms: Record<string, string> = { Artifact: "un artefact", Enchantment: "un enchantement", Land: "un terrain", Creature: "une créature" };
+      log(g, null, `${cardName(g, c)} devient ${effect.types.map((t) => noms[t] ?? t).join(" et ")} en plus de ses autres types${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      break;
+    }
     case "selfNotCreatureTurn": {
       if (!self || self.zone !== "battlefield") break;
       addContinuousEffect(g, { layer: 4, duration: { type: "endOfTurn" }, affected: [self.instanceId], mod: { kind: "removeCardTypes", types: ["Creature"] } });

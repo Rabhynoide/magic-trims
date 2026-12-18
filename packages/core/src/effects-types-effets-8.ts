@@ -193,7 +193,12 @@ export type EffectPart8 =
       keepOne?: boolean;
     }
   /** Thassa's Oracle : « If X is greater than or equal to the number of cards in your library, you win the game » (X relu à la résolution, 104.2a). */
-  | { type: "winIfLibraryAtMost"; amount: Amount };
+  | { type: "winIfLibraryAtMost"; amount: Amount }
+  /**
+   * Liquimetal Torque : « Target nonland permanent becomes an artifact in addition to its other types until end of turn » (couche 4,
+   * 205.1b, 613.1d ; l'objet touché est fixé à la résolution, 611.2c). `forever` : sans durée (611.2a).
+   */
+  | { type: "addCardTypes"; target: number; types: string[]; forever?: boolean };
 
 
 export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8;
