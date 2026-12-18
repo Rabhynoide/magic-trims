@@ -263,6 +263,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
+  if ((m = /^equip abilities you activate cost \{(\d+)\} less to activate$/i.exec(l))) return { kind: "equipCost", reduce: parseInt(m[1]!, 10) };
+  if ((m = /^you may pay \{0\} rather than pay the equip cost of the first equip ability you activate (during each of your turns|each turn)$/i.exec(l))) return { kind: "equipCost", firstFree: true, ...(/your turns/i.test(m[1]!) ? { yourTurnOnly: true } : {}) };
+  if (/^during your turn, you may activate equip abilities any time you could cast an instant$/i.test(l)) return { kind: "equipCost", instant: true };
   if (/^no more than one creature can attack ~ each combat$/i.test(l)) return { kind: "attackLimitSelf" };
   if ((m = /^(\w+) permanent spells you cast from your hand gain evoke ((?:\{[^}]+\})+) as you cast them$/i.exec(l))) {
     return { kind: "grantEvoke", subtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase(), mana: m[2]! };
@@ -924,7 +927,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return condition ? { kind: "conditionalSelf", condition, power: 0, toughness: 0, keywords: [], notCreature: true } : null;
   }
   // Krosan Beast, Mire Kavu, Vedalken Infiltrator, Kor Scythemaster : « ~ gets +1/+1 (and has flying) as long as … », « ~ has first strike as long as … ».
-  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as ([^,]+), ~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
+  if ((m = /^~ (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+?)?|has .+?|can't (?:attack|block)(?: or (?:attack|block))?) as long as (.+)$/i.exec(l)) || (m = /^as long as (?!(?:equipped|enchanted) )([^,]+), (?:~|it) (gets [+-]\d+\/[+-]\d+(?: and (?:has|can't) .+)?|has .+|can't (?:attack|block)(?: or (?:attack|block))?)$/i.exec(l))) {
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const gr = grant(grantText);

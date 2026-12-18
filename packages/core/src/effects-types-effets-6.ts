@@ -4,6 +4,14 @@ import { type ExchangeRelation, type GraveyardFilter, type PermanentFilter } fro
 import { type Amount, type Who } from "./effects-types-quantites.js";
 
 export type EffectPart6 =
+  /** Stonehewer Giant : « put it onto the battlefield, attach it to a creature you control » : la créature est choisie à la résolution (pas une cible). */
+  | { type: "attachFoundToChosen" }
+  /** Brass Squire : « Attach target Equipment you control to target creature you control. » (`target` : l'Équipement, `to` : la créature). */
+  | { type: "attachTargetTo"; target: number; to: number }
+  /** Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les Auras et Équipements sont choisis à la résolution (`to` : la cible). */
+  | { type: "attachAnyNumber"; to: number }
+  /** Akiri : « You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn. » (choix à la résolution). */
+  | { type: "unattachChosenEquipment" }
   /** Armed and Armored : « Choose a Dwarf you control. Attach any number of Equipment you control to it. » (tous les Équipements sont attachés). */
   | { type: "attachAllEquipment"; target: number }
   /** Aspiring Champion : « If that creature is a Demon, it deals damage equal to its power to each opponent. » (la créature mise sur le champ de bataille par `revealUntil`). */

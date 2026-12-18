@@ -202,7 +202,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       return;
     }
     emit(g, { type: "attackDeclared", playerId: actor.id, attackers: Object.fromEntries(attackers.map((a) => [a.cardId, a.defender])) });
-    for (const defender of new Set(attackers.filter((a) => !a.permanent).map((a) => a.defender))) emit(g, { type: "playerAttacked", playerId: defender, attackerId: actor.id });
+    for (const defender of new Set(attackers.filter((a) => !a.permanent).map((a) => a.defender))) emit(g, { type: "playerAttacked", playerId: defender, attackerId: actor.id, cardIds: attackers.filter((a) => !a.permanent && a.defender === defender).map((a) => a.cardId) });
     const byDefender = new Map<string, string[]>();
     for (const { cardId, defender, permanent } of attackers) {
       const who = permanent ? `${cardName(g, g.cards[permanent]!)} (${g.players[defender]!.name})` : g.players[defender]!.name;

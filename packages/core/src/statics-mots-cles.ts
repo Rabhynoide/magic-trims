@@ -67,6 +67,24 @@ export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine:
 }
 
 
+/** Équipement : réduction de coût (Fighter Class), premier équipement gratuit (Bruenor, Forge Anew) et vitesse d'éphémère (Forge Anew) donnés par les permanents du joueur. */
+export function equipCostRules(g: GameState, playerId: PlayerId): { reduce: number; firstFree: boolean; firstFreeYourTurnOnly: boolean; instant: boolean } {
+  const out = { reduce: 0, firstFree: false, firstFreeYourTurnOnly: true, instant: false };
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "equipCost")) {
+      if (s.kind !== "equipCost") continue;
+      out.reduce += s.reduce ?? 0;
+      if (s.firstFree) {
+        out.firstFree = true;
+        if (!s.yourTurnOnly) out.firstFreeYourTurnOnly = false;
+      }
+      if (s.instant) out.instant = true;
+    }
+  }
+  return out;
+}
+
+
 /** Ce qu'une créature ajoute à sa force quand elle pilote (jeton Pilote : « as though its power were 2 greater »). */
 export function crewPower(g: GameState, card: CardInstance, power: number): number {
   const bonus = staticsOf(g, card).reduce((n, s) => (s.kind === "crewBonus" ? n + s.amount : n), 0);

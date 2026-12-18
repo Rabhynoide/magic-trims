@@ -739,6 +739,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const index = effects.indexOf(effect);
       for (const { player: p, seat } of sacrificeOrder(g, "all", caster, undefined)) {
         const id = (source.choices?.[eachSearchKey(index, seat)] ?? [])[0];
+        emit(g, { type: "searched", playerId: p.id });
         const c = id ? g.cards[id] : undefined;
         if (c && c.zone === "library" && c.ownerId === p.id) {
           const put = moveCardTo(g, c.instanceId, "battlefield", "top", { controllerId: p.id, ...(effect.tapped ? { tapped: true } : {}) });
@@ -755,6 +756,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const found: CardInstance[] = [];
       for (const { player: p, seat } of sacrificeOrder(g, "all", caster, undefined)) {
         const id = (source.choices?.[eachSearchKey(index, seat)] ?? [])[0];
+        emit(g, { type: "searched", playerId: p.id });
         const c = id ? g.cards[id] : undefined;
         if (c && c.zone === "library" && c.ownerId === p.id) {
           const ex = moveCardTo(g, c.instanceId, "exile", "top");

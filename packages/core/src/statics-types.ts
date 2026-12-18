@@ -324,6 +324,12 @@ export type StaticAbility =
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
+  /**
+   * Coûts et moment de l'équipement (702.6) : Fighter Class « Equip abilities you activate cost {2} less » (`reduce`), Bruenor Battlehammer / Forge Anew
+   * « you may pay {0} rather than pay the equip cost of the first equip ability you activate » (`firstFree`, `yourTurnOnly`), Forge Anew « During your turn,
+   * you may activate equip abilities any time you could cast an instant » (`instant`).
+   */
+  | { kind: "equipCost"; reduce?: number; firstFree?: boolean; yourTurnOnly?: boolean; instant?: boolean }
   /** « Improvise » : les artefacts engagés paient {1} chacun en lançant ce sort. */
   | { kind: "improvise" }
   | { kind: "grantCrew"; filter: PermFilter; crew: number }
@@ -792,5 +798,7 @@ export type StaticCondition =
   | { kind: "selfPower"; min: number; max?: number }
   /** Ascendant Spirit : « If this creature is a Warrior » (sous-type de créature actuel de la source, changelin compris). */
   | { kind: "selfSubtype"; subtype: string }
+  /** Baird, Argivian Recruiter : « you control a creature with power greater than its base power » (208.4 ; couches 7a-7b contre le total). */
+  | { kind: "controlsPowerAboveBase" }
   /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
   | { kind: "compare"; a: CountSpec; b: CountSpec };

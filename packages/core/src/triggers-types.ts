@@ -19,6 +19,8 @@ export type TriggerEvent =
   | { type: "lifeLoss"; playerId: PlayerId; amount: number; nth?: number }
   /** Un permanent devient monstrueux (701.37b). */
   | { type: "monstrous"; cardId: CardInstanceId }
+  /** Renommée (702.112a) : le permanent devient renommé. */
+  | { type: "renowned"; cardId: CardInstanceId }
   /** Évolution (702.100d) : la capacité d'évolution de la carte a mis des marqueurs +1/+1 sur elle. */
   | { type: "evolves"; cardId: CardInstanceId }
   /** Une carte est défaussée de la main de `playerId` (701.9) : Liliana's Caress, Necropotence. `cardId` : la carte, maintenant au cimetière. */
@@ -81,12 +83,14 @@ export type TriggerEvent =
   /** Les attaquants sont déclarés (« whenever you attack », « an opponent attacks you with two or more creatures ») : `attackers` → joueur attaqué. */
   | { type: "attackDeclared"; playerId: PlayerId; attackers: Record<CardInstanceId, PlayerId> }
   /** 508.3e « Whenever you attack a player » : une fois par joueur attaqué (pas un planeswalker ni une bataille) ; `playerId` = le joueur attaqué. */
-  | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId }
+  | { type: "playerAttacked"; playerId: PlayerId; attackerId: PlayerId; /** Les attaquants déclarés contre ce joueur (Akiri : « with one or more equipped creatures »). */ cardIds?: CardInstanceId[] }
   /** Un remplacement de mise au cimetière de ce permanent a exilé une carte (Valentin). */
   | { type: "replacedExile"; sourceId: CardInstanceId; cardId: CardInstanceId }
   /** Un joueur perd la partie (104.3). */
   | { type: "playerLost"; playerId: PlayerId }
   /** Salles (709.5h-i) : une porte déverrouillée ; `full` : la Salle a maintenant ses deux portes déverrouillées. */
+  /** Un joueur a fouillé sa propre bibliothèque (701.23) : Archivist of Oghma. */
+  | { type: "searched"; playerId: PlayerId }
   | { type: "doorUnlocked"; playerId: PlayerId; cardId: CardInstanceId; door: 0 | 1; full: boolean }
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
@@ -243,6 +247,7 @@ type TriggerConditionBase =
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
+  | { on: "renowned" }
   /** « Whenever this creature evolves » (702.100d). */
   | { on: "evolves" }
   /** Rings of Brighthearth : « Whenever you activate an ability » ; Kurkesh : « … an ability of an artifact » (`artifact`). */
@@ -285,12 +290,12 @@ type TriggerConditionBase =
    * `keyword` : « a creature with flying attacks you ».
    */
   /** `orBecomesBlocked` : Bushido, « blocks or becomes blocked ». */
-  | { on: "combat"; attacks: boolean; blocks: boolean; /** Aurelia, Godo : « attacks for the first time each turn ». */ first?: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean } }
+  | { on: "combat"; attacks: boolean; blocks: boolean; /** Aurelia, Godo : « attacks for the first time each turn ». */ first?: boolean; /** Aradesh, the Founder : « if it enlisted a creature this combat » (702.154c, vérifié au déclenchement). */ enlisted?: boolean; /** Razorfield Ripper : « this creature or equipped creature attacks ». */ orSelf?: boolean; orBecomesBlocked?: boolean; /** Inferno Elemental : « blocks or becomes blocked by a creature » (une fois par bloqueur, 509.3d ; « that creature » est l'autre créature). */ orBecomesBlockedBy?: boolean; anyCreature?: boolean; defender?: "you" | "opponent" | "monarch" | "moreLife" | "mostLife"; attached?: boolean; keyword?: string; /** « attacks alone » (Exalted-like, Nef-Crop Entangler). */ alone?: boolean; /** Bataillon : « ~ and at least two other creatures attack » (nombre minimal d'autres attaquants). */ withOthers?: number; /** « blocks a creature with flying » : le bloqué a ce mot-clé. */ blocksKeyword?: string; /** Entraînement (702.149a) : « attacks with another creature with greater power ». */ withGreaterPower?: boolean; /** Seller (702.171) : « attacks while saddled ». */ saddled?: boolean; /** « a Hero you control attacks », « a creature you control of the chosen type attacks » (Kindred Discovery) : une créature que vous contrôlez, de ce sous-type ou du type choisi. */ yours?: { subtype?: string; chosenType?: boolean; /** Tome of Legends : « your commander attacks ». */ commander?: boolean; /** Reyav : « a creature you control that's enchanted or equipped attacks » (au moins une Aura ou un Équipement attaché). */ attachedState?: boolean } }
   /** Ichorclaw Myr : « Whenever ~ becomes blocked ». */
   | { on: "becomesBlocked"; /** She-Hulk : « a Hero you control becomes blocked » (une autre créature que la source). */ whose?: Whose; subtype?: string }
   /** « Whenever ~ becomes blocked by a creature » : une fois par bloqueur. */
   /** `withoutKeyword` : Flanking, « by a creature without flanking ». */
-  | { on: "becomesBlockedBy"; withoutKeyword?: string }
+  | { on: "becomesBlockedBy"; withoutKeyword?: string; /** Infiltration Lens : « equipped creature becomes blocked by a creature ». */ attached?: boolean }
   /**
    * Une fois par déclaration des attaquants : « Whenever you attack » ; « Whenever an opponent attacks you
    * with two or more creatures » (`defender`, `min`).
@@ -430,8 +435,10 @@ type TriggerConditionBase =
   /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
   /** Fear of Sleep Paralysis : « whenever you fully unlock a Room » (709.5i). */
   | { on: "fullyUnlocked"; whose: Whose }
+  /** Archivist of Oghma : « Whenever an opponent searches their library ». */
+  | { on: "searchedLibrary"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
-  | { on: "attackPlayer"; whose: Whose }
+  | { on: "attackPlayer"; whose: Whose; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */

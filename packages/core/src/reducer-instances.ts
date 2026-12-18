@@ -101,6 +101,8 @@ export function renameInstance(g: GameState, oldId: CardInstanceId, updateZone =
   for (const other of Object.values(g.cards)) {
     if (other.attachedTo === oldId) other.attachedTo = newId;
   }
+  // Sunforger : la carte trouvée reste dans la bibliothèque, lancée après le mélange (608.2g) : le lancer proposé la suit.
+  if (g.pendingCast?.cardId === oldId) g.pendingCast = { ...g.pendingCast, cardId: newId };
   if (card.isCommander) {
     for (const player of Object.values(g.players)) {
       renameKey(player.commanderDamage, oldId, newId);

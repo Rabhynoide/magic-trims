@@ -1,14 +1,55 @@
 import { editCardOf, liveCard, editCard } from "../etat-copie.js";
-import { type CombatKeyword, creatureStats, hasKeyword, isCreature } from "../combat.js";
+import { type CombatKeyword, creatureStats, hasKeyword, isCreature, protectedFromObject } from "../combat.js";
 import { counterLabel } from "../counters.js";
-import { type Effect, KEYWORD_HELP, matchesPermanent } from "../effects.js";
+import { type Effect, KEYWORD_HELP, auraTarget, matchesPermanent } from "../effects.js";
 import { addContinuousEffect, addPtBoost, nextTimestamp, printedTextLines, textBoxOf, withLayerScope } from "../layers.js";
-import { noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
+import { emit, noteAttached, CREATURE_TYPE_OPTION, addCounters, addRevealed, announceReveal, faceTypeLine, turnFaceUpByEffect, cardName, trueCardName, currentTypeLine, drawCards, emitUnattached, exchangeRelationHolds, giveControl, sacrificePermanent, grantAbilityText, grantKeywords, log, loseKeywordsUntil, moveCardTo, names, sacrificeKey, sacrificeOrder, tapCard, untap } from "../reducer.js";
 import { CANT_ACTIVATE, CANT_BLOCK_PREFIX, CANT_BLOCK_THIS, DETAINED, OPPONENT_UNTARGETABLE } from "../text.js";
-import type { CardInstance } from "../types.js";
+import type { CardInstance, GameState } from "../types.js";
 import { askReplacementChoice } from "../replacement.js";
 import { nextRandom } from "../rng.js";
 import type { EffectContext } from "./context.js";
+
+/**
+ * Attache un Équipement ou une Aura à un permanent (ou à un joueur) par un effet (701.3). Rien ne se passe si l'objet ne peut pas légalement y être attaché :
+ * un Équipement ne s'attache qu'à une autre créature (301.5c-d), une Aura seulement à ce que dit son « Enchant » (303.4i) ; jamais à un objet dont la protection l'empêche (702.16d).
+ */
+function attachByEffect(g: GameState, attachment: CardInstance, host: { kind: "card"; card: CardInstance } | { kind: "player"; id: string }): boolean {
+  const typeLine = currentTypeLine(g, attachment);
+  if (attachment.zone !== "battlefield") return false;
+  const isEquipment = /\bEquipment\b/.test(typeLine);
+  const isAura = /\bAura\b/.test(typeLine);
+  if (!isEquipment && !isAura) return false;
+  if (host.kind === "player") {
+    const spec = isAura ? auraTarget(typeLine, g.cardData[attachment.cardId]?.faces?.[attachment.faceIndex]?.oracleText ?? g.cardData[attachment.cardId]?.oracleText ?? "") : null;
+    if (!spec?.player || (spec.opponent && host.id === attachment.controllerId) || attachment.attachedPlayer === host.id) return false;
+    const before = attachment.attachedTo;
+    const a = editCardOf(g, attachment);
+    delete a.attachedTo;
+    a.attachedPlayer = host.id as typeof a.attachedPlayer;
+    emitUnattached(g, a, before);
+    a.timestamp = nextTimestamp(g);
+    log(g, null, `${cardName(g, a)} est attaché(e) à ${g.players[host.id]!.name}.`);
+    return true;
+  }
+  const target = host.card;
+  if (target.zone !== "battlefield" || target.instanceId === attachment.instanceId || attachment.attachedTo === target.instanceId) return false;
+  if (isEquipment && !isCreature(g, target)) return false;
+  if (!isEquipment) {
+    const spec = auraTarget(typeLine, g.cardData[attachment.cardId]?.faces?.[attachment.faceIndex]?.oracleText ?? g.cardData[attachment.cardId]?.oracleText ?? "");
+    if (!spec?.permanent || !matchesPermanent(g, target, spec.permanent, attachment.controllerId)) return false;
+  }
+  if (protectedFromObject(g, target, attachment)) return false;
+  const before = attachment.attachedTo;
+  const a = editCardOf(g, attachment);
+  delete a.attachedPlayer;
+  a.attachedTo = target.instanceId;
+  emitUnattached(g, a, before);
+  a.timestamp = nextTimestamp(g);
+  log(g, null, `${cardName(g, a)} est attaché(e) à ${cardName(g, target)}.`);
+  noteAttached(g, a);
+  return true;
+}
 
 /** Bonus, capacités accordées, équipement, contrôle, animation, engager et dégager. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyModificationsEffect(c: EffectContext, effect: Effect): boolean {
@@ -394,8 +435,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "becomeRenowned": {
       const src = ability ? g.cards[ability.sourceId] : undefined;
       if (!src || src.zone !== "battlefield") break;
+      const wasRenowned = !!src.renowned;
       src.renowned = true;
       log(g, null, `${cardName(g, src)} devient renommé(e).`);
+      if (!wasRenowned) emit(g, { type: "renowned", cardId: src.instanceId });
       break;
     }
     case "moveCounterToEvent": {
@@ -419,6 +462,14 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const toughness = effect.toughness + (effect.x?.toughness ? x : 0);
         if (power || toughness) {
           addPtBoost(g, c, power, toughness);
+        }
+        // Giver of Runes : le contrôleur choisit à la résolution (608.2d) la couleur dont la créature est protégée, ou « incolore ».
+        if (effect.protectionChoice) {
+          const options = [{ id: "protection from colorless", label: "incolore" }, ...Object.entries({ white: "blanc", blue: "bleu", black: "noir", red: "rouge", green: "vert" }).map(([en, fr]) => ({ id: `protection from ${en}`, label: fr }))];
+          const picked = askReplacementChoice(caster.id, `${sourceName} : protection contre quelle couleur ?`, options, options[0]!.id);
+          grantKeywords(g, c, [picked]);
+          log(g, null, `${cardName(g, c)} gagne la protection contre ${options.find((o) => o.id === picked)?.label ?? picked} jusqu'à la fin du tour.`);
+          continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
         grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined);
@@ -526,6 +577,45 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       e.timestamp = nextTimestamp(g);
       log(g, null, `${cardName(g, e)} est attaché(e) à ${cardName(g, self)}.`);
       noteAttached(g, e);
+      break;
+    }
+    case "attachTargetTo": {
+      const e = card(effect.target);
+      const host = card(effect.to);
+      if (e && host && /\bEquipment\b/.test(currentTypeLine(g, e))) attachByEffect(g, e, { kind: "card", card: host });
+      break;
+    }
+    case "attachFoundToChosen": {
+      // L'Équipement mis sur le champ de bataille par la recherche juste avant (`lastObjects`).
+      const found = state.lastObjectsEffect === state.current - 1 ? state.lastObjects.map((id) => g.cards[id]).find((x) => x && x.zone === "battlefield") : undefined;
+      const host = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+      if (found && host && host.controllerId === caster.id) attachByEffect(g, found, { kind: "card", card: host });
+      break;
+    }
+    case "attachAnyNumber": {
+      const t = targets[effect.to];
+      if (!t || !legal[effect.to]) break;
+      const dest = t.kind === "player" ? ({ kind: "player", id: t.id } as const) : g.cards[t.id] ? ({ kind: "card", card: g.cards[t.id]! } as const) : undefined;
+      if (!dest) break;
+      for (const id of source.choices?.[effects.indexOf(effect)] ?? []) {
+        const a = g.cards[id];
+        if (a && a.zone === "battlefield" && a.controllerId === caster.id) attachByEffect(g, a, dest);
+      }
+      break;
+    }
+    case "unattachChosenEquipment": {
+      const e = g.cards[source.choices?.[effects.indexOf(effect)]?.[0] ?? ""];
+      const host = e?.attachedTo ? g.cards[e.attachedTo] : undefined;
+      if (!e || e.zone !== "battlefield" || !host || host.zone !== "battlefield" || host.controllerId !== caster.id || !isCreature(g, host)) break;
+      const before = e.attachedTo;
+      const ed = editCardOf(g, e);
+      delete ed.attachedTo;
+      emitUnattached(g, ed, before);
+      ed.timestamp = nextTimestamp(g);
+      log(g, null, `${cardName(g, ed)} est détaché(e) de ${cardName(g, host)}.`);
+      tapCard(g, host);
+      grantKeywords(g, host, ["Indestructible"]);
+      log(g, null, `${cardName(g, host)} est engagé(e) et gagne l'indestructibilité jusqu'à la fin du tour.`);
       break;
     }
     case "attachAllEquipment": {

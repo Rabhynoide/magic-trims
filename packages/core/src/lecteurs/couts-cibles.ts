@@ -248,6 +248,13 @@ export function lireCoutsCibles(c: Lecture): boolean {
     }
     return true;
   }
+  // Giver of Runes : « Another target creature you control gains protection from colorless or from the color of your choice until end of turn. »
+  if (/^another target creature you control gains protection from colorless or from the color of your choice until end of turn$/i.test(s)) {
+    const filter = { types: ["creature"], notTypes: [], controller: "you" as const };
+    const t = target({ label: permanentLabel(filter), permanent: filter, another: true });
+    result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: [], protectionChoice: true });
+    return true;
+  }
   if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) until (end of turn|your next turn)$/i.exec(s)) &&
     keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
     // Un bonus de force ne va qu'à une créature ; des mots-clés seuls, à tout permanent (Tamiyo's Safekeeping).

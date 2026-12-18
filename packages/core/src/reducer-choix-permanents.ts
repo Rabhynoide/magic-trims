@@ -205,6 +205,40 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis un(e) ${permanentLabel(effect.filter)} à dégager` };
     return true;
   }
+  // Ardenn : « you may attach any number of Auras and Equipment you control to target permanent or player » : les objets attachés sont choisis à la résolution.
+  if (effect.type === "attachAnyNumber") {
+    const options = controller.zones.battlefield.filter((id) => /\b(?:Aura|Equipment)\b/.test(currentTypeLine(g, g.cards[id]!)));
+    if (options.length === 0 || !legal[effect.to]) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: options.length, label: "Choisis les Auras et Équipements à attacher (tu peux n'en choisir aucun)" };
+    return true;
+  }
+  // Stonehewer Giant : la créature à qui attacher l'Équipement trouvé est choisie à la résolution.
+  if (effect.type === "attachFoundToChosen") {
+    const options = controller.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!));
+    if (options.length <= 1) {
+      card.choices = { ...(card.choices ?? {}), [index]: options };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 1, max: 1, label: "Choisis la créature à laquelle attacher l'Équipement trouvé" };
+    return true;
+  }
+  // Akiri : « You may unattach an Equipment from a creature you control » (sans ciblage).
+  if (effect.type === "unattachChosenEquipment") {
+    const options = controller.zones.battlefield.filter((id) => {
+      const e = g.cards[id]!;
+      const host = e.attachedTo ? g.cards[e.attachedTo] : undefined;
+      return /\bEquipment\b/.test(currentTypeLine(g, e)) && !!host && host.zone === "battlefield" && host.controllerId === controller.id && isCreature(g, host);
+    });
+    if (options.length === 0) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options, min: 0, max: 1, label: "Détacher un Équipement d'une créature que tu contrôles ? (facultatif)" };
+    return true;
+  }
   if (effect.type === "chooseAttackDirection") {
     card.cardChoice = { index, options: [`${WORD_OPTION}Gauche`, `${WORD_OPTION}Droite`], min: 1, max: 1, label: "Choisis une direction : gauche (le joueur suivant dans l'ordre du tour) ou droite" };
     return true;

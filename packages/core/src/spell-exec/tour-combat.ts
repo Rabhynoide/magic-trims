@@ -258,10 +258,11 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
     }
     case "forceBlock": {
       let c = card(effect.target);
-      if (!c || c.zone !== "battlefield" || !self || self.zone !== "battlefield") break;
+      const attacker = effect.attackerIsEvent ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : self;
+      if (!c || c.zone !== "battlefield" || !attacker || attacker.zone !== "battlefield") break;
       c = editCardOf(g, c);
-      (c.blockRequirements ??= []).push({ attackerId: self.instanceId, turn: g.turn.number });
-      log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, self)} ce tour-ci si elle le peut.`);
+      (c.blockRequirements ??= []).push({ attackerId: attacker.instanceId, turn: g.turn.number });
+      log(g, null, `${cardName(g, c)} doit bloquer ${cardName(g, attacker)} ce tour-ci si elle le peut.`);
       break;
     }
     case "monarchIfDies": {

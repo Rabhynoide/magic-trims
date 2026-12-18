@@ -218,6 +218,24 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true, ...(m[1] ? { anyColor: true } : {}), ...(m[2] ? { anyType: true } : {}) });
     return true;
   }
+  // Sunforger : « Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost. »
+  if ((m = /^search your library for an? (?:(white|blue|black|red|green)(?: or (white|blue|black|red|green))? )?((?:instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|planeswalker))?) card with mana value (\d+) or less and cast (?:that card|it) without paying its mana cost$/i.exec(s))) {
+    result.effects.push({
+      type: "search",
+      types: m[3]!.toLowerCase().split(" or "),
+      to: "hand",
+      reveal: false,
+      castFree: true,
+      ...(m[1] ? { colors: [COLORS[m[1].toLowerCase()]!, ...(m[2] ? [COLORS[m[2].toLowerCase()]!] : [])] } : {}),
+      mv: { cmp: "le", amount: parseInt(m[4]!, 10) },
+    });
+    return true;
+  }
+  // Stonehewer Giant : « Search your library for an Equipment card, put it onto the battlefield, attach it to a creature you control, then shuffle. »
+  if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card, put it onto the battlefield, attach it to a creature you control$/.exec(s))) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: "battlefield", reveal: false }, { type: "attachFoundToChosen" });
+    return true;
+  }
   // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
   if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });
