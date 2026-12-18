@@ -168,6 +168,8 @@ export type EffectPart7 =
   | { type: "revealTopToHandLoseLife" }
   /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
   | { type: "exileAllButBottom"; target: number }
+  /** B'Elanna Torres, Scrapper : « you may reveal the top card of your library. If an artifact card is revealed this way, draw a card. If you don't draw a card this way, put two +1/+1 counters on ~. » */
+  | { type: "revealTopDrawOrCounters"; types: string[]; counters: number }
   /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
   | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop"; /** Isolated Watchtower : « a basic land card » (supertype de base). */ basic?: true; /** « …onto the battlefield tapped ». */ tapped?: true; /** « you may reveal the top card » : le joueur choisit de révéler ou non. */ mayReveal?: true }
   /**
