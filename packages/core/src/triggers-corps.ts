@@ -135,6 +135,9 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };
+  // Frost Titan, Diffusion Sliver, Unsettled Mariner : « counter that spell or ability unless its controller pays {2} » (comme la garde : paie le joueur de l'événement).
+  const unlessCounter2 = /^counter that spell or ability unless its controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
+  if (unlessCounter2) return { effects: { targets: [], effects: [{ type: "counterTriggering" }], unknown: [] }, optional: false, unless: { payer: "event", mana: unlessCounter2[1]! } };
   const unlessMay = /^you may (.+) unless that player pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessMay) return { effects: parseSpellEffects(cap(unlessMay[1]!), "~"), optional: true, unless: { payer: "event", mana: unlessMay[2]! } };
   // Bloodchief Ascension : « you may have that player lose 2 life. If you do, you gain 2 life. » (accepter = lui faire perdre la vie).
