@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
-import { advanceUntil, endTurn, fakeCard, newTestGame } from "./helpers.js";
+import { advanceUntil, endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
 import { applyAction } from "./preparation.js";
@@ -69,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -386,3 +386,41 @@ describe("Demonic Covenant", () => {
     expect(g.players.p1!.life).toBe(life - 1);
   });
 });
+
+describe("Kardur, Doomscourge", () => {
+  it("à l'arrivée : jusqu'à ton prochain tour, les créatures adverses attaquent si possible, et un autre joueur que toi si possible", () => {
+    let g = toMain(newTestGame(3));
+    let kardur: string, theirs: string;
+    [g, theirs] = put(g, "p2", creature("Ours", 2, 2));
+    [g, kardur] = inHand(g, "p1", real("Kardur, Doomscourge"));
+    g = settle(act(mana(g, "p1", "CCBR"), "p1", { type: "castSpell", cardId: kardur }));
+    g = endTurn(g, "p1");
+    // Au tour de p2 : l'ours doit attaquer, et pas p1 puisque p3 est attaquable.
+    g = settle(g);
+    g = act(g, "p2", { type: "nextStep", to: "declareAttackers" });
+    expect(refuse(g, "p2", { type: "declareAttackers", attackers: [{ cardId: theirs, defender: "p1" }] })).toBeTruthy();
+    expect(refuse(g, "p2", { type: "declareAttackers", attackers: [] })).toBeTruthy();
+    g = act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: theirs, defender: "p3" }] });
+    expect(g.combat?.attackers?.[theirs]).toBe("p3");
+  });
+
+  it("une créature attaquante qui meurt : chaque adversaire perd 1 PV et le contrôleur de Kardur en gagne 1", () => {
+    let g = newTestGame(2);
+    let att: string, blocker: string;
+    [g] = put(g, "p1", real("Kardur, Doomscourge"));
+    [g, att] = put(g, "p1", creature("Petit", 1, 1));
+    [g, blocker] = put(g, "p2", creature("Grand", 3, 3));
+    g = toMain(settle(g));
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: att, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(g, "p2", { type: "declareBlockers", blocks: [{ cardId: blocker, attackerId: att }] });
+    const l1 = g.players.p1!.life;
+    const l2 = g.players.p2!.life;
+    g = settle(act(g, "p1", { type: "nextStep", to: "combatDamage" }));
+    expect(g.cards[att]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(l2 - 1);
+    expect(g.players.p1!.life).toBe(l1 + 1);
+  });
+});
+void nextStepNoBlocks;

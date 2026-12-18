@@ -107,6 +107,7 @@ export function conditionMatches(
         const had = c.keyword.keywords.some((k) => (event.keywords ?? []).includes(k));
         if (c.keyword.without ? had : !had) return false;
       }
+      if (c.attacking && !event.attacking) return false;
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;

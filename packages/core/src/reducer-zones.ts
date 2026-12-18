@@ -565,6 +565,7 @@ export function moveCardTo(
           dataId: lastDataId,
           faceIndex: card.faceIndex,
           isToken: card.isToken,
+          ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),

@@ -110,6 +110,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return null;
   }
   if (/^~ dies$/i.test(t)) return { on: "dies", self: true, others: false, whose: "you" };
+  // Kardur, Doomscourge : « an attacking creature dies » (la créature attaquait, dernière information connue).
+  if (/^an attacking creature dies$/i.test(t)) return { on: "dies", self: true, others: true, whose: "any", attacking: true };
   if ((m = /^one or more other creatures( you control| an opponent controls)? die$/i.exec(t))) {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };

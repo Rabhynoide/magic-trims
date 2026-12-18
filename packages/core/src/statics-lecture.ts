@@ -886,6 +886,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       if (cond) return { kind: "cantBeBlocked", when: cond };
     }
   }
+  // Kardur, Doomscourge : « Creatures your opponents control attack each combat if able and attack a player other than you if able. » (comme provoquées, 701.15).
+  if ((m = /^(.+?) attack each combat if able and attack a player other than you if able$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    if (filter && filter.types.includes("creature")) return { kind: "groupDuty", duty: ATTACKS_EACH_COMBAT, filter, goad: true };
+  }
   // Grand Melee, Warmonger Hellkite, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. »
   if ((m = /^(.+?) (attack|block) each combat if able$/i.exec(l)) && !/^(?:~|it|this|enchanted|equipped)\b/i.test(m[1]!)) {
     const filter = /^all creatures$/i.test(m[1]!) ? ({ types: ["creature"], whose: "all" } as PermFilter) : parsePermanentSubject(m[1]!);
