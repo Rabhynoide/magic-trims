@@ -506,6 +506,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // « Cast ~ only during combat », « Cast this spell only if you've cast another spell this turn » (Angelic Favor, Illusory Angel).
   if ((m = /^cast (?:~|this spell) only (.+)$/i.exec(l))) return parseCastWhen(m[1]!);
+  // Rakdos, Lord of Riots : « You can't cast ~ unless an opponent lost life this turn. » (même garde que « Cast ~ only if … »).
+  if ((m = /^you can't cast (?:~|this spell) unless (.+)$/i.exec(l))) return parseCastWhen(`if ${m[1]!}`);
   // Teferi, Mage of Zhalfir ; Dosan the Falling Leaf.
   if (/^each opponent can cast spells only any time they could cast a sorcery$/i.test(l)) return { kind: "castTiming", who: "opponents", mode: "sorcery" };
   if (/^players can cast spells only during their own turns$/i.test(l)) return { kind: "castTiming", who: "players", mode: "ownTurn" };
@@ -1058,6 +1060,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       ...(everyone ? { everyone } : {}),
       ...(colored ? { colored } : {}),
     };
+  }
+  // Rakdos, Lord of Riots : « Creature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn. »
+  if ((m = /^(creature )?spells you cast cost \{(\d+)\} less to cast for each 1 life your opponents have lost this turn$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perOpponentLifeLost: true };
   }
   // Animar : « Creature spells you cast cost {1} less to cast for each +1/+1 counter on ~. »
   if ((m = /^(creature )?spells you cast cost \{(\d+)\} less to cast for each (\+1\/\+1) counter on ~$/i.exec(l))) {

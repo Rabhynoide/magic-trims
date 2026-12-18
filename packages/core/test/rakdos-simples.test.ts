@@ -3,7 +3,7 @@ import { cardSupport } from "../src/effects.js";
 import { endTurn, fakeCard, newTestGame } from "./helpers.js";
 import { nextRandom } from "../src/rng.js";
 import type { CardData, GameState } from "../src/types.js";
-import { act, creature, inHand, mana, put, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, creature, inHand, mana, put, refuse, resolveAll, toMain } from "./argentum-helpers.js";
 import deck from "./rakdos-simples-oracle.json" with { type: "json" };
 
 // Deck « Rakdos, the Showstopper », cartes simples : Rakdos (the Showstopper et Lord of Riots), Bloodline Bidding, Chance Encounter, Demonic Covenant,
@@ -67,7 +67,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Raphael, Fiendish Savior", "Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -262,5 +262,37 @@ describe("Goblin Traprunner", () => {
       expect(g.cards[id]!.tapped).toBe(true);
       expect(g.combat?.attackers?.[id] ?? g.cards[id]!.attacking).toBeTruthy();
     }
+  });
+});
+
+describe("Rakdos, Lord of Riots", () => {
+  const bolt = () => fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", manaValue: 1, colors: ["R"], oracleText: "Éclair deals 3 damage to any target." });
+  function burnOpponent(g: GameState): GameState {
+    let b: string;
+    [g, b] = inHand(g, "p1", bolt(), 5);
+    return resolveAll(act(mana(g, "p1", "R"), "p1", { type: "castSpell", cardId: b, targets: [{ kind: "player", id: "p2" }] }));
+  }
+
+  it("ne se lance que si un adversaire a perdu des PV ce tour-ci", () => {
+    let g = toMain(newTestGame(2));
+    let rakdos: string;
+    [g, rakdos] = inHand(g, "p1", real("Rakdos, Lord of Riots"));
+    expect(refuse(mana(g, "p1", "CCCCCCBBRR"), "p1", { type: "castSpell", cardId: rakdos })).toMatch(/ne se lance que/);
+    g = burnOpponent(g);
+    g = resolveAll(act(mana(g, "p1", "CCCCCCBBRR"), "p1", { type: "castSpell", cardId: rakdos }));
+    expect(g.cards[rakdos]!.zone).toBe("battlefield");
+  });
+
+  it("les sorts de créature coûtent {1} de moins par PV perdu par les adversaires ce tour-ci", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Rakdos, Lord of Riots"));
+    let ours: string;
+    [g, ours] = inHand(g, "p1", fakeCard("Grand Ours", { typeLine: "Creature — Bear", manaCost: "{3}{G}", manaValue: 4, colors: ["G"], power: "4", toughness: "4" }));
+    // Aucun PV perdu : {3}{G} est dû en entier.
+    expect(refuse(mana(g, "p1", "G"), "p1", { type: "castSpell", cardId: ours })).toBeTruthy();
+    g = burnOpponent(g);
+    // 3 PV perdus : il reste seulement {G} (la réduction ne touche pas le mana coloré).
+    g = resolveAll(act(mana(g, "p1", "G"), "p1", { type: "castSpell", cardId: ours }));
+    expect(g.cards[ours]!.zone).toBe("battlefield");
   });
 });

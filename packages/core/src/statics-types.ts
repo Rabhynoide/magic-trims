@@ -268,6 +268,8 @@ export type StaticAbility =
       colored?: string;
       anyColor?: boolean;
       perCounter?: string;
+      /** Rakdos, Lord of Riots : « {1} less for each 1 life your opponents have lost this turn » (total des PV perdus ce tour par les adversaires du contrôleur). */
+      perOpponentLifeLost?: boolean;
       legendary?: boolean;
       subtypes?: string[];
       colorless?: boolean;
