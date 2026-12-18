@@ -77,6 +77,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
 - 800.4g Bladegriff Prototype (joueur blessé éliminé) : le premier autre adversaire du contrôleur choisit les cibles à sa place, au lieu que le contrôleur désigne qui (campagne 1163682609).
+- 509.1 Tide of War (« whenever one or more creatures block ») : en multijoueur, chaque défenseur déclare ses bloqueurs séparément ; le déclencheur se produit une fois par défenseur, au lieu d'une fois pour tous les bloqueurs (cette PR).
+- 608.2d Desecration Demon (« any opponent may sacrifice a creature… if a player does ») : chaque adversaire qui sacrifie tape le Démon et lui ajoute un marqueur ; les adversaires répondent dans l'ordre du tour à partir du joueur actif (cette PR).
 
 ## 6. Mécaniques à moitié lues (d, M)
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
