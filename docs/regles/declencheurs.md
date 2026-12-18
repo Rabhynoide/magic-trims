@@ -40,3 +40,5 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 113.6 capacité qui fonctionne depuis le cimetière (Deathmist Raptor) | P | `TriggeredAbility.fromGraveyard`, `flushTriggers` | seulement « return this card from your graveyard to the battlefield » ; la face (visible ou cachée) est choisie à la réponse (`decideOptional.faceDown`) | |
 | 207.2 révolte (« a permanent left the battlefield under your control this turn ») | R | `PlayerState.leftBattlefieldTurn`, `entersWithCounters` (`condition: "revolt"`) | lu pour l'arrivée avec des marqueurs seulement | |
 
+| 603.2 « enters from a graveyard » (Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie) | R | condition `enters.fromGraveyard`, événement `enters.fromZone` (zone d'origine du déplacement) | seulement la zone « graveyard » est distinguée | #806 |
+| 603.4 « if an opponent has more life than you / controls more creatures than you » (Linvala) | R | `onlyIf` `opponentMoreLife`, `opponentMoreCreatures` (vérifiés au déclenchement) | | |

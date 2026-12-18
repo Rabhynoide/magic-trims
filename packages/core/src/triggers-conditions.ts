@@ -42,6 +42,7 @@ export function conditionMatches(
   switch (event.type) {
     case "enters":
       if (c.on !== "enters") return false;
+      if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
       if (c.ifCast && !event.cast) return false;
       if (c.self) return event.cardId === source.instanceId;
       if (c.enchantedPlayer && (g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]?.attachedPlayer !== event.controllerId)) return false;
@@ -716,6 +717,15 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     const defender = eventCardId ? g.combat?.attackers[eventCardId] : undefined;
     const lands = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bLand\b/.test(g.cardData[g.cards[c]!.cardId]?.typeLine ?? "")).length;
     return Boolean(defender && g.players[defender] && lands(defender) > lands(controllerId));
+  }
+  if (onlyIf === "opponentMoreLife") {
+    const mine = g.players[controllerId]!.life;
+    return g.turnOrder.some((id) => id !== controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, controllerId) && g.players[id]!.life > mine);
+  }
+  if (onlyIf === "opponentMoreCreatures") {
+    const creatures = (id: PlayerId) => g.players[id]!.zones.battlefield.filter((c) => /\bCreature\b/.test(cardTypeLine(g, g.cards[c]!))).length;
+    const mine = creatures(controllerId);
+    return g.turnOrder.some((id) => id !== controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, controllerId) && creatures(id) > mine);
   }
   if (onlyIf === "opponentMoreLands") {
     const lands = (id: PlayerId) =>

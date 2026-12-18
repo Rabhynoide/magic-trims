@@ -7,7 +7,7 @@ import { whose } from "./triggers-lecture-conditions.js";
 
 export type TriggerEvent =
   /** `cast` : le permanent arrive depuis la pile (il a été lancé). */
-  | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
+  | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; /** La zone d'où le permanent arrive, si ce n'est ni la pile ni la main. */ fromZone?: string; land?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
   | { type: "dies"; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
@@ -240,6 +240,8 @@ type TriggerConditionBase =
       /** Brainstealer Dragon : « a nonland permanent an opponent owns enters the battlefield under your control » (propriétaire adverse ; « they » = ce propriétaire). */
       nonland?: boolean;
       ownedByOpponent?: boolean;
+      /** Triarch Praetorian : « enters from a graveyard » (la zone d'où le permanent arrive). */
+      fromGraveyard?: boolean;
       /** Curse of the Restless Dead : « a land enchanted player controls enters » (le joueur ensorcelé par cette Aura). */
       enchantedPlayer?: boolean;
     }

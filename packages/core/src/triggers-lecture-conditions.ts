@@ -29,6 +29,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   let m: RegExpExecArray | null;
   // Aetherworks Marvel : « a permanent you control is put into a graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
   if ((m = /^((?:an?|another) .+? you control) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
+  // Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie : « enters from a graveyard » (le permanent arrive depuis un cimetière, 400.6).
+  if ((m = /^(.+?) enters(?: the battlefield)? from a graveyard$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} enters`);
+    if (base?.on === "enters") return { ...base, fromGraveyard: true };
+    return null;
+  }
   // Kindred Discovery : « a creature you control of the chosen type enters / attacks ».
   if ((m = /^(.+?) of the chosen type (enters(?: the battlefield)?|attacks)$/i.exec(t)) && !/^an? spell\b/i.test(m[1]!)) {
     const base = parseTriggerCondition(`${m[1]} ${m[2]}`);
