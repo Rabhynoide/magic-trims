@@ -1,0 +1,64 @@
+[
+ {
+  "name": "Krark, the Thumbless",
+  "typeLine": "Legendary Creature — Goblin Wizard",
+  "oracleText": "Whenever you cast an instant or sorcery spell, flip a coin. If you lose the flip, return that spell to its owner's hand. If you win the flip, copy that spell, and you may choose new targets for the copy.\nPartner (You can have two commanders if both have partner.)",
+  "manaCost": "{1}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Impulsive Maneuvers",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature attacks, flip a coin. If you win the flip, the next time that creature would deal combat damage this turn, it deals double that damage instead. If you lose the flip, the next time that creature would deal combat damage this turn, prevent that damage.",
+  "manaCost": "{2}{R}{R}"
+ },
+ {
+  "name": "The Darkness Crystal",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Black spells you cast cost {1} less to cast.\nIf a nontoken creature an opponent controls would die, instead exile it and you gain 2 life.\n{4}{B}{B}, {T}: Put target creature card exiled with The Darkness Crystal onto the battlefield tapped under your control with two additional +1/+1 counters on it.",
+  "manaCost": "{2}{B}{B}"
+ },
+ {
+  "name": "Abyssal Harvester",
+  "typeLine": "Creature — Demon Warlock",
+  "oracleText": "{T}: Exile target creature card from a graveyard that was put there this turn. Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other Nightmare tokens you control.",
+  "manaCost": "{1}{B}{B}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Mirror March",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a nontoken creature you control enters, flip a coin until you lose a flip. For each flip you won, create a token that's a copy of that creature. Those tokens gain haste. Exile them at the beginning of the next end step.",
+  "manaCost": "{5}{R}"
+ },
+ {
+  "name": "Ardyn, the Usurper",
+  "typeLine": "Legendary Creature — Elder Human Noble",
+  "oracleText": "Demons you control have menace, lifelink, and haste.\nStarscourge — At the beginning of combat on your turn, exile up to one target creature card from a graveyard. If you exiled a card this way, create a token that's a copy of that card, except it's a 5/5 black Demon.",
+  "manaCost": "{5}{B}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Krark's Thumb",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "If you would flip a coin, instead flip two coins and ignore one.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Valgavoth, Terror Eater",
+  "typeLine": "Legendary Creature — Elder Demon",
+  "oracleText": "Flying, lifelink\nWard—Sacrifice three nonland permanents.\nIf a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead.\nDuring your turn, you may play cards exiled with Valgavoth. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost.",
+  "manaCost": "{6}{B}{B}{B}",
+  "power": "9",
+  "toughness": "9"
+ },
+ {
+  "name": "Captive Audience",
+  "typeLine": "Enchantment",
+  "oracleText": "This enchantment enters under the control of an opponent of your choice.\nAt the beginning of your upkeep, choose one that hasn't been chosen —\n• Your life total becomes 4.\n• Discard your hand.\n• Each opponent creates five 2/2 black Zombie creature tokens.",
+  "manaCost": "{5}{B}{R}"
+ }
+]

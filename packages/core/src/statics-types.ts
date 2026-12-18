@@ -148,6 +148,8 @@ export type StaticAbility =
   | { kind: "opponentsLoseDoubleLife" }
   /** Wyll, Blade of Frontiers, Barbarian Class : « If you would roll one or more dice, instead roll that many dice plus one and ignore the lowest roll » (614.1a). */
   | { kind: "extraDie" }
+  /** Krark's Thumb : « If you would flip a coin, instead flip two coins and ignore one » (614.1a ; `pile-ou-face.ts`). */
+  | { kind: "extraCoin" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
   | { kind: "searchHijack" }
   /**
