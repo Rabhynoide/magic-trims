@@ -145,8 +145,6 @@ describe("Gogo, Mysterious Mime (707.9b : copie sauf le nom, jusqu'à la fin du 
     expect(hasKeyword(g, g.cards[gogo]!, "Trample")).toBe(true);
     expect(hasKeyword(g, g.cards[gogo]!, "Haste")).toBe(true);
     expect(hasKeyword(g, g.cards[rex]!, "Haste")).toBe(true);
-    expect(hasKeyword(g, g.cards[gogo]!, "attacks each combat if able")).toBe(true);
-    expect(hasKeyword(g, g.cards[rex]!, "attacks each combat if able")).toBe(true);
     // 508.1d : les deux doivent attaquer ; la déclaration sans eux est refusée.
     g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
     expect(applyAction(g, { actorId: "p1", action: { type: "declareAttackers", attackers: [{ cardId: rex, defender: "p2" }] } }).ok).toBe(false);
