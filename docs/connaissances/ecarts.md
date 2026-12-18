@@ -144,5 +144,5 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 ## Elas il-Kor (cartes simples)
 
-- Defiler of Faith (601.2f) : un symbole Phyrexian {W/P} du coût n'est pas réduit par « costs {W} less » (les symboles {W} et hybrides avec W le sont). PR 796.
-- Lurrus of the Dream-Den (202.3) : la valeur de mana d'une carte à deux faces au cimetière est celle de la face avant. PR 796.
+- Defiler of Faith (601.2f) : un symbole Phyrexian {W/P} du coût n'est pas réduit par « costs {W} less » (les symboles {W} et hybrides avec W le sont). PR 795.
+- Lurrus of the Dream-Den (202.3) : la valeur de mana d'une carte à deux faces au cimetière est celle de la face avant. PR 795.

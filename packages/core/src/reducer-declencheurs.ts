@@ -270,7 +270,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.condition.on === "attack" && trigger.condition.attackersWith && event.type === "attackDeclared") {
             const f = trigger.condition.attackersWith;
             const batch = Object.keys(event.attackers).filter((id) => g.cards[id]?.controllerId === card.controllerId && matchesPermanent(g, g.cards[id]!, f, card.controllerId));
-            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events);
             for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch] });
             return;
           }
@@ -287,7 +287,7 @@ export function flushTriggers(g: GameState): boolean {
               }
               return;
             }
-            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events);
             for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [event.cardId], ...(oncePerBatch ? { players: [event.playerId] } : {}) });
             return;
           }
@@ -311,7 +311,7 @@ export function flushTriggers(g: GameState): boolean {
           }
           // « Whenever a time counter is removed » : une fois par marqueur retiré.
           const perCounter = trigger.condition.on === "countersRemoved" && trigger.condition.perCounter && event.type === "countersRemoved" ? event.amount : 1;
-          const copies = perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event));
+          const copies = perCounter * (1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events));
           for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, ...(grantedText ? { grantedText } : {}), ...(damageKey !== undefined ? { damageKey } : {}) });
         });
       }

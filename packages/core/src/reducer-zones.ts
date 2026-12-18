@@ -577,6 +577,8 @@ export function moveCardTo(
   const diedSubtypes = dies ? (currentTypeLine(g, card).split("—")[1] ?? "").trim().split(/\s+/).filter(Boolean) : [];
   // Dernière information connue d'une créature qui quitte le champ de bataille (Captain Marvel : « gain life equal to its power »).
   const leavingStats = from === "battlefield" && !card.faceDown && isCreature(g, card) ? creatureStats(g, card) : undefined;
+  // Teysa Karlov qui part en même temps que d'autres créatures voit encore ces morts (603.10a) : ses statiques tels qu'ils étaient.
+  const dyingDoublers = from === "battlefield" && !card.faceDown ? staticsOf(g, card).filter((st) => st.kind === "triggerDoubler" && st.dying).length : 0;
   const splitting = from === "battlefield" && to !== "battlefield" && to !== "phasedOut" && card.merged ? card.merged.length : 0;
   if (splitting) {
     const self = card.merged!.find((m) => m.self);
@@ -761,6 +763,7 @@ export function moveCardTo(
         ...(card.exileLink ? { exileLink: card.exileLink } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(leavingStats ? { creature: true, stats: leavingStats } : {}),
+        ...(dyingDoublers > 0 ? { dyingDoublers } : {}),
         batch: zoneBatchOf(g),
       });
     }
