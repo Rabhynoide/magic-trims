@@ -5,7 +5,7 @@ import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { setRoomDoors } from "../src/reducer-sorts.js";
 import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
-import deck from "./baldin-oracle.json" with { type: "json" };
+import deck from "./baldin-simples-oracle.json" with { type: "json" };
 
 function act(g: GameState, actorId: string, action: GameAction): GameState {
   const r = applyAction(g, { actorId, action });
@@ -41,7 +41,7 @@ function put(g: GameState, playerId: string, card: CardData, n = 0): [GameState,
 
 const creature = (name: string, p: string, t: string, extra: Partial<CardData> = {}) => fakeCard(name, { typeLine: "Creature — Test", power: p, toughness: t, manaCost: "", manaValue: 0, ...extra });
 
-describe("Deck Baldin : les 15 cartes simples sont gérées", () => {
+describe("Deck Baldin, cartes simples sont gérées", () => {
   for (const c of deck as OracleCard[]) {
     it(`${c.name} : full`, () => {
       expect(cardSupport(real(c.name)).level).toBe("full");
