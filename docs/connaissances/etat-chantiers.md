@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Écarts #231 (Opus, PR 811) : Norn's Annex, {W/P} de la taxe d'attaque payé en PV au choix du joueur (sélecteur du panneau d'attaque, 107.4f) | 128 | inchangé | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 810) : « you may search … then shuffle » refusable sans mélange quand la bibliothèque a une carte connue (Demolition Field, Path to Exile, 701.23) | 127 | 20 374 → 20 374 | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 809) : « another target » après une première cible (115.3) refuse un objet déjà ciblé (sorts à deux cibles, morsure « to another target creature ») | 126 | sans changement (8 lectures changées) | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 807) : réductions de coût colorées (118.7, 601.2f) : Morophon sur les hybrides, Edgewalker, « cost {R} less » qui retombe sur le générique | 125 | +3 (mesure CI) | suite des écarts de #231 dans le même fil |
