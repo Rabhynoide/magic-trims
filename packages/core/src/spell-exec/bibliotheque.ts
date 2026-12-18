@@ -359,6 +359,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "searchSharingType": {
+      emit(g, { type: "searched", playerId: caster.id });
       const [id] = source.choices?.[effects.indexOf(effect)] ?? [];
       const c = id ? g.cards[id] : undefined;
       if (c && c.zone === "library") {
