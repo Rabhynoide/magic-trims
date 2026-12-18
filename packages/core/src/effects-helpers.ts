@@ -79,6 +79,18 @@ export function tokenGrant(text: string): { keywords: string[]; abilities: strin
 export function parseToken(text: string): TokenSpec | null {
   // « 1/1 white Soldier creature token », « 2/2 black Zombie creature tokens with deathtouch »,
   // « legendary 4/4 white Angel creature token », « 2/2 black Wizard Soldier creature token named Cadet ».
+  // The Blackjack (Setzer) : « legendary 3/3 colorless Vehicle artifact token with flying and crew 2 » : un artefact non-créature avec force et endurance (301.7).
+  const v = /^(legendary )?(\d+)\/(\d+) ((?:[a-z]+ )*)Vehicle artifact tokens?(?: with ([^"]+))?$/.exec(text);
+  if (v) {
+    const colors: string[] = [];
+    for (const w of v[4]!.split(/ and |\s+/).filter(Boolean)) {
+      if (w === "colorless") continue;
+      if (!COLORS[w]) return null;
+      colors.push(COLORS[w]!);
+    }
+    const keywords = v[5] ? v[5].split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
+    return { power: v[2]!, toughness: v[3]!, colors, subtypes: ["Vehicle"], keywords, artifact: true, notCreature: true, ...(v[1] ? { legendary: true } : {}) };
+  }
   const m = /^(legendary )?(?:(\d+|x)\/(\d+|x) )?(.+?) ((?:artifact |enchantment )*)(land )?creature tokens?(?: named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*(?:, the [A-Z][\w'-]*)?))?(?: with (.+))?$/i.exec(text);
   if (!m) return null;
   // Wrenn and Seven −3 : « a green Treefolk creature token with reach and "This token's power and toughness are each equal to …" » : sans force ni endurance imprimées (0/0), une caractéristique définie par une capacité (604.3).

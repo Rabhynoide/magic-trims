@@ -165,6 +165,18 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       // « goad each creature that had a double strike counter put on it this way » (Spectacular Showdown, Agitator Ant).
       if (effect.thisWayCounter) each.push(...(state.counteredThisWay ?? []).filter((r) => effect.thisWayCounter === "*" || r.kind === effect.thisWayCounter).map((r) => g.cards[r.id]!).filter((c) => c && c.zone === "battlefield" && !each.includes(c)));
       const listed = effect.fromIndex ? targets.map((_, i) => (i >= effect.targets[0]! ? card(i) : undefined)) : effect.targets.map((i) => card(i));
+      if (effect.whileYouControlSource) {
+        // 611.2b : « for as long as you control ~ » : rien si la durée est déjà finie (source partie ou passée sous un autre contrôle).
+        const holder = source.ability ? g.cards[source.ability.sourceId] : self;
+        if (!holder || holder.zone !== "battlefield" || holder.controllerId !== caster.id) break;
+        for (let c of [...(effect.withSelf ? [holder] : []), ...listed]) {
+          if (!c || c.zone !== "battlefield") continue;
+          c = editCardOf(g, c);
+          (c.goadedWhileSource ??= []).push({ by: caster.id, source: holder.instanceId, controlled: true });
+          log(g, null, `${cardName(g, c)} est provoqué(e) par ${caster.name} tant que ce joueur contrôle ${cardName(g, holder)}.`);
+        }
+        break;
+      }
       for (let c of [...each, ...listed]) {
         // 701.15 : on peut provoquer n'importe quelle créature, même l'une des siennes (elle doit alors attaquer un autre joueur que soi).
         if (!c || c.zone !== "battlefield") continue;

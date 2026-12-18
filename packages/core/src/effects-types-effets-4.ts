@@ -52,7 +52,7 @@ export type EffectPart4 =
   | { type: "pumpSelf"; power: number; toughness: number; keywords?: string[]; /** « loses flying until end of turn » (Downdraft). */ lose?: string[]; x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Havoc Eater : provoque une créature par adversaire, puis des marqueurs selon leur force totale. */
   /** `each` : « goad each creature target player controls » (Maestros Confluence ; `player` : la cible joueur) ou « goad all creatures you don't control » (Disrupt Decorum). */
-  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string }
+  | { type: "goad"; targets: number[]; countersFromPower?: boolean; each?: PermanentFilter; player?: number; /** Sontaran General : « for each opponent, goad up to one target creature that player controls » : toutes les cibles à partir de `targets[0]`. */ fromIndex?: boolean; /** « each creature that had (a double strike) counter(s) put on it this way » : genre du marqueur, `*` pour tous. */ thisWayCounter?: string; /** Kang, Suspicious Captain : « ~ and that creature are goaded » : la source aussi. */ withSelf?: boolean; /** « for as long as you control ~ » : provocation qui dure tant que le lanceur contrôle la source (611.2b). */ whileYouControlSource?: boolean }
   /** Myriade : une copie engagée et attaquante pour chaque autre adversaire, exilée à la fin du combat. */
   | { type: "myriad" }
   /** Fabricate N : N marqueurs +1/+1 sur la source (la capacité a été acceptée) ou N jetons Servo (refusée). */
@@ -120,7 +120,7 @@ export type EffectPart4 =
   /** Corps de la capacité retardée de Necropotence : « put that card into your hand » (la carte de l'événement, tant qu'elle est exilée). */
   | { type: "eventCardToHand"; /** Undying Beast : « put it on top of its owner's library » (au lieu de la main). */ libraryTop?: true; /** God-Eternal Oketra : « put it into its owner's library third from the top » (index depuis le dessus, 2 pour la troisième). */ libraryPosition?: number }
   /** The Locust God : « return it to its owner's hand at the beginning of the next end step » (capacité retardée sur la carte de l'événement là où elle est) ; `optional` : « you may » (Tiana). */
-  | { type: "eventCardToHandAtEnd"; optional?: true }
+  | { type: "eventCardToHandAtEnd"; optional?: true; /** Avacyn, Angel of Horror : « return that card to the battlefield under your control at the beginning of the next end step ». */ toBattlefield?: "you" | "owner" }
   /** Windscouter : « When ~ attacks or blocks, return it to its owner's hand at end of combat » ; Wall of Tears : « return that creature … » (la créature de l'événement) ;
    * Scrappy Bruiser : après une cible, cette cible (603.7 : capacité retardée au début de l'étape de fin de combat, 511.2). */
   | { type: "toHandAtEndOfCombat"; of?: { target: number }; /** Wall of Tears : « blocks a creature, return that creature » : la créature bloquée par la source de l'événement. */ blocked?: true }

@@ -1597,16 +1597,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // 603.7 : la capacité retardée suit la carte dans la zone où l'événement l'a mise (400.7 : rien si elle en part).
       const c = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!c || c.zone === "stack") break;
-      if (c.zone === "battlefield") {
+      if (c.zone === "battlefield" && !effect.toBattlefield) {
         if (!effect.optional) addDelayedAction(g, { action: "returnHand", cardIds: [c.instanceId], controllerId: caster.id, player: "any" });
         if (!effect.optional) log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
         break;
       }
-      if (c.isToken) break;
+      if (c.isToken || (effect.toBattlefield && c.zone === "battlefield")) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
       const playerId = inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
       (g.delayedTriggers ??= []).push({
-        text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to its owner's hand.`,
+        text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to ${effect.toBattlefield ? `the battlefield under ${effect.toBattlefield === "owner" ? "its owner's" : "your"} control` : "its owner's hand"}.`,
         sourceId: c.instanceId,
         controllerId: caster.id,
         cardId: c.instanceId,
@@ -1614,7 +1614,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         playerId,
         zone: c.zone,
       });
-      log(g, null, `${cardName(g, c)} retournera dans la main de son propriétaire au début de la prochaine étape de fin.`);
+      log(g, null, `${cardName(g, c)} ${effect.toBattlefield ? "reviendra sur le champ de bataille" : "retournera dans la main de son propriétaire"} au début de la prochaine étape de fin.`);
       break;
     }
     case "topLandOrHand": {

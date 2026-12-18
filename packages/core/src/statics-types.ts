@@ -134,6 +134,8 @@ export type StaticAbility =
   | { kind: "ascend" }
   /** « You have no maximum hand size. » */
   | { kind: "noMaxHandSize" }
+  /** Archon of Coronation : « As long as you're the monarch, damage doesn't cause you to lose life » (les blessures restent infligées, 120.3a remplacé). */
+  | { kind: "damageNoLifeLoss"; monarch?: boolean }
   /** The Valeyard : « If an opponent would face a villainous choice, they face that choice an additional time » (701.55c). */
   | { kind: "villainExtra" }
   /** The Valeyard, Brago's Representative : « While voting, you may vote an additional time » (701.38d). */
