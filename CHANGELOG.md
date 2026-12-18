@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Deck Wilhelt, cartes simples : délabrement, seigneurs « Other Zombie », terrains aux noms différents (comptage corrigé), Gravecrawler, Rooftop Storm, déclenchement par lot, Pièces, sacrifice de Zombies ; +56 cartes Commander gérées (PR 791).
 - The Scarab God, Cleaver Skaab et Victimize sont gérés automatiquement ; les jetons copies d'une carte exilée d'un cimetière (Blastoneuron, Soul Separator, Restore Relic…) copient bien la carte exilée, et « sauf c'est un 4/4 Zombie noir » remplace ses types de créature (4 cartes de plus gérées) (PR 790).
 - **Deck Rograkh & Ardenn (cartes simples)** : les Équipements s'attachent par effet (Brass Squire, Ardenn, Kazuul's Toll Collector), coûts d'équipement (Fighter Class, Bruenor Battlehammer, Forge Anew, Astor, Puresteel Paladin), protection contre les créatures (Spirit Mantle), recherche d'un Équipement (Stonehewer Giant, Relic Seeker), Sunforger, Akiri, Baird. Moteur 112 (PR 789).
 - Andúril, Flame of the West est gérée : si la créature équipée est légendaire, ses deux Esprits arrivent engagés et attaquants (+1 carte Commander gérée) (PR 788)
