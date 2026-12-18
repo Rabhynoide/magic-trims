@@ -79,6 +79,8 @@ export interface CardFace {
   toughness?: string;
   loyalty?: string;
   defense?: string;
+  /** Couleurs de la face (Scryfall ne donne pas `colors` au niveau de la carte pour une carte à double face transformable). */
+  colors?: string[];
   image?: CardImages;
 }
 

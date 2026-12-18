@@ -305,7 +305,7 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
     mana: o.insteadIfPower && g.players[card.controllerId]!.zones.battlefield.some((id) => {
       const c = g.cards[id]!;
       return /\bCreature\b/.test(cardTypeLine(g, c)) && creatureStats(g, c).power >= o.insteadIfPower!.minPower;
-    }) ? o.insteadIfPower.mana : o.mana,
+    }) ? o.insteadIfPower.mana : o.insteadIfExiled && card.imprinted && g.cards[card.imprinted]?.zone === "exile" ? o.insteadIfExiled : o.mana,
     ...(o.damage ? { damage: o.damage } : {}),
     ...(o.life ? { life: o.life } : {}),
     ...(o.noUntapNext ? { noUntapNext: true } : {}),

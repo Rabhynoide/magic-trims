@@ -410,6 +410,29 @@ describe("Replicating Ring, Marit Lage's Slumber, Boreal Outrider, Rime Transfus
     expect(g.cards[bear]!.counters["+1/+1"]).toBe(1);
   });
 
+  it("Boreal Outrider : une carte à double face lancée (face avant verte) avec du mana de neige reçoit un marqueur +1/+1", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", real("Boreal Outrider"));
+    [g] = put(g, "p1", fakeCard("Forêt enneigée", { typeLine: "Basic Snow Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" }));
+    [g] = put(g, "p1", fakeCard("Forêt enneigée", { typeLine: "Basic Snow Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" }));
+    [g] = put(g, "p1", fakeCard("Forêt enneigée", { typeLine: "Basic Snow Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "" }));
+    let jorn: string;
+    [g, jorn] = inHand(g, "p1", fakeCard("Jorn, God of Winter // Kaldring, the Rimestaff", {
+      typeLine: "Legendary Snow Creature — God // Legendary Snow Artifact — Equipment",
+      manaCost: "{2}{G}",
+      power: "2",
+      toughness: "2",
+      faces: [
+        { name: "Jorn, God of Winter", manaCost: "{2}{G}", typeLine: "Legendary Snow Creature — God", oracleText: "Whenever Jorn attacks, untap each snow permanent you control.", power: "2", toughness: "2" },
+        { name: "Kaldring, the Rimestaff", manaCost: "", typeLine: "Legendary Snow Artifact", oracleText: "{T}: You may play target snow permanent card from your graveyard this turn. If you do, it enters tapped." },
+      ],
+    }));
+    g = act(g, "p1", { type: "castSpell", cardId: jorn, face: 0 });
+    g = resolveAll(g);
+    expect(g.cards[jorn]!.zone).toBe("battlefield");
+    expect(g.cards[jorn]!.counters["+1/+1"]).toBe(1);
+  });
+
   it("Boreal Outrider : du mana d'une source non neige ne donne pas de marqueur", () => {
     let g = toMain(newTestGame(2));
     [g] = put(g, "p1", real("Boreal Outrider"));
