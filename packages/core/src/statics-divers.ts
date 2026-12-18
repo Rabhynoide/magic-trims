@@ -3,7 +3,7 @@ import { GOADED_BY } from "./text.js";
 import { isCreature } from "./combat.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { controls, grantedTo, playerKeywords } from "./statics-mots-cles.js";
-import { battlefield, emblems, staticsOf, staticsOfKind } from "./statics-acces.js";
+import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { COLOR_WORDS } from "./statics-filtres.js";
 import { hasCreatureType, typeLineHasCreatureType } from "./statics-couts.js";
 import { type PermFilter } from "./statics-types.js";
@@ -172,6 +172,12 @@ export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
       const who = g.turnOrder.find((id) => id.toLowerCase() === k.slice(GOADED_BY.length));
       if (who) out.push(who);
     }
+  // Kardur : un effet de groupe « … and attack a player other than you if able » (permanent ou emblème temporaire) : son contrôleur provoque.
+  if (card.zone === "battlefield") {
+    for (const p of [...battlefield(g), ...emblems(g)]) {
+      for (const s of staticsOfOrEmblem(g, p)) if (s.kind === "groupDuty" && s.goad && matchesFilter(g, card, s.filter, p)) out.push(p.controllerId);
+    }
+  }
   return [...new Set(out)];
 }
 

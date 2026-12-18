@@ -10,7 +10,7 @@ export type TriggerEvent =
   | { type: "enters"; cardId: CardInstanceId; controllerId: PlayerId; creature: boolean; cast?: boolean; land?: boolean; /** 107.3m : le X choisi pour le sort devenu ce permanent. */ x?: number }
   /** `granted` : capacités données à la créature jusqu'à la fin du tour (Malakir Rebirth). */
   /** `damagedBy` : les sources qui avaient blessé cette créature ce tour-ci (Rot Wolf). */
-  | { type: "dies"; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
+  | { type: "dies"; /** Kardur, Doomscourge : la créature attaquait quand elle est morte (dernière information connue). */ attacking?: boolean; cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number; isToken: boolean; granted?: string[]; damagedBy?: CardInstanceId[]; /** Marqueurs qu'elle avait en partant (dernière information connue, 603.10a). */ counters?: Record<string, number>; /** Force et endurance en partant (dernière information connue). */ stats?: { power: number; toughness: number }; /** Sous-types en partant (dernière information connue : Otherworldly Escort « if it's not a Spirit »). */ subtypes?: string[]; /** Mots-clés de combat en partant (dernière information connue : Luminous Broodmoth « without flying »). */ keywords?: string[] }
   /** `nth` : combientième carte piochée par ce joueur ce tour-ci. */
   /** `drawStepNth` : combientième carte piochée pendant l'étape de pioche (absent hors de cette étape). */
   | { type: "draw"; playerId: PlayerId; nth?: number; drawStepNth?: number }
@@ -97,6 +97,8 @@ export type TriggerEvent =
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
+  /** Tide of War : « whenever one or more creatures block » : les bloqueurs d'une déclaration (un seul événement par déclaration de `playerId`). */
+  | { type: "blockersDeclared"; playerId: PlayerId; blockers: CardInstanceId[] }
   /** Une créature attaquante devient bloquée (509.1h) : « Whenever ~ becomes blocked ». */
   | { type: "blocked"; cardId: CardInstanceId }
   /** Une créature est déclarée bloqueur de `cardId` : « becomes blocked by a creature » (509.3d), une fois par bloqueur. */
@@ -241,7 +243,7 @@ type TriggerConditionBase =
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). `notOwned` : « a creature you control but don't own dies » (Thieving Amalgam). */
-  | { on: "dies"; self: boolean; others: boolean; whose: Whose; batched?: boolean; notOwned?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean; /** Luminous Broodmoth : « a creature you control without flying dies » (dernière information connue ; `without` : elle n'avait aucun de ces mots-clés). */ keyword?: { keywords: string[]; without?: boolean } }
+  | { on: "dies"; /** Kardur : « an attacking creature dies ». */ attacking?: boolean; self: boolean; others: boolean; whose: Whose; batched?: boolean; notOwned?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean; /** Luminous Broodmoth : « a creature you control without flying dies » (dernière information connue ; `without` : elle n'avait aucun de ces mots-clés). */ keyword?: { keywords: string[]; without?: boolean } }
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
@@ -265,6 +267,8 @@ type TriggerConditionBase =
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
+  /** Tide of War : « Whenever one or more creatures block ». */
+  | { on: "blockersDeclared" }
   /** « Whenever you win a coin flip » (`won`) / « Whenever you lose a coin flip » (`won: false`) / « Whenever a player flips a coin ». */
   | { on: "coinFlip"; whose: Whose; won?: boolean }
   | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number }
@@ -450,7 +454,7 @@ type TriggerConditionBase =
   /** Archivist of Oghma : « Whenever an opponent searches their library ». */
   | { on: "searchedLibrary"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */
-  | { on: "attackPlayer"; whose: Whose; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
+  | { on: "attackPlayer"; whose: Whose; /** Demonic Covenant : « one or more Demons you control attack a player » : au moins un attaquant contre ce joueur correspond au filtre. */ attackersWith?: PermanentFilter; /** Akiri : « with one or more equipped creatures » : au moins un de ces attaquants porte un Équipement. */ equipped?: boolean }
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */

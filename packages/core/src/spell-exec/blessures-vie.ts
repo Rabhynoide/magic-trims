@@ -3,8 +3,9 @@ import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
-import { emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
+import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
+import { tapCard } from "../reducer-permanents.js";
 import { flipCoin } from "../pile-ou-face.js";
 import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -385,9 +386,95 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "opponentsMaySacrifice": {
+      // Un par un (le joueur actif en premier, puis dans l'ordre du tour) : chaque adversaire peut sacrifier une créature de son choix (question rejouée avec la même graine).
+      const order = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));
+      const start = Math.max(0, order.indexOf(g.turn.activePlayerId));
+      for (const oppId of [...order.slice(start), ...order.slice(0, start)]) {
+        const opp = g.players[oppId]!;
+        const options = opp.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, caster.id));
+        if (options.length === 0) continue;
+        const answer = askReplacementChoice(
+          opp.id,
+          `${sourceName} : sacrifier une créature pour l'engager et lui donner un marqueur ?`,
+          [{ id: "none", label: "Ne rien sacrifier" }, ...options.map((id) => ({ id, label: `Sacrifier ${cardName(g, g.cards[id]!)}` }))],
+          "none",
+        );
+        const picked = g.cards[answer];
+        if (!picked || picked.zone !== "battlefield" || picked.controllerId !== opp.id) continue;
+        log(g, null, `${opp.name} sacrifie ${cardName(g, picked)}.`);
+        sacrificePermanent(g, picked);
+        const me = g.cards[ability?.sourceId ?? source.instanceId];
+        if (!me || me.zone !== "battlefield") continue;
+        if (effect.tapSelf) tapCard(g, me);
+        if (effect.counterOnSelf) addCounters(g, me, effect.counterOnSelf, 1);
+      }
+      break;
+    }
+    case "sacrificeBlockCreatures": {
+      // Chaque créature est sacrifiée par son contrôleur (701.21) ; la liste est établie avant : un sacrifice ne change pas les autres.
+      const ids = effect.which === "blocking" ? Object.keys(g.combat?.blockers ?? {}) : [...new Set(Object.values(g.combat?.blockers ?? {}))];
+      for (const id of ids) {
+        const p = g.cards[id];
+        if (p && p.zone === "battlefield") sacrificePermanent(g, p);
+      }
+      break;
+    }
+    case "flipCoins": {
+      // 705 : chaque pièce est un tirage gagné ou perdu (« Whenever you win a coin flip » se déclenche pour chacun).
+      state.flipsWon = 0;
+      for (let i = 0; i < effect.count; i++) {
+        if (flipCoin(g, caster.id, { label: `pour ${sourceName}` })) state.flipsWon++;
+      }
+      break;
+    }
+    case "flipCoinsUntilLose": {
+      // « Flip a coin until you lose a flip or choose to stop flipping » : après chaque tirage gagné, le joueur choisit de continuer (la question est rejouée avec la même graine).
+      state.flipsWon = 0;
+      state.flipLost = false;
+      for (;;) {
+        if (!flipCoin(g, caster.id, { label: `pour ${sourceName}` })) {
+          state.flipLost = true;
+          break;
+        }
+        state.flipsWon++;
+        const more = askReplacementChoice(
+          caster.id,
+          `${sourceName} : ${plural(state.flipsWon, "tirage gagné", "tirages gagnés")}. Lancer la pièce encore une fois ?`,
+          [
+            { id: "continue", label: "Lancer encore (risque de tout perdre)" },
+            { id: "stop", label: "M'arrêter ici" },
+          ],
+          state.flipsWon >= 3 ? "stop" : "continue",
+        );
+        if (more === "stop") break;
+      }
+      break;
+    }
+    case "noEffectIfFlipLost": {
+      if (state.flipLost) state.noEffect = true;
+      break;
+    }
+    case "flipCoinEach": {
+      // 705.2 : pile ou face seulement ; la pièce est lancée par le contrôleur de l'effet, qui préfère « pile » pour ses créatures et « face » pour les autres.
+      state.coinTails = [];
+      for (const p of allMatching(effect.filter)) {
+        const heads = flipCoin(g, caster.id, { headsTails: true, prefer: p.controllerId === caster.id, label: `pour ${cardName(g, p)}` });
+        if (!heads) state.coinTails.push(p.instanceId);
+      }
+      break;
+    }
+    case "destroyCoinTails": {
+      for (const id of state.coinTails ?? []) {
+        const p = g.cards[id];
+        if (p) destroy(p);
+      }
+      state.coinTails = [];
+      break;
+    }
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
-      state.flipWon = flipCoin(g, caster.id);
+      state.flipWon = flipCoin(g, effect.eventPlayer && c.eventPlayer ? c.eventPlayer.id : caster.id);
       break;
     }
     case "flipUntilLose": {

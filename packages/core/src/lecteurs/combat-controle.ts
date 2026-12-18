@@ -21,6 +21,22 @@ export function lireCombatControle(c: Lecture): boolean {
     c.result.effects.push({ type: "commandersFromCommandZone" });
     return true;
   }
+  // Tide of War : « each blocking creature is sacrificed by its controller », « each blocked creature is sacrificed by its controller ».
+  if ((c.s.match(/^each (blocking|blocked) creature is sacrificed by its controller$/i))) {
+    c.result.effects.push({ type: "sacrificeBlockCreatures", which: /blocking/i.test(c.s) ? "blocking" : "blocked" });
+    return true;
+  }
+  // Desecration Demon : « Any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it. »
+  {
+    const dd = /^any opponent may sacrifice (an? .+?) of their choice$/i.exec(c.s);
+    const next = /^if a player does, tap (?:~|this creature) and put an? (\+1\/\+1) counter on (?:it|~)\.?$/i.exec(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "");
+    const filter = dd ? parsePermanentFilter(dd[1]!.replace(/^an? /i, "")) : null;
+    if (dd && next && filter) {
+      c.result.effects.push({ type: "opponentsMaySacrifice", filter, tapSelf: true, counterOnSelf: next[1]! });
+      c.followUps.push(/^if a player does, tap (?:~|this creature) and put an? \+1\/\+1 counter on (?:it|~)$/i);
+      return true;
+    }
+  }
   const { cardName, result, target, sentences, lastFightable, followUps } = c;
   const { s } = c;
   const { sentence } = c;

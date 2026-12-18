@@ -83,7 +83,7 @@ export type EffectPart3 =
   /** Suspecter (701.60) : menace et ne peut pas bloquer (Frantic Scapegoat). `on` : la source, la créature de l'événement, une cible ou la créature enchantée. */
   | { type: "suspect"; on: "self" | "event" | "enchanted" | { target: number }; /** Hot Pursuit : « As long as ~ remains on the battlefield, that creature is also goaded ». */ goadWhileSource?: boolean }
   /** Pile ou face (705) : le contrôleur tire ; « if you win the flip » / « if you lose the flip » lisent le résultat (Chaotic Strike). */
-  | { type: "flipCoin" }
+  | { type: "flipCoin"; /** Planar Chaos : « that player flips a coin » (le joueur de l'événement déclencheur). */ eventPlayer?: boolean }
   /** Mirror March : « flip a coin until you lose a flip » : le nombre de tirages gagnés va dans `flipsWon` (« for each flip you won »). */
   | { type: "flipUntilLose" }
   /**

@@ -231,7 +231,7 @@ export type StaticAbility =
    */
   | { kind: "cantBlockMatch"; match?: BlockerMatch; power?: { cmp: "ge" | "le" | "gtSelf"; n: number }; subject?: PermFilter }
   /** Grand Melee, Angler Turtle : « All creatures attack each combat if able. », « Creatures your opponents control attack each combat if able. » */
-  | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter }
+  | { kind: "groupDuty"; duty: typeof BLOCKS_EACH_COMBAT | typeof ATTACKS_EACH_COMBAT; filter: PermFilter; /** Kardur, Doomscourge : « … and attack a player other than you if able » : comme une créature provoquée par le contrôleur de la source (701.15). */ goad?: boolean }
   /** Moat : « Creatures without flying can't attack. », Evil Eye : « Non-Eye creatures you control can't attack. » */
   | { kind: "groupCantAttack"; filter: PermFilter }
   /** Loyal Pegasus : « ~ can't block alone » (509.1b : une autre créature doit aussi bloquer). */
@@ -284,6 +284,8 @@ export type StaticAbility =
       colored?: string;
       anyColor?: boolean;
       perCounter?: string;
+      /** Rakdos, Lord of Riots : « {1} less for each 1 life your opponents have lost this turn » (total des PV perdus ce tour par les adversaires du contrôleur). */
+      perOpponentLifeLost?: boolean;
       legendary?: boolean;
       subtypes?: string[];
       colorless?: boolean;
@@ -772,6 +774,8 @@ export type CountSpec =
   | { kind: "devotion"; colors: string[] }
   /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */
   | { kind: "namedLands" }
+  /** Liliana's Contract : « four or more Demons with different names » (noms distincts parmi les permanents du filtre). */
+  | { kind: "namedPermanents"; filter: PermFilter }
   /** « card you've drawn this turn » (Inspired Fire). */
   | { kind: "drawnThisTurn" }
   /**
@@ -798,7 +802,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "creatureCardsToGraveyardThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */

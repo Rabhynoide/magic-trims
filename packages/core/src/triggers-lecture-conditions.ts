@@ -110,6 +110,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return null;
   }
   if (/^~ dies$/i.test(t)) return { on: "dies", self: true, others: false, whose: "you" };
+  // Kardur, Doomscourge : « an attacking creature dies » (la créature attaquait, dernière information connue).
+  if (/^an attacking creature dies$/i.test(t)) return { on: "dies", self: true, others: true, whose: "any", attacking: true };
   if ((m = /^one or more other creatures( you control| an opponent controls)? die$/i.exec(t))) {
     const controls = (m[1] ?? "").trim().toLowerCase();
     return { on: "dies", self: false, others: true, whose: controls === "you control" ? "you" : controls ? "opponent" : "any", batched: true };
@@ -199,6 +201,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^(you|a player|an opponent) (win|lose)s? a coin flip$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)!, won: m[2]!.toLowerCase() === "win" };
   if ((m = /^(you|a player|an opponent) flips? a coin$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)! };
+  if (/^one or more creatures block$/i.test(t)) return { on: "blockersDeclared" };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
@@ -340,6 +343,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
   if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
+  // Demonic Covenant : « one or more Demons you control attack a player » (une fois par joueur attaqué, 508.3e).
+  if ((m = /^one or more (.+?) you control attack a player$/i.exec(t))) {
+    const f = parsePermanentFilterText(`${m[1]!} you control`);
+    if (f) return { on: "attackPlayer", whose: "you", attackersWith: f };
+  }
   if (/^you attack a player with one or more equipped creatures$/i.test(t)) return { on: "attackPlayer", whose: "you", equipped: true };
   if ((m = /^(an opponent|a player|you) searche?s? (?:their|your) library$/i.exec(t))) return { on: "searchedLibrary", whose: m[1]!.toLowerCase() === "an opponent" ? "opponent" : m[1]!.toLowerCase() === "you" ? "you" : "any" };
   if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };

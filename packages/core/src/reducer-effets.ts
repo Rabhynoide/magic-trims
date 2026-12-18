@@ -167,6 +167,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (!kickConditionHolds(source, effect)) continue;
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
+    if (c.state.noEffect) continue;
+    if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) continue;
     if (effect.ifPaid && !c.state.optionalDone) continue;
     if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
     if (effect.ifFirstResolution !== undefined) {

@@ -34,6 +34,8 @@ export type Effect = EffectBase & {
   ifKickedTimes?: number;
   /** « If you win the flip, … » / « If you lose the flip, … » (705) : selon le dernier tirage à pile ou face du sort. */
   ifFlip?: "win" | "lose";
+  /** Fiery Gambit : « If you win two or more flips, … » : au moins ce nombre de tirages gagnés par `flipCoinsUntilLose` ou `flipCoins`, et aucun perdu pour `flipCoinsUntilLose`. */
+  ifFlipsWon?: number;
   /** Table de dé (706.2) : « 1—9 | … » : seulement si le dernier jet est dans l'intervalle. */
   ifRoll?: { min: number; max: number };
   /** Luck Bobblehead : « If you rolled 6 exactly seven times » (résultats des dés lancés par cet effet). */

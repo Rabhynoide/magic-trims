@@ -23,10 +23,15 @@ interface EffectState {
   sacrificeUnable?: PlayerId[];
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
+  coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
-  /** « flip a coin until you lose a flip » : nombre de tirages gagnés (Mirror March). */
+  /** Pile ou face : les tirages gagnés par le dernier `flipCoins` / `flipCoinsUntilLose`, et si l'un d'eux a été perdu (« until you lose a flip »). */
   flipsWon?: number;
+  flipLost?: boolean;
+  /** Fiery Gambit : « has no effect » : plus aucun des effets suivants du sort n'a lieu. */
+  noEffect?: boolean;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
   /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */
@@ -200,6 +205,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
         }
+        if ("flipsWon" in q) return state.flipsWon ?? 0;
         if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
         if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;
@@ -511,6 +517,12 @@ export function countThisWay(state: EffectState, w: ThisWay): number {
     !(w.notTypes ?? []).some((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine));
   for (let i = state.current; i >= 0; i--) {
     const found = (state.moves[i] ?? []).filter(fits);
+    if (w.sharedTypes) {
+      // Les types de carte (avant « — ») : un même ensemble pour au moins deux cartes.
+      const sets = found.map((m) => [...new Set(m.typeLine.split("—")[0]!.split(/\s+/).filter(Boolean))].sort().join(" "));
+      if (found.length > 0) return sets.some((x, k) => sets.indexOf(x) !== k) ? 1 : 0;
+      continue;
+    }
     if (found.length > 0) return found.length;
   }
   return 0;

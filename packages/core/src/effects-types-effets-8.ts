@@ -11,6 +11,20 @@ import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
 
 export type EffectPart8 =
+  /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite a lieu pour chacun qui sacrifie). */
+  | { type: "opponentsMaySacrifice"; filter: PermanentFilter; tapSelf?: boolean; counterOnSelf?: string }
+  /** Tide of War : « each blocking creature is sacrificed by its controller » / « each blocked creature … » (les créatures en train de bloquer / bloquées dans le combat). */
+  | { type: "sacrificeBlockCreatures"; which: "blocking" | "blocked" }
+  /** Goblin Traprunner : « Flip three coins » (705) : le nombre de tirages gagnés sert à « for each flip you win ». */
+  | { type: "flipCoins"; count: number }
+  /** Fiery Gambit : « Flip a coin until you lose a flip or choose to stop flipping » : le joueur choisit de continuer après chaque tirage gagné. */
+  | { type: "flipCoinsUntilLose" }
+  /** Fiery Gambit : « If you lose a flip, ~ has no effect » : plus aucun effet du sort après un tirage perdu. */
+  | { type: "noEffectIfFlipLost" }
+  /** Rakdos, the Showstopper : « flip a coin for each creature that isn't a Demon, Devil, or Imp » (un tirage pile ou face par permanent du filtre, 705.2 : sans gagnant). */
+  | { type: "flipCoinEach"; filter: PermanentFilter }
+  /** « Destroy each creature whose coin comes up tails » : suite de `flipCoinEach`. */
+  | { type: "destroyCoinTails" }
   /** « Flip a coin. If you lose the flip, ~ deals 3 damage to you. » */
   | { type: "coinFlipDamage"; amount: number }
   /** « Shuffle ~ and your graveyard into their owner's library. » */

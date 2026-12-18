@@ -572,6 +572,7 @@ export function moveCardTo(
           dataId: lastDataId,
           faceIndex: card.faceIndex,
           isToken: card.isToken,
+          ...(g.combat?.attackers?.[card.instanceId] !== undefined ? { attacking: true } : {}),
           ...(grantedTexts.length > 0 ? { granted: grantedTexts } : {}),
           ...(card.damagedBy?.length ? { damagedBy: [...card.damagedBy] } : {}),
           ...(Object.values(card.counters).some((n) => n > 0) ? { counters: { ...card.counters } } : {}),
@@ -991,6 +992,13 @@ export function moveCardTo(
     if (owner) {
       const n = owner.descendedThisTurn?.turn === g.turn.number ? owner.descendedThisTurn.count : 0;
       owner.descendedThisTurn = { turn: g.turn.number, count: n + 1 };
+    }
+  }
+  if (to === "graveyard" && from !== "graveyard" && !card.isToken && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
+    const owner = g.players[card.ownerId];
+    if (owner) {
+      const n = owner.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? owner.creatureCardsToGraveyardThisTurn.count : 0;
+      owner.creatureCardsToGraveyardThisTurn = { turn: g.turn.number, count: n + 1 };
     }
   }
   // Une carte quitte un cimetière (Desecrated Tomb) : ses types au cimetière (603.10a).

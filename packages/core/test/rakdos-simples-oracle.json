@@ -1,0 +1,108 @@
+[
+ {
+  "name": "Rakdos, the Showstopper",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "Flying, trample\nWhen Rakdos enters, flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose coin comes up tails.",
+  "manaCost": "{4}{B}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Rakdos, Lord of Riots",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "You can't cast Rakdos unless an opponent lost life this turn.\nFlying, trample\nCreature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn.",
+  "manaCost": "{B}{B}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Raphael, Fiendish Savior",
+  "typeLine": "Legendary Creature — Devil Noble",
+  "oracleText": "Flying\nOther Demons, Devils, Imps, and Tieflings you control get +1/+1 and have lifelink.\nAt the beginning of each end step, if a creature card was put into your graveyard from anywhere this turn, create a 1/1 red Devil creature token with \"When this token dies, it deals 1 damage to any target.\"",
+  "manaCost": "{3}{B}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Demonic Covenant",
+  "typeLine": "Kindred Enchantment — Demon",
+  "oracleText": "Whenever one or more Demons you control attack a player, you draw a card and lose 1 life.\nAt the beginning of your end step, create a 5/5 black Demon creature token with flying, then mill two cards. If two cards that share all their card types were milled this way, sacrifice this enchantment.",
+  "manaCost": "{4}{B}{B}"
+ },
+ {
+  "name": "Liliana's Contract",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, you draw four cards and you lose 4 life.\nAt the beginning of your upkeep, if you control four or more Demons with different names, you win the game.",
+  "manaCost": "{3}{B}{B}"
+ },
+ {
+  "name": "Tavern Scoundrel",
+  "typeLine": "Creature — Human Rogue",
+  "oracleText": "Whenever you win a coin flip, create two Treasure tokens. (They're artifacts with \"{T}, Sacrifice this token: Add one mana of any color.\")\n{1}, {T}, Sacrifice another permanent: Flip a coin.",
+  "manaCost": "{1}{R}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Spawn of Mayhem",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Spectacle {1}{B}{B} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nFlying, trample\nAt the beginning of your upkeep, this creature deals 1 damage to each player. Then if you have 10 or less life, put a +1/+1 counter on this creature.",
+  "manaCost": "{2}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Fiery Gambit",
+  "typeLine": "Sorcery",
+  "oracleText": "Flip a coin until you lose a flip or choose to stop flipping. If you lose a flip, Fiery Gambit has no effect. If you win one or more flips, Fiery Gambit deals 3 damage to target creature. If you win two or more flips, Fiery Gambit deals 6 damage to each opponent. If you win three or more flips, draw nine cards and untap all lands you control.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Chance Encounter",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever you win a coin flip, put a luck counter on this enchantment.\nAt the beginning of your upkeep, if this enchantment has ten or more luck counters on it, you win the game.",
+  "manaCost": "{2}{R}{R}"
+ },
+ {
+  "name": "Kardur, Doomscourge",
+  "typeLine": "Legendary Creature — Demon Berserker",
+  "oracleText": "When Kardur enters, until your next turn, creatures your opponents control attack each combat if able and attack a player other than you if able.\nWhenever an attacking creature dies, each opponent loses 1 life and you gain 1 life.",
+  "manaCost": "{2}{B}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Bloodline Bidding",
+  "typeLine": "Sorcery",
+  "oracleText": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nChoose a creature type. Return all creature cards of the chosen type from your graveyard to the battlefield.",
+  "manaCost": "{6}{B}{B}"
+ },
+ {
+  "name": "Tide of War",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever one or more creatures block, flip a coin. If you win the flip, each blocking creature is sacrificed by its controller. If you lose the flip, each blocked creature is sacrificed by its controller.",
+  "manaCost": "{4}{R}{R}"
+ },
+ {
+  "name": "Desecration Demon",
+  "typeLine": "Creature — Demon",
+  "oracleText": "Flying\nAt the beginning of each combat, any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it.",
+  "manaCost": "{2}{B}{B}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Planar Chaos",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, flip a coin. If you lose the flip, sacrifice this enchantment.\nWhenever a player casts a spell, that player flips a coin. If they lose the flip, counter that spell.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Goblin Traprunner",
+  "typeLine": "Creature — Goblin",
+  "oracleText": "Whenever this creature attacks, flip three coins. For each flip you win, create a 1/1 red Goblin creature token that's tapped and attacking.",
+  "manaCost": "{3}{R}",
+  "power": "4",
+  "toughness": "2"
+ }
+]

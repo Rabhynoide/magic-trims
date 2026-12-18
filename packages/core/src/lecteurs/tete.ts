@@ -4,12 +4,13 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues.
  * Effets produits : `token`, `discardChoose`, `copySelfOrLandType`, `villainousChoice`, `exileTop`, `takeControlChosen`, `shuffleOwnCreature`, `faceDownBattlefield`, `turnFaceDown`, `exileGraveyard`, `mill`, `goadChosenName`, `chaosEnsues`, `preventDamage`, `counterTarget`, `reflectPrevented`, `damage`.
  */
-import { amount, HARMLESS, NUM, parseDigPicks, playerTarget } from "../effects-filters.js";
+import { amount, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticLine } from "../statics.js";
+import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { villainFacing, villainOptions } from "./outils.js";
 
@@ -193,8 +194,41 @@ export function lireTete(c: Lecture): boolean {
       return true;
     }
   }
+  // Goblin Traprunner : « Flip three coins. » ; Fiery Gambit : « Flip a coin until you lose a flip or choose to stop flipping. »
+  if ((um = /^flip (\w+) coins$/i.exec(s)) && NUMBER_WORDS[um[1]!.toLowerCase()] !== undefined) {
+    result.effects.push({ type: "flipCoins", count: NUMBER_WORDS[um[1]!.toLowerCase()]! });
+    return true;
+  }
+  if (/^flip a coin until you lose a flip or choose to stop flipping$/i.test(s)) {
+    result.effects.push({ type: "flipCoinsUntilLose" });
+    return true;
+  }
+  if (/^if you lose a flip, (?:~|this spell) has no effect$/i.test(s)) {
+    result.effects.push({ type: "noEffectIfFlipLost" });
+    return true;
+  }
+  {
+    const wins = /^if you win (\w+) or more flips, (.+)$/i.exec(s);
+    const n = wins ? NUMBER_WORDS[wins[1]!.toLowerCase()] ?? (/^\d+$/.test(wins[1]!) ? parseInt(wins[1]!, 10) : undefined) : undefined;
+    if (wins && n !== undefined && result.effects.some((e) => e.type === "flipCoinsUntilLose")) {
+      c.pendingFlip = { from: result.effects.length, result: "win", minWins: n };
+      s = c.s = wins[2]!.charAt(0).toUpperCase() + wins[2]!.slice(1);
+    }
+  }
+  // Rakdos, the Showstopper : « Flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose coin comes up tails. »
+  if ((um = /^flip a coin for each (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(um[1]!);
+    if (filter) {
+      result.effects.push({ type: "flipCoinEach", filter });
+      return true;
+    }
+  }
+  if (/^destroy each (?:creature|permanent) whose coin comes up tails$/i.test(s) && result.effects.at(-1)?.type === "flipCoinEach") {
+    result.effects.push({ type: "destroyCoinTails" });
+    return true;
+  }
   // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
-  const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
+  const flipIf = /^if (?:you|they|that player) (win|lose)s? the flip, (.+)$/i.exec(s);
   if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
     c.pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
     s = c.s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);

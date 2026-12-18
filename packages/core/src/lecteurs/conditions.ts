@@ -70,6 +70,11 @@ export function lireConditions(c: Lecture): boolean {
   }
   // Vohar : « If you discarded an instant or sorcery card this way, … » se lit comme « If an instant or sorcery card was discarded this way, … ».
   s = c.s = s.replace(/^if you (discarded|exiled|sacrificed|milled) (?:an?|one or more) (.+? cards?) this way, /i, "If a $2 was $1 this way, ");
+  // Demonic Covenant : « If two cards that share all their card types were milled this way, … ».
+  if ((m = /^if two cards that share all their card types were (milled) this way, (.+)$/i.exec(s))) {
+    c.pendingThisWay = { from: result.effects.length, way: { to: "graveyard", from: "library", sharedTypes: true } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Hedge Whisperer : « If a land card was milled this way, … », « If a creature card is exiled this way, … ».
   if ((m = /^if (?:a|an|one or more) (.+?) (?:is|was|are|were) (exiled|destroyed|sacrificed|discarded|milled)( from (?:their|your|its owner's) (?:hand|graveyard|library))? this way, (.+)$/i.exec(s))) {
     const way = thisWayOf(`${m[1]!} ${m[2]!}${m[3] ?? ""} this way`);
@@ -350,6 +355,11 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:then )?if (?:it|~) has an? (?:odd|even) number of counters on (?:it|~), (.+)$/i.exec(s)) && (cond = parseStaticCondition(s.replace(/^(?:then )?if /i, "").replace(/,.*$/, "")))) {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+  }
+  // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
+    c.pendingCond = { from: result.effects.length, cond };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Amped Raptor : « Then if you cast it from your hand, … » (le permanent source a été lancé depuis la main).
   if ((m = /^(?:then )?if you cast (?:it|~) from your hand, (.+)$/i.exec(s))) {

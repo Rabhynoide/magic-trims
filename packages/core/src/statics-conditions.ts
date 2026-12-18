@@ -56,6 +56,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Gargoyle Flock : « a creature entered the battlefield under your control this turn » ; Lictor : « … under an opponent's control this turn ».
   if (/^an? creature entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "creaturesEnteredThisTurn", min: 1 };
   if (/^an? creature entered the battlefield under an opponent's control this turn$/i.test(t)) return { kind: "player", whose: "opponent", stat: "creaturesEnteredThisTurn", min: 1 };
+  // Raphael, Fiendish Savior : « a creature card was put into your graveyard from anywhere this turn ».
+  if (/^a creature card was put into your graveyard from anywhere this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "creatureCardsToGraveyardThisTurn", min: 1 };
   // Enterprising Scallywag : « you descended this turn » (700.11 : une carte de permanent est allée dans votre cimetière ce tour).
   if (/^you descended this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "descendedThisTurn", min: 1 };
   if (/^an? land entered the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "landsEnteredThisTurn", min: 1 };
@@ -166,6 +168,11 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^you control (\w+) or more lands with different names$/i.exec(t))) {
     const n = numberOf(m[1]!);
     return n === undefined ? null : { kind: "count", count: { kind: "namedLands" }, min: n };
+  }
+  // Liliana's Contract : « you control four or more Demons with different names ».
+  if ((m = /^you control (\w+) or more (.+?) with different names$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    const filter = parsePermanentSubject(`${m[2]!} you control`);
+    if (filter) return { kind: "count", count: { kind: "namedPermanents", filter }, min: numberOf(m[1]!)! };
   }
   // « you control three or more artifacts », « you control a Swamp », « you control another artifact », « you control no untapped lands ».
   if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
@@ -293,6 +300,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
+        if (cond.stat === "creatureCardsToGraveyardThisTurn") return p.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? p.creatureCardsToGraveyardThisTurn.count : 0;
         if (cond.stat === "descendedThisTurn") return p.descendedThisTurn?.turn === g.turn.number ? p.descendedThisTurn.count : 0;
         if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
         if (cond.stat === "landsEnteredThisTurn") return p.landsEnteredThisTurn?.turn === g.turn.number ? p.landsEnteredThisTurn.count : 0;

@@ -118,7 +118,7 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP, /^shuffle$/i);
     return true;
   }
-  if (/^choose a creature type$/i.test(s) && sentences.indexOf(sentence) === 0) {
+  if (/^choose a creature type$/i.test(s) && result.effects.length === 0) {
     // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`).
     return true;
   }
@@ -146,6 +146,11 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   // Port of Karfell : « Mill four cards, then return a creature card from your graveyard to the battlefield tapped. » (choisie à la résolution).
   if ((m = /^(?:then )?return a creature card from your graveyard to the battlefield( tapped)?$/i.exec(s))) {
     result.effects.push({ type: "returnCards", count: 1, required: true, ...(m[1] ? { tapped: true } : {}) });
+    return true;
+  }
+  // Bloodline Bidding : « Return all creature cards of the chosen type from your graveyard to the battlefield. » (le type est choisi en lançant le sort).
+  if (/^return all creature cards of the chosen type from your graveyard to the battlefield$/i.test(s)) {
+    result.effects.push({ type: "returnCards", count: 0, chosenType: true, all: true });
     return true;
   }
   if ((m = new RegExp(`^return (up to )?${NUM} creature cards of that type from your graveyard to the battlefield$`, "i").exec(s))) {

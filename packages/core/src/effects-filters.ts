@@ -425,6 +425,13 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   const core = parsePermanentFilterCore(text);
   if (core) return core;
   const t = text.trim();
+  // Rakdos, the Showstopper : « creature that isn't a Demon, Devil, or Imp » (aucun de ces sous-types, comme « except for … »).
+  const notOf = /^(.+?) that (?:isn't|aren't|is not|are not) (?:an? )?([A-Z][a-z]+(?:(?:, | or | and |, or |, and )[A-Z][a-z]+s?)*)$/.exec(t);
+  if (notOf) {
+    const inner = parsePermanentFilter(notOf[1]!);
+    const names = notOf[2]!.split(/, or |, and |, | or | and /).map(singularSubtypeName);
+    if (inner && !inner.notSubtype && !inner.notSubtypes) return { ...inner, notSubtypes: names };
+  }
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».

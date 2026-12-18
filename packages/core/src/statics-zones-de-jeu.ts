@@ -323,7 +323,7 @@ export function foretellCostFor(g: GameState, playerId: PlayerId, data: CardData
 export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creature" | "card" | "color" | "option" | null {
   // Un rituel ou un éphémère qui commence par « Choose a creature type. » (Haunting Voyage) : choisi en le lançant.
   const face = data?.faces?.[faceIndex];
-  if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /^Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
+  if (data && RE_EPHEMERE_RITUEL.test(face?.typeLine ?? data.typeLine) && /(?:^|\n)Choose a creature type\./.test(face?.oracleText ?? data.oracleText)) return "creature";
   const s = staticsOfData(data, faceIndex).find((x) => x.kind === "chooseType");
   return s && s.kind === "chooseType" ? s.what : null;
 }

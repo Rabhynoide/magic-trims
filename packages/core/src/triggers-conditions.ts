@@ -107,6 +107,7 @@ export function conditionMatches(
         const had = c.keyword.keywords.some((k) => (event.keywords ?? []).includes(k));
         if (c.keyword.without ? had : !had) return false;
       }
+      if (c.attacking && !event.attacking) return false;
       if (c.damagedBySelf && !event.damagedBy?.includes(source.instanceId)) return false;
       if (c.notOwned && g.cards[event.cardId]?.ownerId === event.controllerId) return false;
       if (event.cardId === source.instanceId) return c.self;
@@ -259,6 +260,7 @@ export function conditionMatches(
     case "playerAttacked":
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
       if (c.on !== "attackPlayer" || !whoseMatches(g, c.whose, source.controllerId, event.attackerId)) return false;
+      if (c.attackersWith && !(event.cardIds ?? []).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
       return !c.equipped || (event.cardIds ?? []).some((id) => Object.values(g.cards).some((a) => a.attachedTo === id && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))));
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
@@ -480,6 +482,8 @@ export function conditionMatches(
     case "coinFlip":
       if (c.on !== "coinFlip" || (c.won !== undefined && c.won !== event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "blockersDeclared":
+      return c.on === "blockersDeclared";
     case "clashed":
       if (c.on !== "clashed" || (c.won && !event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);

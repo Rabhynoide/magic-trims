@@ -72,6 +72,13 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           const isCardType = ["artifact", "creature", "enchantment", "instant", "sorcery"].includes(chosen.toLowerCase());
           if (isCardType ? !has(chosen.toLowerCase()) : !typeLineHasCreatureType(spell.typeLine, spell.oracleText ?? "", chosen)) continue;
         }
+        if (s.perOpponentLifeLost) {
+          const lost = g.turnOrder
+            .filter((id) => id !== pid && !areTeammates(g, id, pid))
+            .reduce((n, id) => n + (g.players[id]!.lifeLost?.turn === g.turn.number ? g.players[id]!.lifeLost!.amount : 0), 0);
+          generic += s.amount * lost;
+          continue;
+        }
         generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.amount;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => x[1]!));
       }
