@@ -8,7 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
-| 18/12 | Écarts #231 (Opus, PR 808) : « another target » après une première cible (115.3) refuse un objet déjà ciblé (sorts à deux cibles, morsure « to another target creature ») | 126 | sans changement (8 lectures changées) | suite de #231 dans le même fil |
+| 18/12 | Écarts #231 (Opus, PR 809) : « another target » après une première cible (115.3) refuse un objet déjà ciblé (sorts à deux cibles, morsure « to another target creature ») | 126 | sans changement (8 lectures changées) | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 807) : réductions de coût colorées (118.7, 601.2f) : Morophon sur les hybrides, Edgewalker, « cost {R} less » qui retombe sur le générique | 125 | +3 (mesure CI) | suite des écarts de #231 dans le même fil |
 | 18/12 | Monarque, restes de l'issue #94 (Sonnet, PR 806) : « whenever you / an opponent becomes the monarch », Archivist of Gondor, Ginger (Gingerbrute), Loot Dispute, Forth Eorlingas!, Fall from Favor, Regal Sliver, Knights of the Black Rose | 124 | 20 363 → 20 371 | Tamiyo Upriser Crowned, Champions of Minas Tirith, Archon of Coronation, Fealty to the Realm, Coin of Fate, Hama Pashar (#94 ouverte) |
 | 18/12 | Toph, délicates (Opus, PR 805) : Liquimetal Torque (« becomes an artifact in addition », couche 4, aussi Memnarch, Argent Mutation…), Roaming Throne (type choisi en plus, déclenchement de plus), Gogo (copie « If you do », « each get … and attack this turn if able ») | 123 | 20 353 → 20 362 | 20 cartes simples du deck dans un autre fil |
