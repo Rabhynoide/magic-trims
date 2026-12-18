@@ -232,6 +232,8 @@ type TriggerConditionBase =
       /** Brainstealer Dragon : « a nonland permanent an opponent owns enters the battlefield under your control » (propriétaire adverse ; « they » = ce propriétaire). */
       nonland?: boolean;
       ownedByOpponent?: boolean;
+      /** Curse of the Restless Dead : « a land enchanted player controls enters » (le joueur ensorcelé par cette Aura). */
+      enchantedPlayer?: boolean;
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). `notOwned` : « a creature you control but don't own dies » (Thieving Amalgam). */
@@ -376,6 +378,8 @@ type TriggerConditionBase =
       basePower?: number;
       /** Malcolm, Ramirez DePietro : « one or more Pirates you control deal damage » (type de créature de la source, Changelin compris). */
       subtype?: string;
+      /** Hordewing Skaab : « deal combat damage to one or more of your opponents » : une seule capacité pour tout le lot ; `eventAmount` = le nombre d'adversaires blessés. */
+      oncePerBatch?: boolean;
     }
   /**
    * « Whenever one or more cards leave your graveyard » (Desecrated Tomb, Quintorius) : `batched`, une seule fois pour les cartes
@@ -435,6 +439,8 @@ type TriggerConditionBase =
   /** `counter` : Athreos, Shroud-Veiled, « a creature with a coin counter on it dies or is put into exile » (n'importe quelle créature, elle-même comprise). */
   /** Fear of Sleep Paralysis : « whenever you fully unlock a Room » (709.5i). */
   | { on: "fullyUnlocked"; whose: Whose }
+  /** Funeral Room, Bottomless Pool : « When you unlock this door » (709.5h) ; `door` : la porte de cette capacité (réécrite en « door N » dans le texte de la Salle). */
+  | { on: "unlockDoor"; door?: 0 | 1 }
   /** Archivist of Oghma : « Whenever an opponent searches their library ». */
   | { on: "searchedLibrary"; whose: Whose }
   /** Soaring Lightbringer : « Whenever you attack a player » (508.3e, une fois par joueur attaqué). */

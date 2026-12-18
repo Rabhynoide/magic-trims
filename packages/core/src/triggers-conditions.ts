@@ -44,6 +44,7 @@ export function conditionMatches(
       if (c.on !== "enters") return false;
       if (c.ifCast && !event.cast) return false;
       if (c.self) return event.cardId === source.instanceId;
+      if (c.enchantedPlayer && (g.cards[source.instanceId]?.attachedPlayer === undefined || g.cards[source.instanceId]?.attachedPlayer !== event.controllerId)) return false;
       if (c.commander) {
         const entered = g.cards[event.cardId];
         return Boolean(entered?.isCommander && entered.zone === "battlefield" && entered.ownerId === source.controllerId);
@@ -253,6 +254,7 @@ export function conditionMatches(
     case "searched":
       return c.on === "searchedLibrary" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "doorUnlocked":
+      if (c.on === "unlockDoor") return event.cardId === source.instanceId && (c.door === undefined || c.door === event.door);
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;

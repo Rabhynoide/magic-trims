@@ -209,6 +209,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^once each turn, you may pay \{0\} rather than pay the mana cost for a spell you cast with mana value x or less, where x is the number of (\w+) counters on ~$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "free", zones: "any", oncePerTurn: true, anyTurn: true, maxMvCounters: m[1]!.toLowerCase() };
   }
+  // Rooftop Storm : « You may pay {0} rather than pay the mana cost for Zombie creature spells you cast. » (118.9 : coût alternatif de {0}).
+  if ((m = /^you may pay \{0\} rather than pay the mana cost for ([a-z]+) creature spells you cast$/i.exec(l))) {
+    return { kind: "castAltGrant", cost: "free", zones: "any", spellTypes: ["creature"], spellSubtype: capitalize(m[1]!) };
+  }
   // Darksteel Monolith : « Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand. »
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand$/i.test(l)) {
     return { kind: "castAltGrant", cost: "free", zones: ["hand"], oncePerTurn: true, anyTurn: true, colorless: true };

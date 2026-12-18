@@ -39,6 +39,8 @@ export interface TargetSpec {
   withTargets?: boolean;
   /** Siren Stormtamer : « target spell or ability that targets you or a creature you control » (une des cibles est le lanceur ou une de ses créatures). */
   targetsYours?: boolean;
+  /** Keep Safe : « target spell that targets a permanent you control » (l'une des cibles est un permanent du lanceur sur le champ de bataille). */
+  targetsYourPermanent?: boolean;
   /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
   onlyPermanentOrPlayer?: boolean;
   /** « up to one target » : la cible peut être omise. */

@@ -159,16 +159,18 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const id = caster.zones.library[0];
       const c = id ? g.cards[id] : undefined;
       if (!c) break;
+      // Isolated Watchtower : « you may reveal » : le joueur peut ne rien révéler.
+      if (effect.mayReveal && askReplacementChoice(caster.id, `${sourceName} : révéler la carte du dessus de ta bibliothèque ?`, [{ id: "yes", label: "Révéler" }, { id: "no", label: "Ne pas révéler" }], "yes") === "no") break;
       addRevealed(g, c, g.turnOrder);
       announceReveal(g, caster.id, [c.instanceId]);
       const name = cardName(g, c);
-      const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types);
+      const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types) && (!effect.basic || /\bBasic\b/.test(faceTypeLine(g, c, 0)));
       const to = fits ? effect.match : effect.otherwise;
       if (to === "libraryTop") {
         log(g, null, `${caster.name} révèle ${name} et la laisse sur sa bibliothèque.`);
         break;
       }
-      if (to === "battlefield") moveCardTo(g, id!, "battlefield", "top", { controllerId: caster.id });
+      if (to === "battlefield") moveCardTo(g, id!, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
       else moveCardTo(g, id!, to, "top");
       log(g, null, `${caster.name} révèle ${name} et la met ${to === "battlefield" ? "sur le champ de bataille" : to === "hand" ? "dans sa main" : "dans son cimetière"}.`);
       break;
@@ -380,7 +382,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
             revealed.push(libId);
             addRevealed(g, g.cards[libId]!, g.turnOrder);
             const f = g.cardData[g.cards[libId]!.cardId]?.faces?.[0] ?? g.cardData[g.cards[libId]!.cardId];
-            const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) : false;
+            const has = f ? effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(f.typeLine)) && (!effect.subtype || typeLineHasCreatureType(f.typeLine, f.oracleText ?? "", effect.subtype)) : false;
             if (effect.not ? !has : has) hits.push(libId);
             if (hits.length >= want) break;
           }

@@ -598,9 +598,9 @@ export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {
 }
 
 
-export function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }, source?: CardInstance): number {
+export function drawFirstCount(g: GameState, controller: PlayerState, count: Amount, x: number, sacrificedStats?: { power: number; toughness: number; manaValue?: number }, source?: CardInstance, eventAmount = 0): number {
   const mine = () => controller.zones.battlefield.map((id) => g.cards[id]!);
-  return resolveAmount(count, x, 0, {
+  return resolveAmount(count, x, eventAmount, {
     count: (filter) => mine().filter((c) => matchesPermanent(g, c, { ...filter, controller: "you" }, controller.id)).length,
     // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur).
     quantity: (q) => ("count" in q && source ? countValue(g, q.count, source) : "playersMoreLands" in q ? playersWithMoreLands(g, controller.id) : "sacrificed" in q ? Math.max(0, sacrificedStats?.[q.sacrificed] ?? 0) : "greatest" in q ? (q.greatest === "manaValue" ? Math.max(0, ...mine().filter((c) => matchesPermanent(g, c, q.filter, controller.id)).map((c) => g.cardData[c.cardId]?.manaValue ?? 0)) : Math.max(0, ...mine().filter((c) => isCreature(g, c) && matchesPermanent(g, c, q.filter, controller.id)).map((c) => creatureStats(g, c)[q.greatest as "power" | "toughness"]))) : 0),

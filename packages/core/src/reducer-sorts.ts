@@ -492,7 +492,8 @@ export function roomData(g: GameState, baseId: string, unlocked: [boolean, boole
     // Sans porte déverrouillée, la Salle n'a pas de nom (709.5) : le nom de la carte reste affiché.
     name: open.length > 0 ? open.map((o) => o.f.name).join(" // ") : base.name,
     typeLine: faces[0]!.typeLine,
-    oracleText: open.map((o) => o.f.oracleText).join("\n"),
+    // 709.5h : « When you unlock this door » appartient à cette porte-là : on la numérote pour que la capacité ne se déclenche que pour elle.
+    oracleText: faces.map((f, i) => (unlocked[i] ? f.oracleText.replace(/\bWhen you unlock this door\b/g, `When you unlock door ${i}`) : null)).filter((t): t is string => t !== null).join("\n"),
     manaCost: cost,
     manaValue: manaValueOfCost(cost),
     colors: colorsOfCost(cost),

@@ -48,6 +48,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ enters(?: the battlefield)?$/i.test(t)) {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
+  // Curse of the Restless Dead : « a land enchanted player controls enters » (Aura sur un joueur).
+  if ((m = /^an? (creature|land|artifact|enchantment|permanent) enchanted player controls enters(?: the battlefield)?$/i.exec(t))) {
+    const kind = m[1]!.toLowerCase();
+    return { on: "enters", self: false, another: false, creature: kind === "creature", ...(kind === "land" ? { land: true } : {}), ...(kind === "artifact" || kind === "enchantment" ? { types: [kind] } : {}), whose: "any", enchantedPlayer: true };
+  }
   if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment|face-down) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
     const controls = (m[5] ?? "").trim().toLowerCase();
     const kind = m[3]!;
@@ -330,6 +335,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you attack a player with one or more equipped creatures$/i.test(t)) return { on: "attackPlayer", whose: "you", equipped: true };
   if ((m = /^(an opponent|a player|you) searche?s? (?:their|your) library$/i.exec(t))) return { on: "searchedLibrary", whose: m[1]!.toLowerCase() === "an opponent" ? "opponent" : m[1]!.toLowerCase() === "you" ? "you" : "any" };
   if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
+  if ((m = /^you unlock (?:this door|door ([01]))$/i.exec(t))) return { on: "unlockDoor", ...(m[1] ? { door: Number(m[1]) as 0 | 1 } : {}) };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
@@ -400,6 +406,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(!m[3] ? { anyDamage: true } : {}), ...(m[1] ? { nontoken: true } : {}),
     };
   }
+  // Hordewing Skaab : « one or more Zombies you control deal combat damage to one or more of your opponents » : une seule capacité pour le lot, `eventAmount` = adversaires blessés.
+  if ((m = /^one or more ([A-Z][a-z]+)s you control deal combat damage to one or more of your opponents$/.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: "opponent", batched: true, subtype: m[1]!, oncePerBatch: true };
+  }
   if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
   }
@@ -416,6 +426,14 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Cosima (Omenkeel) : « a Vehicle you control deals combat damage to a player ».
   if ((m = /^a Vehicle you control deals combat damage to (a player|an opponent|one of your opponents)$/.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: m[1] === "a player" ? "any" : "opponent", types: ["vehicle"] };
+  }
+  // Mikaeus, the Unhallowed : « a Human deals damage to you » (type de créature de la source).
+  if ((m = /^an? ([A-Z][a-z]+)( you control| an opponent controls)? deals? (combat )?damage to (a player|you|an opponent|one of your opponents)$/.exec(t)) && !["Vehicle", "Creature"].includes(m[1]!)) {
+    const controls = (m[2] ?? "").trim();
+    return {
+      on: "combatDamage", self: false, creature: controls === "you control" ? "you" : controls ? "opponent" : "any",
+      player: m[4] === "a player" ? "any" : m[4] === "you" ? "you" : "opponent", subtype: m[1]!, ...(!m[3] ? { anyDamage: true } : {}),
+    };
   }
   // « ~ », « equipped creature », « a nontoken creature you control », « an artifact creature you control », « a creature token you control »…
   if ((m = /^(~|equipped creature|enchanted creature|an? ((?:(?:nontoken|token|legendary|artifact|modified) )*)creature( token)?( you control| an opponent controls)?(?: with (deathtouch|flying|trample|lifelink|infect|menace|first strike|double strike|haste|vigilance|reach))?) deals? (combat )?damage to (a player|an opponent|one of your opponents|you)$/.exec(t))) {

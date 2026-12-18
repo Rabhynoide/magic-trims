@@ -160,13 +160,18 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const filter = parsePermanentSubject(`other ${pluralize(m[2]!)} you control`);
     return filter ? { kind: "count", count: { kind: "permanents", filter }, min: numberOf(m[1]!)! } : null;
   }
+  // Field of the Dead : « you control seven or more lands with different names » (nombre de noms de terrains différents, comme « differently named lands you control »).
+  if ((m = /^you control (\w+) or more lands with different names$/i.exec(t))) {
+    const n = numberOf(m[1]!);
+    return n === undefined ? null : { kind: "count", count: { kind: "namedLands" }, min: n };
+  }
   // « you control three or more artifacts », « you control a Swamp », « you control another artifact », « you control no untapped lands ».
   if ((m = /^you control (no|an?|another|\w+ or more) (.+)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
     const phrase = `${q === "another" ? "another " : ""}${m[2]!}`;
     const base = phrase.replace(/\b(white|blue|black|red|green) or (?=(?:white|blue|black|red|green)\b)/gi, "$1 ");
     // « a creature with flying » : le complément « with … » se place après « you control » (« creatures you control with flying »).
-    const withTail = /^(.+?) (with (?:flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+))$/i.exec(base);
+    const withTail = /^(.+?) (with (?:decayed|flying|reach|trample|haste|deathtouch|lifelink|vigilance|menace|first strike|power .+|toughness .+))$/i.exec(base);
     const filter = parsePermanentSubject(withTail ? `${pluralize(withTail[1]!)} you control ${withTail[2]!}` : `${pluralize(base)} you control`);
     if (!filter) return null;
     const count: CountSpec = { kind: "permanents", filter };
@@ -192,6 +197,12 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^an opponent controls no (.+)$/i.exec(t))) {
     const filter = parsePermanentSubject(`${pluralize(m[1]!)} you control`);
     if (filter) return { kind: "opponentControlsNo", filter };
+  }
+  // Isolated Watchtower : « an opponent controls at least two more lands than you ».
+  if ((m = /^an opponent controls at least (\w+) more (.+) than you$/i.exec(t))) {
+    const by = numberOf(m[1]!);
+    const filter = parsePermanentSubject(`${m[2]!} you control`);
+    if (filter && by !== undefined) return { kind: "opponentControlsMore", filter, by };
   }
   // Verge Rangers : « an opponent controls more lands than you ».
   if ((m = /^an opponent controls more (.+) than you$/i.exec(t))) {
@@ -310,7 +321,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
     case "opponentControlsMore": {
       const count = (id: PlayerId) => countValue(g, { kind: "permanents", filter: cond.filter }, { ...source, controllerId: id } as CardInstance);
       const mine = count(source.controllerId);
-      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) > mine);
+      return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && count(id) >= mine + (cond.by ?? 1));
     }
     case "opponentHasMore": {
       const stat = (id: PlayerId) => (cond.stat === "life" ? g.players[id]!.life : g.players[id]!.zones.hand.length);

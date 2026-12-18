@@ -39,6 +39,8 @@ export function flushTriggers(g: GameState): boolean {
     trigger: TriggeredAbility;
     grantedText?: string;
     batch?: CardInstanceId[];
+    /** Blessures de combat regroupées pour tous les joueurs (Hordewing Skaab) : les joueurs blessés. */
+    players?: PlayerId[];
     /** Capacité retardée (603.7) : la carte dont elle parle. */
     delayedCardId?: CardInstanceId;
     /** « that player » d'une capacité retardée (Arcane Denial). */
@@ -274,17 +276,19 @@ export function flushTriggers(g: GameState): boolean {
           }
           if (trigger.condition.on === "combatDamage" && trigger.condition.batched && (event.type === "combatDamage" || event.type === "playerDamage")) {
             const perController = trigger.condition.perController;
+            const oncePerBatch = trigger.condition.oncePerBatch;
             // « to a player » : une capacité par joueur blessé ; « the damage dealt » : le total des blessures de ce lot (Primo, the Unbounded).
-            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (p.event.type === "combatDamage" || p.event.type === "playerDamage") && (perController ? p.event.controllerId === event.controllerId : p.event.playerId === event.playerId));
+            const already = pending.filter((p) => p.source.instanceId === card.instanceId && p.index === index && (p.event.type === "combatDamage" || p.event.type === "playerDamage") && (perController ? p.event.controllerId === event.controllerId : oncePerBatch || p.event.playerId === event.playerId));
             if (already.length > 0) {
               for (const p of already) {
                 if (!p.batch!.includes(event.cardId)) p.batch!.push(event.cardId);
+                if (oncePerBatch && !p.players!.includes(event.playerId)) p.players!.push(event.playerId);
                 if (p.event.type === "combatDamage" || p.event.type === "playerDamage") p.event = { ...p.event, amount: p.event.amount + event.amount };
               }
               return;
             }
             const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event);
-            for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [event.cardId] });
+            for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [event.cardId], ...(oncePerBatch ? { players: [event.playerId] } : {}) });
             return;
           }
           // Blessures infligées en même temps (603.2c) : une seule capacité par source (ou par destinataire), avec le total des blessures.
@@ -474,6 +478,7 @@ export function flushTriggers(g: GameState): boolean {
     // Brainstealer Dragon : « they lose life » : le propriétaire (adverse) du permanent arrivé sous votre contrôle.
     if (ev.type === "enters" && trigger.condition.on === "enters" && trigger.condition.ownedByOpponent && g.cards[ev.cardId]) instance.ability.eventPlayerId = g.cards[ev.cardId]!.ownerId;
     if ("amount" in ev) instance.ability.eventAmount = ev.type === "damageDealt" && trigger.condition.on === "dealsDamage" && trigger.condition.excess ? (ev.excess ?? 0) : ev.amount;
+    if (p.players) instance.ability.eventAmount = p.players.length;
     // Voracious Cobra : « deals combat damage to a creature, destroy that creature » : la créature blessée ; sinon la source (« its controller »).
     if (ev.type === "damageDealt") instance.ability.eventCardId = trigger.condition.on === "dealsDamage" && (trigger.condition.to === "creature" || trigger.condition.recipient) && ev.targetId ? ev.targetId : ev.cardId;
     // Ghyrson Starn : « that permanent or player » : le destinataire seul (un joueur : pas de carte d'événement).

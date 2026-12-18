@@ -931,6 +931,8 @@ export function moveCardTo(
   if (to === "battlefield" && from !== "battlefield" && !card.faceDown && isRoomData(g.cardData[card.originalCardId ?? card.cardId])) {
     const cast = from === "stack" && !card.ability ? card.faceIndex : -1;
     setRoomDoors(g, card, [cast === 0, cast === 1]);
+    // 709.5h : la porte donnée en arrivant déclenche aussi « When you unlock this door ».
+    if (cast === 0 || cast === 1) emit(g, { type: "doorUnlocked", playerId: card.controllerId, cardId: card.instanceId, door: cast, full: false });
   }
   if (to !== "battlefield") card.faceIndex = 0;
   if (to === "battlefield") card.tapped = options.tapped ?? false;

@@ -1043,13 +1043,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       // Nyssa of Traken : le joueur choisit un à un les permanents à sacrifier (zéro ou plus), puis ils sont sacrifiés ensemble.
       const chosen: CardInstance[] = [];
       for (;;) {
+        if (effect.max !== undefined && chosen.length >= effect.max) break;
+        if (effect.count !== undefined && chosen.length >= Math.max(0, amountOf(effect.count))) break;
         const left = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !chosen.includes(c) && matchesPermanent(g, c, effect.filter, caster.id));
         if (left.length === 0) break;
         const pick = askReplacementChoice(
           caster.id,
-          `${sourceName} : sacrifier ${chosen.length > 0 ? "un autre" : "un"} permanent (${chosen.length} choisi${chosen.length > 1 ? "s" : ""}) ?`,
-          [{ id: "stop", label: chosen.length > 0 ? "Terminer" : "Ne rien sacrifier" }, ...left.map((c) => ({ id: c.instanceId, label: cardName(g, c) }))],
-          "stop",
+          `${sourceName} : sacrifier ${chosen.length > 0 ? "un autre" : "un"} permanent (${chosen.length} choisi${chosen.length > 1 ? "s" : ""}${effect.count !== undefined ? ` sur ${Math.max(0, amountOf(effect.count))}` : ""}) ?`,
+          [...(effect.count !== undefined ? [] : [{ id: "stop", label: chosen.length > 0 ? "Terminer" : "Ne rien sacrifier" }]), ...left.map((c) => ({ id: c.instanceId, label: cardName(g, c) }))],
+          effect.count !== undefined ? left[0]!.instanceId : "stop",
         );
         if (pick === "stop") break;
         chosen.push(g.cards[pick]!);

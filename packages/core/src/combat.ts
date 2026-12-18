@@ -69,6 +69,7 @@ export const COMBAT_KEYWORDS = [
   "Swampwalk",
   "Mountainwalk",
   "Forestwalk",
+  "Decayed",
 ] as const;
 
 /** Marcheurs (702.14) : mot-clé → type de terrain de base. */

@@ -263,6 +263,15 @@ export function lireDefausseDivers(c: Lecture): boolean {
       return true;
     }
   }
+  // Isolated Watchtower : « you may reveal the top card of your library. If a basic land card is revealed this way, put it onto the battlefield tapped. »
+  if (/^you may reveal the top card of your library$/i.test(s)) {
+    const mw = /^if an? (basic )?(land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card is revealed this way, put it (onto the battlefield|into your hand)( tapped)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
+    if (mw) {
+      result.effects.push({ type: "revealTopSort", types: [mw[2]!.toLowerCase()], match: /battlefield/i.test(mw[3]!) ? "battlefield" : "hand", otherwise: "libraryTop", mayReveal: true, ...(mw[1] ? { basic: true as const } : {}), ...(mw[4] ? { tapped: true as const } : {}) });
+      followUps.push(/^if an? (?:basic )?[a-z]+ card is revealed this way, put it (?:onto the battlefield|into your hand)(?: tapped)?$/i);
+      return true;
+    }
+  }
   // Ad Nauseam : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. You may repeat this process any number of times. »
   if (
     /^reveal the top card of your library and put that card into your hand$/i.test(s) &&
