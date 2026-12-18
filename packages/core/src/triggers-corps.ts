@@ -438,6 +438,11 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "drawUpTo") return { effects: parsed, optional: false };
   }
+  // Tataru Taru : « you draw a card and target opponent may draw a card » : le « may » est celui de l'adversaire, qui choisit à la résolution (`draw.optional`, 608.2d).
+  if (/\bmay draw (?:a|one|two|three|\d+) cards?\b/i.test(text) && !/\byou may\b/i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects.some((e) => e.type === "draw" && e.optional)) return { effects: parsed, optional: false };
+  }
   // Dream Eater : « surveil 4. When you do, you may return target … » : le « may » est celui de la capacité réflexe (`reflexive.optional`, 603.12).
   if (/\. When you do, you may /i.test(text) && (text.match(/\bmay\b/gi) ?? []).length === 1) {
     const parsed = parseSpellEffects(cap(text), "~");

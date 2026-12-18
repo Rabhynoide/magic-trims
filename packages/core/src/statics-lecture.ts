@@ -2,7 +2,7 @@ import { counterKey } from "./counters.js";
 import { parseDamageModify } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
+import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
 import { CANT_ATTACK_YOU_ANY, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
@@ -388,7 +388,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Bender's Waterskin, Victory Chimes, Endbringer, Thousand Moons Infantry : « Untap this artifact / creature during each other player's untap step. »
   if (/^untap (?:this (?:artifact|creature|land|permanent)|~) during each other player's untap step$/i.test(l)) return { kind: "untapEachOtherTurn", filter: { types: [], whose: "you", self: true } };
-  if ((m = /^untap all (.+?) during each other player's untap step$/i.exec(l))) {
+  if ((m = /^untap (?:all|each) (.+?) during each other player's untap step$/i.exec(l))) {
+    // Dazzling Theater : « Untap each creature you control during each other player's untap step. »
     const filter = parsePermanentSubject(m[1]!);
     if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
   }
@@ -534,6 +535,9 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
   // Voice of Victory : « Your opponents can't cast spells during your turn. »
+  if ((m = /^during your turn, your opponents can't cast spells or activate abilities of ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:, (?:or )?| or )?(?:(?:artifacts|creatures|enchantments|lands|planeswalkers)(?:, (?:or )?| or )?)*)$/i.exec(l))) {
+    return { kind: "opponentsCantCastOnYourTurn", abilitiesOf: m[1]!.toLowerCase().split(/,? or |, /).map((t) => t.trim().replace(/s$/, "")).filter(Boolean) };
+  }
   if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
   // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
   if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
@@ -555,6 +559,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
+  if ((m = /^(you can't lose the game)?(?: and )?(your opponents can't win the game)?$/i.exec(l)) && (m[1] || m[2])) return { kind: "gameShield", ...(m[1] ? { lose: true } : {}), ...(m[2] ? { opponentsCantWin: true } : {}) };
   if (/^if a player would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "allSkipExtraTurns" };
   if (/^if an opponent would begin an extra turn, that player skips that turn instead$/i.test(l)) return { kind: "opponentsSkipExtraTurns" };
   if ((m = /^counters can't be put on ((?:(?:artifacts|creatures|enchantments|lands|planeswalkers|battles)(?:, (?:or )?| or )?)+)$/i.exec(l))) {
@@ -737,6 +742,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       const sub = /^you may (play lands and )?cast ([A-Z][a-z]+) spells from the top of your library$/.exec(body.charAt(0).toLowerCase() + body.slice(1));
       if (sub && isCreatureSubtype(sub[2]!)) return { kind: "playFromTop", lands: !!sub[1], spellSubtype: sub[2]!, ...w };
     }
+  }
+  // Assemble the Players : « Once each turn, you may cast a creature spell with power 2 or less from the top of your library. »
+  if ((m = /^once (each turn|during each of your turns), you may cast an? creature spell with power (\d+) or less from the top of your library$/i.exec(l))) {
+    return { kind: "playFromTop", lands: false, spellTypes: ["creature"], once: /your turns/i.test(m[1]!) ? "yourTurn" : "turn", maxPower: parseInt(m[2]!, 10) };
   }
   // The Fourth Doctor : « Once each turn, you may play a historic land or cast a historic spell from the top of your library. When you do, create a Food token. »
   // The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead of putting it anywhere else." »
@@ -1237,6 +1246,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^enchanted creature is an? (\w+) with base power and toughness (\d+)\/(\d+) and loses all abilities$/i.exec(l))) {
     return { kind: "becomes", typeLine: `Creature — ${capitalize(m[1]!)}`, power: m[2]!, toughness: m[3]!, keywords: [], keepTypes: true };
   }
+  // Baldin, Doran, Bark of Doran : « [During your turn,] each creature [you control] assigns combat damage equal to its toughness rather than its power » (510.1a).
+  const byToughness = /^(?:(during your turn), )?each creature( you control)?( with toughness greater than its power)? assigns combat damage equal to its toughness rather than its power$/i.exec(l);
+  if (byToughness) {
+    const filter = parsePermanentSubject(byToughness[2] ? "creatures you control" : "creatures on the battlefield");
+    if (filter) return { kind: "anthem", filters: [filter], keywords: [byToughness[3] ? ASSIGNS_TOUGHNESS_IF_GREATER : ASSIGNS_TOUGHNESS], power: 0, toughness: 0, ...(byToughness[1] ? { when: { kind: "self", state: "yourTurn" } as const } : {}) };
+  }
+  if (/^as long as (?:equipped|enchanted) creature's toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS_IF_GREATER], power: 0, toughness: 0 };
+  if (/^(?:equipped|enchanted) creature assigns combat damage equal to its toughness rather than its power$/i.test(l)) return { kind: "attached", keywords: [ASSIGNS_TOUGHNESS], power: 0, toughness: 0 };
   const layered = parseLayered(l);
   if (layered) return layered;
   if (/^(?:equipped|enchanted) creature can attack as though it had haste$/i.test(l)) return { kind: "attackAsHaste" };

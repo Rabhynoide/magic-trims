@@ -4,7 +4,7 @@ import { type Amount, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 
 export type EffectPart1 =
-  | { type: "draw"; who: Who; count: Amount }
+  | { type: "draw"; who: Who; count: Amount; /** Tataru Taru : « target opponent may draw a card » : c'est le joueur qui pioche qui décide (608.2d). */ optional?: boolean }
   /** Arcane Denial : « may draw up to two cards » : chaque joueur choisit combien piocher, de 0 à `max`. */
   | { type: "drawUpTo"; who: Who; max: number }
   /**

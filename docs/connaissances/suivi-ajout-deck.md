@@ -33,3 +33,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-18 | Rograkh & Ardenn, carte délicate (Andúril) | Opus | 1 | ≈ 30 min | 1 / 1 (+1 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-18 | Rakdos, the Showstopper, cartes simples (15) | Sonnet | 1 | ≈ 1 h 15 | 15 / 15 (+34 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-18 | Toph, the First Metalbender, cartes simples (20) | Sonnet | 1 | ≈ 4 h | 20 / 20 (+63 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-18 | Baldin, Century Herdmaster, cartes simples (15) | Sonnet | 1 | ≈ 1 h 30 | 15 / 15 (+37 Commander full) | oui (avec `prompt-moteur`) |

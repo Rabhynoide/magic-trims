@@ -6,6 +6,8 @@ import { colorsOf, creatureStats, hasKeyword, isCreature, lethalDamage, type Com
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
+import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
+import { grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
 import { destroyLethal } from "./reducer-verification.js";
@@ -80,6 +82,15 @@ export function onBattlefield(g: GameState, id: CardInstanceId): boolean {
 }
 
 
+/** Blessures de combat qu'une créature assigne (510.1a) : sa force, ou son endurance si un effet le dit (Baldin, Bark of Doran). Jamais négatif. */
+export function combatDamagePower(g: GameState, card: CardInstance): number {
+  const st = creatureStats(g, card);
+  const kws = grantedTo(g, card).keywords;
+  const byToughness = kws.includes(ASSIGNS_TOUGHNESS) || (kws.includes(ASSIGNS_TOUGHNESS_IF_GREATER) && st.toughness > st.power);
+  return byToughness ? st.toughness : st.power;
+}
+
+
 function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInstanceId[] {
   return Object.entries(g.combat?.blockers ?? {})
     .filter(([blocker, attacker]) => attacker === attackerId && onBattlefield(g, blocker))
@@ -90,7 +101,7 @@ function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInsta
 /** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
 function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
   const attacker = g.cards[attackerId]!;
-  const power = Math.max(0, creatureStats(g, attacker).power);
+  const power = Math.max(0, combatDamagePower(g, attacker));
   const trample = hasKeyword(g, attacker, "Trample");
   const deathtouch = hasKeyword(g, attacker, "Deathtouch");
   const blockers = blockersOfAttacker(g, attackerId);
@@ -109,7 +120,7 @@ function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blocker
 /** Pourquoi cette répartition est refusée (null si elle est valide) : règle 510.1c, sans ordre des bloqueurs. */
 export function damageSplitError(g: GameState, attackerId: CardInstanceId, split: { blockers: Record<CardInstanceId, number>; defender: number }): string | null {
   const attacker = g.cards[attackerId]!;
-  const power = Math.max(0, creatureStats(g, attacker).power);
+  const power = Math.max(0, combatDamagePower(g, attacker));
   const live = blockersOfAttacker(g, attackerId);
   const entries = Object.entries(split.blockers);
   if (entries.some(([b, n]) => !live.includes(b) || !Number.isInteger(n) || n < 0) || !Number.isInteger(split.defender) || split.defender < 0) {
@@ -162,7 +173,7 @@ function strikesInPass(g: GameState, id: CardInstanceId, pass: "first" | "regula
 function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "first" | "regular", total: number): boolean {
   const combat = g.combat!;
   if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass, total)) return false;
-  if (creatureStats(g, g.cards[attackerId]!).power <= 0) return false;
+  if (combatDamagePower(g, g.cards[attackerId]!) <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
   return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
 }
@@ -230,7 +241,7 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
     const hits: Hit[] = [];
     for (const a of attackers) {
       if (!strikes(a)) continue;
-      const power = creatureStats(g, g.cards[a]!).power;
+      const power = combatDamagePower(g, g.cards[a]!);
       if (power <= 0) continue;
       const trample = kw(a, "Trample");
       const defender = combat.attackers[a]!;
@@ -257,7 +268,7 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
     }
     for (const [b, a] of Object.entries(combat.blockers)) {
       if (!strikes(b) || !onBattlefield(g, a)) continue;
-      const power = creatureStats(g, g.cards[b]!).power;
+      const power = combatDamagePower(g, g.cards[b]!);
       if (power > 0) hits.push({ source: b, card: a, amount: power });
     }
     // Toutes les blessures d'un même passage sont infligées en même temps : un seul événement (615.8).

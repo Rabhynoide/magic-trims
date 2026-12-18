@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
-import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
+import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -326,6 +326,8 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_ATTACK]: { name: "Ne peut pas attaquer", help: "Ne peut pas attaquer (508.1c)." },
   [CANT_BE_REGENERATED]: { name: "Ne peut pas être régénérée", help: "Les boucliers de régénération sont ignorés (701.19)." },
   [CAN_ATTACK_DESPITE_DEFENDER]: { name: "Peut attaquer malgré le défenseur", help: "Peut attaquer comme si elle n'avait pas le défenseur (702.3b)." },
+  [ASSIGNS_TOUGHNESS]: { name: "Blessures selon l'endurance", help: "Assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
+  [ASSIGNS_TOUGHNESS_IF_GREATER]: { name: "Blessures selon l'endurance (si supérieure)", help: "Si son endurance dépasse sa force, assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
   [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },
   [CANT_BLOCK_THIS]: { name: "Ne peut pas bloquer cette créature", help: "Ne peut pas bloquer la créature source de l'effet (509.1b)." },
   [CANT_BE_BLOCKED_POWER_LE_2]: { name: "Imblocable par force 2 ou moins", help: "Ne peut pas être bloquée par des créatures de force 2 ou moins (509.1b)." },

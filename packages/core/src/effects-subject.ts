@@ -90,6 +90,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   const each = (text: string): Amount | null => (PER_PLAYER.test(text) ? perPlayerCount(text) : countOf(text));
   // Piocher (121) : « draws four cards », « draws cards equal to … », « draws X cards, where X is … », « draws a card for each … ».
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!) }];
+  // Cut a Deal : « Each opponent draws a card, then you draw a card for each opponent who drew a card this way ».
+  if (/^draws? a card for each opponent who drew a card this way$/i.test(rest)) return [{ type: "draw", who: who(), count: "drew" }];
+  // Tataru Taru : « target opponent may draw a card » : c'est ce joueur qui décide (608.2d). Pour « you may », la facultativité est portée par la capacité.
+  if (!/^you$/i.test(subject) && (m = new RegExp(`^may draw ${NUM} cards?$`, "i").exec(rest))) return [{ type: "draw", who: who(), count: amount(m[1]!), optional: true }];
   // Arcane Denial : « may draw up to two cards » (le joueur choisit combien, de 0 à N).
   if ((m = new RegExp(`^(?:may )?draws? up to ${NUM} cards?$`, "i").exec(rest)) && typeof amount(m[1]!) === "number") return [{ type: "drawUpTo", who: who(), max: amount(m[1]!) as number }];
   if ((m = /^draws? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "draw", who: who(), count: q(m[1]!)! }];

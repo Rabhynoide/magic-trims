@@ -13,7 +13,7 @@ import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
-import { CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
 import { RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
@@ -91,6 +91,8 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
     lead = leading[1]!;
     s = leading[2]!;
   }
+  // Baldin : « up to one hundred target creatures » : au plus cent cibles, soit toutes les créatures en pratique (lu « any number of target »).
+  s = s.replace(/^up to one hundred target /i, "any number of target ");
   // Restrictions et obligations de combat jusqu'à la fin du tour (508.1c, 509.1b) : « Target creature can't block this turn »,
   // « Creatures without flying can't block this turn », « Target creature attacks this turn if able » : lues comme un bonus +0/+0.
   // Spara's Adjudicators : « Target creature an opponent controls can't attack or block until your next turn » ; Spin Engine : « Target creature can't block this creature this turn ».
@@ -108,6 +110,11 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) (can't be regenerated this turn|can attack this turn as though (?:it|they) didn't have defender)$/i, (_m, subj: string, what: string) => {
     const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 until end of turn and ${/regenerated/i.test(what) ? "can't be regenerated this turn" : "can attack this turn as though it didn't have defender"}`;
+  });
+  // Bill the Pony : « Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a).
+  if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns combat damage equal to its toughness rather than its power$/i, (_m, subj: string) => {
+    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_TOUGHNESS}${lead ? "" : " until end of turn"}`;
   });
   // Perte de mots-clés (613.1f) : « Target creature loses flying until end of turn », « ~ loses defender and gains flying … »,
   // « ~ gains flying and loses trample » : lus comme un bonus +0/+0 qui donne et retire des mots-clés (gagnés d'abord).

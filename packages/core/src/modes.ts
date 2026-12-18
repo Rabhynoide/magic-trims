@@ -127,6 +127,12 @@ export interface Outcome {
   winners: PlayerId[] | null;
 }
 
+/** Crochet posé par les statiques : ce joueur ne peut-il pas perdre la partie (104.3b : Platinum Angel, Everybody Lives!) ? */
+let cannotLose: ((g: GameState, id: PlayerId) => boolean) | undefined;
+export function setCannotLoseHook(f: (g: GameState, id: PlayerId) => boolean): void {
+  cannotLose = f;
+}
+
 /**
  * Qui est éliminé et qui a gagné, d'après les points de vie, le poison, les
  * blessures de commandant et les abandons. En table virtuelle, c'est une
@@ -137,7 +143,7 @@ export function evaluateOutcome(g: GameState, lifeIgnored?: (id: PlayerId) => bo
   const eliminated: Record<PlayerId, string> = {};
   for (const id of g.turnOrder) {
     const reason = eliminationReason(g, g.players[id]!, lifeIgnored?.(id) ?? false);
-    if (reason) eliminated[id] = reason;
+    if (reason && !(cannotLose && !g.players[id]!.lostReason && cannotLose(g, id))) eliminated[id] = reason;
   }
   const alive = (id: PlayerId) => !(id in eliminated);
 
