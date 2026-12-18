@@ -57,13 +57,14 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         break;
       }
       const aimed = effect.target !== undefined ? (legal[effect.target] ? card(effect.target) : undefined) : undefined;
-      if (effect.target !== undefined && (!aimed || aimed.zone === "battlefield" || aimed.zone === "stack")) break;
+      if (effect.target !== undefined && (!aimed || aimed.zone === "battlefield" || aimed.zone === "stack" || (effect.exiledOnly && aimed.zone !== "exile"))) break;
       const entered = aimed ?? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined);
       const dataId = aimed ? aimed.cardId : (ability?.eventDataId ?? (entered && !entered.faceDown ? entered.cardId : undefined));
       if (!dataId || !g.cardData[dataId]) break;
       const faceIndex = aimed ? 0 : (ability?.eventFaceIndex ?? entered?.faceIndex ?? 0);
       const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
-      for (let k = 0, made = tokenCount(g, caster.id, effect.count ?? 1); k < made; k++) {
+      const wanted = effect.perFlipWon ? (state.flipsWon ?? 0) : (effect.count ?? 1);
+      for (let k = 0, made = wanted > 0 ? tokenCount(g, caster.id, wanted) : 0; k < made; k++) {
         const instance = newInstance(g, copyId, caster.id, "battlefield");
         instance.faceIndex = copyId === dataId ? faceIndex : 0;
         instance.isToken = true;
@@ -72,6 +73,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         if (effect.endStepUnless) grantAbilityText(g, instance, `At the beginning of your end step, sacrifice this permanent unless you pay ${effect.endStepUnless}.`);
         if (effect.sacrificeAtEnd) grantAbilityText(g, instance, "At the beginning of each end step, sacrifice this permanent.");
         caster.zones.battlefield.push(instance.instanceId);
+        noteObject(instance.instanceId);
         emitEnters(g, instance);
         log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
       }

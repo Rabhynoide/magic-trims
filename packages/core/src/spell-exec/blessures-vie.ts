@@ -17,8 +17,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
   switch (effect.type) {
     case "damageModifyTurn": {
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
-      (g.damageModifiers ??= []).push({ controllerId: caster.id, sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod });
-      log(g, null, `${sourceName} : jusqu'à la fin du tour, ${damageOpLabel(effect.mod.op)}.`);
+      const by = effect.byEvent ? (ability?.eventCardId && g.cards[ability.eventCardId]?.zone === "battlefield" ? ability.eventCardId : undefined) : undefined;
+      if (effect.byEvent && !by) break;
+      (g.damageModifiers ??= []).push({ controllerId: caster.id, sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by ? { byCardIds: [by] } : {}), ...(effect.once ? { once: true } : {}) });
+      log(g, null, by ? `${sourceName} : la prochaine fois que ${cardName(g, g.cards[by]!)} infligerait des blessures${effect.mod.combat ? " de combat" : ""} ce tour, ${damageOpLabel(effect.mod.op)}.` : `${sourceName} : jusqu'à la fin du tour, ${damageOpLabel(effect.mod.op)}.`);
       break;
     }
     case "drawShield": {
@@ -68,6 +70,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (by.colors) p.bySourceColors = [...by.colors];
         if (colorLetter) p.bySourceColors = [colorLetter];
         if (by.self) p.byCardIds = [selfId];
+        if (by.event && ability?.eventCardId) p.byCardIds = [...(p.byCardIds ?? []), ability.eventCardId];
         const t = dest(by.target);
         if (t?.kind === "card") p.byCardIds = [...(p.byCardIds ?? []), t.id];
       };
@@ -103,7 +106,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         withBy(p);
         withChosen(p);
         list.push(p);
-        const from = chosenName ?? (effect.by?.self ? cardName(g, g.cards[selfId]!) : effect.by?.target !== undefined ? targetName(g, targets[effect.by.target]!) : "la source");
+        const eventCard = effect.by?.event && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+        const from = chosenName ?? (effect.by?.self ? cardName(g, g.cards[selfId]!) : effect.by?.target !== undefined ? targetName(g, targets[effect.by.target]!) : eventCard ? cardName(g, eventCard) : "la source");
         const dests = [...(p.toPlayers ?? []).map((id) => g.players[id]?.name ?? "?"), ...(p.toCardIds ?? []).map((id) => cardName(g, g.cards[id]!))];
         const to = dests.length ? ` à ${dests.join(" ou ")}` : p.toCreatures ? " aux créatures concernées" : "";
         log(g, null, `${sourceName} : ${effect.once ? "la prochaine fois que" : "chaque fois que"} ${from} infligerait des blessures${effect.combat ? " de combat" : ""}${to} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "ce tour"}, elles ${effect.once ? "seront prévenues" : "sont prévenues"}.`);
@@ -384,6 +388,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
       state.flipWon = flipCoin(g, caster.id);
+      break;
+    }
+    case "flipUntilLose": {
+      // Mirror March : on tire jusqu'au premier tirage perdu ; chaque tirage gagné compte (« for each flip you won »).
+      let won = 0;
+      while (flipCoin(g, caster.id, { silent: true })) won++;
+      state.flipsWon = won;
+      log(g, null, `${caster.name} tire à pile ou face jusqu'à perdre : ${won} tirage${won > 1 ? "s" : ""} gagné${won > 1 ? "s" : ""}.`);
       break;
     }
     case "secretNumberGuess": {

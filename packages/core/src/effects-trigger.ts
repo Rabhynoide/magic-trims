@@ -81,6 +81,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
       return [{ type: "spellToZone", target: target({ label: spellLabel(filter), spell: filter }), to: m[1]!.toLowerCase() === "exile" ? "exile" : "hand", ...(m[3] ? { linked: true } : {}) }];
     }
   }
+  // Krark, the Thumbless : « return that spell to its owner's hand » (le sort lancé de l'événement, pas un contre).
+  if (/^return that spell to its owner's hand$/i.test(s)) return [{ type: "spellToZone", event: true, to: "hand" }];
   // Lethal Scheme : « Each creature that convoked ~ connives » (701.50c).
   if (/^each creature that convoked ~ connives$/i.test(s)) return [{ type: "connive", on: "convokers" }];
   // Conniver (701.50) : « it connives », « ~ connives », « target creature (you control) connives ».
@@ -112,6 +114,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  if (/^flip a coin until you lose a flip$/i.test(s)) return [{ type: "flipUntilLose" }];
   if (/^secretly choose an opponent$/i.test(s)) return [{ type: "chooseSecretOpponent" }];
   // Vote (701.38) : « starting with you, each player votes for grace or condemnation » (options en mots, pas des objets).
   if ((m = /^starting with you, each player votes for (.+)$/i.exec(s))) {
@@ -271,8 +274,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   // Scavenging Ooze, Relic of Progenitus : « Exile target card from a graveyard. », « Exile up to one target card from an opponent's graveyard. »
   // Trove Warden : « exile target permanent card with mana value 3 or less from your graveyard ».
-  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your) graveyard$/i.exec(s))) {
-    const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard`);
+  if ((m = /^exile (up to one )?(target (?:[a-z-]+ )*?card(?: with mana value \d+ or (?:less|greater))?) from (a|an opponent's|your) graveyard( that was put there(?: from anywhere)? this turn)?$/i.exec(s))) {
+    // Abyssal Harvester : « … from a graveyard that was put there this turn ».
+    const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard${m[4] ?? ""}`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
   // Soul-Guide Lantern, Tormod's Crypt : « Put target card from a graveyard on the bottom of its owner's library. »

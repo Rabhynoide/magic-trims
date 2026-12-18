@@ -83,7 +83,7 @@ export type EffectPart2 =
   | { type: "returnControlAll" }
   /** Ultimate Nullification : le sort lui-même va au fond de la bibliothèque de son propriétaire au lieu du cimetière. */
   | { type: "selfToLibraryBottom" }
-  | { type: "exileAll"; filter: PermanentFilter; /** Everything Comes to Dust : sauf les créatures qui partagent un type de créature avec une créature qui a convoqué le sort. */ exceptConvokedTypes?: boolean; /** Autres groupes exilés en même temps (« …, all artifacts, and all enchantments »). */ also?: PermanentFilter[] }
+  | { type: "exileAll"; filter: PermanentFilter; /** Everything Comes to Dust : sauf les créatures qui partagent un type de créature avec une créature qui a convoqué le sort. */ exceptConvokedTypes?: boolean; /** Autres groupes exilés en même temps (« …, all artifacts, and all enchantments »). */ also?: PermanentFilter[]; /** Abyssal Harvester : « exile all other Nightmare tokens » : sauf les objets de l'effet d'avant (le jeton créé). */ exceptLastObjects?: boolean }
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   /** Renegade Silent : « This creature phases out. » (la source de la capacité, 702.26). */
   | { type: "phaseOutSelf" }

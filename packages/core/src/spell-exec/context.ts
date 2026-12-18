@@ -25,6 +25,8 @@ interface EffectState {
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
+  /** « flip a coin until you lose a flip » : nombre de tirages gagnés (Mirror March). */
+  flipsWon?: number;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
   /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */

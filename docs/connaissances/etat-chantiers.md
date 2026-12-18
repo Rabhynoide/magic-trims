@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Rakdos, délicates, lot 2 (Opus, PR 801) : Ardyn, Abyssal Harvester, Mirror March (copies), The Darkness Crystal, Valgavoth (exil au lieu du cimetière, cartes liées jouables en PV), Captive Audience, Krark, Impulsive Maneuvers | 121 | 20 308 → 20 319 | 9 cartes délicates « full » ; cartes simples dans un autre fil ; remplacement d'une source détruite en même temps (`ecarts.md`) |
 | 18/12 | Rakdos, délicates, lot 1 (Opus, PR 800) : brique pile ou face `pile-ou-face.ts` (Krark's Thumb, déclencheur « whenever you win a coin flip ») | 119 | 20 306 → 20 308 | 8 cartes délicates du deck dans la PR suivante ; cartes simples dans un autre fil |
 | 18/12 | Elas il-Kor, simples (Sonnet, PR 795) : « can't be regenerated » (82 cartes relues), Damn, Fell the Mighty, Dark Confidant, recyclage d'un rituel, Deathbringer Liege, Starseer Mentor, Moira, Lurrus, Priest of Forgotten Gods, Defiler of Faith | 117 | 20 273 → 20 307 | Ocelot Pride et Teysa Karlov (Opus, autre fil) ; campagne 40 parties à lancer sur le PC |
 | 18/12 | Deck Elas il-Kor, cartes délicates (Opus, PR 794) : Teysa Karlov (déclenchement de plus sur une mort, Teysa morte en même temps comprise), Ocelot Pride (« if you have the city's blessing », bénédiction dès le 10e permanent, copies des jetons arrivés ce tour) | 117 | 20 266 → 20 273 | 10 cartes simples du deck dans un autre fil |
