@@ -35,6 +35,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "enters") return { ...base, fromGraveyard: true };
     return null;
   }
+  // God-Eternal Oketra, Psychomancer, Shard of the Void Dragon : « X dies or is put into exile from the battlefield », « X is put into a graveyard from the battlefield or is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour le cimetière ou l'exil).
+  if ((m = /^(.+?) (?:dies|is put into a graveyard from the battlefield) or is put into exile from the battlefield$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
+    if (base?.on === "leaves") return { ...base, to: ["graveyard", "exile"] };
+    return null;
+  }
+  // Patron of the Nezumi : « a permanent is put into an opponent's graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
+  if ((m = /^((?:an?|another) (?:nontoken |token )?(?:permanent|creature|artifact|enchantment|land|planeswalker)) is put into an opponent's graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into an opponent's graveyard from the battlefield`);
+  // Boneyard Scourge : « a Dragon you control dies while ~ is in your graveyard » : la capacité fonctionne depuis le cimetière (`fromGraveyard`, posé par « return this card from your graveyard »).
+  if ((m = /^(.+?) while ~ is in your graveyard$/i.exec(t))) return parseTriggerCondition(m[1]!);
   // Kindred Discovery : « a creature you control of the chosen type enters / attacks ».
   if ((m = /^(.+?) of the chosen type (enters(?: the battlefield)?|attacks)$/i.exec(t)) && !/^an? spell\b/i.test(m[1]!)) {
     const base = parseTriggerCondition(`${m[1]} ${m[2]}`);
@@ -197,6 +207,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) investigates?$/i.exec(t))) return { on: "investigated", whose: whose(m[1]!)! };
   if (RE_LA_TENTATION_DE_LANNEAU.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
+  // Growing Dread : « you turn a permanent face up » = un permanent que vous contrôlez est retourné face visible.
+  if (/^you turn a permanent face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you" };
   if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
   if ((m = /^(you|a player|an opponent) (?:become|becomes) the monarch$/i.exec(t))) return { on: "becameMonarch", whose: whose(m[1]!)! };
   if (/^an opponent loses life during your turn$/i.test(t)) return { on: "speedTrigger" };
@@ -213,7 +225,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
-  if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
+  // Avalanche of Sector 7 : « an opponent activates an ability of an artifact they control » ; Wizened Mentor : « … of a permanent that isn't a mana ability » (un événement d'activation n'existe que pour les capacités qui ne sont pas de mana, 605.5a).
+  if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact(?: (?:they|you) control)?)?( of a permanent that isn't a mana ability)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
   if ((m = /^(you|a player|an opponent) activates? an ability with \{X\} in its activation cost$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, hasX: true };
   // Jaya's Phoenix, Repeated Reverberation : « you activate a loyalty ability » ; Leori : « you activate an ability of a Jace planeswalker ».
   if ((m = /^(you|a player|an opponent) activates? a loyalty ability$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, loyalty: true };
@@ -225,10 +238,16 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you're dealt damage$/i.test(t)) return { on: "youDealt" };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
   // Skola Grovedancer : « a land card is put into your graveyard from anywhere » ; Measure of Wickedness : « another card ».
-  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's) graveyard from anywhere$/i.exec(t))) {
+  if ((m = /^(a|another|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's|a) graveyard from anywhere$/i.exec(t))) {
     const head = m[1]!.toLowerCase();
     const type = /^an? (\w+)$/.exec(head)?.[1];
-    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
+    return { on: "toGraveyard", whose: m[2]!.toLowerCase() === "your" ? "you" : m[2]!.toLowerCase() === "a player's" || m[2]!.toLowerCase() === "a" ? "any" : "opponent", ...(type && type !== "a" ? { cardType: type } : {}), ...(head === "another" ? { notSelf: true } : {}) };
+  }
+  // Yuma, Proud Protector : « a Desert card is put into your graveyard from anywhere » ; Disa the Restless : « a Lhurgoyf permanent card … from anywhere other than the battlefield » ; Desert Warfare : « … from your hand or library ».
+  if ((m = /^an? ([A-Z][a-z]+)(?: permanent)? card is put into (your|an opponent's|a player's) graveyard from (anywhere|anywhere other than the battlefield|your hand or library)$/.exec(t))) {
+    const w = m[2]!.toLowerCase();
+    const from = m[3]!.toLowerCase();
+    return { on: "toGraveyard", whose: w === "your" ? "you" : w === "a player's" ? "any" : "opponent", cardSubtype: m[1]!, ...(from === "anywhere other than the battlefield" ? { notFromBattlefield: true } : {}), ...(from === "your hand or library" ? { fromHandOrLibrary: true } : {}) };
   }
   // Undead Alchemist : « a creature card is put into an opponent's graveyard from their library » (meule ou autre, une fois par carte).
   if ((m = /^(a|an? (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)) card is put into (your|an opponent's|a player's) graveyard from (?:their|your|its owner's) library$/i.exec(t))) {
@@ -317,6 +336,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ mutates$/i.test(t)) return { on: "mutated" };
   if (/^~ is turned face up$/i.test(t)) return { on: "turnedFaceUp", whose: "you", self: true };
   if ((m = /^a permanent (you control|an opponent controls) is turned face up$/i.exec(t))) return { on: "turnedFaceUp", whose: /^you/i.test(m[1]!) ? "you" : "opponent" };
+  if ((m = /^(another|~ or another) (permanent|creature) (you control|an opponent controls) is turned face up$/i.exec(t))) {
+    return { on: "turnedFaceUp", whose: /^you/i.test(m[3]!) ? "you" : "opponent", another: true, ...(m[1]!.startsWith("~") ? { orSelf: true } : {}), ...(m[2]!.toLowerCase() === "creature" ? { creature: true } : {}) };
+  }
   if ((m = /^you have (\d+) or more life$/i.exec(t))) return { on: "lifeAtLeast", amount: parseInt(m[1]!, 10) };
   // Garruk Relentless : « When Garruk has two or fewer loyalty counters on him » (déclencheur d'état, 603.8).
   if ((m = /^~ has (\w+ or (?:fewer|more)) ([^ ]+) counters on (?:him|her|it)$/i.exec(t))) {

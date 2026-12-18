@@ -220,6 +220,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
   if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
+  // God-Eternal Oketra, Bontu : « you may put it into its owner's library third from the top ».
+  if ((m = /^put (?:it|her|him|~) into (?:its|her|his) owner's library (second|third|fourth|fifth) from the top$/i.exec(s))) {
+    return [{ type: "eventCardToHand", libraryTop: true, libraryPosition: ({ second: 1, third: 2, fourth: 3, fifth: 4 } as Record<string, number>)[m[1]!.toLowerCase()]! }];
+  }
   // Undead Alchemist : « Whenever a creature card is put into an opponent's graveyard from their library, exile that card … » (la carte de l'événement, si elle y est encore, 400.7).
   if (/^exile that card$/i.test(s)) return [{ type: "exileEventCard" }];
   // Necropotence : « Whenever you discard a card, exile that card from your graveyard. »
@@ -381,6 +385,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Captain America : « put a +1/+1 counter on that Hero and a +1/+1 counter on ~ » (la créature arrivée, puis la source).
   if ((m = /^put an? (\+1\/\+1|-1\/-1) counter on (?:it|that creature|that [A-Z][a-z]+) and an? (\+1\/\+1|-1\/-1) counter on ~$/i.exec(s)) && lastTarget() < 0) {
     return [{ type: "counterEvent", kind: counterKind(m[1]!), count: 1 }, { type: "counterSelf", kind: counterKind(m[2]!), count: 1 }];
+  }
+  // Experiment Twelve : « put +1/+1 counters on that creature equal to its power » = « put a number of +1/+1 counters on that creature equal to its power ».
+  {
+    const equalPower = /^put ([+-]1\/[+-]1) counters on (it|that creature) equal to its power$/i.exec(s);
+    if (equalPower && lastTarget() < 0) return [{ type: "counterEvent", kind: counterKind(equalPower[1]!), count: 1, times: { q: { stat: "power", of: "event" } } }];
   }
   // The Great Henge : « put a +1/+1 counter on it » (la créature arrivée ; « … and draw a card » : découpage en propositions).
   if ((m = new RegExp(`^put ${NUM} ([+-]1/[+-]1|\\w+) counters? on (?:it|that creature)$`, "i").exec(s)) && lastTarget() < 0) {

@@ -226,6 +226,11 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
     filter.owner = "you";
     filter.controller = "notYou";
   }
+  // Kothophed, Soul Hoarder : « a permanent owned by another player », « a permanent an opponent owns », « a creature you don't own ».
+  if (/ (?:owned by (?:another player|an opponent)|an opponent owns|you don't own)$/.test(t)) {
+    t = t.replace(/ (?:owned by (?:another player|an opponent)|an opponent owns|you don't own)$/, "");
+    filter.owner = "notYou";
+  }
   // Aminatou, the Fateshifter : « another target permanent you own » (qu'on le contrôle ou non).
   if (/ you own$/.test(t)) {
     t = t.replace(/ you own$/, "");

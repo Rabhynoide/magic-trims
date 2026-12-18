@@ -604,6 +604,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Cartes « Enduring » : « When ~ dies, if it was a creature, … » : seule une créature meurt dans le moteur (700.4, événement `dies`), la condition est donc remplie.
       const wasCreature = /^if it was a creature, (.+)$/i.exec(body);
       if (wasCreature && condition?.on === "dies" && condition.self) body = wasCreature[1]!;
+      // Salt Road Ambushers : « Whenever another permanent you control is turned face up, if it's a creature, … » (le permanent retourné est celui de l'événement).
+      const turnedCreature = /^if it's a creature, (.+)$/i.exec(body);
+      if (turnedCreature && condition?.on === "turnedFaceUp" && !condition.self) {
+        condition = { ...condition, creature: true };
+        conditions = [condition, ...(conditions?.slice(1) ?? [])];
+        body = turnedCreature[1]!;
+      }
       // Résurrection, persistance : « When ~ dies, if it had no +1/+1 counters on it, … » (dernière information connue de la créature).
       let ifNoCounters: string | undefined;
       const hadNo = /^if it had no (\+1\/\+1|-1\/-1) counters on it, (.+)$/i.exec(body);

@@ -117,7 +117,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
       if (/your graveyard/.test(verb) || /an opponent's graveyard/.test(verb)) {
         if (s.filter.owner || s.filter.controller) return null;
         common.filter = { ...s.filter, ...(/your/.test(verb) ? { owner: "you" as const } : {}) };
-        if (/an opponent's/.test(verb)) return null;
+        if (/an opponent's/.test(verb)) common.filter = { ...s.filter, owner: "notYou" as const };
       }
       if (gone) return { on: "dies", self: s.orSelf, others: true, whose: "any", ...(plural ? { batched: true } : {}), ...common };
       return { on: "leaves", ...(plural ? { batched: true } : {}), ...common };

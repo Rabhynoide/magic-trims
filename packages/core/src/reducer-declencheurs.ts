@@ -227,6 +227,8 @@ export function flushTriggers(g: GameState): boolean {
           if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
           if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && card.zone !== "graveyard") return;
+          // Boneyard Scourge : la carte qui vient de mourir n'avait pas encore sa capacité de cimetière quand elle a quitté le champ de bataille (603.10a).
+          if (trigger.fromGraveyard && card.zone === "graveyard" && (event.type === "dies" || event.type === "leaves") && event.cardId === card.instanceId) return;
           if (!conditionMatches(g, trigger.condition, event, card)) return;
           if (trigger.ifUntapped && card.tapped) return;
           if (trigger.ifTapped && !card.tapped) return;
@@ -254,7 +256,9 @@ export function flushTriggers(g: GameState): boolean {
           }
           if (trigger.onlyChosen && card.chosenType !== trigger.onlyChosen) return;
           // Cosima exilée en voyage : seule sa capacité « exiledOnly » compte ; sur le champ de bataille, elle ne compte pas.
-          if (!suspendOnly && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
+          // 603.10a : le permanent exilé en quittant le champ de bataille regarde en arrière (« When ~ leaves the battlefield », « is put into exile from the battlefield »).
+          const leftToExile = card.zone === "exile" && event.type === "leaves" && event.cardId === card.instanceId && event.to === "exile";
+          if (!suspendOnly && !leftToExile && (card.zone === "exile" ? !trigger.exiledOnly : !!trigger.exiledOnly)) return;
           // « One or more … » et « only once each turn » : une seule fois pour cette action (et ce tour).
           // « One or more creatures you control deal combat damage » : une seule fois, avec toutes les créatures.
           // Frontier Warmonger : une capacité par adversaire attaqué, avec les créatures qui l'attaquent (lui ou ses planeswalkers).
