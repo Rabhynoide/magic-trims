@@ -55,7 +55,7 @@ export function lireCombatControle(c: Lecture): boolean {
       a = target({ label: permanentLabel(fa), permanent: fa, ...(m[4] ? { distinct: true } : {}) });
     }
     const times = m[3] ? (/twice/i.test(m[3]) ? 2 : 3) : undefined;
-    result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true } : {}) }), ...(times ? { times } : {}) });
+    result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true, otherThanPrevious: true } : {}) }), ...(times ? { times } : {}) });
     return true;
   }
   if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
