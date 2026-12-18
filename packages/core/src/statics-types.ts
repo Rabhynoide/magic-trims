@@ -431,7 +431,7 @@ export type StaticAbility =
    * « ~ doesn't untap during your untap step » (Traxos : `entersTapped`, « enters tapped and doesn't untap… ») ;
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
    */
-  | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
+  | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Fall from Favor : « … unless that player is the monarch » (le contrôleur du permanent). */ unlessControllerMonarch?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
   /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
   | { kind: "noUntapGroup"; filter: PermFilter }
   /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */

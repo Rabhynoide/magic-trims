@@ -197,6 +197,7 @@ export function setMonarch(g: GameState, playerId: PlayerId): void {
   if (g.monarch !== playerId) {
     g.monarch = playerId;
     log(g, null, `${p.name} devient le monarque.`);
+    emit(g, { type: "becameMonarch", playerId });
   }
   for (const card of Object.values(g.cards)) {
     const jailer = card.exiledUntilMonarch;

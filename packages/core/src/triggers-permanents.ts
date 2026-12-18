@@ -396,6 +396,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "noMonarch";
         body = noMonarch[1]!;
       }
+      // Knights of the Black Rose : « if you were the monarch as the turn began » (724 : le monarque au début du tour).
+      const wasMonarch = /^if you were the monarch as the turn began, (.+)$/i.exec(body);
+      if (wasMonarch) {
+        onlyIf = "wasMonarchAtStart";
+        body = wasMonarch[1]!;
+      }
       // Lieutenant : « if you control your commander ».
       const lieutenant = /^if you control your commander, (.+)$/i.exec(body);
       if (lieutenant) {

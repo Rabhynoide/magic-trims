@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Monarque, restes de l'issue #94 (Sonnet, PR 806) : « whenever you / an opponent becomes the monarch », Archivist of Gondor, Ginger (Gingerbrute), Loot Dispute, Forth Eorlingas!, Fall from Favor, Regal Sliver, Knights of the Black Rose | 124 | 20 363 → 20 371 | Tamiyo Upriser Crowned, Champions of Minas Tirith, Archon of Coronation, Fealty to the Realm, Coin of Fate, Hama Pashar (#94 ouverte) |
 | 18/12 | Toph, délicates (Opus, PR 805) : Liquimetal Torque (« becomes an artifact in addition », couche 4, aussi Memnarch, Argent Mutation…), Roaming Throne (type choisi en plus, déclenchement de plus), Gogo (copie « If you do », « each get … and attack this turn if able ») | 123 | 20 353 → 20 362 | 20 cartes simples du deck dans un autre fil |
 | 18/12 | Signalements Discord #796-#799 (Sonnet) : couleurs des cartes à double face sans `colors` (Jorn, Boreal Outrider), Ugin's Labyrinth {C}{C} avec empreinte ; #798 et #799 = comportement correct | 122 | 20 319 → 20 319 | aucun |
 | 18/12 | Rakdos, délicates, lot 2 (Opus, PR 801) : Ardyn, Abyssal Harvester, Mirror March (copies), The Darkness Crystal, Valgavoth (exil au lieu du cimetière, cartes liées jouables en PV), Captive Audience, Krark, Impulsive Maneuvers | 121 | 20 308 → 20 319 | 9 cartes délicates « full » ; cartes simples dans un autre fil ; remplacement d'une source détruite en même temps (`ecarts.md`) |
