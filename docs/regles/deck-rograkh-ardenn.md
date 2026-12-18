@@ -1,6 +1,6 @@
 # Deck Rograkh, Son of Rohgahh & Ardenn, Intrepid Archaeologist (cartes simples)
 
-Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Andúril, Flame of the West est traitée dans un autre fil (#788).
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Andúril, Flame of the West est dans `deck-rograkh-delicates.md`.
 
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|

@@ -488,6 +488,8 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.cardId;
     }
     if ((ev.type === "dies" || ev.type === "leaves") && ev.stats) instance.ability.eventStats = { ...ev.stats };
+    // 608.2h : l'objet de l'événement tel qu'il est maintenant, pour reconnaître à la résolution s'il a changé de zone (Andúril).
+    if (instance.ability.eventCardId && trigger.effects.effects.some((e) => e.ifEventLegendary)) instance.ability.eventCardMoves = g.cards[instance.ability.eventCardId]?.moves ?? 0;
     // 700.2b : les modes d'une capacité déclenchée se choisissent en la mettant sur la pile (Titan of Industry : puis ses cibles).
     if (modalAtStack(g, instance, trigger.effects)) {
       instance.modes = { atStack: true };

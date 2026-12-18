@@ -53,6 +53,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Tidus, Yuna's Guardian (cartes délicates) | `docs/regles/deck-tidus-delicates.md` | 4 |
 | Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Deck Rograkh & Ardenn (cartes simples) | `docs/regles/deck-rograkh-ardenn.md` | 13 |
+| Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir
