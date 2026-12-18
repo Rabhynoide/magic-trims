@@ -24,7 +24,8 @@ export function selfToTilde(oracleText: string, cardName: string): string {
     // Koma, Cosmos Serpent : « token named Koma's Coil » : le nom de la carte au début d'un nom plus long.
     text = text.replace(new RegExp(`named ${esc}(?:'s)?(?: [A-Z][\\w'-]*)+`, "g"), (whole) => `\u0000${kept.push(whole) - 1}\u0000`);
   }
-  for (const n of names) text = text.split(n).join("~");
+  // Un nom suivi d'une lettre fait partie d'un mot plus long (Ginger, Queen of Sweets : « Gingerbrute » n'est pas la carte).
+  for (const n of names) text = text.replace(new RegExp(`${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "g"), "~");
   text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i]!);
   // Le nom court avant « of » (« Kiora » pour « Kiora of Fire and Ashes ») ne remplace que le nom propre : mot entier, suivi d'un verbe ou d'une ponctuation (pas « Plant Wall creature », « Heroic »).
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");

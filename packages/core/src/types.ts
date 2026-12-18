@@ -1285,6 +1285,8 @@ export interface GameState {
     /** Étapes d'entretien supplémentaires à venir (Paradox Haze), et entretiens déjà commencés ce tour. */
     extraUpkeeps?: number;
     upkeeps?: number;
+    /** Le monarque au début du tour (« if you were the monarch as the turn began », Knights of the Black Rose). */
+    monarchAtStart?: PlayerId;
     /** Phases de combat commencées ce tour (« if it's the first combat phase of the turn »). */
     combats?: number;
     /** Phases supplémentaires à venir, dans l'ordre (500.8) : la plus récemment créée en tête. */

@@ -158,7 +158,7 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
   if (staticsOfKind(g, card, "doesntUntap").some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
   return battlefield(g).some(
     (other) =>
-      (other.attachedTo === card.instanceId && staticsOfKind(g, other, "doesntUntap").some((s) => s.kind === "doesntUntap" && s.attached && (!s.when || staticConditionHolds(g, s.when, other)))) ||
+      (other.attachedTo === card.instanceId && staticsOfKind(g, other, "doesntUntap").some((s) => s.kind === "doesntUntap" && s.attached && !(s.unlessControllerMonarch && g.monarch === card.controllerId) && (!s.when || staticConditionHolds(g, s.when, other)))) ||
       staticsOfKind(g, other, "noUntapGroup").some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
   );
 }

@@ -401,6 +401,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.test(l)) {
     return { kind: "doesntUntap", attached: true };
   }
+  // Fall from Favor : « Enchanted creature doesn't untap during its controller's untap step unless that player is the monarch. » (724)
+  if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step unless that player is the monarch$/i.test(l)) {
+    return { kind: "doesntUntap", attached: true, unlessControllerMonarch: true };
+  }
   // Winter's Rest : « As long as you control another snow permanent, enchanted creature doesn't untap during its controller's untap step. »
   if ((m = /^as long as (.+?), (?:enchanted|equipped) (?:creature|permanent|artifact|land|planeswalker) doesn't untap during its controller's untap step$/i.exec(l))) {
     const when = parseStaticCondition(m[1]!);
