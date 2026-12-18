@@ -113,6 +113,15 @@ export function lireRegardMelange(c: Lecture): boolean {
     }
     return true;
   }
+  // The Scarab God : « each opponent loses X life and you scry X, where X is the number of Zombies you control » : un seul X, compté
+  // à la résolution (608.2h) ; la perte de vie d'abord, le regard ensuite (la résolution attend le choix à la fin).
+  if ((m = /^(.+?),? and you (scry|surveil) X, where X is (.+)$/i.exec(s)) && /\bX\b/.test(m[1]!) && result.targets.length === 0 && quantityOf(m[3]!, -1)) {
+    const read = c.readAlone(`${m[1]!}, where X is ${m[3]!}`);
+    if (read && read.targets.length === 0 && !read.effects.some((e) => e.type === "scry")) {
+      result.effects.push(...read.effects, { type: "scry", count: 0, countOf: quantityOf(m[3]!, -1)!, after: true, ...(m[2]!.toLowerCase() === "surveil" ? { surveil: true } : {}) });
+      return true;
+    }
+  }
   // Oath of Jace : « Scry X, where X is the number of planeswalkers you control. »
   if ((m = /^scry X, where X is (.+)$/i.exec(s)) && result.effects.length === 0 && quantityOf(m[1]!, -1)) {
     result.effects.push({ type: "scry", count: 0, countOf: quantityOf(m[1]!, -1)! });

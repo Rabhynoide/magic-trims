@@ -625,7 +625,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "scry":
       // En premier effet : déjà fait avant la résolution (voir startScry).
       // Surveillance en dernier (Price of Fame), ou mode choisi après un autre : la résolution s'arrête à la fin en attendant le choix du joueur.
-      if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.count, !!effect.surveil);
+      // The Scarab God : « … and you scry X, where X is the number of Zombies you control » (X compté à la résolution).
+      if ((effect.surveil || effect.after) && !source.scry) startLateSurveil(g, source, caster, effect.countOf !== undefined ? Math.max(0, amountOf(effect.countOf)) : effect.count, !!effect.surveil);
       break;
     case "search": {
       // The Five Doctors : sorte kickée → champ de bataille au lieu de la main.

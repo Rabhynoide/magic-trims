@@ -165,6 +165,14 @@ export function parseCopyExcept(text: string): CopyExcept | null {
       out.setTypes = ["Creature"];
       const subs = m[2]!.trim().split(" ").filter(Boolean);
       if (subs.length > 0) out.setSubtypes = subs;
+    } else if ((m = /^it's an? (\d+)\/(\d+) ((?:(?:white|blue|black|red|green)(?:,? and |, | ))+)((?:[A-Z][a-z]+ )*[A-Z][a-z]+)(?: with ((?:flying|menace|haste|trample|deathtouch|lifelink|vigilance|reach)(?:(?:, | and |, and )(?:flying|menace|haste|trample|deathtouch|lifelink|vigilance|reach))*))?$/.exec(part)) && !/\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle|Legendary)\b/.test(m[4]!)) {
+      // The Scarab God, God-Pharaoh's Gift : « it's a 4/4 black Zombie » : force et endurance de base, couleurs et types de créature
+      // remplacés (205.1a : sans « in addition to its other types », les nouveaux types de créature remplacent les anciens ; 707.9b).
+      out.power = m[1]!;
+      out.toughness = m[2]!;
+      out.setColors = m[3]!.trim().split(/,? and |, | /).filter(Boolean).map((c) => COPY_COLORS[c]!);
+      out.setCreatureTypes = m[4]!.split(" ");
+      if (m[5]) out.keywords = [...(out.keywords ?? []), ...m[5].split(/, and |, | and /)];
     } else if ((m = /^it's (white|blue|black|red|green)$/i.exec(part))) {
       out.setColors = [COPY_COLORS[m[1]!.toLowerCase()]!];
     } else if (/^it has no mana cost$/i.test(part)) {

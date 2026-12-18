@@ -37,12 +37,15 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "copyEventCard": {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
       // Cadric : une copie du permanent arrivé (ses données actuelles).
-      const entered = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      const dataId = ability?.eventDataId ?? (entered && !entered.faceDown ? entered.cardId : undefined);
+      // The Scarab God : la carte ciblée, exilée par l'effet d'avant (sa face avant hors du champ de bataille, 712.8a).
+      const aimed = effect.target !== undefined ? (legal[effect.target] ? card(effect.target) : undefined) : undefined;
+      if (effect.target !== undefined && (!aimed || aimed.zone === "battlefield" || aimed.zone === "stack")) break;
+      const entered = aimed ?? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined);
+      const dataId = aimed ? aimed.cardId : (ability?.eventDataId ?? (entered && !entered.faceDown ? entered.cardId : undefined));
       if (!dataId || !g.cardData[dataId]) break;
-      const faceIndex = ability?.eventFaceIndex ?? entered?.faceIndex ?? 0;
+      const faceIndex = aimed ? 0 : (ability?.eventFaceIndex ?? entered?.faceIndex ?? 0);
       const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, effect.count ?? 1); k < made; k++) {
         const instance = newInstance(g, copyId, caster.id, "battlefield");
         instance.faceIndex = copyId === dataId ? faceIndex : 0;
         instance.isToken = true;

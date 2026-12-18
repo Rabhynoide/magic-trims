@@ -121,7 +121,9 @@ export type EffectPart6 =
   | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom" }
   /** Ashling : « create a token that's a copy of it » (la carte sacrifiée), avec la célérité et un sacrifice à la fin du tour. */
   /** Ratadrabik : `except` (« except it's not legendary and it's a 2/2 black Zombie… »). */
-  | { type: "copyEventCard"; haste?: boolean; endStepUnless?: string; sacrificeAtEnd?: boolean; except?: CopyExcept }
+  /** The Scarab God : `target`, la carte ciblée exilée par la phrase d'avant (« Exile target creature card from a graveyard. Create a token that's a copy of it »). */
+  /** Cleaver Skaab : `count` (« Create two tokens that are copies of the sacrificed creature »). */
+  | { type: "copyEventCard"; haste?: boolean; endStepUnless?: string; sacrificeAtEnd?: boolean; except?: CopyExcept; target?: number; count?: number }
   /** Paradox Haze : « that player gets an additional upkeep step after this step ». */
   | { type: "extraUpkeep" }
   /** Time Warp : « target player takes an extra turn after this one » (500.7). */

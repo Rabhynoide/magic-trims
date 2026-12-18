@@ -246,6 +246,9 @@ function stripPTDefinition(text: string, name: string, strip: boolean): string {
 }
 
 
+/** Sous-types qui ne sont pas des types de créature (205.3g-j : artefact, enchantement, terrain) : gardés quand une copie change ses types de créature. */
+const NON_CREATURE_SUBTYPE = /^(?:Attraction|Blood|Bobblehead|Clue|Contraption|Equipment|Food|Fortification|Gold|Incubator|Junk|Lander|Map|Powerstone|Treasure|Vehicle|Aura|Background|Cartouche|Case|Class|Curse|Role|Room|Rune|Saga|Shard|Shrine|Plains|Island|Swamp|Mountain|Forest|Desert|Gate|Lair|Locus|Cave|Sphere|Town|Mine|Power-Plant|Tower|Urza's)$/;
+
 export function copyDataWith(g: GameState, dataId: string, faceIndex: number, except: CopyExcept): string {
   const id = `${dataId}#copie:${faceIndex}:${JSON.stringify(except)}`;
   if (g.cardData[id]) return id;
@@ -258,6 +261,8 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   let [types, subs] = typeLine.split(/\s+—\s+/) as [string, string | undefined];
   // 707.9b : « it's a legendary Alien » : les sous-types sont remplacés.
   if (except.setSubtypes) subs = except.setSubtypes.join(" ");
+  // 205.1a : « it's a 4/4 black Zombie » : les types de créature sont remplacés, les sous-types d'artefact, d'enchantement et de terrain restent.
+  if (except.setCreatureTypes) subs = [...(subs ?? "").split(/\s+/).filter((t) => NON_CREATURE_SUBTYPE.test(t)), ...except.setCreatureTypes].join(" ");
   // 205.1a : « it's a colorless Eldrazi creature » : les types de carte sont remplacés, les supertypes restent.
   if (except.setTypes) types = [...types.split(/\s+/).filter((w) => /^(?:Legendary|Basic|Snow|World|Ongoing)$/.test(w)), ...except.setTypes].join(" ");
   for (const t of except.types ?? []) {
@@ -272,10 +277,10 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   // caractéristique de l'original qui les définit (Devoid, « ~ is all colors », Changeling) ; pas une exception « in addition to ».
   const dropped = [
     ...(except.setColors ? [/^Devoid\b/i, /^(?:~|this \w+|.+?) is (?:all colors|colorless)\.?$/i] : []),
-    ...(except.setSubtypes ? [/^Changeling\b/i] : []),
+    ...(except.setSubtypes || except.setCreatureTypes ? [/^Changeling\b/i] : []),
   ];
   if (dropped.length > 0) text = text.split("\n").filter((line) => !dropped.some((re) => re.test(line))).join("\n");
-  const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !(except.setSubtypes && /^Changeling$/i.test(k)));
+  const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !((except.setSubtypes || except.setCreatureTypes) && /^Changeling$/i.test(k)));
   // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
   if (except.name) text = text.split(oldName).join(except.name);
   // Moritte of the Frost : « if it's a creature, … has changeling » (707.9b : selon ce qu'est la copie).
