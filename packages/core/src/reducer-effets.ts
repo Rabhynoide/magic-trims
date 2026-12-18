@@ -17,6 +17,7 @@ import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./redu
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
 import { PROLIFERATE_PLAYER } from "./reducer-cibles.js";
+import { hasDesignation } from "./reducer-marqueurs.js";
 
 export function applySpellEffects(g: GameState, source: CardInstance, effects: Effect[], targets: Target[], legal: boolean[]): void {
   const previous = V.countersActor;
@@ -114,7 +115,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
-      const has = d.which === "monarch" ? g.monarch === caster.id : d.which === "initiative" ? g.initiative === caster.id : (caster.completedDungeons?.length ?? 0) > 0;
+      const has = hasDesignation(g, caster, d.which);
       if (has === !!d.not) continue;
     }
     if (effect.ifTargetIs) {

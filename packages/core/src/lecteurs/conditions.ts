@@ -311,9 +311,9 @@ export function lireConditions(c: Lecture): boolean {
   // Grow from the Ashes : « search your library for two basic land cards, put them onto the battlefield » : 701.23b, rien n'oblige à trouver
   // une carte dans une zone cachée : « two » se lit comme « up to two ».
   if ((m = /^search your library for (two|three) (basic land cards, put them onto the battlefield(?: tapped)?)$/i.exec(s))) s = c.s = `Search your library for up to ${m[1]!.toLowerCase()} ${m[2]!}`;
-  // Monarque (724), initiative (725), donjon terminé (309.7) : « If you're the monarch, … », « Then if you have the initiative, … instead ».
-  if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s))) {
-    const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : "completedDungeon";
+  // Monarque (724), initiative (725), donjon terminé (309.7), bénédiction de la cité (702.131, Ocelot Pride) : « If you're the monarch, … », « Then if you have the initiative, … instead ».
+  if ((m = /^(?:then )?if you(?:'re| are) (not )?the monarch, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the initiative, (.+)$/i.exec(s)) || (m = /^(?:then )?if you(?:'ve| have) (not )?completed a dungeon, (.+)$/i.exec(s)) || (m = /^(?:then )?if you (don't )?have the city's blessing, (.+)$/i.exec(s))) {
+    const which = /monarch/i.test(s) ? "monarch" : /initiative/i.test(s) ? "initiative" : /city's blessing/i.test(s) ? "citysBlessing" : "completedDungeon";
     const not = !!m[1];
     // Rilsa Rael : « that creature also gets +5/+0 » : « also » ne change rien (la phrase précédente a déjà la même cible).
     let body = m[2]!.replace(/^(that creature|it) also (?=gets? |gains? |has |have )/i, "$1 ");

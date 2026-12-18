@@ -462,8 +462,8 @@ export const MAX_TRIGGERS_PER_ACTION = 2000;
  * au moins une capacité a été ajoutée.
  */
 /** Yarok, Twinflame Travelers : combien de fois de plus la capacité se déclenche. */
-export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent): number {
-  let extra = 0;
+export function extraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, dataId: string, faceIndex: number, event: TriggerEvent, events: readonly TriggerEvent[] = [event]): number {
+  let extra = dyingExtraTriggers(g, permanents, source, event, events);
   for (const doubler of permanents) {
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
@@ -493,6 +493,37 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
         if (typeLineHasCreatureType(face?.typeLine ?? data?.typeLine ?? "", face?.oracleText ?? data?.oracleText ?? "", st.subtype)) extra++;
       }
     }
+  }
+  return extra;
+}
+
+
+/**
+ * Teysa Karlov (603.2d) : une capacité d'un permanent de son contrôleur que la mort d'une créature (700.4) fait se déclencher
+ * se déclenche une fois de plus. « Dies » ou « is put into a graveyard from the battlefield », mais aussi un départ du champ
+ * de bataille qui est une mort (« leaves the battlefield » vers le cimetière). Seulement les capacités d'un permanent : pas
+ * un emblème, ni une carte qui agit depuis le cimetière, ni une capacité retardée ; la source qui vient de partir (elle-même
+ * ou en même temps) regarde en arrière (603.10a). Teysa mourant en même temps que d'autres créatures voit aussi ces morts
+ * (603.10a : ses valeurs telles qu'elles étaient sur le champ de bataille).
+ */
+function dyingExtraTriggers(g: GameState, permanents: CardInstance[], source: CardInstance, event: TriggerEvent, events: readonly TriggerEvent[]): number {
+  const died =
+    event.type === "dies" ||
+    (event.type === "leaves" && event.to === "graveyard" && !!event.creature) ||
+    (event.type === "toGraveyard" && event.from === "battlefield" && events.some((e) => e.type === "dies" && e.cardId === event.cardId));
+  if (!died) return 0;
+  const isPermanent = source.zone === "battlefield" || events.some((e) => (e.type === "leaves" || e.type === "dies") && e.cardId === source.instanceId);
+  if (!isPermanent || source.ability) return 0;
+  const deadId = event.cardId;
+  const batch = (events.find((e) => e.type === "leaves" && e.cardId === deadId) as Extract<TriggerEvent, { type: "leaves" }> | undefined)?.batch;
+  let extra = 0;
+  for (const d of permanents) {
+    if (d.controllerId !== source.controllerId) continue;
+    for (const st of staticsOf(g, d)) if (st.kind === "triggerDoubler" && st.dying) extra++;
+  }
+  for (const e of events) {
+    if (e.type !== "leaves" || !e.dyingDoublers || batch === undefined || e.batch !== batch || e.controllerId !== source.controllerId || g.cards[e.cardId]?.zone === "battlefield") continue;
+    extra += e.dyingDoublers;
   }
   return extra;
 }

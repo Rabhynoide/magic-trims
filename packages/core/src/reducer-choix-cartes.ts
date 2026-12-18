@@ -11,6 +11,7 @@ import { choixMain } from "./reducer-choix-main.js";
 import { choixChacun } from "./reducer-choix-chacun.js";
 import { choixBibliotheque } from "./reducer-choix-bibliotheque.js";
 import { choixRecherche } from "./reducer-choix-recherche.js";
+import { hasDesignation } from "./reducer-marqueurs.js";
 
 /** Ce que partagent les étapes de `startCardChoice` (une par famille de choix, modules reducer-choix-*.ts). */
 export interface ContexteChoix {
@@ -47,7 +48,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
     // Monarque, initiative, donjon terminé (« If you've completed a dungeon, untap all creatures you control instead ») : un effet qui n'aura pas lieu ne demande rien.
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
-      const has = d.which === "monarch" ? g.monarch === controller.id : d.which === "initiative" ? g.initiative === controller.id : (controller.completedDungeons?.length ?? 0) > 0;
+      const has = hasDesignation(g, controller, d.which);
       if (has === !!d.not) continue;
     }
     // Choix scélérat : un effet d'une option que personne n'a prise ne demande rien (ses choix viennent après ceux du choix scélérat).

@@ -510,13 +510,30 @@ export function enterCopyData(g: GameState, selfDataId: string, copiedId: string
 
 /** Ascension (702.131b) : un joueur qui contrôle un permanent avec l'ascension et dix permanents ou plus obtient la bénédiction de la cité. */
 function ascendCheck(g: GameState): void {
-  for (const p of Object.values(g.players)) {
-    if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) continue;
-    const hasAscend = p.zones.battlefield.some((id) => {
-      return staticsOfKind(g, g.cards[id]!, "ascend").some((s) => s.kind === "ascend");
-    });
-    if (hasAscend) grantCitysBlessing(g, p);
+  for (const p of Object.values(g.players)) ascendCheckFor(g, p);
+}
+
+
+/**
+ * 702.131b : l'ascension d'un permanent est un statique (« any time you control ten or more permanents »), pas une action d'état :
+ * la bénédiction s'obtient dès le dixième permanent, même en pleine résolution (Ocelot Pride : le jeton Chat créé compte
+ * avant « Then if you have the city's blessing »).
+ */
+export function ascendCheckFor(g: GameState, p: PlayerState): void {
+  if (p.citysBlessing || p.hasConceded || p.zones.battlefield.length < 10) return;
+  if (p.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "ascend").some((s) => s.kind === "ascend"))) grantCitysBlessing(g, p);
+}
+
+
+/** « If you're the monarch / have the initiative / have completed a dungeon / have the city's blessing » (724, 725, 309.7, 702.131). */
+export function hasDesignation(g: GameState, p: PlayerState, which: "monarch" | "initiative" | "completedDungeon" | "citysBlessing"): boolean {
+  if (which === "monarch") return g.monarch === p.id;
+  if (which === "initiative") return g.initiative === p.id;
+  if (which === "citysBlessing") {
+    ascendCheckFor(g, p);
+    return !!p.citysBlessing;
   }
+  return (p.completedDungeons?.length ?? 0) > 0;
 }
 
 
