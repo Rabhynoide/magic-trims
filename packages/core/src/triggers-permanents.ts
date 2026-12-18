@@ -390,6 +390,17 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = "opponentMoreLands";
         body = moreLands[1]!;
       }
+      // Linvala, the Preserver : « if an opponent has more life than you », « if an opponent controls more creatures than you ».
+      const moreLife = /^if an opponent has more life than you, (.+)$/i.exec(body);
+      if (moreLife) {
+        onlyIf = "opponentMoreLife";
+        body = moreLife[1]!;
+      }
+      const moreCreatures = /^if an opponent controls more creatures than you, (.+)$/i.exec(body);
+      if (moreCreatures) {
+        onlyIf = "opponentMoreCreatures";
+        body = moreCreatures[1]!;
+      }
       // Monarque : « if there is no monarch » (M'Baku, The Spear of Bashenga), « if that player is the monarch » (M'Baku).
       const noMonarch = /^if there is no monarch, (.+)$/i.exec(body);
       if (noMonarch) {

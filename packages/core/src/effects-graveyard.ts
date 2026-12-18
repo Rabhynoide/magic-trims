@@ -97,6 +97,11 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
   // Hourglass of the Lost : « Return each nonland permanent card with mana value X from your graveyard … » (le X payé).
   const mvX = / cards? with mana value X from /i.test(s);
   if (mvX) s = s.replace(/ (cards?) with mana value X from /i, " $1 from ");
+  // Garna, the Bloodflame : « Return to your hand all creature cards in your graveyard that were put there from anywhere this turn ».
+  if ((m = /^return to your hand all (.+?) cards? in your graveyard that were put there from anywhere this turn$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!.replace(/ and /gi, " or ")} card from your graveyard that was put there from anywhere this turn`);
+    if (filter) return [{ type: "graveyardAll", filter, to: "hand" }];
+  }
   // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».
   if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[1] ? `${m[1].replace(/ and /gi, " or ")} ` : ""}card from ${/^your/i.test(m[2]!) ? "your" : "a"} graveyard`);

@@ -73,10 +73,12 @@ export function parseGraveyardTarget(text: string): GraveyardFilter | null {
 export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   // Soulshift : « target Spirit card with mana value 3 or less from your graveyard ».
   // Admiral Brass, Unsinkable : « target Pirate creature card from your graveyard » (sous-type et type de carte à la fois).
-  const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*)( creature| artifact)? card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
+  const sub = /^(another )?target ([A-Z][a-z]+(?: or [A-Z][a-z]+)*)( creature| artifact| permanent)? card(?: with mana value (\d+) or less)? from (your|a) graveyard$/.exec(text.trim());
   if (sub && !sub[2]!.split(" or ").some((w) => /^(Creature|Artifact|Enchantment|Land|Planeswalker|Instant|Sorcery|Permanent)$/.test(w))) {
     const names = sub[2]!.split(" or ");
-    return { types: sub[3] ? [sub[3].trim()] : [], ...(names.length > 1 ? { subtypes: names } : { subtype: names[0]! }), whose: sub[5]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[4] ? { maxManaValue: parseInt(sub[4], 10) } : {}) };
+    // Bladewing the Risen : « Dragon permanent card » = un sous-type, parmi les cartes de permanent.
+    const isPermanent = sub[3]?.trim() === "permanent";
+    return { types: isPermanent ? [...PERMANENT_TYPES] : sub[3] ? [sub[3].trim()] : [], ...(isPermanent ? { permanent: "any" as const } : {}), ...(names.length > 1 ? { subtypes: names } : { subtype: names[0]! }), whose: sub[5]!.toLowerCase() === "your" ? "you" : "any", ...(sub[1] ? { another: true } : {}), ...(sub[4] ? { maxManaValue: parseInt(sub[4], 10) } : {}) };
   }
   // Loyal Retainers : « legendary creature card » ; Ancestral Communion : « permanent card » ; Conduit of Worlds : « nonland permanent card in your graveyard ».
   const T = "creature|artifact|enchantment|land|planeswalker|instant|sorcery|permanent|vehicle";
