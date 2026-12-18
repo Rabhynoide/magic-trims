@@ -350,6 +350,18 @@ describe("Defiler of Faith", () => {
     expect(g.cards[sold]!.zone).toBe("battlefield");
   });
 
+  it("réduit aussi un symbole Phyrexian {W/P} (118.7)", () => {
+    let g = toMain(newTestGame(2));
+    let sold: string;
+    [g] = put(g, "p1", real("Defiler of Faith"));
+    [g, sold] = inHand(g, "p1", creature("Soldat phyrexian", 2, 2, { manaCost: "{1}{W/P}", manaValue: 2, colors: ["W"], typeLine: "Creature — Phyrexian" }));
+    g = act(mana(g, "p1", "C"), "p1", { type: "castSpell", cardId: sold });
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "yes" });
+    g = resolveAll(g);
+    expect(life(g, "p1")).toBe(38);
+    expect(g.cards[sold]!.zone).toBe("battlefield");
+  });
+
   it("ne réduit que le mana blanc : un sort à {2} blanc générique ne coûte rien de moins", () => {
     let g = toMain(newTestGame(2));
     let art: string;

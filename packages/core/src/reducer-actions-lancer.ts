@@ -431,14 +431,14 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
     for (const c of reductions.colored) paidCost = paidCost.replace(`{${c}}`, "");
-    // Defiler of Faith : coût supplémentaire facultatif (601.2b) de PV ; le sort coûte alors un {W} de moins (le mana coloré seulement, 601.2f : un symbole {W} ou hybride avec W).
+    // Defiler of Faith : coût supplémentaire facultatif (601.2b) de PV ; le sort coûte alors un {W} de moins (le mana coloré seulement, 118.7e/118.7f : un symbole {W}, hybride ou Phyrexian de cette couleur).
     let optionalLife = 0;
     for (const o of optionalLifeCosts(g, actor.id, { typeLine, colors: data.colors })) {
-      const symbol = [`{${o.color}}`, `{${o.color}/`, `/${o.color}}`].find((sym) => paidCost.includes(sym));
+      const symbol = [`{${o.color}}`, `{${o.color}/`, `/${o.color}}`, `/${o.color}/P}`].find((sym) => paidCost.includes(sym));
       if (!symbol || actor.life - optionalLife < o.life || lifeLocked(g, actor.id)) continue;
       const answer = askReplacementChoice(actor.id, `${name} : payer ${o.life} PV pour que ce sort coûte {${o.color}} de moins (${cardName(g, g.cards[o.sourceId]!)}) ?`, [{ id: "yes", label: `Payer ${o.life} PV` }, { id: "no", label: "Ne pas payer" }], "no");
       if (answer !== "yes") continue;
-      paidCost = symbol.length === 3 ? paidCost.replace(symbol, "") : paidCost.replace(new RegExp(`\\{(?:${o.color}/[A-Z0-9]+|[A-Z0-9]+/${o.color})\\}`), "");
+      paidCost = symbol.length === 3 ? paidCost.replace(symbol, "") : paidCost.replace(new RegExp(`\\{(?:${o.color}/[A-Z0-9]+(?:/P)?|[A-Z0-9]+/${o.color}(?:/P)?|[A-Z0-9]+/${o.color}/P)\\}`), "");
       optionalLife += o.life;
     }
     // Toxic Deluge : X PV payés en coût supplémentaire (on ne peut pas payer plus de PV qu'on n'en a).
