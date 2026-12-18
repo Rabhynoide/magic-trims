@@ -15,6 +15,6 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 702.144 démonstration (conférée : Silverquill Lecturer) | R | `grantSpellKeyword`, déclencheur de démonstration (`copySpell.chooseOpponent`) | l'adversaire qui copie est choisi à la résolution, après la première copie (PR 391) ; le mot-clé imprimé sur un sort n'est pas lu seul | #231 |
 | 702.133 jump-start conféré jusqu'à la fin du tour (Filigree Racer) | R | `grantJumpStart`, `card.jumpStartTurn` | | |
 | 120.4a surplus de blessures (« excess damage », Overclocked Electromancer) | R | `applyRoutedCombatHit` (`excess` de l'événement `damageDealt`), condition `dealsDamage.excess` | | |
-| 701.23 « You may search your library … then shuffle » (Demolition Field) | P | `parseSpellEffects` (« you may search ») | le mélange a lieu même si le joueur ne cherche pas | #231 |
+| 701.23 « You may search your library … then shuffle » (Demolition Field), « Its controller may search … » (Path to Exile) | R | `search.may`, `searchMayKey` / `searchDeclined` (`reducer-choix-recherche.ts`, mélange sauté dans `spell-exec/bibliotheque.ts`) | la question « chercher ou non » n'est posée que si une carte de la bibliothèque est connue (révélée, dessus révélé ou regardable) : sinon chercher sans rien prendre puis mélanger revient au même (PR 810) | |
 | « Then if you cast it from your hand, … » (Amped Raptor) | P | `Effect.ifCastFromHand` (historique des sorts lancés ce tour) | lu dans l'historique du tour : un permanent arrivé d'un sort lancé un tour plus tôt ne compte pas | #231 |
 
