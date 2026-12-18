@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Elas il-Kor, Sadistic Pilgrim : 10 cartes de plus gérées** (Damn, Fell the Mighty, Dark Confidant, Decree of Pain, Deathbringer Liege, Starseer Mentor, Moira, Lurrus, Priest of Forgotten Gods, Defiler of Faith). « Ne peut pas être régénérée » est maintenant appliqué à la destruction, et « When you cycle this card » sur un rituel ne se joue plus à la résolution du sort. 34 cartes Commander « full » en plus. Moteur 117 (PR 795).
 - Teysa Karlov (et Drivnod, Carnage Dominus) : une capacité déclenchée par la mort d'une créature se déclenche une fois de plus, même quand Teysa meurt en même temps ; Ocelot Pride crée ses copies de jetons avec la bénédiction de la cité, obtenue dès le dixième permanent. 7 cartes de plus gérées automatiquement (PR 794).
 - Undead Unleashed : 13 cartes simples gérées (corpse augur, Gorex, Aetherspouts, Ghouls' Night Out…), le deck passe à 100 % avec les cartes délicates ; Commander full 20 243 → 20 266 (PR 793).
 - Undead Unleashed : Shadow Kin, Undead Alchemist, Liliana, Death's Majesty et Hour of Eternity sont entièrement automatiques (7 cartes Commander de plus gérées, dont Rise from the Grave et Pedantic Learning) (PR 792).
