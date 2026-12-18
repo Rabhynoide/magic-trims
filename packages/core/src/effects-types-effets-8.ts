@@ -11,6 +11,12 @@ import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
 
 export type EffectPart8 =
+  /** Goblin Traprunner : « Flip three coins » (705) : le nombre de tirages gagnés sert à « for each flip you win ». */
+  | { type: "flipCoins"; count: number }
+  /** Fiery Gambit : « Flip a coin until you lose a flip or choose to stop flipping » : le joueur choisit de continuer après chaque tirage gagné. */
+  | { type: "flipCoinsUntilLose" }
+  /** Fiery Gambit : « If you lose a flip, ~ has no effect » : plus aucun effet du sort après un tirage perdu. */
+  | { type: "noEffectIfFlipLost" }
   /** Rakdos, the Showstopper : « flip a coin for each creature that isn't a Demon, Devil, or Imp » (un tirage pile ou face par permanent du filtre, 705.2 : sans gagnant). */
   | { type: "flipCoinEach"; filter: PermanentFilter }
   /** « Destroy each creature whose coin comes up tails » : suite de `flipCoinEach`. */

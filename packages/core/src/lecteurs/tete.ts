@@ -10,6 +10,7 @@ import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseStaticLine } from "../statics.js";
+import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { villainFacing, villainOptions } from "./outils.js";
 
@@ -191,6 +192,27 @@ export function lireTete(c: Lecture): boolean {
     if (/^choose an opponent with the most life among your opponents$/i.test(s)) {
       c.pendingMostLife = true;
       return true;
+    }
+  }
+  // Goblin Traprunner : « Flip three coins. » ; Fiery Gambit : « Flip a coin until you lose a flip or choose to stop flipping. »
+  if ((um = /^flip (\w+) coins$/i.exec(s)) && NUMBER_WORDS[um[1]!.toLowerCase()] !== undefined) {
+    result.effects.push({ type: "flipCoins", count: NUMBER_WORDS[um[1]!.toLowerCase()]! });
+    return true;
+  }
+  if (/^flip a coin until you lose a flip or choose to stop flipping$/i.test(s)) {
+    result.effects.push({ type: "flipCoinsUntilLose" });
+    return true;
+  }
+  if (/^if you lose a flip, (?:~|this spell) has no effect$/i.test(s)) {
+    result.effects.push({ type: "noEffectIfFlipLost" });
+    return true;
+  }
+  {
+    const wins = /^if you win (\w+) or more flips, (.+)$/i.exec(s);
+    const n = wins ? NUMBER_WORDS[wins[1]!.toLowerCase()] ?? (/^\d+$/.test(wins[1]!) ? parseInt(wins[1]!, 10) : undefined) : undefined;
+    if (wins && n !== undefined && result.effects.some((e) => e.type === "flipCoinsUntilLose")) {
+      c.pendingFlip = { from: result.effects.length, result: "win", minWins: n };
+      s = c.s = wins[2]!.charAt(0).toUpperCase() + wins[2]!.slice(1);
     }
   }
   // Rakdos, the Showstopper : « Flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each creature whose coin comes up tails. »

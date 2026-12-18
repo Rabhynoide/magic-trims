@@ -70,6 +70,8 @@ export type Quantity =
   | { countersRemoved: true }
   /** Combustible Gearhulk : « the total mana value of those cards » (les cartes meulées par l'effet précédent). */
   | { milledMv: true }
+  /** Goblin Traprunner : « for each flip you win » (tirages gagnés par l'effet de pile ou face précédent). */
+  | { flipsWon: true }
   /** Satya : « its mana value » (l'objet de la capacité retardée ou de l'événement, 707.2 : une copie a la valeur de mana de l'original). */
   | { eventManaValue: true }
   /** Myr Battlesphere : le X de « tap X untapped Myr you control » (permanents engagés ainsi). */

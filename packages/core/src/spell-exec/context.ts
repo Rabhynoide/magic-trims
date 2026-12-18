@@ -27,6 +27,11 @@ interface EffectState {
   coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
+  /** Pile ou face : les tirages gagnés par le dernier `flipCoins` / `flipCoinsUntilLose`, et si l'un d'eux a été perdu (« until you lose a flip »). */
+  flipsWon?: number;
+  flipLost?: boolean;
+  /** Fiery Gambit : « has no effect » : plus aucun des effets suivants du sort n'a lieu. */
+  noEffect?: boolean;
   /** Dé (706) : le dernier résultat. */
   dieRoll?: number;
   /** Luck Bobblehead : tous les résultats des dés lancés par cette résolution. */
@@ -200,6 +205,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           return e ? (g.cardData[e.cardId]?.manaValue ?? 0) : 0;
         }
+        if ("flipsWon" in q) return state.flipsWon ?? 0;
         if ("milledMv" in q) return (state.milledThisWay ?? []).reduce((n, id) => n + (g.cards[id] ? (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) : 0), 0);
         if ("tappedThisWay" in q) return state.tappedThisWay ?? 0;
         if ("playerCounter" in q) return caster.counters[q.playerCounter] ?? 0;

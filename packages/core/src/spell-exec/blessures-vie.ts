@@ -381,6 +381,41 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "flipCoins": {
+      // 705 : chaque pièce est un tirage gagné ou perdu (« Whenever you win a coin flip » se déclenche pour chacun).
+      state.flipsWon = 0;
+      for (let i = 0; i < effect.count; i++) {
+        if (flipCoin(g, caster.id, { label: `pour ${sourceName}` })) state.flipsWon++;
+      }
+      break;
+    }
+    case "flipCoinsUntilLose": {
+      // « Flip a coin until you lose a flip or choose to stop flipping » : après chaque tirage gagné, le joueur choisit de continuer (la question est rejouée avec la même graine).
+      state.flipsWon = 0;
+      state.flipLost = false;
+      for (;;) {
+        if (!flipCoin(g, caster.id, { label: `pour ${sourceName}` })) {
+          state.flipLost = true;
+          break;
+        }
+        state.flipsWon++;
+        const more = askReplacementChoice(
+          caster.id,
+          `${sourceName} : ${plural(state.flipsWon, "tirage gagné", "tirages gagnés")}. Lancer la pièce encore une fois ?`,
+          [
+            { id: "continue", label: "Lancer encore (risque de tout perdre)" },
+            { id: "stop", label: "M'arrêter ici" },
+          ],
+          state.flipsWon >= 3 ? "stop" : "continue",
+        );
+        if (more === "stop") break;
+      }
+      break;
+    }
+    case "noEffectIfFlipLost": {
+      if (state.flipLost) state.noEffect = true;
+      break;
+    }
     case "flipCoinEach": {
       // 705.2 : pile ou face seulement ; la pièce est lancée par le contrôleur de l'effet, qui préfère « pile » pour ses créatures et « face » pour les autres.
       state.coinTails = [];

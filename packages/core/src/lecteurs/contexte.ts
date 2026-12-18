@@ -46,7 +46,7 @@ interface EtatLecture {
   pendingPaid: number | null;
   pendingFromHand: number | null;
   pendingCastAlt: { from: number; kind: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge" } | null;
-  pendingFlip: { from: number; result: "win" | "lose" } | null;
+  pendingFlip: { from: number; result: "win" | "lose"; /** Fiery Gambit : « If you win two or more flips » (au moins N tirages gagnés, aucun perdu). */ minWins?: number } | null;
   pendingPrevented: { from: number; prevention: Extract<Effect, { type: "preventDamage" }>; from_?: ChosenSource } | null;
   pendingClash: { from: number; result: "win" | "lose" } | null;
   pendingVote: { from: number; option: string; tie: boolean } | null;
@@ -386,7 +386,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingFromHand = null;
     if (c.pendingCastAlt) for (const e of result.effects.slice(c.pendingCastAlt.from)) e.ifCastAlt = c.pendingCastAlt.kind;
     c.pendingCastAlt = null;
-    if (c.pendingFlip) for (const e of result.effects.slice(c.pendingFlip.from)) e.ifFlip = c.pendingFlip.result;
+    if (c.pendingFlip) for (const e of result.effects.slice(c.pendingFlip.from)) { if (c.pendingFlip.minWins !== undefined) e.ifFlipsWon = c.pendingFlip.minWins; else e.ifFlip = c.pendingFlip.result; }
     c.pendingFlip = null;
     if (c.pendingClash) for (const e of result.effects.slice(c.pendingClash.from)) e.ifClash = c.pendingClash.result;
     c.pendingClash = null;

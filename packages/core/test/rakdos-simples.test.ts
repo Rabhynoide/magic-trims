@@ -67,7 +67,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Fiery Gambit", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos", "Goblin Traprunner"]);
+const EN_COURS = new Set(["Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -189,5 +189,78 @@ describe("Rakdos, the Showstopper", () => {
     const { g, bear, ogre } = enter(true, true);
     expect(alive(g, bear)).toBe(true);
     expect(alive(g, ogre)).toBe(true);
+  });
+});
+
+describe("Fiery Gambit", () => {
+  function cast(...issues: boolean[]) {
+    let g = toMain(newTestGame(2));
+    let victim: string, gambit: string;
+    [g, victim] = put(g, "p2", creature("Ours", 3, 3));
+    [g, gambit] = inHand(g, "p1", real("Fiery Gambit"));
+    g = act(mana(g, "p1", "CCR"), "p1", { type: "castSpell", cardId: gambit, targets: [{ kind: "card", id: victim }] });
+    g = pieces(g, ...issues);
+    return { g, victim };
+  }
+  /** Répond aux questions « continuer ? » dans l'ordre donné, puis résout. */
+  function resolveWith(g: GameState, ...answers: ("continue" | "stop")[]): GameState {
+    g = resolveAll(g);
+    for (const a of answers) g = resolveAll(act(g, "p1", { type: "chooseReplacement", optionId: a }));
+    return g;
+  }
+
+  it("un tirage perdu d'emblée : le sort n'a aucun effet", () => {
+    const { g: g0, victim } = cast(false);
+    const g = resolveAll(g0);
+    expect(g.cards[victim]!.zone).toBe("battlefield");
+    expect(g.cards[victim]!.damage ?? 0).toBe(0);
+    expect(g.players.p2!.life).toBe(40);
+  });
+
+  it("un tirage gagné puis arrêt : 3 blessures à la créature, rien aux adversaires", () => {
+    const { g: g0, victim } = cast(true);
+    const g = resolveWith(g0, "stop");
+    expect(g.cards[victim]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(40);
+  });
+
+  it("deux tirages gagnés puis arrêt : la créature meurt et chaque adversaire perd 6 PV", () => {
+    const { g: g0, victim } = cast(true, true);
+    const g = resolveWith(g0, "continue", "stop");
+    expect(g.cards[victim]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(34);
+  });
+
+  it("deux gagnés puis un perdu : aucun effet, même après avoir choisi de continuer", () => {
+    const { g: g0, victim } = cast(true, true, false);
+    const g = resolveWith(g0, "continue", "continue");
+    expect(g.cards[victim]!.zone).toBe("battlefield");
+    expect(g.players.p2!.life).toBe(40);
+  });
+
+  it("trois tirages gagnés : le joueur pioche neuf cartes et dégage ses terrains", () => {
+    const { g: g0 } = cast(true, true, true);
+    const handBefore = g0.players.p1!.zones.hand.length;
+    const g = resolveWith(g0, "continue", "continue", "stop");
+    expect(g.players.p1!.zones.hand.length).toBe(handBefore + 9);
+    expect(g.players.p2!.life).toBe(34);
+  });
+});
+
+describe("Goblin Traprunner", () => {
+  it("à l'attaque : trois pièces, un Gobelin engagé et attaquant par tirage gagné", () => {
+    let g = newTestGame(2);
+    let runner: string;
+    [g, runner] = put(g, "p1", real("Goblin Traprunner"));
+    g = toMain(g);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: runner, defender: "p2" }] });
+    g = triggerThenPieces(g, true, false, true);
+    const goblins = g.players.p1!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]?.name === "Goblin Token" || g.cards[id]!.isToken);
+    expect(goblins).toHaveLength(2);
+    for (const id of goblins) {
+      expect(g.cards[id]!.tapped).toBe(true);
+      expect(g.combat?.attackers?.[id] ?? g.cards[id]!.attacking).toBeTruthy();
+    }
   });
 });
