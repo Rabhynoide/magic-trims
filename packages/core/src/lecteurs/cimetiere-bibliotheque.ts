@@ -62,6 +62,18 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^return it to your hand$/i);
     return true;
   }
+  // Continue? : « Choose up to four target creature cards in your graveyard that were put there from the battlefield this turn. Return them to the battlefield. »
+  // (cibles choisies au lancement, 601.2c ; celles qui ne sont plus légales à la résolution sont ignorées, 608.2b).
+  if ((m = /^choose up to (one|two|three|four|five|six|seven) target (.+?) cards? in your graveyard( that (?:was|were) put there from (?:anywhere|the battlefield) this turn)?$/i.exec(s)) &&
+    /^return (?:them|those cards|that card|it) to the battlefield\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parseGraveyardTarget(`target ${m[2]!} card in your graveyard${(m[3] ?? "").replace(/\bwere\b/i, "was")}`);
+    const n = amount(m[1]!);
+    if (filter && typeof n === "number") {
+      result.effects.push({ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, max: n }), to: "battlefield" });
+      followUps.push(/^return (?:them|those cards|that card|it) to the battlefield$/i);
+      return true;
+    }
+  }
   // Moira, Urborg Haunt : « Return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn. » (ordre des mots inversé).
   if ((m = /^return to the battlefield (target .+ card in your graveyard(?: that was put there from (?:anywhere|the battlefield) this turn)?)$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
     const filter = parseGraveyardTarget(m[1]!)!;

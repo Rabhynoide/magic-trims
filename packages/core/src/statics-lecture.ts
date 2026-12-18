@@ -592,6 +592,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^as long as ~ is monstrous, it has ((?:[a-z]+)(?:(?:,| and|, and) [a-z]+)*)$/i.exec(l))) return { kind: "monstrousKeywords", keywords: keywordList(m[1]!).map((k) => k.toLowerCase()) };
   if ((m = /^if a source an opponent controls would deal damage to you, prevent (\d+) of that damage$/i.exec(l))) return { kind: "preventSome", amount: parseInt(m[1]!, 10) };
   if (/^if equipped creature would be dealt damage, prevent that damage and put that many \+1\/\+1 counters on it$/i.test(l)) return { kind: "damageToCounters" };
+  // Anti-Venom, Horrifying Healer : « If damage would be dealt to ~, prevent that damage and put that many +1/+1 counters on him. » (sur lui-même).
+  if (/^if damage would be dealt to ~, prevent that damage and put that many \+1\/\+1 counters on (?:it|him|her|~)$/i.test(l)) return { kind: "damageToCounters", self: true };
   // Undead Alchemist : « If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. »
   if ((m = /^if an? (.+? you control) would deal combat damage to a player, instead that player mills that many cards$/i.exec(l))) {
     const filter = parsePermanentFilter(m[1]!);

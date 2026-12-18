@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Baldin, délicates (Opus, PR 818) : Anti-Venom (« if he was cast », blessures → marqueurs sur lui, 615.5/615.12), Continue? (jusqu'à 4 cartes mortes ce tour), Rolling Stones (seigneur « can attack as though … defender ») | 135 | 20 488 → 20 492 | 15 cartes simples dans un autre fil |
 | 18/12 | Restes simples de #73 #75 #77 (Sonnet) : « counter that spell or ability unless its controller pays » (Frost Titan, Diffusion Sliver), « put it on the bottom / third from the top » à la mort (Murderous Rider, Enigma Sphinx), « put that card onto the battlefield » (Disa, The Reaper, It That Betrays), Cloud (Équipement à l'arrivée) | 134 | 20 475 → 20 489 (+14) | Avacyn / Marchesa / Resurrection Orb / Desert Warfare (retour « à la prochaine étape de fin » : fil Opus), Unsettled Mariner (« you » ciblé), Colossal Grave-Reaver, Heralds, Next of Kin |
 | 18/12 | Toph, the First Metalbender, cartes simples (Sonnet) : terrapliage (earthbend, 701.66), tuteurs (Brightglass, Moonsilver Key, Scapeshift, Urza's Saga), Winter Orb (502.3), Voice of Victory, Ethersworn Canonist, Bumi Unleashed (combat en plus), crime (700.13) ; 20 / 20 full | 133 | 20 473 Commander full (+63) | « whenever a player earthbends » (701.66b) non émis |
 | 18/12 | Surveil #93 (Sonnet) : B'Elanna Torres, Scrapper (« Surveil 2, then you may reveal… draw / marqueurs ») ; reste River Song | 132 | +1 (PR 814) | suite : restes de #73 #75 #77 #94 |
