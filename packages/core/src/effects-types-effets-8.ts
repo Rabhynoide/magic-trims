@@ -11,6 +11,10 @@ import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
 
 export type EffectPart8 =
+  /** Rakdos, the Showstopper : « flip a coin for each creature that isn't a Demon, Devil, or Imp » (un tirage pile ou face par permanent du filtre, 705.2 : sans gagnant). */
+  | { type: "flipCoinEach"; filter: PermanentFilter }
+  /** « Destroy each creature whose coin comes up tails » : suite de `flipCoinEach`. */
+  | { type: "destroyCoinTails" }
   /** « Flip a coin. If you lose the flip, ~ deals 3 damage to you. » */
   | { type: "coinFlipDamage"; amount: number }
   /** « Shuffle ~ and your graveyard into their owner's library. » */

@@ -59,9 +59,15 @@ function settle(g: GameState, max = 80): GameState {
 /** Passe le tour de `from` puis celui de l'autre joueur et résout l'entretien de `from` (ses déclencheurs de début d'entretien). */
 const toUpkeepOf = (g: GameState, id: string, other: string): GameState => settle(endTurn(settle(endTurn(g, id)), other));
 
+/** Fait passer la priorité jusqu'à ce qu'une capacité soit sur la pile (le sort est résolu), puis règle les pièces et résout le reste. */
+function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
+  for (let i = 0; i < 10 && !g.stack.some((id) => g.cards[id]?.ability); i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+  return settle(pieces(g, ...issues));
+}
+
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Rakdos, the Showstopper", "Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Fiery Gambit", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos", "Goblin Traprunner"]);
+const EN_COURS = new Set(["Rakdos, Lord of Riots", "Raphael, Fiendish Savior", "Demonic Covenant", "Fiery Gambit", "Kardur, Doomscourge", "Bloodline Bidding", "Tide of War", "Desecration Demon", "Planar Chaos", "Goblin Traprunner"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -147,5 +153,41 @@ describe("Spawn of Mayhem", () => {
     // 11 → 10 : 10 PV ou moins après la blessure, un marqueur.
     expect(g.players.p1!.life).toBe(10);
     expect(counters(g, spawn, "+1/+1")).toBe(1);
+  });
+});
+
+describe("Rakdos, the Showstopper", () => {
+  const alive = (g: GameState, id: string) => g.cards[id]!.zone === "battlefield";
+  function enter(...issues: boolean[]) {
+    let g = toMain(newTestGame(2));
+    let demon: string, bear: string, ogre: string, rakdos: string;
+    [g, demon] = put(g, "p2", creature("Diablotin", 1, 1, { typeLine: "Creature — Imp" }));
+    [g, bear] = put(g, "p2", creature("Ours", 2, 2));
+    [g, ogre] = put(g, "p1", creature("Ogre", 3, 3));
+    [g, rakdos] = inHand(g, "p1", real("Rakdos, the Showstopper"));
+    g = triggerThenPieces(act(mana(g, "p1", "CCCCBR"), "p1", { type: "castSpell", cardId: rakdos }), ...issues);
+    return { g, demon, bear, ogre, rakdos };
+  }
+
+  it("une pièce par créature qui n'est ni Démon, ni Diable, ni Diablotin : face = détruite ; les autres ne sont pas concernées", () => {
+    const { g, demon, bear, ogre, rakdos } = enter(true, false);
+    // Deux créatures concernées (Ours, Ogre), une pile et une face : exactement une est détruite.
+    expect([alive(g, bear), alive(g, ogre)].filter((x) => !x)).toHaveLength(1);
+    expect(alive(g, demon)).toBe(true);
+    expect(alive(g, rakdos)).toBe(true);
+  });
+
+  it("toutes les pièces sur face : toutes les créatures concernées sont détruites, pas Rakdos ni le Diablotin", () => {
+    const { g, demon, bear, ogre, rakdos } = enter(false, false);
+    expect(alive(g, bear)).toBe(false);
+    expect(alive(g, ogre)).toBe(false);
+    expect(alive(g, demon)).toBe(true);
+    expect(alive(g, rakdos)).toBe(true);
+  });
+
+  it("toutes les pièces sur pile : rien n'est détruit", () => {
+    const { g, bear, ogre } = enter(true, true);
+    expect(alive(g, bear)).toBe(true);
+    expect(alive(g, ogre)).toBe(true);
   });
 });

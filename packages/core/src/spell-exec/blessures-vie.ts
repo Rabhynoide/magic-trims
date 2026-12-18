@@ -381,6 +381,23 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "flipCoinEach": {
+      // 705.2 : pile ou face seulement ; la pièce est lancée par le contrôleur de l'effet, qui préfère « pile » pour ses créatures et « face » pour les autres.
+      state.coinTails = [];
+      for (const p of allMatching(effect.filter)) {
+        const heads = flipCoin(g, caster.id, { headsTails: true, prefer: p.controllerId === caster.id, label: `pour ${cardName(g, p)}` });
+        if (!heads) state.coinTails.push(p.instanceId);
+      }
+      break;
+    }
+    case "destroyCoinTails": {
+      for (const id of state.coinTails ?? []) {
+        const p = g.cards[id];
+        if (p) destroy(p);
+      }
+      state.coinTails = [];
+      break;
+    }
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
       state.flipWon = flipCoin(g, caster.id);

@@ -23,6 +23,8 @@ interface EffectState {
   sacrificeUnable?: PlayerId[];
   /** Entrapment Maneuver : « that creature's toughness » après « sacrifices an attacking creature » (dernière créature sacrifiée par l'effet). */
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
+  /** Rakdos, the Showstopper : les permanents dont la pièce est tombée sur face (« tails ») pour `flipCoinEach`. */
+  coinTails?: CardInstanceId[];
   /** Pile ou face (705) : le dernier tirage a-t-il été gagné ? */
   flipWon?: boolean;
   /** Dé (706) : le dernier résultat. */
