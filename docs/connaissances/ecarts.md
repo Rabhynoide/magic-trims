@@ -72,6 +72,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).
 
 - Rikku, Asura Seer : « can't be blocked by creatures your opponents control » lu « ne peut pas être bloquée » (la précision est ignorée) ; « one or more counters » se déclenche une fois par sorte de marqueur posée (PR 787).
+- 608.2h Andúril, Flame of the West : « If that creature is legendary » lit la ligne de type actuelle de la créature ; partie du champ de bataille, sa ligne imprimée au lieu de ses dernières informations connues (diffère seulement si un effet la rendait légendaire) (PR à venir).
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
 - 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).

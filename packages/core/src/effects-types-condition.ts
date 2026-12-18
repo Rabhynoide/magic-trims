@@ -84,4 +84,6 @@ export type Effect = EffectBase & {
   ifEventPlayerRad?: "none" | "some";
   /** Aradesh, the Founder : « If that creature's power is 4 or greater, … » (la créature de l'événement, à la résolution). */
   ifEventPower?: number;
+  /** Andúril, Flame of the West : « If that creature is legendary, instead … » : la créature de l'événement est (ou non, `not`) légendaire à la résolution (608.2h si elle est partie). */
+  ifEventLegendary?: { not?: boolean };
 };

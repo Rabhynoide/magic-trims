@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Deck Rograkh & Ardenn, carte délicate (Opus) : Andúril, jetons « instead » engagés et attaquants si la créature équipée est légendaire | 111 | 20 132 → 20 133 | 20 cartes simples du deck dans un autre fil |
 | 17/12 | Deck Tidus, cartes délicates (Opus) : proliférer deux fois, coût « remove N counters from among … », prévention → marqueurs, mana triple | 109 | 20 027 → 20 050 | cartes simples du deck dans un autre fil |
 | 17/12 | Deck Tidus, cartes simples (Sonnet) : déclencheurs de marqueurs, mots-clés à la mort, coût alternatif par sacrifice, mana « prochain sort », verrou de points de vie | 110 | 20 050 → 20 131 | deck Tidus terminé à 100 % |
 | 16/12 | Deck Jorn, God of Winter, cartes simples (Sonnet) | 105 | 20 004 → 20 027 | deck à 100 % avec le lot délicat |

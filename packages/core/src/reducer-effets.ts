@@ -104,6 +104,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
       if (!ev || ev.zone !== "battlefield" || !isCreature(g, ev) || creatureStats(g, ev).power < effect.ifEventPower) continue;
     }
+    if (effect.ifEventLegendary) {
+      const ev = source.ability?.eventCardId ? g.cards[source.ability.eventCardId] : undefined;
+      if (!ev || /\bLegendary\b/.test(currentTypeLine(g, ev)) === !!effect.ifEventLegendary.not) continue;
+    }
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;
       const has = d.which === "monarch" ? g.monarch === caster.id : d.which === "initiative" ? g.initiative === caster.id : (caster.completedDungeons?.length ?? 0) > 0;
