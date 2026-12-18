@@ -108,6 +108,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "jusqu-a-ton-prochain-tour-en-tete", example: "Until your next turn, target creature an opponent controls can't be blocked.", from: /^until your next turn, ((?!whenever\b)[^,]*\btarget\b[^,]+?)(\.?)$/i, to: "$1 until your next turn$2" },
   // Massacre Girl : « each creature other than Massacre Girl gets -1/-1 until end of turn » = « each other creature » (la source exclue).
   { id: "chaque-autre-que-soi", example: "Each creature other than this creature gets -1/-1 until end of turn.", from: /\beach (creature|permanent) other than (?:~|this creature)(?= )/gi, to: "each other $1" },
+  // Priest of Forgotten Gods : « You add {B}{B} and draw a card. » (« You » en trop dans l'Oracle) = « Add {B}{B} and draw a card. »
+  { id: "you-add-mana", example: "You add {B}{B} and draw a card.", from: /^You add (?=\{)/, to: "Add " },
   { id: "un-ou-deux", example: "Tap one or two target creatures.", from: /\bone or two\b/gi, to: "up to two" },
   { id: "ce-montant", example: "Whenever a source you control deals noncombat damage to an opponent, this creature deals that amount of damage to target creature that player controls.", from: /\bthat amount of damage\b/gi, to: "that much damage" },
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },

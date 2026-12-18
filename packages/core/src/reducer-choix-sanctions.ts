@@ -54,7 +54,11 @@ export function choixSanctions(c: ContexteChoix, effect: Effect, index: number):
     const total = effect.repeatX ? Math.max(0, card.xValue ?? 0) : 1;
     // Liste des adversaires figée au début (800.4a : un joueur qui quitte la partie en cours de résolution est sauté, sans décaler les autres).
     const st = card.loopState ?? { index, done: 0, player: 0 };
-    if (!st.players) st.players = opponentsOf(g, controller.id).map((p) => p.id);
+    if (!st.players) {
+      // Starseer Mentor : seul l'adversaire visé (si la cible est devenue illégale, personne : 608.2b).
+      const tgt = effect.target !== undefined ? targets[effect.target] : undefined;
+      st.players = effect.target !== undefined ? (tgt?.kind === "player" && legal[effect.target] ? [tgt.id] : []) : opponentsOf(g, controller.id).map((p) => p.id);
+    }
     const opps = st.players;
     const present = (id: string | undefined) => !!id && !!g.players[id] && !g.players[id]!.hasConceded;
     if (answer) {

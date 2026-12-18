@@ -357,6 +357,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       const p = id ? g.players[id] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
+    if ("targetsFrom" in who) {
+      const ps: PlayerState[] = [];
+      for (let i = who.targetsFrom; i < targets.length; i++) {
+        const p = player(i);
+        if (p && !p.hasConceded && !ps.includes(p)) ps.push(p);
+      }
+      return apnap(ps);
+    }
     const p = player(who.target);
     return p ? [p] : [];
   };
@@ -364,7 +372,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
   // résolution y écrit le plus souvent (marqueurs, bonus…) et relit ensuite la même référence.
   const card = (i: number) => (legal[i] && targets[i]?.kind === "card" && g.cards[targets[i]!.id] ? editCard(g, targets[i]!.id) : undefined);
   const player = (i: number) => (legal[i] && targets[i]?.kind === "player" ? g.players[targets[i]!.id] : undefined);
-  const destroy = (stale: CardInstance): boolean => {
+  const destroy = (stale: CardInstance, noRegen = false): boolean => {
     // Effet « tous » : la liste est faite avant la boucle ; un objet déjà parti (jeton Aura tombé avec son hôte, 704.5m / 111.7) est sauté.
     const c = g.cards[stale.instanceId];
     if (!c || c.zone !== "battlefield") return false;
@@ -372,7 +380,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       log(g, null, `${cardName(g, c)} est indestructible.`);
       return false;
     }
-    if (replaceDestruction(g, c)) return false;
+    if (replaceDestruction(g, c, noRegen)) return false;
     const name = cardName(g, c);
     // Le journal dit la destruction avant ses suites (aura qui tombe, capacités « dies ») : c'est l'ordre réel.
     log(g, null, `${name} est détruit(e).`);

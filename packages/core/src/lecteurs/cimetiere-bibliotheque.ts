@@ -62,6 +62,12 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^return it to your hand$/i);
     return true;
   }
+  // Moira, Urborg Haunt : « Return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn. » (ordre des mots inversé).
+  if ((m = /^return to the battlefield (target .+ card in your graveyard(?: that was put there from (?:anywhere|the battlefield) this turn)?)$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
+    const filter = parseGraveyardTarget(m[1]!)!;
+    result.effects.push({ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to: "battlefield" });
+    return true;
+  }
   // Ghost of Ramirez DePietro : « choose up to one target card in a graveyard that was discarded or put there from a library this turn. Put that card into its owner's hand. »
   if ((m = /^choose (up to one )?(target (?:.+ )?card in a graveyard that was discarded or put there from a library this turn)$/i.exec(s)) &&
     parseGraveyardTarget(m[2]!) &&

@@ -153,7 +153,7 @@ export interface ThisWay {
 /** Qui subit l'effet : « you », une cible, ou le joueur de l'événement déclencheur (« that player », « they »). */
 /** `defending` : « defending player » (le joueur qu'attaque la source : Afflict). */
 /** `gift` : l'adversaire choisi en promettant le cadeau du sort (702.174a). */
-export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | { controllerOf: number } | VillainWho;
+export type Who = "you" | "opponents" | "all" | "event" | "defending" | /** Le joueur attaquant (joueur actif, 506.2). */ "attacking" | /** Le propriétaire de la source (Yes Man). */ "owner" | /** Fraying Sanity : le joueur enchanté par l'Aura source (« enchanted player »). */ "enchanted" | "gift" | { target: number } | /** Priest of Forgotten Gods : « any number of target players » : tous les joueurs ciblés à partir de cet indice (dans l'ordre APNAP). */ { targetsFrom: number } | { controllerOf: number } | VillainWho;
 
 /** Choix scélérat (701.55) : les joueurs qui, face au choix de l'effet `villain`, ont pris l'option `option` (0 ou 1), une fois par choix fait. */
 /** « It's a 2/2 Cyberman artifact creature » : ce qu'est le permanent face cachée (708.2a). */

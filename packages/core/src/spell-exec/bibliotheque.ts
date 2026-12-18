@@ -1119,6 +1119,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "revealTopToHandLoseLife": {
+      // Dark Confidant : la carte est révélée, mise en main, puis le joueur perd autant de PV que sa valeur de mana (une carte sans coût de mana : 0, 202.3).
+      const top = caster.zones.library[0];
+      if (!top) break;
+      const topCard = g.cards[top]!;
+      addRevealed(g, topCard, g.turnOrder);
+      announceReveal(g, caster.id, [top]);
+      const mv = g.cardData[topCard.cardId]?.manaValue ?? 0;
+      log(g, null, `${caster.name} révèle ${cardName(g, topCard)} et la met dans sa main.`);
+      moveCardTo(g, top, "hand", "top");
+      if (mv > 0) changeLife(g, caster.id, -mv);
+      break;
+    }
     case "revealTopCastSharingType": {
       // Descendants' Path : la carte est révélée ; lancée gratuitement (608.2g) si c'est une créature qui partage un type avec une créature que l'on contrôle, sinon (ou si on ne la lance pas) elle va dessous.
       const top = caster.zones.library[0];

@@ -95,6 +95,18 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "takeControl", chosen: true, ...(m[2] ? { untilEndOfTurn: true } : {}) });
     return true;
   }
+  // Priest of Forgotten Gods : « Any number of target players each lose 2 life and sacrifice a creature of their choice. » (115.1 : de zéro à tous les joueurs, chacun choisit sa créature, 101.4).
+  if ((m = /^any number of target players each lose (\d+) life and sacrifice a creature of their choice$/i.exec(s))) {
+    const who = { targetsFrom: target({ label: "joueur", player: true, anyNumber: true }) };
+    result.effects.push({ type: "life", who, amount: -parseInt(m[1]!, 10) }, { type: "sacrificeMany", who, count: 1, filter: { types: ["creature"], notTypes: [], controller: "you" } });
+    return true;
+  }
+  // Fell the Mighty : « Destroy all creatures with power greater than target creature's power. »
+  if ((m = /^destroy all (creatures) with power greater than target (creature)'s power$/i.exec(s))) {
+    const f = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[1]!)!, powerGreaterThanTarget: target({ label: permanentLabel(f), permanent: f }) });
+    return true;
+  }
   if ((m = /^(?:then )?destroy all other (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent") && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "destroyAll", filter: parsePermanentFilter(m[1]!)!, exceptChosen: true });
     return true;

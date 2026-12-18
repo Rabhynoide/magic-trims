@@ -742,6 +742,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^once during each of your turns, you may cast an? (?:(?!artifact|creature|enchantment|planeswalker)([a-z]+) )?(artifact|creature|enchantment|planeswalker) spell from your graveyard$/i.exec(l))) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, spellTypes: [m[2]!.toLowerCase()], ...(m[1] ? { spellSubtype: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() } : {}) };
   }
+  // Defiler of Faith : « As an additional cost to cast white permanent spells, you may pay 2 life. Those spells cost {W} less to cast if you paid life this way. This effect reduces only the amount of white mana you pay. »
+  if ((m = /^as an additional cost to cast (white|blue|black|red|green) permanent spells, you may pay (\d+) life\. those spells cost \{([WUBRG])\} less to cast if you paid life this way\. this effect reduces only the amount of (white|blue|black|red|green) mana you pay$/i.exec(line.replace(/\.$/, "").trim())) && COLOR_WORDS[m[1]!.toLowerCase()] === m[3]!.toUpperCase() && m[1]!.toLowerCase() === m[4]!.toLowerCase()) {
+    return { kind: "optionalLifeCost", color: m[3]!.toUpperCase(), life: parseInt(m[2]!, 10) };
+  }
+  // Lurrus of the Dream-Den : « Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard. »
+  if ((m = /^once during each of your turns, you may cast a permanent spell with mana value (\d+) or less from your graveyard$/i.exec(l))) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, maxManaValue: parseInt(m[1]!, 10) };
+  }
   // Muldrotha : « During each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard. »
   if (/^during each of your turns, you may play a land and cast a permanent spell of each permanent type from your graveyard$/i.test(l)) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: true, once: "yourTurn", exileIfLeaves: false, perType: true };
