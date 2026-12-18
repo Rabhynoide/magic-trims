@@ -381,6 +381,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "sacrificeBlockCreatures": {
+      // Chaque créature est sacrifiée par son contrôleur (701.21) ; la liste est établie avant : un sacrifice ne change pas les autres.
+      const ids = effect.which === "blocking" ? Object.keys(g.combat?.blockers ?? {}) : [...new Set(Object.values(g.combat?.blockers ?? {}))];
+      for (const id of ids) {
+        const p = g.cards[id];
+        if (p && p.zone === "battlefield") sacrificePermanent(g, p);
+      }
+      break;
+    }
     case "flipCoins": {
       // 705 : chaque pièce est un tirage gagné ou perdu (« Whenever you win a coin flip » se déclenche pour chacun).
       state.flipsWon = 0;

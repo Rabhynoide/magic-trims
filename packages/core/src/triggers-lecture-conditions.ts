@@ -201,6 +201,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you roll an? (\d+) or higher$/i.exec(t))) return { on: "diceRolled", whose: "you", min: parseInt(m[1]!, 10) };
   if ((m = /^(you|a player|an opponent) (win|lose)s? a coin flip$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)!, won: m[2]!.toLowerCase() === "win" };
   if ((m = /^(you|a player|an opponent) flips? a coin$/i.exec(t))) return { on: "coinFlip", whose: whose(m[1]!)! };
+  if (/^one or more creatures block$/i.test(t)) return { on: "blockersDeclared" };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };

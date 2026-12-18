@@ -69,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Tide of War", "Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Desecration Demon", "Planar Chaos"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -444,5 +444,33 @@ describe("Bloodline Bidding", () => {
     expect(g.cards[b]!.zone).toBe("battlefield");
     expect(g.cards[other]!.zone).toBe("graveyard");
     expect(g.cards[theirs]!.zone).not.toBe("battlefield");
+  });
+});
+
+describe("Tide of War", () => {
+  function blockWith(win: boolean) {
+    let g = newTestGame(2);
+    let att: string, blk: string;
+    [g] = put(g, "p1", real("Tide of War"));
+    [g, att] = put(g, "p1", creature("Attaquant", 2, 2));
+    [g, blk] = put(g, "p2", creature("Bloqueur", 2, 2));
+    g = toMain(g);
+    g = act(g, "p1", { type: "nextStep", to: "declareAttackers" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: att, defender: "p2" }] });
+    g = act(g, "p1", { type: "nextStep", to: "declareBlockers" });
+    g = act(pieces(g, win), "p2", { type: "declareBlockers", blocks: [{ cardId: blk, attackerId: att }] });
+    return { g: settle(g), att, blk };
+  }
+
+  it("tirage gagné : la créature qui bloque est sacrifiée par son contrôleur", () => {
+    const { g, att, blk } = blockWith(true);
+    expect(g.cards[blk]!.zone).toBe("graveyard");
+    expect(g.cards[att]!.zone).toBe("battlefield");
+  });
+
+  it("tirage perdu : la créature bloquée est sacrifiée par son contrôleur", () => {
+    const { g, att, blk } = blockWith(false);
+    expect(g.cards[att]!.zone).toBe("graveyard");
+    expect(g.cards[blk]!.zone).toBe("battlefield");
   });
 });

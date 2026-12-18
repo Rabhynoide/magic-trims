@@ -97,6 +97,8 @@ export type TriggerEvent =
   /** Les bloqueurs de `defender` sont déclarés et des créatures de `playerId` qui l'attaquent ne sont pas bloquées. */
   | { type: "unblocked"; playerId: PlayerId; defender: PlayerId; cardIds: CardInstanceId[] }
   | { type: "blocks"; cardId: CardInstanceId }
+  /** Tide of War : « whenever one or more creatures block » : les bloqueurs d'une déclaration (un seul événement par déclaration de `playerId`). */
+  | { type: "blockersDeclared"; playerId: PlayerId; blockers: CardInstanceId[] }
   /** Une créature attaquante devient bloquée (509.1h) : « Whenever ~ becomes blocked ». */
   | { type: "blocked"; cardId: CardInstanceId }
   /** Une créature est déclarée bloqueur de `cardId` : « becomes blocked by a creature » (509.3d), une fois par bloqueur. */
@@ -265,6 +267,8 @@ type TriggerConditionBase =
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }
+  /** Tide of War : « Whenever one or more creatures block ». */
+  | { on: "blockersDeclared" }
   /** « Whenever you win a coin flip » (`won`) / « Whenever you lose a coin flip » (`won: false`) / « Whenever a player flips a coin ». */
   | { on: "coinFlip"; whose: Whose; won?: boolean }
   | { on: "diceRolled"; whose: Whose; /** Mr. House : « whenever you roll a 4 or higher ». */ min?: number }

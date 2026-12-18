@@ -21,6 +21,11 @@ export function lireCombatControle(c: Lecture): boolean {
     c.result.effects.push({ type: "commandersFromCommandZone" });
     return true;
   }
+  // Tide of War : « each blocking creature is sacrificed by its controller », « each blocked creature is sacrificed by its controller ».
+  if ((c.s.match(/^each (blocking|blocked) creature is sacrificed by its controller$/i))) {
+    c.result.effects.push({ type: "sacrificeBlockCreatures", which: /blocking/i.test(c.s) ? "blocking" : "blocked" });
+    return true;
+  }
   const { cardName, result, target, sentences, lastFightable, followUps } = c;
   const { s } = c;
   const { sentence } = c;

@@ -278,6 +278,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       // 509.3d : « becomes blocked by a creature » se déclenche une fois par bloqueur.
       emit(g, { type: "blockedBy", cardId: attackerId, blockerId: cardId });
     }
+    if (blocks.length > 0) emit(g, { type: "blockersDeclared", playerId: actor.id, blockers: blocks.map((b) => b.cardId) });
     // La menace : bloquée par deux créatures ou plus, ou pas du tout.
     for (const attackerId of Object.keys(combat.attackers)) {
       const count = Object.values(combat.blockers).filter((a) => a === attackerId).length;

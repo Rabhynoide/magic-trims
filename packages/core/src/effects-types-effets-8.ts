@@ -11,6 +11,8 @@ import { type EffectPart6 } from "./effects-types-effets-6.js";
 import { type EffectPart7 } from "./effects-types-effets-7.js";
 
 export type EffectPart8 =
+  /** Tide of War : « each blocking creature is sacrificed by its controller » / « each blocked creature … » (les créatures en train de bloquer / bloquées dans le combat). */
+  | { type: "sacrificeBlockCreatures"; which: "blocking" | "blocked" }
   /** Goblin Traprunner : « Flip three coins » (705) : le nombre de tirages gagnés sert à « for each flip you win ». */
   | { type: "flipCoins"; count: number }
   /** Fiery Gambit : « Flip a coin until you lose a flip or choose to stop flipping » : le joueur choisit de continuer après chaque tirage gagné. */

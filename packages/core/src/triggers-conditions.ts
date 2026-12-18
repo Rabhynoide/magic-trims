@@ -482,6 +482,8 @@ export function conditionMatches(
     case "coinFlip":
       if (c.on !== "coinFlip" || (c.won !== undefined && c.won !== event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "blockersDeclared":
+      return c.on === "blockersDeclared";
     case "clashed":
       if (c.on !== "clashed" || (c.won && !event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
