@@ -74,6 +74,8 @@ export interface ManaOption {
   noUntapNext?: boolean;
   /** Raucous Audience : « If you control a creature with power 4 or greater, add {G}{G} instead » : remplace `mana` si la condition est vraie à l'activation. */
   insteadIfPower?: { minPower: number; mana: ManaType[] };
+  /** Ugin's Labyrinth : « If a card is exiled with this land, add {C}{C} instead » (607.2a) : remplace `mana` si une carte est exilée avec la source (empreinte), jugé à l'activation. */
+  insteadIfExiled?: ManaType[];
   /** Tainted Isle, Tainted Field : « Activate only if you control a Swamp » (602.5b) : le texte de la condition, jugé à l'activation par le moteur (`parseStaticCondition`) ; sans elle, ce choix n'est pas proposé. */
   activateIf?: string;
   /** Yuna, Grand Summoner : « When you next cast a creature spell this turn, that creature enters with two additional +1/+1 counters on it » (capacité retardée créée à l'activation, 603.7). */
@@ -93,11 +95,12 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
   let life = 0;
   let noUntapNext = false;
   let insteadIfPower: ManaOption["insteadIfPower"];
+  let insteadIfExiled: ManaType[] | undefined;
   let activateIf: string | undefined;
   let nextCast: ManaOption["nextCast"];
   const add = (mana: ManaType[]) => {
-    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext && o.insteadIfPower?.mana.join() === insteadIfPower?.mana.join() && o.activateIf === activateIf)) {
-      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}), ...(insteadIfPower ? { insteadIfPower } : {}), ...(activateIf ? { activateIf } : {}), ...(nextCast ? { nextCast } : {}) });
+    if (mana.length > 0 && !options.some((o) => o.mana.join() === mana.join() && !!o.only === !!only && (o.damage ?? 0) === damage && (o.life ?? 0) === life && !!o.noUntapNext === noUntapNext && o.insteadIfPower?.mana.join() === insteadIfPower?.mana.join() && o.insteadIfExiled?.join() === insteadIfExiled?.join() && o.activateIf === activateIf)) {
+      options.push({ mana, ...(only ? { only } : {}), ...(damage > 0 ? { damage } : {}), ...(life > 0 ? { life } : {}), ...(noUntapNext ? { noUntapNext } : {}), ...(insteadIfPower ? { insteadIfPower } : {}), ...(insteadIfExiled ? { insteadIfExiled } : {}), ...(activateIf ? { activateIf } : {}), ...(nextCast ? { nextCast } : {}) });
     }
   };
 
@@ -131,6 +134,8 @@ export function manaOptionsDetailed(typeLine: string, oracleText: string, comman
     activateIf = maxSpeed ? "your speed is 4" : /(?:^|\.)\s*Activate only if ([^.]+?)\.?\s*$/i.exec(rest)?.[1];
     const instead = /If you control an? creature with power (\d+) or greater, add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
     insteadIfPower = instead ? { minPower: Number(instead[1]), mana: [...instead[2]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) } : undefined;
+    const insteadEx = /If a card is exiled with (?:this \w+|~|it), add ((?:\{[WUBRGC]\})+) instead\./i.exec(rest);
+    insteadIfExiled = insteadEx ? [...insteadEx[1]!.matchAll(/\{([WUBRGC])\}/g)].map((x) => x[1] as ManaType) : undefined;
     // Relic of Sauron : « Add two mana in any combination of {U}, {B}, and/or {R}. » : chaque combinaison (multiensemble) de ces couleurs.
     const combo = /^(two|three) mana in any combination of ((?:\{[WUBRG]\}(?:,? and\/or |, | and\/or )?)+)$/i.exec(effect);
     if (combo) {

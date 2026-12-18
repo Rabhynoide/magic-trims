@@ -133,6 +133,21 @@ describe("résolution Scryfall", () => {
     expect(card.typeLine).toBe("Creature — Human Wizard");
   });
 
+  it("une carte à double face sans couleurs au niveau de la carte prend celles de sa face avant", () => {
+    const card = toCardData({
+      id: "y",
+      name: "Jorn, God of Winter // Kaldring, the Rimestaff",
+      set: "khm",
+      collector_number: "168",
+      card_faces: [
+        { name: "Jorn, God of Winter", type_line: "Legendary Snow Creature — God", colors: ["G"] },
+        { name: "Kaldring, the Rimestaff", type_line: "Legendary Snow Artifact", colors: [] },
+      ],
+    });
+    expect(card.colors).toEqual(["G"]);
+    expect(card.faces?.map((f) => f.colors)).toEqual([["G"], []]);
+  });
+
   it("résout un deck, se rabat sur le nom puis la recherche approximative", async () => {
     const { client } = fakeScryfall([
       scryfallCard("Krenko, Mob Boss", { type_line: "Legendary Creature — Goblin" }),

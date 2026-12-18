@@ -162,4 +162,20 @@ describe("Deck Ulalek : cartes simples", () => {
     g = resolveAll(g);
     expect(g.players.p1!.zones.graveyard).toContain(multi);
   });
+  it("Ugin's Labyrinth : {C}{C} au lieu de {C} quand une carte est exilée avec elle (607.2a)", () => {
+    let g = toMain(newTestGame(2));
+    let lab: string, big: string;
+    [g, lab] = put(g, "p1", real("Ugin's Labyrinth"));
+    g = act(g, "p1", { type: "tapForMana", cardId: lab });
+    expect(g.players.p1!.manaPool.C).toBe(1);
+    g = structuredClone(g);
+    g.cards[lab]!.tapped = false;
+    g.players.p1!.manaPool.C = 0;
+    [g, big] = inHand(g, "p1", fakeCard("Gros", { typeLine: "Artifact", manaCost: "{9}", manaValue: 9 }));
+    g = act(g, "p1", { type: "moveCard", cardId: big, to: "exile", force: true });
+    g = structuredClone(g);
+    g.cards[lab]!.imprinted = big;
+    g = act(g, "p1", { type: "tapForMana", cardId: lab });
+    expect(g.players.p1!.manaPool.C).toBe(2);
+  });
 });

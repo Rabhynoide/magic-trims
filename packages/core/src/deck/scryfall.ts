@@ -360,6 +360,7 @@ interface ScryfallFace {
   toughness?: string;
   loyalty?: string;
   defense?: string;
+  colors?: string[];
   oracle_id?: string;
   image_uris?: ScryfallImages;
 }
@@ -383,7 +384,7 @@ export function toCardData(raw: ScryfallCard): CardData {
     oracleText:
       raw.oracle_text ??
       (raw.card_faces ?? []).map((f) => f.oracle_text ?? "").filter(Boolean).join("\n//\n"),
-    colors: raw.colors ?? [],
+    colors: raw.colors ?? firstFace?.colors ?? [],
     colorIdentity: raw.color_identity ?? [],
     keywords: raw.keywords ?? [],
     commanderLegality: raw.legalities?.commander ?? "unknown",
@@ -410,6 +411,7 @@ export function toCardData(raw: ScryfallCard): CardData {
       if (f.toughness !== undefined) face.toughness = f.toughness;
       if (f.loyalty !== undefined) face.loyalty = f.loyalty;
       if (f.defense !== undefined) face.defense = f.defense;
+      if (f.colors !== undefined) face.colors = f.colors;
       // Cartes scindées ou à aventure : une seule image pour toutes les faces.
       const faceImage = toImages(f.image_uris ?? raw.image_uris);
       if (faceImage) face.image = faceImage;

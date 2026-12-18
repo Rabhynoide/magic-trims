@@ -111,7 +111,8 @@ function faceOfCard(g: GameState, card: CardInstance): FaceInfo {
     oracleText,
     power: face?.power ?? data.power,
     toughness: face?.toughness ?? data.toughness,
-    colors: data.colors ?? [],
+    // Carte à double face sans `colors` au niveau de la carte (Jorn // Kaldring) : couleurs de la face, ou à défaut celles de son coût de mana (105.2).
+    colors: face?.colors ?? ((data.colors?.length ?? 0) > 0 || !face ? data.colors ?? [] : [...new Set((face.manaCost.match(/\{[^}]*\}/g) ?? []).flatMap((sym) => [...sym.matchAll(/[WUBRG]/g)].map((m) => m[0])))]),
     station: /^Station\b/m.test(oracleText),
     changeling: RE_CREATURE_KINDRED.test(typeLine) && /^Changeling\b/m.test(oracleText),
     devoid: /^Devoid\b/m.test(oracleText),
