@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Andúril, Flame of the West est gérée : si la créature équipée est légendaire, ses deux Esprits arrivent engagés et attaquants (+1 carte Commander gérée) (PR 788)
 - Deck Tidus, Yuna's Guardian : 20 cartes simples gérées (marqueurs, Flare of Fortitude, Yuna, Rikku, Ozolith…), +81 cartes Commander « full » au total (PR 787).
 - **Moteur : cartes délicates du deck Tidus** : Tekuthal fait proliférer deux fois et son coût « retirer trois marqueurs » se choisit à l'activation (aussi O'aka, Ghave, Spike Rogue…), Gatta and Luzzu change les blessures prévenues en marqueurs +1/+1, Incubation Druid donne trois mana avec un marqueur +1/+1. 20 050 cartes Commander gérées (+23). Moteur 109 (PR 786).
 - Bots : deux blocages de campagne corrigés (marqueur bouclier qui plantait, question de remplacement pendant un lancer gratuit qui figeait la partie) (PR 785).
