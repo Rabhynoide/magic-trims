@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « when you do / when they do », marqueurs au choix, déplacés ou doublés, « if it was a creature », « if X is N or more ».
  * Effets produits : `exileTargets`, `token`, `extraCounterKindEach`, `counterTarget`, `sacrificeAny`, `reflexive`, `tap`, `draw`, `exileGraveyardTargetsCopyRandom`, `shuffleTargetsExileUntil`, `chooseAttackDirection`, `drawReveal`, `counterSelf`, `removeCounterEach`, `exileTop`, `doubleCounters`, `moveCounterSelfToTarget`, `sacrificeOrDamage`, `pumpSelf`, `pumpTarget`, `becomePrepared`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, COLORS, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { counterKind, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import { type Effect, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
@@ -105,6 +105,11 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
   if ((m = /^sacrifice any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+    return true;
+  }
+  // Lotus Field : « sacrifice two lands » (exactement ce nombre, au plus ce que le joueur contrôle : 701.21).
+  if ((m = /^sacrifice (two|three|four|five|\d+) (.+)$/i.exec(s)) && NUMBER_WORDS[m[1]!.toLowerCase()] !== undefined && !/^(?:it|them|~)$/i.test(m[2]!) && parsePermanentFilter(m[2]!)) {
+    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, count: NUMBER_WORDS[m[1]!.toLowerCase()]! });
     return true;
   }
   // Ravenous Rotbelly : « you may sacrifice up to three Zombies » (facultatif : on peut s'arrêter à tout moment).
@@ -299,8 +304,10 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
   }
   // Deathbringer Liege : « Destroy target creature if it's tapped » : la cible lue par la phrase (la prochaine) doit être engagée à la résolution.
-  if ((m = /^((?:destroy|exile) target [^,]+?) if (?:it's|that (?:creature|permanent) is) tapped$/i.exec(s))) {
-    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, tapped: true } };
+  // Pyroblast : « Destroy target permanent if it's blue » (couleur actuelle de la cible à la résolution).
+  if ((m = /^((?:destroy|exile) target [^,]+?) if (?:it's|that (?:creature|permanent) is) (tapped|white|blue|black|red|green)$/i.exec(s))) {
+    const word = m[2]!.toLowerCase();
+    c.pendingTargetIs = { from: result.effects.length, cond: { target: result.targets.length, ...(word === "tapped" ? { tapped: true } : { color: COLORS[word]! }) } };
     s = c.s = m[1]!;
   }
   // Return Upon the Tide : « If it's an Elf, create two 1/1 green Elf Warrior creature tokens. » (la carte revenue du cimetière).

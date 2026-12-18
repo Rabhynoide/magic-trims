@@ -392,6 +392,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const filter = parsePermanentSubject(m[1]!);
     if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
   }
+  // Winter Orb, Static Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps. »
+  if ((m = /^(as long as ~ is untapped, )?players can't untap more than one (land|permanent) during their untap steps$/i.exec(l))) return { kind: "untapOnlyOne", what: m[2]!.toLowerCase() as "land" | "permanent", ...(m[1] ? { sourceUntapped: true } : {}) };
   if ((m = /^~ (enters tapped and )?doesn't untap during your untap step$/i.exec(l))) return { kind: "doesntUntap", ...(m[1] ? { entersTapped: true } : {}) };
   // Veldt : « This land doesn't untap during your untap step if it has a depletion counter on it. » ; Walking Dream : « …if an opponent controls two or more creatures ».
   if ((m = /^~ doesn't untap during your untap step if (.+)$/i.exec(l))) {
@@ -531,6 +533,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (when && classes) return { kind: "flashFor", types: [], ...(classes.length > 0 ? { classes } : {}), when };
   }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
+  // Voice of Victory : « Your opponents can't cast spells during your turn. »
+  if (/^your opponents can't cast spells during your turn$/i.test(l)) return { kind: "opponentsCantCastOnYourTurn" };
+  // Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. »
+  if (/^each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells$/i.test(l)) return { kind: "oneNonartifactSpellPerTurn" };
   if ((m = /^you can't cast (creature|noncreature|artifact|enchantment|instant|sorcery) spells$/i.exec(l))) return { kind: "cantCast", types: [m[1]!.toLowerCase()] };
   if (
     (m =

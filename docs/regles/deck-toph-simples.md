@@ -1,0 +1,20 @@
+# Deck Toph, the First Metalbender : cartes simples
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Cartes simples (fil Sonnet) ; Gogo, Liquimetal Torque et Roaming Throne (cartes délicates) sont dans un autre fil.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 701.66a Terrapliage N : « target land you control becomes a 0/0 land creature with haste in addition to its other types. Put N +1/+1 counters on it. When that land dies or is put into exile, return it to the battlefield tapped under your control » (8 cartes du deck) | R | lecteur `lecteurs/earthbend.ts` : cible terrain, `animate` pour toujours, `counterTarget`, puis `delayedTrigger` `forever` (capacité retardée qui dure jusqu'à son déclenchement, condition « a creature dies or is put into exile », `returnEventCard` engagé) ; X = mana dépensé (`manaSpentOnSource`) ou marqueurs d'expérience (`playerCounter`) | 701.66b « whenever a player earthbends » (événement) non lu : aucune carte du deck | |
+| 107.4 / 202 « the amount of mana spent to cast her » (Toph, Greatest Earthbender) | R | quantité `manaSpentOnSource` : mana de la carte lancée (`manaSpentCast`) lu au déclenchement d'arrivée | | |
+| 701.23 Recherche : « up to two artifact, creature, and/or enchantment cards with mana value 1 or less » (Brightglass Gearhulk), « artifact card with a mana ability or a basic land card » (Moonsilver Key), « artifact card with mana cost {0} or {1} » (Urza's Saga III) | R | effet `search` : `count` + `mv`, `manaAbility` + `orBasicLand`, `manaCosts` (coût imprimé exact) ; filtres dans `choixRecherche` | | |
+| 701.21 / 701.23 Scapeshift : « Sacrifice any number of lands. Search your library for up to that many land cards … » | R | `search.thatMany` : le nombre vient de `sacrificeAny` (`state.sacrificedCount`), les cartes se choisissent une à une à la résolution (`askReplacementChoice`) | | |
+| 603.6a « Whenever a permanent you control enters tapped, untap it » (Amulet of Vigor) | R | condition d'arrivée `tapped` (événement `enters.tapped`, état à l'arrivée) | | |
+| 502.3 Winter Orb : « players can't untap more than one land during their untap steps » (tant que l'artefact est dégagé) | R | statique `untapOnlyOne`, `untapOnlyOneLimit`, étape de dégagement (`reducer-etapes.ts`) : le joueur choisit le terrain | | |
+| 101.2 / 601.2a Voice of Victory (« your opponents can't cast spells during your turn »), Ethersworn Canonist (« each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells ») | R | statiques `opponentsCantCastOnYourTurn`, `oneNonartifactSpellPerTurn` lus par `castRestriction` (permanents de tous les joueurs) | | |
+| 602.2 / 107.3 « {X}, {T}: Untap X target lands » (Candelabra of Tawnos) | R | `untapTarget` avec cibles `exactX` distinctes | | |
+| 611.2a « target creature … with power 4 or greater gains trample and "Whenever this creature deals combat damage to a player, draw a card" » (Herd Heirloom) | R | lecteur « Until end of turn, target creature … » : filtre de force minimale | | |
+| 608.2b « Counter target spell if it's blue » / « Destroy target permanent if it's blue » (Pyroblast) | R | `ifTargetIs.color` (couleur actuelle de la cible à la résolution, `colorsOf`) | | |
+| 701.21 « Sacrifice two lands » (Lotus Field) | R | `sacrificeAny` avec `count` exact | | |
+| 500.8 / 508.1 « After this phase, there is an additional combat phase. Only land creatures can attack during that combat phase » (Bumi, Unleashed) | R | `extraPhases.onlyAttackers`, `turn.extraCombatOnly` (par position depuis la fin de la file) et `turn.attackOnly` lu par `cantAttack` | | |
+| 700.13 Crime : « Whenever an opponent commits a crime, proliferate » (Patrolling Peacemaker) | R | événement `crime` émis par `emitTargeted` (sort ou capacité, copies exclues, qui cible un adversaire, ce qu'il contrôle ou son cimetière) | | |
+| 611.2a / 305 « I — This Saga gains "{T}: Add {C}." » « II — … gains "{2}, {T}: Create a 0/0 … Construct … token …" » (Urza's Saga) | R | `grantTriggerSelf` (`forever`) pour une capacité de mana ou activée donnée ; guillemets imbriqués relus | | |

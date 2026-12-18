@@ -164,6 +164,20 @@ export function doesntUntap(g: GameState, card: CardInstance): boolean {
 }
 
 
+/** Winter Orb : « players can't untap more than one land during their untap steps » : ce qui limite le dégagement des joueurs (au plus un permanent de ce genre). */
+export function untapOnlyOneLimit(g: GameState): "land" | "permanent" | null {
+  let found: "land" | "permanent" | null = null;
+  for (const other of battlefield(g)) {
+    for (const s of staticsOfKind(g, other, "untapOnlyOne")) {
+      if (s.kind !== "untapOnlyOne" || (s.sourceUntapped && other.tapped)) continue;
+      if (s.what === "permanent") return "permanent";
+      found = "land";
+    }
+  }
+  return found;
+}
+
+
 /** Un permanent qui arrive : un effet statique d'un autre permanent le fait-il arriver engagé (Spider-Woman) ? */
 /** Marqueurs en plus donnés par les autres permanents à un permanent qui arrive (Oath of Gideon). */
 export function extraEnterCounters(g: GameState, card: CardInstance): { counter: string; count: number }[] {

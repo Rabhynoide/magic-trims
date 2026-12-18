@@ -20,6 +20,15 @@ export function lirePreventionFinTour(c: Lecture): boolean {
   let { s } = c;
   const { sentence, prev } = c;
   let m: RegExpExecArray | null;
+  // Bumi, Unleashed : « After this phase, there is an additional combat phase. Only land creatures can attack during that combat phase. »
+  if ((m = /^only ((?:[a-z]+ )+)creatures can attack during that combat phase$/i.exec(s))) {
+    const last = result.effects.at(-1);
+    const types = m[1]!.trim().split(/\s+/).map((t) => t.toLowerCase());
+    if (last?.type === "extraPhases" && last.phases.includes("combat") && types.every((t) => ["land", "artifact", "enchantment", "legendary", "nonland"].includes(t) && !t.startsWith("non"))) {
+      last.onlyAttackers = types;
+      return true;
+    }
+  }
   // Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. »
   if (/^each player chooses a color$/i.test(s) && /^then exile each permanent unless it's colorless or it's only the color its controller chose$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").replace(/\.$/, ""))) {
     result.effects.push({ type: "chooseColorExileOthers" });

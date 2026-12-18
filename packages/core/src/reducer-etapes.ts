@@ -2,13 +2,14 @@ import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { emptyPool, type ManaType } from "./mana.js";
 import { sagaChapters } from "./triggers.js";
-import { doesntUntap, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
+import { cardTypeLine, doesntUntap, untapOnlyOneLimit, untapDuringOthers, hasNoMaxHandSize, maxHandSizeOf, mayStayTapped, skipsDrawStep, staticsOf, staticsOfKind, typeLineHasCreatureType } from "./statics.js";
 import { endEffectsUntilTurnOf, endTurnEffects } from "./layers.js";
 import { canAttack, canBlock, hasKeyword } from "./combat.js";
 import { type TurnStep } from "./turn.js";
 import { type GameState, type PlayerId } from "./types.js";
 import { activeNames, cardName, drawCards, log, names, setDayNight, skipsFirstDraw } from "./reducer-divers.js";
 import { activePlayers } from "./reducer-verification.js";
+import { askReplacementChoice } from "./replacement.js";
 import { PHASE_END_STEPS } from "./reducer-tour.js";
 import { phaseIn, sacrificePermanent, untap, untapHeld } from "./reducer-permanents.js";
 import { moveCardTo } from "./reducer-zones.js";
@@ -16,7 +17,6 @@ import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { replaceDestruction } from "./reducer-degats.js";
-import { askReplacementChoice } from "./replacement.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
@@ -53,6 +53,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   // Un tour supplémentaire n'avance pas l'ordre du tour (500.7).
   if (!extra) g.turn.baseActiveId = playerId;
   delete g.turn.extraPhases;
+  delete g.turn.extraCombatOnly;
+  delete g.turn.attackOnly;
   delete g.turn.resumeStep;
   delete g.turn.cleanupAgain;
   g.turn.planarDieRolls = 0;
@@ -93,8 +95,15 @@ export function enterStep(g: GameState, step: TurnStep): void {
   if (PHASE_END_STEPS.includes(g.turn.step)) {
     const queue = g.turn.extraPhases ?? [];
     if (queue.length > 0 && step === (queue[0] === "combat" ? "beginCombat" : queue[0] === "beginning" ? "untap" : "main2")) {
+      const fromEnd = queue.length - 1;
       const kind = queue.shift();
       if (queue.length === 0) delete g.turn.extraPhases;
+      // Bumi, Unleashed : seuls certains attaquants pendant cette phase de combat supplémentaire.
+      if (kind === "combat" && g.turn.extraCombatOnly?.[fromEnd]) g.turn.attackOnly = g.turn.extraCombatOnly[fromEnd];
+      if (g.turn.extraCombatOnly) {
+        delete g.turn.extraCombatOnly[fromEnd];
+        if (Object.keys(g.turn.extraCombatOnly).length === 0) delete g.turn.extraCombatOnly;
+      }
       if (kind === "beginning") g.turn.extraBeginning = true;
       else delete g.turn.extraBeginning;
       log(g, null, kind === "combat" ? "Phase de combat supplémentaire." : kind === "beginning" ? "Phase de début supplémentaire." : "Phase principale supplémentaire.");
@@ -111,6 +120,7 @@ export function enterStep(g: GameState, step: TurnStep): void {
     g.turn.upkeeps = (g.turn.upkeeps ?? 0) + 1;
   }
   if (step === "beginCombat") g.turn.combats = (g.turn.combats ?? 0) + 1;
+  if (step === "endCombat" || step === "main2") delete g.turn.attackOnly;
   g.turn.step = step;
   // Mise hors phase : les permanents du joueur actif reviennent avant son dégagement (règle 502.1).
   if (step === "untap") phaseIn(g, activePlayers(g));
@@ -374,7 +384,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
         if (other.skipUntap.steps > 1) other.skipUntap.steps--;
         else delete other.skipUntap;
       }
+      // Winter Orb : « players can't untap more than one land during their untap steps » : le joueur choisit lequel (502.3).
+      const onlyOne = untapOnlyOneLimit(g);
       for (const p of players) {
+        const canUntap: string[] = [];
         for (const id of p.zones.battlefield) {
           const c = g.cards[id]!;
           // « doesn't untap during your untap step » (Traxos, Claustrophobia), « …next untap step » (Ojutai's Breath).
@@ -391,7 +404,17 @@ export function enterStep(g: GameState, step: TurnStep): void {
               continue;
             }
           }
-          untap(g, c);
+          canUntap.push(id);
+        }
+        const limited = onlyOne ? canUntap.filter((id) => g.cards[id]!.tapped && (onlyOne === "permanent" || /\bLand\b/.test(cardTypeLine(g, g.cards[id]!)))) : [];
+        let allowed: string | undefined;
+        if (limited.length > 1) {
+          allowed = askReplacementChoice(p.id, `Étape de dégagement : quel ${onlyOne === "land" ? "terrain" : "permanent"} dégager (un seul) ?`, limited.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), limited[0]!);
+          log(g, null, `${p.name} ne peut dégager qu'un seul ${onlyOne === "land" ? "terrain" : "permanent"} : ${cardName(g, g.cards[allowed]!)}.`);
+        } else allowed = limited[0];
+        for (const id of canUntap) {
+          if (limited.length > 1 && limited.includes(id) && id !== allowed) continue;
+          untap(g, g.cards[id]!);
         }
       }
       if (players.length > 0) log(g, null, `${names(players)} ${players.length > 1 ? "dégagent leurs" : "dégage ses"} permanents.`);

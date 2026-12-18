@@ -3,6 +3,7 @@ import { looksAtTop, playsTopRevealed, searchHijacker } from "./statics.js";
 import { creatureStats } from "./combat.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
+import { manaOptions } from "./mana.js";
 import { cardName, drawFirstCount, log } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -20,6 +21,11 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     // « artifact creature », « rebel permanent » : chaque mot d'une entrée doit convenir (`typeLineMatches`) ; les entrées sont des « ou ».
     return typeLineMatches(typeLine, types);
   };
+  // Scapeshift : « up to that many » : le nombre vient de l'effet précédent, les cartes se choisissent à la résolution (spell-exec).
+  if (effect.type === "search" && effect.thatMany) {
+    card.choices = { ...(card.choices ?? {}), [index]: [] };
+    return false;
+  }
   let options: CardInstanceId[] = [];
   let label = "";
   let min = 0;
@@ -50,6 +56,12 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     const isSnow = (id: CardInstanceId) => /\bSnow\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
     const isLegendary = (id: CardInstanceId) => /\bLegendary\b/.test(g.cardData[g.cards[id]!.cardId]?.faces?.[0]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "");
     const mv = effect.mv;
+    // Moonsilver Key : « with a mana ability » ; Urza's Saga : « with mana cost {0} or {1} » (coût imprimé).
+    const manaOk = (id: CardInstanceId) => {
+      const d = g.cardData[g.cards[id]!.cardId];
+      if (effect.manaAbility && manaOptions(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "").length === 0) return false;
+      return !effect.manaCosts || effect.manaCosts.includes(d?.faces?.[0]?.manaCost ?? d?.manaCost ?? "");
+    };
     const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
     const sourceCard = card.ability ? g.cards[card.ability.sourceId] : card;
     const bound = mv?.ofSource
@@ -104,7 +116,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
       const v = parseInt(String(printed ?? "0"), 10) || 0;
       return effect.stat.cmp === "le" ? v <= effect.stat.n : v >= effect.stat.n;
     };
-    const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id))) || (!!effect.orTypes && typeOk(id, effect.orTypes))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
+    const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
     // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
     const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
     if (!zones) {

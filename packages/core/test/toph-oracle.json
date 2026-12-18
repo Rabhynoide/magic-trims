@@ -1,0 +1,164 @@
+[
+ {
+  "name": "Brightglass Gearhulk",
+  "typeLine": "Artifact Creature — Construct",
+  "oracleText": "First strike, trample\nWhen this creature enters, you may search your library for up to two artifact, creature, and/or enchantment cards with mana value 1 or less, reveal them, put them into your hand, then shuffle.",
+  "manaCost": "{G}{G}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Lotus Field",
+  "typeLine": "Land",
+  "oracleText": "Hexproof\nThis land enters tapped.\nWhen this land enters, sacrifice two lands.\n{T}: Add three mana of any one color."
+ },
+ {
+  "name": "Winter Orb",
+  "typeLine": "Artifact",
+  "oracleText": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Bumi, Unleashed",
+  "typeLine": "Legendary Creature — Human Noble Ally",
+  "oracleText": "Trample\nWhen Bumi enters, earthbend 4.\nWhenever Bumi deals combat damage to a player, untap all lands you control. After this phase, there is an additional combat phase. Only land creatures can attack during that combat phase.",
+  "manaCost": "{3}{R}{G}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Badgermole Cub",
+  "typeLine": "Creature — Badger Mole",
+  "oracleText": "When this creature enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever you tap a creature for mana, add an additional {G}.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Bumi, Eclectic Earthbender",
+  "typeLine": "Legendary Creature — Human Noble Ally",
+  "oracleText": "When Bumi enters, earthbend 1. (Target land you control becomes a 0/0 creature with haste that's still a land. Put a +1/+1 counter on it. When it dies or is exiled, return it to the battlefield tapped.)\nWhenever Bumi attacks, put two +1/+1 counters on each land creature you control.",
+  "manaCost": "{3}{G}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Roaming Throne",
+  "typeLine": "Artifact Creature — Golem",
+  "oracleText": "Ward {2}\nAs this creature enters, choose a creature type.\nThis creature is the chosen type in addition to its other types.\nIf a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
+  "manaCost": "{4}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Moonsilver Key",
+  "typeLine": "Artifact",
+  "oracleText": "{1}, {T}, Sacrifice this artifact: Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand, then shuffle.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Toph, Greatest Earthbender",
+  "typeLine": "Legendary Creature — Human Warrior Ally",
+  "oracleText": "When Toph enters, earthbend X, where X is the amount of mana spent to cast her.\nLand creatures you control have double strike.",
+  "manaCost": "{2}{R}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Urza's Saga",
+  "typeLine": "Enchantment Land — Urza's Saga",
+  "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — This Saga gains \"{T}: Add {C}.\"\nII — This Saga gains \"{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'\"\nIII — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Gogo, Mysterious Mime",
+  "typeLine": "Legendary Creature — Wizard",
+  "oracleText": "At the beginning of combat on your turn, you may have Gogo become a copy of another target creature you control until end of turn, except its name is Gogo, Mysterious Mime. If you do, Gogo and that creature each get +2/+0 and gain haste until end of turn and attack this turn if able.",
+  "manaCost": "{3}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Herd Heirloom",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color. Spend this mana only to cast a creature spell.\n{T}: Until end of turn, target creature you control with power 4 or greater gains trample and \"Whenever this creature deals combat damage to a player, draw a card.\"",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Patrolling Peacemaker",
+  "typeLine": "Artifact Creature — Robot Soldier",
+  "oracleText": "This creature enters with two +1/+1 counters on it.\nWhenever an opponent commits a crime, proliferate. (They commit a crime if they target an opponent, anything an opponent controls, and/or cards in an opponent's graveyard. To proliferate, you choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{W}",
+  "power": "0",
+  "toughness": "0"
+ },
+ {
+  "name": "Toph, Earthbending Master",
+  "typeLine": "Legendary Creature — Human Warrior Ally",
+  "oracleText": "Landfall — Whenever a land you control enters, you get an experience counter.\nWhenever you attack, earthbend X, where X is the number of experience counters you have. (Target land you control becomes a 0/0 creature with haste that's still a land. Put X +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)",
+  "manaCost": "{3}{G}",
+  "power": "2",
+  "toughness": "4"
+ },
+ {
+  "name": "Voice of Victory",
+  "typeLine": "Creature — Human Bard",
+  "oracleText": "Mobilize 2 (Whenever this creature attacks, create two tapped and attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)\nYour opponents can't cast spells during your turn.",
+  "manaCost": "{1}{W}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Liquimetal Torque",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}.\n{T}: Target nonland permanent becomes an artifact in addition to its other types until end of turn.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Scapeshift",
+  "typeLine": "Sorcery",
+  "oracleText": "Sacrifice any number of lands. Search your library for up to that many land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{2}{G}{G}"
+ },
+ {
+  "name": "Candelabra of Tawnos",
+  "typeLine": "Artifact",
+  "oracleText": "{X}, {T}: Untap X target lands.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Amulet of Vigor",
+  "typeLine": "Artifact",
+  "oracleText": "Whenever a permanent you control enters tapped, untap it.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Ethersworn Canonist",
+  "typeLine": "Artifact Creature — Human Cleric",
+  "oracleText": "Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Pyroblast",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Counter target spell if it's blue.\n• Destroy target permanent if it's blue.",
+  "manaCost": "{R}"
+ },
+ {
+  "name": "Toph, the First Metalbender",
+  "typeLine": "Legendary Creature — Human Warrior Ally",
+  "oracleText": "Nontoken artifacts you control are lands in addition to their other types. (They don't gain the ability to {T} for mana.)\nAt the beginning of your end step, earthbend 2. (Target land you control becomes a 0/0 creature with haste that's still a land. Put two +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)",
+  "manaCost": "{1}{R}{G}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Avatar Kyoshi, Earthbender",
+  "typeLine": "Legendary Creature — Human Avatar",
+  "oracleText": "During your turn, Avatar Kyoshi has hexproof.\nAt the beginning of combat on your turn, earthbend 8, then untap that land. (Target land you control becomes a 0/0 creature with haste that's still a land. Put eight +1/+1 counters on it. When it dies or is exiled, return it to the battlefield tapped.)",
+  "manaCost": "{5}{G}{G}{G}",
+  "power": "6",
+  "toughness": "6"
+ }
+]

@@ -48,6 +48,19 @@ export function typeLineOf(g: GameState, card: CardInstance): string {
 /** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
 export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number): string | null {
   const type = typeLine.toLowerCase();
+  // Voice of Victory, Ethersworn Canonist : les restrictions des permanents de tous les joueurs.
+  const record = g.players[playerId]!.castHistory;
+  const castNonartifact = record?.turn === g.turn.number && record.spells.some((r) => !/\bartifact\b/i.test(r.typeLine));
+  for (const owner of g.turnOrder) {
+    for (const id of g.players[owner]!.zones.battlefield) {
+      const card = g.cards[id]!;
+      for (const s of staticsOf(g, card)) {
+        const name = g.cardData[card.cardId]?.name ?? "?";
+        if (s.kind === "opponentsCantCastOnYourTurn" && owner !== playerId && g.turn.activePlayerId === owner && !areTeammates(g, owner, playerId)) return `${name} : tu ne peux pas lancer de sort pendant le tour de ${g.players[owner]!.name}.`;
+        if (s.kind === "oneNonartifactSpellPerTurn" && castNonartifact && !/\bartifact\b/i.test(type)) return `${name} : tu as déjà lancé un sort non-artefact ce tour.`;
+      }
+    }
+  }
   for (const id of g.players[playerId]!.zones.battlefield) {
     const card = g.cards[id]!;
     for (const s of staticsOf(g, card)) {

@@ -331,6 +331,7 @@ export function emitEnters(g: GameState, card: CardInstance, cast = false, x?: n
     creature: !card.faceDown && isCreature(g, card),
     ...(cast ? { cast } : {}),
     ...(fromZone ? { fromZone } : {}),
+    ...(card.tapped ? { tapped: true } : {}),
     ...(x !== undefined ? { x } : {}),
     ...(!card.faceDown && /\bLand\b/.test(currentTypeLine(g, card)) ? { land: true } : {}),
   });

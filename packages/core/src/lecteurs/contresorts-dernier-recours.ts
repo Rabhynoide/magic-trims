@@ -4,6 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : changer la cible d'un sort, « counter target spell / ability », puis le dernier recours : sujet joueur normalisé et quantité en facteur, sinon phrase non reconnue.
  * Effets produits : `changeTargets`, `counter`.
  */
+import { COLORS } from "../effects-filters.js";
 import { parseGroupSentence } from "../effects-group.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import { parsePumpSentence } from "../effects-pump.js";
@@ -56,6 +57,12 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     }
     const label = [stackAbility.activated && stackAbility.triggered ? "capacité activée ou déclenchée" : stackAbility.activated ? "capacité activée" : stackAbility.triggered ? "capacité déclenchée" : "", spell ? `sort ${spellLabel(spell)}`.trim() : ""].filter(Boolean).join(" ou ");
     result.effects.push({ type: "counter", target: target({ label: targetsYours ? `${label} qui vous cible ou cible l'une de vos créatures` : label, stackAbility, ...(spell ? { spell } : {}), ...(targetsYours ? { targetsYours: true } : {}) }) });
+    return true;
+  }
+  // Pyroblast : « Counter target spell if it's blue. » / « Destroy target permanent if it's blue. » : la cible peut être n'importe quoi, la couleur se vérifie à la résolution (608.2b).
+  if ((m = /^counter target spell if it's (white|blue|black|red|green)$/i.exec(s))) {
+    const t = target({ label: "sort", spell: { types: [], notTypes: [] } });
+    result.effects.push({ type: "counter", target: t, ifTargetIs: { target: t, color: COLORS[m[1]!.toLowerCase()]! } });
     return true;
   }
   // Keep Safe : « Counter target spell that targets a permanent you control. » (une des cibles du sort est un permanent que vous contrôlez).

@@ -69,7 +69,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const kind = m[1]!.toLowerCase();
     return { on: "enters", self: false, another: false, creature: kind === "creature", ...(kind === "land" ? { land: true } : {}), ...(kind === "artifact" || kind === "enchantment" ? { types: [kind] } : {}), whose: "any", enchantedPlayer: true };
   }
-  if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment|face-down) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?(?: under your control)?$/.exec(t))) {
+  if ((m = /^(an?|another|~ or another) ((?:(?:nontoken|token|legendary|artifact|enchantment|face-down) )*)(creature|permanent|land|artifact|enchantment|planeswalker|[A-Z][a-z]+)( token)?( you control| an opponent controls)?(?: with power (\d+) or greater)? enters(?: the battlefield)?( tapped)?(?: under your control)?$/.exec(t))) {
     const controls = (m[5] ?? "").trim().toLowerCase();
     const kind = m[3]!;
     const landType = /^(Plains|Island|Swamp|Mountain|Forest)$/.test(kind) ? kind : undefined;
@@ -95,6 +95,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
       ...(adj.includes("nontoken") ? { nontoken: true } : {}),
       ...(adj.includes("face-down") ? { faceDown: true } : {}),
       ...(token ? { token: true } : {}),
+      ...(m[7] ? { tapped: true } : {}),
       ...(types.length > 0 ? { types } : {}),
       whose: controls === "you control" || /under your control/i.test(t) ? "you" : controls ? "opponent" : "any",
     };
@@ -200,6 +201,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes renowned$/i.test(t)) return { on: "renowned" };
   if (/^~ evolves$/i.test(t)) return { on: "evolves" };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
+  // Patrolling Peacemaker : « Whenever an opponent commits a crime » ; « Whenever you commit a crime » (700.13).
+  if ((m = /^(you|an opponent|a player) commits? a crime$/i.exec(t))) return { on: "crime", whose: m[1]!.toLowerCase() === "you" ? "you" : m[1]!.toLowerCase() === "a player" ? "any" : "opponent" };
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
   if ((m = /^(you|a player|an opponent) discovers?$/i.exec(t))) return { on: "discovered", whose: whose(m[1]!)! };
   if ((m = /^a creature (you control|an opponent controls) explores$/i.exec(t))) return { on: "explored", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
@@ -556,6 +559,12 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     const what = m[2]!.toLowerCase();
     const to: Zone[] = [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
     return { on: "leaves", to, others: true, counter: m[1]!.toLowerCase() };
+  }
+  // Earthbend (701.66a) : « When that land dies or is put into exile » (capacité retardée, lue comme « a creature dies or is put into exile »).
+  if ((m = /^a creature (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
+    const what = m[1]!.toLowerCase();
+    const to: Zone[] = [...(what.includes("dies") ? (["graveyard"] as Zone[]) : []), ...(what.includes("exile") ? (["exile"] as Zone[]) : [])];
+    if (to.length === 2) return { on: "leaves", to, others: true };
   }
   if (/^~ becomes unattached from a permanent$/i.test(t)) return { on: "unattached" };
   // Rancor : « When this Aura is put into a graveyard from the battlefield ».

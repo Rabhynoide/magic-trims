@@ -434,6 +434,8 @@ export type StaticAbility =
    * `attached` : « Enchanted creature doesn't untap during its controller's untap step » (Claustrophobia).
    */
   | { kind: "doesntUntap"; entersTapped?: boolean; attached?: boolean; /** Fall from Favor : « … unless that player is the monarch » (le contrôleur du permanent). */ unlessControllerMonarch?: boolean; /** Veldt : « …doesn't untap during your untap step if it has a depletion counter on it ». */ when?: StaticCondition }
+  /** Winter Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps » (`what`), 502.3 : le joueur choisit lequel. */
+  | { kind: "untapOnlyOne"; what: "land" | "permanent"; /** « As long as ~ is untapped » : la source doit être dégagée. */ sourceUntapped?: boolean }
   /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
   | { kind: "noUntapGroup"; filter: PermFilter }
   /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
@@ -444,6 +446,10 @@ export type StaticAbility =
    * you control », `planeswalkers` : Onakke Oathkeeper) ; `mana` : symboles payés par créature en plus du générique (Norn's Annex : « {W/P} »).
    */
   | { kind: "attackTax"; amount: number | "enchantments"; scope?: "player" | "both" | "planeswalkers"; mana?: string }
+  /** Voice of Victory : « Your opponents can't cast spells during your turn. » (le tour du contrôleur de la source). */
+  | { kind: "opponentsCantCastOnYourTurn" }
+  /** Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. » */
+  | { kind: "oneNonartifactSpellPerTurn" }
   /** « You can't cast creature spells. » */
   | { kind: "cantCast"; types: string[] }
   | { kind: "cantPlayLands" }
