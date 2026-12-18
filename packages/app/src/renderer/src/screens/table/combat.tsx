@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { mayExert, hasEnlist, type CardView, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { Card } from "../../components/Card";
+import { ManaText } from "../../components/ManaText";
 import { cardName } from "../../cards";
 import { session } from "../../session";
 import { ui } from "../../ui-store";
@@ -131,12 +132,16 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
   const [exerted, setExerted] = useState<Record<string, boolean>>({});
   // Enrôlement (702.154) : pour un attaquant avec « Enlist », la créature dégagée qui n'attaque pas à engager.
   const [enlisted, setEnlisted] = useState<Record<string, string>>({});
+  // Norn's Annex (107.4f) : combien de symboles {W/P} des taxes d'attaque le joueur paie avec 2 PV (les autres en mana s'il en a).
+  const [phyrexianLife, setPhyrexianLife] = useState(0);
   const name = (id: string) => {
     const card = findCard(view, id);
     return card ? cardName(view, card) : "?";
   };
   if (ui.mode === "attack") {
     const planned = Object.entries(ui.attackPlan);
+    const defenderOf = (key: string) => (key.startsWith("perm:") ? attackableCards(view).find((w) => w.key === key)?.defender : key);
+    const phyrexianTotal = planned.reduce((n, [, key]) => n + (view.attackTaxPhyrexian?.[defenderOf(key) ?? ""] ?? 0), 0);
     return (
       <div className="combat-panel">
         <span className="combat-title">Attaque</span>
@@ -214,12 +219,25 @@ export function CombatPanel(props: { view: GameView; isActive: boolean; combat: 
               </label>
             );
           })}
+        {phyrexianTotal > 0 && (
+          <label className="attack-exert">
+            Taxe d'attaque : {phyrexianTotal} symbole{phyrexianTotal > 1 ? "s" : ""} <ManaText text="{W/P}" /> payé{phyrexianTotal > 1 ? "s" : ""} en PV (2 PV chacun) :{" "}
+            <select value={Math.min(phyrexianLife, phyrexianTotal)} onChange={(e) => setPhyrexianLife(Number(e.target.value))}>
+              {Array.from({ length: phyrexianTotal + 1 }, (_, n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? "aucun (mana si possible)" : n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="primary"
           disabled={planned.length === 0}
           onClick={() =>
             void act({
               type: "declareAttackers",
+              ...(phyrexianTotal > 0 && phyrexianLife > 0 ? { phyrexianLife: Math.min(phyrexianLife, phyrexianTotal) } : {}),
               attackers: planned.map(([cardId, key]) => {
                 const exert = { ...(exerted[cardId] ? { exert: true } : {}), ...(enlisted[cardId] && planned.every(([p]) => p !== enlisted[cardId]) ? { enlist: enlisted[cardId] } : {}) };
                 if (!key.startsWith("perm:")) return { cardId, defender: key, ...exert };

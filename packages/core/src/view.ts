@@ -3,7 +3,7 @@ import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 
 export { withLayerScope };
 import { canAttack, creatureStats, isCreature } from "./combat.js";
-import { cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
+import { attackTaxFor, cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { canSee, cardName, handSizeDiscards, trueCardName } from "./reducer.js";
@@ -105,6 +105,8 @@ export interface GameView {
     /** `card` : la carte que l'option désigne, pour l'afficher en image (seulement si le joueur qui regarde peut la voir). */
     options: (ReplacementOption & { card?: VisibleCardView })[];
   };
+  /** Déclaration des attaquants du joueur qui regarde : par défenseur, le nombre de symboles phyrexians de la taxe d'attaque par créature (Norn's Annex : {W/P}, 107.4f). */
+  attackTaxPhyrexian?: Record<PlayerId, number>;
   /** Variante Planechase. */
   planarDeck: CardView[];
   plane: CardView[];
@@ -245,6 +247,15 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
       if (data) cardData[data.id] = data;
     }
     view.reveal = { seq: g.reveal.seq, playerId: g.reveal.playerId, ...(g.reveal.label ? { label: g.reveal.label } : {}), cards: g.reveal.cards.map((c) => ({ ...structuredClone(c), hidden: false as const })) };
+  }
+  if (g.turn.step === "declareAttackers" && g.combat && !g.combat.attackersDeclared && g.turn.activePlayerId === viewerId) {
+    const tax: Record<PlayerId, number> = {};
+    for (const id of g.turnOrder) {
+      if (id === viewerId) continue;
+      const n = attackTaxFor(g, id).mana.match(/\{[WUBRG]\/P\}/g)?.length ?? 0;
+      if (n > 0) tax[id] = n;
+    }
+    if (Object.keys(tax).length > 0) view.attackTaxPhyrexian = tax;
   }
   if (g.initiative) view.initiative = g.initiative;
   if (g.dayNight) view.dayNight = g.dayNight;
