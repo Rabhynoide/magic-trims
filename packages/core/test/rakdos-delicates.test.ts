@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import type { GameAction } from "./preparation.js";
 import { applyAction } from "./preparation.js";
 import { cardSupport } from "../src/effects.js";
@@ -8,10 +7,11 @@ import { nextRandom } from "../src/rng.js";
 import type { ManaType } from "../src/mana.js";
 import type { CardData, GameState } from "../src/types.js";
 import { advanceUntil, fakeCard, newTestGame } from "./helpers.js";
+import deck from "./rakdos-delicates-oracle.json" with { type: "json" };
 
 // Deck Rakdos, the Showstopper : les cartes délicates (pile ou face remplacé, copies, remplacements, exil lié).
 // Oracle exact (Scryfall), généré par scripts/deck-oracle.mts.
-const DECK: CardData[] = JSON.parse(readFileSync(new URL("./rakdos-delicates-oracle.json", import.meta.url), "utf8"));
+const DECK = deck as unknown as CardData[];
 
 function real(name: string): CardData {
   const c = DECK.find((d) => d.name === name);
