@@ -48,6 +48,8 @@ export type TriggerEvent =
   | { type: "dungeonCompleted"; playerId: PlayerId; name: string }
   /** Un joueur prend l'initiative (725.2). */
   | { type: "tookInitiative"; playerId: PlayerId }
+  /** Un joueur devient le monarque (724.1) : seulement s'il ne l'était pas déjà. */
+  | { type: "becameMonarch"; playerId: PlayerId }
   /** Des créatures de `playerId` blessent au combat `holderId`, qui a l'initiative (725.2) : l'initiative change de main par une capacité déclenchée. */
   /** La vitesse de `playerId` (joueur actif) peut augmenter (702.179) : un adversaire a perdu des PV pendant son tour. */
   | { type: "speedTrigger"; playerId: PlayerId }
@@ -278,6 +280,8 @@ type TriggerConditionBase =
   | { on: "roomEntered" }
   /** « Whenever you take the initiative » (725.2). */
   | { on: "tookInitiative"; whose: Whose }
+  /** « Whenever you become the monarch » (Custodi Lich), « Whenever an opponent becomes the monarch » (Knights of the Black Rose). */
+  | { on: "becameMonarch"; whose: Whose }
   /** « Whenever one or more creatures a player controls deal combat damage to you » (725.2, carte désignation de l'initiative). */
   | { on: "initiativeHit" }
   /** Désignation de vitesse : « Whenever an opponent loses life during your turn, … increase your speed by 1 ». */
@@ -293,7 +297,7 @@ type TriggerConditionBase =
   /** Paranormal Analyst : « Whenever you manifest dread ». */
   | { on: "manifestedDread"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** Archivist of Gondor : « the monarch's end step » (le tour du monarque). */ monarch?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**
@@ -314,7 +318,7 @@ type TriggerConditionBase =
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean; /** Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects » : au moins un de vos attaquants correspond ; ceux-là forment le lot (`ability.batch`). */ attackersWith?: PermanentFilter }
+  | { on: "attack"; whose: Whose; defender?: "you" | "initiative"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean; /** Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects » : au moins un de vos attaquants correspond ; ceux-là forment le lot (`ability.batch`). */ attackersWith?: PermanentFilter }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */

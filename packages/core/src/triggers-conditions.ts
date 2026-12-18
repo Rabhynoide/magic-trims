@@ -120,6 +120,7 @@ export function conditionMatches(
         if (!host || host.zone !== "battlefield" || host.controllerId !== event.playerId) return false;
       }
       if (c.first && (g.turn.upkeeps ?? 1) > 1) return false;
+      if (c.monarch && event.playerId !== g.monarch) return false;
       // 800.4j : le tour d'un joueur parti continue sans joueur actif : ce n'est l'étape d'aucun adversaire (« each opponent's end step »).
       if (c.whose === "opponent" && g.players[event.playerId]?.hasConceded) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
@@ -245,7 +246,7 @@ export function conditionMatches(
       if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
       if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
-      const attackers = Object.values(event.attackers).filter((d) => c.defender !== "you" || d === source.controllerId);
+      const attackers = Object.values(event.attackers).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
     case "replacedExile":
@@ -474,6 +475,8 @@ export function conditionMatches(
       return c.on === "initiativeHit" && event.holderId === source.controllerId;
     case "tookInitiative":
       return c.on === "tookInitiative" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "becameMonarch":
+      return c.on === "becameMonarch" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "dungeonCompleted":
       return c.on === "dungeonCompleted" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "ringTempted":
@@ -693,6 +696,7 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
     return !player.zones.battlefield.some((id) => clash(id, "battlefield")) && !player.zones.graveyard.some((id) => clash(id, "graveyard"));
   }
   if (onlyIf === "noMonarch") return !g.monarch;
+  if (onlyIf === "wasMonarchAtStart") return g.turn.monarchAtStart === controllerId;
   if (onlyIf === "noSpellsLastTurn" || onlyIf === "twoSpellsLastTurn") {
     const last = g.lastTurnSpells?.turn === g.turn.number - 1 ? g.lastTurnSpells : undefined;
     return onlyIf === "noSpellsLastTurn" ? (last?.total ?? 0) === 0 : (last?.max ?? 0) >= 2;

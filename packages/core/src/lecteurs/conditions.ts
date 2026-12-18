@@ -335,6 +335,14 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingDesignation = { from: result.effects.length, cond: { which: /monarch/i.test(s) ? "monarch" : "completedDungeon" } };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Regal Sliver : « Slivers you control get +1/+1 until end of turn if you're the monarch. Otherwise, you become the monarch. » (608.2c : la phrase précédente avait la condition).
+  if ((m = /^otherwise, (.+)$/i.exec(s))) {
+    const before = result.effects.slice(c.previousStart, c.sentenceStart).find((e) => e.ifDesignation && !e.ifDesignation.not)?.ifDesignation;
+    if (before) {
+      c.pendingDesignation = { from: result.effects.length, cond: { which: before.which, not: true } };
+      s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    }
+  }
   // Ascendant Spirit : « If this creature is a Warrior, put a flying counter on it and it becomes a Spirit Warrior Angel with base power and toughness 4/4. »
   // (sous-type de la source vérifié à la résolution ; « it » = la source : la suite est lue comme un texte à part).
   if ((m = /^[Ii]f ~ is an? ([A-Z][a-z]+), (.+)$/.exec(s)) && (cond = parseStaticCondition(`~ is a ${m[1]!}`))) {

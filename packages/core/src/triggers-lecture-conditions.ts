@@ -192,6 +192,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (RE_LA_TENTATION_DE_LANNEAU.test(t)) return { on: "ringTempted", whose: "you" };
   if (/^you venture into this room$/i.test(t)) return { on: "roomEntered" };
   if (/^you take the initiative$/i.test(t)) return { on: "tookInitiative", whose: "you" };
+  if ((m = /^(you|a player|an opponent) (?:become|becomes) the monarch$/i.exec(t))) return { on: "becameMonarch", whose: whose(m[1]!)! };
   if (/^an opponent loses life during your turn$/i.test(t)) return { on: "speedTrigger" };
   if (/^one or more creatures a player controls deal combat damage to you$/i.test(t)) return { on: "initiativeHit" };
   if (/^you complete a dungeon$/i.test(t)) return { on: "dungeonCompleted", whose: "you" };
@@ -341,6 +342,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Razorfield Ripper : « this creature or equipped creature attacks » (« it » : la créature qui attaque).
   if (/^~ or equipped creature attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, orSelf: true };
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
+  // Loot Dispute : « Whenever you attack the player who has the initiative » (725).
+  if (/^you attack the player who has the initiative$/i.test(t)) return { on: "attack", whose: "you", defender: "initiative" };
   if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
   // Demonic Covenant : « one or more Demons you control attack a player » (une fois par joueur attaqué, 508.3e).
@@ -426,8 +429,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more ([A-Z][a-z]+)s you control deal combat damage to one or more of your opponents$/.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: "opponent", batched: true, subtype: m[1]!, oncePerBatch: true };
   }
-  if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to a player$/i.exec(t))) {
-    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}) };
+  // Forth Eorlingas! : « … deal combat damage to one or more players » : une seule capacité pour tout le lot (603.2c).
+  if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to (a player|one or more players)$/i.exec(t))) {
+    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}), ...(m[2]!.toLowerCase() === "a player" ? {} : { oncePerBatch: true }) };
   }
   // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
   if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
@@ -550,6 +554,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the beginning of enchanted player's upkeep$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", enchanted: true };
   // Unstable Mutation, Cursed Land : « the upkeep of enchanted creature's controller ».
   if (/^the beginning of the upkeep of enchanted (?:creature|land|enchantment|artifact|permanent)'s controller$/i.test(t)) return { on: "step", step: "upkeep", whose: "any", attachedController: true };
+  // Archivist of Gondor : « At the beginning of the monarch's end step » (724.2).
+  if (/^the beginning of the monarch's end step$/i.test(t)) return { on: "step", step: "end", whose: "any", monarch: true };
   // Putrefax : « At the beginning of the end step » (celui de chaque tour).
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
   if ((m = /^the beginning of (your|each|each player's|each opponent's) (upkeep|draw step|end step)$/i.exec(t))) {

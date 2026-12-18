@@ -18,7 +18,7 @@ const ACTION = "prevent|draw|discard|mill|scry|surveil|lose|put|create|return|ex
 const SUBJECT = "you|it|~|they|that player|each player|each opponent|target player|target opponent|its controller|that creature|its owner";
 
 /** Verbes à la troisième personne après un sujet explicite (« it deals », « you gain », « that creature gains »). */
-const THIRD = `(?:${ACTION})s?|deals|gains?|gets|loses|draws|creates|fights`;
+const THIRD = `(?:${ACTION})s?|deals|gains?|gets|loses|draws|creates|fights|become`;
 
 /** Début d'une proposition : verbe d'action, ou sujet explicite puis verbe. */
 const START = `(?:(?:${ACTION})\\b|(?:${SUBJECT}) (?:${THIRD})\\b)`;

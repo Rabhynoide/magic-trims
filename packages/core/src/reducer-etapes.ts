@@ -71,6 +71,8 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   }
   delete g.turn.extraUpkeeps;
   delete g.turn.upkeeps;
+  if (g.monarch) g.turn.monarchAtStart = g.monarch;
+  else delete g.turn.monarchAtStart;
   delete g.turn.combats;
   for (const p of Object.values(g.players)) p.landsPlayed = 0;
   g.combat = null;

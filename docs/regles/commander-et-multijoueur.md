@@ -14,5 +14,5 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |
 | 800.4 / 801 portée d'influence | A | | portée illimitée seulement (Commander standard) | |
 | 103.1 ordre du tour aléatoire | R | `setup.ts` | | |
-| 724 monarque ; 724.4 le monarque qui quitte la partie (au joueur actif, ou au suivant si c'est lui) ; 104.1 la partie finie, le titre ne passe plus | R | `setMonarch`, `leaveGame`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`) | | |
+| 724 monarque ; 724.4 le monarque qui quitte la partie (au joueur actif, ou au suivant si c'est lui) ; 104.1 la partie finie, le titre ne passe plus | R | `setMonarch`, `leaveGame`, `Effect.ifDesignation` (« if you're the monarch, … instead », 608.2e), condition `designation` (`opponentMonarch`), événement `becameMonarch` (« whenever you / an opponent becomes the monarch »), « the monarch's end step » (Archivist of Gondor), `turn.monarchAtStart` (« if you were the monarch as the turn began »), `doesntUntap.unlessControllerMonarch` (Fall from Favor) | | |
 
