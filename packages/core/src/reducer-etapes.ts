@@ -16,6 +16,7 @@ import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
 import { replaceDestruction } from "./reducer-degats.js";
+import { askReplacementChoice } from "./replacement.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
 
@@ -381,10 +382,14 @@ export function enterStep(g: GameState, step: TurnStep): void {
             log(g, null, `${cardName(g, c)} ne se dégage pas.`);
             continue;
           }
-          // 502.3 : le contrôleur a choisi de le laisser engagé (The Pandorica).
-          if (c.tapped && c.stayTapped && mayStayTapped(g, c)) {
-            log(g, null, `${p.name} choisit de ne pas dégager ${cardName(g, c)}.`);
-            continue;
+          // 502.3 : « You may choose not to untap ~ during your untap step » (The Pandorica, Vedalken Shackles) : le contrôleur décide
+          // pendant l'étape ; un choix fait d'avance dans le menu de la carte (`stayTapped`) vaut réponse « laisser engagé ».
+          if (c.tapped && mayStayTapped(g, c)) {
+            const keep = c.stayTapped || askReplacementChoice(p.id, `Étape de dégagement : dégager ${cardName(g, c)} ?`, [{ id: "untap", label: "Dégager" }, { id: "keep", label: "Laisser engagé" }], "untap") === "keep";
+            if (keep) {
+              log(g, null, `${p.name} choisit de ne pas dégager ${cardName(g, c)}.`);
+              continue;
+            }
           }
           untap(g, c);
         }

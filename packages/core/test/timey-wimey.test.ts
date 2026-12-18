@@ -521,9 +521,18 @@ describe("Timey-Wimey, dernières cartes", () => {
     g = nextMainP1(g);
     expect(g.cards[pan]!.tapped).toBe(true);
     expect(g.cards[victim]!.zone).toBe("phasedOut");
+    // Sans choix d'avance, la question se pose pendant l'étape de dégagement (502.3).
     g = act(g, "p1", { type: "stayTapped", cardId: pan, keep: false });
-    g = nextMainP1(g);
+    g = endTurn(settle(g), "p1");
+    for (let i = 0; i < 10 && !g.replacementChoice; i++) g = endTurn(settle(g), g.turn.activePlayerId);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "keep" });
+    expect(g.cards[pan]!.tapped).toBe(true);
+    g = endTurn(settle(g), "p1");
+    for (let i = 0; i < 10 && !g.replacementChoice; i++) g = endTurn(settle(g), g.turn.activePlayerId);
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "untap" });
     expect(g.cards[pan]!.tapped).toBe(false);
+    g = settle(g);
     expect(g.cards[victim]!.zone).toBe("battlefield");
   });
 
