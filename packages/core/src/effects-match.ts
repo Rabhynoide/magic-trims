@@ -95,6 +95,7 @@ export function permanentMatches(facts: PermanentFacts, filter: PermanentFilter,
   if (filter.controller === "you" && facts.controllerId !== casterId) return false;
   if (filter.controller === "notYou" && facts.controllerId === casterId) return false;
   if (filter.owner === "you" && facts.ownerId !== casterId) return false;
+  if (filter.owner === "notYou" && facts.ownerId === casterId) return false;
   if (filter.state === "tapped" && !facts.tapped) return false;
   if (filter.state === "untapped" && facts.tapped) return false;
   if (filter.state === "attacking" && !facts.attacking) return false;

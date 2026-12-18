@@ -302,7 +302,10 @@ export function conditionMatches(
     case "mutated":
       return c.on === "mutated" && event.cardId === source.instanceId;
     case "turnedFaceUp":
-      return c.on === "turnedFaceUp" && (c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId));
+      if (c.on !== "turnedFaceUp") return false;
+      if (c.another && event.cardId === source.instanceId && !c.orSelf) return false;
+      if (c.creature && !/\bCreature\b/.test(cardTypeLine(g, g.cards[event.cardId]!))) return false;
+      return c.self ? event.cardId === source.instanceId : whoseMatches(g, c.whose, source.controllerId, event.controllerId);
     case "tapped": {
       if (c.on !== "tapped" || (c.forMana && !event.forMana)) return false;
       if (c.self) return event.cardId === source.instanceId;
@@ -335,6 +338,14 @@ export function conditionMatches(
       if (c.selfOnly) return event.cardId === source.instanceId;
       if (c.notSelf && event.cardId === source.instanceId) return false;
       if (c.fromLibrary && event.from !== "library") return false;
+      if (c.notFromBattlefield && event.from === "battlefield") return false;
+      if (c.fromHandOrLibrary && event.from !== "hand" && event.from !== "library") return false;
+      if (c.cardSubtype) {
+        const card = g.cards[event.cardId];
+        const data = card && g.cardData[card.cardId];
+        const tl = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+        if (!new RegExp(`\\b${c.cardSubtype}\\b`).test(tl.split("—")[1] ?? "")) return false;
+      }
       if (c.cardType) {
         const card = g.cards[event.cardId];
         const data = card && g.cardData[card.cardId];

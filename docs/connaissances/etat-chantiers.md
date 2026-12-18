@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Mort / quitte le champ et autres conditions, restes de #73 et #75 (Sonnet, PR 812) : « dies or is put into exile », cartes mises au cimetière « from anywhere », propriétaire autre, activations d'adversaire, permanents retournés ; correctif : départ en exil d'un permanent avec « leaves » | 129 | 20 386 → 20 411 | #73 : Avacyn, Hateful Eidolon, Slurrk, Reyhan, Cass, Gerrard, Scrap Trawler, Disa, Desert Warfare… ; #75 : Klaw / Prosper (jouer depuis l'exil), jetons créés, combat, ciblage |
 | 18/12 | Arrivée, restes de l'issue #77 (Sonnet, PR 808) : « enters from a graveyard », Linvala (plus de vie / plus de créatures), Garna, Bladewing (« Dragon permanent card »), Alharu | 128 | 20 371 → 20 383 | #77 : Kang et Rendmaw (goad durable), Tri-Sentinel, Elena, Ferrafor, Setzer (jeton Véhicule), U.S.S. Defiant, Cloud, Frenzied Fugue… |
 | 18/12 | Écarts #231 (Opus, PR 810) : « you may search … then shuffle » refusable sans mélange quand la bibliothèque a une carte connue (Demolition Field, Path to Exile, 701.23) | 127 | 20 374 → 20 374 | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 809) : « another target » après une première cible (115.3) refuse un objet déjà ciblé (sorts à deux cibles, morsure « to another target creature ») | 126 | sans changement (8 lectures changées) | suite de #231 dans le même fil |
