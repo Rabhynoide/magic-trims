@@ -1,0 +1,156 @@
+[
+ {
+  "name": "Archivist of Oghma",
+  "typeLine": "Creature — Halfling Cleric",
+  "oracleText": "Flash\nWhenever an opponent searches their library, you gain 1 life and draw a card.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Astor, Bearer of Blades",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "When Astor enters, look at the top seven cards of your library. You may reveal an Equipment or Vehicle card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.\nEquipment you control have equip {1}.\nVehicles you control have crew 1.",
+  "manaCost": "{2}{R}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Baird, Argivian Recruiter",
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "At the beginning of your end step, if you control a creature with power greater than its base power, create a 1/1 white Soldier creature token.",
+  "manaCost": "{R}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Relic Seeker",
+  "typeLine": "Creature — Human Soldier",
+  "oracleText": "Renown 1 (When this creature deals combat damage to a player, if it isn't renowned, put a +1/+1 counter on it and it becomes renowned.)\nWhen this creature becomes renowned, you may search your library for an Equipment card, reveal it, put it into your hand, then shuffle.",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Kazuul's Toll Collector",
+  "typeLine": "Creature — Ogre Warrior",
+  "oracleText": "{0}: Attach target Equipment you control to this creature. Activate only as a sorcery.",
+  "manaCost": "{2}{R}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Unquestioned Authority",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nWhen this Aura enters, draw a card.\nEnchanted creature has protection from creatures.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Forge Anew",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, return target Equipment card from your graveyard to the battlefield.\nDuring your turn, you may activate equip abilities any time you could cast an instant.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate during each of your turns.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Giver of Runes",
+  "typeLine": "Creature — Kor Cleric",
+  "oracleText": "{T}: Another target creature you control gains protection from colorless or from the color of your choice until end of turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Brass Squire",
+  "typeLine": "Artifact Creature — Myr",
+  "oracleText": "{T}: Attach target Equipment you control to target creature you control.",
+  "manaCost": "{3}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Infiltration Lens",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Whenever equipped creature becomes blocked by a creature, you may draw two cards.\nEquip {1}",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Puresteel Paladin",
+  "typeLine": "Creature — Human Knight",
+  "oracleText": "Whenever an Equipment you control enters, you may draw a card.\nMetalcraft — Equipment you control have equip {0} as long as you control three or more artifacts.",
+  "manaCost": "{W}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Ardenn, Intrepid Archaeologist",
+  "typeLine": "Legendary Creature — Kor Scout",
+  "oracleText": "At the beginning of combat on your turn, you may attach any number of Auras and Equipment you control to target permanent or player.\nPartner (You can have two commanders if both have partner.)",
+  "manaCost": "{2}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Spirit Mantle",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature\nEnchanted creature gets +1/+1 and has protection from creatures.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Fighter Class",
+  "typeLine": "Enchantment — Class",
+  "oracleText": "(Gain the next level as a sorcery to add its ability.)\nWhen this Class enters, search your library for an Equipment card, reveal it, put it into your hand, then shuffle.\n{1}{R}{W}: Level 2\nEquip abilities you activate cost {2} less to activate.\n{3}{R}{W}: Level 3\nWhenever a creature you control attacks, up to one target creature blocks it this combat if able.",
+  "manaCost": "{R}{W}"
+ },
+ {
+  "name": "Stonehewer Giant",
+  "typeLine": "Creature — Giant Warrior",
+  "oracleText": "Vigilance\n{1}{W}, {T}: Search your library for an Equipment card, put it onto the battlefield, attach it to a creature you control, then shuffle.",
+  "manaCost": "{3}{W}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Akiri, Fearless Voyager",
+  "typeLine": "Legendary Creature — Kor Warrior",
+  "oracleText": "Whenever you attack a player with one or more equipped creatures, draw a card.\n{W}: You may unattach an Equipment from a creature you control. If you do, tap that creature and it gains indestructible until end of turn.",
+  "manaCost": "{1}{R}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Sunspear Shikari",
+  "typeLine": "Creature — Cat Soldier",
+  "oracleText": "As long as this creature is equipped, it has first strike and lifelink. (It deals combat damage before creatures without first strike. Damage dealt by it also causes you to gain that much life.)",
+  "manaCost": "{1}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Sunforger",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +4/+0.\n{R}{W}, Unattach this Equipment: Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost. Then shuffle.\nEquip {3}",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Reyav, Master Smith",
+  "typeLine": "Legendary Creature — Dwarf Artificer",
+  "oracleText": "Whenever a creature you control that's enchanted or equipped attacks, that creature gains double strike until end of turn.",
+  "manaCost": "{R}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Andúril, Flame of the West",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Equipped creature gets +3/+1.\nWhenever equipped creature attacks, create two tapped 1/1 white Spirit creature tokens with flying. If that creature is legendary, instead create two of those tokens that are tapped and attacking.\nEquip {2}",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Bruenor Battlehammer",
+  "typeLine": "Legendary Creature — Dwarf Warrior",
+  "oracleText": "Each creature you control gets +2/+0 for each Equipment attached to it.\nYou may pay {0} rather than pay the equip cost of the first equip ability you activate each turn.",
+  "manaCost": "{2}{R}{W}",
+  "power": "5",
+  "toughness": "3"
+ }
+]

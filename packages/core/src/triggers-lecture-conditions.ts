@@ -44,6 +44,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^an? (creature|[A-Z][a-z]+) you control attacks$/.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, anyCreature: true, yours: m[1] === "creature" ? {} : { subtype: m[1]! } };
   }
+  if (/^a creature you control that's enchanted or equipped attacks$/i.test(t)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, yours: { attachedState: true } };
   if (/^~ enters(?: the battlefield)?$/i.test(t)) {
     return { on: "enters", self: true, another: false, creature: false, whose: "you" };
   }
@@ -173,6 +174,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you cycle or discard (a|another) card$/i.exec(t))) return { on: "discarded", whose: "you", ...(m[1]!.toLowerCase() === "another" ? { notSelf: true } : {}) };
   if (/^you cycle another card$/i.test(t)) return { on: "cycled", whose: "you", self: false, notSelf: true };
   if (/^~ becomes monstrous$/i.test(t)) return { on: "monstrous" };
+  if (/^~ becomes renowned$/i.test(t)) return { on: "renowned" };
   if (/^~ evolves$/i.test(t)) return { on: "evolves" };
   // Recyclage (702.29d) : « When you cycle this card », « Whenever you cycle a card ».
   if ((m = /^a creature (you control|an opponent controls) connives$/i.exec(t))) return { on: "connived", whose: m[1]!.toLowerCase() === "you control" ? "you" : "opponent" };
@@ -240,6 +242,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
   if ((m = /^an? (creature|[A-Z][a-z]+) you control becomes blocked$/.exec(t))) return { on: "becomesBlocked", whose: "you", ...(m[1] !== "creature" ? { subtype: m[1]! } : {}) };
+  if (/^equipped creature becomes blocked by a creature$/i.test(t)) return { on: "becomesBlockedBy", attached: true };
   if (/^~ becomes blocked by an? (?:creature|[a-z]+ creature)$/i.test(t) && /by a creature$/i.test(t)) return { on: "becomesBlockedBy" };
   // Rot Wolf : « a creature dealt damage by ~ this turn dies ».
   if (/^a creature dealt damage by ~ this turn dies$/i.test(t)) return { on: "dies", self: false, others: true, whose: "any", damagedBySelf: true };
@@ -324,6 +327,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^you attack$/i.test(t)) return { on: "attack", whose: "you" };
   if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
+  if (/^you attack a player with one or more equipped creatures$/i.test(t)) return { on: "attackPlayer", whose: "you", equipped: true };
+  if ((m = /^(an opponent|a player|you) searche?s? (?:their|your) library$/i.exec(t))) return { on: "searchedLibrary", whose: m[1]!.toLowerCase() === "an opponent" ? "opponent" : m[1]!.toLowerCase() === "you" ? "you" : "any" };
   if (/^you fully unlock a room$/i.test(t)) return { on: "fullyUnlocked", whose: "you" };
   if (/^one or more vehicles you control attack$/i.test(t)) return { on: "attack", whose: "you", vehicles: true };
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».

@@ -860,6 +860,8 @@ export interface PlayerState {
   leftBattlefieldTurn?: number;
   /** Types des permanents dont ce joueur a activé une capacité ce tour (« the first activated ability of an artifact you activate each turn », Tezzeret). */
   activatedTypes?: { turn: number; types: string[] };
+  /** Capacités d'équipement activées par ce joueur ce tour (« the first equip ability you activate each turn », Bruenor Battlehammer, Forge Anew). */
+  equipActivations?: { turn: number; count: number };
   /** Veil of Summer : « Spells you control can't be countered this turn » (numéro du tour). */
   uncounterableTurn?: number;
   /** Paradigme : les noms de sorts dont ce joueur a déjà mis la capacité en place (« After you first resolve a spell with this name »). */

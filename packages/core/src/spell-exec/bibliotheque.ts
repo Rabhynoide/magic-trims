@@ -5,7 +5,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { type TargetSpec, graveyardLabel } from "../effects-types.js";
-import { emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
+import { emit, emitMilled, FINALITY, dealDamage, opponentsOf, askOrderByChoice, energyToPay, digPicksCount, addCounters, addRevealed, announceReveal, attackDefender, addDelayedAction, cardName, changeLife, createNamedTokens, currentTypeLine, digPickKey, discardCard, discardPlayerKey, drawCards, faceTypeLine, gainEnergy, playerCounterCount, millTop, spendEnergy, tapCard, WORD_OPTION, grantAbilityText, graveyardBottomRun, searchZones, grantKeywords, inChosenOrder, keepKey, log, moveCardTo, noncreatureSpellTypes, orderKey, payLife, plural, sacrificePermanent, sacrificeKey, sacrificeOrder, setCounter, shuffleLibrary, startLateSurveil, untap } from "../reducer.js";
 import { noteScry } from "../reducer-effets.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
 import { askReplacementChoice } from "../replacement.js";
@@ -632,7 +632,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const chosen = source.choices?.[effects.indexOf(effect)] ?? [];
       const finder = sEff.who ? (whoOf(sEff.who)[0] ?? caster) : caster;
       if (sEff.to === "exile") state.exiledThisWay = [];
+      // Archivist of Oghma : « whenever an opponent searches their library » (le joueur fouille sa propre bibliothèque, même s'il ne trouve rien).
+      if (sEff.libraryOf === undefined) emit(g, { type: "searched", playerId: source.searchedBy ?? finder.id });
       const revealedToHand: CardInstanceId[] = [];
+      if (sEff.castFree) {
+        // Sunforger : la carte trouvée reste dans la bibliothèque ; elle se lance gratuitement pendant la résolution (608.2g), sinon elle y reste (mêlée ensuite).
+        const found = g.cards[chosen[0] ?? ""];
+        if (found && found.zone === "library") {
+          editCard(g, found.instanceId).castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, fromLibrary: true, reason: sourceName, caster: finder.id };
+          g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: found.instanceId, playerId: finder.id, declined: "stay" };
+          log(g, null, `${finder.name} trouve ${cardName(g, found)} dans sa bibliothèque et peut la lancer sans payer son coût.`);
+        } else log(g, null, `${finder.name} ne trouve aucune carte à lancer.`);
+        break;
+      }
       for (const id of chosen) {
         const c = g.cards[id];
         if (!c || (c.zone !== "library" && !(sEff.alsoGraveyard && c.zone === "graveyard" && c.ownerId === finder.id))) continue;

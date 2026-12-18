@@ -8,7 +8,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, type ManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction } from "./statics.js";
+import { countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, equipCostRules } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -19,9 +19,10 @@ import { cardName, log, names, plural } from "./reducer-divers.js";
 import { COMBAT_STEPS, payLife, requiredTargets, sacrificePermanent, spendEnergy, tapCard, untap } from "./reducer-permanents.js";
 import { commanderColorCount, commanderColors, controlsCommander, modalAtStack } from "./reducer-sorts.js";
 import { assertSorceryTiming, currentTypeLine } from "./reducer-mana.js";
-import { anyNumberSlots, emit, newInstance, samePriorityUnit } from "./reducer-instances.js";
+import { anyNumberSlots, emit, emitUnattached, newInstance, samePriorityUnit } from "./reducer-instances.js";
 import { opponentsOf } from "./reducer-degats.js";
 import { V } from "./reducer-variables.js";
+import { askReplacementChoice } from "./replacement.js";
 import { payMana } from "./reducer-pile.js";
 import { addCounters, counterCount, removeCounters, setCounter } from "./reducer-marqueurs.js";
 import { applySpellEffects } from "./reducer-effets.js";
@@ -82,7 +83,9 @@ export function activateAbility(
     if (have < need.atLeast) throw new ActionError(`Il faut contrôler ${need.atLeast} ${permanentLabel({ ...need.filter, controller: undefined })} ou plus pour activer cette capacité.`);
   }
   if (!ability.mana) {
-    if (ability.sorcery && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
+    // Forge Anew : pendant son tour, les capacités d'équipement s'activent à vitesse d'éphémère.
+    const equipAtInstant = ability.equip && isActivePlayer(g, actor.id) && equipCostRules(g, actor.id).instant;
+    if (ability.sorcery && !equipAtInstant && !(ability.cost.loyalty !== undefined && loyaltyAtInstantSpeed(g, card))) assertSorceryTiming(g, actor, "activer cette capacité");
     else if (g.priority && !samePriorityUnit(g, g.priority.playerId, actor.id)) {
       throw new ActionError(`Attends d'avoir la priorité (c'est à ${g.players[g.priority.playerId]!.name}).`);
     }
@@ -103,6 +106,7 @@ export function activateAbility(
   }
   // Umbral Mantle : {Q} dégage la créature équipée, qui doit donc être engagée (et ne plus avoir le mal d'invocation, 302.6).
   const untapHost = cost.untapAttached && card.attachedTo ? g.cards[card.attachedTo] : undefined;
+  if (cost.unattachSelf && !(card.attachedTo && g.cards[card.attachedTo]?.zone === "battlefield")) throw new ActionError(`${name} n'est attaché à aucune créature : on ne peut pas le détacher.`);
   if (cost.untapAttached) {
     if (!untapHost || untapHost.zone !== "battlefield") throw new ActionError(`${name} n'est attaché à aucune créature.`);
     if (!untapHost.tapped) throw new ActionError(`${cardName(g, untapHost)} n'est pas engagé(e) : {Q} impossible.`);
@@ -290,13 +294,19 @@ export function activateAbility(
     ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
     : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
-  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(handReduced, abilityReduction) : handReduced;
+  const equipRules = ability.equip ? equipCostRules(g, actor.id) : undefined;
+  const equipReduced = equipRules && equipRules.reduce > 0 ? reduceGenericCost(handReduced, equipRules.reduce) : handReduced;
+  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
+  // Bruenor Battlehammer, Forge Anew : « you may pay {0} rather than pay the equip cost of the first equip ability you activate » : le joueur choisit.
+  const firstEquip = !!equipRules?.firstFree && (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) === 0 && (!equipRules.firstFreeYourTurnOnly || isActivePlayer(g, actor.id));
+  const freeEquip = firstEquip && !!reducedAbility && askReplacementChoice(actor.id, `${name} : payer {0} au lieu du coût d'équipement (première capacité d'équipement ce tour) ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${reducedAbility})` }], "free") === "free";
+
   // Power-up : une seule fois par permanent ; le coût baisse de son coût de mana s'il est arrivé ce tour.
   if (ability.powerUp && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité power-up ne s'active qu'une seule fois.");
   if (ability.exhaust && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité d'épuisement ne s'active qu'une seule fois.");
   if (ability.onlyOnce && card.powerUpUsed?.includes(index)) throw new ActionError("Cette capacité ne s'active qu'une seule fois.");
   if (cost.revealSecretPlayer && (!card.secretPlayer || card.secretRevealed)) throw new ActionError("Aucun joueur choisi en secret à révéler.");
-  const manaCost = ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
+  const manaCost = freeEquip ? "" : ability.powerUp && card.enteredTurn === g.turn.number ? subtractManaCost(reducedAbility, sourceData?.faces?.[card.faceIndex]?.manaCost ?? sourceData?.manaCost ?? "") : reducedAbility;
   const hasX = /\{X\}/.test(manaCost);
   if (!Number.isInteger(xPaid) || xPaid < 0 || xPaid > 100) throw new ActionError("Valeur de X invalide.");
   V.treasureManaTapped = 0;
@@ -308,6 +318,7 @@ export function activateAbility(
     const types = ["artifact", "creature", "land", "enchantment", "planeswalker"].filter((t) => new RegExp(`\\b${t}\\b`, "i").test(asSpell.typeLine));
     actor.activatedTypes = { turn: g.turn.number, types: [...new Set([...seen, ...types])] };
   }
+  if (ability.equip) actor.equipActivations = { turn: g.turn.number, count: (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) + 1 };
   card = editCard(g, cardId);
   if (cost.tap) tapCard(g, card);
   // Arena of Glory : la source épuisée ne se dégage pas à la prochaine étape de dégagement de son contrôleur.
@@ -397,6 +408,13 @@ export function activateAbility(
       } else sacrificePermanent(g, c);
     }
     costParts.push(`en ${cost.sacrificeReturn ? "renvoyant en main" : cost.sacrificeExile ? "exilant" : "sacrifiant"} ${sacNames.join(" et ")}`);
+  }
+  if (cost.unattachSelf && card.attachedTo) {
+    const before = card.attachedTo;
+    card = editCard(g, cardId);
+    delete card.attachedTo;
+    emitUnattached(g, card, before);
+    costParts.push("en se détachant");
   }
   if (untapHost) {
     untap(g, untapHost);

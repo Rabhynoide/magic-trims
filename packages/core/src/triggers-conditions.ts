@@ -206,6 +206,7 @@ export function conditionMatches(
         if (!attacker || attacker.zone !== "battlefield" || attacker.controllerId !== source.controllerId) return false;
         if (c.yours.subtype && !hasCreatureType(g, attacker, c.yours.subtype)) return false;
         if (c.yours.commander && !(attacker.isCommander && attacker.ownerId === source.controllerId)) return false;
+        if (c.yours.attachedState && !Object.values(g.cards).some((a) => a.attachedTo === attacker.instanceId && a.zone === "battlefield" && /\b(?:Aura|Equipment)\b/.test(cardTypeLine(g, a)))) return false;
         if (c.yours.chosenType) {
           const chosen = g.cards[source.instanceId]?.chosenType;
           if (!chosen || !hasCreatureType(g, attacker, chosen)) return false;
@@ -222,7 +223,8 @@ export function conditionMatches(
       return c.on === "becomesBlocked" && event.cardId === source.instanceId;
     case "blockedBy": {
       if (c.on === "combat" && c.orBecomesBlockedBy) return event.cardId === source.instanceId;
-      if (c.on !== "becomesBlockedBy" || event.cardId !== source.instanceId) return false;
+      if (c.on !== "becomesBlockedBy") return false;
+      if (c.attached ? g.cards[source.instanceId]?.attachedTo !== event.cardId : event.cardId !== source.instanceId) return false;
       if (c.withoutKeyword) {
         const blocker = g.cards[event.blockerId];
         if (!blocker || hasKeyword(g, blocker, c.withoutKeyword.replace(/\b\w/g, (l) => l.toUpperCase()) as Parameters<typeof hasKeyword>[2])) return false;
@@ -248,11 +250,14 @@ export function conditionMatches(
       return c.on === "replacedExile" && event.sourceId === source.instanceId;
     case "playerLost":
       return c.on === "playerLost" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "searched":
+      return c.on === "searchedLibrary" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "doorUnlocked":
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
-      return c.on === "attackPlayer" && whoseMatches(g, c.whose, source.controllerId, event.attackerId);
+      if (c.on !== "attackPlayer" || !whoseMatches(g, c.whose, source.controllerId, event.attackerId)) return false;
+      return !c.equipped || (event.cardIds ?? []).some((id) => Object.values(g.cards).some((a) => a.attachedTo === id && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))));
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "sacrificed":
@@ -501,6 +506,8 @@ export function conditionMatches(
       if (c.self) return event.cardId === source.instanceId;
       if (c.notSelf && event.cardId === source.instanceId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "renowned":
+      return c.on === "renowned" && event.cardId === source.instanceId;
     case "monstrous":
       return c.on === "monstrous" && event.cardId === source.instanceId;
     case "evolves":

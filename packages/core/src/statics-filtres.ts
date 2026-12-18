@@ -406,6 +406,12 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
   }
   // Royal Role : « Enchanted creature gets +1/+1 and has ward {1} » : le Ward est une capacité donnée en texte (couche 6).
   let grantText: string[] | undefined;
+  const equipGrant = /^(?:has|have) equip ((?:\{[^}]+\})+)$/i.exec(rest);
+  if (equipGrant) {
+    // Astor, Puresteel Paladin : « Equipment you control have equip {1} » : une capacité d'équipement donnée en texte (couche 6), en plus des siennes.
+    grantText = [`Equip ${equipGrant[1]!}`];
+    rest = "";
+  }
   const ward = /^(?:has|have) ward ((?:\{[^}]+\})+)$/i.exec(rest);
   if (ward) {
     grantText = [`Ward ${ward[1]!}`];
@@ -423,7 +429,7 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green)$/.test(k))) return null;
+    if (keywords.some((k) => ![CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
 }

@@ -73,6 +73,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: [keyword] });
     return true;
   }
+  // Fighter Class : « Whenever a creature you control attacks, up to one target creature blocks it this combat if able. » (« it » : l'attaquante).
+  if (/^up to one target creature blocks it this combat if able$/i.test(s)) {
+    const f = parsePermanentFilter("creature")!;
+    result.effects.push({ type: "forceBlock", target: target({ label: permanentLabel(f), permanent: f, upTo: true }), attackerIsEvent: true });
+    return true;
+  }
   if ((m = /^target (creature) blocks ~ this turn if able$/i.exec(s))) {
     // Tangle Angler : une exigence de blocage (509.1c).
     const f = parsePermanentFilter(m[1]!)!;

@@ -34,6 +34,30 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "attachTargetToSelf", target: c.pendingTargetIs.cond.target });
     return true;
   }
+  // Brass Squire : « Attach target Equipment you control to target creature you control. » ; Kazuul's Toll Collector : « … to this creature ».
+  if (/^attach target equipment you control to (?:~|this creature)$/i.test(s)) {
+    const e = target({ label: "Équipement que vous contrôlez", permanent: { types: ["artifact"], notTypes: [], controller: "you", subtype: "Equipment" } });
+    result.effects.push({ type: "attachTargetToSelf", target: e });
+    return true;
+  }
+  if (/^attach target equipment you control to target creature you control$/i.test(s)) {
+    const e = target({ label: "Équipement que vous contrôlez", permanent: { types: ["artifact"], notTypes: [], controller: "you", subtype: "Equipment" } });
+    const to = target({ label: "créature que vous contrôlez", permanent: { types: ["creature"], notTypes: [], controller: "you" } });
+    result.effects.push({ type: "attachTargetTo", target: e, to });
+    return true;
+  }
+  // Ardenn, Intrepid Archaeologist.
+  if (/^(?:you may )?attach any number of auras and equipment you control to target permanent or player$/i.test(s)) {
+    const to = target({ label: "permanent ou joueur", permanent: { types: [], notTypes: [] }, player: true });
+    result.effects.push({ type: "attachAnyNumber", to });
+    return true;
+  }
+  // Akiri, Fearless Voyager.
+  if (/^(?:you may )?unattach an equipment from a creature you control$/i.test(s)) {
+    result.effects.push({ type: "unattachChosenEquipment" });
+    return true;
+  }
+  if (/^if you do, tap that creature and it gains indestructible until end of turn$/i.test(s) && prev?.type === "unattachChosenEquipment") return true;
   if (/^unattach ~$/i.test(s)) {
     result.effects.push({ type: "unattachSelf" });
     return true;
