@@ -141,6 +141,11 @@ function colorsOtherThan(word: string): string[] {
 
 /** Lit une ligne d'effet statique (le nom de la carte déjà remplacé par « ~ »). */
 /** `noQuoted` : sans la lecture des capacités données entre guillemets (quand l'une d'elles n'est pas lue). */
+/** « This effect reduces only the amount of colored mana you pay » (Morophon, Edgewalker) : la réduction colorée ne touche jamais le générique. */
+function onlyColoredMana(line: string): boolean {
+  return /reduces only the amount of colored mana you pay|reducing only the amount of colored mana you pay/i.test(line);
+}
+
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
   const read = parseStaticLineRaw(line, opts);
   if (read) return read;
@@ -1070,6 +1075,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       chosenType: true,
       ...(everyone ? { everyone } : {}),
       ...(colored ? { colored } : {}),
+      ...(colored && !onlyColoredMana(line) ? { coloredToGeneric: true } : {}),
     };
   }
   // Rakdos, Lord of Riots : « Creature spells you cast cost {1} less to cast for each 1 life your opponents have lost this turn. »
@@ -1169,6 +1175,13 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast. »
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {
     return { kind: "costReduction", amount: -parseInt(m[3]!, 10), colors: [], types: [], notTypes: [], everyone: true, opponents: true, targetsYours: [m[1]!.toLowerCase(), ...(m[2] ? [m[2].toLowerCase()] : [])] };
+  }
+  // Edgewalker : « Cleric spells you cast cost {W}{B} less to cast. This effect reduces only the amount of colored mana you pay. » ;
+  // sans cette phrase (Aang, Master of Elements), la réduction colorée réduit le générique à défaut (118.7b).
+  if ((m = /^(.*?)spells (you cast )?cost ((?:\{[WUBRG]\})+) less to cast$/i.exec(l))) {
+    const filter = parseSpellClass(m[1]!.trim());
+    if (!filter) return null;
+    return { kind: "costReduction", amount: 0, ...filter, colored: m[3]!.toUpperCase(), ...(onlyColoredMana(line) ? {} : { coloredToGeneric: true }), ...(m[2] ? {} : { everyone: true }) };
   }
   if ((m = /^(.*?)spells (you cast |your opponents cast )?cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
     const filter = parseSpellClass(m[1]!.trim());

@@ -282,6 +282,8 @@ export type StaticAbility =
       everyone?: boolean;
       opponents?: boolean;
       colored?: string;
+      /** Réduction colorée sans « This effect reduces only the amount of colored mana you pay » : réduit le générique à défaut (118.7b). */
+      coloredToGeneric?: boolean;
       anyColor?: boolean;
       perCounter?: string;
       /** Rakdos, Lord of Riots : « {1} less for each 1 life your opponents have lost this turn » (total des PV perdus ce tour par les adversaires du contrôleur). */

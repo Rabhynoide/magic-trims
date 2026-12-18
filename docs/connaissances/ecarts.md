@@ -10,12 +10,12 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 |---|---|---|---|---|---|
 | 1 | Remplacements, prévention, redirections, dernière information | 3 | G | L | 1 |
 | 2 | Choix et cibles faits au mauvais moment | 12 | G/d | M | 2 |
-| 3 | Mots-clés et coûts alternatifs partiels | 12 | d (G pour kicker, morph) | L | 3 |
+| 3 | Mots-clés et coûts alternatifs partiels | 11 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 3 | d | M | 4 |
 | 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 12 | d | M | 4 |
-| 7 | Mana, coûts, réserve | 8 | d | S | 4 |
-| 8 | Interface et face cachée | 5 | d | S | 5 |
+| 7 | Mana, coûts, réserve | 6 | d | S | 4 |
+| 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 12 | d | S | 5 |
 
 Ordre conseillé : 1, puis 2 et 4 (même mécanisme : moment de la résolution), puis 3 par morceaux, le reste à la demande. Aucune de ces familles ne bloque un deck « full ».
@@ -56,7 +56,6 @@ Cause commune : seuls les coûts en mana sont lus pour les mots-clés à coût. 
 - 702.171 Seller : coût repris de l'équipage, bonus « crews as though its power were greater » compté aussi.
 - 701.27f Transformer : capacité retardée comptée depuis sa mise sur la pile, pas depuis sa création (PR 592) ; carte transformable reconnue par sa face arrière sans coût (pas de `layout` Scryfall dans `CardData`).
 - 702 mot-clé donné par un effet (« gains persist until end of turn ») non lu ; ligne mêlant plusieurs mots-clés (« Flying, persist ») non lue (PR 236). 702.xx Berserk : combat supplémentaire après la 2e phase principale non pris en compte ; créature qui quitte puis revient attaquant le même tour pourrait être détruite.
-- 601.2f ordre hausses puis baisses de coût pour le mana coloré.
 
 ## 4. Déclencheurs retardés, conditions « si », marqueurs (G/d, M)
 Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, effets, durée, unique|répété, propriétaire}`).
@@ -103,9 +102,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Channel : payer 1 PV pour {C} seulement par le bouton de la réserve, jamais pendant le paiement automatique (PR 377).
 - 106.12 mana réservé (Immortus) : réserve distincte de l'ordinaire, interface non essayée (PR 218).
 - 122.1 Solemnity : ajustements manuels de marqueurs refusés en partie (jeu manuel retiré) ; Reflecting Pool absente du paiement automatique sans autre terrain définissant un type (PR 224).
-- 605 City of Brass : mana de « Whenever ~ becomes tapped, it deals N damage to you » non couvert (PR 228).
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
-- 605.3b Axebane Guardian : « {T}: Add X mana in any combination of colors, where X is … » (X dynamique) passe par la pile au lieu d'être une capacité de mana sans pile ; même cas pour tout mana « manaCombo » à quantité variable (PR de ce lot, issue #68).
 - 118 coûts « pay {E} » : voir famille 2.
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot. Biophagus / Nexos : le mana porteur n'est pas choisi par le joueur (fil Tyranid Swarm, simples).
 - Draugr Necromancer (PR 771) : le mana de source neige paie un symbole coloré manquant, mais pas un symbole hybride ; avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
@@ -113,7 +110,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 ## 8. Interface et face cachée (d, S)
 - 708 face cachée : pas de zoom au survol d'une créature adverse face cachée ; morph sans parade garde le dos de carte mais affiche 2/2 (PR 230).
 - 708 face cachée : Yedora annonce au journal le nom de la carte remise face cachée (elle était déjà publique au cimetière) ; « can't attack you or planeswalkers you control » (Sandwurm Convergence) ne protège pas les batailles (PR 423).
-- 508.1d « une seule créature peut attaquer » : un joueur qui passe l'étape sans rien déclarer n'est pas bloqué par la provocation (PR 225).
 - 510.2 Khârn : changement de contrôle aux actions d'état suivant les blessures, pas à la prévention (PR 225).
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
