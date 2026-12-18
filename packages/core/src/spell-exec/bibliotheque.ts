@@ -875,8 +875,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const b = effect.becomes;
           if (b) {
             const at = [entered.instanceId];
-            if (b.creatureTypes) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: at, mod: { kind: "addSubtypes", subtypes: b.creatureTypes, replaceCreatureTypes: true } });
-            if (b.colors) addContinuousEffect(g, { layer: 5, duration: { type: "forever" }, affected: at, mod: { kind: "setColors", colors: b.colors } });
+            if (b.creatureTypes) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: at, mod: { kind: "addSubtypes", subtypes: b.creatureTypes, ...(b.inAddition ? {} : { replaceCreatureTypes: true }) } });
+            if (b.colors) addContinuousEffect(g, { layer: 5, duration: { type: "forever" }, affected: at, mod: b.inAddition ? { kind: "addColors", colors: b.colors } : { kind: "setColors", colors: b.colors } });
             if (b.power !== undefined) addContinuousEffect(g, { layer: "7b", duration: { type: "forever" }, affected: at, mod: { kind: "basePT", power: b.power, toughness: b.toughness } });
           }
         }

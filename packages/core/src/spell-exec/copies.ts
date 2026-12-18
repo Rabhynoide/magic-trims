@@ -3,7 +3,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { WORD_OPTION, addDelayedAction, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { Target } from "../effects-types.js";
@@ -38,6 +38,24 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Ashling : un jeton copie de l'Élémental sacrifié, avec la célérité, sacrifié à la fin du tour sauf paiement.
       // Cadric : une copie du permanent arrivé (ses données actuelles).
       // The Scarab God : la carte ciblée, exilée par l'effet d'avant (sa face avant hors du champ de bataille, 712.8a).
+      if (effect.eachExiled) {
+        // Hour of Eternity : un jeton par carte exilée ainsi, copie de ses valeurs copiables (707.2 ; face avant hors du champ, 712.8a) avec l'exception (707.9b).
+        for (const id of [...state.exiledThisWay]) {
+          const ex = g.cards[id];
+          if (!ex || ex.zone !== "exile" || !g.cardData[ex.cardId]) continue;
+          const copyId = effect.except ? copyDataWith(g, ex.cardId, 0, effect.except) : ex.cardId;
+          for (let k = 0, made = tokenCount(g, caster.id, 1); k < made; k++) {
+            const instance = newInstance(g, copyId, caster.id, "battlefield");
+            instance.faceIndex = 0;
+            instance.isToken = true;
+            instance.summoningSick = true;
+            caster.zones.battlefield.push(instance.instanceId);
+            emitEnters(g, instance);
+            log(g, null, `${caster.name} crée un jeton copie de ${cardName(g, instance)}.`);
+          }
+        }
+        break;
+      }
       const aimed = effect.target !== undefined ? (legal[effect.target] ? card(effect.target) : undefined) : undefined;
       if (effect.target !== undefined && (!aimed || aimed.zone === "battlefield" || aimed.zone === "stack")) break;
       const entered = aimed ?? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined);
@@ -480,6 +498,34 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: [t.instanceId], mod: { kind: "addSubtypes", subtypes: [effect.landSubtype] } });
         log(g, null, `${cardName(g, t)} devient un(e) ${effect.landSubtype} en plus de ses autres types.`);
       }
+      break;
+    }
+    case "exileMilledBecomeCopy": {
+      // Shadow Kin : la carte choisie doit être une des cartes meulées par l'effet d'avant, encore au cimetière (400.7).
+      const milled = c.state.milledThisWay ?? [];
+      const pickId = (c.source.choices?.[c.effects.indexOf(effect)] ?? []).find((id) => milled.includes(id) && g.cards[id]?.zone === "graveyard");
+      if (!pickId) break;
+      const pickName = cardName(g, g.cards[pickId]!);
+      const moved = moveCardTo(g, pickId, "exile", "top");
+      log(g, null, `${c.caster.name} exile ${pickName} parmi les cartes meulées (${c.sourceName}).`);
+      // « If you do » : seulement si la carte est bien exilée (un remplacement peut l'envoyer ailleurs).
+      if (moved.zone !== "exile") break;
+      let holder = c.ability ? g.cards[c.ability.sourceId] : c.self;
+      if (!holder || holder.zone !== "battlefield" || (c.ability?.sourceMoves !== undefined && (holder.moves ?? 0) !== c.ability.sourceMoves)) break;
+      holder = editCardOf(g, holder);
+      let except = effect.except ?? {};
+      // « except it has this ability » : la capacité d'origine (texte imprimé), pas celle d'une copie précédente (707.9b).
+      if (except.thisAbility) {
+        const own = g.cardData[holder.copyBaseId ?? holder.cardId];
+        const line = (own?.oracleText ?? "").split("\n").find((l) => /\bbecomes? a copy of/i.test(l));
+        except = { ...except, thisAbility: undefined, abilities: [...(except.abilities ?? []), ...(line ? [line] : [])] };
+      }
+      const before = cardName(g, holder);
+      const copyId = copyDataWith(g, moved.cardId, 0, except);
+      holder.copyBaseId ??= holder.cardId;
+      holder.cardId = copyId;
+      holder.faceIndex = 0;
+      log(g, null, `${before} devient une copie de ${pickName}.`);
       break;
     }
     case "becomeCopyExiledWith": {
