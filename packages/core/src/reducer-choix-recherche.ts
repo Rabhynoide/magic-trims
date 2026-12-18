@@ -1,8 +1,8 @@
 import { matchesCardInHand, resolveAmount, type Effect, type Target, typeLineMatches } from "./effects.js";
-import { searchHijacker } from "./statics.js";
+import { looksAtTop, playsTopRevealed, searchHijacker } from "./statics.js";
 import { creatureStats } from "./combat.js";
-import { type CardInstanceId } from "./types.js";
-import { SEARCH_ZONE_OPTIONS, WORD_OPTION, searchZoneKey, searchZones } from "./reducer-effets.js";
+import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
+import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
 import { cardName, drawFirstCount, log } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -77,6 +77,20 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     }
     // Opposition Agent : un adversaire contrôle le joueur pendant sa recherche (il fait tous les choix) ; les cartes trouvées sont exilées.
     const searcher = chooser;
+    // « You may search … then shuffle » (701.23) : le joueur décide d'abord s'il cherche (avant d'être contrôlé par Opposition Agent). La question
+    // n'est posée que si une carte de sa bibliothèque est connue de quelqu'un : sinon, chercher sans rien prendre et mélanger revient au même.
+    if (effect.may && !libraryOwner && !effect.alsoGraveyard) {
+      const answer = card.choices?.[searchMayKey(index)]?.[0];
+      if (answer === undefined && libraryKnown(g, searcher)) {
+        card.cardChoice = { index: searchMayKey(index), options: SEARCH_MAY_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: "Chercher dans ta bibliothèque ? Si tu ne cherches pas, elle n'est pas mélangée.", ...(searcher.id !== controller.id ? { playerId: searcher.id } : {}) };
+        return true;
+      }
+      if (searchDeclined(card, index)) {
+        log(g, searcher.id, `${searcher.name} ne cherche pas dans sa bibliothèque.`);
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        return false;
+      }
+    }
     const hijacker = !libraryOwner ? searchHijacker(g, searcher.id) : undefined;
     if (hijacker) chooser = g.players[hijacker]!;
     const colorOk = (id: CardInstanceId) => (!effect.colorless || (g.cardData[g.cards[id]!.cardId]?.colors.length ?? 0) === 0) && (!effect.colors || effect.colors.some((c) => g.cardData[g.cards[id]!.cardId]?.colors.includes(c)));
@@ -139,4 +153,9 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
   }
   log(g, null, `${chooser.name} choisit une carte pour ${cardName(g, card)}.`);
   return true;
+}
+
+/** Une carte de la bibliothèque de ce joueur est-elle connue (révélée, dessus joué révélé ou regardable) ? */
+function libraryKnown(g: GameState, player: PlayerState): boolean {
+  return playsTopRevealed(g, player.id) || looksAtTop(g, player.id) || player.zones.library.some((id) => (g.cards[id]?.revealedTo.length ?? 0) > 0);
 }
