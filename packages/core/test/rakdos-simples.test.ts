@@ -69,7 +69,7 @@ function triggerThenPieces(g: GameState, ...issues: boolean[]): GameState {
 
 const counters = (g: GameState, id: string, kind: string) => g.cards[id]!.counters?.[kind] ?? 0;
 
-const EN_COURS = new Set(["Desecration Demon", "Planar Chaos"]);
+const EN_COURS = new Set(["Desecration Demon"]);
 
 describe("Rakdos (cartes simples) : lecture", () => {
   it("les quinze cartes passent en « full »", () => {
@@ -472,5 +472,30 @@ describe("Tide of War", () => {
     const { g, att, blk } = blockWith(false);
     expect(g.cards[att]!.zone).toBe("graveyard");
     expect(g.cards[blk]!.zone).toBe("battlefield");
+  });
+});
+
+describe("Planar Chaos", () => {
+  const bolt = () => fakeCard("Éclair", { typeLine: "Instant", manaCost: "{R}", manaValue: 1, colors: ["R"], oracleText: "Éclair deals 3 damage to any target." });
+  function cast(win: boolean) {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    // Le Chaos appartient à l'adversaire : le tirage est celui du joueur qui lance le sort (« that player »), pas du contrôleur du Chaos.
+    [g] = put(g, "p2", real("Planar Chaos"));
+    [g, spell] = inHand(g, "p1", bolt());
+    g = act(mana(g, "p1", "R"), "p1", { type: "castSpell", cardId: spell, targets: [{ kind: "player", id: "p2" }] });
+    return { g: resolveAll(pieces(g, win)), spell };
+  }
+
+  it("le joueur qui lance le sort perd le tirage : son sort est contré", () => {
+    const { g, spell } = cast(false);
+    expect(g.cards[spell]!.zone).toBe("graveyard");
+    expect(g.players.p2!.life).toBe(40);
+    expect(g.log.some((l) => l.message.startsWith(`${g.players.p1!.name} tire à pile ou face`))).toBe(true);
+  });
+
+  it("le joueur qui lance le sort gagne le tirage : son sort se résout", () => {
+    const { g } = cast(true);
+    expect(g.players.p2!.life).toBe(37);
   });
 });

@@ -228,7 +228,7 @@ export function lireTete(c: Lecture): boolean {
     return true;
   }
   // Pile ou face (705) : « If you win the flip, … » / « If you lose the flip, … ».
-  const flipIf = /^if you (win|lose) the flip, (.+)$/i.exec(s);
+  const flipIf = /^if (?:you|they|that player) (win|lose)s? the flip, (.+)$/i.exec(s);
   if (flipIf && result.effects.some((e) => e.type === "flipCoin")) {
     c.pendingFlip = { from: result.effects.length, result: flipIf[1]!.toLowerCase() as "win" | "lose" };
     s = c.s = flipIf[2]!.charAt(0).toUpperCase() + flipIf[2]!.slice(1);

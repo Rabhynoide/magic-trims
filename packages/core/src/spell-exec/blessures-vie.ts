@@ -444,7 +444,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
-      state.flipWon = flipCoin(g, caster.id);
+      state.flipWon = flipCoin(g, effect.eventPlayer && c.eventPlayer ? c.eventPlayer.id : caster.id);
       break;
     }
     case "secretNumberGuess": {

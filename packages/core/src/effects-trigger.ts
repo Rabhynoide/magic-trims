@@ -112,6 +112,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "suspect", on: { target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }) } }];
   }
   if (/^flip a coin$/i.test(s)) return [{ type: "flipCoin" }];
+  if (/^that player flips a coin$/i.test(s)) return [{ type: "flipCoin", eventPlayer: true }];
   if (/^secretly choose an opponent$/i.test(s)) return [{ type: "chooseSecretOpponent" }];
   // Vote (701.38) : « starting with you, each player votes for grace or condemnation » (options en mots, pas des objets).
   if ((m = /^starting with you, each player votes for (.+)$/i.exec(s))) {
