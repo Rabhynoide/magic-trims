@@ -13,7 +13,7 @@ Gravité : **G** = peut fausser une partie réelle ; **d** = détail (cas rare o
 | 3 | Mots-clés et coûts alternatifs partiels | 11 | d (G pour kicker, morph) | L | 3 |
 | 4 | Déclencheurs retardés, conditions « si », marqueurs | 11 | G/d | M | 2 |
 | 5 | Multijoueur : joueur parti, équipes, contrôle du tour | 3 | d | M | 4 |
-| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 12 | d | M | 4 |
+| 6 | Mécaniques à moitié lues (vote, Anneau, donjons, Salles…) | 11 | d | M | 4 |
 | 7 | Mana, coûts, réserve | 5 | d | S | 4 |
 | 8 | Interface et face cachée | 4 | d | S | 5 |
 | 9 | Divers (cartes isolées) | 12 | d | S | 5 |
@@ -90,7 +90,6 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 727 Karn Liberated −14 (relance de partie) : instances recréées, PV/main/mulligan refaits ; non traités : sous-parties (725), initiative, monarque (conservé à tort), plan de jeu (PR en cours, fil Prismatic Bridge simples).
 - 701.48 apprendre : aucune Leçon hors de la partie. 701.23 affrontement : seuls pioche et meule écrits avant sont appliqués avant la révélation.
 - Psychic Paper : nom choisi en texte libre, attendu un nom de carte réel (PR 368).
-- 502.3 « choose not to untap » : choix d'avance (option de menu), attendu pendant l'étape de dégagement (PR 368).
 - Fear of Sleep Paralysis : seul le retrait par le dégagement bloqué ; retrait manuel non bloqué (PR 363).
 - Aminatou −6 : « left / right » = sens de l'ordre du tour, pas de sièges réels (PR 362).
 - 603.4 Fathom Fleet Captain : le coût facultatif {2} se paie avant la revérification de la condition à la résolution (PR 634). Icon of Ancestry : la carte prise n'est pas annoncée aux adversaires (PR 636). Zara : le défenseur de la créature mise en jeu est celui que Zara attaque, sans choix (PR 638).
