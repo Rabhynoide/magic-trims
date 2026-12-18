@@ -477,6 +477,9 @@ export function conditionMatches(
     case "ringTempted":
       if (c.on !== "ringTempted" || (c.chosen && !event.bearer)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "coinFlip":
+      if (c.on !== "coinFlip" || (c.won !== undefined && c.won !== event.won)) return false;
+      return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "clashed":
       if (c.on !== "clashed" || (c.won && !event.won)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
