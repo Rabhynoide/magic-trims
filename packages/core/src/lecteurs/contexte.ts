@@ -251,7 +251,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     const up = /^up to one (target .+)$/i.exec(t);
     const other = /^any other target$/i.test(t);
     const spec = damageTarget(other ? "any target" : up ? up[1]! : t);
-    return spec ? { spec: { ...spec, ...(up ? { upTo: true } : {}), ...(other || second ? { distinct: true } : {}) } } : null;
+    return spec ? { spec: { ...spec, ...(up ? { upTo: true } : {}), ...(other || second ? { distinct: true } : {}), ...(/^another target\b/i.test(t) ? { otherThanPrevious: true } : {}) } } : null;
   };
   const damageRecipients = (a: string, b: string): [DamageRecipient, DamageRecipient] | null => {
     const first = damageRecipient(a, false);

@@ -248,9 +248,14 @@ export function duplicateTargetError(specs: TargetSpec[], targets: Target[]): st
   const seen = new Set<string>();
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i]!;
+    // « Target creature gets +1/+0. Another target creature gets -1/-0. » : « another » renvoie aux cibles choisies avant (115.3).
+    const spec = specAt(specs, i);
+    if ((spec?.another || spec?.otherThanPrevious) && targets.slice(0, i).some((u, j) => specAt(specs, j) !== spec && u.kind === t.kind && u.id === t.id)) {
+      return "« Another target » : choisis un autre objet que les cibles précédentes.";
+    }
     if (!specAt(specs, i)?.distinct) continue;
     const key = `${t.kind}:${t.id}`;
-    if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ce « jusqu'à ».";
+    if (seen.has(key)) return "Un même objet ne peut pas être choisi deux fois pour ces cibles.";
     seen.add(key);
   }
   return null;

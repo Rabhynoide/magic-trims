@@ -47,8 +47,10 @@ export interface TargetSpec {
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */
   distinct?: boolean;
-  /** « another target » : pas le permanent source de la capacité. */
+  /** « another target » : pas le permanent source de la capacité ; s'il y a une cible plus tôt dans le même texte, pas non plus l'un des objets déjà choisis pour elle (115.3). */
   another?: boolean;
+  /** « … deals damage to another target creature » après une première cible : différente des cibles choisies avant, sans exclure la source (115.3). */
+  otherThanPrevious?: boolean;
   /** Power Pack : « target instant or sorcery card from your graveyard chosen at random » : la cible est tirée au hasard, sans choix du joueur. */
   random?: boolean;
   /** Clockspinning : « target permanent or suspended card » : une carte suspendue en exil peut aussi être ciblée (702.62b). */
