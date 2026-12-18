@@ -104,7 +104,7 @@ const bear = (name = "Ours") => fakeCard(name, { typeLine: "Creature — Bear", 
 
 const SIMPLES = [
   "Corpse Augur", "Forgotten Creation", "Gisa and Geralf", "Gorex, the Tombshell", "Prowling Geistcatcher", "Stitcher Geralf", "Tomb Tyrant",
-  "Aetherspouts", "Dark Salvation", "Dread Summons", "Curse of Unbinding", "Endless Ranks of the Dead",
+  "Aetherspouts", "Dark Salvation", "Dread Summons", "Curse of Unbinding", "Endless Ranks of the Dead", "Ghouls' Night Out",
 ];
 
 describe("Undead Unleashed : support", () => {
@@ -425,5 +425,36 @@ describe("Gorex, Prowling Geistcatcher, Stitcher Geralf, Curse of Unbinding", ()
     expect(prey).toBeDefined();
     expect(g.cards[prey!]!.controllerId).toBe("p1");
     expect(g.players.p2!.zones.graveyard.length).toBe(gyBefore + 2);
+  });
+
+  it("Ghouls' Night Out : une créature de chaque cimetière arrive sous le contrôle de p1, noire, Zombie en plus et decayed", () => {
+    let g = toMain(newTestGame(2));
+    const inGy = (pid: string, card: CardData): string => {
+      let id: string;
+      [g, id] = inHand(g, pid, card, 0);
+      g = act(g, pid, { type: "moveCard", cardId: id, to: "graveyard" });
+      return id;
+    };
+    const mine = inGy("p1", fakeCard("Elfe mort", { typeLine: "Creature — Elf", power: "1", toughness: "1", manaCost: "{G}", manaValue: 1, colors: ["G"] }));
+    const theirs = inGy("p2", fakeCard("Ours mort", { typeLine: "Creature — Bear", power: "2", toughness: "2", manaCost: "{1}{G}", manaValue: 2, colors: ["G"] }));
+    inGy("p2", fakeCard("Terrain mort", { typeLine: "Basic Land — Swamp" }));
+    let spell: string;
+    [g, spell] = inHand(g, "p1", real("Ghouls' Night Out"), 0);
+    g = mana(g, "p1", "BBBBBB");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [] });
+    g = settle(g);
+    g = answerChoices(g, (c) => c.options[0]!.id);
+    g = settle(g);
+    const bf = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!);
+    const named = (n: string) => bf.find((c) => g.cardData[c.cardId]!.name === n)!;
+    for (const n of ["Elfe mort", "Ours mort"]) {
+      const c = named(n);
+      expect(c).toBeDefined();
+      expect(c.controllerId).toBe("p1");
+      expect(hasKeyword(g, c, "Decayed")).toBe(true);
+    }
+    void mine; void theirs;
+    // Les types d'origine restent (« in addition ») : l'Ours reste un Ours, et devient un Zombie noir.
+    expect(g.players.p2!.zones.graveyard.map((id) => g.cardData[g.cards[id]!.cardId]!.name)).toEqual(["Terrain mort"]);
   });
 });

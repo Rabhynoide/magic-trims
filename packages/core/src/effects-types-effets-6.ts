@@ -112,6 +112,11 @@ export type EffectPart6 =
   | { type: "permanentToLibrary"; target: number; position: "top" | "bottom" | number }
   /** Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library » (401.4 : le propriétaire choisit aussi l'ordre de ses cartes). */
   | { type: "groupToLibraryChoice"; filter: PermanentFilter }
+  /**
+   * Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.
+   * They're black Zombies in addition to their other colors and types and they gain decayed. » (le lanceur choisit d'abord une carte par cimetière, puis elles arrivent ensemble).
+   */
+  | { type: "reanimateEachPlayer"; types: string[]; colors: string[]; creatureTypes: string[]; keywords: string[] }
   /** Stitcher Geralf : « Exile up to two creature cards put into graveyards this way » : le lanceur choisit jusqu'à `count` cartes (de ces types) mises dans un cimetière par l'effet précédent ; elles sont exilées (« cards exiled this way »). */
   | { type: "exileFromThisWay"; count: number; types: string[] }
   /** Tomb Tyrant : « Return a Zombie creature card at random from your graveyard to the battlefield » (une carte tirée au hasard parmi celles qui correspondent ; aucune cible). */

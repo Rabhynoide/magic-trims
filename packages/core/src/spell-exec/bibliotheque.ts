@@ -1034,6 +1034,27 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
       break;
     }
+    case "reanimateEachPlayer": {
+      // Ghouls' Night Out : une carte par cimetière, choisie par le lanceur avant que quoi que ce soit ne bouge, puis elles arrivent toutes ensemble sous son contrôle.
+      const picks: CardInstanceId[] = [];
+      for (const pid of g.turnOrder) {
+        const owner = g.players[pid]!;
+        const options = owner.zones.graveyard.filter((id) => effect.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
+        if (options.length === 0) continue;
+        picks.push(options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte du cimetière de ${owner.name} remettre en jeu ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!));
+      }
+      for (const id of picks) {
+        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        if (entered.zone !== "battlefield") continue;
+        const at = [entered.instanceId];
+        // 613.1 : types (couche 4), couleurs (couche 5), capacités (couche 6), en plus des caractéristiques d'origine, sans fin.
+        if (effect.creatureTypes.length > 0) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: at, mod: { kind: "addSubtypes", subtypes: effect.creatureTypes } });
+        if (effect.colors.length > 0) addContinuousEffect(g, { layer: 5, duration: { type: "forever" }, affected: at, mod: { kind: "addColors", colors: effect.colors } });
+        if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: at, mod: { kind: "keywords", keywords: effect.keywords } });
+        log(g, null, `${cardName(g, entered)} arrive sur le champ de bataille sous le contrôle de ${caster.name}.`);
+      }
+      break;
+    }
     case "returnRandomFromGraveyard": {
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
       const options = caster.zones.graveyard.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, caster.id, ability?.sourceId ?? source.instanceId, x));
