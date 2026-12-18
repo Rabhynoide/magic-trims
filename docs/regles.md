@@ -60,6 +60,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Undead Unleashed (cartes simples : Corpse Augur, Gorex, Aetherspouts, Ghouls' Night Out…) | `docs/regles/deck-undead-unleashed-simples.md` | 9 |
 | Deck Elas il-Kor, Sadistic Pilgrim (cartes simples : Damn, Fell the Mighty, Dark Confidant, Defiler of Faith, Priest of Forgotten Gods…) | `docs/regles/deck-elas-il-kor-simples.md` | 10 |
 | Deck Elas il-Kor, Sadistic Pilgrim (cartes délicates : Teysa Karlov, Ocelot Pride) | `docs/regles/deck-elas-il-kor-delicates.md` | 2 |
+| Deck Rakdos, the Showstopper (cartes délicates : Krark's Thumb, copies, remplacements, exil lié) | `docs/regles/deck-rakdos-delicates.md` | 1 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

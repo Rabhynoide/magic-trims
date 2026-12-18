@@ -5,6 +5,7 @@ import { type Effect, type Target, matchesPermanent } from "../effects.js";
 import { areTeammates, lifeSharers } from "../modes.js";
 import { emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
+import { flipCoin } from "../pile-ou-face.js";
 import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
@@ -382,10 +383,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "flipCoin": {
       // 705.1 : chaque issue a une chance égale ; le joueur qui tire « gagne » s'il obtient le côté annoncé.
-      const r = nextRandom(g.rngState);
-      g.rngState = r.state;
-      state.flipWon = r.value < 0.5;
-      log(g, null, `${caster.name} tire à pile ou face et ${state.flipWon ? "gagne" : "perd"}.`);
+      state.flipWon = flipCoin(g, caster.id);
       break;
     }
     case "secretNumberGuess": {
@@ -614,10 +612,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "coinFlipDamage": {
-      const r = nextRandom(g.rngState);
-      g.rngState = r.state;
-      const won = r.value < 0.5;
-      log(g, null, `${caster.name} lance une pièce pour ${sourceName} : ${won ? "gagné" : "perdu"}.`);
+      const won = flipCoin(g, caster.id, { label: `pour ${sourceName}` });
       if (!won) state.dealt += dealDamage(g, sourceName, { kind: "player", id: caster.id }, effect.amount, damageFrom);
       break;
     }
