@@ -140,14 +140,15 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
   }
   // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».
-  if ((m = /^there (?:are|is) (no|an?|\w+ or more) (.+? in your graveyards?)$/i.exec(t))) {
+  if ((m = /^there (?:are|is) (no|an?|\w+ or more|at least \w+) (.+? in your graveyards?)$/i.exec(t))) {
     const what = m[2]!.replace(/ in your graveyards?$/, "");
     const count = parseCount(`${pluralize(what)} in your graveyard`);
     const q = m[1]!.toLowerCase();
     if (!count) return null;
     if (q === "no") return { kind: "count", count, max: 0 };
     if (/^an?$/.test(q)) return { kind: "count", count, min: 1 };
-    const n = numberOf(q.split(" ")[0]!);
+    // Tomb Tyrant : « there are at least three Zombie creature cards in your graveyard » (= « three or more »).
+    const n = numberOf(q.startsWith("at least ") ? q.slice(9) : q.split(" ")[0]!);
     return n === undefined ? null : { kind: "count", count, min: n };
   }
   // Windwright Mage, Aang : « an artifact card is in your graveyard », « there's a Lesson card in your graveyard ».

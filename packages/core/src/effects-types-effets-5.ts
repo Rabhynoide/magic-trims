@@ -106,7 +106,10 @@ export type EffectPart5 =
   /** Trial of a Time Lord : « the owner of each card exiled with this Saga puts that card on the bottom of their library » (401.4 : chaque propriétaire range les siennes). */
   | { type: "exiledWithToBottom" }
   /** Champion of the Path : « When this creature leaves the battlefield, return the exiled card to its owner's hand » (la carte exilée comme coût, liée à la source par `exiledWith`). */
-  | { type: "returnExiledToHand" }
+  /** `random` : Gorex, « choose a card at random exiled with ~ and put that card into its owner's hand » (une seule carte, tirée au hasard). */
+  | { type: "returnExiledToHand"; random?: boolean }
+  /** Prowling Geistcatcher : « return each card exiled with it to the battlefield under your control » (cartes liées à la source par `exiledWith`). */
+  | { type: "returnExiledToBattlefield" }
   /** The Caves of Androzani : « For each non-Saga permanent, choose a counter on it. You may put an additional counter of that kind on that permanent. » (un choix par permanent qui a des marqueurs, à la résolution). */
   /** Ichormoon Gauntlet : « Choose a counter on target permanent. Put an additional counter of that kind on that permanent. » (obligatoire : le joueur choisit la sorte parmi celles de la cible). */
   | { type: "extraCounterKindTarget"; target: number }
@@ -186,4 +189,8 @@ export type EffectPart5 =
       /** Open the Way : « until you reveal X land cards. Put those land cards onto the battlefield tapped » (nombre de cartes à trouver ; arrivée engagée). */
       count?: Amount;
       tapped?: boolean;
+      /** Curse of Unbinding : « Put that card onto the battlefield under your control » (le lanceur la contrôle, même si c'est la bibliothèque d'un autre joueur). */
+      takeControl?: boolean;
+      /** Curse of Unbinding : « That player puts the rest of the revealed cards into their graveyard » (au lieu du dessous de la bibliothèque). */
+      restGraveyard?: boolean;
     };

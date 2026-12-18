@@ -2,7 +2,7 @@
  * Bibliothèque, prévention, effets retardés de fin de tour, choix de chaque joueur
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : mettre dans la bibliothèque, prévention des blessures, réanimation temporaire, « at the beginning of the next end step », interdictions d'attaque, sacrifices au choix de chaque joueur.
- * Effets produits : `permanentToLibrary`, `shuffleIntoLibrary`, `approach`, `redirectDamage`, `preventDamage`, `sacrificeSharedReturn`, `returnSelfToBattlefield`, `delayedAtEnd`, `exileTargets`, `eachPutCounter`, `drawUpTo`, `banAttackThisWay`, `cantAttackYouWhileCounter`, `attackerDoesSame`, `sacrificeKeep`, `forceAttackSelf`, `extraLoyaltyEach`, `searchEachExile`, `keepOnePerPlayer`, `counterSelf`.
+ * Effets produits : `permanentToLibrary`, `groupToLibraryChoice`, `shuffleIntoLibrary`, `approach`, `redirectDamage`, `preventDamage`, `sacrificeSharedReturn`, `returnSelfToBattlefield`, `delayedAtEnd`, `exileTargets`, `eachPutCounter`, `drawUpTo`, `banAttackThisWay`, `cantAttackYouWhileCounter`, `attackerDoesSame`, `sacrificeKeep`, `forceAttackSelf`, `extraLoyaltyEach`, `searchEachExile`, `keepOnePerPlayer`, `counterSelf`.
  */
 import { counterLabel } from "../counters.js";
 import { parseDamageRedirect, type RedirectBy, type RedirectDest, type RedirectVictims } from "../damage-redirect.js";
@@ -44,6 +44,14 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
       result.effects.push({ type: "permanentToLibrary", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }), position: m[3]!.toLowerCase() as "top" | "bottom" });
+      return true;
+    }
+  }
+  // Aetherspouts : « For each attacking creature, its owner puts it on their choice of the top or bottom of their library. »
+  if ((m = /^for each (.+?), its owner puts it on their choice of the top or bottom of their library$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "groupToLibraryChoice", filter });
       return true;
     }
   }

@@ -10,7 +10,7 @@ import type { Effect } from "../effects-types.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import { parseSpellEffects } from "../effects.js";
 import { parseGraveyardReplace } from "../statics.js";
-import { keywordList } from "../text.js";
+import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { DRAW_SHIELD_SAFE, drawShieldLabel, stackObjectSpec } from "./outils.js";
 
@@ -203,6 +203,22 @@ export function lirePileRemplacements(c: Lecture): boolean {
   // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).
   if (/^(?:return the exiled card to its owner's hand|put the exiled card into your hand)$/i.test(s)) {
     result.effects.push({ type: "returnExiledToHand" });
+    return true;
+  }
+  // Stitcher Geralf : « Exile up to two creature cards put into graveyards this way. » (jusqu'à N cartes de l'effet précédent, au choix du lanceur).
+  if ((m = /^exile up to (one|two|three|four|\d+) ((?:(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery) )?)cards? put into (?:a |their |your |all )?graveyards? this way$/i.exec(s)) && result.effects.length > 0) {
+    const n = NUMBER_WORDS[m[1]!.toLowerCase()] ?? parseInt(m[1]!, 10);
+    result.effects.push({ type: "exileFromThisWay", count: n, types: m[2]!.trim() ? [m[2]!.trim().toLowerCase()] : [] });
+    return true;
+  }
+  // Gorex : « choose a card at random exiled with Gorex and put that card into its owner's hand ».
+  if (/^choose a card at random exiled with (?:~|this creature|it) and put that card into its owner's hand$/i.test(s)) {
+    result.effects.push({ type: "returnExiledToHand", random: true });
+    return true;
+  }
+  // Prowling Geistcatcher : « return each card exiled with it to the battlefield under your control ».
+  if (/^return each card exiled with (?:~|it|this creature) to the battlefield under your control$/i.test(s)) {
+    result.effects.push({ type: "returnExiledToBattlefield" });
     return true;
   }
   return false;

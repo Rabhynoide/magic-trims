@@ -18,7 +18,7 @@ import { RE_EPHEMERE_RITUEL, RE_TYPE_PERMANENT } from "../motifs-types.js";
 
 /** Pioche, défausse, bibliothèque, cimetière, cartes révélées et regardées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player } = c;
+  const { g, source, effects, caster, eventPlayer, x, ability, sourceName, state, amountOf, self, whoOf, card, targets, legal, noteObject, player, allMatching } = c;
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
@@ -58,11 +58,28 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     case "returnExiledToHand": {
       const holder = ability?.sourceId ?? source.instanceId;
-      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      let ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      if (effect.random && ids.length > 1) {
+        // Gorex : une seule carte, tirée au hasard.
+        const r = nextRandom(g.rngState);
+        g.rngState = r.state;
+        ids = [ids[Math.floor(r.value * ids.length)]!];
+      }
       for (const id of ids) {
         const name = cardName(g, g.cards[id]!);
         moveCardTo(g, id, "hand", "top");
         log(g, null, `${name} retourne dans la main de son propriétaire.`);
+      }
+      break;
+    }
+    case "returnExiledToBattlefield": {
+      // Prowling Geistcatcher : toutes les cartes exilées avec la source reviennent, sous le contrôle du lanceur.
+      const holder = ability?.sourceId ?? source.instanceId;
+      const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);
+      for (const id of ids) {
+        const name = cardName(g, g.cards[id]!);
+        moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        log(g, null, `${name} revient sur le champ de bataille sous le contrôle de ${caster.name}.`);
       }
       break;
     }
@@ -439,7 +456,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         break;
       }
       if (hit) {
-        const taken = moveCardTo(g, hit, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: owner.id });
+        const taken = moveCardTo(g, hit, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: effect.takeControl ? caster.id : owner.id });
         if (effect.to === "battlefield" && taken.zone === "battlefield") state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
         log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
         if (effect.to === "exile" && taken.zone === "exile") {
@@ -465,6 +482,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const rest = revealed.filter((x) => x !== hit && g.cards[x]?.zone === "library");
       if (effect.restExile) {
         for (const x of rest) moveCardTo(g, x, "exile", "top");
+        break;
+      }
+      if (effect.restGraveyard) {
+        for (const x of rest) moveCardTo(g, x, "graveyard", "top");
+        if (rest.length > 0) log(g, null, `${owner.name} met ${plural(rest.length, "carte révélée", "cartes révélées")} dans son cimetière.`);
         break;
       }
       if (effect.shuffleRest) {
@@ -777,7 +799,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     case "discardHandDraw": {
       // Tous défaussent d'abord, puis tous piochent autant de cartes moins `minus` (au moins zéro).
-      const counts = whoOf(effect.who).map((p) => {
+      const counts = whoOf(effect.who).filter((p) => !effect.optional || askReplacementChoice(p.id, `${sourceName} : défausser toute ta main puis piocher autant de cartes ?`, [{ id: "yes", label: "Défausser et piocher" }, { id: "no", label: "Ne pas défausser" }], p.zones.hand.length > 1 ? "yes" : "no") === "yes").map((p) => {
         const n = p.zones.hand.length;
         for (const id of [...p.zones.hand]) discardCard(g, id);
         if (n > 0) log(g, null, `${p.name} défausse sa main (${plural(n, "carte")}).`);
@@ -1010,6 +1032,91 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       const name = cardName(g, c);
       moveCardTo(g, c.instanceId, "library", effect.position);
       log(g, null, typeof effect.position === "number" ? `${name} est mis en ${effect.position + 1}e position depuis le dessus de la bibliothèque de ${owner.name}.` : `${name} est mis${effect.position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${owner.name}.`);
+      break;
+    }
+    case "reanimateEachPlayer": {
+      // Ghouls' Night Out : une carte par cimetière, choisie par le lanceur avant que quoi que ce soit ne bouge, puis elles arrivent toutes ensemble sous son contrôle.
+      const picks: CardInstanceId[] = [];
+      for (const pid of g.turnOrder) {
+        const owner = g.players[pid]!;
+        const options = owner.zones.graveyard.filter((id) => effect.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")));
+        if (options.length === 0) continue;
+        picks.push(options.length === 1 ? options[0]! : askReplacementChoice(caster.id, `${sourceName} : quelle carte du cimetière de ${owner.name} remettre en jeu ?`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!));
+      }
+      for (const id of picks) {
+        const entered = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+        if (entered.zone !== "battlefield") continue;
+        const at = [entered.instanceId];
+        // 613.1 : types (couche 4), couleurs (couche 5), capacités (couche 6), en plus des caractéristiques d'origine, sans fin.
+        if (effect.creatureTypes.length > 0) addContinuousEffect(g, { layer: 4, duration: { type: "forever" }, affected: at, mod: { kind: "addSubtypes", subtypes: effect.creatureTypes } });
+        if (effect.colors.length > 0) addContinuousEffect(g, { layer: 5, duration: { type: "forever" }, affected: at, mod: { kind: "addColors", colors: effect.colors } });
+        if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: at, mod: { kind: "keywords", keywords: effect.keywords } });
+        log(g, null, `${cardName(g, entered)} arrive sur le champ de bataille sous le contrôle de ${caster.name}.`);
+      }
+      break;
+    }
+    case "returnRandomFromGraveyard": {
+      const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
+      const options = caster.zones.graveyard.filter((id) => isLegalTarget(g, spec, { kind: "card", id }, caster.id, ability?.sourceId ?? source.instanceId, x));
+      if (options.length === 0) {
+        log(g, null, `${caster.name} n'a aucune carte correspondante dans son cimetière.`);
+        break;
+      }
+      const r = nextRandom(g.rngState);
+      g.rngState = r.state;
+      const pick = options[Math.floor(r.value * options.length)]!;
+      const name = cardName(g, g.cards[pick]!);
+      moveCardTo(g, pick, effect.to, "top", effect.to === "battlefield" ? { controllerId: caster.id } : undefined);
+      log(g, null, effect.to === "battlefield" ? `${name}, tirée au hasard dans le cimetière de ${caster.name}, revient sur le champ de bataille.` : `${name}, tirée au hasard dans le cimetière de ${caster.name}, retourne dans sa main.`);
+      break;
+    }
+    case "exileFromThisWay": {
+      // Stitcher Geralf : parmi les cartes mises dans un cimetière par l'effet précédent (restées au cimetière), le lanceur en exile jusqu'à `count`.
+      let options = (state.moves[state.current - 1] ?? [])
+        .filter((r) => r.to === "graveyard" && (effect.types.length === 0 || effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(r.typeLine))))
+        .map((r) => r.cardId)
+        .filter((id) => g.cards[id]?.zone === "graveyard");
+      state.exiledThisWay = [];
+      const chosen: CardInstanceId[] = [];
+      while (chosen.length < effect.count && options.length > 0) {
+        const pick = askReplacementChoice(caster.id, `${sourceName} : exiler une carte mise dans un cimetière (${chosen.length}/${effect.count}) ?`, [...options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), { id: "stop", label: "Ne pas en exiler d'autre" }], "stop");
+        if (pick === "stop") break;
+        chosen.push(pick);
+        options = options.filter((id) => id !== pick);
+      }
+      for (const id of chosen) {
+        const name = cardName(g, g.cards[id]!);
+        const moved = moveCardTo(g, id, "exile", "top");
+        if (moved.zone === "exile") state.exiledThisWay.push(moved.instanceId);
+        log(g, null, `${name} est exilé(e).`);
+      }
+      break;
+    }
+    case "groupToLibraryChoice": {
+      // Aetherspouts : chaque propriétaire choisit, pour chacune de ses cartes, le dessus ou le dessous de sa bibliothèque, puis (401.4) l'ordre
+      // dans lequel elles y sont posées. Les permanents quittent le champ de bataille ensemble ; les choix se font ensuite, joueur par joueur.
+      const group = allMatching(effect.filter);
+      for (const pid of g.turnOrder) {
+        const mine = group.filter((c) => c.ownerId === pid).map((c) => c.instanceId);
+        if (mine.length === 0) continue;
+        const where = new Map<string, "top" | "bottom">();
+        for (const id of mine) {
+          const choice = askReplacementChoice(pid, `${sourceName} : ${cardName(g, g.cards[id]!)} va sur le dessus ou sous la bibliothèque ?`, [{ id: "top", label: "Dessus de la bibliothèque" }, { id: "bottom", label: "Dessous de la bibliothèque" }], "bottom");
+          where.set(id, choice === "top" ? "top" : "bottom");
+        }
+        for (const position of ["top", "bottom"] as const) {
+          let rest = mine.filter((id) => where.get(id) === position);
+          // Cartes posées une à une : la dernière posée est tout au-dessus (ou tout au-dessous).
+          while (rest.length > 0) {
+            const pick = rest.length === 1 ? rest[0]! : askReplacementChoice(pid, `${sourceName} : quelle carte poser ${position === "top" ? "au-dessus de la bibliothèque (la dernière posée sera la première pioche)" : "sous la bibliothèque (la dernière posée sera la plus basse)"} en premier ?`, rest.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), rest[0]!);
+            const c = g.cards[pick]!;
+            const name = cardName(g, c);
+            moveCardTo(g, pick, "library", position);
+            log(g, null, `${name} est mis${position === "top" ? " au-dessus" : " au-dessous"} de la bibliothèque de ${g.players[pid]!.name}.`);
+            rest = rest.filter((id) => id !== pick);
+          }
+        }
+      }
       break;
     }
     case "revealTopCastSharingType": {

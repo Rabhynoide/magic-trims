@@ -123,6 +123,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     const q = countOf(m[1]!);
     return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
+  // Endless Ranks of the Dead : « half the number of Zombies you control, rounded down » (107.1a : l'arrondi est dit par le texte).
+  if ((m = /^half (the number of .+?), rounded (up|down)$/i.exec(t))) {
+    const q = quantityOf(m[1]!, lastTarget);
+    return q && typeof q === "object" && "perPermanent" in q && q.times === undefined ? { ...q, half: m[2]!.toLowerCase() as "up" | "down" } : null;
+  }
   // Duggan, Private Detective : « twice ~'s power ».
   if ((m = /^twice (~'s (?:power|toughness))$/i.exec(t))) {
     const q = quantityOf(m[1]!, lastTarget);
@@ -131,6 +136,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return countOf(m[1]!);
   if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };
   if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
+  if (/^the total power of (?:those exiled cards|the exiled cards|the cards exiled this way|cards exiled this way)$/i.test(t)) return { q: { exiledPower: true } };
   // Summon: Bahamut : « the total mana value of other permanents you control » (Metalwork Colossus pour les statiques).
   if (/^the total mana value of /i.test(t)) {
     const spec = parseXValue(t);
@@ -413,7 +419,7 @@ export function thisWayOf(text: string): ThisWay | null {
     const rest = thisWayOf(sub[2]!);
     return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
   }
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|put into a graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
@@ -426,6 +432,7 @@ export function thisWayOf(text: string): ThisWay | null {
     verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
     : verb === "discarded" ? { from: "hand", to: "graveyard" }
     : verb === "milled" ? { from: "library", to: "graveyard" }
+    : verb === "put into a graveyard" ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
     : { from: "battlefield", to: "graveyard" };
   if (verb === "died" && !types.includes("creature")) types.push("creature");
   return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };

@@ -200,6 +200,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
       if (((hit?.counters.rad ?? 0) > 0) !== (effect.ifEventPlayerRad === "some")) continue;
     }
     if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
+    if (effect.ifEventToken && !source.ability?.eventWasToken) continue;
     if (effect.ifNotKicked && source.kicked) continue;
     // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
     const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;

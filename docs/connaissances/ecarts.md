@@ -135,3 +135,9 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 701.17 / 701.8 All Is Dust, « Each player sacrifices all X they control » (`sacrificeAll`, PR 759) : le moteur sacrifie les cartes une par une (la liste est figée au départ) au lieu de toutes ensemble ; seuls les déclencheurs « dies » voient un ordre différent.
 - 608.2d Selective Obliteration, « each player chooses a color » (`chooseColorExileOthers`, PR 759) : les choix de couleur se font dans l'ordre du tour au lieu d'être simultanés et secrets les uns pour les autres ; l'exil est ensuite séquentiel.
 - Deck Rograkh & Ardenn, cartes simples (moteur 112, PR 789) : Sunforger, la carte trouvée reste dans la bibliothèque et se lance après le mélange (si elle n'est pas lancée, elle y reste, déjà mélangée) ; Akiri / Brass Squire, une Aura « Enchant player » n'est attachée à un joueur que par Ardenn (pas de ciblage d'Aura par joueur ailleurs).
+
+## Undead Unleashed (cartes simples)
+
+- Gorex, Prowling Geistcatcher (400.7) : le lien « exilée avec » repose sur l'instance de la source, non réinitialisé au changement de zone (même approximation que `beholdExile`). PR 793.
+- Stitcher Geralf (608.2) : la puissance totale des cartes exilées utilise la puissance imprimée. PR 793.
+- Aetherspouts (401.4) : l'ordre des cartes est demandé carte par carte. PR 793.

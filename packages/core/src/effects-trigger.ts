@@ -27,6 +27,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   const much = (text: string): Amount => (/that much/i.test(text) ? "event" : amount(text));
   const AMT = `(${NUM.slice(1, -1)}|that much)`;
   let m: RegExpExecArray | null;
+  // Prowling Geistcatcher : « If that creature was a token, put a +1/+1 counter on this creature » : l'effet n'a lieu que si l'objet de l'événement était un jeton.
+  if ((m = /^if that (?:creature|permanent|artifact|enchantment|land) was a token, (.+)$/i.exec(s))) {
+    const inner = parseTriggerSentence(m[1]!, target, lastTarget);
+    return inner && inner.length > 0 ? inner.map((e) => ({ ...e, ifEventToken: true })) : null;
+  }
   // Prolifération (701.27).
   if (/^proliferate$/i.test(s)) return [{ type: "proliferate" }];
   // Voyage dans le temps (701.56) : « time travel », « time travel three times », « time travel, then time travel ».

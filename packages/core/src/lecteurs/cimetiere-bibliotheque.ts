@@ -2,7 +2,7 @@
  * Cimetière et dessus de la bibliothèque
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder.
- * Effets produits : `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `tokenForController`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`.
+ * Effets produits : `reanimateEachPlayer`, `returnRandomFromGraveyard`, `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `tokenForController`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`.
  */
 import { quantityOf } from "../effects-variable.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
@@ -115,6 +115,27 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
   if (/^choose a creature type$/i.test(s) && sentences.indexOf(sentence) === 0) {
     // Haunting Voyage : le type est choisi en lançant le sort (`chosenType`).
     return true;
+  }
+  // Ghouls' Night Out : « For each player, choose a creature card in that player's graveyard. Put those cards onto the battlefield under your control.
+  // They're black Zombies in addition to their other colors and types and they gain decayed. »
+  if (
+    (m = /^for each player, choose an? (creature|artifact|enchantment|land|planeswalker) card in that player's graveyard$/i.exec(s)) &&
+    /^put those cards onto the battlefield under your control\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
+  ) {
+    const rest = /^they're (white|blue|black|red|green) ([A-Z][a-z]+?)s? in addition to their other colors and types and they gain (decayed|haste|flying|menace)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 2] ?? "");
+    const color = rest ? { white: "W", blue: "U", black: "B", red: "R", green: "G" }[rest[1]!.toLowerCase() as "white"] : undefined;
+    result.effects.push({ type: "reanimateEachPlayer", types: [m[1]!.toLowerCase()], colors: color ? [color] : [], creatureTypes: rest ? [rest[2]!] : [], keywords: rest ? [rest[3]!.toLowerCase()] : [] });
+    followUps.push(/^put those cards onto the battlefield under your control$/i);
+    if (rest) followUps.push(/^they're .+ in addition to their other colors and types and they gain (?:decayed|haste|flying|menace)$/i);
+    return true;
+  }
+  // Tomb Tyrant : « Return a Zombie creature card at random from your graveyard to the battlefield. »
+  if ((m = /^return an? (.+?) card at random from your graveyard to (the battlefield|your hand)$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} card from your graveyard`);
+    if (filter && filter.whose === "you") {
+      result.effects.push({ type: "returnRandomFromGraveyard", filter, to: m[2]!.toLowerCase() === "your hand" ? "hand" : "battlefield" });
+      return true;
+    }
   }
   // Port of Karfell : « Mill four cards, then return a creature card from your graveyard to the battlefield tapped. » (choisie à la résolution).
   if ((m = /^(?:then )?return a creature card from your graveyard to the battlefield( tapped)?$/i.exec(s))) {

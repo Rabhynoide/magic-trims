@@ -461,6 +461,7 @@ export function flushTriggers(g: GameState): boolean {
       instance.ability.eventCardId = ev.cardId;
       instance.ability.eventDataId = ev.dataId;
       instance.ability.eventFaceIndex = ev.faceIndex;
+      if (ev.isToken) instance.ability.eventWasToken = true;
     }
     if (p.batch) instance.ability.batch = [...p.batch];
     if (p.delayedCardId) {

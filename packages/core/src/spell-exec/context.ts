@@ -152,7 +152,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       hand: caster.zones.hand.length,
       given: a === "given" ? given() : 0,
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
-      count: (filter, all) => (all ? allMatching(filter) : controlledMatching(filter)).length,
+      count: (filter, all, ofPlayer) => {
+        if (ofPlayer === undefined) return (all ? allMatching(filter) : controlledMatching(filter)).length;
+        // « for each Zombie that player controls » : les permanents du joueur ciblé (ou de l'événement).
+        const who = ofPlayer === "event" ? eventPlayer : player(ofPlayer);
+        return who ? who.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...filter, controller: "you" }, who.id)).length : 0;
+      },
       quantity: (q) => {
         if ("votes" in q) return state.votes?.[q.votes === "@you" ? caster.id : q.votes] ?? 0;
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
@@ -229,6 +234,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return owner ? Object.values(g.cards).filter((c) => c.zone === "exile" && c.ownerId === owner.id).length : 0;
         }
         if ("eventHand" in q) return eventPlayer?.zones.hand.length ?? 0;
+        if ("exiledPower" in q) {
+          // Force imprimée (les cartes exilées n'ont pas de caractéristiques variables) ; « * » vaut 0.
+          return state.exiledThisWay.map((id) => g.cards[id]!).filter((c) => c && c.zone === "exile").reduce((n, c) => n + (parseInt(g.cardData[c.cardId]?.faces?.[0]?.power ?? g.cardData[c.cardId]?.power ?? "0", 10) || 0), 0);
+        }
         if ("exiledMv" in q) {
           const cards = state.exiledThisWay.map((id) => g.cards[id]!).filter((c) => c && c.zone === "exile");
           const mine = eventPlayer ? cards.filter((c) => c.ownerId === eventPlayer!.id) : cards;
@@ -251,7 +260,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return found.size;
         }
         if ("graveyard" in q) {
-          return caster.zones.graveyard.filter((id) => {
+          const owner = q.graveyard.of !== undefined ? player(q.graveyard.of) : caster;
+          return (owner?.zones.graveyard ?? []).filter((id) => {
             const data = g.cardData[g.cards[id]!.cardId];
             const typeLine = data?.typeLine ?? "";
             const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(typeLine);
