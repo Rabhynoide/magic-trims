@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Deck Toph, the First Metalbender, cartes simples : terrapliage, tuteurs, Winter Orb, restrictions de sorts, combat supplémentaire, crime ; +63 cartes Commander gérées (PR 815).
 - Surveil #93 : B'Elanna Torres, Scrapper gérée (révéler le dessus, piocher ou deux marqueurs +1/+1) ; reste River Song. Moteur 132. (PR 814)
 - **Mort, exil et autres déclencheurs : 25 cartes de plus gérées** : « dies or is put into exile from the battlefield » (God-Eternal Oketra, Psychomancer), cartes mises au cimetière « from anywhere » (Yuma, Centaur Vinecrasher), permanents d'un autre joueur (Kothophed, Patron of the Nezumi), Boneyard Scourge, activations d'adversaire (Avalanche of Sector 7, Wizened Mentor), permanents retournés face visible (Growing Dread, Experiment Twelve). Correctif : un permanent exilé en quittant le champ de bataille déclenche maintenant ses capacités « When ~ leaves the battlefield ». Moteur 129 (PR 812).
 - « You may choose not to untap » (Vedalken Shackles, The Pandorica…) : la question « Dégager ? » est posée pendant ton étape de dégagement ; l'option du menu de la carte reste possible comme réponse donnée d'avance (PR 813).
