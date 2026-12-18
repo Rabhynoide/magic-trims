@@ -1057,7 +1057,7 @@ export function moveCardTo(
     }
     // 722.3a, 722.3c : « This creature enters prepared » : la désignation et la copie du sort préparé en exil.
     if (!entered.faceDown && entersPrepared(g.cardData[entered.cardId], entered.faceIndex)) prepare(g, entered);
-    emitEnters(g, entered, from === "stack", spellX, true);
+    emitEnters(g, entered, from === "stack", spellX, true, from);
   }
   if (exileLinkTo && g.cards[id]?.zone === "exile" && !g.cards[id]!.isToken) editCard(g, id).exiledWith = exileLinkTo;
   if (exileCounters.length > 0 && g.cards[id]?.zone === "exile") {

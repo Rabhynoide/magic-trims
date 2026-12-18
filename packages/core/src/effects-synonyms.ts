@@ -112,6 +112,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "you-add-mana", example: "You add {B}{B} and draw a card.", from: /^You add (?=\{)/, to: "Add " },
   // Ginger, Queen of Sweets : le jeton Gingerbrute, défini en toutes lettres (1/1 incolore Food Golem, célérité, ne peut être bloqué que par des créatures avec célérité, Food).
   { id: "jeton-gingerbrute", example: "Create a Gingerbrute token.", from: /\bcreate a Gingerbrute token\b/i, to: "create a 1/1 colorless Food Golem artifact creature token named Gingerbrute with haste and \"{1}: This creature can't be blocked this turn except by creatures with haste\" and \"{2}, {T}, Sacrifice this creature: You gain 3 life.\"" },
+  // Alharu, Solemn Ritualist : « put a +1/+1 counter on each of up to two other target creatures » = « … on up to two other target creatures » (un marqueur sur chaque cible).
+  { id: "chacune-de-jusqu-a-cibles", example: "Put a +1/+1 counter on each of up to two other target creatures.", from: /\bon each of (up to \w+ (?:other )?target )/gi, to: "on $1" },
   { id: "un-ou-deux", example: "Tap one or two target creatures.", from: /\bone or two\b/gi, to: "up to two" },
   { id: "ce-montant", example: "Whenever a source you control deals noncombat damage to an opponent, this creature deals that amount of damage to target creature that player controls.", from: /\bthat amount of damage\b/gi, to: "that much damage" },
   { id: "cette-carte", example: "When enchanted creature dies, return that card to its owner's hand.", from: /\bthat card\b/gi, to: "it" },

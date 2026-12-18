@@ -274,7 +274,7 @@ export interface TriggeredAbility {
   ifEventSnowColor?: boolean;
   /** « When this creature enters, if its surge cost was paid, … » (Reckless Bushwhacker). */
   ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
-  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "uniqueName" | "noMonarch" | "wasMonarchAtStart" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
+  onlyIf?: "noSpellsLastTurn" | "twoSpellsLastTurn" | "opponentMoreLands" | "opponentMoreCreatures" | "opponentMoreLife" | "uniqueName" | "noMonarch" | "wasMonarchAtStart" | "defenderMonarch" | "controlsCommander" | "creatureDied" | "defenderMoreLands" | "greatestArtifact" | "defenderYou" | "eventPlayerMoreCreatures" | "eventPlayerMoreLands";
 }
 
 
