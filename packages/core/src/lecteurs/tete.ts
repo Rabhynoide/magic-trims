@@ -59,6 +59,19 @@ export function lireTete(c: Lecture): boolean {
       }
     }
   }
+  // Andúril, Flame of the West : « If that creature is legendary, instead create two of those tokens that are tapped and attacking. »
+  // (la créature de l'événement) : les jetons de la phrase d'avant ne sont créés que sinon (608.2e) ; ceux-ci attaquent (508.4).
+  {
+    const lg = /^if that creature is legendary, instead create (\w+) of those tokens(?: that are)? (tapped and attacking|tapped)$/i.exec(s);
+    const prev = result.effects.at(-1);
+    const n = lg ? amount(lg[1]!) : undefined;
+    if (lg && prev?.type === "token" && c.previousStart === result.effects.length - 1 && result.targets.length === 0 && typeof n === "number" && Number.isInteger(n)) {
+      if (!prev.ifEventLegendary) prev.ifEventLegendary = { not: true };
+      const { ifEventLegendary: _l, ...base } = prev;
+      result.effects.push({ ...base, count: n, tapped: true, ...(/attacking/i.test(lg[2]!) ? { attacking: true } : {}), ifEventLegendary: {} });
+      return true;
+    }
+  }
   // Ukkima, Stalking Shadow : « it deals X damage to target player and you gain X life, where X is its power » (la créature de l'événement, dernières informations connues : 608.2h).
   if ((um = /^(?:it|~) deals (?:X damage to|damage equal to its (?:power|toughness) to) (target player|target opponent) and you gain (?:X life, where X is|life equal to) its (power|toughness)$/i.exec(s)) && result.targets.length === 0) {
     const stat = um[2]!.toLowerCase() as "power" | "toughness";
