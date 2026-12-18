@@ -610,6 +610,16 @@ export const searchZoneKey = (index: number) => -(50000 + index);
 
 export const SEARCH_ZONE_OPTIONS = ["Bibliothèque", "Cimetière", "Les deux"] as const;
 
+/** « You may search your library … then shuffle » (701.23) : la clé de la décision de chercher, posée seulement quand une carte de la
+ * bibliothèque est connue (sinon chercher sans rien prendre revient au même) ; refuser de chercher évite aussi le mélange. */
+export const searchMayKey = (index: number) => -(51000 + index);
+export const SEARCH_MAY_OPTIONS = ["Chercher", "Ne pas chercher"] as const;
+
+/** Le joueur a-t-il refusé la recherche facultative de l'effet `index` ? */
+export function searchDeclined(card: CardInstance, index: number): boolean {
+  return card.choices?.[searchMayKey(index)]?.[0] === `${WORD_OPTION}${SEARCH_MAY_OPTIONS[1]}`;
+}
+
 export function searchZones(card: CardInstance, index: number): "library" | "graveyard" | "both" | undefined {
   const answer = card.choices?.[searchZoneKey(index)]?.[0];
   if (!answer) return undefined;

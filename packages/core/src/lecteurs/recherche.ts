@@ -622,15 +622,15 @@ export function lireRecherche(c: Lecture): boolean {
   // Path to Exile : « Its controller may search their library for a basic land card, put that card onto the battlefield tapped ».
   // Demolition Field : « That land's controller may search … ».
   if ((m = /^(?:its|that (?:land|creature|permanent)'s) controller may search their library for an? (basic land|land) card, put (?:it|that card) onto the battlefield( tapped)?$/i.exec(s)) && result.targets.length > 0) {
-    result.effects.push({ type: "search", types: ["land"], to: "battlefield", reveal: true, who: { controllerOf: result.targets.length - 1 }, ...(/^basic/i.test(m[1]!) ? { basic: true } : {}), ...(m[2] ? { tapped: true } : {}) });
+    result.effects.push({ type: "search", may: true, types: ["land"], to: "battlefield", reveal: true, who: { controllerOf: result.targets.length - 1 }, ...(/^basic/i.test(m[1]!) ? { basic: true } : {}), ...(m[2] ? { tapped: true } : {}) });
     return true;
   }
   // Demolition Field : « You may search your library for a basic land card, put it onto the battlefield, then shuffle. » (701.23b : chercher
-  // peut ne rien trouver ; seul le mélange a lieu même si le joueur ne prend rien).
+  // peut ne rien trouver, le mélange a lieu même si le joueur ne prend rien ; refuser de chercher évite le mélange : `may`).
   if ((m = /^you may (search your library(?: and\/or graveyard)? for .+)$/i.exec(s))) {
     const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0 && r.effects.every((e) => e.type === "search")) {
-      result.effects.push(...r.effects);
+      result.effects.push(...r.effects.map((e) => ({ ...e, may: true }) as Effect));
       return true;
     }
   }
