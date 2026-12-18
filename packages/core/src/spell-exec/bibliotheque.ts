@@ -836,7 +836,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     case "fromGraveyard": {
       const c = card(effect.target);
-      if (!c || c.zone !== "graveyard") break;
+      if (!c || c.zone !== (effect.fromExile ? "exile" : "graveyard")) break;
       const name = cardName(g, c);
       // Emeria Shepherd : sur le champ de bataille si le joueur l'a choisi (terrain de l'événement du bon type), sinon en main.
       const to = effect.battlefieldIfEvent ? ((source.choices?.[effects.indexOf(effect)]?.length ?? 0) > 0 ? "battlefield" : "hand") : effect.to;

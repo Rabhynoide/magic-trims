@@ -207,6 +207,7 @@ export function exilePermissionHolds(g: GameState, card: CardInstance): boolean 
   if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary))) return false;
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;
+  if (p.casterTurnOnly && g.turn.activePlayerId !== (p.caster ?? card.ownerId)) return false;
   if (p.lasting || p.untilNextTurnEnd) return card.zone === "exile";
   if (p.whileOnBattlefield) return card.zone === "exile" && g.cards[p.whileOnBattlefield]?.zone === "battlefield";
   if (p.turn !== g.turn.number) return false;

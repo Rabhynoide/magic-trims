@@ -403,6 +403,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (spec.exiledWithSource) {
       const holder = sourceId ? (g.cards[sourceId]?.ability?.sourceId ?? sourceId) : undefined;
       if (!holder || card.exiledWith !== holder || card.faceDown) return false;
+      if (spec.exiledWithSource.types && !spec.exiledWithSource.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[card.cardId]?.faces?.[0]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? ""))) return false;
       if (spec.exiledWithSource.manaValueX) {
         const sx = xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0;
         if ((g.cardData[card.cardId]?.manaValue ?? 0) !== sx) return false;

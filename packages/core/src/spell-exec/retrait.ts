@@ -447,7 +447,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const convokers = source.convokedBy ?? [];
       const keep = (c: CardInstance) => effect.exceptConvokedTypes && convokers.some((k) => sharesCreatureType({ typeLine: currentTypeLine(g, c), oracleText: g.cardData[c.cardId]?.oracleText ?? "" }, k));
       const hit = new Map<string, CardInstance>();
-      for (const c of allMatching(effect.filter)) if (!keep(c)) hit.set(c.instanceId, c);
+      const spared = new Set(effect.exceptLastObjects && state.lastObjectsEffect === state.current - 1 ? state.lastObjects : []);
+      for (const c of allMatching(effect.filter)) if (!keep(c) && !spared.has(c.instanceId)) hit.set(c.instanceId, c);
       for (const f of effect.also ?? []) for (const c of allMatching(f)) hit.set(c.instanceId, c);
       state.exiledPower = {};
       for (const c of hit.values()) if (c.zone === "battlefield" && isCreature(g, c)) state.exiledPower[c.controllerId] = (state.exiledPower[c.controllerId] ?? 0) + creatureStats(g, c).power;

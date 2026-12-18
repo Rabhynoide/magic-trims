@@ -853,7 +853,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
     }
     case "spellToZone": {
       // Pas un contre : « can't be countered » n'empêche rien (701.6).
-      const c = card(effect.target);
+      const c = effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : effect.target !== undefined ? card(effect.target) : undefined;
       if (!c || c.zone !== "stack" || c.ability) break;
       const name = cardName(g, c);
       const moved = moveCardTo(g, c.instanceId, effect.to, "top");

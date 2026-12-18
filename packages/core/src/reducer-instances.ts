@@ -2,8 +2,8 @@ import { editCardOf } from "./etat-copie.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
 import { lifeSharers, areTeammates, teamOf, turnDriverId } from "./modes.js";
 import { type TriggerEvent, type TriggerCondition } from "./triggers.js";
-import { maxHandSizeOf, staticsOf, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
-import { resolveReplacements, type Replacement } from "./replacement.js";
+import { maxHandSizeOf, staticsOf, staticsOfData, isChangeling, typeLineHasCreatureType, rawStaticsOf } from "./statics.js";
+import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { removeFromZone, zoneList } from "./reducer-zones.js";
@@ -348,6 +348,16 @@ type EntryEvent = { controllerId: PlayerId; dataId: string; faceIndex: number };
 export function entryReplacement(g: GameState, card: CardInstance, controllerId: PlayerId, dataId: string, faceIndex: number): EntryEvent {
   const start: EntryEvent = { controllerId, dataId, faceIndex };
   const effects = entryEffects(g, card);
+  // Captive Audience (614.1c, 616.1b) : « enters under the control of an opponent of your choice » : le joueur qui l'aurait contrôlé choisit l'adversaire.
+  if (!card.faceDown && staticsOfData(g.cardData[dataId], faceIndex).some((s) => s.kind === "entersUnderOpponent")) {
+    const foes = Object.values(g.players).filter((p) => !p.hasConceded && p.id !== controllerId && !areTeammates(g, p.id, controllerId));
+    if (foes.length > 0) {
+      // Bots : l'adversaire qui a le plus de points de vie (l'effet lui nuit).
+      const best = [...foes].sort((a, b) => b.life - a.life)[0]!;
+      const chosen = foes.length === 1 ? best.id : askReplacementChoice(controllerId, `${cardName(g, card)} arrive sous le contrôle d'un adversaire de ton choix`, foes.map((p) => ({ id: p.id, label: p.name })), best.id);
+      effects.unshift({ id: "enterUnderOpponent", label: `${cardName(g, card)} : sous le contrôle de ${g.players[chosen]!.name}`, self: true, tier: "control", applies: (e) => e.controllerId === controllerId, apply: (e) => ({ ...e, controllerId: chosen }) });
+    }
+  }
   if (effects.length === 0) return start;
   const out = resolveReplacements<EntryEvent>(start, effects, {
     score: (e) => (e.controllerId === controllerId ? 0 : 1),

@@ -176,6 +176,13 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Impulsive Maneuvers : « the next time that creature would deal combat damage this turn, it deals double that damage instead » / « …, prevent
+  // that damage » : « that creature » est la créature de l'événement (sans cible lue avant), une seule fois (615.8, 614.1a).
+  if ((m = /^the next time that creature would deal (combat )?damage this turn, (it deals double that damage instead|prevent that damage)$/i.exec(s)) && result.targets.length === 0 && result.unknown.length === 0) {
+    if (/^prevent/i.test(m[2]!)) result.effects.push({ type: "preventDamage", ...(m[1] ? { combat: true } : {}), once: true, by: { event: true } });
+    else result.effects.push({ type: "damageModifyTurn", mod: { source: {}, ...(m[1] ? { combat: true } : {}), op: { kind: "multiply", factor: 2 } }, byEvent: true, once: true });
+    return true;
+  }
   // 615.8 : « The next time a source of your choice would deal damage to you this turn, prevent that damage. » (Circle of Protection: Red),
   // « The next time target creature would deal damage this turn, prevent that damage. » (Awe Strike) ; 609.7 : « Prevent all damage a source of your choice would deal [to you] this turn. »
   if ((m = /^the next time (.+?) would deal (combat )?damage(?: to (.+?))? this turn, prevent that damage$/i.exec(s)) || (m = /^prevent all (combat )?damage (an? .+? of your choice) would deal(?: to (.+?))? this turn$/i.exec(s))) {
@@ -236,7 +243,7 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     const verb = m[2]!.toLowerCase();
     const destination = m[4]?.toLowerCase() ?? "";
     const action = verb === "return" ? (/^ to the battlefield/.test(destination) ? "returnBattlefield" : /^ to (?:(?:its|their) owner's|your) hand$/.test(destination) ? "returnHand" : null) : destination ? null : (verb as "exile" | "sacrifice");
-    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "returnSelfToBattlefield", "fromGraveyard"];
+    const from = verb === "return" ? ["exile", "exileTargets"] : ["token", "copyTarget", "copyEventCard", "returnSelfToBattlefield", "fromGraveyard"];
     // Nahiri, the Harbinger : « Return it to your hand at the beginning of the next end step » (la carte cherchée, mise sur le champ de bataille).
     const found = result.effects.filter((e) => e.type !== "shuffle").at(-1);
     if (action === "returnHand" && found?.type === "search" && found.to === "battlefield") {

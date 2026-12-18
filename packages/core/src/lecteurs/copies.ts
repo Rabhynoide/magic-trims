@@ -179,6 +179,11 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
+  // Krark, the Thumbless : « copy that spell, and you may choose new targets for the copy ».
+  if (/^copy that spell, and you may choose new targets for the copy$/i.test(s)) {
+    result.effects.push({ type: "copySpell", newTargets: true });
+    return true;
+  }
   if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "copySpell") {
     prev.newTargets = true;
     return true;
@@ -188,6 +193,24 @@ export function lireCopies(c: Lecture): boolean {
   // The Scarab God : « Exile target creature card from a graveyard. Create a token that's a copy of it, except it's a 4/4 black Zombie. »
   // (« it » : la carte ciblée que la phrase d'avant vient d'exiler, pas la carte d'un événement.)
   const exiled = prev?.type === "exileGraveyardCard" ? prev.target : undefined;
+  // Ardyn, the Usurper : « exile up to one target creature card from a graveyard. If you exiled a card this way, create a token that's a copy
+  // of that card, except it's a 5/5 black Demon. » : la copie seulement si la carte ciblée est bien partie en exil (`exiledOnly`).
+  if ((m = /^if you exiled a card this way, create a token that's a copy of (?:it|that card)(?:, except (.+))?$/i.exec(s)) && exiled !== undefined && !(prev as { all?: boolean }).all) {
+    const except = m[1] ? parseCopyExcept(m[1]) : {};
+    if (except) {
+      result.effects.push({ type: "copyEventCard", ...(m[1] ? { except } : {}), target: exiled, exiledOnly: true });
+      return true;
+    }
+  }
+  // Abyssal Harvester : « Create a token that's a copy of it, except it's a Nightmare in addition to its other types. Then exile all other
+  // Nightmare tokens you control. » : « other » = autres que le jeton qui vient d'être créé.
+  if ((m = /^(?:then )?exile all other (.+)$/i.exec(s)) && prev?.type === "copyEventCard") {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter) {
+      result.effects.push({ type: "exileAll", filter, exceptLastObjects: true });
+      return true;
+    }
+  }
   if (/^create a token that's a copy of it$/i.test(s)) {
     result.effects.push({ type: "copyEventCard", ...(exiled !== undefined ? { target: exiled } : {}) });
     return true;
@@ -247,6 +270,15 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
+    prev.haste = true;
+    return true;
+  }
+  // Mirror March : « For each flip you won, create a token that's a copy of that creature. »
+  if (/^for each flip you won, create a token that's a copy of (?:it|that creature)$/i.test(s) && prev?.type === "flipUntilLose") {
+    result.effects.push({ type: "copyEventCard", perFlipWon: true });
+    return true;
+  }
+  if (/^(?:(?:the|that) token gains|those tokens gain) haste$/i.test(s) && prev?.type === "copyEventCard" && prev.perFlipWon) {
     prev.haste = true;
     return true;
   }

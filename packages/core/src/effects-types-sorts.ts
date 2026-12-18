@@ -60,6 +60,8 @@ export interface PreventBy {
   colorOfChoice?: boolean;
   self?: boolean;
   target?: number;
+  /** Impulsive Maneuvers : « that creature » = la créature de l'événement déclencheur (« Whenever a creature attacks »). */
+  event?: boolean;
 }
 
 

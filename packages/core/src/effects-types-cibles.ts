@@ -60,7 +60,7 @@ export interface TargetSpec {
   /** Bladegriff Prototype : « target … of that player's choice » : le joueur de l'événement (le joueur blessé) choisit la cible, pas le contrôleur de la capacité (601.2c). */
   chosenByEvent?: boolean;
   /** Bronzebeak Foragers : « target card with mana value X exiled with this creature » (carte en exil liée à la source, `exiledWith`) ; `manaValueX` : de valeur de mana égale au X payé. */
-  exiledWithSource?: { manaValueX?: boolean };
+  exiledWithSource?: { manaValueX?: boolean; /** The Darkness Crystal : « target creature card exiled with ~ » (types imprimés de la carte). */ types?: string[] };
   /** « for each opponent, … up to one target … that player controls » : un exemplaire de cette cible par adversaire (une cible par adversaire au plus). */
   perOpponent?: boolean;
   /** « For each player, choose target … that player controls » (Guff Rewrites History) : un exemplaire par joueur, vous compris (une cible au plus par joueur). */

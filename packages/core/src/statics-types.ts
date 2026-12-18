@@ -37,7 +37,7 @@ export interface GraveyardReplace {
   /** Un permanent qui correspond au filtre, du point de vue du contrôleur de l'effet (« a creature an opponent controls »). */
   filter?: PermanentFilter;
   /** « a card or token / an instant or sorcery card … from anywhere » (Rest in Peace, Dryad Militant). */
-  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents" };
+  cards?: { types?: string[]; tokens?: boolean; owner?: "you" | "opponents"; /** Valgavoth : « a card you didn't control » (pas un permanent ni un sort que contrôlait le contrôleur de l'effet). */ notControlled?: boolean };
   /** Kumano : « dealt damage by ~ / enchanted creature this turn ». */
   damagedBy?: "self" | "attached";
   /** « would die » : seulement une créature qui va du champ de bataille au cimetière (700.4). */
@@ -47,6 +47,8 @@ export interface GraveyardReplace {
   to: "exile" | "libraryTop" | "libraryBottom" | "libraryShuffle";
   /** Dauthi Voidwalker : « instead exile it with a void counter on it » (le marqueur est mis sur la carte exilée, 122.1). */
   counter?: string;
+  /** The Darkness Crystal : « instead exile it and you gain 2 life » (le contrôleur de l'effet gagne ces points de vie quand le remplacement s'applique). */
+  gainLife?: number;
 }
 
 
@@ -71,6 +73,13 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
     s = `${withCounter[1]!}, exile it instead`;
     counter = withCounter[2]!.toLowerCase();
   }
+  // The Darkness Crystal : « …, instead exile it and you gain 2 life » = « …, exile it instead » plus un gain de vie.
+  let gainLife: number | undefined;
+  const withGain = /^(.+), instead exile it and you gain (\d+) life$/i.exec(s);
+  if (withGain) {
+    s = `${withGain[1]!}, exile it instead`;
+    gainLife = parseInt(withGain[2]!, 10);
+  }
   const dest = Object.keys(GY_DEST).join("|").replace(/\+/g, "\\+");
   let m = new RegExp(`^if (.+?) would die( this turn)?, (${dest}) instead$`, "i").exec(s);
   let dies = false;
@@ -93,13 +102,18 @@ export function parseGraveyardReplace(sentence: string): { rep: GraveyardReplace
     turn = !!m[4];
     to = GY_DEST[m[5]!.toLowerCase()]!;
   }
-  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to, ...(counter ? { counter } : {}) };
+  const base = { ...(dies ? { dies: true } : {}), ...(anywhere ? { anywhere: true } : {}), to, ...(counter ? { counter } : {}), ...(gainLife ? { gainLife } : {}) };
   if (/^(?:~|this creature|this permanent|this artifact|this enchantment)$/i.test(subject)) return owner ? null : { rep: { self: true, ...base }, turn };
   let k: RegExpExecArray | null;
   if ((k = /^an? (.+?) dealt damage by (~|this creature|enchanted creature|equipped creature) this turn$/i.exec(subject))) {
     const filter = parsePermanentFilter(k[1]!);
     if (!filter || owner || anywhere) return null;
     return { rep: { filter, damagedBy: /^(?:enchanted|equipped)/i.test(k[2]!) ? "attached" : "self", ...base }, turn };
+  }
+  // Valgavoth, Terror Eater : « If a card you didn't control would be put into an opponent's graveyard from anywhere, exile it instead. »
+  if (/^a card you didn't control$/i.test(subject)) {
+    if (dies || !anywhere) return null;
+    return { rep: { cards: { notControlled: true, ...(owner ? { owner } : {}) }, ...base }, turn };
   }
   // « a card or token », « a card », « an instant or sorcery card » : des cartes de n'importe où (`from anywhere` exigé, sauf « a card »).
   if ((k = /^an? (card or token|card|((?:instant|sorcery|creature|artifact|enchantment|land|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|land|planeswalker))*) card)$/i.exec(subject))) {
@@ -150,6 +164,8 @@ export type StaticAbility =
   | { kind: "extraDie" }
   /** Krark's Thumb : « If you would flip a coin, instead flip two coins and ignore one » (614.1a ; `pile-ou-face.ts`). */
   | { kind: "extraCoin" }
+  /** Captive Audience : « This enchantment enters under the control of an opponent of your choice » (614.1c, 616.1b : remplacement d'arrivée sur soi). */
+  | { kind: "entersUnderOpponent" }
   /** Opposition Agent : vous contrôlez vos adversaires pendant leurs recherches ; ils exilent les cartes trouvées (jouables par vous, mana de toute couleur). */
   | { kind: "searchHijack" }
   /**
@@ -528,7 +544,8 @@ export type StaticAbility =
   /** Altar of the Pantheon : « Your devotion to each color and each combination of colors is increased by one. » (700.5). */
   | { kind: "devotionBonus"; amount: number }
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
-  | { kind: "playExiledLinked"; anyColor: boolean }
+  /** Valgavoth, Terror Eater : « During your turn, you may play cards exiled with ~. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost » (`yourTurn`, `lifeForMv` ; source sur le champ de bataille, 607.2a). */
+  | { kind: "playExiledLinked"; anyColor: boolean; yourTurn?: boolean; lifeForMv?: boolean }
   /** Draugr Necromancer : « You may cast spells from among cards in exile your opponents own with ice counters on them[, and you may spend mana from snow sources as though it were mana of any color to cast those spells] » (tant que la source est sur le champ de bataille). */
   | { kind: "castExiledCounter"; counter: string; snowAnyColor: boolean }
   | { kind: "playerShroud" }

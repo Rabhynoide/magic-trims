@@ -55,8 +55,8 @@ export function parseWard(part: string): Unless | null {
   if ((m = /^ward ((?:\{[^}]+\})+)$/i.exec(p))) return { payer: "event", mana: m[1]! };
   if ((m = /^ward\s*[—-]\s*pay (\d+) life$/i.exec(p))) return { payer: "event", life: parseInt(m[1]!, 10) };
   if (/^ward\s*[—-]\s*discard a card$/i.test(p)) return { payer: "event", discard: 1 };
-  // Ulamog, the Defiler : « Ward—Sacrifice two permanents. »
-  if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) (permanents|creatures|artifacts|lands)$/i.exec(p))) {
+  // Ulamog, the Defiler : « Ward—Sacrifice two permanents. » ; Valgavoth, Terror Eater : « Ward—Sacrifice three nonland permanents. »
+  if ((m = /^ward\s*[—-]\s*sacrifice (two|three|four) ((?:nonland |noncreature )?(?:permanents|creatures|artifacts|lands))$/i.exec(p))) {
     const filter = parsePermanentFilterText(`${m[2]!.replace(/s$/, "")} you control`);
     if (filter) return { payer: "event", permanent: { action: "sacrifice", filter, count: { two: 2, three: 3, four: 4 }[m[1]!.toLowerCase()]! } };
   }
