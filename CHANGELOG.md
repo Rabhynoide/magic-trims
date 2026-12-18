@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Deck Baldin, cartes délicates** : Anti-Venom, Horrifying Healer (retour d'une créature s'il est lancé, blessures changées en marqueurs +1/+1), Continue? (jusqu'à quatre créatures mortes ce tour reviennent) et Rolling Stones (les Murs attaquent malgré le défenseur) sont gérées ; Panther Habit ne donne plus de marqueurs quand les blessures ne peuvent pas être prévenues. 20 492 cartes Commander gérées (+4). Moteur 135 (PR 818).
 - Nouveau : Frost Titan et Diffusion Sliver (contre sauf paiement), Murderous Rider, Enigma Sphinx, Disa, The Reaper, It That Betrays et Cloud sont gérés ; +14 cartes Commander gérées (PR 816).
 - Deck Toph, the First Metalbender, cartes simples : terrapliage, tuteurs, Winter Orb, restrictions de sorts, combat supplémentaire, crime ; +63 cartes Commander gérées (PR 815).
 - Surveil #93 : B'Elanna Torres, Scrapper gérée (révéler le dessus, piocher ou deux marqueurs +1/+1) ; reste River Song. Moteur 132. (PR 814)
