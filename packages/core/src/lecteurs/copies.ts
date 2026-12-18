@@ -224,7 +224,8 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Rhys the Redeemed : « For each creature token you control, create a token that's a copy of that creature. »
-  if ((m = /^for each (.+?), create a token that's a copy of that (creature|permanent|artifact|enchantment|land)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+  // Ocelot Pride : « for each token you control that entered this turn, create a token that's a copy of it ».
+  if ((m = /^for each (.+?), create a token that's a copy of (?:that (creature|permanent|artifact|enchantment|land|token)|it)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     result.effects.push({ type: "copyEach", filter: parsePermanentFilter(m[1]!)! });
     return true;
   }

@@ -173,6 +173,8 @@ export type TriggerEvent =
       auras?: { cardId: CardInstanceId; controllerId: PlayerId; dataId: string; faceIndex: number }[];
       /** C'était une créature, avec ces force et endurance en partant (dernière information connue). */
       creature?: boolean;
+      /** Teysa Karlov : ses statiques « a creature dying causes … an additional time » en partant (dernière information connue, 603.10a). */
+      dyingDoublers?: number;
       stats?: { power: number; toughness: number };
       /** 603.10a : les départs de même numéro sont simultanés (même effet, même passage de blessures de combat ou d'actions d'état). */
       batch?: number;

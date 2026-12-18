@@ -988,6 +988,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^if a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", combatDamageToPlayer: true };
   }
+  // Teysa Karlov : « If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. » (603.2d, 700.4).
+  if (/^if a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", dying: true };
+  }
   if (/^if a permanent entering causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", entering: true };
   }
