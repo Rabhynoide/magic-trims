@@ -1578,9 +1578,9 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Cartographer's Hawk : « When this creature deals combat damage …, return it to its owner's hand » (la source elle-même, sur le champ de bataille).
       if (c && c.zone === (ability?.eventZone ?? (c.instanceId === ability?.sourceId ? "battlefield" : "exile")) && ability?.eventCardId) {
         const name = cardName(g, c);
-        moveCardTo(g, c.instanceId, effect.type === "eventCardToHand" && effect.libraryTop ? "library" : "hand", effect.type === "eventCardToHand" && effect.libraryPosition !== undefined ? effect.libraryPosition : "top");
+        moveCardTo(g, c.instanceId, effect.type === "eventCardToHand" && effect.libraryTop ? "library" : "hand", effect.type === "eventCardToHand" && effect.libraryBottom ? "bottom" : effect.type === "eventCardToHand" && effect.libraryPosition !== undefined ? effect.libraryPosition : "top");
         state.optionalDone = true;
-        log(g, null, effect.type === "eventCardToHand" && effect.libraryTop ? `${name} est mis(e) sur le dessus de la bibliothèque de son propriétaire.` : `${caster.name} met ${name} dans sa main.`);
+        log(g, null, effect.type === "eventCardToHand" && effect.libraryTop ? `${name} est mis(e) ${effect.type === "eventCardToHand" && effect.libraryBottom ? "sous" : "sur le dessus de"} la bibliothèque de son propriétaire.` : `${caster.name} met ${name} dans sa main.`);
       }
       break;
     }

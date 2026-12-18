@@ -220,8 +220,10 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^return it to its owner's hand$/i.test(s)) return [{ type: "eventCardToHand" }];
   // Undying Beast, Dark Revenant : « When this creature dies, put it on top of its owner's library. »
   if (/^put it on top of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true }];
+  // Murderous Rider : « When this creature dies, put it on the bottom of its owner's library. »
+  if (/^put it on the bottom of its owner's library$/i.test(s)) return [{ type: "eventCardToHand", libraryTop: true, libraryBottom: true }];
   // God-Eternal Oketra, Bontu : « you may put it into its owner's library third from the top ».
-  if ((m = /^put (?:it|her|him|~) into (?:its|her|his) owner's library (second|third|fourth|fifth) from the top$/i.exec(s))) {
+  if ((m = /^put (?:it|her|him|~) into (?:its|her|his|your) (?:owner's )?library (second|third|fourth|fifth) from the top$/i.exec(s))) {
     return [{ type: "eventCardToHand", libraryTop: true, libraryPosition: ({ second: 1, third: 2, fourth: 3, fifth: 4 } as Record<string, number>)[m[1]!.toLowerCase()]! }];
   }
   // Undead Alchemist : « Whenever a creature card is put into an opponent's graveyard from their library, exile that card … » (la carte de l'événement, si elle y est encore, 400.7).
@@ -582,9 +584,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];
   // Ojer Pakpatiq : « return it to the battlefield tapped and transformed under its owner's control with three time counters on it ».
-  if ((m = /^return (?:it|that card) to the battlefield( tapped)?( and transformed| transformed)? under (your|its owner's) control(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
+  if ((m = /^(?:return|put) (?:it|that card) (?:to|onto) the battlefield( tapped)?( and transformed| transformed)?(?: under (your|its owner's) control)?(?: with (an?|one|two|three|four|five) (\+1\/\+1|-1\/-1|[a-z]+) counters? on it)?$/i.exec(s))) {
     const count = m[4] ? (/^an?$/i.test(m[4]) ? 1 : NUMBER_WORDS[m[4].toLowerCase()]!) : 0;
-    return [{ type: "returnEventCard", tapped: !!m[1], owner: /owner/i.test(m[3]!), ...(m[2] ? { transformed: true } : {}), ...(m[5] ? { counters: { kind: m[5].toLowerCase(), count } } : {}) }];
+    return [{ type: "returnEventCard", tapped: !!m[1], owner: !m[3] || /owner/i.test(m[3]), ...(m[2] ? { transformed: true } : {}), ...(m[5] ? { counters: { kind: m[5].toLowerCase(), count } } : {}) }];
   }
   // Ojer Pakpatiq : « it gains rebound » (le sort lancé de l'événement, 702.88).
   if (/^it gains rebound$/i.test(s)) return [{ type: "grantReboundEvent" }];
