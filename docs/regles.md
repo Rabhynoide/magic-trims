@@ -39,6 +39,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
 | Deck Sefris of the Hidden Ways (cartes délicates) | `docs/regles/deck-sefris-delicates.md` | 5 |
 | Deck Baldin, Century Herdmaster (cartes délicates) | `docs/regles/deck-baldin-delicates.md` | 4 |
+| Deck Baldin, Century Herdmaster (cartes simples) | `docs/regles/deck-baldin-simples.md` | 13 |
 | Deck Toph, the First Metalbender (cartes simples : terrapliage 701.66) | `docs/regles/deck-toph-simples.md` | 14 |
 | Deck Mutant Menace (cartes délicates) | `docs/regles/deck-mutant-menace-delicates.md` | 7 |
 | Deck Commodore Guff (cartes simples) | `docs/regles/deck-commodore-guff-simples.md` | 10 |

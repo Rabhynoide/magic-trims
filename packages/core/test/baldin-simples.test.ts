@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
-import { cardSupport } from "../src/effects.js";
+import { cardSupport, parseSpellEffects } from "../src/effects.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
 import { setRoomDoors } from "../src/reducer-sorts.js";
@@ -474,5 +474,15 @@ describe("Assemble the Players", () => {
     g = asCreature(g, top, "3");
     g = act(g, "p1", { type: "nextStep", to: "main1" });
     expect(refuse(g, "p1", { type: "castSpell", cardId: top })).toBeTruthy();
+  });
+});
+
+describe("Couleur en tête de phrase (correction de lecture)", () => {
+  it("« White creatures you control get +2/+0 » est lue comme une couleur, pas comme un sous-type « White »", () => {
+    const parsed = parseSpellEffects("White creatures you control get +2/+0 until end of turn.", "Test");
+    const effect = parsed.effects[0] as { type: string; filter: { colors?: string[]; subtype?: string } };
+    expect(effect.type).toBe("grantAll");
+    expect(effect.filter.colors).toEqual(["W"]);
+    expect(effect.filter.subtype).toBeUndefined();
   });
 });

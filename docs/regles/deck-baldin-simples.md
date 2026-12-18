@@ -1,0 +1,19 @@
+# Deck Baldin, Century Herdmaster (cartes simples)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Fil Sonnet ; les cartes délicates sont dans `deck-baldin-delicates.md`.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 510.1a « [During your turn,] each creature [you control] assigns combat damage equal to its toughness rather than its power » : Baldin ; « As long as equipped creature's toughness is greater than its power, it assigns … » : Bark of Doran ; « Until end of turn, target creature you control assigns … » : Bill the Pony | R | pseudo-mots-clés `ASSIGNS_TOUGHNESS` / `ASSIGNS_TOUGHNESS_IF_GREATER` (`text.ts`), seigneur / attaché (`statics-lecture.ts`), bonus +0/+0 (`effects-pump.ts`), `combatDamagePower` (`reducer-combat.ts`) | l'évaluation du bot (`ia/`) compte encore la force | #54 |
+| 603.2 « up to one hundred target creatures each get +0/+X, where X is the number of cards in your hand » : Baldin | P | lu « any number of target creatures » (`effects-pump.ts`) | équivalent sauf s'il y a plus de cent créatures | #50 |
+| 104.3b / 104.2b « You can't lose the game and your opponents can't win the game » : Herald of Eternal Dawn (Platinum Angel) | R | statique `gameShield`, `cantLoseGame` / `cantWinGame` (`statics-restrictions.ts`), crochet `evaluateOutcome` (`modes.ts`), `gameLosers` | « can't win » ne joue que quand un effet désigne un gagnant ; le dernier joueur en lice ne peut gagner que si le Héraut est parti (il quitte avec son contrôleur, 800.4a) | |
+| 702.26 / 702.26g « {1}{W}: Equipped creature phases out » : Robe of Stars | R | `phaseOutAttached` (`effects-trigger.ts`, `spell-exec/retrait.ts`) | | #60 |
+| 611.2b « Another target legendary permanent you control gains indestructible for as long as you control ~ » : Thancred Waters | R | `pumpTarget.whileControlSource`, `grantKeywords` avec durée `sourceControlled` | | #60 |
+| 608.2d / 121 « You draw a card and target opponent may draw a card » : Tataru Taru ; « Whenever an opponent draws a card, if it isn't that player's turn, … triggers only once each turn » | R | `draw.optional` (choix de l'adversaire), `notTheirTurn` sur le déclencheur de pioche | | #78, #58 |
+| 121 « Each opponent draws a card, then you draw a card for each opponent who drew a card this way » : Cut a Deal | R | montant `drew` (`state.drewThisWay`) | | #50 |
+| 603.4 / 107.1 « If that creature has greater power than this creature, put a number of +1/+1 counters … equal to the difference » : Conformer Shuriken | R | quantité `powerDifference`, `lecteurs/tete.ts` | | #54 |
+| 608.2d « Choose a color. White creatures you control gain protection from the chosen color » : Brave the Elements | R | `lecteurs/combat-controle.ts` (relu comme « the color of your choice »), couleur en majuscule en tête de phrase lue comme couleur (`effects-filters.ts`) | | #86 |
+| 502.3 « Untap each creature you control during each other player's untap step » : Dazzling Theater // Prop Room | R | `untapEachOtherTurn` (`statics-lecture.ts`) | | |
+| 101.2 / 117 « During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments » : Grand Abolisher | P | `opponentsCantCastOnYourTurn.abilitiesOf`, `activationRestriction` (`activateAbility`, `tapForMana`) | le paiement automatique d'un coût avec le mana d'un artefact ou d'une créature n'est pas refusé | |
+| 603.4 « if that player controls more lands than you » : Archaeomancer's Map ; « Then if an opponent controls more lands than you, repeat this process once » : Claim Jumper | R | `onlyIf: eventPlayerMoreLands` sur « enters », recherche répétée avec `ifCond` (`lecteurs/conditions.ts`) | | |
+| 601.3 / 118.9 « Once each turn, you may cast a creature spell with power 2 or less from the top of your library » : Assemble the Players | P | `playFromTop.maxPower` (`statics-zones-de-jeu.ts`) | une force imprimée « * » n'est jamais acceptée | #61 |
