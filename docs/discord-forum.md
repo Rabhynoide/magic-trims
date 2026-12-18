@@ -18,7 +18,7 @@ Le relais recopie dans l'issue les journaux de moins de 40 Ko ; les plus gros (2
 
 ## Réglages (en place)
 
-- Bot Discord « Magic Trims relais » : privé, **Message Content Intent** coché, permissions **View Channels** et **Read Message History** seulement (plus **Send Messages in Threads**, nécessaire aux réponses au joueur et à `DISCORD_REPONDRE`).
+- Bot Discord « Magic Trims relais » : privé, **Message Content Intent** coché, permissions **View Channels** et **Read Message History** seulement (plus **Send Messages in Threads**, nécessaire aux réponses au joueur et à `DISCORD_REPONDRE`, et **Manage Threads**, nécessaire pour archiver et verrouiller le fil quand l'issue est fermée).
 - GitHub → *Settings → Secrets and variables → Actions* : secret `DISCORD_TOKEN` ; **variables** (pas des secrets) `DISCORD_GUILD_ID`, `DISCORD_FORUM_ID`, `DISCORD_APPROBATEUR_ID` (identifiant du user), facultatif `DISCORD_REPONDRE=1` (le bot répond le lien de l'issue), facultatif `DISCORD_REPONSES=0` (coupe le relais des « Réponse Discord : »). Sans réglages, l'action s'arrête sans erreur.
 - Essai : *Actions → Forum Discord vers issues → Run workflow* avec *Simulation* (liste les issues sans rien écrire). En local : `node --test scripts/discord-forum/logique.test.mts`, ou `SIMULATION=1 DISCORD_TOKEN=… DISCORD_GUILD_ID=… DISCORD_FORUM_ID=… DISCORD_APPROBATEUR_ID=… GITHUB_TOKEN=… GITHUB_REPOSITORY=Rabhynoide/magic-trims node scripts/discord-forum/relais.mts`.
 
