@@ -118,6 +118,7 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       }
       if ((s.once === "yourTurn" && g.turn.activePlayerId !== playerId) || source.altGrantTurn === g.turn.number) continue;
       if (s.milledThisTurn && (/\bLand\b/.test(typeLine) || (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number))) continue;
+      if (s.maxManaValue !== undefined && (/\bLand\b/.test(typeLine) || (data?.manaValue ?? 0) > s.maxManaValue)) continue;
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
       // Gisa and Geralf : seulement les sorts de ces types (jamais un terrain) et de ce sous-type.

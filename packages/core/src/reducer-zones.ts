@@ -918,6 +918,7 @@ export function moveCardTo(
   if (to === "graveyard" && from !== "graveyard") {
     card.graveyardTurn = g.turn.number;
     if (from === "library") card.graveyardCause = { turn: g.turn.number, kind: "library" };
+    else if (from === "battlefield") card.graveyardCause = { turn: g.turn.number, kind: "battlefield" };
     else delete card.graveyardCause;
   }
   if (to === "battlefield" && from !== "battlefield") {

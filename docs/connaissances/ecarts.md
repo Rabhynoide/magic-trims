@@ -141,3 +141,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Gorex, Prowling Geistcatcher (400.7) : le lien « exilée avec » repose sur l'instance de la source, non réinitialisé au changement de zone (même approximation que `beholdExile`). PR 793.
 - Stitcher Geralf (608.2) : la puissance totale des cartes exilées utilise la puissance imprimée. PR 793.
 - Aetherspouts (401.4) : l'ordre des cartes est demandé carte par carte. PR 793.
+
+## Elas il-Kor (cartes simples)
+
+- Defiler of Faith (601.2f) : un symbole Phyrexian {W/P} du coût n'est pas réduit par « costs {W} less » (les symboles {W} et hybrides avec W le sont). PR 796.
+- Lurrus of the Dream-Den (202.3) : la valeur de mana d'une carte à deux faces au cimetière est celle de la face avant. PR 796.

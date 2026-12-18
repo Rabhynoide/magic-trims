@@ -1,0 +1,16 @@
+# Deck Elas il-Kor, Sadistic Pilgrim (cartes simples)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Ocelot Pride et Teysa Karlov (délicates) sont traitées dans un autre fil. Tests : `packages/core/test/elas-il-kor-simples.test.ts`.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 701.19c « It can't be regenerated » / « A creature destroyed this way can't be regenerated » : Damn, Decree of Pain, Wrath of God et les destructions du même genre | R | `destroy.noRegen` / `destroyAll.noRegen` (`lecteurs/tete.ts`, `spell-exec/retrait.ts`), `replaceDestruction(…, noRegen)` (`reducer-degats.ts`) | | #82 |
+| 608.2 « Destroy all creatures with power greater than target creature's power » : Fell the Mighty | R | `destroyAll.powerGreaterThanTarget` (`lecteurs/couts-cibles.ts`, `spell-exec/retrait.ts`) | la force de la cible est lue à la résolution ; cible illégale : le sort ne se résout pas (608.2b) | #82 |
+| 701.20 / 119.4 « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value » : Dark Confidant | R | `revealTopToHandLoseLife` (`lecteurs/defausse-divers.ts`, `spell-exec/bibliotheque.ts`) | | #51 |
+| 702.29d « When you cycle this card, … » sur un éphémère ou un rituel : capacité déclenchée depuis le cimetière, plus un effet du sort (Decree of Pain ; corrige aussi Deem Worthy, Slice and Dice, Radiant Smite, Solar Blast) | R | `lecteurs/tete.ts`, `faceSupport` (`effects-support.ts`) | | #82 |
+| 603.4 / 608.2c « Destroy target creature if it's tapped » (condition vérifiée à la résolution) : Deathbringer Liege | R | `ifTargetIs.tapped` (`lecteurs/compteurs-reflexes.ts`, `reducer-effets.ts`) | | |
+| 603.4 « if you gained or lost life this turn » (intervening if) + « target opponent loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card » : Starseer Mentor | R | condition `any` (`statics-conditions.ts`), `lifeUnlessSacrificeOrDiscard.target` (`reducer-choix-sanctions.ts`) | | |
+| 400.7 / 603.10 « return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn » : Moira, Urborg Haunt | R | `fromBattlefieldThisTurn` + `graveyardCause.kind = "battlefield"` (`reducer-zones.ts`, `effects-match.ts`) | | |
+| 601.2 / 604.2 « Once during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard » : Lurrus of the Dream-Den | R | `playFromGraveyard.maxManaValue` (`statics-zones-de-jeu.ts`) | valeur de mana d'une carte à deux faces : celle de la face avant | |
+| 115.1 / 101.4 « Any number of target players each lose 2 life and sacrifice a creature of their choice. You add {B}{B} and draw a card. » : Priest of Forgotten Gods | R | `Who.targetsFrom` (`spell-exec/context.ts`, `sacrificeOrder` dans `reducer-effets.ts`), synonyme « you add » | | |
+| 601.2b / 601.2f « As an additional cost to cast white permanent spells, you may pay 2 life. Those spells cost {W} less … reduces only the amount of white mana you pay » : Defiler of Faith | R | statique `optionalLifeCost`, `optionalLifeCosts` (`statics-couts.ts`), question `askReplacementChoice` dans `reducer-actions-lancer.ts` | un symbole Phyrexian {W/P} n'est pas réduit ; la question n'est posée que s'il y a un {W} (ou hybride avec W) à retirer | |

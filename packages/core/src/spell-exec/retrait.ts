@@ -20,12 +20,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.fromIndex) {
         for (let i = effect.target; i < targets.length; i++) {
           const c = card(i);
-          if (c) destroy(c);
+          if (c) destroy(c, effect.noRegen);
         }
         break;
       }
       const c = card(effect.target);
-      if (c) destroy(c);
+      if (c) destroy(c, effect.noRegen);
       break;
     }
     case "destroyAll": {
@@ -36,7 +36,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const hurt = holder?.damagedPlayers?.turn === g.turn.number ? (effect.controllerDamagedBySelf === "combat" ? holder.damagedPlayers.combat : holder.damagedPlayers.players) : [];
       const victim = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
       if (effect.player !== undefined && !victim) break;
-      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c)) destroyed++;
+      // Fell the Mighty : la force de la cible (dernière information connue si elle a quitté le champ, 608.2b : le sort ne se résout pas si sa seule cible est illégale).
+      if (effect.powerGreaterThanTarget !== undefined) {
+        const t = targets[effect.powerGreaterThanTarget];
+        const tc = t?.kind === "card" ? g.cards[t.id] : undefined;
+        if (!legal[effect.powerGreaterThanTarget] || !tc) break;
+        const limit = creatureStats(g, tc).power;
+        filter = { ...filter, minPower: limit + 1 };
+      }
+      for (const c of allMatching(filter).filter((x) => !victim || x.controllerId === victim.id)) if ((!effect.controllerDamagedBySelf || hurt.includes(c.controllerId)) && !(effect.exceptCreated && created.has(c.instanceId)) && !(effect.exceptChosen && c.instanceId === state.randomChosen) && destroy(c, effect.noRegen)) destroyed++;
       if (effect.countersOnSelf && self?.zone === "battlefield" && destroyed > 0 && addCounters(g, self, "+1/+1", destroyed) > 0) {
         log(g, null, `${cardName(g, self)} reçoit ${plural(destroyed, "marqueur +1/+1", "marqueurs +1/+1")}.`);
       }

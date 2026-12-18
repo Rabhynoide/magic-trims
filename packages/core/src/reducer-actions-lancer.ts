@@ -6,7 +6,7 @@ import { formatMana, parseManaCost } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -431,6 +431,16 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (kickInfo?.mana) paidCost += kickInfo.mana.repeat(kicks);
     for (const i of kickedWith) paidCost += kickOptions![i]!;
     for (const c of reductions.colored) paidCost = paidCost.replace(`{${c}}`, "");
+    // Defiler of Faith : coût supplémentaire facultatif (601.2b) de PV ; le sort coûte alors un {W} de moins (le mana coloré seulement, 601.2f : un symbole {W} ou hybride avec W).
+    let optionalLife = 0;
+    for (const o of optionalLifeCosts(g, actor.id, { typeLine, colors: data.colors })) {
+      const symbol = [`{${o.color}}`, `{${o.color}/`, `/${o.color}}`].find((sym) => paidCost.includes(sym));
+      if (!symbol || actor.life - optionalLife < o.life || lifeLocked(g, actor.id)) continue;
+      const answer = askReplacementChoice(actor.id, `${name} : payer ${o.life} PV pour que ce sort coûte {${o.color}} de moins (${cardName(g, g.cards[o.sourceId]!)}) ?`, [{ id: "yes", label: `Payer ${o.life} PV` }, { id: "no", label: "Ne pas payer" }], "no");
+      if (answer !== "yes") continue;
+      paidCost = symbol.length === 3 ? paidCost.replace(symbol, "") : paidCost.replace(new RegExp(`\\{(?:${o.color}/[A-Z0-9]+|[A-Z0-9]+/${o.color})\\}`), "");
+      optionalLife += o.life;
+    }
     // Toxic Deluge : X PV payés en coût supplémentaire (on ne peut pas payer plus de PV qu'on n'en a).
     const lifeX = effects?.payLifeX ? xValue : 0;
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
@@ -564,6 +574,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     const payment = payMana(g, actor, payableCost, effects?.payLifeX ? 0 : xValue, tax - reduction - improvised.length - delved.length - (cutCounters.reduction + cutExile.reduction) - convoked.generic - assisted, card.instanceId, `lancer ${name}`, { typeLine, oracleText: faceData?.oracleText ?? data.oracleText, ...(card.isCommander ? { commander: true } : {}), ...(permission?.snowAnyColor ? { snowAnyColor: true } : {}), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0) }, payWith);
     noteManaSpentCasting(g, actor, payment.spent.length);
     if (lifeX > 0) payLife(g, actor, lifeX);
+    if (optionalLife > 0) {
+      payLife(g, actor, optionalLife);
+      log(g, actor.id, `${actor.name} paie ${optionalLife} PV : ${name} coûte moins cher.`);
+    }
     for (const p of counterCost ?? []) removeCounters(g, getCard(g, p.cardId), "+1/+1", p.n);
     // Les cartes exilées sont liées à ce sort, puis au permanent (« exiled with Gorex », 607.2).
     for (const c of cutExile.cards) {

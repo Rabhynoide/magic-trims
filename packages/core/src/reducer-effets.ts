@@ -119,6 +119,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifTargetIs) {
       const back = card(effect.ifTargetIs.target);
+      if (effect.ifTargetIs.tapped && !(back?.zone === "battlefield" && back.tapped)) continue;
       if (!back || (effect.ifTargetIs.subtype && !hasCreatureType(g, back, effect.ifTargetIs.subtype))) continue;
       if (effect.ifTargetIs.cardType && !new RegExp(`\\b${effect.ifTargetIs.cardType}\\b`, "i").test(cardTypeLine(g, back))) continue;
       if (effect.ifTargetIs.minPower !== undefined && (back.zone !== "battlefield" || creatureStats(g, back).power < effect.ifTargetIs.minPower)) continue;
@@ -691,6 +692,13 @@ export function askBottomOrder(g: GameState, card: CardInstance, effect: Effect,
 export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, eventPlayer: PlayerState | undefined, targets: Target[] = [], legal: boolean[] = [], card?: CardInstance): { player: PlayerState; seat: number }[] {
   if (typeof who === "object" && "villain" in who) return card ? villainChoosers(g, card, who).map((player, seat) => ({ player, seat })) : [];
   // Diabolic Edict : « target player sacrifices a creature of their choice » : le joueur ciblé (encore légal à la résolution) choisit.
+  if (typeof who === "object" && "targetsFrom" in who) {
+    // Priest of Forgotten Gods : « any number of target players each … sacrifice » : chaque joueur visé encore légal, dans l'ordre du tour (101.4) ; le rang de place est celui du joueur dans cet ordre.
+    const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+    const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
+    const hit = new Set(targets.flatMap((t, i) => (i >= who.targetsFrom && legal[i] && t.kind === "player" ? [t.id] : [])));
+    return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => hit.has(player.id) && !player.hasConceded);
+  }
   if (typeof who === "object") {
     const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
     const p = t?.kind === "player" ? g.players[t.id] : undefined;

@@ -163,6 +163,8 @@ export type EffectPart7 =
    * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.
    */
   | { type: "revealTopLoseLifeRepeat" }
+  /** Dark Confidant : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. » (une seule fois). */
+  | { type: "revealTopToHandLoseLife" }
   /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
   | { type: "exileAllButBottom"; target: number }
   /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
@@ -171,7 +173,7 @@ export type EffectPart7 =
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
    * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).
    */
-  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean }
+  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number; /** Uro : « sacrifice it unless it escaped » (702.138c). */ unlessEscaped?: boolean }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */

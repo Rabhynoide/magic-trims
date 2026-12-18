@@ -227,7 +227,7 @@ export function givePoison(g: GameState, playerId: PlayerId, count: number): voi
  * Quand les deux sont possibles, le contrôleur choisit lequel est utilisé (616.1) : tant que le choix n'est pas posé, le marqueur
  * bouclier passe d'abord. Renvoie vrai si la destruction n'a pas lieu.
  */
-export function replaceDestruction(g: GameState, card: CardInstance): boolean {
+export function replaceDestruction(g: GameState, card: CardInstance, noRegen = false): boolean {
   const effects: Replacement<{ destroyed: boolean }>[] = [];
   const shields = card.counters.shield ?? 0;
   if (shields > 0) {
@@ -244,7 +244,7 @@ export function replaceDestruction(g: GameState, card: CardInstance): boolean {
       },
     });
   }
-  if (card.regenerationShield && !grantedTo(g, card).keywords.includes(CANT_BE_REGENERATED)) {
+  if (card.regenerationShield && !noRegen && !grantedTo(g, card).keywords.includes(CANT_BE_REGENERATED)) {
     effects.push({
       id: "regeneration",
       label: "Régénération",

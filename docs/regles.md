@@ -58,6 +58,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Wilhelt, the Rotcleaver (cartes délicates : The Scarab God, Cleaver Skaab, Victimize) | `docs/regles/deck-wilhelt-delicates.md` | 5 |
 | Deck Undead Unleashed (cartes délicates : Liliana, Shadow Kin, Undead Alchemist, Hour of Eternity) | `docs/regles/deck-undead-unleashed-delicates.md` | 5 |
 | Deck Undead Unleashed (cartes simples : Corpse Augur, Gorex, Aetherspouts, Ghouls' Night Out…) | `docs/regles/deck-undead-unleashed-simples.md` | 9 |
+| Deck Elas il-Kor, Sadistic Pilgrim (cartes simples : Damn, Fell the Mighty, Dark Confidant, Defiler of Faith, Priest of Forgotten Gods…) | `docs/regles/deck-elas-il-kor-simples.md` | 10 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

@@ -287,6 +287,16 @@ export function lireTete(c: Lecture): boolean {
     c.rollRow = { from: result.effects.length, min: parseInt(row[1]!, 10), max: row[3] ? Number.MAX_SAFE_INTEGER : parseInt(row[2] ?? row[1]!, 10) };
     s = c.s = row[4]!;
   } else if (c.rollRow) c.rollRow.from = result.effects.length;
+  // Terror, Wrath of God, Damn : « It can't be regenerated » / « They can't be regenerated » / « A creature destroyed this way can't be regenerated » (701.19c) : marque la destruction qui précède.
+  if (/^(?:it|they|that creature|those creatures|an? creatures? destroyed this way|creatures destroyed this way) can't be regenerated\.?$/i.test(sentence)) {
+    const last = result.effects.at(-1);
+    if (last?.type === "destroy" || last?.type === "destroyAll") {
+      last.noRegen = true;
+      return true;
+    }
+  }
+  // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée du cimetière (702.29d), lue à part : pas un effet du sort.
+  if (/^when you cycle (?:this card|~)(?=[ ,])/i.test(s)) return true;
   if (HARMLESS.some((re) => re.test(sentence))) return true;
   // « This spell costs {1} less to cast for each creature on the battlefield » : appliqué en le lançant (selfCostReduction).
   {

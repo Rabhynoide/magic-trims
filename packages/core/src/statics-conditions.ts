@@ -80,6 +80,7 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     if (count) return { kind: "count", count, min: numberOf(m[1]!)! };
   }
   // Infusion (Tenured Concocter) : « you gained life this turn ».
+  if (/^you(?:'ve| have)? gained or lost life this turn$/i.test(t)) return { kind: "any", conds: [{ kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 }, { kind: "player", whose: "you", stat: "lifeLostThisTurn", min: 1 }] };
   if (/^you(?:'ve| have)? gained life this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "lifeGainedThisTurn", min: 1 };
   // Révolte (Airdrop Aeronauts) : « a permanent left the battlefield under your control this turn ».
   if (/^a permanent (?:you controlled )?left the battlefield under your control this turn$/i.test(t)) return { kind: "player", whose: "you", stat: "permanentLeftThisTurn", min: 1 };
@@ -264,8 +265,10 @@ export function belowHalfStartingLife(g: GameState, id: PlayerId): boolean {
 
 /** La condition est-elle remplie pour cette source (613 : évaluée à chaque calcul des couches) ? */
 export function staticConditionHolds(g: GameState, cond: StaticCondition, source: CardInstance, castTargets?: { kind: "card" | "player"; id: string }[]): boolean {
-  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
+  const within = (n: number) => (cond.kind === "self" || cond.kind === "selfSubtype" || cond.kind === "controlsPowerAboveBase" || cond.kind === "designation" || cond.kind === "creatureDied" || cond.kind === "coven" || cond.kind === "castOther" || cond.kind === "targets" || cond.kind === "opponentControlsMore" || cond.kind === "opponentHasMore" || cond.kind === "opponentControlsNo" || cond.kind === "all" || cond.kind === "any" || cond.kind === "compare" ? true : (cond.min === undefined || n >= cond.min) && (cond.max === undefined || n <= cond.max));
   switch (cond.kind) {
+    case "any":
+      return cond.conds.some((c) => staticConditionHolds(g, c, source, castTargets));
     case "all":
       return cond.conds.every((c) => staticConditionHolds(g, c, source, castTargets));
     case "compare":

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Elas il-Kor, simples (Sonnet, PR 796) : « can't be regenerated » (82 cartes relues), Damn, Fell the Mighty, Dark Confidant, recyclage d'un rituel, Deathbringer Liege, Starseer Mentor, Moira, Lurrus, Priest of Forgotten Gods, Defiler of Faith | 117 | 20 266 → 20 300 | Ocelot Pride et Teysa Karlov (Opus, autre fil) ; campagne 40 parties à lancer sur le PC |
 | 18/12 | Undead Unleashed, simples (Sonnet) : quantités « cartes du cimetière du joueur ciblé », moitié arrondie, Aetherspouts (haut/bas), retour au hasard, réduction de coût par exil (Gorex), Gisa and Geralf, exil « this way », Curse of Unbinding, Ghouls' Night Out | 116 | 20 243 → 20 266 | deck Undead Unleashed 100 % ; campagne 40 parties à lancer sur le PC |
 | 18/12 | Undead Unleashed, délicates (Opus, PR 792) : Zombie noir « in addition », exil de X cibles + copies 4/4, blessures de combat → meule (614.1a), « from their library », Shadow Kin | 115 | 20 236 → 20 243 | 13 cartes simples dans un autre fil |
 | 18/12 | Deck Wilhelt, cartes simples (Sonnet) : délabrement, seigneurs « Other Zombie », terrains aux noms différents (comptage corrigé), Gravecrawler, Rooftop Storm, déclenchement par lot, Pièces, sacrifice de Zombies | 114 | 20 180 → 20 236 | deck 100 % une fois la PR 790 fusionnée |

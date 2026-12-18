@@ -282,9 +282,20 @@ export function lireDefausseDivers(c: Lecture): boolean {
     followUps.push(/^you lose life equal to its mana value$/i, /^you may repeat this process any number of times$/i);
     return true;
   }
+  // Dark Confidant : la même passe, une seule fois.
+  if (/^reveal the top card of your library and put that card into your hand$/i.test(s) && /^you lose life equal to its mana value\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    result.effects.push({ type: "revealTopToHandLoseLife" });
+    followUps.push(/^you lose life equal to its mana value$/i);
+    return true;
+  }
   // Torment of Hailfire : « Repeat the following process X times. »
   if (/^repeat the following process X times$/i.test(s) && /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     c.repeatProcessX = true;
+    return true;
+  }
+  // Starseer Mentor : « Target opponent loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card. »
+  if ((m = /^(target opponent) loses (\d+) life unless they sacrifice a nonland permanent of their choice or discard a card$/i.exec(s))) {
+    result.effects.push({ type: "lifeUnlessSacrificeOrDiscard", life: parseInt(m[2]!, 10), repeatX: false, target: target(playerTarget(m[1]!)) });
     return true;
   }
   if ((m = /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card$/i.exec(s))) {

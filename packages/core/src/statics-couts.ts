@@ -81,6 +81,22 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
 }
 
 
+/**
+ * Defiler of Faith : les coûts supplémentaires facultatifs « you may pay N life » qui retirent un {C} du coût d'un sort de permanent de cette couleur.
+ * Une entrée par source (chaque Defiler offre son propre choix) ; le sort doit être un permanent de la couleur.
+ */
+export function optionalLifeCosts(g: GameState, playerId: PlayerId, spell: { typeLine: string; colors: string[] }): { sourceId: string; color: string; life: number }[] {
+  if (/\b(?:Instant|Sorcery)\b/.test(spell.typeLine)) return [];
+  const out: { sourceId: string; color: string; life: number }[] = [];
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "optionalLifeCost")) {
+      if (s.kind === "optionalLifeCost" && spell.colors.includes(s.color)) out.push({ sourceId: id, color: s.color, life: s.life });
+    }
+  }
+  return out;
+}
+
+
 /** Complot : la réduction du coût de l'action spéciale (Doc Aurlock : « Plotting cards from your hand costs {2} less »). */
 export function plotCostReduction(g: GameState, playerId: PlayerId): number {
   let total = 0;

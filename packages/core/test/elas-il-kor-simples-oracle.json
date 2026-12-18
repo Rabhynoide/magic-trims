@@ -1,0 +1,76 @@
+[
+  {
+    "name": "Starseer Mentor",
+    "typeLine": "Creature — Bat Warlock",
+    "oracleText": "Flying, vigilance\nAt the beginning of your end step, if you gained or lost life this turn, target opponent loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card.",
+    "manaCost": "{3}{W}{B}",
+    "power": "3",
+    "toughness": "5"
+  },
+  {
+    "name": "Fell the Mighty",
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy all creatures with power greater than target creature's power.",
+    "manaCost": "{4}{W}"
+  },
+  {
+    "name": "Dark Confidant",
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.",
+    "manaCost": "{1}{B}",
+    "power": "2",
+    "toughness": "1"
+  },
+  {
+    "name": "Priest of Forgotten Gods",
+    "typeLine": "Creature — Human Cleric",
+    "oracleText": "{T}, Sacrifice two other creatures: Any number of target players each lose 2 life and sacrifice a creature of their choice. You add {B}{B} and draw a card. (Activate only as an instant.)",
+    "manaCost": "{1}{B}",
+    "power": "1",
+    "toughness": "2"
+  },
+  {
+    "name": "Lurrus of the Dream-Den",
+    "typeLine": "Legendary Creature — Cat Nightmare",
+    "oracleText": "Companion — Each permanent card in your starting deck has mana value 2 or less. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nLifelink\nOnce during each of your turns, you may cast a permanent spell with mana value 2 or less from your graveyard.",
+    "manaCost": "{1}{W/B}{W/B}",
+    "power": "3",
+    "toughness": "2"
+  },
+  {
+    "name": "Moira, Urborg Haunt",
+    "typeLine": "Legendary Creature — Spirit Wizard",
+    "oracleText": "Menace\nWhenever Moira deals combat damage to a player, return to the battlefield target creature card in your graveyard that was put there from the battlefield this turn.",
+    "manaCost": "{2}{B}",
+    "power": "3",
+    "toughness": "2"
+  },
+  {
+    "name": "Defiler of Faith",
+    "typeLine": "Creature — Phyrexian Human",
+    "oracleText": "Vigilance\nAs an additional cost to cast white permanent spells, you may pay 2 life. Those spells cost {W} less to cast if you paid life this way. This effect reduces only the amount of white mana you pay.\nWhenever you cast a white permanent spell, create a 1/1 white Soldier creature token.",
+    "manaCost": "{3}{W}{W}",
+    "power": "5",
+    "toughness": "5"
+  },
+  {
+    "name": "Decree of Pain",
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy all creatures. They can't be regenerated. Draw a card for each creature destroyed this way.\nCycling {3}{B}{B} ({3}{B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, all creatures get -2/-2 until end of turn.",
+    "manaCost": "{6}{B}{B}"
+  },
+  {
+    "name": "Damn",
+    "typeLine": "Sorcery",
+    "oracleText": "Destroy target creature. A creature destroyed this way can't be regenerated.\nOverload {2}{W}{W} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+    "manaCost": "{B}{B}"
+  },
+  {
+    "name": "Deathbringer Liege",
+    "typeLine": "Creature — Horror",
+    "oracleText": "Other white creatures you control get +1/+1.\nOther black creatures you control get +1/+1.\nWhenever you cast a white spell, you may tap target creature.\nWhenever you cast a black spell, you may destroy target creature if it's tapped.",
+    "manaCost": "{2}{W/B}{W/B}{W/B}",
+    "power": "3",
+    "toughness": "4"
+  }
+]
