@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 18/12 | Surveil #93 (Sonnet) : B'Elanna Torres, Scrapper (« Surveil 2, then you may reveal… draw / marqueurs ») ; reste River Song | 132 | voir PR | suite : restes de #73 #75 #77 #94 |
 | 18/12 | Mort / quitte le champ et autres conditions, restes de #73 et #75 (Sonnet, PR 812) : « dies or is put into exile », cartes mises au cimetière « from anywhere », propriétaire autre, activations d'adversaire, permanents retournés ; correctif : départ en exil d'un permanent avec « leaves » | 131 | 20 386 → 20 411 | #73 : Avacyn, Hateful Eidolon, Slurrk, Reyhan, Cass, Gerrard, Scrap Trawler, Disa, Desert Warfare… ; #75 : Klaw / Prosper (jouer depuis l'exil), jetons créés, combat, ciblage |
 | 18/12 | Écarts #231 (Opus, PR 813) : 502.3 « you may choose not to untap » décidé pendant l'étape de dégagement (question au contrôleur, menu = réponse d'avance) | 130 | inchangé | suite de #231 dans le même fil |
 | 18/12 | Écarts #231 (Opus, PR 811) : Norn's Annex, {W/P} de la taxe d'attaque payé en PV au choix du joueur (sélecteur du panneau d'attaque, 107.4f) | 129 | inchangé | suite de #231 dans le même fil |

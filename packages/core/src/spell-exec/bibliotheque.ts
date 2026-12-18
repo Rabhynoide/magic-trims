@@ -192,6 +192,26 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${caster.name} révèle ${name} et la met ${to === "battlefield" ? "sur le champ de bataille" : to === "hand" ? "dans sa main" : "dans son cimetière"}.`);
       break;
     }
+    case "revealTopDrawOrCounters": {
+      // « you may reveal the top card » : si la carte révélée a le type, le joueur pioche ; sinon (ou s'il ne révèle pas), il ne pioche pas : marqueurs sur la source.
+      const id = caster.zones.library[0];
+      const top = id ? g.cards[id] : undefined;
+      let drew = false;
+      if (top && askReplacementChoice(caster.id, `${sourceName} : révéler la carte du dessus de ta bibliothèque ?`, [{ id: "yes", label: "Révéler" }, { id: "no", label: "Ne pas révéler" }], "yes") === "yes") {
+        addRevealed(g, top, g.turnOrder);
+        announceReveal(g, caster.id, [top.instanceId]);
+        log(g, null, `${caster.name} révèle ${cardName(g, top)}.`);
+        if (typeLineMatches(faceTypeLine(g, top, 0), effect.types)) {
+          drawCards(g, caster, 1);
+          drew = true;
+        }
+      }
+      if (!drew && self && self.zone === "battlefield") {
+        addCounters(g, self, "+1/+1", effect.counters);
+        log(g, null, `${cardName(g, self)} reçoit ${plural(effect.counters, "marqueur +1/+1", "marqueurs +1/+1")}.`);
+      }
+      break;
+    }
     case "revealLandRestGraveyard": {
       const top = caster.zones.library.slice(0, effect.count);
       for (const id of top) addRevealed(g, g.cards[id]!, g.turnOrder);
