@@ -631,6 +631,11 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
     if (!record || (record.manaSpent ?? record.manaValue) >= record.manaValue) return false;
   }
+  if (ifState.castSpentOverPower) {
+    const record = eventCardId ? g.players[controllerId]?.castHistory?.spells.find((r) => r.cardId === eventCardId) : undefined;
+    const src = g.cards[sourceId];
+    if (!record || !src || src.zone !== "battlefield" || (record.manaSpent ?? 0) <= creatureStats(g, src).power) return false;
+  }
   if (ifState.evolve) {
     const src = g.cards[sourceId];
     const other = eventCardId ? g.cards[eventCardId] : undefined;

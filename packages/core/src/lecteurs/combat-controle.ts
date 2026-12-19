@@ -9,7 +9,7 @@ import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
-import { ALL_MUST_BLOCK, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import { ALL_MUST_BLOCK, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
 import { parseSpellEffects } from "../effects.js";
@@ -216,6 +216,14 @@ export function lireCombatControle(c: Lecture): boolean {
     countOf(m[1]!)) {
     result.effects.push({ type: "manaPer", mana: "any", amount: countOf(m[1]!)! });
     followUps.push(/^add one mana of that color for each /i);
+    return true;
+  }
+  // Radiant Lotus : « Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way. » (X = nombre sacrifié pour le coût).
+  if (/^choose a color$/i.test(s) &&
+    (m = /^target player adds (one|two|three|four|five) mana of the chosen color for each (?:\w+ )?(?:artifact|creature|permanent|land)s? sacrificed this way\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    const player = target({ label: "joueur", player: true });
+    result.effects.push({ type: "manaPer", mana: "any", amount: { q: { xPaid: true }, times: NUMBER_WORDS[m[1]!.toLowerCase()]! }, player });
+    followUps.push(/^target player adds \w+ mana of the chosen color for each /i);
     return true;
   }
   if (/^choose a color$/i.test(s) &&

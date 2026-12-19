@@ -312,7 +312,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     // « Scry 2, then draw two cards. »
     // La fusion (« exile them, then meld them into … ») reste une seule phrase.
     // « exile ~, then return her to the battlefield transformed under her owner's control » (Liliana, Heretical Healer) : une seule action.
-    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? s.split(/,\s*then\s+/i)))
+    .flatMap((s) => (/then meld them into|, then sacrifices the rest\.?$|^put any number of cards from your hand on the bottom of your library, then draw that many cards plus \w+\.?$|^(?:.*, )?exile (?:~|her|him), then return (?:her|him) to the battlefield transformed under (?:her|his|its) owner's control\.?$/i.test(s) ? [s] : villainSplit(s) ?? splitThenOutsideQuotes(s)))
     // Thaumatic Compass : « Untap target attacking creature an opponent controls and remove it from combat. » : deux phrases sur la même cible.
     .flatMap((s) => {
       const u = /^(untap target .+?) and (remove it from combat\.?)$/i.exec(s);
@@ -457,4 +457,20 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     return { effects: read.effects, targets: read.targets };
   };
   return Object.assign(c, { oracleText, cardName, options, result, target, roleHost, preventRecipient, chosenSource, preventSource, parsePrevention, parsePreventionByTarget, damageRecipient, damageRecipients, eachOfTargets, dividedTargets, isCastTrigger, text, sentences, lastFightable, followUps, flushIf, snapshot, oneOrTwo, restore, readAlone });
+}
+
+/** « A, then B » coupé en deux phrases, sauf à l'intérieur d'un texte entre guillemets (Tezzeret, Artifice Master : l'emblème « …, search your library for a permanent card, put it onto the battlefield, then shuffle »). */
+function splitThenOutsideQuotes(s: string): string[] {
+  if (!s.includes('"')) return s.split(/,\s*then\s+/i);
+  const parts: string[] = [];
+  let start = 0;
+  const re = /,\s*then\s+/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    if ((s.slice(0, m.index).match(/"/g) ?? []).length % 2 === 1) continue;
+    parts.push(s.slice(start, m.index));
+    start = m.index + m[0].length;
+  }
+  parts.push(s.slice(start));
+  return parts;
 }

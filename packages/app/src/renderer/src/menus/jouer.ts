@@ -384,7 +384,8 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Improvise : les artefacts engagés pour payer le coût générique.
           const improvise: string[] = [];
-          if (/^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
+          const grantedImprovise = view.players[view.viewerId]?.nextSpellGrants?.turn === view.turn.number && view.players[view.viewerId]!.nextSpellGrants!.grants.includes("Improvise");
+          if (grantedImprovise || /^Improvise\b/m.test(faceData?.oracleText ?? data.oracleText)) {
             const mine = view.players[view.viewerId]?.zones.battlefield.filter((c) => !c.hidden && !c.tapped && /\bArtifact\b/.test((cardData(view, c)?.typeLine ?? ""))).length ?? 0;
             if (mine > 0) {
               const value = await ui.ask(`Improvise : combien d'artefacts engager (0 à ${mine}) ?`, "0", "number");

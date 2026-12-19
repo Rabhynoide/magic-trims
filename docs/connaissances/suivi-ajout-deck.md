@@ -34,3 +34,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-18 | Rakdos, the Showstopper, cartes simples (15) | Sonnet | 1 | ≈ 1 h 15 | 15 / 15 (+34 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-18 | Toph, the First Metalbender, cartes simples (20) | Sonnet | 1 | ≈ 4 h | 20 / 20 (+63 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-18 | Baldin, Century Herdmaster, cartes simples (15) | Sonnet | 1 | ≈ 1 h 30 | 15 / 15 (+37 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-19 | Urza, Lord High Artificer, cartes simples (14) | Sonnet | 1 | ≈ 2 h | 14 / 14 (+25 Commander full) | oui (avec `prompt-moteur`) |

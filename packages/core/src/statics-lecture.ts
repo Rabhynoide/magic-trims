@@ -271,6 +271,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
     return { kind: "grantEscape", count: NUMBER_WORDS[m[2]!.toLowerCase()]!, type: m[1]!.toLowerCase() };
   }
+  // Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. »
+  if ((m = /^activated abilities of (artifact|creature|land|enchantment|planeswalker)s you control cost \{(\d+)\} less to activate(?:\. this effect can't reduce the mana in that cost to less than one mana)?$/i.exec(l))) {
+    return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10), each: true };
+  }
   if ((m = /^the first activated ability of an? (artifact|creature|land|enchantment|planeswalker) you activate each turn costs \{(\d+)\} less to activate$/i.exec(l))) {
     return { kind: "abilityCostReduction", type: m[1]!.toLowerCase(), amount: parseInt(m[2]!, 10) };
   }
@@ -1015,6 +1019,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
     const count = parseCount(m[1]!);
     return count ? { kind: "ptEquals", count } : null;
+  }
+  // Karn, Legacy Reforged : « ~'s power and toughness are each equal to the greatest mana value among artifacts you control » (CDA, 604.3).
+  if ((m = /^~'s power and toughness are each equal to (the greatest (?:mana value|power|toughness) among .+)$/i.exec(l))) {
+    const count = parseXValue(m[1]!);
+    if (count) return { kind: "ptEquals", count };
   }
   // Sharpshooter Elf : « ~'s power is equal to the number of creatures you control » ; Treefolk Seedlings : « ~'s toughness is equal to … » (604.3, 7a).
   if ((m = /^~'s (power|toughness) is equal to (the number of .+)$/i.exec(l))) {

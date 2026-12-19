@@ -348,7 +348,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // April O'Neil : « a Mutant, Ninja, or Turtle you control enters, … » : la liste de sous-types contient des virgules.
     // Waste Not : « discards a noncreature, nonland card, » : la virgule fait partie de la condition.
     // River Song : « Whenever an opponent scries, surveils, or searches their library, … » (la liste de verbes contient des virgules).
-    const m = /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
+    const m = /^(Whenever) ((?:you|an opponent|a player) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you|an opponent|a player) (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?, (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?,? or (?:attacks|draws|casts|gains|loses|sacrifices|discards|plays) [^,]+?), (.+)$/.exec(tilde) ?? /^(When|Whenever) (you cast .+? spell with mana value \d+(?:, \d+)*,? or \d+), (.+)$/.exec(tilde) ?? /^(When|Whenever) ((?:you cast|an opponent casts|a player casts) .+? spell), (.+)$/.exec(tilde) ?? /^(When|Whenever) (.+? discards? an? non\w+(?:, non\w+)+ card), (.+)$/.exec(tilde) ?? /^(When|Whenever) (an? [A-Z][a-z]+(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+(?: you control| an opponent controls)? (?:enters(?: the battlefield)?|attacks|dies)), (.+)$/.exec(tilde) ?? /^(When|Whenever|At) (.+?), (.+)$/.exec(tilde);
     // « Whenever ~ enters or attacks » : deux capacités déclenchées au même effet.
     const both = m && /^~ enters or (?:attacks|transforms into ~|becomes monstrous)$/i.test(m[2]!) ? parseTriggerBody(m[3]!.replace(/^it deals\b(?! \d+ damage divided)/i, "~ deals")) : null;
     if (both && both.effects.unknown.length === 0 && both.effects.effects.length > 0) {
@@ -492,6 +492,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (underpaid && condition?.on === "cast") {
         ifState = { ...ifState, castUnderpaid: true };
         body = underpaid[1]!.replace(/\bequal to the difference\b/i, "equal to that spell's mana value minus the mana spent to cast it");
+      }
+      // Liberator, Urza's Battlethopter : « Whenever you cast a spell, if the amount of mana spent to cast that spell is greater than ~'s power, … »
+      const overPower = /^if the amount of mana spent to cast that spell is greater than ~'s power, (.+)$/i.exec(body);
+      if (overPower && condition?.on === "cast") {
+        ifState = { ...ifState, castSpentOverPower: true };
+        body = overPower[1]!;
       }
       const castBoth = /^if you've cast both a creature spell and a noncreature spell this turn, (.+)$/i.exec(body);
       if (castBoth) {

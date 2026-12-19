@@ -379,6 +379,13 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `Le prochain sort que ${caster.name} lance ce tour a la cascade (${sourceName}).`);
       break;
     }
+    case "nextSpellGrant": {
+      // Le prochain sort lancé ce tour reçoit le mot-clé ou la propriété (`spellGrants`), comme la cascade de TARDIS.
+      const cur = caster.nextSpellGrants?.turn === g.turn.number ? caster.nextSpellGrants.grants : [];
+      caster.nextSpellGrants = { turn: g.turn.number, grants: [...new Set([...cur, effect.grant])] };
+      log(g, null, `Le prochain sort que ${caster.name} lance ce tour ${effect.grant === "Improvise" ? "a l'amélioration" : "ne peut pas être contré"} (${sourceName}).`);
+      break;
+    }
     case "castTriggerThisTurn": {
       (g.delayedTriggers ??= []).push({
         text: effect.text,

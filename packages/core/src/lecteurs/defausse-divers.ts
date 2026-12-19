@@ -170,6 +170,11 @@ export function lireDefausseDivers(c: Lecture): boolean {
     result.effects.push({ type: "nextSpellCascade" });
     return true;
   }
+  // Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered ».
+  if ((m = /^the next spell you cast this turn (has improvise|can't be countered)$/i.exec(s))) {
+    result.effects.push({ type: "nextSpellGrant", grant: /improvise/i.test(m[1]!) ? "Improvise" : "Can't be countered" });
+    return true;
+  }
   // Idris (Empreinte) : « Exile another artifact you control until ~ leaves the battlefield » : le permanent est choisi à la résolution.
   if ((m = /^exile (an?|another) (.+? you control)( until ~ leaves the battlefield)?$/i.exec(s))) {
     const filter = parsePermanentFilter(m[2]!);

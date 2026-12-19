@@ -267,7 +267,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
       p.snowMana = snow;
     }
     p.manaPool = kept;
-    delete p.restrictedMana;
+    // Karn, Legacy Reforged : le mana réservé qui « reste jusqu'à la fin du tour » survit aux étapes.
+    const keptRestricted = (p.restrictedMana ?? []).filter((r) => r.persistTurn === g.turn.number);
+    if (keptRestricted.length > 0) p.restrictedMana = keptRestricted;
+    else delete p.restrictedMana;
     delete p.manaRiders;
   }
   switch (step) {

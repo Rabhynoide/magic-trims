@@ -271,7 +271,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const c = g.cards[id];
         if (!c || c.zone !== "exile") continue;
         if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? ""))) continue;
-        c.castPermission = { free: false, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.exileInstead ? { exileInstead: true } : {}), ...(effect.untilNextTurnEnd ? { untilNextTurnEnd: true } : {}) };
+        c.castPermission = { free: !!effect.free, turn: g.turn.number, reason: sourceName, caster: caster.id, ...(effect.castOnly ? {} : { lands: true }), ...(effect.anyColor ? { anyColor: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.exileInstead ? { exileInstead: true } : {}), ...(effect.untilNextTurnEnd ? { untilNextTurnEnd: true } : {}) };
         names.push(cardName(g, c));
       }
       if (names.length > 0) log(g, null, `${caster.name} peut ${effect.castOnly ? "lancer" : "jouer"} ${effect.untilNextTurnEnd ? "jusqu'à la fin de son prochain tour" : "ce tour"} : ${names.join(", ")} (${sourceName}).`);

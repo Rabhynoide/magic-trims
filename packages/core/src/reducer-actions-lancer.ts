@@ -345,6 +345,8 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // TARDIS : « the next spell you cast this turn has cascade ».
     const tardisCascade = actor.nextSpellCascade === g.turn.number;
     if (tardisCascade) spellGrants.push("Cascade");
+    const nextGrants = actor.nextSpellGrants?.turn === g.turn.number ? actor.nextSpellGrants.grants : [];
+    spellGrants.push(...nextGrants);
     // Conspiration (702.78a) : engager deux créatures dégagées que l'on contrôle qui partagent une couleur avec le sort.
     const conspired: CardInstance[] = [];
     if (conspire?.length) {
@@ -452,7 +454,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
     if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
     // Improvise : chaque artefact engagé paie {1} du coût générique.
-    const improvised = improviseCards(g, actor, card, faceData?.oracleText ?? data.oracleText, improvise ?? [], paidCost, xValue);
+    const improvised = improviseCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Improvise") ? "\nImprovise" : ""), improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
     // Fouille (702.66a) : chaque carte exilée de son cimetière paie {1} du coût générique.
@@ -753,6 +755,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     consumeFlashGrant(g, actor.id, spellInfo);
     if (offTiming && selfFlash?.sacrifice) cast.sacrificeAtCleanup = true;
     if (tardisCascade) delete actor.nextSpellCascade;
+    if (nextGrants.length > 0) delete actor.nextSpellGrants;
     if (spellGrants.length > 0) cast.spellGrants = spellGrants;
     else delete cast.spellGrants;
     emit(g, { type: "cast", playerId: actor.id, cardId: cast.instanceId, typeLine, spell: record });

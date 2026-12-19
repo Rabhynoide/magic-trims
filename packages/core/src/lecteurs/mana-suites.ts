@@ -105,6 +105,11 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "manaRider", rider: "creatureCounter" });
     return true;
   }
+  // Karn, Legacy Reforged : « This mana can't be spent to cast nonartifact spells. » (les sorts de ce type et toute capacité).
+  if ((m = /^this mana can't be spent to cast (?:an? )?non(\w+) spells?$/i.exec(s)) && result.effects.at(-1)?.type === "manaPer") {
+    (result.effects.at(-1) as Extract<Effect, { type: "manaPer" }>).onlySpellType = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase();
+    return true;
+  }
   // Immortus : « Spend this mana only to cast noncreature spells. » (la mana de l'effet précédent).
   if ((m = /^spend this mana only to cast (?:an? )?(\w+) spells?$/i.exec(s))) {
     const last = result.effects.at(-1);

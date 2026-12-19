@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
 import { PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
-import { isLegalTarget, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
+import { isLegalTarget, matchesPermanent, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
 import { withEffectSource, parseTypeLine } from "./layers.js";
 import { askReplacementChoice } from "./replacement.js";
@@ -409,6 +409,7 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
 export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
   if (effect.countX) return Math.max(0, card.xValue ?? 0);
   if (effect.countEvent) return Math.max(0, card.ability?.eventAmount ?? 0);
+  if (effect.countPermanents) return g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.countPermanents!, card.controllerId)).length;
   if (!effect.countersOnSelf) return effect.count;
   const src = card.ability ? g.cards[card.ability.sourceId] : card;
   return Math.max(0, src?.counters[effect.countersOnSelf] ?? 0);

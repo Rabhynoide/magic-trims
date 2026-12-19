@@ -901,6 +901,8 @@ export interface PlayerState {
   castHistory?: { turn: number; spells: CastRecord[] };
   /** TARDIS : « the next spell you cast this turn has cascade » : numéro du tour ; le prochain sort lancé ce tour reçoit le mot-clé. */
   nextSpellCascade?: number;
+  /** Archway of Innovation, Mistrise Village : « the next spell you cast this turn has improvise / can't be countered » : mots-clés donnés au prochain sort lancé ce tour (`spellGrants`). */
+  nextSpellGrants?: { turn: number; grants: string[] };
   /** « You may cast spells this turn as though they had flash », « The next creature spell you cast this turn can be cast as though it had flash » : dons valables ce tour (`classes` vide = tous les sorts). */
   flashGrants?: { turn: number; classes: SpellClass[]; next: boolean }[];
   /** Noms des sorts lancés pendant la partie (Approach of the Second Sun). */
@@ -924,7 +926,7 @@ export interface PlayerState {
   /** Mana gardé jusqu'à la fin du tour malgré les changements d'étape (Colossal Plow) : plafond par couleur. */
   manaPersist?: { turn: number; mana: ManaPool };
   /** Mana qui ne sert qu'à certains sorts (Primal Beyond : les Élémentaux ; Vibranium : les artefacts) ; vidé avec la réserve. */
-  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean; /** Ashling, Rimebound : sorts de valeur de mana au moins égale. */ minMv?: number }[];
+  restrictedMana?: { mana: ManaType; subtype: string; abilities: boolean; anyAbility?: boolean; xCost?: boolean; /** Ashling, Rimebound : sorts de valeur de mana au moins égale. */ minMv?: number; /** Karn, Legacy Reforged : « you don't lose this mana as steps and phases end » : numéro du tour jusqu'auquel il reste. */ persistTurn?: number }[];
   /** Opal Palace, Study Hall : mana de la réserve qui porte un effet s'il sert à lancer le commandant (une entrée par mana). */
   /** Channel : jusqu'à la fin de ce tour, le joueur peut payer 1 PV pour ajouter {C} (le numéro du tour). */
   lifeForMana?: number;
