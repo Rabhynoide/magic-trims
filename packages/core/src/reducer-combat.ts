@@ -3,7 +3,7 @@ import { noteDamageStat } from "./recap.js";
 import { lifeSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
-import { colorsOf, creatureStats, hasKeyword, isCreature, lethalDamage, type CombatState } from "./combat.js";
+import { colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
@@ -355,7 +355,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     }
     if (!infect && !locked && sharers.length > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
     // Toxique N (702.164) : le joueur blessé par cette créature au combat reçoit aussi N marqueurs poison (cumulatif).
-    const toxic = staticsOf(g, source).reduce((n, s) => n + (s.kind === "toxic" ? s.n : 0), 0);
+    const toxic = totalToxic(g, source);
     if (toxic > 0 && hit.amount > 0 && sharers.length > 0) {
       addPoison(g, sharers, toxic);
       log(g, null, `${sourceName} (toxique ${toxic}) : ${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);

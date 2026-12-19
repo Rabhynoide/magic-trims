@@ -132,6 +132,11 @@ export const OPPONENT_UNTARGETABLE = "untargetable by opponents of ";
  * mot-clé tel quel ; la couleur est choisie à la résolution (608.2d) et remplace ce texte par « protection from <couleur> ».
  */
 export const PROTECTION_COLOR_OF_CHOICE = "protection from the color of your choice";
+/** Skrelv, Defector Mite : « hexproof from that color » : même choix de couleur que la protection ci-dessus, remplacé par `hexproof from <couleur>`. */
+export const HEXPROOF_COLOR_OF_CHOICE = "hexproof from the color of your choice";
+/** Skrelv, Defector Mite : « can't be blocked by creatures of that color this turn » : remplacé par `CANT_BE_BLOCKED_BY_COLOR_PREFIX + <couleur anglaise>`. */
+export const CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE = "can't be blocked by creatures of the color of your choice";
+export const CANT_BE_BLOCKED_BY_COLOR_PREFIX = "can't be blocked by color #";
 
 /** Pseudo-mot-clé donné par un équipement, une aura ou un effet : « can't be blocked ». */
 export const CANT_BE_BLOCKED = "can't be blocked";

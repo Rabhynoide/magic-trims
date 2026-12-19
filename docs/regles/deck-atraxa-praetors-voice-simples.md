@@ -1,0 +1,14 @@
+# Deck Atraxa, Praetors' Voice (cartes simples)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Les cartes délicates (Might of Old Krosa, Ixhel, Bring the Ending) sont dans un autre fil.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 702.164 Toxique N dans une liste de mots-clés (« Trample, toxic 1 », « Menace, toxic 1 », « Flying, vigilance, toxic 2 ») | R | `parseStatics` (`statics-lecture.ts`, statique `toxic`), `cardSupport` (`effects-support.ts`) | | #72 |
+| 702.164b / 702.164c Valeur de toxique totale : somme du toxique imprimé et de celui qu'un effet donne (Necrogen Communion : « Enchanted creature has toxic 2 », Skrelv) ; poison donné en plus des blessures | R | `totalToxic` (`combat.ts`), `dealCombatHit` (`reducer-combat.ts`), `grantedTo` | | #72 |
+| 702.164 « creatures you control with toxic have lifelink » (Skrelv's Hive, Corrompu) : toute créature qui a un toxique N, imprimé ou donné | R | `stateHasKeyword` (`statics-comptage.ts`), filtre `withKeyword` (`statics-filtres.ts`) | | #72 |
+| 120.3 / 104.3d « Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter » (Norn's Decree) : une capacité par adversaire (603.2c), « that opponent » = le contrôleur des créatures | R | condition `combatDamage` (`perController`, `triggers-lecture-conditions.ts`), `effects-trigger.ts` | | #72 |
+| 508.1 / 603.4 « Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card » (Norn's Decree) | P | condition `attack` + `defendersPoisoned` (`triggers-permanents.ts`, `triggers-conditions.ts`), sujet « the attacking player » (`effects-subject.ts`) | la condition « si » n'est vérifiée qu'au déclenchement, pas de nouveau à la résolution (603.4) | #78 |
+| 701.34 « Whenever you proliferate, draw a card » (Ezuri) : une prolifération est une action, même sans marqueur de plus ; Tekuthal : chaque répétition compte | R | événement `proliferated` (`spell-exec/jetons-marqueurs.ts`, `triggers-types.ts`), condition (`triggers-lecture-conditions.ts`) | | #78 |
+| 701.34 / 613 « Each creature your opponents control gets -1/-1 until end of turn for each poison counter its controller has » (Phyresis Outbreak) : un compte par contrôleur | R | `grantAll` + `perControllerPoison` (`lecteurs/couts-cibles.ts`, `spell-exec/modifications.ts`) | | #72 |
+| 608.2d / 702.11 / 509.1b « Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn. It can't be blocked by creatures of that color » (Skrelv, Defector Mite) : une seule couleur, choisie par le joueur à la résolution | R | mots-clés provisoires `HEXPROOF_COLOR_OF_CHOICE` / `CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE` (`text.ts`), `withChosenProtection` (`reducer-effets.ts`), `unblockableBy` (`combat.ts`), lecteur `combat-controle.ts` | | #72 |

@@ -512,7 +512,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       for (const c of all) {
         // « Prevent all damage that would be dealt to those permanents this turn » : le groupe est fixé ici (611.2c).
         noteObject(c.instanceId);
-        if (power || toughness) {
+        if (effect.perControllerPoison) {
+          // Un -1/-1 par marqueur poison du contrôleur de la créature (chaque contrôleur a son propre compte).
+          const n = g.players[c.controllerId]?.poison ?? 0;
+          if (n > 0) addPtBoost(g, c, power * n, toughness * n);
+        } else if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }
         grantKeywords(g, c, chosenKeywords, effect.untilNextTurn ? caster.id : undefined);
@@ -524,7 +528,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
       const parts = [
-        ...(power || toughness ? [`${sign(power)}/${sign(toughness)}`] : []),
+        ...(power || toughness ? [effect.perControllerPoison ? `${sign(power)}/${sign(toughness)} par marqueur poison de leur contrôleur` : `${sign(power)}/${sign(toughness)}`] : []),
         ...chosenKeywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k),
       ];
       const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";

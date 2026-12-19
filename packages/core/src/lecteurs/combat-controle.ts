@@ -9,7 +9,7 @@ import { counterKind, damageTarget, parseToken } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
-import { ALL_MUST_BLOCK, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import { ALL_MUST_BLOCK, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
 import { parseSpellEffects } from "../effects.js";
@@ -241,6 +241,18 @@ export function lireCombatControle(c: Lecture): boolean {
       for (const t of sub.targets) result.targets.push(t);
       for (const e of sub.effects) result.effects.push(base > 0 && "target" in e && typeof e.target === "number" ? { ...e, target: e.target + base } : e);
       followUps.push(/^.+? gains? protection from the chosen color until end of turn$/i);
+      return true;
+    }
+  }
+  // Skrelv, Defector Mite : « Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn.
+  // It can't be blocked by creatures of that color this turn. » : une seule couleur, choisie à la résolution (608.2d).
+  const nextSentences = sentences.slice(sentences.indexOf(sentence) + 1);
+  if (/^choose a color$/i.test(s) && (m = /^(another target creature you control) gains toxic (\d+) and hexproof from that color until end of turn\.?$/i.exec(nextSentences[0] ?? "")) && /^it can't be blocked by creatures of that color this turn\.?$/i.test(nextSentences[1] ?? "")) {
+    const filter = parsePermanentFilter("creature you control");
+    if (filter) {
+      const i = target({ label: permanentLabel(filter), permanent: filter, another: true });
+      result.effects.push({ type: "pumpTarget", target: i, power: 0, toughness: 0, keywords: [`toxic ${m[2]!}`, HEXPROOF_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE] });
+      followUps.push(/^another target creature you control gains toxic \d+ and hexproof from that color until end of turn$/i, /^it can't be blocked by creatures of that color this turn$/i);
       return true;
     }
   }
