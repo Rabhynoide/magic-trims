@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Cartes délicates : Gerrard, Cass, Disa, Klaw et Prosper sont gérées (retour des cartes mortes ce tour, Auras et Équipements d'une créature morte, jeton Tarmogoyf, jouer une carte depuis l'exil) ; 8 cartes Commander de plus entièrement gérées (PR 830)
 - Cartes délicates : Elena, Ferrafor, Cloud, Frenzied Fugue et U.S.S. Defiant sont gérées (cartes historiques, créatures équipées, contrôle du permanent enchanté) ; 8 cartes Commander de plus entièrement gérées (PR 829)
 - Cartes délicates : Slurrk, Reyhan, Hateful Eidolon et Scrap Trawler sont gérées (marqueurs et Auras de la créature morte, valeur de mana inférieure) ; 12 cartes Commander de plus entièrement gérées (PR 828)
 - Nouvelle carte gérée : River Song (pioche par le dessous de la bibliothèque ; un marqueur +1/+1 et des blessures quand un adversaire regarde, surveille ou fouille sa bibliothèque) (PR 827)
