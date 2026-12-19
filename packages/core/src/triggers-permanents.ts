@@ -626,10 +626,15 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         body = hadNo[2]!;
       }
       let ifHadCounters = false;
-      const hadSome = /^if it had (?:one or more )?counters on it, (.+)$/i.exec(body);
+      let ifHadCounterKind: string | undefined;
+      const hadSome = /^if it had (?:one or more |an? )?(?:(\+1\/\+1|-1\/-1|(?!no )[a-z]+) )?counters? on it, (.+)$/i.exec(body);
       if (hadSome && (condition?.on === "dies" || condition?.on === "leaves")) {
         ifHadCounters = true;
-        body = hadSome[1]!;
+        // Slurrk, Reyhan : « if it had a +1/+1 counter on it » (marqueurs de cette sorte, dernière information connue, 603.10a).
+        if (hadSome[1]) ifHadCounterKind = hadSome[1].toLowerCase();
+        body = hadSome[2]!;
+        // Reyhan : « put that many +1/+1 counters on target creature » : autant de marqueurs de cette sorte qu'en avait la créature.
+        if (ifHadCounterKind) body = body.replace(new RegExp(`\\bput that many ${ifHadCounterKind.replace(/[+/]/g, (c) => `\\${c}`)} counters on `, "i"), `put its ${ifHadCounterKind} counters on `);
       }
       // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
       let ifKicked = false;
@@ -750,6 +755,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifDiedNotSubtype ? { ifDiedNotSubtype } : {}),
         ...(ifPowerChanged ? { ifPowerChanged } : {}),
         ...(ifHadCounters ? { ifHadCounters } : {}),
+        ...(ifHadCounterKind ? { ifHadCounterKind } : {}),
         ...(ifKicked ? { ifKicked } : {}),
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),

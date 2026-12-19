@@ -26,6 +26,8 @@ export interface GraveyardFilter {
   maxToughness?: number;
   /** Winter Soldier : « mana value less than or equal to ~'s power » (la force de la source de la capacité). */
   maxManaValueSelfPower?: boolean;
+  /** Scrap Trawler : « with lesser mana value » : valeur de mana inférieure à celle de l'objet de l'événement (dernière information connue). */
+  lesserThanEvent?: boolean;
   /** Liliana, Defiant Necromancer : « with mana value X » (le X payé pour la capacité, 107.3m). */
   manaValueX?: boolean;
   /** Night Nurse : « that was put there from anywhere this turn » (arrivée dans le cimetière ce tour-ci). */
@@ -53,7 +55,7 @@ export interface GraveyardFilter {
 export function graveyardLabel(f: GraveyardFilter): string {
   const FR: Record<string, string> = { creature: "créature", artifact: "artefact", enchantment: "enchantement", land: "terrain", planeswalker: "planeswalker", instant: "éphémère", sorcery: "rituel", vehicle: "Véhicule" };
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
-  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : "";
+  const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
   return `carte${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
@@ -87,7 +89,7 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
   text = text
     .replace(new RegExp(`\\b(${T})(?:, or|,| and/or) (?=(?:${T})\\b)`, "gi"), "$1 or ")
     .replace(/\bnon(creature|artifact|enchantment|planeswalker)(?:,|,? and)? /gi, (_, t: string) => (notTypes.push(t.toLowerCase()), ""));
-  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X))?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
+  const m = new RegExp(`^(another )?target (legendary |nonlegendary |multicolored |monocolored |colorless |snow )?(nonland )?((?:${T})(?: or (?:${T}))* )?card(?: with mana value (\\d+) or less| with mana value less than or equal to (~'s power)| with mana value (X)| with lesser mana value)?(?: with (power|toughness) (\\d+) or (greater|less))? (?:from|in) (your|a|an opponent's) graveyard( that was put there from anywhere this turn| that was put there this turn| that was discarded or put there from a library this turn| that was milled this turn| that was put there from the battlefield this turn)?$`, "i").exec(text.trim());
   if (!m) return null;
   let types = (m[4] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean);
   const permanent = types.includes("permanent");
@@ -107,6 +109,7 @@ export function parseGraveyardTargetBase(text: string): GraveyardFilter | null {
     ...(m[1] ? { another: true } : {}),
     ...(m[2] ? { [{ legendary: "legendary", nonlegendary: "notLegendary", multicolored: "multicolored", monocolored: "monocolored", colorless: "colorless", snow: "snow" }[m[2].trim().toLowerCase()]!]: true } : {}),
     ...(m[7] ? { manaValueX: true } : {}),
+    ...(/ with lesser mana value /i.test(text) ? { lesserThanEvent: true } : {}),
     ...(m[8] ? { [`${m[10] === "greater" ? "min" : "max"}${m[8]!.toLowerCase() === "power" ? "Power" : "Toughness"}`]: parseInt(m[9]!, 10) } : {}),
     ...(permanent ? { permanent: m[3] ? "nonland" : "any" } : {}),
   } as GraveyardFilter;

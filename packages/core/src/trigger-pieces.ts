@@ -34,6 +34,8 @@ export interface ConditionPieces {
   orSelf?: boolean;
   /** Le sujet est la source elle-même (`self` : « ~ attacks and isn't blocked ») ou le permanent auquel elle est attachée (`attached` : « enchanted land becomes tapped »). */
   subject?: "self" | "attached";
+  /** Hateful Eidolon : « an enchanted creature dies » : la créature avait au moins une Aura attachée en partant (dernière information connue). */
+  enchanted?: boolean;
   /** « during your turn » / « during an opponent's turn » : le tour où l'événement a lieu (vérifié au déclenchement). */
   during?: "you" | "opponent";
 }
@@ -54,6 +56,7 @@ interface Subject {
   another: boolean;
   orSelf: boolean;
   batched: boolean;
+  enchanted?: boolean;
 }
 
 function parseSubject(text: string): Subject | null {
@@ -63,6 +66,12 @@ function parseSubject(text: string): Subject | null {
   if (att) return { filter: { types: att[2] && att[2] !== "permanent" ? [att[2].toLowerCase()] : [], notTypes: [] }, kind: "attached", ...none };
   const m = /^(~ or another|another|one or more other|one or more|an?) (.+)$/i.exec(text.trim());
   if (!m) return null;
+  // Hateful Eidolon : « an enchanted creature » (un sujet qui porte une Aura : pas l'objet enchanté par la source).
+  const ench = /^enchanted (creatures?\b.*)$/i.exec(m[2]!);
+  if (ench && /^an?$/i.test(m[1]!)) {
+    const inner = parseSubject(`${m[1]} ${ench[1]}`);
+    return inner && !inner.enchanted ? { ...inner, enchanted: true } : null;
+  }
   const head = m[1]!.toLowerCase();
   const rest = m[2]!;
   // « creature cards », « spell », « player » : pas des permanents.
@@ -107,7 +116,9 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
     const plural = s.batched;
     // Accord du verbe : « one or more creatures … attack », « a creature … attacks ».
     if (plural !== /^(enter|die|are|leave|attack|block|become|deal)\b/.test(verb)) return null;
-    const common = { filter: s.filter, ...(s.kind ? { subject: s.kind } : {}), ...(s.another ? { another: true } : {}), ...(s.orSelf ? { orSelf: true } : {}) };
+    // L'Aura n'est connue qu'en mourant (l'événement la porte) : refusée pour les autres verbes.
+    if (s.enchanted && !/^die/.test(verb)) return null;
+    const common = { filter: s.filter, ...(s.enchanted ? { enchanted: true } : {}), ...(s.kind ? { subject: s.kind } : {}), ...(s.another ? { another: true } : {}), ...(s.orSelf ? { orSelf: true } : {}) };
     if (/^enter/.test(verb)) return { on: "enters", self: false, another: s.another, creature: false, whose: "any", ...(plural ? { batched: true } : {}), ...common };
     const gone = /^(die|is put|are put)/.test(verb);
     if (gone || /^leave/.test(verb)) {
@@ -208,7 +219,8 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
       // et « leaves » (vers le cimetière) pour les autres.
       // Le permanent enchanté ou équipé : l'attache est rompue quand il part, « leaves » garde les Auras qu'il portait.
       if (c.subject === "attached") return event.type === "leaves" && event.to === "graveyard" && !!event.auras?.some((a) => a.cardId === source.instanceId) && lastKnownMatches(g, event, f, me);
-      if (event.type === "dies") return subjectOk(event.cardId) && lastKnownMatches(g, event, f, me);
+      if (event.type === "dies") return subjectOk(event.cardId) && (!c.enchanted || !!event.auraControllers?.length) && lastKnownMatches(g, event, f, me);
+      if (c.enchanted) return false;
       if (event.type === "leaves" && event.to === "graveyard" && !event.creature) return subjectOk(event.cardId) && lastKnownMatches(g, event, f, me);
       return false;
     }

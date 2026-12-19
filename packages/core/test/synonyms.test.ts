@@ -11,6 +11,12 @@ describe("synonymes de ligne", () => {
     expect(a.triggers).toHaveLength(2);
     expect(a.triggers.map((t) => t.condition.on).sort()).toEqual(["dies", "enters"]);
   });
+  it("Scrap Trawler : « ~ dies or another artifact … is put into a graveyard » : un déclencheur par sujet (603.2)", () => {
+    const a = parsePermanentAbilities("Whenever this creature dies or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.", "Exemple", "Artifact Creature — Construct");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers).toHaveLength(2);
+    expect(a.triggers[0]!.effects.targets[0]!.graveyard?.lesserThanEvent).toBe(true);
+  });
   it("ne change pas une ligne déjà lue telle quelle", () => {
     const a = parsePermanentAbilities("Whenever this creature attacks or blocks, you gain 1 life.", "Exemple", "Creature — Bird");
     expect(a.unknown).toEqual([]);

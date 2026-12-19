@@ -41,6 +41,13 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (base?.on === "leaves") return { ...base, to: ["graveyard", "exile"] };
     return null;
   }
+  // Reyhan, Last of the Abzan : « a creature you control dies or is put into the command zone » (903.9b : un commandant qui irait en main ou
+  // en bibliothèque depuis le champ de bataille va en zone de commandement ; 903.9a : celui qui meurt meurt d'abord, puis change de zone).
+  if ((m = /^(.+?) dies or is put into the command zone$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} leaves the battlefield`);
+    if (base?.on === "leaves") return { ...base, to: ["graveyard", "command"] };
+    return null;
+  }
   // Patron of the Nezumi : « a permanent is put into an opponent's graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
   if ((m = /^((?:an?|another) (?:nontoken |token )?(?:permanent|creature|artifact|enchantment|land|planeswalker)) is put into an opponent's graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into an opponent's graveyard from the battlefield`);
   // Boneyard Scourge : « a Dragon you control dies while ~ is in your graveyard » : la capacité fonctionne depuis le cimetière (`fromGraveyard`, posé par « return this card from your graveyard »).

@@ -440,6 +440,12 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.putThisTurn && card.graveyardTurn !== g.turn.number) return false;
     if (f.milledThisTurn && (card.graveyardCause?.kind !== "mill" || card.graveyardCause.turn !== g.turn.number)) return false;
     if (f.manaValueX && (data?.manaValue ?? 0) !== (xValue ?? (sourceId ? g.cards[sourceId]?.xValue : undefined) ?? 0)) return false;
+    if (f.lesserThanEvent) {
+      // Scrap Trawler : l'objet de l'événement (l'artefact parti au cimetière ; un jeton a cessé d'exister, sa valeur reste connue par ses données).
+      const ev = sourceId ? g.cards[sourceId]?.ability?.eventCardId : undefined;
+      const evCard = ev ? g.cards[ev] : undefined;
+      if (!evCard || (data?.manaValue ?? 0) >= (g.cardData[evCard.cardId]?.manaValue ?? 0)) return false;
+    }
     if (f.maxManaValueSelfPower) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;

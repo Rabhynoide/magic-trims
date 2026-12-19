@@ -238,6 +238,7 @@ export function flushTriggers(g: GameState): boolean {
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
           // Résurrection, persistance : marqueurs de la créature au moment où elle est morte (603.10a).
           if (trigger.ifHadCounters && ((event.type !== "dies" && event.type !== "leaves") || !Object.values(event.counters ?? {}).some((n) => n > 0))) return;
+          if (trigger.ifHadCounterKind && ((event.type !== "dies" && event.type !== "leaves") || !((event.counters ?? {})[trigger.ifHadCounterKind]! > 0))) return;
           if (trigger.ifPowerChanged) {
             const base = event.type === "dies" ? Number((g.cardData[event.dataId]?.faces?.[event.faceIndex] ?? g.cardData[event.dataId])?.power) : NaN;
             if (event.type !== "dies" || !event.stats || Number.isNaN(base) || event.stats.power === base) return;
@@ -493,6 +494,7 @@ export function flushTriggers(g: GameState): boolean {
     // Voracious Bibliophile : « a spell with one or more targets, draw that many cards » : le nombre de cibles du sort.
     if (ev.type === "cast" && trigger.condition.on === "cast" && trigger.condition.targets?.any) instance.ability.eventAmount = g.cards[ev.cardId]?.targets?.length ?? 0;
     if ((ev.type === "dies" || ev.type === "leaves") && ev.counters) instance.ability.eventCounters = { ...ev.counters };
+    if (ev.type === "dies" && ev.auraControllers) instance.ability.eventAuraControllers = [...ev.auraControllers];
     if (ev.type === "countersPut") {
       instance.ability.eventCounters = { [ev.kind]: ev.amount };
       instance.ability.eventCardId = ev.cardId;
