@@ -580,7 +580,7 @@ test("signalement : un clic molette sur une carte la met en évidence quelques s
   await expect(carte).toHaveClass(/signaled/);
   // La feuille de style s'applique vraiment : contour jaune et pastille avec le nom.
   await expect(carte).toHaveCSS("outline-style", "solid");
-  expect(await carte.evaluate((el) => getComputedStyle(el, "::after").content)).toContain("Alice");
+  expect(await carte.evaluate('getComputedStyle(document.querySelector("[data-signale]"), "::after").content')).toContain("Alice");
   await page.screenshot({ path: "e2e-captures/signalement.png" });
   // Le marqueur disparaît tout seul au bout d'environ 3 s.
   await expect(carte).not.toHaveAttribute("data-signale", /.+/, { timeout: 6000 });
