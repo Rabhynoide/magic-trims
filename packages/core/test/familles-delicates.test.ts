@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { cantAttackPlayer, hasKeyword, isCreature } from "../src/combat.js";
 import { effectiveControllers } from "../src/layers.js";
+import { grantedTo } from "../src/statics.js";
 import { goadersOf } from "../src/statics-divers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
@@ -200,7 +201,7 @@ describe("Fealty to the Realm (#94)", () => {
     g = settle(act(g, "p1", { type: "castSpell", cardId: fealty, targets: [card(bear)] }));
     expect(g.monarch).toBe("p1");
     expect(g.cards[bear]!.controllerId).toBe("p1");
-    expect(hasKeyword(g, g.cards[bear]!, "attacks each combat if able")).toBe(true);
+    expect(grantedTo(g, g.cards[bear]!).keywords).toContain("attacks each combat if able");
     // Un autre joueur devient le monarque : il prend la créature.
     g = structuredClone(g);
     g.monarch = "p3";
