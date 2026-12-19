@@ -12,9 +12,11 @@ import {
   type GameView,
   type LobbyState,
   type ServerMessage,
+  type SignalTarget,
 } from "@magic-trims/core";
 import type { HostInfo } from "../../shared/api";
 import { localizer } from "./localization";
+import { signals } from "./signals";
 import { storage } from "./storage";
 
 export interface ChatLine {
@@ -166,6 +168,17 @@ class Session {
     client.sendBotAction(turn.botId, turn.version, action);
   }
 
+  /** Clic molette : montre une carte visible de tous ou un joueur aux autres pendant quelques secondes. */
+  signal(target: SignalTarget) {
+    if (this.state.spectator) return;
+    this.client?.signal(target);
+  }
+
+  /** Fin de partie : demande la revanche (même table, mêmes joueurs et mêmes decks). */
+  rematch() {
+    this.client?.rematch();
+  }
+
   /** Répond au vote ouvert quand un joueur est déconnecté. */
   voteDisconnect(choice: DisconnectChoice) {
     this.client?.voteDisconnect(choice);
@@ -179,6 +192,7 @@ class Session {
     this.client = client;
     this.rawView = null;
     this.botTurns.clear();
+    signals.clear();
     this.set({ connecting: true, chat: [], view: null, lobby: null, clock: null, vote: null });
     // Chargement des traductions du serveur du groupe (seulement ce qui a changé) : 10 s au plus, la suite
     // continue en arrière-plan. Sans serveur, en anglais ou hors ligne (réseau local) : aucun délai.
@@ -208,6 +222,7 @@ class Session {
     localizer.setSharer((lang, cards) => {
       if (this.client === client) client.shareTranslations(lang, cards);
     });
+    client.on("signal", (s) => signals.add(s.fromName, s.target));
     client.on("chat", (c) => this.set({ chat: [...this.state.chat.slice(-199), c] }));
     client.on("botTurn", (turn) => void this.pilotBot(client, turn));
     client.on("error", (e) => {

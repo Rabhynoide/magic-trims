@@ -1113,3 +1113,60 @@ describe("tables du serveur en ligne : bots pilotés par l'appli d'un joueur", (
     host.stopBots();
   });
 });
+
+describe("signalement et revanche", () => {
+  function table() {
+    const reports: GameReport[] = [];
+    const host = new GameHost({ hostKey: "secret", seed: 5, botDelayMs: null, onGameOver: (r) => reports.push(r) });
+    const alice = new Conn(host, "a");
+    const bruno = new Conn(host, "b");
+    alice.hello("Alice", { hostKey: "secret" });
+    bruno.hello("Bruno");
+    alice.send({ type: "setDeck", deck: fakeDeck("Alice") });
+    bruno.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    alice.send({ type: "start" });
+    alice.send({ type: "action", action: { type: "keepHand" } });
+    bruno.send({ type: "action", action: { type: "keepHand" } });
+    return { host, alice, bruno, reports };
+  }
+
+  it("transmet un signalement de joueur à tous, mais refuse une carte cachée", () => {
+    const { host, alice, bruno } = table();
+    const brunoId = bruno.last("welcome").playerId;
+    alice.send({ type: "signal", target: { kind: "player", id: brunoId } });
+    for (const c of [alice, bruno]) {
+      const s = c.last("signal");
+      expect(s.fromName).toBe("Alice");
+      expect(s.target).toEqual({ kind: "player", id: brunoId });
+    }
+    const hidden = host.state!.players[brunoId]!.zones.hand[0]!;
+    alice.send({ type: "signal", target: { kind: "card", id: hidden } });
+    expect(alice.last("error").message).toMatch(/visibles de tous/);
+    expect(bruno.received.filter((m) => m.type === "signal")).toHaveLength(1);
+  });
+
+  it("lance la revanche quand tous les joueurs l'ont demandée : mêmes decks, nouvelle partie", () => {
+    const { host, alice, bruno, reports } = table();
+    alice.send({ type: "rematch" });
+    expect(alice.last("error").message).toMatch(/terminée/);
+    const firstId = host.gameId;
+    bruno.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toHaveLength(1);
+    alice.send({ type: "rematch" });
+    expect(alice.last("lobby").lobby.rematch).toEqual([alice.last("welcome").playerId]);
+    expect(host.state!.turn.number).toBeGreaterThanOrEqual(1);
+    bruno.send({ type: "rematch" });
+    expect(host.gameId).not.toBe(firstId);
+    const state = host.state!;
+    expect(state.players[alice.last("welcome").playerId]!.life).toBeGreaterThan(0);
+    expect(Object.values(state.players).every((p) => p.lostReason === undefined)).toBe(true);
+    expect(alice.last("lobby").lobby.rematch).toBeUndefined();
+    // La nouvelle partie repart de zéro et son résultat est remis à son tour.
+    alice.send({ type: "action", action: { type: "keepHand" } });
+    bruno.send({ type: "action", action: { type: "keepHand" } });
+    alice.send({ type: "action", action: { type: "concede" } });
+    expect(reports).toHaveLength(2);
+    expect(reports[1]!.summary.id).not.toBe(reports[0]!.summary.id);
+    expect(reports[1]!.summary.winners).toEqual(["Bruno"]);
+  });
+});

@@ -32,6 +32,7 @@ export function conditionMatches(
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
   if ((c.on === "draw" || c.on === "lifeGain") && (event.type === "draw" || event.type === "lifeGain")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
+    if (c.notTheirTurn && isActivePlayer(g, event.playerId)) return false;
     if (c.exceptFirstInDrawStep && event.type === "draw" && event.drawStepNth === 1) return false;
     if (c.controlsSameName) {
       const name = g.cardData[g.cards[source.instanceId]?.cardId ?? ""]?.name;
@@ -694,7 +695,9 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
   if (onlyIf === "eventPlayerMoreCreatures" || onlyIf === "eventPlayerMoreLands") {
     const type = onlyIf === "eventPlayerMoreCreatures" ? "Creature" : "Land";
     const count = (id: PlayerId) => (g.players[id]?.zones.battlefield ?? []).filter((c) => new RegExp(`\\b${type}\\b`).test(typeLineOf(g, g.cards[c]!))).length;
-    return !!eventPlayerId && !!g.players[eventPlayerId] && count(eventPlayerId) > count(controllerId);
+    // Archaeomancer's Map : « Whenever a land an opponent controls enters, if that player controls more lands than you » : le contrôleur du permanent arrivé.
+    const pid = eventPlayerId ?? (eventCardId ? g.cards[eventCardId]?.controllerId : undefined);
+    return !!pid && !!g.players[pid] && count(pid) > count(controllerId);
   }
   // Guardian Project : la créature arrivée n'a pas le nom d'une autre de vos créatures ni d'une carte de créature de votre cimetière.
   if (onlyIf === "uniqueName") {

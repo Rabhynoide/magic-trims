@@ -267,7 +267,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: [], protectionChoice: true });
     return true;
   }
-  if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) until (end of turn|your next turn)$/i.exec(s)) &&
+  if ((m = /^(up to one |another )?target (.+?) (?:gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))?|gains (.+?)) (until (?:end of turn|your next turn)|for as long as you control ~)$/i.exec(s)) &&
     keywordList(m[5] ?? m[6] ?? "").every((k) => KEYWORD_HELP[k]) &&
     // Un bonus de force ne va qu'à une créature ; des mots-clés seuls, à tout permanent (Tamiyo's Safekeeping).
     (m[3] ? parsePermanentFilter(m[2]!)?.types.includes("creature") : !!parsePermanentFilter(m[2]!))) {
@@ -280,6 +280,8 @@ export function lireCoutsCibles(c: Lecture): boolean {
       toughness: m[4] ? parseInt(m[4], 10) : 0,
       keywords: m[5] ?? m[6] ? keywordList(m[5] ?? m[6]!) : [],
       ...(/next turn/i.test(m[7]!) ? { untilNextTurn: true } : {}),
+      // Thancred Waters : « … gains indestructible for as long as you control ~ » (611.2b) : tant que la source reste sous le contrôle du lanceur.
+      ...(/^for as long/i.test(m[7]!) ? { whileControlSource: true } : {}),
       ...(c.pumpX ? { x: c.pumpX } : {}),
     });
     return true;

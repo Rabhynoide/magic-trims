@@ -2,7 +2,7 @@ import { editCard } from "./etat-copie.js";
 import { eliminationReason, areTeammates, teamOf } from "./modes.js";
 import { isLegalTarget, matchesPermanent, auraTarget } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
+import { cantLoseGame, noLoseAtZeroLife, staticsOf, staticsOfKind, legendRuleApplies } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { protectedFromObject, creatureStats, hasLethalDamage, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -29,7 +29,7 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
     .map((id) => g.players[id]!)
     .filter((p) => !p.hasConceded)
     .map((p) => [p, eliminationReason(g, p, noLoseAtZeroLife(g, p.id))] as const)
-    .filter(([p, reason]) => reason !== null && p.cantLoseGameTurn !== g.turn.number);
+    .filter(([p, reason]) => reason !== null && !cantLoseGame(g, p.id));
   if (losers.length > 0 && !evaluateOutcomeOver(g)) {
     actions.push(() => {
       const still = losers.filter(([p]) => !p.hasConceded);

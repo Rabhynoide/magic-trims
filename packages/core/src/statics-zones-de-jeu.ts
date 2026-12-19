@@ -53,6 +53,7 @@ export function topPlayOption(g: GameState, card: CardInstance, playerId: Player
       if (land && !s.lands) continue;
       if (!land && s.noSpells) continue;
       if (!land && s.spellTypes && !s.spellTypes.some((t) => (t === "noncreature" ? !/\bCreature\b/.test(typeLine) : t === "colorless" ? (data?.colors.length ?? 0) === 0 : new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (s.maxPower !== undefined && !land && !(/^\d+$/.test(String(data?.faces?.[card.faceIndex]?.power ?? data?.power ?? "")) && Number(data?.faces?.[card.faceIndex]?.power ?? data?.power) <= s.maxPower)) continue;
       if (s.when && !staticConditionHolds(g, s.when, source)) continue;
       if (s.spellSubtype && !land && !typeLineHasCreatureType(typeLine, oracle, s.spellSubtype)) continue;
       if (s.chosenType && (land || !source.chosenType || !/\bCreature\b/.test(typeLine) || !typeLineHasCreatureType(typeLine, oracle, source.chosenType))) continue;

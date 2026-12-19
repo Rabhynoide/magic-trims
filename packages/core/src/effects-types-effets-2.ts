@@ -87,6 +87,8 @@ export type EffectPart2 =
   /** Mise hors phase (règle 702.26) : « target creature phases out », « All permanents you control phase out ». */
   /** Renegade Silent : « This creature phases out. » (la source de la capacité, 702.26). */
   | { type: "phaseOutSelf" }
+  /** Robe of Stars : « Equipped creature phases out » (la créature équipée ou enchantée, avec ce qui lui est attaché, 702.26g). */
+  | { type: "phaseOutAttached" }
   /** Weeping Angel : « this creature isn't a creature until end of turn » (couche 4). */
   | { type: "selfNotCreatureTurn" }
   /** The Toymaker's Trap : un nombre de 1 à `max` choisi en secret (jamais deux fois le même), deviné par un adversaire. */

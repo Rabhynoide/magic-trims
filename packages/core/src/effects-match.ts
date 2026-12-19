@@ -600,6 +600,7 @@ export function resolveAmount(
   context: {
     dealt?: number;
     hand?: number;
+    drew?: number;
     given?: number;
     devotion?: number;
     lost?: number;
@@ -625,6 +626,7 @@ export function resolveAmount(
   if (a === "-devotion") return -(context.devotion ?? 0);
   if (a === "lost") return context.lost ?? 0;
   if (a === "-lostThisTurn") return -(context.lostThisTurn ?? 0);
+  if (a === "drew") return context.drew ?? 0;
   if (a === "hand") return context.hand ?? 0;
   if (a === "-hand") return -(context.hand ?? 0);
   if (a === "X") return x;

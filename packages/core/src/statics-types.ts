@@ -152,6 +152,8 @@ export type StaticAbility =
   | { kind: "opponentsDrawOne" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
   | { kind: "noLoseAtZeroLife" }
+  /** Platinum Angel, Herald of Eternal Dawn : « You can't lose the game and your opponents can't win the game. » (104.3b, 104.2b). */
+  | { kind: "gameShield"; lose?: boolean; opponentsCantWin?: boolean }
   /** Trouble in Pairs : « If an opponent would begin an extra turn, that player skips that turn instead. » (614.10) */
   | { kind: "opponentsSkipExtraTurns" }
   /** Ugin's Nexus, Gerrard's Hourglass Pendant : « If a player would begin an extra turn, that player skips that turn instead. » */
@@ -449,7 +451,8 @@ export type StaticAbility =
    */
   | { kind: "attackTax"; amount: number | "enchantments"; scope?: "player" | "both" | "planeswalkers"; mana?: string }
   /** Voice of Victory : « Your opponents can't cast spells during your turn. » (le tour du contrôleur de la source). */
-  | { kind: "opponentsCantCastOnYourTurn" }
+  /** Grand Abolisher : « During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments » (`abilitiesOf` : ces types de permanent, mana comprises). */
+  | { kind: "opponentsCantCastOnYourTurn"; abilitiesOf?: string[] }
   /** Ethersworn Canonist : « Each player who has cast a nonartifact spell this turn can't cast additional nonartifact spells. » */
   | { kind: "oneNonartifactSpellPerTurn" }
   /** « You can't cast creature spells. » */
@@ -481,7 +484,7 @@ export type StaticAbility =
   /** Heart-Shaped Herb : « If a source an opponent controls would deal damage to you, prevent 1 of that damage. » */
   | { kind: "preventSome"; amount: number }
   /** Panther Habit : « If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it. » */
-  | { kind: "damageToCounters" }
+  | { kind: "damageToCounters"; /** Anti-Venom : les blessures infligées au permanent lui-même (sinon à la créature équipée). */ self?: true }
   /** Undead Alchemist : « If a Zombie you control would deal combat damage to a player, instead that player mills that many cards. » (614.1a : les blessures ne sont pas infligées ; ce n'est pas une prévention, 615.12 ne l'empêche pas). */
   | { kind: "combatDamageToMill"; filter: PermanentFilter }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
@@ -612,7 +615,7 @@ export type StaticAbility =
    * from the top of your library. » (`chosenType`, sans terrains).
    */
   /** One with the Multiverse : « You may play lands and cast spells … » ; Verge Rangers : terrains seulement (`noSpells`), sous condition (`when`) ; « cast creature spells » : `spellTypes`. */
-  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
+  | { kind: "playFromTop"; lands: boolean; chosenType?: boolean; /** Traveling Chocobo : « cast Bird spells » (ce type de créature). */ spellSubtype?: string; lifeForMv?: boolean; noSpells?: boolean; spellTypes?: string[]; when?: StaticCondition; /** The Fourth Doctor : « a historic land or … a historic spell » (700.6). */ historic?: boolean; /** « Once each turn » (`turn`) / « Once during each of your turns » (`yourTurn`) : une fois par tour et par permanent (`altGrantTurn`). */ once?: "turn" | "yourTurn"; /** Assemble the Players : « a creature spell with power 2 or less » (force imprimée du sort). */ maxPower?: number; /** « When you do, create a Food token. » : capacité réflexe (603.12) mise sur la pile après le jeu. */ whenYouDo?: string }
   /** The Eighth Doctor : « Once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard. If you do, it gains "If this permanent would leave the battlefield, exile it instead…" » */
   | { kind: "playFromGraveyard"; historic: boolean; permanentOnly: boolean; once: "turn" | "yourTurn"; exileIfLeaves: boolean; /** Muldrotha : « you may play a land and cast a permanent spell of each permanent type from your graveyard » : une fois par type de permanent (`graveyardTypesUsed` de la source), pas une fois par tour. */ perType?: boolean; /** Raul, Trouble Shooter : « cast a spell from among cards in your graveyard that were milled this turn » (sorts seulement, cartes meulées ce tour). */ milledThisTurn?: boolean; /** Gisa and Geralf : « cast a Zombie creature spell from your graveyard » (types de carte et sous-type du sort ; aucun terrain). */ spellTypes?: string[]; spellSubtype?: string; /** Lurrus of the Dream-Den : « a permanent spell with mana value 2 or less » (valeur de mana de la carte). */ maxManaValue?: number }
   /** Benevolent Geist : « If ~ would be put into a graveyard from anywhere, exile it instead. » (614.1, remplacement de soi-même) */

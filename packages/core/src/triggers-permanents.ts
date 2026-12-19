@@ -381,7 +381,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // Keeper of the Accord : « if that player controls more creatures / lands than you » (le joueur de l'étape).
       const thatMore = /^if that player controls more (creatures|lands) than you, (.+)$/i.exec(body);
       // Cartographer's Hawk : « deals combat damage to a player who controls more lands than you » (le joueur blessé).
-      if (thatMore && (condition?.on === "step" || (condition?.on === "combatDamage" && condition.player))) {
+      if (thatMore && (condition?.on === "step" || condition?.on === "enters" || (condition?.on === "combatDamage" && condition.player))) {
         onlyIf = /creatures/i.test(thatMore[1]!) ? "eventPlayerMoreCreatures" : "eventPlayerMoreLands";
         body = thatMore[2]!;
       }
@@ -461,6 +461,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       if (unique && condition?.on === "enters") {
         onlyIf = "uniqueName";
         body = unique[1]!;
+      }
+      // Tataru Taru : « Whenever an opponent draws a card, if it isn't that player's turn, … » (le joueur qui pioche n'est pas le joueur actif).
+      const notTheirTurn = /^if it isn't (?:that player's|their) turn, (.+)$/i.exec(body);
+      if (notTheirTurn && condition?.on === "draw") {
+        condition = { ...condition, notTheirTurn: true };
+        body = notTheirTurn[1]!;
       }
       // Bloodchief Ascension : conditions « intervening if » sur la vie perdue ou les marqueurs de la source.
       let ifState: TriggeredAbility["ifState"];
@@ -662,7 +668,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifCastAlt = altPaid[1]!.toLowerCase() as "surge";
         body = altPaid[2]!;
       }
-      const wasCast = /^if (?:it was cast|you cast it), (.+)$/i.exec(body);
+      const wasCast = /^if (?:(?:it|he|she) was cast|you cast (?:it|him|her)), (.+)$/i.exec(body);
       if (wasCast && condition?.on === "enters") {
         condition.ifCast = true;
         body = wasCast[1]!;

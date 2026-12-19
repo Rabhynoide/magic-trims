@@ -472,7 +472,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined);
+        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined, effect.whileControlSource && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
         if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [

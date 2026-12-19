@@ -22,7 +22,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
   const c_noteObject = c.noteObject;
   switch (effect.type) {
     case "draw":
-      for (const { p, n } of whoOf(effect.who).map((p) => ({ p, n: amountOf(effect.count, p) }))) drawCards(g, p, n);
+      for (const { p, n } of whoOf(effect.who).map((p) => ({ p, n: amountOf(effect.count, p) }))) {
+        // Tataru Taru : « target opponent may draw a card » : le joueur concerné choisit, à la résolution (608.2d).
+        if (effect.optional && askReplacementChoice(p.id, `${sourceName} : piocher ${n === 1 ? "une carte" : `${n} cartes`} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") !== "oui") {
+          log(g, null, `${p.name} ne pioche pas (${sourceName}).`);
+          continue;
+        }
+        const before = p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0;
+        drawCards(g, p, n);
+        // Cut a Deal : « for each opponent who drew a card this way ».
+        if ((p.drawsThisTurn?.turn === g.turn.number ? p.drawsThisTurn.count : 0) > before) (state.drewThisWay ??= []).push(p.id);
+      }
       break;
     case "drawUpTo":
       // Arcane Denial : chaque joueur choisit combien de cartes piocher (de 0 à N), hors pile.

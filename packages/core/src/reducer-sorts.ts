@@ -106,9 +106,9 @@ export function turnFaceUpByEffect(g: GameState, card: CardInstance): boolean {
 }
 
 
-export function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId): void {
+export function grantKeywords(g: GameState, card: CardInstance, keywords: string[], untilTurnOf?: PlayerId, hold?: { sourceId: CardInstanceId; playerId: PlayerId }): void {
   if (keywords.length === 0) return;
-  addContinuousEffect(g, { layer: 6, duration: untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
+  addContinuousEffect(g, { layer: 6, ...(hold ? { sourceId: hold.sourceId } : {}), duration: hold ? { type: "sourceControlled", playerId: hold.playerId } : untilTurnOf ? { type: "untilTurnOf", playerId: untilTurnOf } : { type: "endOfTurn" }, affected: [card.instanceId], mod: { kind: "keywords", keywords: keywords.map((k) => k.toLowerCase()) } });
 }
 
 

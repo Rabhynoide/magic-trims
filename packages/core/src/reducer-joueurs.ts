@@ -1,6 +1,6 @@
 import { editCard, editCardOf, liveCard } from "./etat-copie.js";
 import { areTeammates, teamOf, turnDriverId } from "./modes.js";
-import { staticsOf, staticsOfData } from "./statics.js";
+import { cantLoseGame, cantWinGame, staticsOf, staticsOfData } from "./statics.js";
 import { battlefield } from "./statics-acces.js";
 import { exilePermissionHolds } from "./reducer-sorts.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
@@ -48,13 +48,13 @@ export function offerRebound(g: GameState): void {
  * annoncé (`winner`) ne peut pas gagner, personne ne perd. La concession reste toujours possible (104.3a).
  */
 export function gameLosers(g: GameState, losers: PlayerState[], winner?: PlayerState): PlayerState[] {
-  if (winner && winner.cantWinGameTurn === g.turn.number) {
+  if (winner && cantWinGame(g, winner.id)) {
     if (losers.length > 0) log(g, null, `${winner.name} ne peut pas gagner la partie ce tour.`);
     return [];
   }
-  const kept = losers.filter((p) => p.cantLoseGameTurn === g.turn.number);
+  const kept = losers.filter((p) => cantLoseGame(g, p.id));
   if (kept.length > 0) log(g, null, `${names(kept)} ne ${kept.length > 1 ? "peuvent" : "peut"} pas perdre la partie ce tour.`);
-  return losers.filter((p) => p.cantLoseGameTurn !== g.turn.number);
+  return losers.filter((p) => !cantLoseGame(g, p.id));
 }
 
 

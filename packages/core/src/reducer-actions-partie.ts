@@ -1,7 +1,7 @@
 import { DETAINED, CANT_ACTIVATE } from "./text.js";
 import { playersChoosingOpeningHand } from "./modes.js";
 import { manaValueOfCost } from "./triggers.js";
-import { grantedTo, staticsOfData } from "./statics.js";
+import { activationRestriction, grantedTo, staticsOfData } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { PUBLIC_ZONES, type CardInstance } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
@@ -180,6 +180,8 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     if (card.tapped) throw new ActionError(`${cardName(g, card)} est déjà engagé.`);
     const mute = grantedTo(g, card).keywords;
     if (mute.includes(DETAINED) || mute.includes(CANT_ACTIVATE)) throw new ActionError(`${cardName(g, card)} ne peut pas activer de capacité.`);
+    const locked = activationRestriction(g, actor.id, card);
+    if (locked) throw new ActionError(locked);
     const options = cardManaOptions(g, card);
     if (options.length === 0) {
       throw new ActionError(`Le moteur ne sait pas quel mana produit ${cardName(g, card)} : ajoute-le à la main.`);

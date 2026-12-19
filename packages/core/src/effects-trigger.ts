@@ -872,6 +872,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^untap (?:enchanted|equipped) (?:creature|permanent)$/i.test(s)) return [{ type: "untapAttached" }];
   // Waterknot, Claustrophobia : « When this Aura enters, tap enchanted creature. »
   if (/^tap (?:enchanted|equipped) (?:creature|permanent|artifact|land)$/i.test(s)) return [{ type: "tapAttached" }];
+  if (/^(?:enchanted|equipped) (?:creature|permanent|artifact|land) phases out$/i.test(s)) return [{ type: "phaseOutAttached" }];
   // Thaumatic Compass : « Untap target attacking creature … and remove it from combat » (la cible précédente).
   if (/^remove it from combat$/i.test(s) && lastTarget() >= 0) return [{ type: "removeFromCombat", target: lastTarget() }];
   if ((m = /^remove target (.+) from combat$/i.exec(s)) && parsePermanentFilter(m[1]!)) {

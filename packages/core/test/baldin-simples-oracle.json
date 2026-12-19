@@ -1,0 +1,120 @@
+[
+ {
+  "name": "Baldin, Century Herdmaster",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "During your turn, each creature assigns combat damage equal to its toughness rather than its power.\nWhenever Baldin attacks, up to one hundred target creatures each get +0/+X until end of turn, where X is the number of cards in your hand.",
+  "manaCost": "{4}{W}{W}",
+  "power": "0",
+  "toughness": "7"
+ },
+ {
+  "name": "Assemble the Players",
+  "typeLine": "Enchantment",
+  "oracleText": "You may look at the top card of your library any time.\nOnce each turn, you may cast a creature spell with power 2 or less from the top of your library.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Claim Jumper",
+  "typeLine": "Creature — Rabbit Mercenary",
+  "oracleText": "Vigilance\nWhen this creature enters, if an opponent controls more lands than you, you may search your library for a Plains card and put it onto the battlefield tapped. Then if an opponent controls more lands than you, repeat this process once. If you search your library this way, shuffle.",
+  "manaCost": "{2}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Herald of Eternal Dawn",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flash (You may cast this spell any time you could cast an instant.)\nFlying\nYou can't lose the game and your opponents can't win the game.",
+  "manaCost": "{4}{W}{W}{W}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Robe of Stars",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +0/+3.\nAstral Projection — {1}{W}: Equipped creature phases out. (Treat it and anything attached to it as though they don't exist until its controller's next turn.)\nEquip {1}",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Tataru Taru",
+  "typeLine": "Legendary Creature — Dwarf Advisor",
+  "oracleText": "When Tataru Taru enters, you draw a card and target opponent may draw a card.\nScions' Secretary — Whenever an opponent draws a card, if it isn't that player's turn, create a tapped Treasure token. This ability triggers only once each turn.",
+  "manaCost": "{1}{W}",
+  "power": "0",
+  "toughness": "3"
+ },
+ {
+  "name": "Cut a Deal",
+  "typeLine": "Sorcery",
+  "oracleText": "Each opponent draws a card, then you draw a card for each opponent who drew a card this way.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Conformer Shuriken",
+  "typeLine": "Legendary Artifact — Equipment",
+  "oracleText": "Equipped creature has \"Whenever this creature attacks, tap target creature defending player controls. If that creature has greater power than this creature, put a number of +1/+1 counters on this creature equal to the difference.\"\nEquip {2}",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Brave the Elements",
+  "typeLine": "Instant",
+  "oracleText": "Choose a color. White creatures you control gain protection from the chosen color until end of turn.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Dazzling Theater // Prop Room",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "Creature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a creature spell pays for {1} or one mana of that creature's color.)\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nUntap each creature you control during each other player's untap step.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+  "manaCost": "{3}{W} // {2}{W}",
+  "faces": [
+   {
+    "name": "Dazzling Theater",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Creature spells you cast have convoke. (Your creatures can help cast those spells. Each creature you tap while casting a creature spell pays for {1} or one mana of that creature's color.)\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{3}{W}"
+   },
+   {
+    "name": "Prop Room",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "Untap each creature you control during each other player's untap step.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{2}{W}"
+   }
+  ]
+ },
+ {
+  "name": "Grand Abolisher",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "During your turn, your opponents can't cast spells or activate abilities of artifacts, creatures, or enchantments.",
+  "manaCost": "{W}{W}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Bark of Doran",
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +0/+1.\nAs long as equipped creature's toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power.\nEquip {1} ({1}: Attach to target creature you control. Equip only as a sorcery.)",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Thancred Waters",
+  "typeLine": "Legendary Creature — Human Warrior",
+  "oracleText": "Flash\nRoyal Guard — When Thancred Waters enters, another target legendary permanent you control gains indestructible for as long as you control Thancred Waters.\nWhenever you cast a noncreature spell, Thancred Waters gains indestructible until end of turn.",
+  "manaCost": "{4}{W}",
+  "power": "3",
+  "toughness": "5"
+ },
+ {
+  "name": "Bill the Pony",
+  "typeLine": "Legendary Creature — Horse",
+  "oracleText": "When Bill the Pony enters, create two Food tokens. (They're artifacts with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nSacrifice a Food: Until end of turn, target creature you control assigns combat damage equal to its toughness rather than its power.",
+  "manaCost": "{3}{W}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Archaeomancer's Map",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, search your library for up to two basic Plains cards, reveal them, put them into your hand, then shuffle.\nWhenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield.",
+  "manaCost": "{2}{W}"
+ }
+]

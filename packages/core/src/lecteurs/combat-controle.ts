@@ -213,6 +213,18 @@ export function lireCombatControle(c: Lecture): boolean {
     followUps.push(/^add an amount of mana of that color equal to your devotion to that color$/i);
     return true;
   }
+  // Brave the Elements : « Choose a color. White creatures you control gain protection from the chosen color until end of turn. » : la couleur est choisie
+  // une seule fois à la résolution (608.2d), comme « the color of your choice ».
+  if (/^choose a color$/i.test(s) && (m = /^(.+? gains? protection from )the chosen color( until end of turn)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {
+    const sub = parseSpellEffects(`${m[1]!}the color of your choice${m[2]!}.`, cardName);
+    if (sub.unknown.length === 0 && sub.effects.length > 0) {
+      const base = result.targets.length;
+      for (const t of sub.targets) result.targets.push(t);
+      for (const e of sub.effects) result.effects.push(base > 0 && "target" in e && typeof e.target === "number" ? { ...e, target: e.target + base } : e);
+      followUps.push(/^.+? gains? protection from the chosen color until end of turn$/i);
+      return true;
+    }
+  }
   // Flare of Fortitude : « Until end of turn, your life total can't change, and permanents you control gain hexproof and indestructible. »
   if ((m = /^until end of turn, your life total can't change, and (.+)$/i.exec(s))) {
     const rest = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} until end of turn.`, cardName);
