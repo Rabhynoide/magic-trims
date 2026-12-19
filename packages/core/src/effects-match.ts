@@ -176,6 +176,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   if (filter.attackedThisTurn && card.attackedTurn !== g.turn.number) return false;
   if (filter.quietThisTurn && (card.enteredTurn === g.turn.number || card.attackedTurn === g.turn.number)) return false;
   if (filter.dealtDamageToYou && !(card.damagedPlayers?.turn === g.turn.number && card.damagedPlayers.players.includes(casterId))) return false;
+  if (filter.equipped !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bEquipment\b/.test(cardTypeLine(g, a))) !== filter.equipped) return false;
   if (filter.enchanted !== undefined && Object.values(g.cards).some((a) => a.attachedTo === card.instanceId && a.zone === "battlefield" && /\bAura\b/.test(cardTypeLine(g, a))) !== filter.enchanted) return false;
   if (filter.attackingYou) {
     const target = g.combat?.attackTargets?.[card.instanceId];
@@ -433,6 +434,9 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.types.length > 0 && !f.types.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.notTypes?.some((t) => new RegExp(`\\b${t}\\b`).test(typeLine))) return false;
     if (f.subtypes && !f.subtypes.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
+    // Elena, Turk Recruit : « historic » (700.6 : artefact, légendaire ou Saga), « non-Assassin » (sous-type absent).
+    if (f.historic && !RE_ARTEFACT_LEGENDAIRE_SAGA.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.notSubtypes?.some((t) => new RegExp(`\\b${t.toLowerCase()}\\b`).test(typeLine))) return false;
     if (f.maxManaValue !== undefined && (data?.manaValue ?? 0) > f.maxManaValue) return false;
     if (f.typeOrMaxMv && !new RegExp(`\\b${f.typeOrMaxMv.type}\\b`).test(typeLine) && (data?.manaValue ?? 0) > f.typeOrMaxMv.maxManaValue) return false;
     if (f.discardedOrMilledThisTurn && card.graveyardCause?.turn !== g.turn.number) return false;

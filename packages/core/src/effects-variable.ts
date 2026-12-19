@@ -339,6 +339,11 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = quantityOf(m[3]!, lastTarget());
     return q ? [{ type: "token", count: q, token: parseToken(m[2]!)!, tapped: !!m[1] }] : null;
   }
+  // Ferrafor, Young Yew : « equal to the number of counters among creatures target player controls » (tous les genres de marqueurs).
+  if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens) equal to the number of counters among creatures (target player|target opponent) controls$/i.exec(s)) && parseToken(m[2]!)) {
+    const token = parseToken(m[2]!)!;
+    return [{ type: "token", count: { q: { countersAmongOf: target(playerTarget(m[3]!)) } }, token, tapped: !!m[1] }];
+  }
   if ((m = /^(?:you )?create a number of (tapped )?(.+? tokens(?: with [a-z, ]+?)?) equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[3]!, lastTarget());
     if (!q) return null;

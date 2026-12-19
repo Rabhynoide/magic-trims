@@ -439,6 +439,13 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const names = notOf[2]!.split(/, or |, and |, | or | and /).map(singularSubtypeName);
     if (inner && !inner.notSubtype && !inner.notSubtypes) return { ...inner, notSubtypes: names };
   }
+  // Cloud, Ex-SOLDIER : « equipped attacking creature you control », « equipped creatures you control » (au moins un Équipement attaché).
+  // « Equipped creature » seul est la créature équipée par la source (Équipement) : non lu ici.
+  const equipped = /^equipped ((?:attacking |blocking |tapped |untapped )?creatures?(?: you control| your opponents control)|attacking creatures?)$/i.exec(t);
+  if (equipped) {
+    const inner = parsePermanentFilter(equipped[1]!);
+    if (inner && inner.equipped === undefined) return { ...inner, equipped: true };
+  }
   // Slurrk, All-Ingesting : « each creature you control that has a +1/+1 counter on it » (= « with a +1/+1 counter on it »).
   const thatHas = /^(.+?) that (?:has|have) (an? [a-z+\/0-9-]+ counters? on (?:it|them))$/i.exec(t);
   if (thatHas) {

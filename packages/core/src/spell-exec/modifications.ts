@@ -693,7 +693,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "takeControl": {
       const chosen = effect.chosen ? (state.randomChosen ? g.cards[state.randomChosen] : undefined) : undefined;
-      const taken = effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
+      const host = effect.attached ? (ability ? g.cards[ability.sourceId] : self)?.attachedTo : undefined;
+      const taken = effect.attached ? [host ? g.cards[host] : undefined].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.chosen ? [chosen].filter((c): c is CardInstance => !!c && c.zone === "battlefield") : effect.target !== undefined ? (effect.fromIndex ? targets.map((_, i) => (i >= effect.target! ? card(i) : undefined)) : [card(effect.target)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield") : allMatching(effect.filter!);
       for (const c of taken) {
         // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
         // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).

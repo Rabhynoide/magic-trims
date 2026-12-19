@@ -48,6 +48,10 @@ export interface GraveyardFilter {
   ofChosenType?: boolean;
   /** Desdemona : « that's an artifact or that has mana value 3 or less » (l'un ou l'autre). */
   typeOrMaxMv?: { type: string; maxManaValue: number };
+  /** Elena, Turk Recruit : « historic card » (700.6 : artefact, légendaire ou Saga). */
+  historic?: boolean;
+  /** Elena, Turk Recruit : « non-Assassin » : aucun de ces sous-types. */
+  notSubtypes?: string[];
 }
 
 
@@ -57,12 +61,18 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
+  // Elena, Turk Recruit : « target non-Assassin historic card from your graveyard » (700.6 ; sous-type exclu).
+  const hist = /^(another )?target (?:non-([A-Z][a-z]+) )?historic card ((?:from|in) (?:your|a) graveyard)$/.exec(text.trim());
+  if (hist) {
+    const inner = parseGraveyardTargetBase(`${hist[1] ?? ""}target card ${hist[3]!}`);
+    return inner ? { ...inner, historic: true, ...(hist[2] ? { notSubtypes: [hist[2]] } : {}) } : null;
+  }
   // From the Rubble : « target creature card of the chosen type from your graveyard » : le type choisi se lit sur la source à la résolution.
   if (/ card of the chosen type (?:from|in) /.test(text)) {
     const inner = parseGraveyardTargetBase(text.replace(" card of the chosen type", " card"));
@@ -210,6 +220,8 @@ export interface PermanentFilter {
   status?: "goaded" | "suspected" | "goadedOrSuspected";
   /** Winds of Rath : « creatures that aren't enchanted » (`false`) : aucune Aura attachée. */
   enchanted?: boolean;
+  /** Cloud, Ex-SOLDIER : « equipped attacking creature you control » (au moins un Équipement attaché). */
+  equipped?: boolean;
   /** Soul Snare, Stalking Leonin : « creature that's attacking you (or a planeswalker you control) » (du point de vue du contrôleur de l'effet). */
   attackingYou?: "you" | "youOrPlaneswalker" | "opponent";
   /** Otherworldly Escort : « creature that dealt damage to you this turn » (`CardInstance.dealtDamageTo`). */

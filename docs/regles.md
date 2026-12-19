@@ -66,7 +66,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Rakdos, the Showstopper (cartes simples : Liliana's Contract, Chance Encounter, Tavern Scoundrel, Spawn of Mayhem, Fiery Gambit, Kardur…) | `docs/regles/deck-rakdos-simples.md` | 16 |
 | Deck Rakdos, the Showstopper (cartes délicates : Krark's Thumb, copies, remplacements, exil lié) | `docs/regles/deck-rakdos-delicates.md` | 9 |
 | Deck Toph, the First Metalbender (cartes délicates : Gogo, Liquimetal Torque, Roaming Throne) | `docs/regles/deck-toph-delicates.md` | 3 |
-| Familles d'effets, cartes délicates (#73 #75 #77 #93 #94 : retours en fin de tour, Véhicule nommé, provocation durable, monarque, dernière information connue à la mort) | `docs/regles/familles-delicates.md` | 15 |
+| Familles d'effets, cartes délicates (#73 #75 #77 #93 #94 : retours en fin de tour, Véhicule nommé, provocation durable, monarque, dernière information connue à la mort, historique, mise hors phase) | `docs/regles/familles-delicates.md` | 20 |
 | Écarts connus hors tableau | `docs/regles/ecarts-connus-hors-tableau.md` | 1 |
 
 ## Comment s'en servir

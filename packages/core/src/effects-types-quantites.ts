@@ -121,6 +121,8 @@ export type Quantity =
   | { eventAuras: true }
   /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
   | { eventAmount: true }
+  /** Ferrafor, Young Yew : « the number of counters among creatures target player controls » (n° de la cible joueur). */
+  | { countersAmongOf: number }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */
   | { handOf: number }
   /** Kaya, Orzhov Usurper : « the number of cards that player owns in exile » (les cartes exilées dont le joueur ciblé (n° de cible) est le propriétaire). */

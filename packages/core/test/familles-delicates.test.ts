@@ -6,7 +6,7 @@ import { grantedTo } from "../src/statics.js";
 import { drawCards } from "../src/reducer.js";
 import { goadersOf } from "../src/statics-divers.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
+import { endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
 import { act, creature, mana, put, inHand, resolveAll, toMain } from "./argentum-helpers.js";
 import precons from "../../app/src/renderer/src/data/precon-oracle.json" with { type: "json" };
 
@@ -565,5 +565,118 @@ describe("Scrap Trawler (#73)", () => {
     g = settle(kill(g, trawler), () => [card(small)]);
     expect(g.cards[trawler]!.zone).toBe("graveyard");
     expect(g.cards[small]!.zone).toBe("hand");
+  });
+});
+
+describe("Elena, Turk Recruit (#77)", () => {
+  const ELENA = real("Elena, Turk Recruit", { power: "1", toughness: "4" });
+  it("est gérée", () => expect(cardSupport(ELENA)).toEqual({ level: "full", unknown: [] }));
+
+  it("rend une carte historique non-Assassin du cimetière (700.6) ; ni Assassin, ni carte non historique", () => {
+    let g = toMain(newTestGame(2));
+    let relic: string, assassin: string, bear: string;
+    [g, relic] = put(g, "p1", fakeCard("Relique", { typeLine: "Artifact", oracleText: "" }));
+    [g, assassin] = put(g, "p1", fakeCard("Tueuse", { typeLine: "Legendary Creature — Human Assassin", oracleText: "", power: "1", toughness: "1" }));
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2));
+    for (const id of [relic, assassin, bear]) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard", force: true });
+    g = settle(g);
+    [g] = put(g, "p1", ELENA);
+    // Une seule cible légale : choisie d'office.
+    g = settle(g, () => [card(relic)]);
+    expect(g.cards[relic]!.zone).toBe("hand");
+    expect(g.cards[assassin]!.zone).toBe("graveyard");
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Ferrafor, Young Yew (#77)", () => {
+  const FERRAFOR = real("Ferrafor, Young Yew", { power: "2", toughness: "3" });
+  it("est géré", () => expect(cardSupport(FERRAFOR)).toEqual({ level: "full", unknown: [] }));
+
+  it("autant de Saprolings que de marqueurs (toutes sortes) sur les créatures du joueur ciblé", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, art: string;
+    [g, a] = put(g, "p2", creature("Ours", 2, 2));
+    [g, b] = put(g, "p2", creature("Loup", 2, 2));
+    [g, art] = put(g, "p2", fakeCard("Pierre", { typeLine: "Artifact", oracleText: "" }));
+    g = withCounters(g, a, { "+1/+1": 2, stun: 1 });
+    g = withCounters(g, b, { "-1/-1": 1 });
+    g = withCounters(g, art, { charge: 5 });
+    [g] = put(g, "p1", FERRAFOR);
+    g = settle(g, () => [{ kind: "player", id: "p2" }]);
+    const saprolings = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.controllerId === "p1");
+    expect(saprolings).toHaveLength(4);
+  });
+});
+
+describe("Cloud, Ex-SOLDIER (#77)", () => {
+  const CLOUD = real("Cloud, Ex-SOLDIER", { power: "4", toughness: "4" });
+  const SWORD = fakeCard("Épée", { typeLine: "Artifact — Equipment", oracleText: "Equipped creature gets +3/+0.\nEquip {2}" });
+  it("est géré", () => expect(cardSupport(CLOUD)).toEqual({ level: "full", unknown: [] }));
+
+  function attackWith(equipCloud: boolean): GameState {
+    let g = toMain(newTestGame(2));
+    let cloud: string, bear: string, sword: string, sword2: string;
+    [g, cloud] = put(g, "p1", CLOUD);
+    g = settle(g);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2));
+    [g, sword] = put(g, "p1", SWORD);
+    [g, sword2] = put(g, "p1", SWORD);
+    g = structuredClone(g);
+    g.cards[sword]!.attachedTo = bear;
+    if (equipCloud) g.cards[sword2]!.attachedTo = cloud;
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: cloud, defender: "p2" }, { cardId: bear, defender: "p2" }] });
+    return settle(g);
+  }
+
+  it("une carte par créature attaquante équipée ; deux Trésors si Cloud a 7 de force ou plus", () => {
+    const hand0 = attackWith(false);
+    const treasures = (g: GameState) => Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.controllerId === "p1").length;
+    expect(treasures(hand0)).toBe(0);
+    const g = attackWith(true);
+    expect(treasures(g)).toBe(2);
+    // Deux créatures équipées attaquent : une carte de plus qu'avec une seule.
+    expect(g.players.p1!.zones.hand.length - hand0.players.p1!.zones.hand.length).toBe(1);
+  });
+});
+
+describe("Frenzied Fugue (#77)", () => {
+  const FUGUE = real("Frenzied Fugue");
+  it("est gérée", () => expect(cardSupport(FUGUE)).toEqual({ level: "full", unknown: [] }));
+
+  it("en arrivant : contrôle du permanent enchanté jusqu'à la fin du tour, dégagé, avec la célérité", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, fugue: string;
+    [g, bear] = put(g, "p2", creature("Ours", 2, 2));
+    g = structuredClone(g);
+    g.cards[bear]!.tapped = true;
+    g.cards[bear]!.summoningSick = true;
+    [g, fugue] = put(g, "p1", FUGUE);
+    g = structuredClone(g);
+    g.cards[fugue]!.attachedTo = bear;
+    g = settle(g);
+    expect(g.cards[bear]!.controllerId).toBe("p1");
+    expect(g.cards[bear]!.tapped).toBe(false);
+    expect(hasKeyword(g, g.cards[bear]!, "Haste")).toBe(true);
+    // Au nettoyage, l'effet de contrôle prend fin (514.2).
+    g = endTurn(g, "p1");
+    expect(g.cards[bear]!.controllerId).toBe("p2");
+  });
+});
+
+describe("U.S.S. Defiant, Mirror Migrant (#77)", () => {
+  const DEFIANT = real("U.S.S. Defiant, Mirror Migrant");
+  it("est géré", () => expect(cardSupport(DEFIANT)).toEqual({ level: "full", unknown: [] }));
+
+  it("en arrivant, il et une créature ciblée qu'on contrôle sont mis hors phase (702.26)", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, defiant: string;
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2));
+    [g, defiant] = put(g, "p1", DEFIANT);
+    g = settle(g, () => [card(bear)]);
+    expect(g.cards[defiant]!.zone).toBe("phasedOut");
+    expect(g.cards[bear]!.zone).toBe("phasedOut");
   });
 });
