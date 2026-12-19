@@ -17,6 +17,11 @@ describe("synonymes de ligne", () => {
     expect(a.triggers).toHaveLength(2);
     expect(a.triggers[0]!.effects.targets[0]!.graveyard?.lesserThanEvent).toBe(true);
   });
+  it("Frenzied Fugue : « When this Aura enters and at the beginning of your upkeep » : deux déclencheurs (603.2)", () => {
+    const a = parsePermanentAbilities("When this Aura enters and at the beginning of your upkeep, gain control of enchanted permanent until end of turn. Untap that permanent. It gains haste until end of turn.", "Exemple", "Enchantment — Aura");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers.map((t) => t.condition.on)).toEqual(["enters", "step"]);
+  });
   it("ne change pas une ligne déjà lue telle quelle", () => {
     const a = parsePermanentAbilities("Whenever this creature attacks or blocks, you gain 1 life.", "Exemple", "Creature — Bird");
     expect(a.unknown).toEqual([]);

@@ -73,6 +73,13 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1 $2, $4\n$1 $3, $4",
   },
   {
+    // Frenzied Fugue : « When this Aura enters and at the beginning of your upkeep, X » : deux déclencheurs (603.2).
+    id: "arrivee-et-entretien",
+    example: "When this Aura enters and at the beginning of your upkeep, gain control of enchanted permanent until end of turn.",
+    from: /^When (~|this (?:Aura|creature|enchantment|artifact|permanent)) enters(?: the battlefield)? and at the beginning of (your upkeep|each upkeep|your end step|each end step), (.+)$/i,
+    to: "When $1 enters, $3\nAt the beginning of $2, $3",
+  },
+  {
     // Scrap Trawler : « Whenever ~ dies or another artifact you control is put into a graveyard from the battlefield, X » : deux sujets, deux évènements,
     // un déclencheur pour chacun (603.2 ; « another » exclut la source, l'événement ne peut pas déclencher les deux).
     id: "declencheur-deux-sujets",

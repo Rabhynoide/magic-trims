@@ -372,6 +372,11 @@ export function lireConditions(c: Lecture): boolean {
     c.pendingCond = { from: result.effects.length, cond };
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
+  // Cloud, Ex-SOLDIER : « Then if ~ has power 7 or greater, create two Treasure tokens. » (la force de la source à la résolution, `ifCond`).
+  if ((m = /^(?:then )?if ~ has power (\d+) or greater, (.+)$/i.exec(s))) {
+    c.pendingCond = { from: result.effects.length, cond: { kind: "selfPower", min: parseInt(m[1]!, 10) } };
+    s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+  }
   // Spawn of Mayhem : « Then if you have 10 or less life, put a +1/+1 counter on this creature. » (vérifié à la résolution, `ifCond`).
   if ((m = /^(?:then )?if (you have \w+ or (?:less|more) life), (?!you win the game)(.+)$/i.exec(s)) && (cond = parseStaticCondition(m[1]!))) {
     c.pendingCond = { from: result.effects.length, cond };

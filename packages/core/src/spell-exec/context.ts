@@ -245,6 +245,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         if ("eventCounters" in q) return q.eventCounters === "*" ? Object.values(ability?.eventCounters ?? {}).reduce((n, v) => n + v, 0) : (ability?.eventCounters?.[q.eventCounters] ?? 0);
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("libraryOf" in q) return player(q.libraryOf)?.zones.library.length ?? 0;
+        if ("countersAmongOf" in q) {
+          const p = player(q.countersAmongOf);
+          return p ? Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === p.id && isCreature(g, c)).reduce((n, c) => n + Object.values(c.counters).reduce((a, v) => a + (v ?? 0), 0), 0) : 0;
+        }
         if ("handOf" in q) return player(q.handOf)?.zones.hand.length ?? 0;
         if ("exileOf" in q) {
           const owner = player(q.exileOf);

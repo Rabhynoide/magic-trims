@@ -277,6 +277,12 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
     return true;
   }
+  // U.S.S. Defiant, Mirror Migrant : « it and up to one target creature you control phase out » (702.26 : la source puis la cible, dans le même effet).
+  if ((m = /^(?:it|~) and (up to one )?target (.+?) phase out$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "phaseOutSelf" }, { type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
   if (/^~ phases out$/i.test(s)) {
     result.effects.push({ type: "phaseOutSelf" });
     return true;
@@ -302,6 +308,11 @@ export function lireCombatControle(c: Lecture): boolean {
       ...(m[1]!.toLowerCase() === "target" ? { target: target({ label: permanentLabel(filter), permanent: filter }) } : { filter }),
       ...(m[3] && /end of turn/i.test(m[3]) ? { untilEndOfTurn: true } : m[3] ? { whileControlSource: true } : {}),
     });
+    return true;
+  }
+  // Frenzied Fugue : « gain control of enchanted permanent until end of turn » (le permanent auquel l'Aura est attachée, à la résolution).
+  if (/^gain control of enchanted (?:permanent|creature|artifact|land) until end of turn$/i.test(s)) {
+    result.effects.push({ type: "takeControl", attached: true, untilEndOfTurn: true });
     return true;
   }
   if ((m = /^untap target (.+?) and gain control of it until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
