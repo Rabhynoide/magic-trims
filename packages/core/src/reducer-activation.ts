@@ -279,6 +279,10 @@ export function activateAbility(
   });
   const duplicate = targetSetError(g, specs, targets, xPaid);
   if (duplicate) throw new ActionError(duplicate);
+  // Candelabra of Tawnos, Orcish Settlers : « X target … » / « up to X target … » : le nombre de cibles dépend du X choisi à l'activation (602.2b, 601.2b-c).
+  const xSpec = ability.effects.targets.findIndex((s) => s.maxX);
+  if (xSpec >= 0 && targets.length - xSpec > xPaid) throw new ActionError(`Au plus ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
+  if (xSpec >= 0 && ability.effects.targets[xSpec]!.exactX && targets.length - xSpec !== xPaid) throw new ActionError(`Choisis exactement ${xPaid} cible${xPaid > 1 ? "s" : ""} (X = ${xPaid}).`);
   const anyColor = ability.effects.effects.some((e) => e.type === "manaAny" || (e.type === "manaPer" && e.mana === "any"));
   if (anyColor && (!color || !isManaType(color) || color === "C")) throw new ActionError("Choisis la couleur du mana.");
   // Opal Palace : une couleur de l'identité des commandants (903.4) ; aucune s'il n'y en a pas (903.4f).
