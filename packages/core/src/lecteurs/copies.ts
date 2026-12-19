@@ -153,6 +153,17 @@ export function lireCopies(c: Lecture): boolean {
     prev.newTargets = true;
     return true;
   }
+  // Narset's Reversal : « Copy target instant or sorcery spell, then return it to its owner's hand. » : « it » est le sort ciblé, encore sur la pile.
+  if (/^(?:then )?return it to its owner's hand$/i.test(s) && prev?.type === "copyStackSpell") {
+    result.effects.push({ type: "spellToZone", target: prev.target, to: "hand" });
+    return true;
+  }
+  // « You may choose new targets for the copy » : les cibles se choisissent en créant la copie (707.10c), avant le renvoi du sort d'origine.
+  const avant = result.effects.at(-2);
+  if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "spellToZone" && avant?.type === "copyStackSpell" && prev.target === avant.target) {
+    avant.newTargets = true;
+    return true;
+  }
   // Galvanic Iteration : « When you next cast an instant or sorcery spell this turn, copy that spell. »
   if ((m = /^when you next cast an? (instant or sorcery) spell this turn, copy that spell$/i.exec(s))) {
     result.effects.push({ type: "delayedCopyCast", types: ["instant", "sorcery"] });

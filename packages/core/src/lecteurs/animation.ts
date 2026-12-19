@@ -559,10 +559,12 @@ export function lireAnimation(c: Lecture): boolean {
     }
   }
   // « Vehicles you control become artifact creatures until end of turn », « each noncreature artifact you control becomes a 4/4 artifact creature until end of turn ».
-  if ((m = /^(?:each |all )?(.+?) becomes? (?:an? (\d+)\/(\d+) )?artifact creatures? until end of turn$/i.exec(s))) {
+  // Tezzeret the Seeker : « Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn. »
+  if ((m = /^(?:each |all )?(.+?) becomes? (?:an? )?(?:(\d+)\/(\d+) )?artifact creatures?(?: with base power and toughness (\d+)\/(\d+))? until end of turn$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
+    const p = m[2] ?? m[4], t = m[3] ?? m[5];
     if (filter && filter.controller === "you") {
-      result.effects.push({ type: "animate", filter, keywords: [], ...(m[2] ? { power: parseInt(m[2], 10), toughness: parseInt(m[3]!, 10) } : {}) });
+      result.effects.push({ type: "animate", filter, keywords: [], ...(p ? { power: parseInt(p, 10), toughness: parseInt(t!, 10) } : {}) });
       return true;
     }
   }

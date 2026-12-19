@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 19/12 | Urza, Lord High Artificer, délicates (Opus, PR 836) : jetons en plus « those tokens plus an additional … » (Worldwalker Helm, Stridehangar Automaton, Xorn ; ordre avec les doublements au choix, 616.1), Narset's Reversal (707.10c), Tezzeret the Seeker (artefacts 5/5), Portal to Phyrexia | 148 | 20 675 → 20 683 | 14 cartes simples d'Urza dans un autre fil ; deck importé, absent de la campagne |
 | 19/12 | Rin and Seri, simples (Sonnet, PR 835) : seigneurs de sous-types + protection contre un sous-type, Prava (« during your turn »), Maskwood Nexus, Kutzil, Roxanne (jeton Meteorite, mana de jeton), Emeritus (préparé) | 147 | 20 647 → 20 676 | Raining Cats and Dogs 83 % : Marisi, Nacatl, Warp World… |
 | 19/12 | Rin and Seri, délicates (Opus, PR 834) : Jinnie Fay (remplacement facultatif de toute création de jetons, copies comprises, 614.1a/616.1), Mirror Entity (base X/X + tous les types, couche 4), Skyknight Squire (« ~ has N or more counters », types en plus) | 146 | 20 637 → 20 647 | 9 cartes simples du deck dans un autre fil |
 | 19/12 | Deck Blech, simples (Sonnet) : rejeton (702.175), dévorer (702.82), « sacrifice X creatures » (X pas du mana), jetons créés / sacrifiés, Gorma, Dina, Witch of the Moors, Skyfisher, Root Manipulation ; 14 cartes full | 145 | 20 583 → 20 637 | le bot ne lance pas Immoral Bargain ; deck Blech absent de la campagne (importé) |

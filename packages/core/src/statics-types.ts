@@ -495,6 +495,12 @@ export type StaticAbility =
   | { kind: "tokenSubstitute"; tokens: string[] }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
   | { kind: "tokenDouble" }
+  /**
+   * Worldwalker Helm, Stridehangar Automaton, Xorn : « If you would create one or more <genre> tokens, instead create those tokens plus an additional
+   * <jeton> » (614.1a). `of` : le genre des jetons créés qui déclenche l'effet (`artifact`, ou un nom de jeton prédéfini : « Treasure ») ;
+   * `named` : le jeton en plus est un jeton prédéfini (111.10, « Map »), sinon `token` se lit par `parseToken`.
+   */
+  | { kind: "tokenExtra"; of: string; token: string; named?: boolean }
   /** Tekuthal, Inquiry Dominus : « If you would proliferate, proliferate twice instead. » (614.1a ; deux Tekuthal : quatre fois). */
   | { kind: "proliferateTwice" }
   /** Laboratory Maniac : « If you would draw a card while your library has no cards in it, you win the game instead. » */

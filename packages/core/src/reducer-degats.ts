@@ -2,7 +2,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { CANT_BE_REGENERATED } from "./text.js";
 import { lifeSharers, areTeammates } from "./modes.js";
-import { type Effect, type Target } from "./effects.js";
+import { parseToken, type Effect, type Target } from "./effects.js";
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
@@ -19,7 +19,7 @@ import { applyModificationsEffect } from "./spell-exec/modifications.js";
 import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
 import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
-import { cardName, createReplacedTokens, drawCards, log, names, plural } from "./reducer-divers.js";
+import { cardName, createReplacedTokens, drawCards, log, names, plural, registerTokenData } from "./reducer-divers.js";
 import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
@@ -409,9 +409,14 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 
 
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
-  n = tokenCount(g, owner.id, n);
+  n = tokenCount(g, owner.id, n, { artifact: !!def || name !== "Shard", name });
   if (n <= 0) return;
   if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
+  spawnNamedTokens(g, owner, name, n, tapped, def);
+}
+
+/** Les jetons prédéfinis eux-mêmes, une fois leur nombre fixé (doublements et remplacements déjà appliqués). */
+function spawnNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -436,6 +441,34 @@ export function createNamedTokens(g: GameState, owner: PlayerState, name: string
     emitEnters(g, instance);
   }
   log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name}.`);
+}
+
+
+/**
+ * Worldwalker Helm, Stridehangar Automaton : les jetons ajoutés par « those tokens plus an additional … » (614.1a), créés avec ceux de l'effet
+ * (même événement : ils ne sont pas doublés une seconde fois) ; un effet qui remplace les jetons (Divine Visitation, Jinnie Fay) s'y applique aussi.
+ */
+export function createExtraTokens(g: GameState, owner: PlayerState, extras: { token: string; named?: boolean; n: number }[]): void {
+  for (const x of extras) {
+    if (x.n <= 0) continue;
+    const spec = x.named ? undefined : parseToken(x.token);
+    if (!x.named && !spec) continue;
+    const label = `${x.n > 1 ? `${x.n} jetons` : "un jeton"} ${x.named ? x.token : spec!.subtypes.join(" ")}`;
+    if (createReplacedTokens(g, owner, x.n, false, { creature: !x.named && !spec!.notCreature, label })) continue;
+    if (x.named) {
+      spawnNamedTokens(g, owner, x.token, x.n, false);
+      continue;
+    }
+    const data = registerTokenData(g, spec!);
+    for (let i = 0; i < x.n; i++) {
+      const instance = newInstance(g, data.id, owner.id, "battlefield");
+      instance.isToken = true;
+      instance.summoningSick = true;
+      owner.zones.battlefield.push(instance.instanceId);
+      emitEnters(g, instance);
+    }
+    log(g, null, `${owner.name} crée ${label} ${data.power}/${data.toughness} en plus.`);
+  }
 }
 
 
