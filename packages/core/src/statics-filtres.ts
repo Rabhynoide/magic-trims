@@ -445,7 +445,7 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k) && !/^protection from [a-z]+s$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
 }
@@ -456,6 +456,17 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
  * « You, planeswalkers you control, and other creatures you control have hexproof ».
  */
 export function parseAnthem(line: string, noQuoted = false): StaticAbility | null {
+  // Jetmir, Nexus of Revels : « Creatures you control also get +1/+0 and have trample as long as … » (même effet sans « also »).
+  line = line.replace(/^(.+? (?:you control|your opponents control)) also (gets? |ha(?:s|ve) )/i, "$1 $2");
+  // Kaheera, the Orphanguard : « Each other creature you control that's a Cat, Elemental, or Beast gets … » = « Other Cats, Elementals, and Beasts you control get … ».
+  const thatsA = /^Each other creature you control that's an? ([A-Z][a-z]+(?:, (?:or )?[A-Z][a-z]+)*(?:,? or [A-Z][a-z]+)?) (gets? .+|ha(?:s|ve) .+)$/.exec(line);
+  if (thatsA) {
+    const names = thatsA[1]!.split(/,? or |, /).filter(Boolean);
+    if (names.length > 1) return parseAnthem(`Other ${names.map((n) => `${n}s`).join(", ")} you control ${thatsA[2]!.replace(/^gets?/, "get").replace(/^has\b/, "have")}`, noQuoted);
+  }
+  // Prava of the Steel Legion : « During your turn, creature tokens you control get +1/+4 » (condition « c'est ton tour »).
+  const duringTurn = /^During your turn, (.+)$/i.exec(line);
+  if (duringTurn) return parseAnthem(`${duringTurn[1]!.replace(/\.$/, "")} as long as it's your turn`, noQuoted);
   // Toxrill : « Creatures you don't control » (sans équipes : les permanents des adversaires).
   line = line.replace(/\b(creatures|permanents|artifacts|enchantments|lands) you don't control\b/i, "$1 your opponents control");
   // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).
@@ -540,7 +551,7 @@ function parseAnthemBase(l: string, noQuoted = false): StaticAbility | null {
   // Narfi, Betrayer King : « Other snow and Zombie creatures you control » = « other snow creatures » ou « other Zombie creatures » (union de deux groupes).
   const subject = m[1]!.replace(/^([Oo]ther )?snow and ([A-Z][a-z]+) (creatures .+)$/, "$1snow $3, $1$2 $3");
   // Raphael, Fiendish Savior : « Other Demons, Devils, Imps, and Tieflings you control » = une union de sous-types, chacun avec « you control ».
-  const typeList = /^([Oo]ther )?([A-Z][a-z]+s(?:,? (?:and |or )?[A-Z][a-z]+s)+) (you control|your opponents control)$/.exec(subject);
+  const typeList = /^([Oo]ther )?((?:[A-Z][a-z]+s|Mice)(?:,? (?:and |or )?(?:[A-Z][a-z]+s|Mice))+) (you control|your opponents control)$/.exec(subject);
   const expanded = typeList ? typeList[2]!.split(/,? and |,? or |, /).map((t) => `${typeList[1] ?? ""}${t} ${typeList[3]!}`).join(", ") : subject;
   const parts = expanded.split(RE_SEPARATEUR_LISTE).filter(Boolean);
   const filters: PermFilter[] = [];

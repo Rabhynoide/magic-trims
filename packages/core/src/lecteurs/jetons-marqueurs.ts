@@ -29,8 +29,11 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     }
   }
   // Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." »
-  if ((m = new RegExp(`^(?:you )?create ${NUM} colorless (snow )?artifact tokens? named ([A-Z][\\w' -]*?) with "([^"]+)"$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
-    result.effects.push({ type: "customArtifactToken", name: m[3]!, count: amount(m[1]!), text: m[4]!, ...(m[2] ? { snow: true } : {}) });
+  // Roxanne, Starfall Savant : « create a tapped colorless artifact token named Meteorite with "When this token enters, …" and "{T}: Add one mana of any color." » (plusieurs capacités entre guillemets).
+  if ((m = new RegExp(`^(?:you )?create ${NUM} (tapped )?colorless (snow )?artifact tokens? named ([A-Z][\\w' -]*?) with ("[^"]+"(?:,? and "[^"]+")*)$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    // « this token » désigne le jeton lui-même : son nom (lu ensuite comme soi-même, `selfToTilde`).
+    const text = [...m[5]!.matchAll(/"([^"]+)"/g)].map((q) => q[1]!.replace(/\bthis token\b/gi, m![4]!)).join("\n");
+    result.effects.push({ type: "customArtifactToken", name: m[4]!, count: amount(m[1]!), text, ...(m[3] ? { snow: true } : {}), ...(m[2] ? { tapped: true } : {}) });
     return true;
   }
   if ((m = /^(?:you )?create an? ((?:white|blue|black|red|green)(?: and (?:white|blue|black|red|green))?) Aura enchantment token named ([A-Z][^.]+?) attached to (.+)$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) &&

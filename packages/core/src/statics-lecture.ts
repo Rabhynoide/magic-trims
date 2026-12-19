@@ -1375,6 +1375,12 @@ function parseLayered(l: string): StaticAbility | null {
     if (!filter || when === null) return null;
     return { kind: "layered", filters: [filter], addTypes: /artifact/i.test(m[3]!) ? ["Artifact", "Creature"] : ["Creature"], basePT: "manaValue", ...(when ? { when } : {}) };
   }
+  // Maskwood Nexus : « Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own
+  // that aren't on the battlefield. » (couche 4 : Changelin ; sorts lancés : `everyCreatureTypeSpells`).
+  if ((m = /^(.+?) are every creature type(?:\. The same is true for creature spells you control and creature cards you own that aren't on the battlefield)?\.?$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!);
+    return filter ? { kind: "layered", filters: [filter], everyCreatureType: true } : null;
+  }
   // « … are Forest lands in addition to their other types », « Each land is a Swamp in addition to its other land types ».
   if ((m = /^(.+?) (?:are|is) (.+?) in addition to (?:their|its) other (?:(?:land|creature) )?types$/i.exec(l))) {
     // Roaming Throne : « This creature is the chosen type in addition to its other types » (la source seule, couche 4).

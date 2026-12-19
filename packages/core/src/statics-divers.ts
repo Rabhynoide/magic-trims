@@ -222,6 +222,18 @@ export function spellTypeLineFor(g: GameState, playerId: PlayerId, typeLine: str
 }
 
 
+/**
+ * Maskwood Nexus : « The same is true for creature spells you control » : les sorts de créature de ce joueur sont de tous les types de créature
+ * (comme un Changelin, 702.73). Approximation : les cartes de créature des autres zones que la pile ne sont pas touchées (écart noté dans docs).
+ */
+export function everyCreatureTypeSpells(g: GameState, playerId: PlayerId): boolean {
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "layered" && s.everyCreatureType) return true;
+  }
+  return false;
+}
+
+
 /** Nombre premier (Zimone, All-Questioning). */
 export function isPrime(n: number): boolean {
   if (n < 2 || !Number.isInteger(n)) return false;

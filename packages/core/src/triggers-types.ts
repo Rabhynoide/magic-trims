@@ -398,6 +398,8 @@ type TriggerConditionBase =
       perController?: boolean;
       /** Primo, the Unbounded : « creatures you control with base power 0 » (force de base, 208.4). */
       basePower?: number;
+      /** Kutzil, Malamet Exemplar : « creatures you control each with power greater than its base power » (la force actuelle dépasse la force de base, 208.4). */
+      powerAboveBase?: boolean;
       /** Malcolm, Ramirez DePietro : « one or more Pirates you control deal damage » (type de créature de la source, Changelin compris). */
       subtype?: string;
       /** Hordewing Skaab : « deal combat damage to one or more of your opponents » : une seule capacité pour tout le lot ; `eventAmount` = le nombre d'adversaires blessés. */

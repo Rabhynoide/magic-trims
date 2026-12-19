@@ -1,0 +1,104 @@
+[
+ {
+  "name": "Spider-Ham, Peter Porker",
+  "typeLine": "Legendary Creature — Spider Boar Hero",
+  "oracleText": "When Spider-Ham enters, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nAnimal May-Ham — Other Spiders, Boars, Bats, Bears, Birds, Cats, Dogs, Frogs, Jackals, Lizards, Mice, Otters, Rabbits, Raccoons, Rats, Squirrels, Turtles, and Wolves you control get +1/+1.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Feline Sovereign",
+  "typeLine": "Creature — Cat",
+  "oracleText": "Other Cats you control get +1/+1 and have protection from Dogs.\nWhenever one or more Cats you control deal combat damage to a player, destroy up to one target artifact or enchantment that player controls.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Roxanne, Starfall Savant",
+  "typeLine": "Legendary Creature — Cat Druid",
+  "oracleText": "Whenever Roxanne enters or attacks, create a tapped colorless artifact token named Meteorite with \"When this token enters, it deals 2 damage to any target\" and \"{T}: Add one mana of any color.\"\nWhenever you tap an artifact token for mana, add one mana of any type that artifact token produced.",
+  "manaCost": "{3}{R}{G}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Rin and Seri, Inseparable",
+  "typeLine": "Legendary Creature — Dog Cat",
+  "oracleText": "Whenever you cast a Dog spell, create a 1/1 green Cat creature token.\nWhenever you cast a Cat spell, create a 1/1 white Dog creature token.\n{R}{G}{W}, {T}: Rin and Seri deals damage to any target equal to the number of Dogs you control. You gain life equal to the number of Cats you control.",
+  "manaCost": "{1}{R}{G}{W}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Kutzil, Malamet Exemplar",
+  "typeLine": "Legendary Creature — Cat Warrior",
+  "oracleText": "Your opponents can't cast spells during your turn.\nWhenever one or more creatures you control each with power greater than its base power deals combat damage to a player, draw a card.",
+  "manaCost": "{1}{G}{W}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Kaheera, the Orphanguard",
+  "typeLine": "Legendary Creature — Cat Beast",
+  "oracleText": "Companion — Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card. (If this card is your chosen companion, you may put it into your hand from outside the game for {3} as a sorcery.)\nVigilance\nEach other creature you control that's a Cat, Elemental, Nightmare, Dinosaur, or Beast gets +1/+1 and has vigilance.",
+  "manaCost": "{1}{G/W}{G/W}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Prava of the Steel Legion",
+  "typeLine": "Legendary Creature — Cat Soldier",
+  "oracleText": "During your turn, creature tokens you control get +1/+4.\n{3}{W}: Create a 1/1 white Soldier creature token.\nPartner (You can have two commanders if both have partner.)",
+  "manaCost": "{2}{W}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Maskwood Nexus",
+  "typeLine": "Artifact",
+  "oracleText": "Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.\n{3}, {T}: Create a 2/2 blue Shapeshifter creature token with changeling. (It is every creature type.)",
+  "manaCost": "{4}"
+ },
+ {
+  "name": "Hungry Lynx",
+  "typeLine": "Creature — Cat",
+  "oracleText": "Cats you control have protection from Rats. (They can't be blocked, targeted, or dealt damage by Rats.)\nAt the beginning of your end step, target opponent creates a 1/1 black Rat creature token with deathtouch.\nWhenever a Rat dies, put a +1/+1 counter on each Cat you control.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Jetmir, Nexus of Revels",
+  "typeLine": "Legendary Creature — Cat Demon",
+  "oracleText": "Creatures you control get +1/+0 and have vigilance as long as you control three or more creatures.\nCreatures you control also get +1/+0 and have trample as long as you control six or more creatures.\nCreatures you control also get +1/+0 and have double strike as long as you control nine or more creatures.",
+  "manaCost": "{1}{R}{G}{W}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Emeritus of Truce // Swords to Plowshares",
+  "typeLine": "Creature — Cat Cleric // Instant",
+  "oracleText": "When this creature enters, target player creates a 1/1 white and black Inkling creature token with flying. Then if an opponent controls more creatures than you, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nExile target creature. Its controller gains life equal to its power.",
+  "manaCost": "{1}{W}{W} // {W}",
+  "power": "3",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Emeritus of Truce",
+    "typeLine": "Creature — Cat Cleric",
+    "oracleText": "When this creature enters, target player creates a 1/1 white and black Inkling creature token with flying. Then if an opponent controls more creatures than you, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+    "manaCost": "{1}{W}{W}",
+    "power": "3",
+    "toughness": "3"
+   },
+   {
+    "name": "Swords to Plowshares",
+    "typeLine": "Instant",
+    "oracleText": "Exile target creature. Its controller gains life equal to its power.",
+    "manaCost": "{W}"
+   }
+  ]
+ }
+]

@@ -134,7 +134,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "customArtifactToken": {
-      createNamedTokens(g, caster, effect.name, Math.max(0, amountOf(effect.count)), false, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}) });
+      createNamedTokens(g, caster, effect.name, Math.max(0, amountOf(effect.count)), !!effect.tapped, { oracleText: effect.text, ...(effect.snow ? { snow: true } : {}) });
       break;
     }
     case "distributeAmong": {
