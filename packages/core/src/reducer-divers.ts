@@ -8,7 +8,8 @@ import { askReplacementChoice, resolveReplacements, type Replacement } from "./r
 import { creatureStats, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type LogEntry, type DrawShield, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { activePlayers } from "./reducer-verification.js";
-import { addRevealed, emit, newInstance } from "./reducer-instances.js";
+import { addRevealed, emit, emitEnters, newInstance } from "./reducer-instances.js";
+import { KEYWORD_HELP } from "./effects-support.js";
 import { addCounters, copyDataWith } from "./reducer-marqueurs.js";
 import { moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { changeLife, opponentsOf, replaceWhoMatches } from "./reducer-degats.js";
@@ -577,18 +578,114 @@ export function attackDefender(g: GameState, sourceId: CardInstanceId | undefine
 }
 
 
-/** Divine Visitation : le jeton qui remplace les jetons de créature que ce joueur crée. */
-export function tokenReplacement(g: GameState, playerId: PlayerId): TokenSpec | undefined {
-  // Chaque effet « that many … are created instead » est un remplacement ; il ne s'applique qu'une fois (614.5).
-  const effects: Replacement<{ token: TokenSpec | undefined }>[] = [];
+/** Les jetons qu'un joueur va créer, avant les remplacements de `tokenReplacement`. */
+export interface TokenOriginal {
+  /** Ce sont des jetons de créature (Divine Visitation ne remplace que ceux-là). */
+  creature: boolean;
+  /** Ce qui serait créé, pour la question posée au joueur (« 2 jetons Trésor », « un jeton copie de Ours »). */
+  label: string;
+  /** Les jetons d'origine valent mieux qu'un 2/2 (copie, grosse créature) : option conseillée aux bots. */
+  valuable?: boolean;
+}
+
+/** « Chat 2/2 vert avec célérité » : un jeton décrit en français pour une question au joueur. */
+function tokenLabel(t: TokenSpec): string {
+  const kw = t.keywords.map((k) => (KEYWORD_HELP[k.toLowerCase()]?.name ?? k).toLowerCase());
+  return `${t.subtypes.join(" ") || "Créature"} ${t.power}/${t.toughness}${kw.length > 0 ? ` avec ${kw.join(" et ")}` : ""}`;
+}
+
+/**
+ * Le jeton qui remplace ceux que ce joueur va créer (614.1a), `undefined` s'ils restent tels quels. Effets lus :
+ * Divine Visitation (« that many 4/4 … Angel creature tokens … are created instead », jetons de créature seulement) et
+ * Jinnie Fay, Jetmir's Second (« you may instead create that many 2/2 … Cat … or that many 3/1 … Dog … », tous les jetons, facultatif :
+ * le joueur choisit, une fois par création). Chaque effet ne s'applique qu'une fois (614.5) ; plusieurs : le joueur choisit l'ordre (616.1),
+ * et un effet devenu applicable s'applique ensuite (616.1f : un Trésor remplacé par un Chat devient un jeton de créature pour Divine Visitation).
+ * À n'appeler que si au moins un jeton est vraiment créé (la question n'a pas lieu d'être sinon).
+ */
+export function tokenReplacement(g: GameState, playerId: PlayerId, original: TokenOriginal = { creature: true, label: "des jetons" }): TokenSpec | undefined {
+  type TokenEvent = { token: TokenSpec | undefined };
+  const isCreatureToken = (e: TokenEvent) => (e.token ? !e.token.notCreature : original.creature);
+  const effects: Replacement<TokenEvent>[] = [];
   for (const id of g.players[playerId]!.zones.battlefield) {
     staticsOf(g, g.cards[id]!).forEach((s, i) => {
-      if (s.kind !== "tokenReplace") return;
-      const t = parseToken(s.token);
-      if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: (e) => e.token === undefined, apply: () => ({ token: t }) });
+      if (s.kind === "tokenReplace") {
+        const t = parseToken(s.token);
+        if (t) effects.push({ id: `tokenReplace:${id}:${i}`, label: s.token, applies: isCreatureToken, apply: () => ({ token: t }) });
+      } else if (s.kind === "tokenSubstitute") {
+        const specs = s.tokens.map((txt) => parseToken(txt)).filter((t): t is TokenSpec => !!t);
+        if (specs.length === 0) return;
+        const answer = askReplacementChoice(
+          playerId,
+          `${cardName(g, g.cards[id]!)} : créer ${original.label}, ou à la place autant de jetons d'un autre genre ?`,
+          [{ id: "keep", label: `Garder : ${original.label}` }, ...specs.map((t, k) => ({ id: `t${k}`, label: `À la place : ${tokenLabel(t)}` }))],
+          original.valuable ? "keep" : "t0",
+        );
+        const k = /^t(\d+)$/.exec(answer);
+        const chosen = k ? specs[Number(k[1])] : undefined;
+        if (chosen) effects.push({ id: `tokenSubstitute:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : ${tokenLabel(chosen)}`, applies: () => true, apply: () => ({ token: chosen }) });
+      }
     });
   }
-  return resolveReplacements<{ token: TokenSpec | undefined }>({ token: undefined }, effects, { chooser: { playerId, what: "Création de jetons" } }).event.token;
+  if (effects.length === 0) return undefined;
+  return resolveReplacements<TokenEvent>({ token: undefined }, effects, { chooser: { playerId, what: "Création de jetons" } }).event.token;
+}
+
+/** Les données de carte d'un jeton décrit par `TokenSpec` (enregistrées une fois) ; `x` : la valeur de X d'un jeton X/X. */
+export function registerTokenData(g: GameState, token: TokenSpec, x = 0): { id: string; name: string; power: string; toughness: string } {
+  const power = token.power === "X" ? String(x) : token.power;
+  const toughness = token.toughness === "X" ? String(x) : token.toughness;
+  const kind = token.subtypes.join(" ") || "Créature";
+  const name = token.name ?? kind;
+  const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.enchantment ? "e" : ""}${token.land ? "L" : ""}${token.legendary ? ":l" : ""}${token.notCreature ? ":nc" : ""}`;
+  g.cardData[id] ??= {
+    id,
+    oracleId: id,
+    name,
+    manaCost: "",
+    manaValue: 0,
+    typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}${token.enchantment ? "Enchantment " : ""}${token.land ? "Land " : ""}${token.notCreature ? "" : "Creature "}— ${kind}`,
+    // « this token » désigne le jeton lui-même : le nom le remplace, que les lecteurs de capacités réduisent à « ~ ».
+    // « Crew N » est une capacité activée qui se lit seule sur sa ligne (702.122).
+    oracleText: [token.keywords.filter((k) => !/^crew \d+$/i.test(k)).join(", "), ...token.keywords.filter((k) => /^crew \d+$/i.test(k)), ...(token.abilities ?? []).map((t) => t.replace(/\bthis token\b/gi, name))].filter(Boolean).join("\n"),
+    colors: token.colors,
+    colorIdentity: token.colors,
+    keywords: token.keywords,
+    power,
+    toughness,
+    commanderLegality: "legal",
+    set: "tok",
+    collectorNumber: "0",
+  };
+  return { id, name, power, toughness };
+}
+
+/**
+ * Jetons prédéfinis, de terrain ou Rôles (`createNamedTokens`…) : si un effet les remplace par d'autres jetons (Jinnie Fay), crée ceux-ci
+ * (`n`, déjà multiplié par les doublements) et rend vrai ; l'appelant ne crée alors rien d'autre.
+ */
+export function createReplacedTokens(g: GameState, owner: PlayerState, n: number, tapped: boolean, original: TokenOriginal): boolean {
+  if (n <= 0) return false;
+  const token = tokenReplacement(g, owner.id, original);
+  if (!token) return false;
+  const data = registerTokenData(g, token);
+  for (let i = 0; i < n; i++) {
+    const instance = newInstance(g, data.id, owner.id, "battlefield");
+    instance.isToken = true;
+    instance.tapped = tapped;
+    instance.summoningSick = true;
+    owner.zones.battlefield.push(instance.instanceId);
+    emitEnters(g, instance);
+  }
+  log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${data.name} ${data.power}/${data.toughness} à la place.`);
+  return true;
+}
+
+/** Un jeton copie (707.2) : les données du jeton qui le remplace (Jinnie Fay, Divine Visitation pour une copie de créature), sinon `undefined`. */
+export function copyTokenReplacement(g: GameState, playerId: PlayerId, dataId: string): string | undefined {
+  const data = g.cardData[dataId];
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  const token = tokenReplacement(g, playerId, { creature: /\bCreature\b/.test(typeLine), label: `un jeton copie de ${data?.faces?.[0]?.name ?? data?.name ?? "la carte"}`, valuable: true });
+  return token ? registerTokenData(g, token).id : undefined;
 }
 
 

@@ -4,7 +4,7 @@ import { editCard } from "../etat-copie.js";
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement } from "../reducer.js";
+import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
@@ -462,33 +462,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     let token = original;
     if (owners[0]) n = tokenCount(g, owners[0].id, n);
-    const replacement = owners[0] ? tokenReplacement(g, owners[0].id) : undefined;
-    if (replacement && n > 0) token = replacement;
+    // 614.1a : Divine Visitation (jetons de créature), Jinnie Fay (tous les jetons, au choix du joueur) ; seulement si des jetons sont créés.
+    const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
+    if (replacement) token = replacement;
     const sizeX = combat.sizeX ?? x;
-    const power = token.power === "X" ? String(sizeX) : token.power;
-    const toughness = token.toughness === "X" ? String(sizeX) : token.toughness;
-    const kind = token.subtypes.join(" ") || "Créature";
-    const name = token.name ?? kind;
-    const id = `token:${power}/${toughness}:${token.colors.join("")}:${name}:${token.keywords.join(",")}${token.abilities ? `:${token.abilities.join("|")}` : ""}:${token.artifact ? "a" : ""}${token.enchantment ? "e" : ""}${token.land ? "L" : ""}${token.legendary ? ":l" : ""}${token.notCreature ? ":nc" : ""}`;
-    g.cardData[id] ??= {
-      id,
-      oracleId: id,
-      name,
-      manaCost: "",
-      manaValue: 0,
-      typeLine: `${token.legendary ? "Legendary " : ""}Token ${token.artifact ? "Artifact " : ""}${token.enchantment ? "Enchantment " : ""}${token.land ? "Land " : ""}${token.notCreature ? "" : "Creature "}— ${kind}`,
-      // « this token » désigne le jeton lui-même : le nom le remplace, que les lecteurs de capacités réduisent à « ~ ».
-      // « Crew N » est une capacité activée qui se lit seule sur sa ligne (702.122).
-      oracleText: [token.keywords.filter((k) => !/^crew \d+$/i.test(k)).join(", "), ...token.keywords.filter((k) => /^crew \d+$/i.test(k)), ...(token.abilities ?? []).map((t) => t.replace(/\bthis token\b/gi, name))].filter(Boolean).join("\n"),
-      colors: token.colors,
-      colorIdentity: token.colors,
-      keywords: token.keywords,
-      power,
-      toughness,
-      commanderLegality: "legal",
-      set: "tok",
-      collectorNumber: "0",
-    };
+    const { id, name, power, toughness } = registerTokenData(g, token, sizeX);
     for (const owner of owners) {
       for (let i = 0; i < n; i++) {
         const instance = newInstance(g, id, owner.id, "battlefield");

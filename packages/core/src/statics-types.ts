@@ -353,7 +353,7 @@ export type StaticAbility =
   | { kind: "unlockReduction"; amount: number }
   /** Fear of Sleep Paralysis : « Stun counters can't be removed from permanents your opponents control. » */
   | { kind: "countersLocked"; counter: string; whose: "opponents" | "you" | "all" }
-  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean }
+  | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[] }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
   | { kind: "abilityCostReduction"; type: string; amount: number }
@@ -491,6 +491,8 @@ export type StaticAbility =
   | { kind: "combatDamageToMill"; filter: PermanentFilter }
   /** Divine Visitation : les jetons de créature que vous créez sont remplacés par ce jeton (texte de la forme « 4/4 white Angel creature tokens with flying and vigilance »). */
   | { kind: "tokenReplace"; token: string }
+  /** Jinnie Fay, Jetmir's Second : « If you would create one or more tokens, you may instead create that many <A> or that many <B>. » (614.1a, remplacement facultatif : le joueur choisit). */
+  | { kind: "tokenSubstitute"; tokens: string[] }
   /** Parallel Lives, Doubling Season : « it creates twice that many of those tokens instead » (616). */
   | { kind: "tokenDouble" }
   /** Tekuthal, Inquiry Dominus : « If you would proliferate, proliferate twice instead. » (614.1a ; deux Tekuthal : quatre fois). */

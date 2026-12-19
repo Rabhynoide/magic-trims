@@ -120,8 +120,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^it(?:'s| is) your main phase$/i.test(t)) return { kind: "self", state: "yourMainPhase" };
   if (/^it(?:'s| is)n't attacking or blocking$/i.test(t)) return { kind: "self", state: "notInCombat" };
   if ((m = /^(?:it|~|this creature)(?:'s| is) (enchanted|equipped)$/i.exec(t))) return { kind: "self", state: m[1]!.toLowerCase() as "enchanted" | "equipped" };
-  // « it has a +1/+1 counter on it », « it has three or more oil counters on it ».
-  if ((m = /^it has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on it$/i.exec(t))) {
+  // « it has a +1/+1 counter on it », « it has three or more oil counters on it » ; Skyknight Squire : « ~ has three or more +1/+1 counters on it ».
+  if ((m = /^(?:it|~) has (an?|\w+ or more|\w+ or fewer) ([^ ]+) counters? on (?:it|~)$/i.exec(t))) {
     const q = m[1]!.toLowerCase();
     const n = /^an?$/.test(q) ? 1 : numberOf(q.split(" ")[0]!);
     if (n === undefined) return null;
