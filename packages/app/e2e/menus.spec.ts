@@ -570,7 +570,6 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
 });
 
-<<<<<<< HEAD
 test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec mulligan", async () => {
   const deck = fakeDeck("Stats");
   const carte = (i: number) => deck.cards[i]!.card;
@@ -610,7 +609,8 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
   await page.getByTestId("nouvelle-main").click();
   await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "0");
   await page.screenshot({ path: "e2e-captures/stats-deck.png" });
-=======
+});
+
 test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas, tours)", async () => {
   const journal = journalReplay();
   appli = await lancerAccueil({}, { "logs-parties-bots/partie-bots-2026-12-18-21-40-00-e2e-repl-interrompue.json": JSON.stringify(journal) });
@@ -640,7 +640,6 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   await page.screenshot({ path: "e2e-captures/replay.png" });
   await page.getByTestId("replay-quitter").click();
   await expect(page.getByTestId("replays-locaux")).toBeVisible();
->>>>>>> origin/main
 });
 
 test("signalement : un clic molette sur une carte la met en évidence quelques secondes, avec le nom de qui la montre", async () => {
