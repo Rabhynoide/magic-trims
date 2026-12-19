@@ -3102,6 +3102,11 @@ textarea:focus {
 @keyframes auto-aim-draw {
   from {
     opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 
 /* Pile ou face visuel (CoinFlip) */
 .coin-flip {
@@ -3247,6 +3252,45 @@ textarea:focus {
 }
 .deck-card.dimmed {
   opacity: 0.35;
+/* Signalement (clic molette) : contour et pastille « X montre ceci », environ 3 s. */
+.card.signaled,
+.player-header.signaled {
+  outline: 3px solid #ffd54a;
+  outline-offset: 2px;
+  animation: signal-pulse 0.6s ease-in-out infinite alternate;
+  position: relative;
+}
+.card.signaled::after,
+.player-header.signaled::after {
+  content: "👆 " attr(data-signale);
+  position: absolute;
+  top: -1.4em;
+  left: 0;
+  z-index: 40;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffd54a;
+  color: #1c1a16;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@keyframes signal-pulse {
+  from { box-shadow: 0 0 4px 1px rgba(255, 213, 74, 0.5); }
+  to { box-shadow: 0 0 14px 5px rgba(255, 213, 74, 0.9); }
+}
+.end-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.rematch-floating {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 55;
+}
 .end-recap {
   margin-top: 0.75rem;
   text-align: left;
