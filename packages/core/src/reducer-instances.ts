@@ -480,6 +480,7 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler") continue;
+      if (st.onlyChosen && doubler.chosenType !== st.onlyChosen) continue;
       // Hama Pashar : une capacité de salle d'un donjon dont son contrôleur est le propriétaire (309.4c).
       if (st.roomAbilities && event.type === "roomEntered" && event.cardId === source.instanceId && source.ownerId === doubler.controllerId) extra++;
       if (st.entering && event.type === "enters") {
@@ -489,6 +490,9 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
       }
       // Felix Five-Boots : l'événement est une créature de son contrôleur qui inflige des blessures de combat à un joueur.
       if (st.combatDamageToPlayer && ((event.type === "combatDamage" && event.controllerId === doubler.controllerId) || (event.type === "damageDealt" && event.combat && event.playerId !== undefined && event.controllerId === doubler.controllerId))) extra++;
+      // Isshin (603.2d) : la déclaration d'une créature attaquante (de n'importe quel joueur) déclenche une capacité d'un permanent
+      // de son contrôleur : « attacks », « you attack », « you attack a player ». Pas une capacité retardée, ni une carte hors du champ de bataille.
+      if (st.attacking && (event.type === "attacks" || event.type === "attackDeclared" || event.type === "playerAttacked") && source.zone === "battlefield" && !source.ability) extra++;
       // Un déclencheur « dies » / « leaves » se lit sur le permanent tel qu'il était sur le champ de bataille (603.10a) : il est déjà au cimetière.
       const wasOnBattlefield = source.zone === "battlefield" || ((event.type === "dies" || event.type === "leaves") && event.cardId === source.instanceId);
       // Echoes of Eternity : un sort incolore (« When you cast this spell ») ou un autre permanent incolore (couleurs vues par les couches, 105.2c).

@@ -16,7 +16,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 |---|---|---|
 | Tours, phases, étapes (500 à 514) | `docs/regles/tours-phases-etapes.md` | 10 |
 | Priorité et pile (117, 405, 601 à 608) | `docs/regles/priorite-et-pile.md` | 36 |
-| Déclencheurs (603) | `docs/regles/declencheurs.md` | 32 |
+| Déclencheurs (603) | `docs/regles/declencheurs.md` | 33 |
 | Actions d'état (704) | `docs/regles/actions-d-etat.md` | 12 |
 | Combat (506 à 511) | `docs/regles/combat.md` | 53 |
 | Mana et coûts (106, 107, 118, 202) | `docs/regles/mana-et-couts.md` | 45 |
