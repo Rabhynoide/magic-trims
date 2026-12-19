@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -599,4 +599,17 @@ test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas
   await page.screenshot({ path: "e2e-captures/replay.png" });
   await page.getByTestId("replay-quitter").click();
   await expect(page.getByTestId("replays-locaux")).toBeVisible();
+});
+
+test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, le plus gros tour et la carte MVP", async () => {
+  appli = await lancer(finDePartie());
+  const { page } = appli;
+  await expect(page.getByTestId("fin-de-partie")).toBeVisible();
+  const recap = page.getByTestId("recap-partie");
+  await expect(page.getByTestId("recap-eliminations")).toContainText("éliminé par");
+  await expect(page.getByTestId("recap-eliminations")).toContainText("Sentinelle du caveau");
+  await expect(page.getByTestId("recap-degats")).toContainText("Blessures infligées");
+  await expect(page.getByTestId("recap-gros-tour")).toContainText("Plus gros tour");
+  await expect(page.getByTestId("recap-mvp")).toContainText("Carte MVP");
+  await expect(recap).toBeVisible();
 });

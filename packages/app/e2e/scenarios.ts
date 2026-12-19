@@ -9,6 +9,7 @@ import type { CardData, GameLogFile, GameState } from "@magic-trims/core";
 import { ENGINE_VERSION } from "../../core/src/engine-version.js";
 import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
+import { dealDamage } from "../../core/src/reducer-degats.js";
 import { applyAction as applyCoreAction, applySpellEffects } from "../../core/src/reducer.js";
 import { fakeCard, fakeDeck, newTestGame, openingTestGame } from "../../core/test/helpers.js";
 
@@ -245,6 +246,15 @@ export function cibleAuto(): Scenario {
   ({ g, id: sentinelle } = enJeu(g, "p1", CARTES.sentinelle));
   g = act(g, "p2", { type: "setAutoPass", mode: "endStep" });
   return { game: g, ids: { sentinelle } };
+}
+
+/** Partie déjà gagnée : Alice a achevé Bruno à coups de blessures ; l'écran de fin montre le récapitulatif. */
+export function finDePartie(): Scenario {
+  const g = base(2);
+  const source = { controllerId: "p1", spell: true, combat: false, colors: [] as string[] };
+  dealDamage(g, "Boule de feu du caveau", { kind: "player", id: "p2" }, 6, source);
+  dealDamage(g, "Sentinelle du caveau", { kind: "player", id: "p2" }, g.players["p2"]!.life, source);
+  return { game: g, ids: {} };
 }
 
 /** Un artefact « {T}: Flip a coin » en jeu : son activation affiche la pièce au centre de la table. */

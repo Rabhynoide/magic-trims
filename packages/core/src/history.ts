@@ -1,5 +1,6 @@
 import type { AppVersion } from "./protocol.js";
 import type { CentralMember } from "./central.js";
+import type { GameRecap } from "./recap.js";
 import type { GameModeType, LogEntry } from "./types.js";
 
 /**
@@ -31,6 +32,8 @@ export interface GameSummary {
   players: GamePlayerSummary[];
   /** Noms des vainqueurs (vide : égalité, tout le monde a perdu). */
   winners: string[];
+  /** Récapitulatif de fin de partie (éliminations, blessures, plus gros tour, carte MVP) ; absent des parties plus anciennes. */
+  recap?: GameRecap;
 }
 
 /** Une partie de l'historique, telle que le serveur central la renvoie. */
@@ -147,22 +150,62 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
-interface PlayerStats {
+export interface PlayerStats {
   name: string;
   games: number;
   wins: number;
+  /** Joueurs éliminés par ce joueur (récapitulatif des parties qui en ont un). */
+  kills: number;
+  /** Blessures infligées aux autres joueurs (récapitulatif). */
+  damage: number;
+}
+
+/** Statistiques d'un deck, identifié par son ou ses commandants. */
+export interface DeckStats {
+  deck: string;
+  games: number;
+  wins: number;
+  /** Joueurs qui l'ont joué. */
+  players: string[];
+}
+
+/** Part de victoires, en pourcentage entier. */
+export function winRate(wins: number, games: number): number {
+  return games > 0 ? Math.round((wins / games) * 100) : 0;
 }
 
 /** Parties jouées et gagnées par joueur (une victoire d'équipe compte pour chacun de ses membres), les plus victorieux d'abord. */
 export function playerStats(games: readonly GameSummary[]): PlayerStats[] {
   const stats = new Map<string, PlayerStats>();
+  const of = (name: string) => {
+    let s = stats.get(name);
+    if (!s) stats.set(name, (s = { name, games: 0, wins: 0, kills: 0, damage: 0 }));
+    return s;
+  };
   for (const game of games) {
     for (const p of game.players) {
-      const s = stats.get(p.name) ?? { name: p.name, games: 0, wins: 0 };
+      const s = of(p.name);
       s.games++;
       if (p.winner) s.wins++;
-      stats.set(p.name, s);
     }
+    for (const e of game.recap?.eliminations ?? []) if (e.by) of(e.by).kills++;
+    for (const d of game.recap?.damage ?? []) of(d.player).damage += d.amount;
   }
   return [...stats.values()].sort((a, b) => b.wins - a.wins || a.games - b.games || a.name.localeCompare(b.name));
+}
+
+/** Parties jouées et gagnées par deck (nom des commandants), les plus gagnants d'abord. */
+export function deckStats(games: readonly GameSummary[]): DeckStats[] {
+  const stats = new Map<string, DeckStats>();
+  for (const game of games) {
+    for (const p of game.players) {
+      const deck = p.commanders.join(" / ") || "Deck sans commandant";
+      const s = stats.get(deck) ?? { deck, games: 0, wins: 0, players: [] };
+      s.games++;
+      if (p.winner) s.wins++;
+      if (!s.players.includes(p.name)) s.players.push(p.name);
+      stats.set(deck, s);
+    }
+  }
+  return [...stats.values()].sort((a, b) => winRate(b.wins, b.games) - winRate(a.wins, a.games) || b.games - a.games || a.deck.localeCompare(b.deck));
 }
