@@ -569,3 +569,44 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
 });
+
+test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec mulligan", async () => {
+  const deck = fakeDeck("Stats");
+  const carte = (i: number) => deck.cards[i]!.card;
+  // 36 forêts, 3 îles, 60 sorts : les cartes de remplissage valent 1 ; trois sorts verts à 3.
+  for (let i = 0; i < 99; i++) {
+    const c = carte(i);
+    if (i < 36) Object.assign(c, { name: `Forêt ${i}`, typeLine: "Basic Land — Forest", oracleText: "({T}: Add {G}.)", manaCost: "", manaValue: 0 });
+    else if (i < 39) Object.assign(c, { name: `Île ${i}`, typeLine: "Basic Land — Island", oracleText: "({T}: Add {U}.)", manaCost: "", manaValue: 0 });
+    else if (i < 42) Object.assign(c, { typeLine: "Creature — Elf", manaCost: "{2}{G}", manaValue: 3 });
+  }
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-stats", name: "Deck stats", text: "", deck, importedAt: 0 }],
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  await page.getByRole("button", { name: "Choisir un deck" }).click();
+  await page.locator(".deck-table tbody tr", { hasText: "Deck stats" }).locator("td.deck-name").click();
+  await page.getByTestId("onglet-stats").click();
+  await expect(page.getByTestId("stats-resume")).toContainText("100 cartes · 39 terrains · 61 autres cartes");
+  await expect(page.getByTestId("courbe-3")).toHaveAttribute("data-count", "3");
+  await expect(page.getByTestId("courbe-1")).toHaveAttribute("data-count", "58");
+  await expect(page.getByTestId("couleur-G")).toHaveAttribute("data-pips", "3");
+  await expect(page.getByTestId("couleur-G")).toHaveAttribute("data-sources", "36");
+  await expect(page.getByTestId("couleur-U")).toHaveAttribute("data-sources", "3");
+  await page.getByTestId("onglet-hand").click();
+  await expect(page.getByTestId("carte-main")).toHaveCount(7);
+  await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "0");
+  // Premier mulligan gratuit : toujours 7 cartes à garder.
+  await page.getByTestId("mulligan").click();
+  await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "1");
+  await expect(page.getByTestId("main-dessous")).toHaveCount(0);
+  // Deuxième : une carte à remettre sous la bibliothèque.
+  await page.getByTestId("mulligan").click();
+  await expect(page.getByTestId("main-dessous")).toContainText("1 carte");
+  await page.getByTestId("carte-main").first().click();
+  await expect(page.locator('[data-testid="carte-main"][data-dimmed="true"]')).toHaveCount(1);
+  await page.getByTestId("nouvelle-main").click();
+  await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "0");
+  await page.screenshot({ path: "e2e-captures/stats-deck.png" });
+});
