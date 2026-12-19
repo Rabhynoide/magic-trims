@@ -710,6 +710,11 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
   }
   // Skarrgan Skybreaker : « {1}, Sacrifice this creature: It deals damage equal to its power to any target » (« it » est la source sacrifiée, sa force en dernière information connue).
   const effects = parseSpellEffects(cost.sacrificeSelf ? body.replace(/^(?:[^—]+ — )?It deals damage equal to its (power|toughness) /i, "~ deals damage equal to its $1 ") : body, "~");
+  // The Guardian of Forever : « Sacrifice another nontoken creature: Return that card … » : une capacité activée n'a pas de carte d'événement (la carte sacrifiée n'est pas suivie).
+  if (effects.effects.some((e) => e.type === "eventCardToHandAtEnd" && e.toBattlefield)) {
+    effects.effects = effects.effects.filter((e) => !(e.type === "eventCardToHandAtEnd" && e.toBattlefield));
+    effects.unknown.push(body);
+  }
   // Canalisation (« Discard this card ») : depuis la main.
   const zone = cost.discardSelf || cost.fromHand || effects.effects.some((e) => e.type === "putSelfFromHand") ? "hand" : cost.fromGraveyard || effects.effects.some((e) => (e.type === "returnSelf" && !e.anyZone) || e.type === "returnSelfToBattlefield") ? "graveyard" : "battlefield";
   // Capacité de mana (605.1a) : elle peut ajouter du mana, n'a pas de cible et n'est pas une capacité de loyauté. Un effet en plus

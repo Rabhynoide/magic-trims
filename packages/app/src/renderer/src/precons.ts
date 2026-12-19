@@ -79,7 +79,7 @@ export function preconEntries(p: Precon, oracle: PreconOracle): { card: SupportC
 }
 
 /** Liste texte du deck, lue par l'import habituel (Scryfall). */
-function preconText(p: Precon): string {
+export function preconText(p: Precon): string {
   return `Commander\n${p.commanders.join("\n")}\n\nDeck\n${p.cards.join("\n")}\n`;
 }
 

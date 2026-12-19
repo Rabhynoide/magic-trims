@@ -131,6 +131,11 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "grantAll", filter: prevGoad.each, keywords: [CANT_BLOCK], power: 0, toughness: 0, ...(/this turn/i.test(m[1] ?? "") ? {} : { untilNextTurn: true }) });
     return true;
   }
+  // Kang, Suspicious Captain : « Choose target creature an opponent controls. ~ and that creature are goaded for as long as you control ~. » (la cible vient de la phrase précédente ; 611.2b : durée liée à la source).
+  if (/^~ and that creature are goaded for as long as you control ~$/i.test(s) && result.targets.length > 0) {
+    result.effects.push({ type: "goad", targets: [result.targets.length - 1], withSelf: true, whileYouControlSource: true });
+    return true;
+  }
   if ((m = /^for each opponent, goad up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Sontaran General : une cible par adversaire ; « Those creatures can't block this turn » : les mêmes cibles.
     const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };

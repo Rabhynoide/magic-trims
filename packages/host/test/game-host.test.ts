@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chooseBotAction, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
+import { chooseBotAction, ENGINE_VERSION, GameReplay, replaySource, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
 import { GameHost, type ConnectionIdentity, type GameHostOptions, type GameReport, type HostSnapshot } from "../src/game-host.js";
 import { packGameLog, unpackGameLog } from "../src/game-log.js";
 import { fakeDeck, fakeBotDeck } from "./helpers.js";
@@ -180,6 +180,40 @@ describe("salon", () => {
     conns[0]!.send({ type: "configure", config: { mode: "freeForAll", maxBracket: 2 } });
     conns[0]!.send({ type: "start" });
     expect(conns[0]!.last("error").message).toMatch(/^Decks au-dessus de la tranche 2 : /);
+  });
+
+  it("table « deck aléatoire pour tous » : tranche choisie avant le tirage, decks attribués par l'hôte", () => {
+    const { conns, welcomes } = setup(2);
+    const [alice, bruno] = welcomes.map((w) => w.playerId) as [string, string];
+    const strong = fakeDeck("Fort");
+    const names = ["Mana Vault", "Grim Monolith", "Mishra's Workshop", "Rhystic Study"];
+    strong.cards.slice(0, 4).forEach((e, i) => (e.card.name = names[i]!));
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 7 } } });
+    expect(conns[0]!.last("error").message).toMatch(/Tirage des decks invalide/);
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 2 } } });
+    expect(conns[0]!.last("lobby").lobby.config.randomDecks).toEqual({ pool: "precons", bracket: 2 });
+    // Les joueurs ne choisissent plus leur deck ; seul l'hôte tire, et seulement des decks de la tranche choisie.
+    conns[1]!.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    expect(conns[1]!.last("error").message).toMatch(/tirés au sort/);
+    conns[1]!.send({ type: "assignDecks", decks: [{ playerId: bruno, name: "X", deck: fakeDeck("X") }] });
+    expect(conns[1]!.last("error").message).toMatch(/hôte/i);
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "A", deck: fakeDeck("A") }, { playerId: bruno, name: "Fort", deck: strong }] });
+    expect(conns[0]!.last("error").message).toMatch(/pas de la tranche 2/);
+    expect(conns[0]!.last("lobby").lobby.players.every((p) => p.deck === null)).toBe(true);
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toMatch(/Tire d'abord les decks/);
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "Précon A", deck: fakeDeck("A") }, { playerId: bruno, name: "Précon B", deck: fakeDeck("B") }] });
+    const lobby = conns[1]!.last("lobby").lobby;
+    expect(lobby.players.map((p) => p.drawnDeck)).toEqual(["Précon A", "Précon B"]);
+    expect(lobby.players[1]!.ready).toBe(true);
+    expect(lobby.players[1]!.deck!.commanders).toEqual(["B Commander"]);
+    // Tranche changée : les decks tirés ne valent plus.
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 3 } } });
+    expect(conns[0]!.last("lobby").lobby.players.every((p) => p.deck === null && p.drawnDeck === undefined)).toBe(true);
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 2 } } });
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "Précon A", deck: fakeDeck("A") }, { playerId: bruno, name: "Précon B", deck: fakeDeck("B") }] });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("lobby").lobby.started).toBe(true);
   });
 
   it("permet à l'hôte d'exclure un joueur avant la partie", () => {
@@ -709,6 +743,14 @@ describe("historique des parties", () => {
     expect(log.players[0]!.deck.cards).toHaveLength(99);
     expect(log.log.length).toBeGreaterThan(0);
     expect(log.cardNames && Object.values(log.cardNames)).toContain("Alice Commander");
+    // Replay : l'état de départ et les actions acceptées redonnent la fin de la partie.
+    const source = replaySource(log);
+    if ("error" in source) throw new Error(source.error);
+    expect(source.engine).toBe(ENGINE_VERSION);
+    const replay = new GameReplay(source);
+    while (!replay.prepare(1000));
+    expect(replay.stopped).toBeNull();
+    expect(replay.stateAt(replay.total).players[bruno.last("welcome").playerId]!.hasConceded).toBe(true);
     // La partie peut continuer à la main : pas de second envoi.
     expect(host.state).not.toBeNull();
     bruno.send({ type: "action", action: { type: "nextStep" } });

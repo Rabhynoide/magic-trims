@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -570,6 +570,7 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
 });
 
+<<<<<<< HEAD
 test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec mulligan", async () => {
   const deck = fakeDeck("Stats");
   const carte = (i: number) => deck.cards[i]!.card;
@@ -609,6 +610,37 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
   await page.getByTestId("nouvelle-main").click();
   await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "0");
   await page.screenshot({ path: "e2e-captures/stats-deck.png" });
+=======
+test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas, tours)", async () => {
+  const journal = journalReplay();
+  appli = await lancerAccueil({}, { "logs-parties-bots/partie-bots-2026-12-18-21-40-00-e2e-repl-interrompue.json": JSON.stringify(journal) });
+  const { page } = appli;
+  await page.getByTestId("onglet-historique").click();
+  await expect(page.getByTestId("replays-locaux")).toContainText("Alice (Alice Commander)");
+  await page.getByTestId("replay-local").first().click();
+  await expect(page.getByTestId("replay")).toBeVisible();
+  const position = page.getByTestId("replay-position");
+  await expect(position).toHaveAttribute("data-total", String(journal.actions.filter((a) => a.refused === undefined).length));
+  await expect(position).toHaveAttribute("data-etape", "0");
+  // Pas à pas : chaque clic avance jusqu'à la prochaine ligne du journal.
+  await page.getByTestId("replay-suivant").click();
+  await expect(position).not.toHaveAttribute("data-etape", "0");
+  await page.getByTestId("replay-precedent").click();
+  await expect(position).toHaveAttribute("data-etape", "0");
+  // Tour suivant : le tour 2 commence (Bruno).
+  await page.getByTestId("replay-tour-suivant").click();
+  await expect(position).toContainText("Tour 2");
+  await page.getByTestId("replay-tour-precedent").click();
+  await expect(position).toContainText("Tour 1");
+  // Lecture jusqu'au bout, puis retour à l'accueil.
+  await page.getByTestId("replay-vitesse").selectOption("3");
+  await page.getByTestId("replay-lecture").click();
+  await expect(position).toHaveAttribute("data-etape", "3", { timeout: 10_000 });
+  await expect(page.getByTestId("replay-lecture")).toContainText("Lecture");
+  await page.screenshot({ path: "e2e-captures/replay.png" });
+  await page.getByTestId("replay-quitter").click();
+  await expect(page.getByTestId("replays-locaux")).toBeVisible();
+>>>>>>> origin/main
 });
 
 test("signalement : un clic molette sur une carte la met en évidence quelques secondes, avec le nom de qui la montre", async () => {
@@ -663,4 +695,45 @@ test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, 
   await expect(page.getByTestId("recap-gros-tour")).toContainText("Plus gros tour");
   await expect(page.getByTestId("recap-mvp")).toContainText("Carte MVP");
   await expect(recap).toBeVisible();
+});
+
+test("salon : table « préconstruit aléatoire pour tous », tranche choisie avant le tirage", async () => {
+  const deck = fakeDeck("Perso");
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-perso",
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  const choixDecks = page.getByTestId("choix-decks-table");
+  await expect(choixDecks).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Ajouter un bot").selectOption("deck-perso");
+  await expect(page.locator(".player-list li")).toHaveCount(2);
+  await expect(choixDecks.locator("option")).toHaveText(["Chacun choisit son deck", "Préconstruit aléatoire pour tous", "Préconstruit ou deck de la communauté, aléatoire pour tous"]);
+  await choixDecks.selectOption("precons");
+  const tranche = page.getByTestId("tranche-tirage");
+  await expect(tranche.locator("option")).toHaveText(["Tranche 2", "Tranche 3", "Tranche 4"]);
+  await tranche.selectOption("2");
+  // Les decks d'avant ne comptent plus : il faut tirer.
+  await expect(page.getByTestId("mon-deck-tire")).toContainText("tirés au sort");
+  const possibles = page.getByTestId("decks-possibles");
+  await expect(possibles).toHaveAttribute("data-nombre", /^[1-9]\d*$/, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeDisabled();
+  // Hors ligne, pas de Scryfall : chaque préconstruit possible a déjà sa copie dans « Mes decks » (petit deck de la tranche 2).
+  const ids = ((await possibles.getAttribute("data-candidats")) ?? "").split("\n").filter(Boolean);
+  await page.evaluate((liste) => {
+    const carte = (nom: string, type: string) => ({ id: nom, name: nom, typeLine: type, manaCost: "", manaValue: 0, colors: [], colorIdentity: [], oracleText: "" });
+    const decks = JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]");
+    for (const id of liste) {
+      decks.push({ id: `precon-${id}`, name: id, text: "", importedAt: 0, preconId: id, deck: { commanders: [carte(`Cmd ${id}`, "Legendary Creature — Elf")], cards: [{ card: carte("Forest", "Basic Land — Forest"), quantity: 99 }] } });
+    }
+    localStorage.setItem("magic-trims.decks", JSON.stringify(decks));
+  }, ids);
+  await page.getByTestId("tirer-decks").click();
+  const tires = page.locator('[data-testid^="deck-tire-"]');
+  await expect(tires).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByTestId("mon-deck-tire")).toContainText("Deck tiré au sort");
+  await expect(page.getByTestId("tirer-decks")).toContainText("Retirer les decks");
+  await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled();
+  await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-deck-aleatoire.png" });
 });

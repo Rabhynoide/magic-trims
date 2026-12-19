@@ -167,6 +167,11 @@ export class GameClient {
     this.send({ type: "start" });
   }
 
+  /** Table « deck aléatoire pour tous » : le deck tiré pour chaque joueur (hôte seulement). */
+  assignDecks(decks: { playerId: PlayerId; name: string; deck: ResolvedDeck }[]): void {
+    this.send({ type: "assignDecks", decks });
+  }
+
   addBot(deck: ResolvedDeck, level?: BotLevel): void {
     this.send({ type: "addBot", deck, ...(level ? { level } : {}) });
   }

@@ -2,6 +2,68 @@ import { useCallback, useEffect, useState } from "react";
 import { deckStats, formatDuration, GAME_MODES, playerStats, winRate, type GameHistoryEntry } from "@magic-trims/core";
 import { session } from "../session";
 import { storage } from "../storage";
+import { replayStore, replayTitle } from "../replay-store";
+import type { LocalReplay } from "../../../shared/api";
+
+/** Ouvre l'écran de replay, ou dit pourquoi la partie ne peut pas être revue. */
+function openReplay(log: Parameters<typeof replayStore.open>[0] | null, fallbackTitle?: string): void {
+  if (!log) return;
+  const error = replayStore.open(log, replayTitle(log.summary) || fallbackTitle || "Partie");
+  if (error) session.toast(error);
+}
+
+/** Revoir une partie contre des bots gardée sur ce PC, ou un journal choisi (téléchargé de l'historique, rapport de bug). */
+function LocalReplays() {
+  const api = window.magic?.replay;
+  const [games, setGames] = useState<LocalReplay[] | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  useEffect(() => {
+    if (!api) return;
+    void api.listLocal().then(setGames, () => setGames([]));
+  }, [api]);
+  if (!api) return null;
+  const open = async (file: string | null) => {
+    setOpening(file ?? "");
+    try {
+      openReplay(file === null ? await api.openFile() : await api.readLocal(file));
+    } catch {
+      session.toast("Ce fichier n'est pas un journal de partie lisible.");
+    } finally {
+      setOpening(null);
+    }
+  };
+  return (
+    <div className="play-block" data-testid="replays-locaux">
+      <div className="panel-title">
+        <h3>Revoir une partie contre des bots</h3>
+        <button data-testid="replay-ouvrir-fichier" disabled={opening !== null} onClick={() => void open(null)} title="Un journal de partie (.json) : téléchargé de l'historique, partie contre des bots, rapport de bug">
+          Ouvrir un journal…
+        </button>
+      </div>
+      {games !== null && games.length === 0 && <p className="hint">Aucune partie contre des bots sur ce PC pour l'instant.</p>}
+      {games !== null && games.length > 0 && (
+        <ul className="replay-list">
+          {games.map((g) => (
+            <li key={g.file}>
+              <button
+                className="link"
+                data-testid="replay-local"
+                disabled={!g.canReplay || opening !== null}
+                title={g.canReplay ? "Revoir la partie" : "Partie jouée avant l'arrivée du replay : elle ne peut pas être revue"}
+                onClick={() => void open(g.file)}
+              >
+                {opening === g.file ? "…" : "▶ Revoir"}
+              </button>{" "}
+              {new Date(g.summary.endedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} ·{" "}
+              {g.summary.players.map((p) => `${p.winner ? "🏆 " : ""}${p.name} (${p.commanders.join(" / ") || "sans commandant"})`).join(", ")}
+              {!g.finished && <span className="hint"> · interrompue</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /**
  * Onglet Historique : les parties terminées du groupe d'amis (serveur central),
@@ -40,6 +102,7 @@ export function HistoryPanel() {
           L'historique est partagé entre les membres du serveur Discord : connecte-toi avec Discord dans l'onglet Jouer, sous ton nom. Les
           parties que tu héberges ensuite, entre vrais joueurs, y seront inscrites toutes seules.
         </p>
+        <LocalReplays />
       </section>
     );
   }
@@ -52,6 +115,15 @@ export function HistoryPanel() {
     setDownloading(null);
     if (!r.ok) session.toast(`Téléchargement impossible : ${r.error}`);
     else if (r.value) session.toast(`Journal enregistré : ${r.value}`, "info");
+  };
+
+  const replay = async (game: GameHistoryEntry) => {
+    if (!api) return;
+    setDownloading(game.id);
+    const r = await api.gameLog(settings, game.id);
+    setDownloading(null);
+    if (!r.ok) session.toast(`Journal indisponible : ${r.error}`);
+    else openReplay(r.value, replayTitle(game));
   };
 
   const stats = playerStats(games);
@@ -162,6 +234,16 @@ export function HistoryPanel() {
                     </td>
                     <td>
                       {g.logSize > 0 ? (
+                        <>
+                        <button
+                          className="link"
+                          data-testid="replay-historique"
+                          title="Revoir la partie étape par étape (lecture, pause, pas à pas)"
+                          disabled={downloading !== null}
+                          onClick={() => void replay(g)}
+                        >
+                          ▶ Revoir
+                        </button>{" "}
                         <button
                           className="link"
                           title={`Journal de partie (${Math.max(1, Math.round(g.logSize / 1024))} Ko), à fournir pour analyser un bug`}
@@ -170,6 +252,7 @@ export function HistoryPanel() {
                         >
                           {downloading === g.id ? "…" : "Journal"}
                         </button>
+                        </>
                       ) : (
                         <span className="hint">—</span>
                       )}
@@ -181,6 +264,7 @@ export function HistoryPanel() {
           </div>
         </>
       )}
+      <LocalReplays />
     </section>
   );
 }

@@ -4,14 +4,23 @@ import { Lobby } from "./screens/Lobby";
 import { Table } from "./screens/Table";
 import { useSession } from "./session";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { ReplayScreen } from "./screens/Replay";
+import { useReplay } from "./replay-store";
 
 export function App() {
   const s = useSession();
+  const replay = useReplay();
   return (
     <>
-      {s.screen === "home" && <Home />}
-      {s.screen === "lobby" && <Lobby />}
-      {s.screen === "game" && s.view && <Table />}
+      {replay && <ReplayScreen key={replay.id} open={replay} />}
+      {/* L'accueil reste monté pendant un replay : on y revient sur le même onglet. */}
+      {s.screen === "home" && (
+        <div style={{ display: replay ? "none" : "contents" }}>
+          <Home />
+        </div>
+      )}
+      {!replay && s.screen === "lobby" && <Lobby />}
+      {!replay && s.screen === "game" && s.view && <Table />}
       <UpdateBanner />
       <TranslationsLoading />
       <div className="toasts" role="status">

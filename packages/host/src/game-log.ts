@@ -18,8 +18,10 @@ export function packGameLog(log: GameLogFile): string {
     let keep = log.actions.length;
     while (packed.length > MAX_PACKED_BYTES && keep > 100) {
       keep = Math.floor(keep / 2);
+      // Sans toutes ses actions, la partie ne peut plus être revue : l'état de départ ne sert plus à rien.
+      const { start: _start, ...rest } = log;
       packed = pack({
-        ...log,
+        ...rest,
         actions: log.actions.slice(-keep),
         truncated: [...(log.truncated ?? []), `actions (seules les ${keep} dernières sont gardées)`],
       });

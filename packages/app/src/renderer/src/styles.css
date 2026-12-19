@@ -3252,6 +3252,40 @@ textarea:focus {
 }
 .deck-card.dimmed {
   opacity: 0.35;
+/* Revoir une partie (écran de replay) */
+.replay-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: rgba(10, 12, 18, 0.85);
+  border: 1px solid var(--accent);
+}
+.replay-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32ch;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.replay-progress {
+  flex: 1;
+  min-width: 120px;
+}
+.replay-warning {
+  flex: none;
+  margin: 4px 0 0;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: rgba(180, 60, 40, 0.85);
+}
 /* Signalement (clic molette) : contour et pastille « X montre ceci », environ 3 s. */
 .card.signaled,
 .player-header.signaled {
@@ -3312,4 +3346,14 @@ textarea:focus {
 }
 .history-recap {
   font-size: 0.85rem;
+}
+
+/* Table « deck aléatoire pour tous » */
+.random-decks {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  margin-bottom: 8px;
+}
+.drawn-deck {
+  color: var(--accent);
 }

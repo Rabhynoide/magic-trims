@@ -172,6 +172,12 @@ export function lireDegats(c: Lecture): boolean {
     result.effects.push({ type: "damageDivided", from, amount: amount(m[1]!) });
     return true;
   }
+  // Tri-Sentinel, Act of Vengeance : « for each opponent, ~ deals 3 damage to up to one target creature that player controls » (une cible par adversaire, 601.2c).
+  if ((m = new RegExp(`^for each opponent, ~ deals ${NUM} damage to up to one target (.+?) that player controls$`, "i").exec(s)) && parsePermanentFilter(m[2]!)) {
+    const filter = { ...parsePermanentFilter(m[2]!)!, controller: "notYou" as const };
+    result.effects.push({ type: "damage", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), amount: amount(m[1]!), fromIndex: true });
+    return true;
+  }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each of (up to )?(${NUM}) (?:other )?(targets|target .+)$`, "i").exec(s)) && eachOfTargets(m[3]!, m[5]!)) {
     // Meteor Blast (sans X), Cast into the Fire : « ~ deals 2 damage to each of up to three target creatures. » : autant de cibles distinctes.
     const specs = eachOfTargets(m[3]!, m[5]!)!;

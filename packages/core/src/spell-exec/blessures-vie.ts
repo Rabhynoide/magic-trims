@@ -240,6 +240,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // Storm : la créature de l'événement, si elle est toujours là.
         const victim = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
         if (victim?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id: victim.instanceId }, amountOf(effect.amount), damageFrom);
+      } else if (effect.fromIndex) {
+        // Une cible par adversaire : chaque cible encore légale reçoit les blessures.
+        const n = amountOf(effect.amount);
+        targets.forEach((to, i) => {
+          if (i >= (effect.target as number) && legal[i]) state.dealt += dealDamage(g, sourceName, to, n, damageFrom);
+        });
       } else if (legal[effect.target]) {
         let to = targets[effect.target]!;
         // Craig Boone : le contrôleur de la créature visée choisit qui subit les blessures (608.2d : choix à la résolution).
