@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Nouvelle carte gérée : River Song (pioche par le dessous de la bibliothèque ; un marqueur +1/+1 et des blessures quand un adversaire regarde, surveille ou fouille sa bibliothèque) (PR 827)
 - Nouvelles cartes gérées (monarque et autres) : Fealty to the Realm (le monarque contrôle la créature enchantée), Tamiyo, Upriser Crowned (marqueurs d'étourdissement), Champions of Minas Tirith (payer X ou ne pas attaquer le monarque), Coin of Fate, Desert Warfare et Unsettled Mariner (PR 826)
 - **Nouveau : stats du deck et mains d'essai** : la fenêtre « cartes du deck » (clic sur le nom d'un deck) a deux onglets de plus. « Stats » : courbe de mana, symboles de couleur face aux sources de mana, types. « Mains d'essai » : tirage de 7 cartes, nouvelle main, mulligan de Commander (le premier est gratuit, puis une carte de moins à remettre sous la bibliothèque) (PR 822).
 - **Table « deck aléatoire pour tous »** : dans le salon, l'hôte peut faire tirer à chaque joueur, bots compris, un préconstruit (ou un deck de la communauté) géré à 100 %, de la tranche choisie avant le tirage (PR 825).
