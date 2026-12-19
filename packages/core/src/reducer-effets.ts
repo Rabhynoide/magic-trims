@@ -215,7 +215,10 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
     if (effect.ifCastAlt && castAltOf !== effect.ifCastAlt) continue;
     if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
-    if (effect.ifMainPhase && !(isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2"))) continue;
+    // Addendum (« if you cast this spell during your main phase ») : la pile ne change pas d'étape, l'étape de la résolution est celle du lancement.
+    const mainPhase = isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2");
+    if (effect.ifMainPhase && !mainPhase) continue;
+    if (effect.ifNotMainPhase && mainPhase) continue;
     c.state.current = effects.indexOf(effect);
     if (effect.type === "villainousChoice") continue;
     // 706.3c : « You may roll again » : le même dé (mêmes modificateurs), puis la table est relue.

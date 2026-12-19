@@ -37,6 +37,8 @@ interface EtatLecture {
   pendingIf: { from: number; cond: NonNullable<Effect["ifControls"]> } | null;
   pendingGraveyard: { from: number; cond: NonNullable<Effect["ifGraveyard"]> } | null;
   pendingMainPhase: number | null;
+  /** Might of Old Krosa : « If you cast this spell during your main phase, … instead » : les effets de la phrase d'avant, à n'appliquer que hors de la phase principale (si la phrase est lue). */
+  pendingMainPhaseInstead: { from: number; to: number } | null;
   /** Beza : « Create a Treasure token if an opponent controls more lands than you » : condition lue par `parseStaticCondition`, vérifiée à la résolution (`ifCond`). */
   pendingCond: { from: number; cond: NonNullable<Effect["ifCond"]> } | null;
   pendingDesignation: { from: number; cond: NonNullable<Effect["ifDesignation"]> } | null;
@@ -93,6 +95,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     pendingIf: null,
     pendingGraveyard: null,
     pendingMainPhase: null,
+    pendingMainPhaseInstead: null,
     pendingCond: null,
     pendingDesignation: null,
     pendingKicked: null,
@@ -358,6 +361,10 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (c.pendingGraveyard) for (const e of result.effects.slice(c.pendingGraveyard.from)) e.ifGraveyard = c.pendingGraveyard.cond;
     c.pendingGraveyard = null;
     if (c.pendingMainPhase !== null) for (const e of result.effects.slice(c.pendingMainPhase)) e.ifMainPhase = true;
+    if (c.pendingMainPhaseInstead && c.pendingMainPhase !== null && result.effects.length > c.pendingMainPhase) {
+      for (const e of result.effects.slice(c.pendingMainPhaseInstead.from, c.pendingMainPhaseInstead.to)) e.ifNotMainPhase = true;
+    }
+    c.pendingMainPhaseInstead = null;
     if (c.pendingNoCounters) for (const e of result.effects.slice(c.pendingNoCounters.from)) e.ifSelfNoCounters = c.pendingNoCounters.kind;
     c.pendingNoCounters = null;
     if (c.pendingSelfCounters) for (const e of result.effects.slice(c.pendingSelfCounters.from)) e.ifSelfCounters = { kind: c.pendingSelfCounters.kind, atLeast: c.pendingSelfCounters.atLeast, ...(c.pendingSelfCounters.event ? { event: true } : {}) };
@@ -431,6 +438,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     result.unknown.length = snap.unknown;
     c.pendingIf = c.pendingGraveyard = c.pendingTargetIs = c.pendingNoCounters = c.pendingSelfCounters = c.pendingXAtLeast = c.pendingCastAlt = c.pendingFlip = c.pendingClash = c.pendingVote = c.pendingPerVote = c.pendingThisWay = null;
     c.pendingPrevented = null;
+    c.pendingMainPhaseInstead = null;
     c.pendingMainPhase = c.pendingCond = c.pendingKicked = c.pendingDesignation = c.pendingGift = c.pendingPaid = c.pendingFromHand = null;
     c.pendingKickedWith = {};
   };

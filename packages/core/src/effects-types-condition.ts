@@ -26,6 +26,8 @@ export type Effect = EffectBase & {
   ifExiledSubtype?: string;
   /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
   ifMainPhase?: boolean;
+  /** Might of Old Krosa : la phrase remplacée par « If you cast this spell during your main phase, … instead » : seulement hors de sa phase principale. */
+  ifNotMainPhase?: boolean;
   /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
   ifKicked?: boolean;
   /** Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » : ce coût-là a été payé. */

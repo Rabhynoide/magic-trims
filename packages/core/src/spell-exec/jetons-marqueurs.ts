@@ -1,7 +1,7 @@
 import { tapCard } from "../reducer-permanents.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
-import { counterLabel } from "../counters.js";
+import { counterLabel, playerCounterAmount } from "../counters.js";
 import { type Effect, isLegalTarget, matchesPermanent, parseToken } from "../effects.js";
 import { addContinuousEffect } from "../layers.js";
 import { lifeSharers } from "../modes.js";
@@ -807,7 +807,10 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       // Malevolent Hermit : le contrôleur du sort a choisi de payer (le paiement a eu lieu en répondant).
-      if ((effect.unlessPay || effect.unlessPayPer) && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+      // Bring the Ending (Corrupted) : avec assez de marqueurs, le contrôleur du sort n'a pas pu payer (aucun choix ne lui a été posé).
+      const noPay = !!effect.noPayIf && playerCounterAmount(g.players[c.controllerId]!, effect.noPayIf.counter) >= effect.noPayIf.atLeast;
+      if (noPay) log(g, null, `${g.players[c.controllerId]!.name} a ${plural(effect.noPayIf!.atLeast, "marqueur")} ${effect.noPayIf!.counter === "poison" ? "poison" : effect.noPayIf!.counter} ou plus : ${name} est contré(e) sans paiement possible.`);
+      if (!noPay && (effect.unlessPay || effect.unlessPayPer) && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
         log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé le coût demandé.`);
         break;
       }

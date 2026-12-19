@@ -22,7 +22,7 @@ export type EffectPart3 =
   /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */
   /** Reverse the Polarity : « Counter all other spells. » (sorts seulement, pas les capacités ; le sort qui résout n'est pas compté). */
   | { type: "counterAllSpells" }
-  | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop" }
+  | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop"; /** Bring the Ending (Corrupted) : « Counter that spell instead if its controller has three or more poison counters » : pas de paiement possible si le contrôleur du sort a au moins N marqueurs. */ noPayIf?: { counter: string; atLeast: number } }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
   | { type: "spellToZone"; target?: number; /** Krark, the Thumbless : « return that spell to its owner's hand » (le sort de l'événement). */ event?: boolean; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */

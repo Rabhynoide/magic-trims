@@ -39,3 +39,8 @@ export function counterKey(word: string): string {
 export function counterLabel(key: string): string {
   return LABELS[key] ?? key;
 }
+
+/** Marqueurs d'un joueur (104.3d, 122.1) : le poison est tenu à part (`poison`), les autres dans `counters` (rad, expérience, énergie…). */
+export function playerCounterAmount(p: { poison: number; counters?: Record<string, number | undefined> }, kind: string): number {
+  return kind === "poison" ? p.poison : (p.counters?.[kind] ?? 0);
+}
