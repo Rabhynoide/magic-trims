@@ -5,6 +5,7 @@ import { Card } from "../../components/Card";
 import { battlefieldRow, cardImage, cardName, manaSymbolUrl } from "../../cards";
 import { libraryTopItems } from "../../menus";
 import { session, useSession } from "../../session";
+import { useSignaledBy } from "../../signals";
 import { sleeveCss } from "../../sleeves";
 import { ui, useUi } from "../../ui-store";
 import { act, type ZoneTarget, sameSide, hasPriority, useDrop, tapOrProduce, targetProps, playCard, openCardMenu } from "./utils";
@@ -67,6 +68,7 @@ export function PlayerArea(props: {
   const size = props.compact ? "tiny" : "small";
   const { targeting, boardPick } = useUi();
   const stackTargets = useStackTargets();
+  const signaledBy = useSignaledBy("player", playerId);
   const playerTarget = targeting?.specs[targeting.chosen.length]?.player && !p.hasConceded;
 
   // Une Aura ou un Équipement s'affiche sur la carte hôte, même si celle-ci est
@@ -160,7 +162,17 @@ export function PlayerArea(props: {
       className={`player-area ${props.compact ? "compact" : "mine"} ${active ? "active" : ""} ${eliminated ? "eliminated" : ""}`}
       style={sleeve ? ({ "--sleeve": sleeve } as React.CSSProperties) : undefined}
     >
-      <header className={`player-header ${stackTargets.players.has(playerId) ? "stack-targeted" : ""}`} data-player-id={playerId}>
+      <header
+        className={`player-header ${stackTargets.players.has(playerId) ? "stack-targeted" : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
+        data-player-id={playerId}
+        data-signale={signaledBy.length > 0 ? signaledBy.join(", ") : undefined}
+        onMouseDown={(e) => {
+          // Clic molette sur l'en-tête : montre ce joueur aux autres.
+          if (e.button !== 1) return;
+          e.preventDefault();
+          session.signal({ kind: "player", id: playerId });
+        }}
+      >
         <strong className="player-name">{p.name}</strong>
         {playerTarget && (
           <button className="primary small" onClick={() => ui.pickTarget({ kind: "player", id: playerId })}>
