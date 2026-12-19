@@ -651,7 +651,7 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
       if (spec && modesAtCast(effects)) {
         modeLists.length = 0;
         const max = modesMax(spec, controlsCommander(g, playerId));
-        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length === 1 || l.length === spec.list.length));
+        modeLists.push(...subsets(spec.list.map((_, i) => i), Math.max(1, spec.min), max, ctx.limit, ctx).filter((l) => !spec.entwine || l.length <= spec.max || l.length === spec.list.length));
       }
       for (const modes of modeLists) {
         const flat = effects && modes ? kickerEffects(flattenModes(effects, modes), kick) : effects;
@@ -694,6 +694,13 @@ function castVariants(ctx: Ctx, card: CardInstance): void {
 function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof spellEffectsOf>, action: Cast): void {
   const { g, playerId } = ctx;
   const mine = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => g.cards[id]!.controllerId === playerId && id !== card.instanceId);
+  // Sephara : coût alternatif « engager N créatures dégagées » : les N premières qui conviennent (pas toutes les combinaisons).
+  if (action.alternative && effects?.alternativeTap) {
+    const { filter, count } = effects.alternativeTap;
+    const altTap = mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, filter, playerId)).slice(0, count);
+    if (altTap.length === count) offer(ctx, { ...action, altTap });
+    return;
+  }
   if (effects?.sacrifice) {
     for (const sacrifice of mine.filter((id) => matchesPermanent(g, g.cards[id]!, effects.sacrifice!, playerId))) offer(ctx, { ...action, sacrifice });
     return;

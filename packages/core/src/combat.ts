@@ -384,6 +384,11 @@ export function cantAttackAlone(g: GameState, card: CardInstance): boolean {
   return staticsOfKind(g, card, "attackAlone").some((s) => s.kind === "attackAlone");
 }
 
+/** « ~ can only attack alone » (508.1c) : aucune autre créature ne peut attaquer avec elle. */
+export function canOnlyAttackAlone(g: GameState, card: CardInstance): boolean {
+  return staticsOfKind(g, card, "onlyAttackAlone").some((s) => s.kind === "onlyAttackAlone");
+}
+
 /** « ~ can't block alone », « ~ can't attack or block alone » (509.1b) : une autre créature doit aussi bloquer. */
 export function cantBlockAlone(g: GameState, card: CardInstance): boolean {
   return staticsOf(g, card).some((s) => s.kind === "blockAlone" || (s.kind === "attackAlone" && s.block));

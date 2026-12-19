@@ -383,6 +383,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     // Wyll's Reversal : « with one or more targets » ; Radiant Performer : « that targets only a single permanent or player ».
     if (spec.withTargets && !(card.targets?.length)) return false;
     if (spec.targetsYours && !(card.targets ?? []).some((t) => (t.kind === "player" && t.id === casterId) || (t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId && /\bCreature\b/.test(faceData(g, g.cards[t.id]!).typeLine)))) return false;
+    if (spec.targetsYouPlayer && !(card.targets ?? []).some((t) => t.kind === "player" && t.id === casterId)) return false;
     if (spec.targetsYourPermanent && !(card.targets ?? []).some((t) => t.kind === "card" && g.cards[t.id]?.zone === "battlefield" && g.cards[t.id]!.controllerId === casterId)) return false;
     if (spec.onlyPermanentOrPlayer) {
       const only = card.targets?.length === 1 ? card.targets[0]! : undefined;
@@ -506,7 +507,7 @@ export function modesAtCast(effects: SpellEffects | null | undefined): boolean {
 export function modesCost(effects: SpellEffects | null | undefined, chosen: number[] | undefined): string {
   const escalate = effects?.escalate?.mana ? effects.escalate.mana.repeat(Math.max(0, (chosen?.length ?? 0) - 1)) : "";
   // Intrication (702.42a) : choisir tous les modes coûte le coût d'intrication en plus.
-  const entwine = effects?.modes?.entwine && (chosen?.length ?? 0) > 1 ? effects.modes.entwine : "";
+  const entwine = effects?.modes?.entwine && (chosen?.length ?? 0) > effects.modes.max ? effects.modes.entwine : "";
   return (chosen ?? []).map((i) => effects?.modes?.list[i]?.cost ?? "").join("") + escalate + entwine;
 }
 
@@ -594,12 +595,23 @@ export function flattenModes(effects: SpellEffects, chosen: number[] | undefined
 }
 
 /** Effets d'une carte sur sa face visible, s'il s'agit d'un éphémère ou d'un rituel. */
+/**
+ * Sephara, Sky's Blade : la ligne « You may pay {W} and tap four untapped creatures you control with flying rather than pay this
+ * spell's mana cost » d'une carte de permanent (coût alternatif imprimé, 118.9), ou `null`. Seule cette ligne est lue comme un sort.
+ */
+export function printedAlternativeLine(oracleText: string): string | null {
+  return oracleText.split("\n").find((l) => /^you may pay .+ rather than pay (?:this spell's|~'s|[A-Z][^,.]*'s) mana cost\.?$/i.test(l)) ?? null;
+}
+
 export function spellEffectsOf(g: GameState, card: CardInstance, faceIndex = card.faceIndex, alternative = card.alternative ?? false, gift = !!card.giftTo, kick: KickState = card): SpellEffects | null {
   const data = g.cardData[card.cardId];
   if (!data) return null;
   const face = data.faces?.[faceIndex];
   const typeLine = face?.typeLine ?? data.typeLine;
-  if (!RE_EPHEMERE_RITUEL.test(typeLine)) return null;
+  if (!RE_EPHEMERE_RITUEL.test(typeLine)) {
+    const line = printedAlternativeLine(face?.oracleText ?? data.oracleText);
+    return line ? parseSpellEffects(line, face?.name ?? data.name, { alternative }) : null;
+  }
   return giftEffects(kickerEffects(flattenModes(parseSpellEffects(face?.oracleText ?? data.oracleText, face?.name ?? data.name, { alternative }), card.modes?.chosen), kick), gift);
 }
 

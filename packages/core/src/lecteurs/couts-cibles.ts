@@ -377,6 +377,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "eachDealsDamage", filter, amount: amount(m[2]!) as number, to: /^that/i.test(m[3]!) ? "event" : target(playerTarget(m[3]!) as TargetSpec) });
     return true;
   }
+  // Geode Golem : « you may cast your commander from the command zone without paying its mana cost ».
+  if (/^(?:you may )?cast your commander from the command zone without paying its mana cost$/i.test(s)) {
+    result.effects.push({ type: "castCommanderFree" });
+    return true;
+  }
   if (/^you may cast a spell from your hand without paying its mana cost$/i.test(s)) {
     // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat).
     result.effects.push({ type: "castFromHandFree" });
@@ -452,6 +457,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
   // Wrenn and Seven 0 : « Put any number of land cards from your hand onto the battlefield tapped. » (autant de cartes du filtre qu'on veut).
   if ((m = /^(?:you may )?put any number of (.+?) cards from your hand onto the battlefield( tapped)?$/i.exec(s)) && putHandFilter(m[1]!)) {
     result.effects.push({ type: "putFromHand", filter: putHandFilter(m[1]!)!, any: true, ...(m[2] ? { tapped: true } : {}), haste: false, sacrificeAtEnd: false });
+    return true;
+  }
+  // Kaalia of the Vast : « you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent ».
+  if ((m = /^(?:you may )?put an? (.+?) card from your hand onto the battlefield tapped and attacking (that opponent|that player)$/i.exec(s)) && putHandFilter(m[1]!)) {
+    result.effects.push({ type: "putFromHand", filter: putHandFilter(m[1]!)!, attacking: true, sameDefender: true, haste: false, sacrificeAtEnd: false });
     return true;
   }
   if ((m = /^(?:you may )?put an? (.+?) card(?: (with .+?))? from your hand onto the battlefield( tapped)?$/i.exec(s)) &&

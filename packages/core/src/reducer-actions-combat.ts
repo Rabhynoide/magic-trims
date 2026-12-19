@@ -4,7 +4,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
 import { goadersOf, attackTaxPerCreature, attackTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
-import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { blockRestriction, cantAttackAlone, canOnlyAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { assertActive, currentTypeLine } from "./reducer-mana.js";
@@ -74,6 +74,11 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       if (attackers.length === 1) {
         const solo = g.cards[attackers[0]!.cardId];
         if (solo && cantAttackAlone(g, solo)) throw new ActionError(`${cardName(g, solo)} ne peut pas attaquer seule.`);
+      }
+      // « ~ can only attack alone » (508.1c) : elle ne peut pas attaquer avec d'autres créatures.
+      if (attackers.length > 1) {
+        const loner = attackers.map((a) => g.cards[a.cardId]).find((c) => c && canOnlyAttackAlone(g, c));
+        if (loner) throw new ActionError(`${cardName(g, loner)} ne peut attaquer que seule.`);
       }
       if (attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
       // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).

@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -213,7 +213,9 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           const parsed =
             /\b(Instant|Sorcery)\b/.test(f.typeLine)
               ? parseSpellEffects(spellText, f.oracleName, { alternative })
-              : null;
+              : printedAlternativeLine(spellText)
+                ? parseSpellEffects(printedAlternativeLine(spellText)!, f.oracleName, { alternative })
+                : null;
           // Toxic Deluge : X PV payés en coût supplémentaire.
           if (parsed?.payLifeX && x === undefined) {
             const value = await ui.ask("Valeur de X (PV à payer)", "1", "number");
@@ -327,6 +329,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
             if (!cards) return;
             extraCosts.push({ cards });
+          }
+          // Sephara : coût alternatif « payer {W} et engager quatre créatures dégagées » : les permanents à engager.
+          const altTap: string[] = [];
+          if (alternative && effects?.alternativeTap) {
+            const { filter, count } = effects.alternativeTap;
+            const chosen = await ui.chooseCards(cardName(view, card), id, { label: `${permanentLabel(filter)} dégagé(e) à engager (coût alternatif)`, permanent: { ...filter, state: "untapped" }, choice: true }, count, count);
+            if (!chosen) return;
+            altTap.push(...chosen);
           }
           // Escalade (702.120) : une créature dégagée à engager par mode choisi au-delà du premier.
           const escalateTap: string[] = [];
@@ -477,6 +487,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
             ...(sacrifice ? { sacrifice } : {}),
             ...(tapCost ? { tapCost } : {}),
             ...(extraCosts.length > 0 ? { extraCosts } : {}),
+            ...(altTap.length > 0 ? { altTap } : {}),
             ...(escalateTap.length > 0 ? { escalateTap } : {}),
             ...(alternative ? { alternative } : {}),
             ...(castAlt ? { castAlt } : {}),
@@ -512,7 +523,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       const items: MenuItem[] = [{ label: `Lancer ${f.name}${f.manaCost ? ` ${f.manaCost}` : ""}`, onClick: cast(false) }];
       // Coût alternatif (Baleful Mastery) : une seconde entrée.
       const faceText = (faces ? faces[f.face ?? 0]?.oracleText : data.oracleText) ?? "";
-      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.oracleName) : undefined;
+      const altEffects = /\b(Instant|Sorcery)\b/.test(f.typeLine) ? parseSpellEffects(faceText, f.oracleName) : printedAlternativeLine(faceText) ? parseSpellEffects(printedAlternativeLine(faceText)!, f.oracleName) : undefined;
       const alt = altEffects?.alternativeCost;
       if (alt && altEffects?.alternativeIf === "commander") items.push({ label: `Lancer ${f.name} sans payer son coût (si tu contrôles un commandant)`, onClick: cast(true) });
       // Surcharge (Cyclonic Rift) : « target » devient « each », sans cible à choisir.
@@ -525,6 +536,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
       else if (alt && altEffects?.alternativeOpponentLife) items.push({ label: `Lancer ${f.name} en faisant gagner ${altEffects.alternativeOpponentLife} PV à un adversaire (coût alternatif)`, onClick: cast(true) });
       // Force of Vigor : exiler une carte de la couleur demandée de sa main à la place du coût de mana.
       // Flare of Fortitude : sacrifier une créature à la place du coût de mana.
+      else if (alt && altEffects?.alternativeTap) items.push({ label: `Lancer ${f.name} en payant ${alt} et en engageant ${altEffects.alternativeTap.count} ${permanentLabel(altEffects.alternativeTap.filter)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeSacrifice) items.push({ label: `Lancer ${f.name} en sacrifiant ${permanentLabel(altEffects.alternativeSacrifice)} (coût alternatif)`, onClick: cast(true) });
       else if (alt && altEffects?.alternativeExileColor) items.push({ label: `Lancer ${f.name} en exilant une carte de ta main (coût alternatif)`, onClick: cast(true, undefined, altEffects.alternativeExileColor) });
       else if (alt) items.push({ label: `Lancer ${f.name} pour ${alt} (coût alternatif)`, onClick: cast(true) });

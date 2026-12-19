@@ -126,6 +126,10 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   }
   if ((m = /^the number of (\+1\/\+1|-1\/-1|\w+) counters on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(m[1]!) } };
   if (/^the number of times (?:it|~|he|she|this spell|this creature) was kicked$/i.test(t)) return { q: { kicks: true } };
+  // Ancient Gold Dragon : « roll a d20. Create a number of … tokens equal to the result » (dé de l'effet précédent).
+  if (/^the result$/i.test(t)) return { q: { dieRoll: true } };
+  // Painful Truths (converge) : « the number of colors of mana spent to cast ~ ».
+  if (/^the number of colors of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Surgehacker Mech : « twice the number of Vehicles you control ».
   if ((m = /^twice the number of (.+)$/i.exec(t))) {
     const q = countOf(m[1]!);

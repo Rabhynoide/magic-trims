@@ -92,6 +92,12 @@ export function parseDigPicks(next: string[], oneOfAny = false): { picks: DigPic
       picks.push({ types: [], to: "cast" });
       continue;
     }
+    // Kaalia, Zenith Seeker : « You may reveal an Angel card, a Demon card, and/or a Dragon card from among them and put them into your hand » (au plus une carte de chaque sous-type).
+    const subtypeEach = /^[Yy]ou may reveal an? ([A-Z][a-z]+) card, an? ([A-Z][a-z]+) card, and\/or an? ([A-Z][a-z]+) card from among them and put them into your hand$/.exec(s);
+    if (subtypeEach) {
+      for (const sub of subtypeEach.slice(1, 4)) picks.push({ types: [], subtype: sub, to: "hand" });
+      continue;
+    }
     // Deploy the Gatewatch : « Put up to two planeswalker cards from among them onto the battlefield. » (autant de prises « up to one »).
     const several = new RegExp(`^(?:you may )?put up to (two|three) ${LIST} cards from among them (into your hand|onto the battlefield( tapped)?)$`, "i").exec(s);
     if (several) {

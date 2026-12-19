@@ -1,6 +1,6 @@
 import { counterLabel } from "./counters.js";
 import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
-import { isCreature } from "./combat.js";
+import { creatureStats, isCreature } from "./combat.js";
 import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
 import { cardName, log, plural } from "./reducer-divers.js";
@@ -21,7 +21,13 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     for (const { player: p, seat } of sacrificeOrder(g, effect.who, controller, eventPlayer, targets, legal, card)) {
       const key = sacrificeKey(index, seat);
       if (card.choices?.[key]) continue;
-      const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+      let options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+      // Crackling Doom : seules les créatures de plus grande force parmi celles que le joueur contrôle.
+      if (effect.greatestPower) {
+        const power = (id: string) => creatureStats(g, g.cards[id]!).power;
+        const top = Math.max(...p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).map(power));
+        options = options.filter((id) => power(id) === top);
+      }
       const count = effect.fraction ? Math.ceil(options.length / effect.fraction) : effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
       if (options.length <= count) {
         card.choices = { ...(card.choices ?? {}), [key]: options };

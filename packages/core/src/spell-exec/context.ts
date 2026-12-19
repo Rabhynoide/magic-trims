@@ -170,6 +170,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       quantity: (q) => {
         if ("votes" in q) return state.votes?.[q.votes === "@you" ? caster.id : q.votes] ?? 0;
         if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
+        if ("dieRoll" in q) return state.dieRoll ?? 0;
+        if ("colorsSpent" in q) return (ability ? self : source)?.colorsSpent ?? 0;
         if ("kicks" in q) return self?.kickCount ?? (self?.kicked ? 1 : 0);
         if ("devotionToChosen" in q) return ability?.color && isManaType(ability.color) && ability.color !== "C" ? devotionTo(ability.color) : 0;
         // 202.3 : valeur de mana d'un permanent (valeurs copiables ; un jeton sans coût vaut 0).

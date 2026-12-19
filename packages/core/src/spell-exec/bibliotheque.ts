@@ -571,7 +571,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       // Shadowfax : le défenseur est fixé avant que les créatures n'arrivent.
       // Zara : le joueur (ou le contrôleur du planeswalker) que la source attaque, sans question.
       const zaraTarget = effect.fromDefenderHand && ability && g.combat ? g.combat.attackers[ability.sourceId] : undefined;
-      const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
+      const defender = effect.fromDefenderHand ? (zaraTarget && g.players[zaraTarget] ? zaraTarget : zaraTarget ? g.cards[zaraTarget]?.controllerId : undefined) : effect.sameDefender && ability && g.combat ? g.combat.attackers[ability.sourceId] : effect.attacking ? attackDefender(g, self?.instanceId, caster.id) : undefined;
       for (const id of effect.any ? chosen : chosen.slice(0, effect.upTo ?? 1)) {
         const c = g.cards[id];
         if (!c || c.zone !== "hand") continue;

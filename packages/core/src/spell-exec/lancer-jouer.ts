@@ -81,6 +81,20 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
       break;
     }
+    case "castCommanderFree": {
+      // Geode Golem : le lanceur peut lancer l'un de ses commandants depuis la zone de commandement sans payer son coût de mana (la taxe de commandant reste due, 903.8).
+      const commanders = caster.zones.command.filter((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === caster.id && g.cards[id]!.zone === "command");
+      if (commanders.length === 0) {
+        log(g, null, `${caster.name} n'a aucun commandant dans la zone de commandement (${sourceName}).`);
+        break;
+      }
+      const pick = commanders.length === 1 ? commanders[0]! : askReplacementChoice(caster.id, `${sourceName} : quel commandant lancer sans payer son coût de mana ?`, commanders.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), commanders[0]!);
+      const c = editCard(g, pick);
+      c.castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromCommand: true, reason: sourceName, caster: caster.id };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis la zone de commandement sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
     case "castFromHandFree": {
       const chosenId = (source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? "";
       const c = g.cards[chosenId] && editCard(g, chosenId);

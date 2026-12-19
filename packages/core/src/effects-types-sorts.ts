@@ -118,6 +118,8 @@ export interface SpellEffects {
   alternativeExileColor?: string;
   /** Flare of Fortitude : « You may sacrifice a nontoken white creature rather than pay ~'s mana cost » (coût alternatif : le sacrifice remplace le coût de mana, 118.9). */
   alternativeSacrifice?: PermanentFilter;
+  /** Sephara, Sky's Blade : « You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (coût alternatif : mana et engagement de `count` permanents dégagés, 118.9). */
+  alternativeTap?: { filter: PermanentFilter; count: number };
   /** Force of Vigor : « If it's not your turn, … » (coût alternatif seulement hors de son tour). */
   alternativeNotYourTurn?: boolean;
   /** Coût supplémentaire : payer X PV (Toxic Deluge), X choisi en lançant le sort. */

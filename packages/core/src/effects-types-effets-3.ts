@@ -41,6 +41,8 @@ export type EffectPart3 =
   | { type: "counterSelf"; kind: string; count: number; times?: Amount; /** Reluctant Role Model : « put a flying, lifelink, or +1/+1 counter on it » (le genre est choisi à la résolution ; `kind` recommandé). */ choiceKinds?: string[]; /** Fading (702.32a) : « If you can't, sacrifice it. » */ orSacrifice?: boolean; /** Coalition Relic : « remove all charge counters from ~ » (le nombre retiré est noté). */ all?: boolean; /** Évolution (702.100d) : des marqueurs mis ainsi font « évoluer » la source (événement `evolves`). */ evolve?: boolean }
   /** Beseech the Mirror : « if this spell was bargained, you may cast the exiled card without paying its mana cost if its mana value is 4 or less ». */
   | { type: "castExiledFree"; maxMv: number }
+  /** Geode Golem : « you may cast your commander from the command zone without paying its mana cost » (la taxe de commandant reste due). */
+  | { type: "castCommanderFree" }
   /** Rishkar's Expertise : « You may cast a spell with mana value 5 or less from your hand without paying its mana cost. » (`drawFirst` : la pioche qui précède). */
   /**
    * `maxMv` absent : toute valeur de mana ; `subtype` : West Coast Expansion, « a Hero spell » ; `ifX` : « If X is 5 or more, … »

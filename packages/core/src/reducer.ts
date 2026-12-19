@@ -327,7 +327,7 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
       }
     }
     const pendingZone = draft.pendingCast ? draft.cards[draft.pendingCast.cardId]?.zone : undefined;
-    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
+    if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "command" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromCommand) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
       if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore);

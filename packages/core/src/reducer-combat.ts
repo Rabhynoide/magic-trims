@@ -7,7 +7,7 @@ import { colorsOf, creatureStats, hasKeyword, isCreature, lethalDamage, type Com
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
+import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER } from "./text.js";
 import { grantedTo } from "./statics.js";
 import { cardName, log, names, plural, setMonarch } from "./reducer-divers.js";
 import { withDamageEvent } from "./reducer-effets.js";
@@ -87,6 +87,7 @@ export function onBattlefield(g: GameState, id: CardInstanceId): boolean {
 export function combatDamagePower(g: GameState, card: CardInstance): number {
   const st = creatureStats(g, card);
   const kws = grantedTo(g, card).keywords;
+  if (kws.includes(ASSIGNS_NO_DAMAGE)) return 0;
   const byToughness = kws.includes(ASSIGNS_TOUGHNESS) || (kws.includes(ASSIGNS_TOUGHNESS_IF_GREATER) && st.toughness > st.power);
   return byToughness ? st.toughness : st.power;
 }

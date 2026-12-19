@@ -60,6 +60,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Tidus, Yuna's Guardian (cartes délicates) | `docs/regles/deck-tidus-delicates.md` | 4 |
 | Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Deck Nekusar, the Mindrazer (cartes simples : Winds of Change, Wheel and Deal, Razorkin Needlehead, Kederekt Parasite, Valgavoth, Ob Nixilis, Crawlspace, Snapcaster Mage…) | `docs/regles/deck-nekusar-simples.md` | 10 |
+| Deck Kaalia of the Vast (cartes simples : Master of Cruelties, Kaya's Guile, Dawn Charm, Crackling Doom, Geode Golem, Sephara…) | `docs/regles/deck-kaalia-simples.md` | 17 |
 | Deck Rograkh & Ardenn (cartes simples) | `docs/regles/deck-rograkh-ardenn.md` | 13 |
 | Deck Rograkh & Ardenn (cartes délicates : Andúril) | `docs/regles/deck-rograkh-delicates.md` | 2 |
 | Deck Wilhelt, the Rotcleaver (cartes simples) | `docs/regles/deck-wilhelt-simples.md` | 8 |

@@ -235,6 +235,8 @@ export interface TriggeredAbility {
   onceIfDone?: boolean;
   /** Deathmist Raptor : la capacité fonctionne depuis le cimetière (113.6) et non depuis le champ de bataille. */
   fromGraveyard?: boolean;
+  /** Firemane Angel : « if ~ is in your graveyard or on the battlefield » : avec `fromGraveyard`, la capacité fonctionne aussi depuis le champ de bataille. */
+  alsoOnBattlefield?: boolean;
   /** Cosima : cette capacité ne se déclenche que si la source est exilée (et les autres, que si elle est sur le champ de bataille). */
   exiledOnly?: boolean;
   /** Mirrodin Besieged : seulement si ce choix nommé a été fait en arrivant (`chosenType` de la source). */

@@ -13,7 +13,7 @@ import { NUM, amount, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { KEYWORD_HELP } from "./effects-support.js";
 import type { Amount, Effect, TargetSpec } from "./effects-types.js";
 import { countOf, negate, quantityOf } from "./effects-variable.js";
-import { ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
+import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, ATTACKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CANT_BLOCK, CAN_ATTACK_DESPITE_DEFENDER, MUST_BE_BLOCKED, keywordList } from "./text.js";
 import { RE_SUFFIXE_QUI_CONTROLE } from "./motifs-phrases.js";
 
 const PT = "([+-])(\\d+|X)\\/([+-])(\\d+|X)";
@@ -115,6 +115,11 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
   if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns combat damage equal to its toughness rather than its power$/i, (_m, subj: string) => {
     const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
     return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_TOUGHNESS}${lead ? "" : " until end of turn"}`;
+  });
+  // Master of Cruelties : « ~ assigns no combat damage this combat » : lu comme un bonus +0/+0 qui donne ce pseudo-mot-clé (510.1a). Approximation : jusqu'à la fin du tour (un seul combat par tour, hors phases de combat supplémentaires).
+  if (!/\bgets? [+-]/i.test(s)) s = s.replace(/^(.+?) assigns no combat damage this (?:combat|turn)$/i, (_m, subj: string) => {
+    const plural = !/^(?:~|(?:up to one (?:other )?|another )?target [^,]*)$/i.test(subj) || /^(?:up to )?(?:two|three|four|five|\d+) target /i.test(subj);
+    return `${subj} ${plural ? "each get" : "gets"} +0/+0 and gains ${ASSIGNS_NO_DAMAGE} until end of turn`;
   });
   // Perte de mots-clés (613.1f) : « Target creature loses flying until end of turn », « ~ loses defender and gains flying … »,
   // « ~ gains flying and loses trample » : lus comme un bonus +0/+0 qui donne et retire des mots-clés (gagnés d'abord).

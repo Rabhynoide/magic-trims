@@ -80,7 +80,7 @@ export type EffectPart5 =
   /** Selective Obliteration : « Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose. » (chaque joueur choisit à la résolution, dans l'ordre du tour). */
   | { type: "chooseColorExileOthers" }
   | { type: "sacrificeAll"; who: Who; filter: PermanentFilter }
-  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true }
+  | { type: "sacrificeMany"; who: Who; count: number; filter: PermanentFilter; /** Legate Lanius : « a tenth of the creatures they control, rounded up » : `count` vaut ⌈n / fraction⌉ pour chaque joueur. */ fraction?: number; /** Ravenous Rotbelly : « sacrifices that many » : `count` est le `eventAmount` de la capacité réflexe. */ countEvent?: true; /** Crackling Doom : « a creature with the greatest power among creatures that player controls » : seules les créatures de plus grande force parmi celles du joueur peuvent être choisies. */ greatestPower?: true }
   /**
    * Cataclysm : chaque joueur concerné choisit dans `groups` ce qu'il garde parmi ses permanents de la réserve `pool`
    * (un artefact, une créature, un enchantement et un terrain ; six terrains ; jusqu'à deux créatures…), puis sacrifie le reste de `pool`.

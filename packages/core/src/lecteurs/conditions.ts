@@ -55,6 +55,12 @@ export function lireConditions(c: Lecture): boolean {
     result.alternativeExileColor = COLORS[m[2]!.toLowerCase()]!;
     return true;
   }
+  // Sephara, Sky's Blade : « You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost. » (coût alternatif : mana et engagement, 118.9).
+  if ((m = /^you may pay ((?:\{[^}]+\})+) and tap (two|three|four|five|\d+) untapped (.+?) you control( with .+?)? rather than pay (?:~'s|this spell's) mana cost$/i.exec(s)) && typeof amount(m[2]!) === "number" && parsePermanentFilter(`${m[3]!} you control${m[4] ?? ""}`)) {
+    result.alternativeCost = m[1]!;
+    result.alternativeTap = { filter: { ...parsePermanentFilter(`${m[3]!} you control${m[4] ?? ""}`)!, controller: "you" }, count: amount(m[2]!) as number };
+    return true;
+  }
   // Flare of Fortitude : « You may sacrifice a nontoken white creature rather than pay ~'s mana cost. »
   if ((m = /^you may sacrifice an? (.+?) rather than pay ~'s mana cost$/i.exec(s)) && parsePermanentFilter(`${m[1]!} you control`)) {
     result.alternativeCost = "{0}";

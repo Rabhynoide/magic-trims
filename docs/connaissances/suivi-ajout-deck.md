@@ -36,3 +36,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-18 | Baldin, Century Herdmaster, cartes simples (15) | Sonnet | 1 | ≈ 1 h 30 | 15 / 15 (+37 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-19 | Urza, Lord High Artificer, cartes simples (14) | Sonnet | 1 | ≈ 2 h | 14 / 14 (+25 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-19 | Nekusar, the Mindrazer, cartes simples (10) | Sonnet | 1 | ≈ 1 h | 10 / 10 (+32 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-19 | Kaalia of the Vast, cartes simples (12) | Sonnet | 1 | ≈ 2 h | 12 / 12 (+20 Commander full) | oui (avec `prompt-moteur`) |

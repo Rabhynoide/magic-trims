@@ -251,6 +251,8 @@ export type StaticAbility =
   /** Moat-like : « ~ can block only creatures with flying » (509.1b). */
   | { kind: "blocksOnly"; match: BlockerMatch }
   /** « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer. */
+  /** « This creature can only attack alone » (Master of Cruelties, 508.1c) : si elle attaque, aucune autre créature n'attaque. */
+  | { kind: "onlyAttackAlone" }
   | { kind: "attackAlone"; /** « can't attack or block alone » : vaut aussi pour le blocage. */ block?: boolean }
   /**
    * « ~ can't attack unless defending player controls an Island » / « … if defending player controls an untapped land » (508.1c) :

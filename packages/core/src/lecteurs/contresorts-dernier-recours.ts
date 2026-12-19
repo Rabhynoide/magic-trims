@@ -65,6 +65,11 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     result.effects.push({ type: "counter", target: t, ifTargetIs: { target: t, color: COLORS[m[1]!.toLowerCase()]! } });
     return true;
   }
+  // Dawn Charm : « Counter target spell that targets you. »
+  if (/^counter target spell that targets you$/i.test(s)) {
+    result.effects.push({ type: "counter", target: target({ label: "sort qui vous cible", spell: { types: [], notTypes: [] }, targetsYouPlayer: true }) });
+    return true;
+  }
   // Keep Safe : « Counter target spell that targets a permanent you control. » (une des cibles du sort est un permanent que vous contrôlez).
   if (/^counter target spell that targets a permanent you control$/i.test(s)) {
     result.effects.push({ type: "counter", target: target({ label: "sort qui cible un permanent que vous contrôlez", spell: { types: [], notTypes: [] }, targetsYourPermanent: true }) });

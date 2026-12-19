@@ -177,6 +177,10 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const filter = parsePermanentFilter(m[1]!.replace(/^creatures$/i, "creature"));
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 0, countEvent: true, filter: { ...filter, controller: "you" } }];
   }
+  // Crackling Doom : « Each opponent sacrifices a creature with the greatest power among creatures that player controls. »
+  if (/^sacrifices? a creature (?:with the greatest power among creatures (?:that player|they) controls?|they control with the greatest power)$/i.test(rest) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+    return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...parsePermanentFilter("creature")!, controller: "you" }, greatestPower: true }];
+  }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
   if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));
