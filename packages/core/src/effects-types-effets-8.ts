@@ -165,6 +165,8 @@ export type EffectPart8 =
   | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean; /** Abdel Adrian : « exile any number of other nonland permanents you control » (`"any"`) ou « up to N » : de 0 à N permanents au lieu d'un seul obligatoire. */ upTo?: number | "any" }
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
   | { type: "nextSpellCascade" }
+  /** « The next spell you cast this turn has improvise » (Archway of Innovation), « can't be countered » (Mistrise Village). */
+  | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
   | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean }

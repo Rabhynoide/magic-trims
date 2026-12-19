@@ -1,0 +1,96 @@
+[
+ {
+  "name": "Drafna's Restoration",
+  "typeLine": "Sorcery",
+  "oracleText": "Put any number of target artifact cards from target player's graveyard on top of their library in any order.",
+  "manaCost": "{U}"
+ },
+ {
+  "name": "Radiant Lotus",
+  "typeLine": "Artifact",
+  "oracleText": "{T}, Sacrifice one or more artifacts: Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way. (Activate only as an instant.)",
+  "manaCost": "{6}"
+ },
+ {
+  "name": "Mistrise Village",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Mountain or a Forest.\n{T}: Add {U}.\n{U}, {T}: The next spell you cast this turn can't be countered."
+ },
+ {
+  "name": "Fomori Vault",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{3}, {T}, Discard a card: Look at the top X cards of your library, where X is the number of artifacts you control. Put one of those cards into your hand and the rest on the bottom of your library in a random order."
+ },
+ {
+  "name": "The Reality Chip",
+  "typeLine": "Legendary Artifact Creature — Equipment Jellyfish",
+  "oracleText": "You may look at the top card of your library any time.\nAs long as The Reality Chip is attached to a creature, you may play lands and cast spells from the top of your library.\nReconfigure {2}{U} ({2}{U}: Attach to target creature you control; or unattach from a creature. Reconfigure only as a sorcery. While attached, this isn't a creature.)",
+  "manaCost": "{1}{U}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Liberator, Urza's Battlethopter",
+  "typeLine": "Legendary Artifact Creature — Thopter",
+  "oracleText": "Flash\nFlying\nYou may cast colorless spells and artifact spells as though they had flash.\nWhenever you cast a spell, if the amount of mana spent to cast that spell is greater than Liberator's power, put a +1/+1 counter on Liberator.",
+  "manaCost": "{3}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Forensic Gadgeteer",
+  "typeLine": "Creature — Vedalken Artificer Detective",
+  "oracleText": "Whenever you cast an artifact spell, investigate. (Create a Clue token. It's an artifact with \"{2}, Sacrifice this token: Draw a card.\")\nActivated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana.",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Karn, Legacy Reforged",
+  "typeLine": "Legendary Artifact Creature — Golem",
+  "oracleText": "Karn's power and toughness are each equal to the greatest mana value among artifacts you control.\nAt the beginning of your upkeep, add {C} for each artifact you control. This mana can't be spent to cast nonartifact spells. Until end of turn, you don't lose this mana as steps and phases end.",
+  "manaCost": "{5}",
+  "power": "*",
+  "toughness": "*"
+ },
+ {
+  "name": "Archway of Innovation",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control an Island.\n{T}: Add {U}.\n{U}, {T}: The next spell you cast this turn has improvise. (Your artifacts can help cast that spell. Each artifact you tap after you're done activating mana abilities pays for {1}.)"
+ },
+ {
+  "name": "Desynchronization",
+  "typeLine": "Instant",
+  "oracleText": "Return each nonland permanent that's not historic to its owner's hand. (Artifacts, legendaries, and Sagas are historic.)",
+  "manaCost": "{2}{U}{U}"
+ },
+ {
+  "name": "Mox Opal",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
+  "manaCost": "{0}"
+ },
+ {
+  "name": "Tezzeret, Artifice Master",
+  "typeLine": "Legendary Planeswalker — Tezzeret",
+  "oracleText": "+1: Create a 1/1 colorless Thopter artifact creature token with flying.\n0: Draw a card. If you control three or more artifacts, draw two cards instead.\n−9: You get an emblem with \"At the beginning of your end step, search your library for a permanent card, put it onto the battlefield, then shuffle.\"",
+  "manaCost": "{3}{U}{U}",
+  "loyalty": "5"
+ },
+ {
+  "name": "Urza, Lord High Artificer",
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "When Urza enters, create a 0/0 colorless Construct artifact creature token with \"This token gets +1/+1 for each artifact you control.\"\nTap an untapped artifact you control: Add {U}.\n{5}: Shuffle your library, then exile the top card. Until end of turn, you may play that card without paying its mana cost.",
+  "manaCost": "{2}{U}{U}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Jin-Gitaxias, Progress Tyrant",
+  "typeLine": "Legendary Creature — Phyrexian Praetor",
+  "oracleText": "Whenever you cast an artifact, instant, or sorcery spell, copy that spell. You may choose new targets for the copy. This ability triggers only once each turn. (A copy of a permanent spell becomes a token.)\nWhenever an opponent casts an artifact, instant, or sorcery spell, counter that spell. This ability triggers only once each turn.",
+  "manaCost": "{5}{U}{U}",
+  "power": "5",
+  "toughness": "5"
+ }
+]

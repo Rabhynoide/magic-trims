@@ -274,13 +274,14 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     followUps.push(/^you may put any number of snow permanent cards from among them into your hand$/i, /^put the rest into your graveyard$/i);
     return true;
   }
-  if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~)?$`, "i").exec(s)) &&
-    (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") &&
-    (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1)))) {
+  if ((m = new RegExp(`^(?:then )?(look at|reveal) the top ${NUM} cards of your library(?:, where x is the number of (\\w+) counters on ~|, where x is the number of ([a-z ]+? you control))?$`, "i").exec(s)) &&
+    (typeof amount(m[2]!) === "number" || amount(m[2]!) === "X") && (!m[4] || !!(parsePermanentFilter(m[4]!) ?? parsePermanentFilter(m[4]!.replace(/s you control$/, " you control")))) &&
+    (picked = parseDigPicks(sentences.slice(sentences.indexOf(sentence) + 1), !!m[4]))) {
     // Ingenious Smith, Wakanda Forever! : des prises facultatives d'un type donné, le reste dessous ou au cimetière.
     // Wilfred Mott : « look at the top X cards of your library, where X is the number of time counters on ~ ».
-    const digX = amount(m[2]!) === "X" && !m[3];
-    result.effects.push({ type: "digPicks", count: m[3] || digX ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), ...(digX ? { countX: true } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
+    const digX = amount(m[2]!) === "X" && !m[3] && !m[4];
+    const countPermanents = m[4] ? (parsePermanentFilter(m[4]) ?? parsePermanentFilter(m[4].replace(/s you control$/, " you control"))) ?? undefined : undefined;
+    result.effects.push({ type: "digPicks", count: m[3] || m[4] || digX ? 0 : (amount(m[2]!) as number), ...(m[3] ? { countersOnSelf: m[3].toLowerCase() } : {}), ...(countPermanents ? { countPermanents } : {}), ...(digX ? { countX: true } : {}), reveal: /^reveal/i.test(m[1]!), picks: picked.picks, rest: picked.rest, ...(picked.randomOrder ? { randomOrder: true } : {}) });
     for (const used of sentences.slice(sentences.indexOf(sentence) + 1, sentences.indexOf(sentence) + 1 + picked.used)) {
       followUps.push(new RegExp(`^${escapeRe(used.replace(/\.$/, ""))}$`, "i"));
     }

@@ -146,6 +146,7 @@ const prepHandlers: { [T in PrepAction["type"]]: Prep<T> } = {
     assertCanHandle(g, actor, card);
     const previousHost = card.attachedTo;
     if (targetId === null) {
+      card = editCardOf(g, card);
       delete card.attachedTo;
       log(g, actor.id, `${actor.name} détache ${cardName(g, card)}.`);
       emitUnattached(g, card, previousHost);

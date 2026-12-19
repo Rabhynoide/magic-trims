@@ -451,6 +451,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "pumpSelf", power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), keywords: [], ifExiledSubtype: m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1).toLowerCase() }];
   }
   if (/^you may (?:look at and )?play (?:them|the exiled cards?|that card|those cards) (?:this turn|until end of turn)$/i.test(s)) return [{ type: "playExiledThisTurn" }];
+  // Urza, Lord High Artificer : « Until end of turn, you may play that card without paying its mana cost. » (un terrain se joue avec le jeu de terrain du tour).
+  if (/^until end of turn, you may play (?:it|that card) without paying its mana cost$/i.test(s)) return [{ type: "playExiledThisTurn", free: true }];
   // Breeches, Brazen Plunderer : « You may play those cards this turn, and you may spend mana as though it were mana of any color to cast those spells. »
   if (/^you may play (?:them|that card|those cards) (?:this turn|until end of turn),? and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells)$/i.test(s)) return [{ type: "playExiledThisTurn", anyColor: true }];
   if (/^until the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", untilNextTurnEnd: true }];

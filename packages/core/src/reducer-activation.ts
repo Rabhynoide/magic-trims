@@ -5,10 +5,10 @@ import { DETAINED, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA } from "./text.js";
 import { shuffleInPlace } from "./rng.js";
 import { reduceGenericCost, subtractManaCost } from "./activated.js";
 import { isActivePlayer } from "./modes.js";
-import { formatMana, isManaType, type ManaType } from "./mana.js";
+import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, equipCostRules } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -128,7 +128,8 @@ export function activateAbility(
   let sacrificed: CardInstance | undefined;
   let alsoSacrificed: CardInstance[] = [];
   if (cost.sacrifice) {
-    const count = cost.sacrificeCount ?? 1;
+    // Radiant Lotus : « one or more » : autant que le joueur en choisit (au moins un).
+    const count = cost.sacrificeAny ? 1 + moreSacrificeIds.length : cost.sacrificeCount ?? 1;
     const label = permanentLabel(cost.sacrifice);
     if (!sacrificeId) throw new ActionError(count > 1 ? `Choisis ${count} permanents (${label}) à sacrifier.` : `Choisis un(e) ${label} à sacrifier.`);
     // Metalwork Colossus : plusieurs permanents, tous différents.
@@ -302,7 +303,11 @@ export function activateAbility(
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
   const equipRules = ability.equip ? equipCostRules(g, actor.id) : undefined;
   const equipReduced = equipRules && equipRules.reduce > 0 ? reduceGenericCost(handReduced, equipRules.reduce) : handReduced;
-  const reducedAbility = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
+  const firstReduced = abilityReduction > 0 ? reduceGenericCost(equipReduced, abilityReduction) : equipReduced;
+  // Forensic Gadgeteer : chaque activation coûte moins, sans jamais tomber sous un mana (601.2f : seul le générique baisse).
+  const eachReduction = !ability.mana ? abilityCostReductionEach(g, actor.id, asSpell.typeLine) : 0;
+  const manaSymbols = parseManaCost(firstReduced).reduce((n, s) => n + (s.kind === "generic" ? s.amount : s.kind === "x" ? 0 : 1), 0);
+  const reducedAbility = eachReduction > 0 && manaSymbols > 0 ? reduceGenericCost(firstReduced, Math.min(eachReduction, manaSymbols - 1)) : firstReduced;
   // Bruenor Battlehammer, Forge Anew : « you may pay {0} rather than pay the equip cost of the first equip ability you activate » : le joueur choisit.
   const firstEquip = !!equipRules?.firstFree && (actor.equipActivations?.turn === g.turn.number ? actor.equipActivations.count : 0) === 0 && (!equipRules.firstFreeYourTurnOnly || isActivePlayer(g, actor.id));
   const freeEquip = firstEquip && !!reducedAbility && askReplacementChoice(actor.id, `${name} : payer {0} au lieu du coût d'équipement (première capacité d'équipement ce tour) ?`, [{ id: "free", label: "Payer {0}" }, { id: "pay", label: `Payer le coût normal (${reducedAbility})` }], "free") === "free";
@@ -489,6 +494,7 @@ export function activateAbility(
   instance.revealedTo = [...g.turnOrder];
   instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
+  if (cost.sacrificeAny) instance.xValue = 1 + alsoSacrificed.length;
   if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));
   // 602.2b / 700.2 : les modes d'une capacité activée se choisissent en l'activant (Survivor's Med Kit), puis ses cibles ;

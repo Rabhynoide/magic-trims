@@ -58,9 +58,21 @@ export function abilityCostReduction(g: GameState, playerId: PlayerId, typeLine:
   let total = 0;
   for (const id of player.zones.battlefield) {
     for (const s of staticsOfKind(g, g.cards[id]!, "abilityCostReduction")) {
-      if (s.kind !== "abilityCostReduction") continue;
+      if (s.kind !== "abilityCostReduction" || s.each) continue;
       if (!new RegExp(`\\b${s.type}\\b`, "i").test(typeLine) || done.includes(s.type)) continue;
       total += s.amount;
+    }
+  }
+  return total;
+}
+
+
+/** Forensic Gadgeteer : de combien baisse le mana de chaque capacité activée d'un permanent de ce type (jamais sous un mana, la réduction ne s'applique pas à un coût sans mana). */
+export function abilityCostReductionEach(g: GameState, playerId: PlayerId, typeLine: string): number {
+  let total = 0;
+  for (const id of g.players[playerId]?.zones.battlefield ?? []) {
+    for (const s of staticsOfKind(g, g.cards[id]!, "abilityCostReduction")) {
+      if (s.kind === "abilityCostReduction" && s.each && new RegExp(`\\b${s.type}\\b`, "i").test(typeLine)) total += s.amount;
     }
   }
   return total;
@@ -114,6 +126,7 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
   // Seulement « This spell can't be countered » (Toski, Carnage Tyrant), pas un permanent qui protège d'autres sorts (Rhythm of the Wild).
   const name = data?.faces?.[spell.faceIndex]?.name ?? data?.name ?? "";
   if (/(?:^|\. )(?:this spell|~) can't be countered/im.test(selfToTilde(data?.faces?.[spell.faceIndex]?.oracleText ?? data?.oracleText ?? "", name))) return true;
+  if (spell.spellGrants?.includes("Can't be countered")) return true;
   const owner = g.players[spell.controllerId];
   if (owner?.uncounterableTurn === g.turn.number) return true;
   const creature = /\bCreature\b/.test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? "");

@@ -356,7 +356,7 @@ export type StaticAbility =
   | { kind: "conditionalSelf"; condition: StaticCondition; power: number; toughness: number; keywords: string[]; /** Theros : « As long as your devotion … is less than five, ~ isn't a creature. » (couche 4). */ notCreature?: boolean; /** Arixmethes : « As long as ~ has a slumber counter on it, it's a land. » (couche 4 : un terrain, plus une créature). */ asLand?: boolean; /** Skyknight Squire : « …, it has flying and is a Knight in addition to its other types » (couche 4 : types de créature en plus). */ addTypes?: string[] }
   /** Kotori : « Vehicles you control have crew 2 » (le Véhicule garde le meilleur de ses coûts d'équipage). */
   /** Tezzeret : « The first activated ability of an artifact you activate each turn costs {2} less to activate. » */
-  | { kind: "abilityCostReduction"; type: string; amount: number }
+  | { kind: "abilityCostReduction"; type: string; amount: number; /** Forensic Gadgeteer : « Activated abilities of artifacts you control cost {1} less to activate. This effect can't reduce the mana in that cost to less than one mana. » : chaque activation, jamais sous un mana. */ each?: boolean }
   /**
    * Coûts et moment de l'équipement (702.6) : Fighter Class « Equip abilities you activate cost {2} less » (`reduce`), Bruenor Battlehammer / Forge Anew
    * « you may pay {0} rather than pay the equip cost of the first equip ability you activate » (`firstFree`, `yourTurnOnly`), Forge Anew « During your turn,
@@ -824,7 +824,7 @@ export type StaticCondition =
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */
   | { kind: "any"; conds: StaticCondition[] }
-  | { kind: "self"; state: "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" }
+  | { kind: "self"; state: "attachedToCreature" | "attacking" | "attackingAlone" | "untapped" | "tapped" | "enteredThisTurn" | "notInCombat" | "enchanted" | "equipped" | "ringBearer" | "yourTurn" | "opponentTurn" | /** « it's the first combat phase of the turn » (Karlach, Tifa) ; `yourTurn` : « … of your turn ». */ "firstCombatPhase" | "firstCombatPhaseYourTurn" | /** « it's your main phase » (Moraug, Overpowering Attack). */ "yourMainPhase" | /** Imminence : son coût d'imminence a été payé. */ "impendingPaid" | /** Agent Frank Horrigan : « as long as it attacked this turn » (déclarée attaquante ce tour). */ "attackedThisTurn" }
   /** « it has a +1/+1 counter on it », « it has three or more oil counters on it » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string; min?: number; max?: number; /** Sab-Sunen : nombre total de marqueurs (`counter: "*"`) impair ou pair. */ parity?: "odd" | "even" }
   /** « you have the city's blessing » (702.131), « you're the monarch » (724). */

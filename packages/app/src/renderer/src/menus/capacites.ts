@@ -44,7 +44,7 @@ export function abilityItems(view: GameView, card: CardView): MenuItem[] {
         const verb = ability.cost.sacrificeReturn ? "renvoyer en main" : ability.cost.sacrificeExile ? "exiler" : "sacrifier";
         // Metalwork Colossus : « Sacrifice two artifacts », choisis d'un coup.
         const count = ability.cost.sacrificeCount ?? 1;
-        const chosen = count > 1 ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}`, permanent: ability.cost.sacrifice, choice: true }, count, count) : await chooseSacrifice(name, id, ability.cost.sacrifice, verb).then((c) => (c ? [c] : null));
+        const chosen = ability.cost.sacrificeAny ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb} (au moins un)`, permanent: ability.cost.sacrifice, choice: true }, 1, 99) : count > 1 ? await ui.chooseCards(name, id, { label: `${permanentLabel(ability.cost.sacrifice)} à ${verb}`, permanent: ability.cost.sacrifice, choice: true }, count, count) : await chooseSacrifice(name, id, ability.cost.sacrifice, verb).then((c) => (c ? [c] : null));
         if (!chosen) return;
         sacrifice = chosen[0];
         sacrifices.push(...chosen.slice(1));

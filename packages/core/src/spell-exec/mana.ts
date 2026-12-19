@@ -6,7 +6,7 @@ import type { EffectContext } from "./context.js";
 
 /** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, caster, ability, sourceName, amountOf, effects } = c;
+  const { g, caster, player, ability, sourceName, amountOf, effects } = c;
   switch (effect.type) {
     case "manaBonus":
       (g.manaBonuses ??= []).push({ turn: g.turn.number, subtype: effect.subtype, mana: effect.mana as ManaType });
@@ -43,28 +43,36 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "manaPer": {
+      const recipient = effect.player !== undefined ? player(effect.player) : caster;
+      if (!recipient) break;
       const color = effect.mana === "any" ? (ability?.color ?? "B") : (effect.mana as ManaType);
       const count = Math.max(0, amountOf(effect.amount));
       // Elementalist's Palette : réservé aux coûts qui contiennent {X} (sorts et capacités).
       if (effect.xOnly) {
-        for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: "", abilities: true, anyAbility: true, xCost: true });
-        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux coûts qui contiennent {X}).`);
+        for (let i = 0; i < count; i++) (recipient.restrictedMana ??= []).push({ mana: color, subtype: "", abilities: true, anyAbility: true, xCost: true });
+        log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux coûts qui contiennent {X}).`);
+        break;
+      }
+      // Karn, Legacy Reforged : réservé aux sorts d'un type (et aux capacités), et gardé jusqu'à la fin du tour s'il « persiste ».
+      if (effect.onlySpellType) {
+        for (let i = 0; i < count; i++) (recipient.restrictedMana ??= []).push({ mana: color, subtype: effect.onlySpellType, abilities: true, anyAbility: true, ...(effect.persist ? { persistTurn: g.turn.number } : {}) });
+        log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))} (pas pour les sorts non-${effect.onlySpellType.toLowerCase()})${effect.persist ? ", il reste jusqu'à la fin du tour" : ""}.`);
         break;
       }
       // Immortus : « Spend this mana only to cast noncreature spells » : réservé, il n'entre pas dans la réserve ordinaire.
       if (effect.restrict) {
-        for (let i = 0; i < count; i++) (caster.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
-        log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
+        for (let i = 0; i < count; i++) (recipient.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
+        log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
         break;
       }
-      caster.manaPool[color] += count;
+      recipient.manaPool[color] += count;
       if (effect.persist && count > 0) {
         // Tanuki Transplanter : le mana reste jusqu'à la fin du tour.
-        const keep = caster.manaPersist?.turn === g.turn.number ? caster.manaPersist.mana : emptyPool();
+        const keep = recipient.manaPersist?.turn === g.turn.number ? recipient.manaPersist.mana : emptyPool();
         keep[color] += count;
-        caster.manaPersist = { turn: g.turn.number, mana: keep };
+        recipient.manaPersist = { turn: g.turn.number, mana: keep };
       }
-      log(g, null, `${caster.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
+      log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
     }
     case "lifeForMana":

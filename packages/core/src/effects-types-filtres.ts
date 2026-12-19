@@ -192,6 +192,8 @@ export interface PermanentFilter {
   colored?: boolean;
   /** « historic permanent » (700.6) : artefact, légendaire ou Saga. */
   historic?: boolean;
+  /** Desynchronization : « permanent that's not historic » (700.6). */
+  notHistoric?: boolean;
   /** « basic land » : supertype « Basic ». */
   basic?: boolean;
   /** « snow land », « snow permanent » : supertype « Snow » (205.4a) ; « nonsnow creature » passe par `notTypes: ["snow"]`. */

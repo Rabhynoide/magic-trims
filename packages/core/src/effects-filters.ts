@@ -70,7 +70,7 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * Les phrases qui suivent « look at the top N cards of your library » : des prises facultatives
  * (« You may reveal an artifact card from among them and put it into your hand »), puis « Put the rest … ».
  */
-export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number; randomOrder?: boolean } | null {
+export function parseDigPicks(next: string[], oneOfAny = false): { picks: DigPick[]; rest: "bottom" | "graveyard"; used: number; randomOrder?: boolean } | null {
   // Kinnan, Bonder Prodigy : « a non-Human creature card » (sous-type exclu).
   const WORD = "(?:legendary |nonland |basic |noncreature |non-[a-z]+ )?[a-z-]+";
   const LIST = `(${WORD}(?:(?:,| or|, or) ${WORD})*)`;
@@ -81,6 +81,9 @@ export function parseDigPicks(next: string[]): { picks: DigPick[]; rest: "bottom
   // Gishath : « Put any number of Dinosaur creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order. »
   const anyNumber = /^put any number of ([A-Z][a-z]+ )?creature cards from among them onto the battlefield and the rest on the bottom of your library in a random order\.?$/i.exec(next[0] ?? "");
   if (anyNumber) return { picks: [{ types: ["creature"], to: "battlefield", any: true, ...(anyNumber[1] ? { subtype: anyNumber[1].trim() } : {}) }], rest: "bottom", used: 1, randomOrder: true };
+  // Fomori Vault : « Put one of those cards into your hand and the rest on the bottom of your library in a random order. »
+  const oneOf = !oneOfAny ? null : /^put one of (?:them|those cards) into your hand and the rest on the bottom of your library in (a random|any) order\.?$/i.exec(next[0] ?? "");
+  if (oneOf) return { picks: [{ types: [], to: "hand" }], rest: "bottom", used: 1, ...(/random/i.test(oneOf[1]!) ? { randomOrder: true } : {}) };
   const picks: DigPick[] = [];
   let i = 0;
   for (; i < next.length; i++) {
@@ -533,6 +536,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const inner = parsePermanentFilter(dealt[1]!);
     return inner && !inner.dealtDamageToYou ? { ...inner, dealtDamageToYou: true } : null;
   }
+  // Desynchronization : « nonland permanent that's not historic » (700.6).
+  const notHistTail = /^(.+?) that(?:'s| is| are) not historic$/i.exec(t);
+  if (notHistTail) {
+    const inner = parsePermanentFilter(notHistTail[1]!);
+    return inner && !inner.notHistoric ? { ...inner, notHistoric: true } : null;
+  }
   // Ugin : « permanent that's one or more colors » (au moins une couleur) ; « colored permanent ».
   const coloredTail = /^(.+?) that(?:'s| is| are) (?:one or more colors|colored)$/i.exec(t);
   if (coloredTail) {
@@ -622,6 +631,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.colors?.length) label += ` ${f.colors.map((c) => colorNames[c] ?? c).join(" ou ")}`;
   if (f.anySubtype?.length) label += ` ${f.anySubtype.join(", ").replace(/, ([^,]+)$/, " ou $1")}`;
   if (f.legendary) label += " légendaire";
+  if (f.notHistoric) label += " non historique";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.named) label += ` nommé(e) ${f.named}`;
   if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;

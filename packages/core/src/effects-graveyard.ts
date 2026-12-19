@@ -62,6 +62,13 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
       return [{ type: "graveyardCards", first, to: "exile" }];
     }
   }
+  // Drafna's Restoration : « Put any number of target artifact cards from target player's graveyard on top of their library in any order. » (401.4 : le propriétaire range les cartes).
+  if ((m = /^put any number of target (.+? cards?) from target player's graveyard on top of their library(?: in any order)?$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!.replace(/cards\b/i, "card")} from a graveyard`);
+    if (!filter) return null;
+    const player = target({ label: "joueur", player: true });
+    return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, ofPlayer: player }), to: "libraryTop" }];
+  }
   m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
   const verb = m[2]!.toLowerCase();

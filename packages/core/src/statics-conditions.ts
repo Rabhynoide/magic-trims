@@ -112,6 +112,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   // Ascendant Spirit : « ~ is a Warrior », « ~ is an Angel » (sous-type de créature de la source).
   if ((m = /^(?:~|it|this creature) is an? ([A-Z][a-z]+)$/.exec(t)) && isCreatureSubtype(m[1]!)) return { kind: "selfSubtype", subtype: m[1]! };
   if (/^you control a creature with power greater than its base power$/i.test(t)) return { kind: "controlsPowerAboveBase" };
+  // The Reality Chip : « As long as ~ is attached to a creature » (Reconfigure, 702.151).
+  if (/^(?:~|this permanent) is attached to a creature$/i.test(t)) return { kind: "self", state: "attachedToCreature" };
   if (/^it entered this turn$/i.test(t)) return { kind: "self", state: "enteredThisTurn" };
   if (/^it attacked this turn$/i.test(t)) return { kind: "self", state: "attackedThisTurn" };
   if (/^it(?:'s| is) your turn$/i.test(t)) return { kind: "self", state: "yourTurn" };
@@ -387,6 +389,10 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
           return g.turn.activePlayerId !== source.controllerId && !areTeammates(g, g.turn.activePlayerId, source.controllerId);
         case "notInCombat":
           return !g.combat?.attackers[source.instanceId] && !Object.keys(g.combat?.blockers ?? {}).includes(source.instanceId);
+        case "attachedToCreature": {
+          const host = source.attachedTo ? g.cards[source.attachedTo] : undefined;
+          return !!host && host.zone === "battlefield" && isCreature(g, host);
+        }
         case "enchanted":
           return attached(/\bAura\b/);
         case "equipped":

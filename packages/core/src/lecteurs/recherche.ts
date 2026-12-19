@@ -148,6 +148,11 @@ export function lireRecherche(c: Lecture): boolean {
     });
     return true;
   }
+  // Urza, Lord High Artificer : « Shuffle your library, then exile the top card. » (la phrase est coupée après la virgule).
+  if (/^exile the top card$/i.test(s) && result.effects.at(-1)?.type === "shuffle") {
+    result.effects.push({ type: "exileTop", who: "you", count: 1 });
+    return true;
+  }
   // Unstable Amulet : « Exile the top card of your library. You may play it until you exile another card with this artifact. »
   // Parapet Thrasher : « Exile the top card of your library. You may play it this turn. »
   if (/^you may play it this turn$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
@@ -283,7 +288,8 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
-  if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+  if ((m = /^search your library for an? (?:(white|blue|black|red|green) )?((?:basic )?(?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker))? )?card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))) {
+    // Tezzeret, Artifice Master : « a permanent card » (tout type de permanent).
     // Nahiri, the Harbinger : « an artifact or creature card » (l'un ou l'autre type).
     const types = (m[2] ?? "").trim().toLowerCase().replace(/^basic /, "").split(/ or | /).filter(Boolean);
     result.effects.push({
