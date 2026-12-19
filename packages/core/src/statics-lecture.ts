@@ -645,6 +645,17 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const TOKEN = String.raw`\d+\/\d+ (?:white|blue|black|red|green|colorless)(?: and (?:white|blue|black|red|green))? (?:[A-Z][a-z]+ )+creature tokens(?: with [a-z]+(?:,? and [a-z]+|, [a-z]+)*)?`;
     if ((m = new RegExp(`^if you would create one or more tokens, you may instead create that many (${TOKEN}) or that many (${TOKEN})$`).exec(l.charAt(0).toLowerCase() + l.slice(1)))) return { kind: "tokenSubstitute", tokens: [m[1]!, m[2]!] };
   }
+  // Worldwalker Helm : « If you would create one or more artifact tokens, instead create those tokens plus an additional Map token. » ;
+  // Stridehangar Automaton : « If one or more artifact tokens would be created under your control, those tokens plus an additional 1/1 colorless Thopter
+  // artifact creature token with flying are created instead. »
+  if ((m = /^if (?:you would create one or more (artifact|[A-Z][a-z]+) tokens, instead create those tokens plus an additional (.+? token(?: with .+)?)|one or more (artifact|[A-Z][a-z]+) tokens would be created under your control, those tokens plus an additional (.+? token(?: with .+)?) are created instead)$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {
+    const of = m[1] ?? m[3]!;
+    const text = (m[2] ?? m[4])!;
+    const named = /^([A-Z][a-z]+) token$/.exec(text)?.[1];
+    // Jetons prédéfinis (111.10, liste de `NAMED_TOKEN_RE`) ; un autre jeton se lit à la création (`parseToken`), sa forme est vérifiée ici.
+    const known = (n: string) => /^(?:Treasure|Food|Clue|Blood|Vibranium|Gold|Powerstone|Map|Junk|Lander|Mutagen|Shard)$/.test(n);
+    if ((of === "artifact" || known(of)) && (named ? known(named) : /^\d+\/\d+ .+ token(?: with .+)?$/.test(text))) return { kind: "tokenExtra", of, token: named ?? text, ...(named ? { named: true } : {}) };
+  }
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };

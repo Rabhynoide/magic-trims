@@ -689,6 +689,13 @@ export function copyTokenReplacement(g: GameState, playerId: PlayerId, dataId: s
 }
 
 
+/** Le genre d'un jeton copie (707.2 : les valeurs copiables, exceptions comprises), pour Worldwalker Helm (« one or more artifact tokens »). */
+export function copyTokenKind(g: GameState, dataId: string): { artifact: boolean } {
+  const data = g.cardData[dataId];
+  return { artifact: /\bArtifact\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "") };
+}
+
+
 /** Pioche faite avant un choix (Growth Spiral : 1 ; Last March : la plus grande endurance parmi vos créatures). */
 /** Oreskos Explorer : le nombre de joueurs qui contrôlent plus de terrains que ce joueur. */
 export function playersWithMoreLands(g: GameState, playerId: PlayerId): number {

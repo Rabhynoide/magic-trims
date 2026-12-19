@@ -1,7 +1,7 @@
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText } from "./text.js";
-import { type CopyExcept } from "./effects.js";
+import { parseToken, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
@@ -10,7 +10,7 @@ import { colorsOf, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { emblemExilePermissions, exileCounterPermissions, runPreventionFollowUps, startEngines } from "./reducer-joueurs.js";
 import { atBottomRoom, cardName, completeDungeon, log } from "./reducer-divers.js";
-import { opponentsOf } from "./reducer-degats.js";
+import { createExtraTokens, opponentsOf } from "./reducer-degats.js";
 import { giveControl, syncControl } from "./reducer-pile.js";
 import { askCommanderZone, getCard, moveCardTo } from "./reducer-zones.js";
 import { emit, shuffleLibrary } from "./reducer-instances.js";
@@ -203,17 +203,45 @@ export function counterActorReplacements(g: GameState, actor: PlayerId | undefin
 }
 
 
-/** Parallel Lives, Anointed Procession, Doubling Season : le nombre de jetons réellement créés par ce joueur (chaque doublement s'applique une fois, 614.5). */
-export function tokenCount(g: GameState, playerId: PlayerId, n: number): number {
+/** Le genre des jetons qu'un effet va créer, pour les remplacements qui en dépendent (Worldwalker Helm : « one or more artifact tokens »). */
+export type TokenKind = { artifact: boolean; name?: string };
+
+/** Un jeton ajouté par un remplacement « those tokens plus an additional … » (614.1a), et combien. */
+export type ExtraTokens = { token: string; named?: boolean; n: number };
+
+/**
+ * Parallel Lives, Anointed Procession, Doubling Season : le nombre de jetons réellement créés par ce joueur (chaque doublement s'applique une fois, 614.5).
+ * Worldwalker Helm, Stridehangar Automaton (`kind` : le genre des jetons créés) : un jeton en plus, créé ici même, avec les autres (même événement) ;
+ * plusieurs effets : le joueur choisit l'ordre (616.1 : doubler avant ou après l'ajout ne donne pas le même nombre de jetons).
+ */
+export function tokenCount(g: GameState, playerId: PlayerId, n: number, kind?: TokenKind): number {
   const player = g.players[playerId];
   if (!player || n <= 0) return n;
-  const effects: Replacement<{ n: number }>[] = [];
+  type TokenEvent = { n: number; extras: ExtraTokens[] };
+  const effects: Replacement<TokenEvent>[] = [];
+  /** Un jeton ajouté est-il de ce genre ? (Les jetons prédéfinis sont des artefacts, sauf Shard.) */
+  const extraIs = (x: ExtraTokens, of: string) => (of === "artifact" ? (x.named ? x.token !== "Shard" : !!parseToken(x.token)?.artifact) : !!x.named && x.token === of);
+  const originalIs = (of: string) => (of === "artifact" ? !!kind?.artifact : kind?.name === of);
   for (const id of player.zones.battlefield) {
     staticsOf(g, g.cards[id]!).forEach((s, i) => {
-      if (s.kind === "tokenDouble") effects.push({ id: `tokenDouble:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : deux fois plus de jetons`, applies: () => true, apply: (e) => ({ n: e.n * 2 }) });
+      if (s.kind === "tokenDouble") effects.push({ id: `tokenDouble:${id}:${i}`, label: `${cardName(g, g.cards[id]!)} : deux fois plus de jetons`, applies: () => true, apply: (e) => ({ n: e.n * 2, extras: e.extras.map((x) => ({ ...x, n: x.n * 2 })) }) });
+      else if (s.kind === "tokenExtra") {
+        const extra = s.named ? s.token : (s.token.replace(/ token\b/, "") || s.token);
+        effects.push({
+          id: `tokenExtra:${id}:${i}`,
+          label: `${cardName(g, g.cards[id]!)} : un jeton ${extra} en plus`,
+          applies: (e) => (e.n > 0 && originalIs(s.of)) || e.extras.some((x) => x.n > 0 && extraIs(x, s.of)),
+          // Rangés par nom : deux ordres qui donnent les mêmes jetons ne sont pas un choix à poser (616.1).
+          apply: (e) => ({ n: e.n, extras: [...e.extras, { token: s.token, ...(s.named ? { named: true } : {}), n: 1 }].sort((a, b) => a.token.localeCompare(b.token)) }),
+        });
+      }
     });
   }
-  return effects.length ? resolveReplacements({ n }, effects, { score: (e) => -e.n }).event.n : n;
+  if (effects.length === 0) return n;
+  const total = (e: TokenEvent) => e.n + e.extras.reduce((a, x) => a + x.n, 0);
+  const { event } = resolveReplacements<TokenEvent>({ n, extras: [] }, effects, { score: (e) => -total(e), chooser: { playerId, what: "Création de jetons" } });
+  if (event.extras.length > 0) createExtraTokens(g, player, event.extras);
+  return event.n;
 }
 
 

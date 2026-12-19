@@ -461,7 +461,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return;
     }
     let token = original;
-    if (owners[0]) n = tokenCount(g, owners[0].id, n);
+    if (owners[0]) n = tokenCount(g, owners[0].id, n, { artifact: !!original.artifact, ...(original.name ? { name: original.name } : {}) });
     // 614.1a : Divine Visitation (jetons de créature), Jinnie Fay (tous les jetons, au choix du joueur) ; seulement si des jetons sont créés.
     const replacement = owners[0] && n > 0 ? tokenReplacement(g, owners[0].id, { creature: !original.notCreature, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${original.name ?? (original.subtypes.join(" ") || "Créature")}${original.notCreature ? "" : ` ${original.power}/${original.toughness}`}`, valuable: !original.notCreature && !original.legendary && Number(original.power === "X" ? (combat.sizeX ?? x) : original.power) >= 3 }) : undefined;
     if (replacement) token = replacement;
