@@ -391,7 +391,9 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
       continue;
     }
     drawn++;
-    const drawnId = library[0]!;
+    // River Song : « You draw cards from the bottom of your library rather than the top ».
+    const fromBottom = player.zones.battlefield.some((id) => staticsOfKind(g, g.cards[id]!, "drawFromBottom").length > 0);
+    const drawnId = fromBottom ? library[library.length - 1]! : library[0]!;
     moveCardTo(g, drawnId, "hand", "top");
     const before = player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0;
     player.drawsThisTurn = { turn: g.turn.number, count: before + 1 };

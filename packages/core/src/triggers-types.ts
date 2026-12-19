@@ -271,7 +271,7 @@ type TriggerConditionBase =
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** « Whenever you scry » ; avec `orSurveil` : « Whenever you scry or surveil » (Matoya, Saheeli, Consul of Oversight). */
-  | { on: "scried"; whose: Whose; orSurveil?: boolean }
+  | { on: "scried"; whose: Whose; orSurveil?: boolean; /** River Song : « scries, surveils, or searches their library ». */ orSearch?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
   | { on: "clashed"; whose: Whose; won?: boolean }

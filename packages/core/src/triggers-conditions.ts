@@ -257,7 +257,7 @@ export function conditionMatches(
     case "playerLost":
       return c.on === "playerLost" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "searched":
-      return c.on === "searchedLibrary" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+      return (c.on === "searchedLibrary" || (c.on === "scried" && !!c.orSearch)) && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "doorUnlocked":
       if (c.on === "unlockDoor") return event.cardId === source.instanceId && (c.door === undefined || c.door === event.door);
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);

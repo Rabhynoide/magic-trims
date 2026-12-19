@@ -194,6 +194,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  if (/^you draw cards from the bottom of your library rather than the top$/i.test(l)) return { kind: "drawFromBottom" };
   if ((m = /^(as long as you're the monarch, )?damage doesn't cause you to lose life$/i.exec(l))) return { kind: "damageNoLifeLoss", ...(m[1] ? { monarch: true } : {}) };
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };
   if (/^while voting, you may vote an additional time$/i.test(l)) return { kind: "extraVote" };

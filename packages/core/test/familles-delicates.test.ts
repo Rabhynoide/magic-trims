@@ -3,6 +3,7 @@ import { cardSupport } from "../src/effects.js";
 import { cantAttackPlayer, hasKeyword, isCreature } from "../src/combat.js";
 import { effectiveControllers } from "../src/layers.js";
 import { grantedTo } from "../src/statics.js";
+import { drawCards } from "../src/reducer.js";
 import { goadersOf } from "../src/statics-divers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
@@ -371,5 +372,38 @@ describe("Unsettled Mariner (#75)", () => {
   it("en payant {1}, le sort se résout", () => {
     const g = boltOnP1(true);
     expect(g.players.p1!.life).toBe(37);
+  });
+});
+
+describe("River Song (#93)", () => {
+  const RIVER = real("River Song", { power: "2", toughness: "2" });
+  it("est gérée", () => expect(cardSupport(RIVER)).toEqual({ level: "full", unknown: [] }));
+
+  it("son contrôleur pioche par le dessous de sa bibliothèque", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", RIVER);
+    g = structuredClone(g);
+    const lib = g.players.p1!.zones.library;
+    const bottom = lib[lib.length - 1]!;
+    const top = lib[0]!;
+    drawCards(g, g.players.p1!, 1);
+    expect(g.cards[bottom]!.zone).toBe("hand");
+    expect(g.cards[top]!.zone).toBe("library");
+  });
+
+  it("un adversaire qui regarde (scry) : un marqueur +1/+1, puis autant de blessures que sa force à ce joueur", () => {
+    let g = toMain(newTestGame(2));
+    let river: string, bear: string, opt: string;
+    [g, river] = put(g, "p1", RIVER);
+    [g, bear] = inHand(g, "p1", creature("Ours", 2, 2, { manaCost: "{G}", manaValue: 1 }), 0);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "castSpell", cardId: bear, targets: [] });
+    g = act(g, "p1", { type: "passPriority" });
+    [g, opt] = inHand(g, "p2", fakeCard("Opt", { typeLine: "Instant", oracleText: "Scry 1.\nDraw a card.", manaCost: "{U}" }), 0);
+    g = mana(g, "p2", "U");
+    const life = g.players.p2!.life;
+    g = settle(act(g, "p2", { type: "castSpell", cardId: opt, targets: [] }));
+    expect(g.cards[river]!.counters["+1/+1"]).toBe(1);
+    expect(g.players.p2!.life).toBe(life - 3);
   });
 });
