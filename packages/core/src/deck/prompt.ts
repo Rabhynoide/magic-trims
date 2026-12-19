@@ -256,6 +256,14 @@ function handledText(card: GapCard): string {
     .join("\n");
 }
 
+/** Noms des commandants (le texte des commandants est joint par « & »). */
+function commanderNames(input: EnginePromptInput): Set<string> {
+  return new Set(input.commanders ? [input.commanders, ...input.commanders.split(" & ")].map((n) => n.trim()) : []);
+}
+const firstCommander = (input: EnginePromptInput): string | undefined => input.commanders.split(" & ")[0]?.trim() || undefined;
+/** Nom de fichier sûr pour un deck (liste de test hors dépôt). */
+const deckFileName = (name: string): string => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "deck";
+
 const cardsWord = (n: number) => `carte${n > 1 ? "s" : ""}`;
 
 /** Texte du « Prompt moteur » d'un deck (voir plus haut). */
@@ -307,7 +315,7 @@ export function enginePrompt(input: EnginePromptInput): string {
   out.push(`## Vue d'ensemble`);
   out.push(`- ${manual} ${cardsWord(manual)} « rien de géré » (aucune ligne lue : tout le texte est à faire).`);
   out.push(`- ${partial} ${cardsWord(partial)} partielle${partial > 1 ? "s" : ""}, dont ${oneLine} avec une seule phrase manquante (gain direct dès que le motif est lu).`);
-  if (aside.size > 0) out.push(`- ${aside.size} ${cardsWord(aside.size)} avec un effet très unique, à laisser de côté (section dédiée en bas).`);
+  if (aside.size > 0) out.push(`- ${aside.size} ${cardsWord(aside.size)} avec un effet très unique, à faire en dernier (section dédiée en bas ; le deck doit finir à 100 %).`);
 
   // Répartition par modèle : une carte est « délicate » si une de ses phrases manquantes l'est.
   const delicate = gaps.filter((g) => (g.unknown.length > 0 ? g.unknown : [g.oracleText]).some(isDelicateGap));
@@ -349,8 +357,8 @@ export function enginePrompt(input: EnginePromptInput): string {
 
   if (aside.size > 0) {
     out.push(``);
-    out.push(`## À laisser de côté (effets très uniques, une seule carte, aucun motif commun)`);
-    out.push(`À ne traiter qu'en dernier, et seulement si l'effet reste simple à lire.`);
+    out.push(`## À faire en dernier (effets très uniques, une seule carte, aucun motif commun)`);
+    out.push(`À traiter après tout le reste, mais à traiter : aucune carte n'est laissée de côté, le deck se termine à 100 %. Si un effet est vraiment hors de portée, dis-le au user au lieu de le sauter en silence.`);
     for (const { card, lines } of aside.values()) {
       out.push(`- ${card.name}${card.level === "manual" ? " [rien de géré]" : ""} — ${lines.map((l) => `« ${l.replace(/\s*\n\s*/g, " ")} »`).join(" ; ")}`);
     }
@@ -361,8 +369,26 @@ export function enginePrompt(input: EnginePromptInput): string {
   out.push(`- Issue \`effet\` : s'assigner ou commenter « je prends » avant de commencer (file commune entre les deux comptes Claude) ; ne pas prendre une issue déjà prise. Cherche aussi les issues ouvertes de la campagne de bugs qui citent ce deck ou ses cartes (\`gh api -X GET search/issues -f q='repo:Rabhynoide/magic-trims is:issue is:open <nom de carte>'\`).`);
   out.push(`- Règles : respect strict des règles officielles complètes (\`docs/cr/\`, \`docs/regles.md\`), aucune carte codée en dur (lecture du texte Oracle par motifs), tout texte de carte affiché dans la langue du client (\`localization.ts\`). Compétences : \`prompt-moteur\`, \`moteur-motif\`, \`moteur-mesure\`, \`preparer-pr\`.`);
   out.push(`- Où coder : lecture d'une phrase dans \`packages/core/src/lecteurs/<famille>.ts\` (ordre : \`lecteurs/index.ts\`), exécution dans \`spell-exec/\`, déclencheurs \`triggers-*.ts\`, statiques \`statics-*.ts\`, actions \`reducer-*.ts\` (carte : \`.claude/skills/moteur-motif/reference.md\`). Écrire dans une carte par \`editCard(g, id)\`, jamais dans \`g.cards[id]\` directement.`);
-  out.push(`- Vérification finale : \`cardSupport\` doit donner « full » pour toutes les cartes, puis un test ciblé (\`npx tsx scripts/bots/campagne.mts --sortie <dossier> --parties 3 --decks "${input.name.replace(/"/g, "")},<3 autres decks 100 % auto>"\` : il faut au moins 4 decks, sans plantage, gel ni état impossible). Ne lance pas la campagne complète : écris dans ta PR et ton message final la commande à relancer sur le PC du user après la fusion (\`--parties 40\`, voir \`docs/campagne-bugs.md\`).`);
-  out.push(`- Augmenter \`ENGINE_VERSION\` (\`packages/core/src/engine-version.ts\`) de 1 dans la PR si le comportement des règles change. Fusionner sa PR quand la CI est verte (mesure sans baisse comprise).`);
+  const deckSlug = deckFileName(input.name);
+  const filter = (firstCommander(input) ?? input.name).replace(/"/g, "");
+  out.push(`- Vérification finale : \`cardSupport\` doit donner « full » pour toutes les cartes, puis un test ciblé de bots : enregistre la « Liste du deck » ci-dessous dans \`/tmp/listes-${deckSlug}/${deckSlug}.txt\` (hors dépôt, rien à commiter), puis \`npx tsx scripts/bots/campagne.mts --sortie /tmp/campagne-${deckSlug} --listes /tmp/listes-${deckSlug} --sources precons --decks "${filter}" --adversaires 3 --parties 3\` (le script complète tout seul avec 3 autres decks 100 % auto ; sans plantage, gel ni état impossible). Ne lance pas la campagne complète : écris dans ta PR et ton message final la commande à relancer sur le PC du user après la fusion : \`npx tsx scripts/bots/campagne.mts --sortie D:/campagne-${deckSlug} --decks "${filter}" --adversaires 3 --parties 40\` (le deck importé est lu dans l'appli du user ; voir \`docs/campagne-bugs.md\`).`);
+  const both = simple.length > 0 && delicate.length > 0;
+  out.push(
+    both
+      ? `- Version et suivi : si tu travailles en parallèle d'un autre fil sur ce deck (un fil par modèle), seule la **dernière PR fusionnée** augmente \`ENGINE_VERSION\` (\`packages/core/src/engine-version.ts\`) de 1 et ajoute l'unique ligne de \`docs/connaissances/suivi-ajout-deck.md\` ; la première fusionnée n'y touche pas (avant de fusionner : \`git fetch\` et vérifie si l'autre PR est déjà dans \`main\`). Fusionner sa PR quand la CI est verte (mesure sans baisse comprise).`
+      : `- Augmenter \`ENGINE_VERSION\` (\`packages/core/src/engine-version.ts\`) de 1 dans la PR si le comportement des règles change. Fusionner sa PR quand la CI est verte (mesure sans baisse comprise).`,
+  );
+  out.push(`- Cartes à lire avec méfiance : \`cardSupport\` peut dire « full » à tort quand le texte lu est entre guillemets (emblèmes, « gains "…" ») ; si une carte du deck en contient, vérifie par un test de comportement que le texte entre guillemets est bien appliqué.`);
+
+  out.push(``);
+  out.push(`## Liste du deck (pour le test de bots et le fichier Oracle)`);
+  out.push("```");
+  const cmdNames = commanderNames(input);
+  const cmds = input.entries.filter((e) => cmdNames.has(e.card.name));
+  const rest = input.entries.filter((e) => !cmdNames.has(e.card.name));
+  if (cmds.length > 0) out.push(`Commander`, ...cmds.map((e) => `${e.quantity} ${e.card.name}`), ``, `Deck`);
+  out.push(...rest.map((e) => `${e.quantity} ${e.card.name}`));
+  out.push("```");
 
   const context = gaps.filter((g) => g.level === "partial" && handledText(g) !== "");
   if (context.length > 0) {

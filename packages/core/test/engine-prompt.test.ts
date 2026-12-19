@@ -22,7 +22,7 @@ describe("prompt moteur", () => {
       ],
     });
     expect(text).toContain("Weird Thing");
-    expect(text).not.toContain("Grizzly Bears");
+    expect(text.split("## Liste du deck")[0]).not.toContain("Grizzly Bears");
     expect(text).toContain("Refs #N");
   });
 });
@@ -44,8 +44,8 @@ describe("prompt moteur : sections utiles à l'IA", () => {
     expect(text).toContain("Commander");
     // Une phrase manquante n'apparaît qu'une fois (pas de seconde section Oracle).
     expect(text.split("Those permanents phase out").length - 1).toBe(1);
-    expect(text).toContain("## À laisser de côté");
-    expect(text.indexOf("## À laisser de côté")).toBeLessThan(text.lastIndexOf("Odd Spell") + 1);
+    expect(text).toContain("## À faire en dernier");
+    expect(text.indexOf("## À faire en dernier")).toBeLessThan(text.lastIndexOf("Odd Spell") + 1);
   });
 
   it("ne mentionne pas le moteur quand il est inconnu", () => {
@@ -70,8 +70,13 @@ describe("prompt moteur : modèle, vérification, règles", () => {
     expect(text).toContain("## Modèle conseillé");
     expect(text).toContain("Opus");
     expect(text).toContain("deux fils séparés");
-    expect(text).toContain('--decks "Mon Deck,<3 autres decks 100 % auto>"');
+    expect(text).toContain('--decks "Mon Deck" --adversaires 3');
+    expect(text).not.toMatch(/<dossier>|<3 autres/);
+    expect(text).toContain("D:/campagne-mon-deck");
     expect(text).toContain("ENGINE_VERSION");
+    // Un seul groupe de modèle ? Non ici : simples et délicates se partagent la version (seule la dernière PR fusionnée la monte).
+    expect(text).toContain("dernière PR fusionnée");
+    expect(text).toContain("Liste du deck");
     expect(text).toContain("je prends");
     expect(text).toContain("règles officielles");
   });
@@ -87,5 +92,19 @@ describe("notions transverses", () => {
       gap("B", "Whenever A attacks, other attacking modified creatures gain flying until end of turn."),
     ]);
     expect(notions.map((n) => n.label)).toContain("créature « modified »");
+  });
+});
+
+describe("liste du deck dans le prompt", () => {
+  it("joint la liste (commandant séparé) pour le test de bots", () => {
+    const entries = [
+      { card: { name: "Chef, Le Grand", typeLine: "Legendary Creature — Human", oracleText: "Vigilance" }, quantity: 1 },
+      { card: { name: "Forest", typeLine: "Basic Land — Forest", oracleText: "" }, quantity: 30 },
+      { card: { name: "Odd Spell", typeLine: "Sorcery", oracleText: "Those permanents phase out." }, quantity: 1 },
+    ];
+    const text = enginePrompt({ name: "Mon Deck : v2", commanders: "Chef, Le Grand", entries });
+    expect(text).toContain("```\nCommander\n1 Chef, Le Grand\n\nDeck\n30 Forest\n1 Odd Spell\n```");
+    expect(text).toContain('--decks "Chef, Le Grand" --adversaires 3');
+    expect(text).toContain("/tmp/listes-mon-deck-v2/mon-deck-v2.txt");
   });
 });
