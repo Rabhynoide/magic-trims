@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { deckStats, drawOpeningHand, keptHandSize, MANA_COLORS, randomSeed, cardTypeGroup, CARD_TYPE_GROUPS, type CardData } from "@magic-trims/core";
+import { deckComposition, drawOpeningHand, keptHandSize, MANA_COLORS, randomSeed, cardTypeGroup, CARD_TYPE_GROUPS, type CardData } from "@magic-trims/core";
 import { dataImage } from "../cards";
 import { localizer } from "../localization";
 import { ManaText } from "./ManaText";
@@ -14,7 +14,7 @@ function withData(entries: DeckCardEntry[]): { card: CardData; quantity: number 
 
 /** Courbe de mana, symboles de couleur face aux sources de mana. */
 export function DeckStatsPanel(props: { commanders: DeckCardEntry[]; cards: DeckCardEntry[] }) {
-  const stats = useMemo(() => deckStats(withData([...props.commanders, ...props.cards])), [props.commanders, props.cards]);
+  const stats = useMemo(() => deckComposition(withData([...props.commanders, ...props.cards])), [props.commanders, props.cards]);
   const maxCurve = Math.max(1, ...stats.curve);
   const pipTotal = MANA_COLORS.reduce((n, c) => n + stats.pips[c], 0);
   const colors = MANA_COLORS.filter((c) => stats.pips[c] > 0 || stats.sources[c] > 0);

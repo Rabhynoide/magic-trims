@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { deckStats, drawOpeningHand, keptHandSize, producedColors } from "../src/index.js";
+import { deckComposition, drawOpeningHand, keptHandSize, producedColors } from "../src/index.js";
 import { fakeCard } from "./helpers.js";
 
 const terrain = (name: string, oracleText: string, typeLine = "Land") => fakeCard(name, { typeLine, oracleText, manaCost: "", manaValue: 0 });
 
-describe("statistiques de deck", () => {
+describe("composition de deck", () => {
   it("courbe, symboles, sources et moyenne", () => {
-    const stats = deckStats([
+    const stats = deckComposition([
       { card: terrain("Forest", "({T}: Add {G}.)", "Basic Land — Forest"), quantity: 3 },
       { card: terrain("Exotic Orchard", "{T}: Add one mana of any color that a land an opponent controls could produce."), quantity: 1 },
       { card: fakeCard("Llanowar", { typeLine: "Creature — Elf", manaCost: "{G}", manaValue: 1, oracleText: "{T}: Add {G}." }), quantity: 1 },

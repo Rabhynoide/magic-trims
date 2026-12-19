@@ -8,7 +8,7 @@ export type ManaColor = (typeof MANA_COLORS)[number];
 
 type StatsCard = Pick<CardData, "name" | "manaCost" | "manaValue" | "typeLine" | "oracleText">;
 
-export interface DeckStats {
+export interface DeckComposition {
   /** Nombre de cartes (commandants compris). */
   total: number;
   lands: number;
@@ -47,8 +47,8 @@ export function producedColors(card: Pick<CardData, "typeLine" | "oracleText">):
 }
 
 /** Statistiques d'un deck : courbe de mana, symboles de couleur, sources de mana. */
-export function deckStats(entries: { card: StatsCard; quantity: number }[]): DeckStats {
-  const stats: DeckStats = {
+export function deckComposition(entries: { card: StatsCard; quantity: number }[]): DeckComposition {
+  const stats: DeckComposition = {
     total: 0,
     lands: 0,
     spells: 0,

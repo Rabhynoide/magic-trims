@@ -609,6 +609,8 @@ test("fenêtre du deck : stats (courbe, couleurs, sources) et mains d'essai avec
   await page.getByTestId("nouvelle-main").click();
   await expect(page.getByTestId("main-resume")).toHaveAttribute("data-mulligans", "0");
   await page.screenshot({ path: "e2e-captures/stats-deck.png" });
+});
+
 test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, le plus gros tour et la carte MVP", async () => {
   appli = await lancer(finDePartie());
   const { page } = appli;
