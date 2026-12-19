@@ -842,6 +842,8 @@ export interface PlayerState {
   damagedTurn?: number;
   /** Total des blessures reçues pendant ce tour (Spinerock Knoll : « an opponent was dealt 7 or more damage this turn »). */
   damageTakenThisTurn?: { turn: number; total: number };
+  /** Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôlait ce joueur (« red sources you controlled dealt 4 or more noncombat damage this turn »). */
+  noncombatDamageByColor?: { turn: number; byColor: Record<string, number> };
   /** Admiral Beckett Brass : les sources qui lui ont infligé des blessures de combat ce tour, chacune une fois, avec ses types de créature à ce moment-là (« * » : changelin). */
   combatDamagedBy?: { turn: number; sources: { id: CardInstanceId; subtypes: string[] }[] };
   /** Cartes piochées ce tour (Gixian Puppeteer). */

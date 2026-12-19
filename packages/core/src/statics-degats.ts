@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { areTeammates } from "./modes.js";
 import { applyDamageOp, damageOpLabel, type DamageModify } from "./damage-modify.js";
-import { colorsOf, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
+import { colorsOf, creatureStats, isCreature, playerProtectedFrom, protectedFrom, protectedFromObject } from "./combat.js";
 import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKnown, PlayerId } from "./types.js";
 import { typeLineOf } from "./statics-restrictions.js";
 import { matchesPermanent } from "./statics-types.js";
@@ -299,10 +299,10 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
       if (k.attached && (!holder || holder.attachedTo !== tc.instanceId)) return false;
       return true;
     };
-    const op = (mod: DamageModify) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n));
+    const op = (mod: DamageModify, holder?: CardInstance) => (n: number) => (mod.min !== undefined && n < mod.min ? n : applyDamageOp(mod.op, n, mod.op.kind === "holderPower" && holder ? creatureStats(g, holder).power : undefined));
     for (const c of battlefield(g)) {
       staticsOf(g, c).forEach((s, i) => {
-        if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod));
+        if (s.kind === "damageModify" && (!s.when || staticConditionHolds(g, s.when, c)) && applies(s.mod, c.controllerId, c)) add(`damageModify:${c.instanceId}:${i}`, `${nm(g, c)} : ${damageOpLabel(s.mod.op)}`, op(s.mod, c));
       });
     }
     (g.damageModifiers ?? []).forEach((d, i) => {

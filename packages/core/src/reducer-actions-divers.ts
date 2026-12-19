@@ -192,14 +192,14 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           g.rngState = shuffleInPlace(hand, g.rngState);
           const picked = getCard(g, hand[0]!);
           const name = cardName(g, picked);
-          discardCard(g, picked.instanceId);
+          discardCard(g, picked.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name} (au hasard).`);
         } else if (u.discard) {
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError("Choisis une carte de ta main à défausser.");
           if (u.discardType && !new RegExp(`\\b${u.discardType}\\b`, "i").test(g.cardData[chosen.cardId]?.faces?.[0]?.typeLine ?? g.cardData[chosen.cardId]?.typeLine ?? "")) throw new ActionError(`Il faut défausser une carte de type ${u.discardType}.`);
           const name = cardName(g, chosen);
-          discardCard(g, chosen.instanceId);
+          discardCard(g, chosen.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name}.`);
         }
         // Coûts de permanent, de cimetière ou de marqueur : vérifiés avant tout paiement, puis payés.
