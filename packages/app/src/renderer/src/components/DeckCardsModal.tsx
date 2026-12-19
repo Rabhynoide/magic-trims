@@ -15,6 +15,7 @@ import { localizer } from "../localization";
 import { ZOOM_DELAY_MS } from "../ui-store";
 import { ThumbZoom, type Rect } from "./CommanderThumbs";
 import { Modal } from "./Modal";
+import { DeckStatsPanel, TestHandPanel } from "./DeckStatsPanel";
 
 /** Une carte de la liste : texte Oracle (pour le niveau de support), exemplaires, et carte Scryfall si on l'a (images, traduction). */
 export interface DeckCardEntry {
@@ -44,6 +45,7 @@ export function DeckCardsModal(props: {
   const [content, setContent] = useState<DeckCardsContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [onlyGaps, setOnlyGaps] = useState(false);
+  const [view, setView] = useState<"cards" | "stats" | "hand">("cards");
   useSyncExternalStore(localizer.subscribe, () => localizer.version);
 
   useEffect(() => {
@@ -91,6 +93,13 @@ export function DeckCardsModal(props: {
         <p className="hint">Chargement des cartes…</p>
       ) : (
         <div className="deck-cards">
+          <div className="deck-tabs deck-cards-views" role="tablist">
+            {([["cards", "Cartes"], ["stats", "Stats"], ["hand", "Mains d'essai"]] as const).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={view === id} data-testid={`onglet-${id}`} className={`deck-tab ${view === id ? "active" : ""}`} onClick={() => setView(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="deck-cards-bar">
             <span>
               {summary!.total} cartes
@@ -98,20 +107,22 @@ export function DeckCardsModal(props: {
               {summary!.partial > 0 && ` · ½ ${summary!.partial}`}
               {summary!.manual > 0 && ` · ✋ ${summary!.manual}`}
             </span>
-            <label>
+            {view === "cards" && <label>
               <input type="checkbox" checked={onlyGaps} onChange={(e) => setOnlyGaps(e.target.checked)} /> Seulement les cartes non gérées
-            </label>
+            </label>}
             {props.onSelect && (
               <button className="primary" onClick={props.onSelect}>
                 Choisir ce deck
               </button>
             )}
           </div>
-          {commanders.length > 0 && <Section label={commanders.length > 1 ? "Commandants" : "Commandant"} entries={commanders} levels={levels} />}
-          {groups.map((g) => (
+          {view === "stats" && <DeckStatsPanel commanders={content.commanders} cards={content.cards} />}
+          {view === "hand" && <TestHandPanel cards={content.cards} />}
+          {view === "cards" && commanders.length > 0 && <Section label={commanders.length > 1 ? "Commandants" : "Commandant"} entries={commanders} levels={levels} />}
+          {view === "cards" && groups.map((g) => (
             <Section key={g.id} label={g.label} entries={g.entries} levels={levels} />
           ))}
-          {commanders.length === 0 && groups.length === 0 && <p className="hint">Toutes les cartes sont gérées.</p>}
+          {view === "cards" && commanders.length === 0 && groups.length === 0 && <p className="hint">Toutes les cartes sont gérées.</p>}
         </div>
       )}
     </Modal>
