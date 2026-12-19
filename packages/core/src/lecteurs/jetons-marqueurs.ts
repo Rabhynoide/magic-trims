@@ -8,6 +8,7 @@ import { amount, COLORS, COUNTER_KIND_WORDS, NUM, parsePermanentFilter, permanen
 import { counterKind, damageTarget, NAMED_TOKEN_RE, parseCopyExcept, parseToken, tokenGrant } from "../effects-helpers.js";
 import type { Effect } from "../effects-types.js";
 import { quantityOf } from "../effects-variable.js";
+import { parseSpellEffects } from "../effects.js";
 import { parsePermanentAbilities } from "../triggers.js";
 import type { Lecture } from "./contexte.js";
 import { eachOfThem } from "./outils.js";
@@ -18,6 +19,15 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Pest Infestation : « Create twice X 1/1 … tokens » : la phrase « create X … » lue telle quelle, le nombre devenant deux fois le X payé (107.3).
+  if ((m = /^create twice X (.+? tokens?\b.*)$/i.exec(s))) {
+    const inner = parseSpellEffects(`Create X ${m[1]!}.`, c.cardName);
+    const token = inner.effects[0];
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length === 1 && token?.type === "token" && token.count === "X" && !inner.modes) {
+      result.effects.push({ ...token, count: { q: { xPaid: true }, times: 2 } });
+      return true;
+    }
+  }
   // Replicating Ring : « create eight colorless snow artifact tokens named Replicated Ring with "{T}: Add one mana of any color." »
   if ((m = new RegExp(`^(?:you )?create ${NUM} colorless (snow )?artifact tokens? named ([A-Z][\\w' -]*?) with "([^"]+)"$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
     result.effects.push({ type: "customArtifactToken", name: m[3]!, count: amount(m[1]!), text: m[4]!, ...(m[2] ? { snow: true } : {}) });

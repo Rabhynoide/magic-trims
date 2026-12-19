@@ -738,6 +738,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         result.unknown.push(line);
         continue;
       }
+      // Rampaging War Mammoth : « When you cycle this card, destroy up to X target artifacts » : le X du coût de recyclage n'est pas
+      // transmis à la capacité déclenchée, le nombre de cibles ne serait pas borné : non géré plutôt que faux.
+      // (Une capacité d'arrivée garde le X du sort qui a mis le permanent sur le champ, 107.3m : Broodlord.)
+      if (condition.on === "cycled" && parsed.effects.targets.some((t) => t.maxX)) {
+        result.unknown.push(line);
+        continue;
+      }
       // 702.100d : la créature « évolue » quand sa capacité d'évolution met des marqueurs +1/+1 sur elle (« Whenever this creature evolves »).
       // Watchful Radstag : « Whenever this creature evolves, create a token that's a copy of it » : « it » est la source.
       if (condition.on === "evolves") parsed.effects.effects = parsed.effects.effects.map((e) => (e.type === "copyEventCard" && !e.except && !e.haste ? { type: "copySelf" as const } : e));
