@@ -1,0 +1,39 @@
+[
+ {
+  "name": "Library of Leng",
+  "typeLine": "Artifact",
+  "oracleText": "You have no maximum hand size.\nIf an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Ojer Axonil, Deepest Might // Temple of Power",
+  "typeLine": "Legendary Creature — God // Land",
+  "oracleText": "Trample\nIf a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an opponent, that source deals damage equal to Ojer Axonil's power instead.\nWhen Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's control.\n//\n(Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled dealt 4 or more noncombat damage this turn and only as a sorcery.",
+  "manaCost": "{2}{R}{R}",
+  "power": "4",
+  "toughness": "4",
+  "faces": [
+   {
+    "name": "Ojer Axonil, Deepest Might",
+    "typeLine": "Legendary Creature — God",
+    "oracleText": "Trample\nIf a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an opponent, that source deals damage equal to Ojer Axonil's power instead.\nWhen Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's control.",
+    "manaCost": "{2}{R}{R}",
+    "power": "4",
+    "toughness": "4"
+   },
+   {
+    "name": "Temple of Power",
+    "typeLine": "Land",
+    "oracleText": "(Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled dealt 4 or more noncombat damage this turn and only as a sorcery."
+   }
+  ]
+ },
+ {
+  "name": "Kess, Dissident Mage",
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Flying\nOnce during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead.",
+  "manaCost": "{1}{U}{B}{R}",
+  "power": "3",
+  "toughness": "4"
+ }
+]

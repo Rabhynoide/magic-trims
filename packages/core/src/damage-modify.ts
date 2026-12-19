@@ -38,11 +38,14 @@ export interface DamageModify {
   };
   /** Seulement à partir de ce nombre de blessures (Divine Presence : « 4 or more damage »). */
   min?: number;
-  op: { kind: "multiply"; factor: number } | { kind: "plus"; n: number } | { kind: "minus"; n: number } | { kind: "half" } | { kind: "set"; n: number };
+  op: { kind: "multiply"; factor: number } | { kind: "plus"; n: number } | { kind: "minus"; n: number } | { kind: "half" } | { kind: "set"; n: number } | { kind: "holderPower" };
 }
 
-/** Le nombre de blessures après l'effet. */
-export function applyDamageOp(op: DamageModify["op"], n: number): number {
+/**
+ * Le nombre de blessures après l'effet. `power` : force actuelle du permanent qui porte l'effet (Ojer Axonil : « an amount … less than
+ * ~'s power, … deals damage equal to ~'s power instead » ; sans permanent, rien ne change).
+ */
+export function applyDamageOp(op: DamageModify["op"], n: number, power?: number): number {
   switch (op.kind) {
     case "multiply":
       return n * op.factor;
@@ -54,6 +57,8 @@ export function applyDamageOp(op: DamageModify["op"], n: number): number {
       return Math.floor(n / 2);
     case "set":
       return op.n;
+    case "holderPower":
+      return power !== undefined && n < power ? power : n;
   }
 }
 
@@ -70,6 +75,8 @@ export function damageOpLabel(op: DamageModify["op"]): string {
       return "moitié des blessures (arrondie à l'inférieur)";
     case "set":
       return `${op.n} blessure${op.n > 1 ? "s" : ""} à la place`;
+    case "holderPower":
+      return "blessures portées à sa force";
   }
 }
 
@@ -198,9 +205,11 @@ const RECALL = /^(?: to (?:that (?:permanent or player|player or permanent|playe
 /** Lit une phrase de modification de blessures ; `turn` : la phrase dit « this turn » (sort ou capacité résolus). */
 export function parseDamageModify(sentence: string): { mod: DamageModify; turn: boolean } | null {
   const s = sentence.trim().replace(/\.$/, "");
-  const m = /^(?:if|each time) (.+?) would deal (combat |noncombat )?(?:(\w+) or more )?damage( this turn)?(?: to (.+?))?( this turn)?, (?:it|that source|that spell|that creature|~|this creature) deals (.+?) instead$/i.exec(s);
+  // Ojer Axonil : « would deal an amount of noncombat damage less than ~'s power to an opponent, that source deals damage equal to ~'s power instead ».
+  const m = /^(?:if|each time) (.+?) would deal (?:(an amount of) )?(combat |noncombat )?(?:(\w+) or more )?damage(?: (less than ~'s power))?( this turn)?(?: to (.+?))?( this turn)?, (?:it|that source|that spell|that creature|~|this creature) deals (.+?) instead$/i.exec(s);
   if (!m) return null;
-  const [, srcText, kindText, minText, turnA, toText, turnB, opText] = m;
+  const [, srcText, amountOf, kindText, minText, lessThanPower, turnA, toText, turnB, opText] = m;
+  if (!!amountOf !== !!lessThanPower) return null;
   const source = parseSource(srcText!);
   if (!source) return null;
   let to: DamageModify["to"] | null = undefined;
@@ -234,8 +243,11 @@ export function parseDamageModify(sentence: string): { mod: DamageModify; turn: 
     // « 3 or more damage …, it deals 2 damage » : seulement avec un seuil (sinon ce n'est pas une modification de « that damage »).
     op = { kind: "set", n: parseInt(r[1]!, 10) };
     rest = r[2]!;
+  } else if ((r = /^damage equal to ~'s power(.*)$/i.exec(opText!)) && lessThanPower) {
+    op = { kind: "holderPower" };
+    rest = r[1]!;
   }
-  if (!op) return null;
+  if (!op || (lessThanPower && op.kind !== "holderPower")) return null;
   const turnC = / this turn$/i.test(rest);
   rest = rest.replace(/ this turn$/i, "");
   if (!RECALL.test(rest)) return null;

@@ -795,6 +795,7 @@ export function usePlayPermission(g: GameState, actor: PlayerState, played: Card
   const where = top ? "du dessus de sa bibliothèque" : "de son cimetière";
   log(g, actor.id, `${cardName(g, source)} : ${actor.name} joue ${cardName(g, played)} ${where} (une fois par tour).`);
   if (gy?.exileIfLeaves) played.exileIfLeavesBattlefield = true;
+  if (gy?.exileSpell) played.exileIfLeaves = true;
   if (top?.whenYouDo) {
     const parsed = parseSpellEffects(top.whenYouDo, cardName(g, source));
     const trigger = newInstance(g, source.cardId, actor.id, "stack");

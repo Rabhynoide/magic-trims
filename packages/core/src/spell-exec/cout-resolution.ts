@@ -87,7 +87,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   }
   for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");
   if (cost.exileSelfFromGraveyard && host) moveCardTo(g, host.instanceId, "exile", "top");
-  for (const k of toDiscard) discardCard(g, k.instanceId);
+  for (const k of toDiscard) discardCard(g, k.instanceId, { cost: true });
   state.paid = true;
   state.optionalDone = true;
   log(g, null, `${caster.name} paie « ${cost.text} » (${sourceName})${objects.length > 0 ? ` : ${objects.join(", ")}` : ""}${cost.life ? `, ${plural(cost.life, "PV")}` : ""}.`);

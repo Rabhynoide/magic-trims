@@ -453,14 +453,14 @@ export function activateAbility(
     costParts.push("en la mettant sous sa bibliothèque");
   }
   if (cost.discardSelf) {
-    discardCard(g, card.instanceId);
+    discardCard(g, card.instanceId, { cost: true });
     costParts.push("en le défaussant");
     // Recyclage (702.29a) : défausser la carte est le coût ; « when you cycle this card » se déclenche (702.29d).
     if (/^(?:Basic land|[A-Za-z]+)?cycling\b/i.test(ability.text)) emit(g, { type: "cycled", playerId: actor.id, cardId: card.instanceId, x: hasX ? xPaid : 0 });
   }
   if (toDiscard.length > 0) {
     const names = toDiscard.map((c) => cardName(g, c));
-    for (const c of toDiscard) discardCard(g, c.instanceId);
+    for (const c of toDiscard) discardCard(g, c.instanceId, { cost: true });
     costParts.push(`en défaussant ${names.join(" et ")}`);
   }
   const costExiledIds: CardInstanceId[] = [];

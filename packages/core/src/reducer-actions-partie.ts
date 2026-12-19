@@ -119,7 +119,7 @@ export const actions_partie: { [T in "mulligan" | "bottomMulligan" | "keepHand" 
     for (const id of cardIds) {
       if (!actor.zones.hand.includes(id)) throw new ActionError("Choisis des cartes de ta main.");
     }
-    for (const id of cardIds) discardCard(g, id);
+    for (const id of cardIds) discardCard(g, id, { cost: true });
     log(g, actor.id, `${actor.name} défausse ${plural(count, "carte")} (taille maximale de main).`);
     // Le joueur passait son tour : une fois tout le monde à 7 cartes, le tour suivant commence.
     if (activePlayers(g).every((p) => handSizeDiscards(g, p.id) === 0)) passTurn(g, actor);
