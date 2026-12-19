@@ -1,4 +1,5 @@
 import { editCard, editCardOf } from "./etat-copie.js";
+import { noteDamageStat } from "./recap.js";
 import { lifeSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
@@ -362,6 +363,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       ctrl.combatDamageTypes = { turn: g.turn.number, types: [...new Set([...known, ...types])] };
     }
     if (sharers.length > 0 && hit.amount > 0) noteDamagedPlayer(g, source, hit.player, true);
+    if (sharers.length > 0) noteDamageStat(g, sourceName, source.controllerId, hit.player, hit.amount);
     // Admiral Beckett Brass : « a player who was dealt combat damage by three or more Pirates this turn » (types de la source au moment des blessures).
     if (sharers.length > 0 && hit.amount > 0 && g.players[hit.player]) {
       const hurt = g.players[hit.player]!;

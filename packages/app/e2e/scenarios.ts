@@ -8,6 +8,7 @@ import type { HostSnapshot } from "@magic-trims/host";
 import type { CardData, GameState } from "@magic-trims/core";
 import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
+import { dealDamage } from "../../core/src/reducer-degats.js";
 import { applySpellEffects } from "../../core/src/reducer.js";
 import { fakeCard, fakeDeck, newTestGame } from "../../core/test/helpers.js";
 
@@ -246,6 +247,15 @@ export function cibleAuto(): Scenario {
   return { game: g, ids: { sentinelle } };
 }
 
+/** Partie déjà gagnée : Alice a achevé Bruno à coups de blessures ; l'écran de fin montre le récapitulatif. */
+export function finDePartie(): Scenario {
+  const g = base(2);
+  const source = { controllerId: "p1", spell: true, combat: false, colors: [] as string[] };
+  dealDamage(g, "Boule de feu du caveau", { kind: "player", id: "p2" }, 6, source);
+  dealDamage(g, "Sentinelle du caveau", { kind: "player", id: "p2" }, g.players["p2"]!.life, source);
+  return { game: g, ids: {} };
+}
+
 /** Un artefact « {T}: Flip a coin » en jeu : son activation affiche la pièce au centre de la table. */
 export function jetPiece(): Scenario {
   let g = base(2);
@@ -279,12 +289,6 @@ export function jetons(): Scenario {
   for (const texte of ["Create a 1/1 white Soldier creature token.", "Create a Treasure token.", "Create a 13/13 green Shapeshifter creature token."]) {
     applySpellEffects(g, g.cards[sort]!, parseSpellEffects(texte, "Ours").effects, [], []);
   }
-  return { game: g, ids: {} };
-}
-
-/** Partie finie : Bruno a abandonné, Alice a gagné. Écran de fin avec le bouton « Revanche » (Bruno, absent, est attendu). */
-export function finDePartie(): Scenario {
-  const g = act(base(2), "p2", { type: "concede" });
   return { game: g, ids: {} };
 }
 

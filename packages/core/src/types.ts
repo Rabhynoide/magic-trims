@@ -1142,6 +1142,8 @@ export interface GameState {
   drawShieldSeq?: number;
   /** Préventions de blessures actives jusqu'à la fin du tour (615). */
   damagePreventions?: DamagePrevention[];
+  /** Compteurs du récapitulatif de fin de partie (blessures par joueur et par carte, plus gros tour) : aucune incidence sur les règles. */
+  recap?: import("./recap.js").RecapCounters;
   /** 615.8 : l'événement de blessures simultanées en cours (passage de blessures de combat, effet d'un sort ou d'une capacité) ; `damageEventSeq` en donne le numéro. */
   damageEvent?: number;
   damageEventSeq?: number;

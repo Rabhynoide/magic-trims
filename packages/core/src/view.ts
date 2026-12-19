@@ -4,6 +4,7 @@ import { cardEffects, type CardEffectInfo } from "./card-effects.js";
 export { withLayerScope };
 import { canAttack, creatureStats, isCreature } from "./combat.js";
 import { attackTaxFor, cardTypeLine, handGrantedAbilities, morphInfo, noLoseAtZeroLife } from "./statics.js";
+import { buildRecap, type GameRecap } from "./recap.js";
 import { areTeammates, evaluateOutcome, type Outcome } from "./modes.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { canSee, cardName, handSizeDiscards, trueCardName } from "./reducer.js";
@@ -112,6 +113,8 @@ export interface GameView {
   plane: CardView[];
   /** Joueurs éliminés et vainqueurs éventuels. */
   outcome: Outcome;
+  /** Récapitulatif de fin de partie (éliminations, blessures, plus gros tour, carte MVP), seulement quand la partie a un vainqueur. */
+  recap?: GameRecap;
   /** Données des seules cartes visibles par ce joueur. */
   cardData: Record<string, CardData>;
   log: LogEntry[];
@@ -239,6 +242,10 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     cardData,
     log: g.log.map((e) => ({ ...e })),
   };
+  if (view.outcome.winners) {
+    const recap = buildRecap(g, view.outcome.eliminated);
+    if (recap) view.recap = recap;
+  }
   if (g.archenemyId) view.archenemyId = g.archenemyId;
   if (g.monarch) view.monarch = g.monarch;
   if (g.reveal && g.reveal.to.includes(viewerId)) {
