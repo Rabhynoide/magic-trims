@@ -7,7 +7,7 @@ import { drawCards } from "../src/reducer.js";
 import { goadersOf } from "../src/statics-divers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { endTurn, fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
-import { act, creature, mana, put, inHand, resolveAll, toMain } from "./argentum-helpers.js";
+import { act, creature, mana, pending, put, inHand, resolveAll, toMain } from "./argentum-helpers.js";
 import precons from "../../app/src/renderer/src/data/precon-oracle.json" with { type: "json" };
 
 // Cartes délicates restantes des issues `effet` #73, #75, #77, #93, #94 (textes Oracle exacts des préconstruits).
@@ -807,5 +807,57 @@ describe("Klaw, Master of Sound et Prosper, Tome-Bound (#75)", () => {
     expect(hasKeyword(g, g.cards[klaw]!, "Indestructible")).toBe(true);
     const treasures = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.controllerId === "p1");
     expect(treasures).toHaveLength(1);
+  });
+});
+
+describe("Hama Pashar, Ruin Seeker (#94)", () => {
+  const HAMA = real("Hama Pashar, Ruin Seeker", { power: "2", toughness: "3" });
+  const VENTURE = fakeCard("S'aventurer", { typeLine: "Sorcery", manaCost: "{0}", oracleText: "Venture into the dungeon." });
+  it("est géré", () => expect(cardSupport(HAMA)).toEqual({ level: "full", unknown: [] }));
+
+  it("la capacité de salle se déclenche une fois de plus (Trapped Entry : chaque joueur perd 2 PV au lieu de 1)", () => {
+    let g = toMain(newTestGame(2));
+    let spell: string;
+    [g] = put(g, "p1", HAMA);
+    [g, spell] = inHand(g, "p1", VENTURE);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell }));
+    const p = pending(g);
+    if (p) g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: p, cardIds: ["choix:Tomb of Annihilation"] }));
+    g = settle(g);
+    expect(g.players.p1!.dungeon).toMatchObject({ name: "Tomb of Annihilation", room: "Trapped Entry" });
+    expect(g.players.p1!.life).toBe(38);
+    expect(g.players.p2!.life).toBe(38);
+  });
+});
+
+describe("Kang Dynasty (#94)", () => {
+  const KANG = real("Kang Dynasty");
+  it("est gérée", () => expect(cardSupport(KANG)).toEqual({ level: "full", unknown: [] }));
+
+  it("I : une créature engagée et provoquée par adversaire ; jusqu'à ton prochain tour, ses blessures de combat à un joueur te font piocher", () => {
+    let g = toMain(newTestGame(3));
+    let a: string, b: string;
+    [g, a] = put(g, "p2", creature("Ours", 2, 2));
+    [g, b] = put(g, "p3", creature("Loup", 2, 2));
+    [g] = put(g, "p1", KANG);
+    g = settle(g, (c) => (c.ability?.needsTargets ? [card(a), card(b)] : undefined));
+    expect(g.cards[a]!.tapped).toBe(true);
+    expect(g.cards[b]!.tapped).toBe(true);
+    expect(goadersOf(g, g.cards[a]!)).toContain("p1");
+    expect(goadersOf(g, g.cards[b]!)).toContain("p1");
+    expect(g.delayedTriggers?.some((d) => d.cardIds?.includes(a) && d.cardIds.includes(b) && d.untilNextTurn)).toBe(true);
+  });
+
+  it("III : +1/+1 par carte en main jusqu'à la fin du tour, et ne peut pas être bloquée (même texte lancé comme rituel)", () => {
+    const III = fakeCard("Chapitre III", { typeLine: "Sorcery", manaCost: "{0}", oracleText: "Target creature you control gets +1/+1 until end of turn for each card in your hand and can't be blocked this turn." });
+    let g = toMain(newTestGame(2));
+    let bear: string, spell: string;
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2));
+    [g, spell] = inHand(g, "p1", III);
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, targets: [card(bear)] }));
+    const hand = g.players.p1!.zones.hand.length;
+    expect(hand).toBeGreaterThan(0);
+    expect(creatureStats(g, g.cards[bear]!)).toEqual({ power: 2 + hand, toughness: 2 + hand });
+    expect(grantedTo(g, g.cards[bear]!).keywords).toContain("can't be blocked");
   });
 });

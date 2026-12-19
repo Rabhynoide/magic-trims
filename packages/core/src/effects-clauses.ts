@@ -57,6 +57,9 @@ export function splitPropositions(s: string): string[] | null {
     const singular = each[3]!.replace(/\b(get|gain|lose|attack)\b/gi, "$1s");
     return [`${cap(each[1]!)} ${singular}.`, `${cap(each[2]!)} ${singular}.`];
   }
+  // Kang Dynasty : « Target creature you control gets +1/+1 until end of turn for each card in your hand and can't be blocked this turn » (deux propositions, même cible).
+  const pumpPer = /^((?:up to one )?target .+?) gets ([+-]\d+\/[+-]\d+ until end of turn for each .+?) and can't be blocked this turn$/i.exec(text);
+  if (pumpPer) return [`${cap(pumpPer[1]!)} gets ${pumpPer[2]!}.`, "It can't be blocked this turn."];
   const then = /^then,? (.+)$/i.exec(text);
   if (then) return [`${cap(then[1]!)}.`];
   // « Draw a card, then you may put a land card from your hand onto the battlefield tapped » : une proposition facultative après « , then ».

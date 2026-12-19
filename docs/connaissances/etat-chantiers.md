@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 19/12 | Famille #94, délicates lot 7 (Opus) : Hama Pashar (capacités de salle déclenchées une fois de plus), Kang Dynasty (une cible engagée et provoquée par adversaire, capacité retardée sur ces créatures, bonus par carte en main + imblocable) | 143 | 20 573 → 20 576 | plus aucune carte délicate dans #73 #75 #77 #93 #94 |
 | 19/12 | Familles #73 #75, délicates lot 6 (Opus) : Gerrard (cartes mortes ce tour), Cass (Auras et Équipements de la créature morte), Disa (jeton Tarmogoyf), Klaw, Prosper (« you play a card from exile ») | 142 | 20 565 → 20 573 | #94 : Hama Pashar, Kang Dynasty |
 | 19/12 | Famille #77, délicates lot 5 (Opus) : Elena (carte historique non-Assassin), Ferrafor (marqueurs chez le joueur ciblé), Cloud (créatures équipées, « if ~ has power 7 or greater »), Frenzied Fugue, U.S.S. Defiant (mise hors phase) | 141 | 20 557 → 20 565 | #73 : Cass, Gerrard ; #75 : Disa, Klaw, Prosper ; #94 : Hama Pashar, Kang Dynasty |
 | 19/12 | Familles #73, délicates lot 4 (Opus) : Slurrk, Reyhan (« if it had a +1/+1 counter », « or is put into the command zone »), Hateful Eidolon (Auras attachées à la mort), Scrap Trawler (« with lesser mana value ») | 140 | 20 545 → 20 557 | #73 : Cass, Gerrard ; #75 : Disa, Klaw, Prosper ; #77 : Elena, Ferrafor, U.S.S. Defiant, Cloud, Frenzied Fugue ; #94 : Hama Pashar, Kang Dynasty |

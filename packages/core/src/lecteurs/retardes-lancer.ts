@@ -28,6 +28,26 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Kang Dynasty : « For each opponent, tap up to one target creature that player controls. Goad those creatures. Until your next turn, whenever any of those
+  // creatures deals combat damage to a player, draw a card. » (une cible par adversaire, 601.2c ; les mêmes créatures pour la provocation et la capacité retardée, 603.7c).
+  if ((m = /^for each opponent, tap up to one target (.+?) that (?:player|opponent) controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" as const };
+    const first = target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true });
+    result.effects.push({ type: "tap", target: first, each: true });
+    const i = sentences.indexOf(sentence);
+    if (/^goad (?:those creatures|them)\.?$/i.test(sentences[i + 1] ?? "")) {
+      result.effects.push({ type: "goad", targets: [first], fromIndex: true });
+      followUps.push(/^goad (?:those creatures|them)$/i);
+      const later = /^until your next turn, whenever (?:any|either|one) of those creatures (deals combat damage(?: to a player)?), (.+?)\.?$/i.exec(sentences[i + 2] ?? "");
+      const text = later ? `Whenever a creature ${later[1]!}, ${later[2]!}.` : "";
+      const ability = later ? parsePermanentAbilities(text, cardName) : null;
+      if (ability && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
+        result.effects.push({ type: "delayedTrigger", text, once: false, targetsFrom: first, untilNextTurn: true });
+        followUps.push(/^until your next turn, whenever (?:any|either|one) of those creatures deals combat damage(?: to a player)?, .+$/i);
+      }
+    }
+    return true;
+  }
   // Tamiyo, Field Researcher : « Choose up to two target creatures. Until your next turn, whenever either of those creatures deals combat damage, you draw a card. »
   // (les cibles de la phrase « Choose … » précédente ; la capacité retardée dure jusqu'au prochain tour du lanceur).
   if ((m = /^until your next turn, whenever (?:either|any|one) of those (?:creatures|permanents) (deals combat damage), (.+)$/i.exec(s)) && c.chosenGroup?.length) {

@@ -34,6 +34,11 @@ describe("synonymes de ligne", () => {
   it("Disa : « create a Tarmogoyf token »", () => {
     expect(parseSpellEffects("Create a Tarmogoyf token.", "Exemple").unknown).toEqual([]);
   });
+  it("Kang Dynasty III : « gets +1/+1 … for each … and can't be blocked this turn » : deux propositions sur la même cible", () => {
+    const r = parseSpellEffects("Target creature you control gets +1/+1 until end of turn for each card in your hand and can't be blocked this turn.", "Exemple");
+    expect(r.unknown).toEqual([]);
+    expect(r.targets).toHaveLength(1);
+  });
   it("ne change pas une ligne déjà lue telle quelle", () => {
     const a = parsePermanentAbilities("Whenever this creature attacks or blocks, you gain 1 life.", "Exemple", "Creature — Bird");
     expect(a.unknown).toEqual([]);

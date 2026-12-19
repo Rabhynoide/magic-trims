@@ -464,8 +464,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const t = effect.target !== undefined ? targets[effect.target] : undefined;
       if (effect.target !== undefined && (t?.kind !== "card" || !legal[effect.target])) break;
       // Tamiyo, Field Researcher : plusieurs créatures visées ; seules celles encore légales comptent (608.2b).
-      if (effect.targets) {
-        const ids = effect.targets.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
+      if (effect.targets || effect.targetsFrom !== undefined) {
+        const indices = effect.targets ?? targets.map((_, i) => i).filter((i) => i >= effect.targetsFrom!);
+        const ids = indices.flatMap((i) => (targets[i]?.kind === "card" && legal[i] ? [(targets[i] as { id: string }).id] : []));
         if (ids.length === 0) break;
         (g.delayedTriggers ??= []).push({
           text: effect.text,

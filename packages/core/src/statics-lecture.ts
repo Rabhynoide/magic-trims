@@ -1019,6 +1019,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: m[1] === "-" ? -1 : 1, toughness: m[2] === "-" ? -1 : 1, count } : null;
   }
+  // Hama Pashar, Ruin Seeker : « Room abilities of dungeons you own trigger an additional time. » (309.4c, 603.2d).
+  if (/^room abilities of dungeons you own trigger an additional time$/i.test(l)) return { kind: "triggerDoubler", roomAbilities: true };
   // Roaming Throne : « If a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time. » (603.2d).
   if (/^if a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", chosenCreatureType: true };

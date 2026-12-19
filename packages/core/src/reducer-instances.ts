@@ -480,6 +480,8 @@ export function extraTriggers(g: GameState, permanents: CardInstance[], source: 
     if (doubler.controllerId !== source.controllerId) continue;
     for (const st of staticsOf(g, doubler)) {
       if (st.kind !== "triggerDoubler") continue;
+      // Hama Pashar : une capacité de salle d'un donjon dont son contrôleur est le propriétaire (309.4c).
+      if (st.roomAbilities && event.type === "roomEntered" && event.cardId === source.instanceId && source.ownerId === doubler.controllerId) extra++;
       if (st.entering && event.type === "enters") {
         const entered = g.cards[event.cardId];
         const tl = entered ? currentTypeLine(g, entered).toLowerCase() : "";
