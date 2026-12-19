@@ -1074,11 +1074,12 @@ export function moveCardTo(
 
 
 /** Hateful Eidolon : les contrôleurs des Auras attachées à une créature qui meurt (dernière information connue, 603.10a). */
-function auraControllersOf(g: GameState, card: CardInstance): { auraControllers?: PlayerId[] } {
+function auraControllersOf(g: GameState, card: CardInstance): { auraControllers?: PlayerId[]; attachedIds?: CardInstanceId[] } {
   const ids = Object.values(g.cards)
     .filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown && /\bAura\b/.test(currentTypeLine(g, o)))
     .map((o) => o.controllerId);
-  return ids.length > 0 ? { auraControllers: ids } : {};
+  const attached = Object.values(g.cards).filter((o) => o.attachedTo === card.instanceId && o.zone === "battlefield" && !o.faceDown).map((o) => o.instanceId);
+  return { ...(ids.length > 0 ? { auraControllers: ids } : {}), ...(attached.length > 0 ? { attachedIds: attached } : {}) };
 }
 
 /** Le propriétaire du commandant doit choisir : zone de commandement ou non (règles 903.9a et 903.9b). */

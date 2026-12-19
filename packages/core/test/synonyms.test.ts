@@ -22,6 +22,18 @@ describe("synonymes de ligne", () => {
     expect(a.unknown).toEqual([]);
     expect(a.triggers.map((t) => t.condition.on)).toEqual(["enters", "step"]);
   });
+  it("Prosper : « you play a card from exile » : un sort lancé ou un terrain joué depuis l'exil (deux déclencheurs)", () => {
+    const a = parsePermanentAbilities("Pact Boon — Whenever you play a card from exile, create a Treasure token.", "Exemple", "Legendary Creature — Tiefling Warlock");
+    expect(a.unknown).toEqual([]);
+    expect(a.triggers.map((t) => t.condition.on)).toEqual(["cast", "landPlayed"]);
+  });
+  it("Klaw : « Mana of any type can be spent to cast a spell this way » rejoint la permission de jeu", () => {
+    const a = parsePermanentAbilities("Whenever this creature deals combat damage to a player, look at the top card of that player's library, then exile it face down. You may play it for as long as it remains exiled. Mana of any type can be spent to cast a spell this way.", "Exemple", "Creature — Human");
+    expect(a.unknown).toEqual([]);
+  });
+  it("Disa : « create a Tarmogoyf token »", () => {
+    expect(parseSpellEffects("Create a Tarmogoyf token.", "Exemple").unknown).toEqual([]);
+  });
   it("ne change pas une ligne déjà lue telle quelle", () => {
     const a = parsePermanentAbilities("Whenever this creature attacks or blocks, you gain 1 life.", "Exemple", "Creature — Bird");
     expect(a.unknown).toEqual([]);

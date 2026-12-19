@@ -636,6 +636,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         // Reyhan : « put that many +1/+1 counters on target creature » : autant de marqueurs de cette sorte qu'en avait la créature.
         if (ifHadCounterKind) body = body.replace(new RegExp(`\\bput that many ${ifHadCounterKind.replace(/[+/]/g, (c) => `\\${c}`)} counters on `, "i"), `put its ${ifHadCounterKind} counters on `);
       }
+      // Cass, Hand of Vengeance : « if it was enchanted or equipped » (Auras ou Équipements attachés en mourant, dernière information connue).
+      let ifWasAttached = false;
+      const wasAttached = /^if it was enchanted or equipped, (.+)$/i.exec(body);
+      if (wasAttached && condition?.on === "dies") {
+        ifWasAttached = true;
+        body = wasAttached[1]!;
+      }
       // Kicker (702.33d) : « When ~ enters, if it was kicked, … ».
       let ifKicked = false;
       let ifKickedWith: string | undefined;
@@ -756,6 +763,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifPowerChanged ? { ifPowerChanged } : {}),
         ...(ifHadCounters ? { ifHadCounters } : {}),
         ...(ifHadCounterKind ? { ifHadCounterKind } : {}),
+        ...(ifWasAttached ? { ifWasAttached } : {}),
         ...(ifKicked ? { ifKicked } : {}),
         ...(ifKickedWith ? { ifKickedWith } : {}),
         ...(ifKickedTimes ? { ifKickedTimes } : {}),

@@ -73,6 +73,22 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1 $2, $4\n$1 $3, $4",
   },
   {
+    // Klaw, Master of Sound : « You may play it for as long as it remains exiled. Mana of any type can be spent to cast a spell this way. » = une seule phrase
+    // (« …, and mana of any type can be spent to cast that spell » : la permission de jeu porte la règle de dépense, 609.4b).
+    id: "mana-de-tout-type-ainsi",
+    example: "Whenever this creature deals combat damage to a player, look at the top card of that player's library, then exile it face down. You may play it for as long as it remains exiled. Mana of any type can be spent to cast a spell this way.",
+    from: /^(.+\. You may play (?:it|that card) for as long as it remains exiled)\. Mana of any type can be spent to cast a spell this way\.$/i,
+    to: "$1, and mana of any type can be spent to cast that spell.",
+    force: true,
+  },
+  {
+    // Prosper, Tome-Bound, Klaw : « Whenever you play a card from exile, X » : jouer = lancer un sort ou jouer un terrain (601, 305.1) : deux déclencheurs.
+    id: "jouer-depuis-l-exil",
+    example: "Whenever you play a card from exile, create a Treasure token.",
+    from: /^((?:[A-Z][\w' ]+ — )?)Whenever you play a card from exile, (.+)$/,
+    to: "$1Whenever you cast a spell from exile, $2\n$1Whenever you play a land from exile, $2",
+  },
+  {
     // Frenzied Fugue : « When this Aura enters and at the beginning of your upkeep, X » : deux déclencheurs (603.2).
     id: "arrivee-et-entretien",
     example: "When this Aura enters and at the beginning of your upkeep, gain control of enchanted permanent until end of turn.",
@@ -127,6 +143,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "chaque-autre-que-soi", example: "Each creature other than this creature gets -1/-1 until end of turn.", from: /\beach (creature|permanent) other than (?:~|this creature)(?= )/gi, to: "each other $1" },
   // Priest of Forgotten Gods : « You add {B}{B} and draw a card. » (« You » en trop dans l'Oracle) = « Add {B}{B} and draw a card. »
   { id: "you-add-mana", example: "You add {B}{B} and draw a card.", from: /^You add (?=\{)/, to: "Add " },
+  // Disa the Restless : le jeton Tarmogoyf (*/1+* vert Lhurgoyf ; sa force et son endurance sont définies partout par sa capacité, 604.3 : la base 0/1 n'est jamais vue).
+  { id: "jeton-tarmogoyf", example: "Create a Tarmogoyf token.", from: /\bcreate a Tarmogoyf token\b/i, to: "create a 0/1 green Lhurgoyf creature token named Tarmogoyf with \"This creature's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.\"" },
   // Ginger, Queen of Sweets : le jeton Gingerbrute, défini en toutes lettres (1/1 incolore Food Golem, célérité, ne peut être bloqué que par des créatures avec célérité, Food).
   { id: "jeton-gingerbrute", example: "Create a Gingerbrute token.", from: /\bcreate a Gingerbrute token\b/i, to: "create a 1/1 colorless Food Golem artifact creature token named Gingerbrute with haste and \"{1}: This creature can't be blocked this turn except by creatures with haste\" and \"{2}, {T}, Sacrifice this creature: You gain 3 life.\"" },
   // Alharu, Solemn Ritualist : « put a +1/+1 counter on each of up to two other target creatures » = « … on up to two other target creatures » (un marqueur sur chaque cible).

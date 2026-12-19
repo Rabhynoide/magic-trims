@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
-import { cantAttackPlayer, hasKeyword, isCreature } from "../src/combat.js";
+import { cantAttackPlayer, creatureStats, hasKeyword, isCreature } from "../src/combat.js";
 import { effectiveControllers } from "../src/layers.js";
 import { grantedTo } from "../src/statics.js";
 import { drawCards } from "../src/reducer.js";
@@ -678,5 +678,134 @@ describe("U.S.S. Defiant, Mirror Migrant (#77)", () => {
     g = settle(g, () => [card(bear)]);
     expect(g.cards[defiant]!.zone).toBe("phasedOut");
     expect(g.cards[bear]!.zone).toBe("phasedOut");
+  });
+});
+
+/** Répond « oui » à toutes les questions de résolution (choix d'un objet attaché…). */
+function sayYes(g: GameState, pick?: Parameters<typeof settle>[1]): GameState {
+  for (let i = 0; i < 10; i++) {
+    g = settle(g, pick);
+    if (!g.replacementChoice) return g;
+    g = act(g, g.replacementChoice.playerId, { type: "chooseReplacement", optionId: g.replacementChoice.options.find((o) => o.id === "oui")?.id ?? g.replacementChoice.options[0]!.id });
+  }
+  return g;
+}
+
+describe("Gerrard, Weatherlight Hero (#73)", () => {
+  const GERRARD = real("Gerrard, Weatherlight Hero", { power: "3", toughness: "3" });
+  it("est géré", () => expect(cardSupport(GERRARD)).toEqual({ level: "full", unknown: [] }));
+
+  it("en mourant : exilé, et les cartes d'artefact et de créature mortes ce tour reviennent ; pas une carte défaussée", () => {
+    let g = toMain(newTestGame(2));
+    let gerrard: string, bear: string, rock: string, discarded: string;
+    [g, gerrard] = put(g, "p1", GERRARD);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    [g, rock] = put(g, "p1", fakeCard("Pierre", { typeLine: "Artifact", oracleText: "" }), 1);
+    [g, discarded] = inHand(g, "p1", creature("Défaussé", 1, 1), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: discarded, to: "graveyard", force: true });
+    g = settle(kill(g, bear));
+    g = act(g, "p1", { type: "moveCard", cardId: rock, to: "graveyard", force: true });
+    g = settle(kill(g, gerrard));
+    expect(g.cards[gerrard]!.zone).toBe("exile");
+    expect(g.cards[bear]!.zone).toBe("battlefield");
+    expect(g.cards[rock]!.zone).toBe("battlefield");
+    expect(g.cards[discarded]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Cass, Hand of Vengeance (#73)", () => {
+  const CASS = real("Cass, Hand of Vengeance", { power: "3", toughness: "3" });
+  const AURA = fakeCard("Aura test", { typeLine: "Enchantment — Aura", oracleText: "Enchant creature\nEnchanted creature gets +1/+0." });
+  const SWORD = fakeCard("Épée", { typeLine: "Artifact — Equipment", oracleText: "Equipped creature gets +1/+0.\nEquip {2}" });
+  it("est gérée", () => expect(cardSupport(CASS)).toEqual({ level: "full", unknown: [] }));
+
+  it("une créature enchantée et équipée meurt : l'Aura revient et l'Équipement s'attache à la créature ciblée", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, wolf: string, aura: string, sword: string;
+    [g] = put(g, "p1", CASS);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    [g, wolf] = put(g, "p1", creature("Loup", 2, 2), 1);
+    [g, aura] = put(g, "p1", AURA, 1);
+    [g, sword] = put(g, "p1", SWORD, 1);
+    g = structuredClone(g);
+    g.cards[aura]!.attachedTo = bear;
+    g.cards[sword]!.attachedTo = bear;
+    g = sayYes(kill(g, bear), () => [card(wolf)]);
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+    expect(g.cards[aura]!.zone).toBe("battlefield");
+    expect(g.cards[aura]!.attachedTo).toBe(wolf);
+    expect(g.cards[sword]!.attachedTo).toBe(wolf);
+  });
+
+  it("rien pour une créature ni enchantée ni équipée (603.4)", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string;
+    [g] = put(g, "p1", CASS);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    [g] = put(g, "p1", creature("Loup", 2, 2), 1);
+    g = kill(g, bear);
+    for (let i = 0; i < 10 && g.priority && g.stack.length > 0; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+    expect(g.stack).toEqual([]);
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+  });
+});
+
+describe("Disa the Restless (#75)", () => {
+  const DISA = real("Disa the Restless", { power: "5", toughness: "6" });
+  it("est gérée", () => expect(cardSupport(DISA)).toEqual({ level: "full", unknown: [] }));
+
+  it("blessures de combat à un joueur : un jeton Tarmogoyf, sa force = types de carte dans les cimetières", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, spell: string;
+    [g] = put(g, "p1", DISA);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    // Au cimetière : un éphémère et une créature (2 types).
+    [g, spell] = inHand(g, "p2", KILL, 0);
+    g = act(g, "p2", { type: "moveCard", cardId: spell, to: "graveyard", force: true });
+    let dead: string;
+    [g, dead] = inHand(g, "p2", creature("Mort", 1, 1), 0);
+    g = act(g, "p2", { type: "moveCard", cardId: dead, to: "graveyard", force: true });
+    g = settle(g);
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: bear, defender: "p2" }] });
+    for (let i = 0; i < 6 && g.turn.step !== "end"; i++) g = settle(nextStepNoBlocks(settle(g)));
+    const goyf = Object.values(g.cards).find((c) => c.zone === "battlefield" && c.isToken && c.controllerId === "p1");
+    expect(goyf).toBeDefined();
+    expect(goyf!.cardId && g.cardData[goyf!.cardId]?.name).toBe("Tarmogoyf");
+    expect(creatureStats(g, goyf!)).toEqual({ power: 2, toughness: 3 });
+  });
+});
+
+describe("Klaw, Master of Sound et Prosper, Tome-Bound (#75)", () => {
+  const KLAW = real("Klaw, Master of Sound", { power: "3", toughness: "3" });
+  const PROSPER = real("Prosper, Tome-Bound", { power: "1", toughness: "4" });
+  const LAND = fakeCard("Terre test", { typeLine: "Land", oracleText: "{T}: Add {C}." });
+  it("sont gérés", () => {
+    expect(cardSupport(KLAW)).toEqual({ level: "full", unknown: [] });
+    expect(cardSupport(PROSPER)).toEqual({ level: "full", unknown: [] });
+  });
+
+  it("Klaw exile face cachée le dessus de la bibliothèque du joueur blessé ; jouer ce terrain depuis l'exil : indestructible (Klaw) et un Trésor (Prosper)", () => {
+    let g = toMain(newTestGame(2));
+    let klaw: string;
+    [g, klaw] = put(g, "p1", KLAW);
+    [g] = put(g, "p1", PROSPER);
+    g = structuredClone(g);
+    const top = g.players.p2!.zones.library[0]!;
+    g.cardData[g.cards[top]!.cardId] = { ...LAND, id: g.cards[top]!.cardId };
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: klaw, defender: "p2" }] });
+    for (let i = 0; i < 6 && g.turn.step !== "main2"; i++) g = settle(nextStepNoBlocks(settle(g)));
+    expect(g.turn.step).toBe("main2");
+    expect(g.cards[top]!.zone).toBe("exile");
+    expect(g.cards[top]!.faceDown).toBe(true);
+    g = settle(act(g, "p1", { type: "playLand", cardId: top }));
+    expect(g.cards[top]!.zone).toBe("battlefield");
+    expect(g.cards[top]!.controllerId).toBe("p1");
+    expect(hasKeyword(g, g.cards[klaw]!, "Indestructible")).toBe(true);
+    const treasures = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.isToken && c.controllerId === "p1");
+    expect(treasures).toHaveLength(1);
   });
 });

@@ -746,6 +746,8 @@ export interface StackAbility {
   eventCounters?: Record<string, number>;
   /** Hateful Eidolon : les contrôleurs des Auras attachées à la créature morte de l'événement (dernière information connue). */
   eventAuraControllers?: PlayerId[];
+  /** Cass, Hand of Vengeance : les objets attachés à la créature morte de l'événement (dernière information connue). */
+  eventAttachedIds?: CardInstanceId[];
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
   eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
