@@ -228,7 +228,10 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
     case "becomesBlocked":
       return event.type === "blocked" && subjectOk(event.cardId) && onBattlefield(g, event.cardId, f, me);
     case "targeted": {
-      if (event.type !== "targeted" || !subjectOk(event.cardId) || !onBattlefield(g, event.cardId, f, me)) return false;
+      if (event.type !== "targeted") return false;
+      // Unsettled Mariner : « you or a permanent you control ».
+      if (event.targetPlayerId) return !!c.orYou && event.targetPlayerId === me && whoseOk(g, c.by ?? "any", me, event.playerId) && !(c.spellOnly && g.cards[event.spellId]?.ability);
+      if (!subjectOk(event.cardId) || !onBattlefield(g, event.cardId, f, me)) return false;
       if (c.spellOnly && g.cards[event.spellId]?.ability) return false;
       if (c.first && event.nth !== 1) return false;
       return whoseOk(g, c.by ?? "any", me, event.playerId);

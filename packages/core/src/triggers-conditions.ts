@@ -428,6 +428,7 @@ export function conditionMatches(
         if (!dealer || basePT(g, dealer).power !== c.basePower) return false;
       }
       if (c.toOwner && g.cards[event.cardId]?.ownerId !== event.playerId) return false;
+      if (c.whileMonarch && !(event.type === "combatDamage" && event.wasMonarch)) return false;
       if (c.goaded) {
         const dealer = g.cards[event.cardId];
         if (!dealer || goadersOf(g, dealer).length === 0) return false;

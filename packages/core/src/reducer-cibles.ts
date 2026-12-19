@@ -337,6 +337,12 @@ export function emitTargeted(g: GameState, instance: CardInstance): void {
   })()))) emit(g, { type: "crime", playerId: instance.controllerId });
   const seen = new Set<string>();
   for (const t of instance.targets ?? []) {
+    // Unsettled Mariner : un joueur ciblé (une fois par joueur et par sort ou capacité).
+    if (t.kind === "player" && !seen.has(`joueur:${t.id}`) && g.players[t.id] && !g.players[t.id]!.hasConceded) {
+      seen.add(`joueur:${t.id}`);
+      emit(g, { type: "targeted", cardId: "", playerId: instance.controllerId, spellId: instance.instanceId, targetPlayerId: t.id });
+      continue;
+    }
     if (t.kind !== "card" || seen.has(t.id) || g.cards[t.id]?.zone !== "battlefield") continue;
     seen.add(t.id);
     // Valiant : combientième fois ce tour ce permanent devient la cible d'un sort ou d'une capacité de ce joueur.

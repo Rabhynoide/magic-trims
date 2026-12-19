@@ -143,6 +143,9 @@ export const GOADED_BY = "goaded by ";
 /** Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control » : remplacé par `CANT_ATTACK_PLAYER + joueur` (le contrôleur de la source) par les couches. */
 export const CANT_ATTACK_SOURCE_CONTROLLER = "cant attack source controller";
 export const CANT_ATTACK_PLAYER = "cant attack player ";
+/** Fealty to the Realm : « Enchanted creature … can't attack you » (le joueur seul, pas ses planeswalkers) : remplacé par `CANT_ATTACK_ONLY_PLAYER + joueur` par les couches. */
+export const CANT_ATTACK_SOURCE_CONTROLLER_ONLY = "cant attack source controller only";
+export const CANT_ATTACK_ONLY_PLAYER = "cant attack only player ";
 /** « Enchanted creature … its activated abilities can't be activated » (Gelid Shackles) : aucune capacité activée, de mana comprises. */
 export const CANT_ACTIVATE = "can't activate abilities";
 /** « … unless they're mana abilities » (Faith's Fetters, Lawmage's Binding) : les capacités de mana restent possibles. */

@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 19/12 | Familles #73 #75 #94, délicates lot 2 (Opus) : Fealty to the Realm, Tamiyo Upriser Crowned, Champions of Minas Tirith, Coin of Fate (monarque), Desert Warfare, Unsettled Mariner (+ Hazezon, Sand Scout, Leovold) | 138 | 20 538 → 20 544 | lot 3 : River Song |
 | 18/12 | Familles #73 #77 #94, délicates lot 1 (Opus) : Avacyn, Marchesa, Resurrection Orb (retour en fin de tour), Tri-Sentinel, Setzer (Véhicule nommé), Kang (provocation tant que tu le contrôles), Archon of Coronation | 137 | 20 475 → 20 483 | lot 2 : Fealty, Tamiyo Upriser, Champions of Minas Tirith, Coin of Fate, Desert Warfare, Unsettled Mariner ; lot 3 : River Song |
 | 19/12 | Récap de fin de partie + stats par joueur/deck dans l'historique (Sonnet) : `core/src/recap.ts` (compteurs de blessures aux joueurs, auteur de l'élimination = dernier joueur qui l'a blessé, plus gros tour, carte MVP) ; aucune règle changée | 130 | inchangé | idées suivantes de Rémi : revanche, replay, table précon aléatoire |
 | 18/12 | Baldin, simples (Sonnet) : blessures de combat selon l'endurance (Baldin, Bark of Doran, Bill the Pony), « can't lose the game » (Platinum Angel, Herald), Tataru Taru, Cut a Deal, Conformer Shuriken, Brave the Elements, Grand Abolisher, Claim Jumper, Archaeomancer's Map, Assemble the Players ; couleur en tête de phrase corrigée (13 cartes relues) | 136 | 20 492 → 20 529 | campagne Baldin à relancer sur le PC du user |

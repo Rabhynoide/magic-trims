@@ -223,6 +223,11 @@ export function lireManaSuites(c: Lecture): boolean {
     result.effects.push({ type: "pumpBatch", power: 0, toughness: 0, keywords: keywordList(m[1]!) });
     return true;
   }
+  // Tamiyo, Upriser Crowned : « tap those creatures and put a stun counter on each of them » (les créatures du lot).
+  if ((m = new RegExp(`^tap those creatures and put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && result.effects.length === 0 && result.targets.length === 0 && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number, tap: true });
+    return true;
+  }
   // Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » en tête de l'effet d'un déclencheur à lot (« you attack with one or more Insects »).
   if ((m = new RegExp(`^put ${NUM} (${COUNTER_KIND_WORDS}) counters? on each of them$`, "i").exec(s)) && result.effects.length === 0 && result.targets.length === 0 && typeof amount(m[1]!) === "number") {
     result.effects.push({ type: "counterBatch", kind: m[2]!.toLowerCase(), count: amount(m[1]!) as number });

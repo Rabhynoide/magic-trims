@@ -135,6 +135,9 @@ export function lireConditions(c: Lecture): boolean {
       const cond = { filter, atLeast: n };
       c.pendingIf = { from: result.effects.length, cond };
       s = c.s = m[3]!.charAt(0).toUpperCase() + m[3]!.slice(1);
+      // Desert Warfare : « if you control five or more Deserts, create that many … tokens » : « that many » = le nombre de ces permanents.
+      const many = /^create that many (.+) tokens$/i.exec(s);
+      if (many) s = c.s = `Create a ${many[1]!} token for each ${m[2]!.replace(/s$/, "")} you control`;
       // Zimone, Quandrix Prodigy : « Draw a card. If you control eight or more lands, draw two cards instead. » : la phrase d'avant n'a lieu que sinon (608.2e).
       if (/ instead$/i.test(s) && c.previousStart < c.sentenceStart) {
         s = c.s = s.replace(/ instead$/i, "");

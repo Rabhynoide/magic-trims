@@ -67,7 +67,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
           if (owner === null) throw new ActionError(`${cardName(g, pw)} n'est ni un planeswalker ni une bataille : on ne peut pas l'attaquer.`);
           if (owner !== defender) throw new ActionError(`${cardName(g, pw)} est défendu(e) par ${getPlayer(g, owner).name}.`);
         }
-        const forbidden = cantAttackPlayer(g, card, defender);
+        const forbidden = cantAttackPlayer(g, card, defender, permanent);
         if (forbidden) throw new ActionError(`${name} ne peut pas attaquer ${target.name}. ${forbidden}`);
       }
       // « ~ can't attack alone » (508.1c) : une autre créature doit aussi attaquer.

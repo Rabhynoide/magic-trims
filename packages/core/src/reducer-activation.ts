@@ -454,10 +454,12 @@ export function activateAbility(
     for (const c of toDiscard) discardCard(g, c.instanceId);
     costParts.push(`en défaussant ${names.join(" et ")}`);
   }
+  const costExiledIds: CardInstanceId[] = [];
   if (toExile.length > 0) {
     const names = toExile.map((c) => cardName(g, c));
     for (const c of toExile) {
       const moved = moveCardTo(g, c.instanceId, "exile", "top");
+      if (moved.zone === "exile") costExiledIds.push(moved.instanceId);
       // Ludevic : les cartes exilées par le coût sont « exiled with » la source (607.2a), pour sa capacité de transformation.
       if (cost.exileFromGraveyard?.countX && moved.zone === "exile") moved.exiledWith = card.instanceId;
     }
@@ -481,7 +483,7 @@ export function activateAbility(
   const instance = newInstance(g, sourceDataId, actor.id, "stack");
   instance.faceIndex = sourceFaceIndex;
   instance.revealedTo = [...g.turnOrder];
-  instance.ability = stackAbility;
+  instance.ability = costExiledIds.length > 0 ? { ...stackAbility, costExiledIds } : stackAbility;
   if (cost.discardX) instance.xValue = toDiscard.length;
   if (hasX || cost.removeCounter?.any || cost.energyX || cost.loyaltyX) instance.xValue = xPaid;
   instance.targets = targets.map((t) => ({ ...t }));

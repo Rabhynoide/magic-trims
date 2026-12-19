@@ -231,6 +231,9 @@ export function continueCombatDamage(g: GameState): void {
 }
 
 
+/** Le monarque au début d'un passage de blessures de combat (simultanées : le changement de monarque ne compte qu'après). */
+let monarchAtDamage: PlayerId | undefined;
+
 function runDamagePass(g: GameState, pass: "first" | "regular", total: number): void {
   const combat = g.combat!;
   const attackers = Object.keys(combat.attackers).filter((id) => onBattlefield(g, id));
@@ -273,9 +276,11 @@ function runDamagePass(g: GameState, pass: "first" | "regular", total: number): 
       if (power > 0) hits.push({ source: b, card: a, amount: power });
     }
     // Toutes les blessures d'un même passage sont infligées en même temps : un seul événement (615.8).
+    monarchAtDamage = g.monarch;
     withDamageEvent(g, () => {
       for (const hit of hits) applyCombatHit(g, hit);
     });
+    monarchAtDamage = undefined;
     destroyLethal(g);
   }
 }
@@ -354,7 +359,7 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
       addPoison(g, sharers, toxic);
       log(g, null, `${sourceName} (toxique ${toxic}) : ${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);
     }
-    if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount });
+    if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount, ...(monarchAtDamage && monarchAtDamage === hit.player ? { wasMonarch: true } : {}) });
     // Rôder (702.76a) : les types de créature des sources qui ont infligé des blessures de combat à un joueur ce tour.
     if (sharers.length > 0 && hit.amount > 0) {
       const ctrl = g.players[source.controllerId]!;

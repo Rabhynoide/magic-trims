@@ -39,6 +39,8 @@ export interface Unless {
   echo?: boolean;
   /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
   xPower?: boolean;
+  /** Champions of Minas Tirith : « {X}, where X is the number of cards in their hand » : la main du payeur au moment de payer. */
+  xHand?: boolean;
   /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
   permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
   /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
@@ -143,6 +145,9 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Bloodchief Ascension : « you may have that player lose 2 life. If you do, you gain 2 life. » (accepter = lui faire perdre la vie).
   const haveLose = /^you may have (that player|target player|target opponent) lose (\d+) life\. If you do, you gain (\d+) life$/i.exec(bare);
   if (haveLose) return { effects: parseSpellEffects(`That player loses ${haveLose[2]!} life. You gain ${haveLose[3]!} life.`, "~"), optional: true };
+  // Champions of Minas Tirith : « that opponent may pay {X}, where X is the number of cards in their hand. If they don't, … ».
+  const titheHand = /^that (?:player|opponent) may pay \{X\}, where X is the number of cards in their hand\. If (?:the player|they) (?:doesn't|don't), (.+)$/i.exec(bare);
+  if (titheHand) return { effects: parseSpellEffects(cap(titheHand[1]!), "~"), optional: false, unless: { payer: "event", mana: "{X}", xHand: true } };
   // Smothering Tithe : « that player may pay {2}. If the player doesn't, you create a Treasure token. »
   const tithe = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:doesn't|don't), (.+)$/i.exec(bare);
   if (tithe) return { effects: parseSpellEffects(cap(tithe[2]!), "~"), optional: false, unless: { payer: "event", mana: tithe[1]! } };
