@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 19/12 | Familles #73, délicates lot 4 (Opus) : Slurrk, Reyhan (« if it had a +1/+1 counter », « or is put into the command zone »), Hateful Eidolon (Auras attachées à la mort), Scrap Trawler (« with lesser mana value ») | 140 | 20 545 → 20 557 | #73 : Cass, Gerrard ; #75 : Disa, Klaw, Prosper ; #77 : Elena, Ferrafor, U.S.S. Defiant, Cloud, Frenzied Fugue ; #94 : Hama Pashar, Kang Dynasty |
 | 19/12 | Surveil #93, délicate (Opus) : River Song (pioche par le dessous, déclencheur « scries, surveils, or searches ») | 139 | 20 544 → 20 545 | #73 #75 #77 : Hateful Eidolon, Slurrk, Reyhan, Cass, Gerrard, Scrap Trawler, Disa, Klaw, Prosper, Elena, Ferrafor, U.S.S. Defiant, Cloud, Frenzied Fugue ; #94 : Hama Pashar, Kang Dynasty |
 | 19/12 | Familles #73 #75 #94, délicates lot 2 (Opus) : Fealty to the Realm, Tamiyo Upriser Crowned, Champions of Minas Tirith, Coin of Fate (monarque), Desert Warfare, Unsettled Mariner (+ Hazezon, Sand Scout, Leovold) | 138 | 20 538 → 20 544 | lot 3 : River Song |
 | 18/12 | Familles #73 #77 #94, délicates lot 1 (Opus) : Avacyn, Marchesa, Resurrection Orb (retour en fin de tour), Tri-Sentinel, Setzer (Véhicule nommé), Kang (provocation tant que tu le contrôles), Archon of Coronation | 137 | 20 475 → 20 483 | lot 2 : Fealty, Tamiyo Upriser, Champions of Minas Tirith, Coin of Fate, Desert Warfare, Unsettled Mariner ; lot 3 : River Song |

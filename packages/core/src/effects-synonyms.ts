@@ -73,6 +73,14 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1 $2, $4\n$1 $3, $4",
   },
   {
+    // Scrap Trawler : « Whenever ~ dies or another artifact you control is put into a graveyard from the battlefield, X » : deux sujets, deux évènements,
+    // un déclencheur pour chacun (603.2 ; « another » exclut la source, l'événement ne peut pas déclencher les deux).
+    id: "declencheur-deux-sujets",
+    example: "Whenever ~ dies or another artifact you control is put into a graveyard from the battlefield, draw a card.",
+    from: new RegExp(`^((?:When|Whenever) (?:~|this creature)) (dies) or (another [^,]+?) (is put into a graveyard from the battlefield), (.+)$`, "i"),
+    to: "$1 $2, $5\nWhenever $3 $4, $5",
+  },
+  {
     // Unbound Flourishing : deux évènements (lancer un sort, activer une capacité), chacun avec sa condition sur {X} : deux déclencheurs (603.2).
     id: "sort-ou-capacite-avec-x",
     example: "Whenever you cast an instant or sorcery spell or activate an ability, if that spell's mana cost or that ability's activation cost contains {X}, copy that spell or ability. You may choose new targets for the copy.",
@@ -97,6 +105,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Scrap Trawler : « return to your hand target artifact card in your graveyard with lesser mana value » = « return target … card with lesser mana value from your graveyard to your hand ».
+  { id: "main-cible-du-cimetiere", example: "Return to your hand target artifact card in your graveyard with lesser mana value.", from: /^return to your hand (target [^.,]+? card) in your graveyard( with lesser mana value)?(\.?)$/i, to: "Return $1$2 from your graveyard to your hand$3" },
   // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».
   // Kaya, Orzhov Usurper : « You gain 2 life if at least one creature card was exiled this way » = « If a creature card was exiled this way, you gain 2 life ».
   { id: "si-au-moins-une-carte-ainsi", example: "You gain 2 life if at least one creature card was exiled this way.", from: /^(.+?) if at least one (.+? (?:was|were|is|are) (?:exiled|destroyed|sacrificed|discarded|milled)(?: from (?:their|your|its owner's) (?:hand|graveyard|library))? this way)\.?$/i, to: "If one or more $2, $1" },

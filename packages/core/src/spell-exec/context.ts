@@ -241,6 +241,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const n = self && g.combat ? Object.entries(g.combat.blockers).filter(([b, a]) => a === self.instanceId && g.cards[b]?.zone === "battlefield").length : 0;
           return q.beyondFirst ? Math.max(0, n - 1) : n;
         }
+        if ("eventAuras" in q) return (ability?.eventAuraControllers ?? []).filter((id) => id === caster.id).length;
         if ("eventCounters" in q) return q.eventCounters === "*" ? Object.values(ability?.eventCounters ?? {}).reduce((n, v) => n + v, 0) : (ability?.eventCounters?.[q.eventCounters] ?? 0);
         if ("drawnThisTurn" in q) return caster.drawsThisTurn?.turn === g.turn.number ? caster.drawsThisTurn.count : 0;
         if ("libraryOf" in q) return player(q.libraryOf)?.zones.library.length ?? 0;

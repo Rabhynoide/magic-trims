@@ -439,6 +439,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const names = notOf[2]!.split(/, or |, and |, | or | and /).map(singularSubtypeName);
     if (inner && !inner.notSubtype && !inner.notSubtypes) return { ...inner, notSubtypes: names };
   }
+  // Slurrk, All-Ingesting : « each creature you control that has a +1/+1 counter on it » (= « with a +1/+1 counter on it »).
+  const thatHas = /^(.+?) that (?:has|have) (an? [a-z+\/0-9-]+ counters? on (?:it|them))$/i.exec(t);
+  if (thatHas) {
+    const f = parsePermanentFilter(`${thatHas[1]!} with ${thatHas[2]!}`);
+    if (f) return f;
+  }
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».

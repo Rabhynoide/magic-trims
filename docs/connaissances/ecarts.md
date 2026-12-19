@@ -68,6 +68,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
 - 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
+- 603.10a Scrap Trawler : un artefact jeton parti au cimetière a cessé d'exister ; sa valeur de mana n'est plus connue et le déclencheur n'a pas de cible (une copie-jeton de valeur de mana non nulle ne rend rien ; un Trésor, valeur 0, ne rendrait rien de toute façon) (PR 828).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).

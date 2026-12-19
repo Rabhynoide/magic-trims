@@ -260,6 +260,8 @@ export interface TriggeredAbility {
   ifPowerChanged?: boolean;
   /** « if it had counters on it » (Host of the Hereafter, Buzzard-Wasp Colony) : la créature morte avait au moins un marqueur (dernière information connue). */
   ifHadCounters?: boolean;
+  /** Slurrk, Reyhan : « if it had a +1/+1 counter on it » : au moins un marqueur de cette sorte (dernière information connue). */
+  ifHadCounterKind?: string;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
   /** Plusieurs kickers (702.33b) : « if it was kicked with its {W} kicker ». */

@@ -117,6 +117,8 @@ export type Quantity =
   | { drawnThisTurn: true }
   /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
   | { eventCounters: string }
+  /** Hateful Eidolon : « for each Aura you controlled that was attached to it » (les Auras attachées à la créature morte, contrôlées par le contrôleur de la capacité). */
+  | { eventAuras: true }
   /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
   | { eventAmount: true }
   /** Jeska's Will : « for each card in target opponent's hand » (n° de la cible joueur). */

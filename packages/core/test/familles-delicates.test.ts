@@ -407,3 +407,163 @@ describe("River Song (#93)", () => {
     expect(g.players.p2!.life).toBe(life - 3);
   });
 });
+
+/** Donne des marqueurs à un permanent (préparation de test). */
+function withCounters(g: GameState, id: string, counters: Record<string, number>): GameState {
+  g = structuredClone(g);
+  g.cards[id]!.counters = { ...g.cards[id]!.counters, ...counters };
+  return g;
+}
+/** Détruit la créature `id` avec un sort de p1 (`n` : la carte de la main qui devient le sort). */
+function kill(g: GameState, id: string, n = 0): GameState {
+  let spell: string;
+  [g, spell] = inHand(g, "p1", KILL, n);
+  g = mana(g, "p1", "B");
+  return act(g, "p1", { type: "castSpell", cardId: spell, targets: [card(id)] });
+}
+
+describe("Slurrk, All-Ingesting (#73)", () => {
+  const SLURRK = real("Slurrk, All-Ingesting", { power: "0", toughness: "0" });
+  it("est géré", () => expect(cardSupport(SLURRK)).toEqual({ level: "full", unknown: [] }));
+
+  it("une créature morte avec un marqueur +1/+1 : un marqueur sur chaque créature qui en a un (dernière information connue)", () => {
+    let g = toMain(newTestGame(2));
+    let slurrk: string, bear: string, wolf: string, cat: string;
+    [g, slurrk] = put(g, "p1", SLURRK);
+    g = withCounters(g, slurrk, { "+1/+1": 5 });
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    [g, wolf] = put(g, "p1", creature("Loup", 2, 2), 1);
+    [g, cat] = put(g, "p1", creature("Chat", 1, 1), 1);
+    g = withCounters(g, bear, { "+1/+1": 1 });
+    g = withCounters(g, wolf, { "+1/+1": 2 });
+    g = settle(kill(g, bear));
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+    expect(g.cards[slurrk]!.counters["+1/+1"]).toBe(6);
+    expect(g.cards[wolf]!.counters["+1/+1"]).toBe(3);
+    expect(g.cards[cat]!.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("rien si la créature morte n'avait pas de marqueur +1/+1 (603.4)", () => {
+    let g = toMain(newTestGame(2));
+    let slurrk: string, bear: string;
+    [g, slurrk] = put(g, "p1", SLURRK);
+    g = withCounters(g, slurrk, { "+1/+1": 5 });
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    g = withCounters(g, bear, { "-1/-1": 1 });
+    g = settle(kill(g, bear));
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+    expect(g.cards[slurrk]!.counters["+1/+1"]).toBe(5);
+  });
+});
+
+describe("Reyhan, Last of the Abzan (#73)", () => {
+  const REYHAN = real("Reyhan, Last of the Abzan", { power: "0", toughness: "0" });
+  const BOUNCE = fakeCard("Renvoi", { typeLine: "Instant", oracleText: "Return target creature to its owner's hand.", manaCost: "{U}" });
+  it("est gérée", () => expect(cardSupport(REYHAN)).toEqual({ level: "full", unknown: [] }));
+
+  it("autant de marqueurs +1/+1 que la créature morte en avait, sur la cible (« you may »)", () => {
+    let g = toMain(newTestGame(2));
+    let reyhan: string, bear: string, wolf: string;
+    [g, reyhan] = put(g, "p1", REYHAN);
+    g = withCounters(g, reyhan, { "+1/+1": 3 });
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    [g, wolf] = put(g, "p1", creature("Loup", 2, 2), 1);
+    g = withCounters(g, bear, { "+1/+1": 2 });
+    g = settle(kill(g, bear), () => [card(wolf)]);
+    const ab = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (ab) g = settle(act(g, "p1", { type: "decideOptional", cardId: ab.instanceId, accept: true }), () => [card(wolf)]);
+    expect(g.cards[wolf]!.counters["+1/+1"]).toBe(2);
+  });
+
+  it("un commandant renvoyé en main qui va dans la zone de commandement déclenche aussi (903.9b)", () => {
+    let g = toMain(newTestGame(2));
+    let reyhan: string, cmd: string, wolf: string, spell: string;
+    [g, reyhan] = put(g, "p1", REYHAN);
+    [g, cmd] = put(g, "p1", creature("Commandant", 2, 2), 1);
+    [g, wolf] = put(g, "p1", creature("Loup", 2, 2), 1);
+    g = structuredClone(g);
+    g.cards[cmd]!.isCommander = true;
+    g = withCounters(g, cmd, { "+1/+1": 4 });
+    [g, spell] = inHand(g, "p1", BOUNCE, 0);
+    g = mana(g, "p1", "U");
+    g = act(g, "p1", { type: "castSpell", cardId: spell, targets: [card(cmd)] });
+    g = settle(g, () => [card(wolf)]);
+    expect(g.replacementChoice).toBeDefined();
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "command" });
+    g = settle(g, () => [card(wolf)]);
+    const ab = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    if (ab) g = settle(act(g, "p1", { type: "decideOptional", cardId: ab.instanceId, accept: true }), () => [card(wolf)]);
+    expect(g.cards[cmd]!.zone).toBe("command");
+    expect(g.cards[wolf]!.counters["+1/+1"]).toBe(4);
+    expect(g.cards[reyhan]!.counters["+1/+1"]).toBe(3);
+  });
+});
+
+describe("Hateful Eidolon (#73)", () => {
+  const EIDOLON = real("Hateful Eidolon", { power: "3", toughness: "2" });
+  const AURA = fakeCard("Aura test", { typeLine: "Enchantment — Aura", oracleText: "Enchant creature\nEnchanted creature gets +1/+0.", manaCost: "{W}" });
+  it("est gérée", () => expect(cardSupport(EIDOLON)).toEqual({ level: "full", unknown: [] }));
+
+  it("une créature enchantée meurt : une carte par Aura contrôlée par le contrôleur d'Eidolon qui lui était attachée", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string, a1: string, a2: string, a3: string;
+    [g] = put(g, "p1", EIDOLON);
+    [g, bear] = put(g, "p2", creature("Ours", 2, 2), 1);
+    [g, a1] = put(g, "p1", AURA, 1);
+    [g, a2] = put(g, "p1", AURA, 1);
+    [g, a3] = put(g, "p2", AURA, 1);
+    g = structuredClone(g);
+    for (const a of [a1, a2, a3]) g.cards[a]!.attachedTo = bear;
+    const hand = g.players.p1!.zones.hand.length;
+    g = settle(kill(g, bear));
+    expect(g.cards[bear]!.zone).toBe("graveyard");
+    // Le sort lancé quitte la main (−1), puis deux pioches.
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1 + 2);
+  });
+
+  it("rien pour une créature non enchantée", () => {
+    let g = toMain(newTestGame(2));
+    let bear: string;
+    [g] = put(g, "p1", EIDOLON);
+    [g, bear] = put(g, "p2", creature("Ours", 2, 2), 1);
+    const hand = g.players.p1!.zones.hand.length;
+    g = settle(kill(g, bear));
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1);
+  });
+});
+
+describe("Scrap Trawler (#73)", () => {
+  const TRAWLER = real("Scrap Trawler", { power: "3", toughness: "2", manaValue: 3 });
+  const art = (name: string, mv: number) => fakeCard(name, { typeLine: "Artifact", oracleText: "", manaValue: mv });
+  it("est géré", () => expect(cardSupport(TRAWLER)).toEqual({ level: "full", unknown: [] }));
+
+  it("un autre artefact au cimetière : rend une carte d'artefact de valeur de mana inférieure", () => {
+    let g = toMain(newTestGame(2));
+    let big: string, small: string, same: string;
+    [g] = put(g, "p1", TRAWLER);
+    [g, big] = put(g, "p1", art("Gros", 4), 1);
+    [g, small] = put(g, "p1", art("Petit", 2), 1);
+    [g, same] = put(g, "p1", art("Pareil", 4), 1);
+    // Dans cet ordre, aucun déclenchement n'a de cible (rien de valeur de mana inférieure au cimetière).
+    g = act(g, "p1", { type: "moveCard", cardId: same, to: "graveyard", force: true });
+    g = act(g, "p1", { type: "moveCard", cardId: small, to: "graveyard", force: true });
+    expect(g.stack).toEqual([]);
+    g = act(g, "p1", { type: "moveCard", cardId: big, to: "graveyard", force: true });
+    // Seule « Petit » est une cible légale (« Pareil » a la même valeur de mana, « Gros » est l'artefact parti) : choisie d'office.
+    const ab = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.eventCardId === big);
+    expect(ab?.targets).toEqual([card(small)]);
+    g = settle(g);
+    expect(g.cards[small]!.zone).toBe("hand");
+  });
+
+  it("Scrap Trawler qui meurt rend un artefact de valeur de mana inférieure à la sienne", () => {
+    let g = toMain(newTestGame(2));
+    let trawler: string, small: string;
+    [g, trawler] = put(g, "p1", TRAWLER);
+    [g, small] = put(g, "p1", art("Petit", 2), 1);
+    g = act(g, "p1", { type: "moveCard", cardId: small, to: "graveyard", force: true });
+    g = settle(kill(g, trawler), () => [card(small)]);
+    expect(g.cards[trawler]!.zone).toBe("graveyard");
+    expect(g.cards[small]!.zone).toBe("hand");
+  });
+});

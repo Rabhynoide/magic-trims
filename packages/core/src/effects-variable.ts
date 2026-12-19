@@ -18,6 +18,8 @@ export function countOf(text: string): Amount | null {
   if (/^(?:\+1\/\+1|-1\/-1|\w+) counters? removed this way$/i.test(t)) return "X";
   // The One Ring : « for each burden counter on ~ » (marqueurs de la source).
   if ((mc = /^(\+1\/\+1|-1\/-1|\w+) counters? on (?:it|~)$/i.exec(t))) return { q: { counters: counterKind(mc[1]!) } };
+  // Hateful Eidolon : « for each Aura you controlled that was attached to it » (la créature morte, dernière information connue).
+  if (/^Aura you controlled that was attached to it$/i.test(t)) return { q: { eventAuras: true } };
   // Goblin Traprunner : « for each flip you win ».
   if (/^(?:coin )?flip you win$/i.test(t)) return { q: { flipsWon: true } };
   // Multikicker : « for each time it was kicked ».

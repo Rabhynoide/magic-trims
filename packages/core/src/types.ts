@@ -744,6 +744,8 @@ export interface StackAbility {
   treasureMana?: number;
   /** Les marqueurs de la créature morte (dernière information connue, 603.10a) : Modular, « put its +1/+1 counters on … ». */
   eventCounters?: Record<string, number>;
+  /** Hateful Eidolon : les contrôleurs des Auras attachées à la créature morte de l'événement (dernière information connue). */
+  eventAuraControllers?: PlayerId[];
   /** Force et endurance de la créature morte (dernière information connue, 608.2h) : « equal to its power ». */
   eventStats?: { power: number; toughness: number };
   /** Le contrôleur doit encore choisir les cibles. */
