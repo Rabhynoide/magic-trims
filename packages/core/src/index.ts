@@ -29,6 +29,7 @@ export * from "./statics.js";
 export * from "./choices.js";
 export * from "./bot.js";
 export * from "./simulation.js";
+export * from "./replay.js";
 export * from "./invariants.js";
 export * from "./clock.js";
 export * from "./view.js";

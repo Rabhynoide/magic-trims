@@ -13,6 +13,8 @@ import type {
   DeckEntry,
   DeckIssue,
   GameHistoryEntry,
+  GameLogFile,
+  GameSummary,
   LocalizedCard,
   CreatedTable,
   OnlineMembers,
@@ -81,6 +83,8 @@ export interface CentralApi {
   createTable(conn: CentralConnection): Promise<CentralResult<CreatedTable>>;
   /** Avancement de la récupération des traductions du serveur (pages reçues sur le total estimé). */
   onTranslationsProgress(listener: (progress: TranslationsProgress) => void): () => void;
+  /** Journal complet d'une partie de l'historique (pour la revoir). */
+  gameLog(conn: CentralConnection, id: string): Promise<CentralResult<GameLogFile>>;
   /** Demande où enregistrer le journal d'une partie puis l'écrit ; renvoie le chemin (`null` : annulé). */
   downloadGameLog(conn: CentralConnection, id: string, fileName: string): Promise<CentralResult<string | null>>;
 }
@@ -140,9 +144,30 @@ export interface BugApi {
   save(rapport: unknown, withCapture: boolean): Promise<string | null>;
 }
 
+/** Une partie contre des bots gardée sur ce PC (dossier des journaux). */
+export interface LocalReplay {
+  file: string;
+  summary: GameSummary;
+  /** Faux : partie interrompue (fermeture de l'appli). */
+  finished: boolean;
+  /** Le journal a l'état de départ : la partie peut être revue. */
+  canReplay: boolean;
+}
+
+/** Revoir une partie. */
+export interface ReplayApi {
+  /** Les parties contre des bots gardées sur ce PC, les plus récentes d'abord (30 au plus). */
+  listLocal(): Promise<LocalReplay[]>;
+  /** Journal d'une partie de `listLocal` (`null` : nom refusé). */
+  readLocal(file: string): Promise<GameLogFile | null>;
+  /** Demande un fichier de journal (.json) et le lit (`null` : annulé). */
+  openFile(): Promise<GameLogFile | null>;
+}
+
 /** Ce que le processus principal d'Electron offre à l'interface (via le preload). */
 export interface MagicApi {
   bug: BugApi;
+  replay: ReplayApi;
   /** Lance la partie solo contre des bots (serveur local de l'appli, sur ce PC seulement). */
   startHost(options: { resume: boolean }): Promise<HostInfo>;
   stopHost(): Promise<void>;

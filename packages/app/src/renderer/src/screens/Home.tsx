@@ -118,6 +118,7 @@ export function Home() {
         <button
           role="tab"
           aria-selected={tab === "history"}
+          data-testid="onglet-historique"
           className={`deck-tab ${tab === "history" ? "active" : ""}`}
           onClick={() => setTab("history")}
         >

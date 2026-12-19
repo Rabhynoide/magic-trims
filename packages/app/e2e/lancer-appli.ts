@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { _electron as electron, expect, type ElectronApplication, type Page } from "@playwright/test";
 import { snapshotOf, type Scenario } from "./scenarios.js";
 
@@ -49,11 +49,16 @@ export async function menuDeCarte(page: Page, instanceId: string): Promise<strin
 }
 
 /**
- * Lance l'appli construite sur l'accueil, avec un dossier de données vide et `localStorage` déjà rempli
+ * Lance l'appli construite sur l'accueil, avec un dossier de données vide (sauf `fichiers`) et `localStorage` déjà rempli
  * (decks enregistrés, deck choisi…) : pour tester le salon d'une nouvelle partie.
  */
-export async function lancerAccueil(stockage: Record<string, unknown>): Promise<AppliLancee> {
+export async function lancerAccueil(stockage: Record<string, unknown>, fichiers: Record<string, string> = {}): Promise<AppliLancee> {
   const dossier = await mkdtemp(join(tmpdir(), "magic-trims-e2e-"));
+  // Fichiers déjà présents dans le dossier de données (chemin relatif → contenu), comme les journaux des parties contre des bots.
+  for (const [chemin, contenu] of Object.entries(fichiers)) {
+    await mkdir(dirname(join(dossier, chemin)), { recursive: true });
+    await writeFile(join(dossier, chemin), contenu);
+  }
   const app = await electron.launch({
     args: [join(import.meta.dirname, "../out/main/index.js"), `--user-data-dir=${dossier}`, "--no-sandbox"],
     env: { ...process.env, ELECTRON_ENABLE_LOGGING: "1" },

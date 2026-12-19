@@ -27,6 +27,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 
 - `jetons()` : un Soldat, un Trésor et un jeton sans équivalent officiel ; test des vrais visuels (`img[src]` Scryfall pour les deux premiers, `.card-back` pour le troisième).
 
+- `journalReplay()` : journal d'une partie contre des bots (état de départ + 3 actions), posé dans `logs-parties-bots/` par `lancerAccueil(stockage, fichiers)` ; test de « Revoir une partie » (onglet Historique, `data-testid` `replay-*`).
+
 ## Économie de tokens
 
 Vérifier par script (texte des entrées, badges). Ne regarder une capture que pour une nouvelle entrée de menu ou un bug signalé (une ou deux par PR au plus) ; `page.screenshot({ path: "e2e-captures/x.png" })`.

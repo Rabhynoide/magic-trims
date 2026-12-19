@@ -42,7 +42,13 @@ const api: MagicApi = {
       ipcRenderer.on("central:translationsProgress", handler);
       return () => ipcRenderer.off("central:translationsProgress", handler);
     },
+    gameLog: (conn, id) => ipcRenderer.invoke("central:gameLog", conn, id),
     downloadGameLog: (conn, id, fileName) => ipcRenderer.invoke("central:downloadGameLog", conn, id, fileName),
+  },
+  replay: {
+    listLocal: () => ipcRenderer.invoke("replay:listLocal"),
+    readLocal: (file) => ipcRenderer.invoke("replay:readLocal", file),
+    openFile: () => ipcRenderer.invoke("replay:openFile"),
   },
   bug: {
     capture: () => ipcRenderer.invoke("bug:capture"),
