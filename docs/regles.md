@@ -37,7 +37,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Blast from the Past (Sarah Jane Smith et The Fourth Doctor, PR 429) | `docs/regles/deck-blast-from-the-past.md` | 11 |
 | Deck Hail, Caesar (Caesar, Legion's Emperor, PR 461 et suivantes) | `docs/regles/deck-hail-caesar.md` | 17 |
 | Deck Child of Alara (PR 462) | `docs/regles/deck-child-of-alara.md` | 8 |
-| Deck Nekusar, the Mindrazer (cartes délicates, PR 838) | `docs/regles/deck-nekusar-delicates.md` | 4 |
+| Deck Nekusar, the Mindrazer (cartes délicates, PR 839) | `docs/regles/deck-nekusar-delicates.md` | 4 |
 | Deck Sefris of the Hidden Ways (cartes délicates) | `docs/regles/deck-sefris-delicates.md` | 5 |
 | Deck Blech, Loafing Pest (cartes délicates : Pest Infestation) | `docs/regles/deck-blech-delicates.md` | 4 |
 | Deck Blech, Loafing Pest (cartes simples : rejeton, dévorer, X en coût supplémentaire) | `docs/regles/deck-blech-simples.md` | 11 |
