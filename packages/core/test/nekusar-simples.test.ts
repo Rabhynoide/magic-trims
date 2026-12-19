@@ -92,7 +92,7 @@ function loseLife(g: GameState, caster: string, victim: string, n: number): Game
 
 describe("Deck Nekusar : cartes simples", () => {
   it("toutes les cartes sont gérées entièrement", () => {
-    for (const c of deck as OracleCard[]) expect(cardSupport(c).level, c.name).toBe("full");
+    for (const c of deck as OracleCard[]) expect(cardSupport(c as never).level, c.name).toBe("full");
   });
 
   it("Winds of Change : chaque joueur mélange sa main dans sa bibliothèque et pioche autant de cartes", () => {
@@ -152,7 +152,7 @@ describe("Deck Nekusar : cartes simples", () => {
     let g = toMain(newTestGame(2));
     let razorkin: string;
     [g, razorkin] = put(g, "p1", real("Razorkin Needlehead"));
-    expect(hasKeyword(g, g.cards[razorkin]!, "first strike")).toBe(true);
+    expect(hasKeyword(g, g.cards[razorkin]!, "First strike")).toBe(true);
     g = act(g, "p2", { type: "draw", count: 1 });
     g = resolveAll(g);
     expect(g.players.p2!.life).toBe(39);
@@ -160,7 +160,7 @@ describe("Deck Nekusar : cartes simples", () => {
     g = resolveAll(g);
     expect(g.players.p1!.life).toBe(40);
     g = endTurn(g, "p1");
-    expect(hasKeyword(g, g.cards[razorkin]!, "first strike")).toBe(false);
+    expect(hasKeyword(g, g.cards[razorkin]!, "First strike")).toBe(false);
   });
 
   it("Kederekt Parasite : seulement avec un permanent rouge, au choix du contrôleur", () => {
