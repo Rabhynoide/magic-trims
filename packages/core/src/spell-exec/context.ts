@@ -302,7 +302,13 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
           if (e && e.zone === "battlefield" && isCreature(g, e)) return Math.max(0, creatureStats(g, e)[q.stat]);
           // La créature est morte : sa dernière information connue (608.2h).
-          return ability?.eventStats ? Math.max(0, ability.eventStats[q.stat]) : 0;
+          if (ability?.eventStats) return Math.max(0, ability.eventStats[q.stat]);
+          // River Song : « ~ deals damage to that player equal to its power » après un événement de joueur (aucune carte) : « its » est la source.
+          if (ability && !ability.eventCardId && !e) {
+            if (self?.zone !== "battlefield" && ability.sourceStats) return Math.max(0, ability.sourceStats[q.stat]);
+            return self && self.zone === "battlefield" && isCreature(g, self) ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
+          }
+          return 0;
         }
         return Math.max(0, statsAtStart[q.of]?.[q.stat] ?? 0);
       },

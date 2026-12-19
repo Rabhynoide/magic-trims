@@ -227,6 +227,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
   if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
+  // River Song : « an opponent scries, surveils, or searches their library » (un déclenchement par action).
+  if ((m = /^(you|a player|an opponent) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, orSurveil: true, orSearch: true };
   if (/^an ability of (?:equipped|enchanted) creature is activated$/i.test(t)) return { on: "activated", whose: "any", attachedHost: true };
   // Avalanche of Sector 7 : « an opponent activates an ability of an artifact they control » ; Wizened Mentor : « … of a permanent that isn't a mana ability » (un événement d'activation n'existe que pour les capacités qui ne sont pas de mana, 605.5a).
   if ((m = /^(you|a player|an opponent) activates? an ability( of an artifact(?: (?:they|you) control)?)?( of a permanent that isn't a mana ability)?$/i.exec(t))) return { on: "activated", whose: whose(m[1]!)!, ...(m[2] ? { artifact: true } : {}) };
