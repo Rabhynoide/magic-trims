@@ -88,15 +88,9 @@ const gainLife = (g: GameState): GameState => {
 };
 const counters = (g: GameState, id: string) => g.cards[id]!.counters["+1/+1"] ?? 0;
 
-describe("Blech : toutes les cartes sont gérées", () => {
-  it("les 14 cartes simples sont « full » (Pest Infestation et la destruction « X target » : autre fil)", () => {
-    for (const c of deck as OracleCard[]) {
-      if (c.name === "Pest Infestation" || c.name === "Immoral Bargain") continue;
-      expect(cardSupport(real(c.name)).unknown, c.name).toEqual([]);
-    }
-  });
-  it("Immoral Bargain : le coût « sacrifice X creatures » est lu", () => {
-    expect(cardSupport(real("Immoral Bargain")).unknown).not.toContain("As an additional cost to cast ~, sacrifice X creatures.");
+describe("Blech : toutes les cartes du prompt sont gérées", () => {
+  it("les 15 cartes non gérées avant le lot sont « full »", () => {
+    for (const c of deck as OracleCard[]) expect(cardSupport(real(c.name)).unknown, c.name).toEqual([]);
   });
 });
 
@@ -343,20 +337,39 @@ describe("Starscape Cleric", () => {
 });
 
 describe("Immoral Bargain", () => {
-  it("coût supplémentaire : sacrifier exactement X créatures, X annoncé en lançant le sort", () => {
+  it("est entièrement gérée : coût « sacrifice X creatures » (X annoncé) et destruction de X permanents non-terrain ciblés", () => {
+    expect(cardSupport(real("Immoral Bargain")).level).toBe("full");
     let g = toMain(newTestGame(2));
-    let a: string, b: string, c: string, id: string;
+    let a: string, b: string, c: string, f1: string, f2: string, id: string;
     [g, a] = put(g, "p1", creature("Ours A", 2, 2), 0);
     [g, b] = put(g, "p1", creature("Ours B", 2, 2), 0);
     [g, c] = put(g, "p1", creature("Ours C", 2, 2), 0);
+    [g, f1] = put(g, "p2", creature("Victime 1", 2, 2), 0);
+    [g, f2] = put(g, "p2", creature("Victime 2", 2, 2), 0);
     [g, id] = inHand(g, "p1", real("Immoral Bargain", { manaValue: 3 }), 0);
     g = mana(g, "p1", "CBG");
-    expect(refuse(g, "p1", { type: "castSpell", cardId: id, x: 2, extraCosts: [{ cards: [a] }] })).toBeTruthy();
-    g = act(g, "p1", { type: "castSpell", cardId: id, x: 2, extraCosts: [{ cards: [a, b] }] });
+    const targets = [{ kind: "card" as const, id: f1 }, { kind: "card" as const, id: f2 }];
+    // Sacrifier un nombre différent de X est refusé.
+    expect(refuse(g, "p1", { type: "castSpell", cardId: id, x: 2, targets, extraCosts: [{ cards: [a] }] })).toBeTruthy();
+    g = resolveAll(act(g, "p1", { type: "castSpell", cardId: id, x: 2, targets, extraCosts: [{ cards: [a, b] }] }));
     expect(g.cards[a]!.zone).toBe("graveyard");
     expect(g.cards[b]!.zone).toBe("graveyard");
     expect(g.cards[c]!.zone).toBe("battlefield");
-    expect(g.cards[id]!.xValue).toBe(2);
+    expect(g.cards[f1]!.zone).toBe("graveyard");
+    expect(g.cards[f2]!.zone).toBe("graveyard");
+    // X = 0 : rien à sacrifier ni à détruire, et le sort ne coûte pas de mana en plus (X n'est pas du mana ici).
+  });
+  it("X n'est pas du mana : avec X = 2, seuls {1}{B}{G} sont payés", () => {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string, f1: string, f2: string, id: string;
+    [g, a] = put(g, "p1", creature("Ours A", 2, 2), 0);
+    [g, b] = put(g, "p1", creature("Ours B", 2, 2), 0);
+    [g, f1] = put(g, "p2", creature("Victime 1", 2, 2), 0);
+    [g, f2] = put(g, "p2", creature("Victime 2", 2, 2), 0);
+    [g, id] = inHand(g, "p1", real("Immoral Bargain", { manaValue: 3 }), 0);
+    g = mana(g, "p1", "CBG");
+    g = act(g, "p1", { type: "castSpell", cardId: id, x: 2, targets: [{ kind: "card", id: f1 }, { kind: "card", id: f2 }], extraCosts: [{ cards: [a, b] }] });
+    expect(Object.values(g.players.p1!.manaPool).reduce((n, v) => n + v, 0)).toBe(0);
   });
 });
 
