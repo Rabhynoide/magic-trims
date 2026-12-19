@@ -182,6 +182,40 @@ describe("salon", () => {
     expect(conns[0]!.last("error").message).toMatch(/^Decks au-dessus de la tranche 2 : /);
   });
 
+  it("table « deck aléatoire pour tous » : tranche choisie avant le tirage, decks attribués par l'hôte", () => {
+    const { conns, welcomes } = setup(2);
+    const [alice, bruno] = welcomes.map((w) => w.playerId) as [string, string];
+    const strong = fakeDeck("Fort");
+    const names = ["Mana Vault", "Grim Monolith", "Mishra's Workshop", "Rhystic Study"];
+    strong.cards.slice(0, 4).forEach((e, i) => (e.card.name = names[i]!));
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 7 } } });
+    expect(conns[0]!.last("error").message).toMatch(/Tirage des decks invalide/);
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 2 } } });
+    expect(conns[0]!.last("lobby").lobby.config.randomDecks).toEqual({ pool: "precons", bracket: 2 });
+    // Les joueurs ne choisissent plus leur deck ; seul l'hôte tire, et seulement des decks de la tranche choisie.
+    conns[1]!.send({ type: "setDeck", deck: fakeDeck("Bruno") });
+    expect(conns[1]!.last("error").message).toMatch(/tirés au sort/);
+    conns[1]!.send({ type: "assignDecks", decks: [{ playerId: bruno, name: "X", deck: fakeDeck("X") }] });
+    expect(conns[1]!.last("error").message).toMatch(/hôte/i);
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "A", deck: fakeDeck("A") }, { playerId: bruno, name: "Fort", deck: strong }] });
+    expect(conns[0]!.last("error").message).toMatch(/pas de la tranche 2/);
+    expect(conns[0]!.last("lobby").lobby.players.every((p) => p.deck === null)).toBe(true);
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("error").message).toMatch(/Tire d'abord les decks/);
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "Précon A", deck: fakeDeck("A") }, { playerId: bruno, name: "Précon B", deck: fakeDeck("B") }] });
+    const lobby = conns[1]!.last("lobby").lobby;
+    expect(lobby.players.map((p) => p.drawnDeck)).toEqual(["Précon A", "Précon B"]);
+    expect(lobby.players[1]!.ready).toBe(true);
+    expect(lobby.players[1]!.deck!.commanders).toEqual(["B Commander"]);
+    // Tranche changée : les decks tirés ne valent plus.
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 3 } } });
+    expect(conns[0]!.last("lobby").lobby.players.every((p) => p.deck === null && p.drawnDeck === undefined)).toBe(true);
+    conns[0]!.send({ type: "configure", config: { mode: "freeForAll", randomDecks: { pool: "precons", bracket: 2 } } });
+    conns[0]!.send({ type: "assignDecks", decks: [{ playerId: alice, name: "Précon A", deck: fakeDeck("A") }, { playerId: bruno, name: "Précon B", deck: fakeDeck("B") }] });
+    conns[0]!.send({ type: "start" });
+    expect(conns[0]!.last("lobby").lobby.started).toBe(true);
+  });
+
   it("permet à l'hôte d'exclure un joueur avant la partie", () => {
     const { conns, welcomes } = setup(3);
     conns[0]!.send({ type: "kick", playerId: welcomes[2]!.playerId });

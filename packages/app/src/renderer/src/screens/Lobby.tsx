@@ -14,7 +14,11 @@ import {
   type ResolvedDeck,
   bracketLimitProblem,
   deckBracket,
+  RANDOM_DECK_BRACKETS,
+  RANDOM_DECK_POOLS,
+  type RandomDeckPool,
 } from "@magic-trims/core";
+import { drawDecksFor, randomCandidates, type RandomCandidate } from "../random-table";
 import { Chat } from "../components/Chat";
 import { supportOf } from "../cards";
 import { localizer } from "../localization";
@@ -44,6 +48,33 @@ export function Lobby() {
   const [loadingExtras, setLoadingExtras] = useState(false);
   const config = lobby.config;
   const mode = GAME_MODES[config.mode];
+  const random = config.randomDecks;
+  // Table « deck aléatoire pour tous » : decks possibles (réserve et tranche choisies), calculés chez l'hôte.
+  const [candidates, setCandidates] = useState<RandomCandidate[] | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  useEffect(() => {
+    setCandidates(null);
+    if (!random || !s.isHost) return;
+    let live = true;
+    void randomCandidates(random, community.decks).then((c) => live && setCandidates(c));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [random?.pool, random?.bracket, s.isHost, community.decks.length]);
+  const draw = async () => {
+    if (!random || !candidates) return;
+    setDrawing(true);
+    try {
+      const decks = await drawDecksFor(lobby.players.map((p) => p.id), candidates, random.bracket);
+      session.client?.assignDecks(decks);
+      for (const d of decks) localizer.shareDeck(d.deck);
+    } catch (err) {
+      session.toast(`Tirage impossible : ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setDrawing(false);
+    }
+  };
 
   const configure = (patch: Partial<LobbyConfig>, planarDeck?: CardData[]) => {
     const next: LobbyConfig = { ...config, ...patch };
@@ -73,7 +104,7 @@ export function Lobby() {
   // Renvoie automatiquement le dernier deck choisi en arrivant dans le salon.
   useEffect(() => {
     const saved = decks.find((d) => d.id === selected);
-    if (selected && me && !me.deck && saved && deckFullySupported(saved.deck)) chooseDeck(selected);
+    if (selected && me && !me.deck && saved && deckFullySupported(saved.deck) && !lobby.config.randomDecks) chooseDeck(selected);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id]);
 
@@ -128,7 +159,8 @@ export function Lobby() {
   const blockedByLegality = config.allowIllegalDecks === false && illegal.length > 0;
   const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
-  const canStart = s.isHost && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
+  const canStart = s.isHost && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
   const amArchenemy = config.mode === "archenemy" && (config.archenemyId ?? lobby.players[0]?.id) === s.playerId;
 
@@ -219,6 +251,11 @@ export function Lobby() {
                   <div className="player-deck">
                     <SleeveThumb sleeve={p.sleeve} testId={`sleeve-${p.id}`} title="Dos de ses cartes (sleeve)" />
                     <span>
+                      {p.drawnDeck !== undefined && (
+                        <strong className="drawn-deck" data-testid={`deck-tire-${p.id}`}>
+                          🎲 {p.drawnDeck} ·{" "}
+                        </strong>
+                      )}
                       {p.deck.commanders.join(" & ")} · {p.deck.cardCount} cartes
                       {p.schemeCount > 0 ? ` · ${p.schemeCount} machinations` : ""}
                     </span>
@@ -238,7 +275,7 @@ export function Lobby() {
                     )}
                   </div>
                 ) : (
-                  <div className="player-deck hint">Choisit son deck…</div>
+                  <div className="player-deck hint">{random ? "Deck pas encore tiré" : "Choisit son deck…"}</div>
                 )}
                 {teamMode && s.isHost && (
                   <select
@@ -298,6 +335,12 @@ export function Lobby() {
           )}
 
           <h3>Mon deck</h3>
+          {random && (
+            <p className="hint" data-testid="mon-deck-tire">
+              {me?.drawnDeck !== undefined ? `Deck tiré au sort : ${me.drawnDeck}.` : "Les decks de cette table sont tirés au sort par l'hôte."}
+            </p>
+          )}
+          {!random && (
           <div className="row">
             <span className="chosen-deck">{selectedDeck ? selectedDeck.name : <span className="hint">Aucun deck choisi</span>}</span>
             <button className={selectedDeck ? "" : "primary"} onClick={() => setPicking(true)}>
@@ -305,10 +348,11 @@ export function Lobby() {
             </button>
             <button onClick={() => setImporting(true)}>Importer</button>
           </div>
-          {selectedDeck && (
+          )}
+          {!random && selectedDeck && (
             <SleevePicker deckId={selectedDeck.id} deck={selectedDeck.deck} onChange={(v) => session.client?.setSleeve(v)} />
           )}
-          {selectedDeck && <DeckSupport deck={selectedDeck.deck} />}
+          {!random && selectedDeck && <DeckSupport deck={selectedDeck.deck} />}
           {me?.deck && !me.deck.legal && (
             <ul className="issues">
               {me.deck.issues.map((i) => (
@@ -403,6 +447,71 @@ export function Lobby() {
           </label>
 
           <label className="field">
+            Decks
+            <select
+              data-testid="choix-decks-table"
+              value={random?.pool ?? ""}
+              disabled={!s.isHost}
+              onChange={(e) => {
+                const pool = e.target.value as RandomDeckPool | "";
+                const { randomDecks: _old, ...rest } = config;
+                session.client?.configure(pool === "" ? rest : { ...rest, randomDecks: { pool, bracket: random?.bracket ?? 2 } });
+              }}
+            >
+              <option value="">Chacun choisit son deck</option>
+              {(Object.keys(RANDOM_DECK_POOLS) as RandomDeckPool[]).map((pool) => (
+                <option key={pool} value={pool}>
+                  {RANDOM_DECK_POOLS[pool]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {random && (
+            <div className="random-decks" data-testid="tirage-decks">
+              <label className="field">
+                Tranche des decks tirés (à choisir avant le tirage)
+                <select
+                  data-testid="tranche-tirage"
+                  value={random.bracket}
+                  disabled={!s.isHost}
+                  onChange={(e) => configure({ randomDecks: { ...random, bracket: Number(e.target.value) } })}
+                >
+                  {RANDOM_DECK_BRACKETS.map((b) => (
+                    <option key={b} value={b}>
+                      Tranche {b}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {s.isHost ? (
+                <div className="row">
+                  <button
+                    className="primary"
+                    data-testid="tirer-decks"
+                    disabled={drawing || !candidates || candidates.length === 0}
+                    onClick={() => void draw()}
+                  >
+                    {drawing ? "Tirage…" : notDrawn.length < lobby.players.length ? "🎲 Retirer les decks" : "🎲 Tirer les decks"}
+                  </button>
+                  <span
+                    className="hint"
+                    data-testid="decks-possibles"
+                    data-nombre={candidates?.length ?? ""}
+                    data-candidats={candidates?.map((c) => c.id).join("\n") ?? ""}
+                  >
+                    {candidates === null ? "Recherche des decks possibles…" : `${candidates.length} deck${candidates.length > 1 ? "s" : ""} possible${candidates.length > 1 ? "s" : ""} (tranche ${random.bracket}, gérés à 100 %)`}
+                  </span>
+                </div>
+              ) : (
+                <p className="hint">L'hôte tire un deck pour chaque joueur, bots compris.</p>
+              )}
+              {random.pool === "preconsCommunity" && community.status !== "ok" && s.isHost && (
+                <p className="hint">Connecte-toi avec Discord pour ajouter les decks de la communauté au tirage.</p>
+              )}
+            </div>
+          )}
+
+          <label className="field">
             Tranche Commander maximale de la table
             <select
               value={config.maxBracket ?? 0}
@@ -475,7 +584,10 @@ export function Lobby() {
               deck ou relevez la limite.
             </p>
           )}
-          {s.isHost && !allDecks && <p className="hint">En attente des decks de tous les joueurs.</p>}
+          {s.isHost && random && notDrawn.length > 0 && (
+            <p className="hint">Tire les decks : {notDrawn.map((p) => p.name).join(", ")} n'en {notDrawn.length > 1 ? "ont" : "a"} pas encore.</p>
+          )}
+          {s.isHost && !random && !allDecks && <p className="hint">En attente des decks de tous les joueurs.</p>}
           {blockedByLegality && (
             <p className="issue issue-warning">Decks non légaux : {illegal.map((p) => p.name).join(", ")}.</p>
           )}
