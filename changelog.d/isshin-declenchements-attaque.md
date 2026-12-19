@@ -1,1 +1,0 @@
-- **Isshin, Two Heavens as One** : une capacité déclenchée d'un de tes permanents par une créature qui attaque (« attacks », « whenever you attack », de n'importe quel joueur) se déclenche une fois de plus ; l'option Mardu de Windcrag Siege fait de même, seulement si elle a été choisie. Moteur 152.
