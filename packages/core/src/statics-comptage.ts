@@ -158,7 +158,7 @@ function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keywor
 /** Ces caractéristiques comptent-elles ce type de créature (Changelin compris) ? */
 export function stateHasCreatureType(st: CardState, subtype: string): boolean {
   if (st.subtypes.some((t) => t.toLowerCase() === subtype.toLowerCase())) return true;
-  const changeling = (st.changeling && !st.noPrinted) || st.keywords.includes("changeling");
+  const changeling = (st.changeling && !st.noPrinted) || st.keywords.includes("changeling") || !!st.allCreatureTypes;
   return changeling && isCreatureSubtype(subtype) && st.types.some((t) => t === "Creature" || t === "Kindred" || t === "Tribal");
 }
 

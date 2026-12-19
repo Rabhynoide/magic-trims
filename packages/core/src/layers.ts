@@ -41,6 +41,8 @@ export interface CardState {
   noPrinted: boolean;
   /** Changelin imprimé (capacité qui définit une caractéristique, 604.3) : tous les types de créature. */
   changeling: boolean;
+  /** Mirror Entity : un effet de couche 4 lui donne tous les types de créature (205.3m) ; un effet plus récent qui fixe ses types de créature l'efface. */
+  allCreatureTypes?: boolean;
   name?: string;
   power: number;
   toughness: number;
@@ -355,7 +357,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (s.chosenNameType && src.chosenNameType) {
           const { name, type } = src.chosenNameType;
           out.push({ id: `${id}:name`, group, layer: 3, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, name }) });
-          out.push({ id: `${id}:ctype`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, changeling: false, subtypes: [...o.subtypes.filter((t) => !isCreatureSubtype(t)), type] }) });
+          out.push({ id: `${id}:ctype`, group, layer: 4, timestamp, exists, affects: () => hostIds, apply: (o) => ({ ...o, changeling: false, allCreatureTypes: false, subtypes: [...o.subtypes.filter((t) => !isCreatureSubtype(t)), type] }) });
         }
         if (s.basePT) {
           const { power, toughness } = s.basePT;
@@ -524,6 +526,10 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
         if (src.instanceId === self) {
           const applies = () => (staticConditionHolds(g, s.condition, src) ? target : []);
           if (s.notCreature) out.push({ id: `${id}:type`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, types: [...o.types.filter((t) => t !== "Creature"), ...(s.asLand && !o.types.includes("Land") ? ["Land"] : [])], subtypes: o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });
+          if (s.addTypes && s.addTypes.length > 0) {
+            const add = s.addTypes;
+            out.push({ id: `${id}:types`, layer: 4, timestamp, exists, affects: applies, apply: (o) => ({ ...o, subtypes: [...new Set([...o.subtypes, ...add])] }) });
+          }
           if (s.keywords.length > 0) out.push({ id: `${id}:kw`, layer: 6, timestamp, exists, affects: applies, apply: addKeywords(sourceKeywords(s.keywords, src)) });
           if (s.power !== 0 || s.toughness !== 0) out.push({ id: `${id}:pt`, layer: "7c", timestamp, exists, affects: applies, apply: addPt(s.power, s.toughness) });
         }
@@ -565,13 +571,13 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
       apply: (o) => {
         const s0 = addCreature(o);
         const s = animated.legendary ? { ...s0, supertypes: [...new Set([...s0.supertypes, "Legendary"])] } : s0;
-        if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false };
+        if (animated.setTypes) return { ...s, types: ["Creature"], subtypes: [...subs], changeling: false, allCreatureTypes: false };
         const kept = animated.replaceCreatureTypes ? s.subtypes.filter((t) => !isCreatureSubtype(t)) : s.subtypes;
         return {
           ...s,
           types: [...new Set([...s.types, ...extraTypes])],
           subtypes: [...new Set([...kept, ...subs])],
-          ...(animated.replaceCreatureTypes ? { changeling: false } : {}),
+          ...(animated.replaceCreatureTypes ? { changeling: false, allCreatureTypes: false } : {}),
         };
       },
     });
@@ -632,7 +638,8 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
     else if (e.mod.kind === "addSubtypes") {
       const add = e.mod.subtypes;
       const replace = !!e.mod.replaceCreatureTypes;
-      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...(replace ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes), ...add])], ...(replace ? { changeling: false } : {}) }) });
+      const all = !!e.mod.allCreatureTypes;
+      out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, subtypes: [...new Set([...(replace ? o.subtypes.filter((t) => !isCreatureSubtype(t)) : o.subtypes), ...add])], ...(replace ? { changeling: false, allCreatureTypes: false } : {}), ...(all ? { allCreatureTypes: true } : {}) }) });
     } else if (e.mod.kind === "setCardTypes") {
       const types = e.mod.types;
       out.push({ id: e.id, layer: 4, timestamp: e.timestamp, affects: () => target, apply: (o) => ({ ...o, types: [...types], subtypes: types.includes("Creature") ? o.subtypes : o.subtypes.filter((t) => !isCreatureSubtype(t)) }) });

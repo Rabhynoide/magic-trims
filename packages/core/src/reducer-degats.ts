@@ -19,7 +19,7 @@ import { applyModificationsEffect } from "./spell-exec/modifications.js";
 import { applyTourCombatEffect } from "./spell-exec/tour-combat.js";
 import { type EffectContext } from "./spell-exec/context.js";
 import { targetName } from "./reducer-cibles.js";
-import { cardName, drawCards, log, names, plural } from "./reducer-divers.js";
+import { cardName, createReplacedTokens, drawCards, log, names, plural } from "./reducer-divers.js";
 import { NAMED_TOKENS, attachmentsOf, emit, emitEnters, emitMilled, newInstance } from "./reducer-instances.js";
 import { onBattlefield, removeAttacker } from "./reducer-combat.js";
 import { addCounters, addPoison, tokenCount } from "./reducer-marqueurs.js";
@@ -394,6 +394,7 @@ export function opponentsOf(g: GameState, playerId: PlayerId): PlayerState[] {
 export function createLandTokens(g: GameState, owner: PlayerState, name: string, subtypes: string[], n: number, tapped: boolean): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
+  if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} de terrain ${name}` })) return;
   const id = `token:land:${name}`;
   g.cardData[id] ??= { id, oracleId: id, name, manaCost: "", manaValue: 0, typeLine: `Token Land — ${subtypes.join(" ")}`, oracleText: "", colors: [], colorIdentity: [], keywords: [], commanderLegality: "legal", set: "tok", collectorNumber: "0" };
   for (let i = 0; i < n; i++) {
@@ -410,6 +411,7 @@ export function createLandTokens(g: GameState, owner: PlayerState, name: string,
 export function createNamedTokens(g: GameState, owner: PlayerState, name: string, n: number, tapped: boolean, def?: { oracleText: string; snow?: boolean }): void {
   n = tokenCount(g, owner.id, n);
   if (n <= 0) return;
+  if (createReplacedTokens(g, owner, n, tapped, { creature: false, label: `${n > 1 ? `${n} jetons` : "un jeton"} ${name}` })) return;
   const id = `token:${name}`;
   g.cardData[id] ??= {
     id,
@@ -453,6 +455,8 @@ const ROLE_TEXTS: Record<string, string> = {
 export function createRoleTokens(g: GameState, owner: PlayerState, role: string, host: CardInstance, custom?: { colors: string[]; text: string }): void {
   const n = tokenCount(g, owner.id, 1);
   if (n <= 0) return;
+  // Jinnie Fay : les jetons qui remplacent le Rôle ne sont pas des Auras, ils ne s'attachent à rien.
+  if (createReplacedTokens(g, owner, n, false, { creature: false, label: custom ? `un jeton Aura ${role}` : `un jeton Rôle ${role}`, valuable: true })) return;
   // The Rani : un jeton Aura nommé (« Mark of the Rani »), avec ses couleurs et son texte, qui n'est pas un Rôle.
   const id = custom ? `token:${role}` : `token:${role} Role`;
   g.cardData[id] ??= {
