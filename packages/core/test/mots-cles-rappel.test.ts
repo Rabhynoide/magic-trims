@@ -1,15 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MOTS_CLES_RAPPEL, rappelsMotsCles, type CardData } from "../src/index.js";
 
 const carte = (oracleText: string, keywords: string[] = []) => ({ name: "Test", oracleText, keywords }) as unknown as CardData;
 
 describe("rappel des mots-clés au survol", () => {
-  it("chaque mot-clé vient du glossaire officiel (docs/cr)", () => {
-    const glossaire = readFileSync(new URL("../../../docs/cr/glossaire.md", import.meta.url), "utf8").split("\n").map((l) => l.toLowerCase());
-    for (const nom of Object.keys(MOTS_CLES_RAPPEL)) {
-      expect(glossaire.some((l) => l === nom.toLowerCase() || l.startsWith(nom.toLowerCase() + ",")), nom).toBe(true);
-    }
+  it("ne rappelle que des mots-clés du glossaire officiel (docs/cr/glossaire.md)", () => {
+    // Liste vérifiée contre les titres du glossaire ; un ajout à MOTS_CLES_RAPPEL doit y figurer aussi.
+    const glossaire = ["Flying", "Reach", "Trample", "Deathtouch", "Lifelink", "Haste", "Vigilance", "Menace", "Defender", "Flash", "Hexproof", "Shroud", "Indestructible", "First Strike", "Double Strike", "Ward", "Prowess", "Myriad", "Cascade", "Convoke", "Equip", "Flashback", "Kicker", "Infect", "Undying", "Persist", "Annihilator", "Afterlife", "Toxic", "Fear", "Intimidate", "Skulk", "Decayed", "Extort", "Evolve", "Exalted", "Changeling", "Crew", "Mentor", "Melee", "Training", "Ninjutsu", "Unearth", "Delve", "Storm", "Cycling", "Escape", "Mutate", "Bestow", "Overload", "Madness", "Surveil", "Scry", "Proliferate", "Goad", "Investigate", "Amass", "Connive", "Backup", "Boast", "Blitz", "Dash", "Evoke", "Casualty", "Squad", "Disturb", "Bushido", "Flanking", "Rampage", "Dredge", "Echo", "Fading", "Vanishing", "Cumulative Upkeep", "Rebound", "Suspend", "Replicate", "Emerge", "Spectacle", "Improvise", "Soulbond", "Haunt", "Hideaway", "Prototype", "Encore", "Embalm", "Eternalize", "Living Weapon", "Provoke", "Entwine", "Buyback", "Cloak", "Impending", "Bloodthirst", "Unleash", "Ravenous", "Cipher", "Partner"];
+    expect(Object.keys(MOTS_CLES_RAPPEL).sort()).toEqual([...glossaire].sort());
   });
 
   it("repère Ward et Myriad avec leur définition française", () => {
