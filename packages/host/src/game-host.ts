@@ -3,6 +3,7 @@ import {
   bracketLimitProblem,
   deckBracket,
   isValidMaxBracket,
+  isValidRandomDecks,
   deckFullySupported,
   cardSupport,
   applyAction,
@@ -103,6 +104,8 @@ interface HostedPlayer {
   deck: ResolvedDeck | null;
   /** Prêt à jouer (deck choisi) ; retiré quand le deck change. */
   ready?: boolean;
+  /** Table « deck aléatoire pour tous » : nom du deck tiré pour ce joueur (absent : pas encore tiré). */
+  drawnDeck?: string;
   /** Dos de carte choisi (validé par `cleanSleeve`). */
   sleeve?: string;
   schemes: CardData[];
@@ -411,6 +414,8 @@ export class GameHost {
           return this.kick(player, msg.playerId);
         case "addBot":
           return this.addBot(player, msg.deck, msg.level);
+        case "assignDecks":
+          return this.assignDecks(player, msg.decks);
         case "chat":
           return this.chat(player, msg.text);
         case "signal":
@@ -564,6 +569,7 @@ export class GameHost {
 
   private setDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
     this.assertLobby();
+    if (this.config.randomDecks) throw new HostError("Les decks de cette table sont tirés au sort par l'hôte.");
     if (!isDeck(deck)) throw new HostError("Deck invalide.");
     if (schemes !== undefined && (!Array.isArray(schemes) || schemes.length > 100)) {
       throw new HostError("Pioche de machinations invalide.");
@@ -587,6 +593,58 @@ export class GameHost {
           this.storeDeck(player, deck, schemes);
         } catch (err) {
           this.sendTo(player, { type: "error", message: err instanceof HostError ? err.message : "Deck refusé." });
+        }
+      });
+  }
+
+  /**
+   * Table « deck aléatoire pour tous » : l'hôte envoie le deck tiré pour chaque joueur (bots compris). Chaque deck doit
+   * être géré à 100 % et de la tranche choisie ; les joueurs sont alors prêts. Rien n'est changé si un deck est refusé.
+   */
+  private assignDecks(player: HostedPlayer, decks: unknown): void {
+    this.assertHost(player);
+    this.assertLobby();
+    const random = this.config.randomDecks;
+    if (!random) throw new HostError("Cette table ne tire pas les decks au sort.");
+    if (!Array.isArray(decks) || decks.length === 0 || decks.length > MAX_PLAYERS) throw new HostError("Tirage invalide.");
+    const assigned = new Map<PlayerId, { name: string; deck: ResolvedDeck }>();
+    for (const entry of decks as { playerId?: unknown; name?: unknown; deck?: unknown }[]) {
+      const target = typeof entry?.playerId === "string" ? this.player(entry.playerId) : undefined;
+      if (!target || assigned.has(target.id)) throw new HostError("Tirage invalide : joueur inconnu.");
+      if (!isDeck(entry.deck)) throw new HostError("Deck invalide.");
+      assertPlayable(entry.deck);
+      this.assertBracket(entry.deck);
+      if (deckBracket(entry.deck).bracket !== random.bracket) throw new HostError(`Le deck tiré pour ${target.name} n'est pas de la tranche ${random.bracket}.`);
+      const name = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim().slice(0, 80) : entry.deck.commanders.map((c) => c.name).join(" & ");
+      assigned.set(target.id, { name, deck: entry.deck });
+    }
+    const store = () => {
+      for (const [id, { name, deck }] of assigned) {
+        const target = this.player(id);
+        if (!target) continue;
+        target.deck = deck;
+        target.schemes = [];
+        target.drawnDeck = name;
+        target.ready = true;
+      }
+      this.broadcastLobby();
+      this.changed();
+    };
+    const verifier = this.options.cardVerifier;
+    if (!verifier || !this.options.verifyHostDeck) return store();
+    const ticket = (this.deckTickets.get(player.id) ?? 0) + 1;
+    this.deckTickets.set(player.id, ticket);
+    const cards = [...assigned.values()].flatMap(({ deck }) => [...deck.commanders, ...deck.cards.map((e) => e.card)]);
+    void verifier(cards)
+      .then((problem) => problem, () => "Impossible de vérifier les cartes des decks.")
+      .then((problem) => {
+        if (this.deckTickets.get(player.id) !== ticket) return;
+        try {
+          if (problem) throw new HostError(problem);
+          this.assertLobby();
+          store();
+        } catch (err) {
+          this.sendTo(player, { type: "error", message: err instanceof HostError ? err.message : "Tirage refusé." });
         }
       });
   }
@@ -624,6 +682,20 @@ export class GameHost {
     if (config.maxBracket !== undefined && !isValidMaxBracket(config.maxBracket)) {
       throw new HostError("Limite de tranche invalide (1 à 5).");
     }
+    if (config.randomDecks !== undefined && !isValidRandomDecks(config.randomDecks)) throw new HostError("Tirage des decks invalide.");
+    // Réserve ou tranche du tirage changée : les decks déjà tirés ne valent plus.
+    const before = this.config.randomDecks;
+    const after = config.randomDecks;
+    if (before?.pool !== after?.pool || before?.bracket !== after?.bracket) {
+      for (const p of this.players) {
+        if (p.drawnDeck === undefined) continue;
+        delete p.drawnDeck;
+        if (!p.isBot) {
+          p.deck = null;
+          p.ready = false;
+        }
+      }
+    }
     this.config = structuredClone(config);
     if (planarDeck !== undefined) {
       if (!Array.isArray(planarDeck) || planarDeck.length > 200) throw new HostError("Pioche de plans invalide.");
@@ -636,6 +708,10 @@ export class GameHost {
   private start(player: HostedPlayer): void {
     this.assertHost(player);
     this.assertLobby();
+    if (this.config.randomDecks) {
+      const notDrawn = this.players.filter((p) => p.drawnDeck === undefined);
+      if (notDrawn.length > 0) throw new HostError(`Tire d'abord les decks : ${notDrawn.map((p) => p.name).join(", ")} n'en a pas encore.`);
+    }
     this.launchGame();
   }
 
@@ -1244,6 +1320,7 @@ export class GameHost {
               }
             : null,
           ready: p.isHost || p.isBot === true || p.ready === true,
+          ...(p.drawnDeck !== undefined ? { drawnDeck: p.drawnDeck } : {}),
           schemeCount: p.schemes.length,
           ...(p.app ? { app: { ...p.app } } : {}),
           ...(p.sleeve ? { sleeve: p.sleeve } : p.deck ? { sleeve: defaultSleeve(p.deck) } : {}),
@@ -1567,7 +1644,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
+  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "assignDecks", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

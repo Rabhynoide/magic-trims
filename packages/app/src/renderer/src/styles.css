@@ -3308,3 +3308,13 @@ textarea:focus {
 .history-recap {
   font-size: 0.85rem;
 }
+
+/* Table « deck aléatoire pour tous » */
+.random-decks {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  margin-bottom: 8px;
+}
+.drawn-deck {
+  color: var(--accent);
+}

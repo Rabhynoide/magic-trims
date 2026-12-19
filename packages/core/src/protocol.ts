@@ -3,6 +3,7 @@ import type { GameAction } from "./actions.js";
 import type { ClockState } from "./clock.js";
 import type { DeckIssue } from "./deck/validate.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
+import type { RandomDecksConfig } from "./deck/random-decks.js";
 import type { CardData, CardInstanceId, GameModeType, GameSettings, GameState, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
 import type { SharedTranslations } from "./translations.js";
@@ -75,6 +76,8 @@ export interface LobbyPlayer {
   app?: AppVersion;
   /** Dos de carte qu'il aura en partie (choisi, sinon celui de l'identité de son commandant) ; absent sans deck. */
   sleeve?: string;
+  /** Table « deck aléatoire pour tous » : nom du deck tiré pour ce joueur (absent : pas encore tiré). */
+  drawnDeck?: string;
   /** Bot d'une table en ligne : le joueur dont l'appli le fait jouer en ce moment (absent : personne de connecté). */
   pilotId?: PlayerId;
 }
@@ -97,6 +100,11 @@ export interface LobbyConfig {
    * Absent : aucune limite.
    */
   maxBracket?: number;
+  /**
+   * Table « deck aléatoire pour tous » (`deck/random-decks.ts`) : réserve et tranche choisies avant le tirage. Les
+   * joueurs ne choisissent plus leur deck : l'hôte tire celui de chacun (`assignDecks`).
+   */
+  randomDecks?: RandomDecksConfig;
 }
 
 /** Identifiant du spectateur dans `GameView.viewerId` : ce n'est le nom d'aucun joueur, il ne voit donc que ce que tout le monde voit. */
@@ -149,6 +157,11 @@ export type ClientMessage =
   | { type: "start" }
   /** Hôte seulement, avant le début de la partie. */
   | { type: "kick"; playerId: PlayerId }
+  /**
+   * Hôte seulement, avant le début de la partie, table « deck aléatoire pour tous » : le deck tiré pour chaque joueur
+   * (bots compris), de la tranche choisie et géré à 100 %. `name` : nom du deck, affiché dans le salon.
+   */
+  | { type: "assignDecks"; decks: { playerId: PlayerId; name: string; deck: ResolvedDeck }[] }
   /** Hôte seulement, avant le début de la partie : ajoute un adversaire joué par l'ordinateur. */
   | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
   | { type: "action"; action: GameAction; requestId?: string }

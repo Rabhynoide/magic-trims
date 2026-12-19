@@ -654,3 +654,44 @@ test("fin de partie : le récapitulatif dit qui a éliminé qui, les blessures, 
   await expect(page.getByTestId("recap-mvp")).toContainText("Carte MVP");
   await expect(recap).toBeVisible();
 });
+
+test("salon : table « préconstruit aléatoire pour tous », tranche choisie avant le tirage", async () => {
+  const deck = fakeDeck("Perso");
+  appli = await lancerAccueil({
+    "magic-trims.decks": [{ id: "deck-perso", name: "Mon deck", text: "", deck, importedAt: 0 }],
+    "magic-trims.selectedDeck": "deck-perso",
+  });
+  const { page } = appli;
+  await page.getByTestId("nouvelle-partie").click();
+  const choixDecks = page.getByTestId("choix-decks-table");
+  await expect(choixDecks).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Ajouter un bot").selectOption("deck-perso");
+  await expect(page.locator(".player-list li")).toHaveCount(2);
+  await expect(choixDecks.locator("option")).toHaveText(["Chacun choisit son deck", "Préconstruit aléatoire pour tous", "Préconstruit ou deck de la communauté, aléatoire pour tous"]);
+  await choixDecks.selectOption("precons");
+  const tranche = page.getByTestId("tranche-tirage");
+  await expect(tranche.locator("option")).toHaveText(["Tranche 2", "Tranche 3", "Tranche 4"]);
+  await tranche.selectOption("2");
+  // Les decks d'avant ne comptent plus : il faut tirer.
+  await expect(page.getByTestId("mon-deck-tire")).toContainText("tirés au sort");
+  const possibles = page.getByTestId("decks-possibles");
+  await expect(possibles).toHaveAttribute("data-nombre", /^[1-9]\d*$/, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeDisabled();
+  // Hors ligne, pas de Scryfall : chaque préconstruit possible a déjà sa copie dans « Mes decks » (petit deck de la tranche 2).
+  const ids = ((await possibles.getAttribute("data-candidats")) ?? "").split("\n").filter(Boolean);
+  await page.evaluate((liste) => {
+    const carte = (nom: string, type: string) => ({ id: nom, name: nom, typeLine: type, manaCost: "", manaValue: 0, colors: [], colorIdentity: [], oracleText: "" });
+    const decks = JSON.parse(localStorage.getItem("magic-trims.decks") ?? "[]");
+    for (const id of liste) {
+      decks.push({ id: `precon-${id}`, name: id, text: "", importedAt: 0, preconId: id, deck: { commanders: [carte(`Cmd ${id}`, "Legendary Creature — Elf")], cards: [{ card: carte("Forest", "Basic Land — Forest"), quantity: 99 }] } });
+    }
+    localStorage.setItem("magic-trims.decks", JSON.stringify(decks));
+  }, ids);
+  await page.getByTestId("tirer-decks").click();
+  const tires = page.locator('[data-testid^="deck-tire-"]');
+  await expect(tires).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByTestId("mon-deck-tire")).toContainText("Deck tiré au sort");
+  await expect(page.getByTestId("tirer-decks")).toContainText("Retirer les decks");
+  await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled();
+  await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-deck-aleatoire.png" });
+});
