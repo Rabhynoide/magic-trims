@@ -1,0 +1,35 @@
+[
+ {
+  "name": "Portal to Phyrexia",
+  "typeLine": "Artifact",
+  "oracleText": "When this artifact enters, each opponent sacrifices three creatures of their choice.\nAt the beginning of your upkeep, put target creature card from a graveyard onto the battlefield under your control. It's a Phyrexian in addition to its other types.",
+  "manaCost": "{9}"
+ },
+ {
+  "name": "Tezzeret the Seeker",
+  "typeLine": "Legendary Planeswalker — Tezzeret",
+  "oracleText": "+1: Untap up to two target artifacts.\n−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield, then shuffle.\n−5: Artifacts you control become artifact creatures with base power and toughness 5/5 until end of turn.",
+  "manaCost": "{3}{U}{U}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Stridehangar Automaton",
+  "typeLine": "Artifact Creature — Construct",
+  "oracleText": "Thopters you control get +1/+1.\nIf one or more artifact tokens would be created under your control, those tokens plus an additional 1/1 colorless Thopter artifact creature token with flying are created instead.",
+  "manaCost": "{3}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Worldwalker Helm",
+  "typeLine": "Artifact",
+  "oracleText": "If you would create one or more artifact tokens, instead create those tokens plus an additional Map token. (It's an artifact with \"{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery.\")\n{1}{U}, {T}: Create a token that's a copy of target artifact token you control.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Narset's Reversal",
+  "typeLine": "Instant",
+  "oracleText": "Copy target instant or sorcery spell, then return it to its owner's hand. You may choose new targets for the copy.",
+  "manaCost": "{U}{U}"
+ }
+]

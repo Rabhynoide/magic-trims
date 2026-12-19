@@ -444,11 +444,12 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Liliana, Death's Majesty : « Return target creature card from your graveyard to the battlefield. That creature is a black Zombie in
   // addition to its other colors and types. » : couleurs (couche 5) et types de créature (couche 4) ajoutés, sans fin (611.2a), au permanent arrivé.
-  if ((m = /^(?:that creature|it) is an? ((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Z][a-z]+ ?)+) in addition to its other colors and types$/i.exec(s)) && result.effects.at(-1)?.type === "fromGraveyard" && (result.effects.at(-1) as { to: string }).to === "battlefield" && !(result.effects.at(-1) as { becomes?: unknown }).becomes) {
+  // Portal to Phyrexia : « … onto the battlefield under your control. It's a Phyrexian in addition to its other types. » (types seulement, sans couleur).
+  if ((m = /^(?:(?:that creature|it) is|it's) an? ((?:(?:white|blue|black|red|green)(?:,? and |, | ))*)((?:[A-Z][a-z]+ ?)+) in addition to its other (colors and )?types$/i.exec(s)) && result.effects.at(-1)?.type === "fromGraveyard" && (result.effects.at(-1) as { to: string }).to === "battlefield" && !(result.effects.at(-1) as { becomes?: unknown }).becomes) {
     const types = m[2]!.trim().split(" ");
     const COLOR: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
     const colors = (m[1]!.match(/white|blue|black|red|green/gi) ?? []).map((c) => COLOR[c.toLowerCase()]!);
-    if (types.every((t) => isCreatureSubtype(t))) {
+    if (types.every((t) => isCreatureSubtype(t)) && (m[3] || colors.length === 0)) {
       (result.effects.at(-1) as Extract<Effect, { type: "fromGraveyard" }>).becomes = { ...(colors.length ? { colors } : {}), creatureTypes: types, inAddition: true };
       return true;
     }

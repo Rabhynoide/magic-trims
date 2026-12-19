@@ -3,7 +3,7 @@ import { creatureStats, isCreature } from "../combat.js";
 import { isLegalTarget, matchesPermanent } from "../effects-match.js";
 import { addContinuousEffect } from "../layers.js";
 import type { Effect } from "../effects.js";
-import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
+import { WORD_OPTION, addDelayedAction, moveCardTo, stackTargetSpecs, targetName, attackDefender, opponentsOf, cardName, copiable, copyDataWith, currentTypeLine, confirmKey, copyPerCreatureOptions, copySpellOnStack, copyTokenReplacement, copyTokenKind, emitEnters, giveControl, grantAbilityText, grantKeywords, log, newInstance, plural, tokenCount } from "../reducer.js";
 import type { EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { Target } from "../effects-types.js";
@@ -44,7 +44,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
           const ex = g.cards[id];
           if (!ex || ex.zone !== "exile" || !g.cardData[ex.cardId]) continue;
           const copyId = effect.except ? copyDataWith(g, ex.cardId, 0, effect.except) : ex.cardId;
-          for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+          for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
             const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
             instance.faceIndex = sub ? 0 : 0;
             instance.isToken = true;
@@ -64,7 +64,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const faceIndex = aimed ? 0 : (ability?.eventFaceIndex ?? entered?.faceIndex ?? 0);
       const copyId = effect.except ? copyDataWith(g, dataId, faceIndex, effect.except) : dataId;
       const wanted = effect.perFlipWon ? (state.flipsWon ?? 0) : (effect.count ?? 1);
-      for (let k = 0, made = wanted > 0 ? tokenCount(g, caster.id, wanted) : 0, sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+      for (let k = 0, made = wanted > 0 ? tokenCount(g, caster.id, wanted, copyTokenKind(g, copyId)) : 0, sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : copyId === dataId ? faceIndex : 0;
         instance.isToken = true;
@@ -83,7 +83,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
       const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, data) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, data)), sub = made > 0 ? copyTokenReplacement(g, caster.id, data) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? data, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : data === equipped.cardId ? equipped.faceIndex : 0;
         instance.isToken = true;
@@ -100,7 +100,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
       const copyId = effect.except ? copyDataWith(g, c.cardId, c.faceIndex, effect.except) : c.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : copyId === c.cardId ? c.faceIndex : 0;
         instance.isToken = true;
@@ -121,7 +121,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       // Rhys the Redeemed : les permanents comptés à la résolution (608.2h), un jeton copie pour chacun, créés en même temps.
       const list = allMatching(effect.filter).filter((x) => x.zone === "battlefield" && !x.faceDown);
       for (const c of list) {
-        for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, c.cardId) : undefined; k < made; k++) {
+        for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, c.cardId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, c.cardId) : undefined; k < made; k++) {
           const instance = newInstance(g, sub ?? c.cardId, caster.id, "battlefield");
           instance.faceIndex = sub ? 0 : c.faceIndex;
           instance.isToken = true;
@@ -139,7 +139,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const src = ability ? g.cards[ability.sourceId] : self;
       if (!src || src.faceDown) break;
       const copyId = effect.except ? copyDataWith(g, src.cardId, src.faceIndex, effect.except) : src.cardId;
-      for (let k = 0, made = tokenCount(g, caster.id, effect.count === undefined ? 1 : amountOf(effect.count)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, effect.count === undefined ? 1 : amountOf(effect.count), copyTokenKind(g, copyId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, copyId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? copyId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : copyId === src.cardId ? src.faceIndex : 0;
         instance.isToken = true;
@@ -251,7 +251,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const values = copiable(g, copied);
       const except = { ...(effect.except ?? {}), ...(effect.totalPT ? { power: String(total.power), toughness: String(total.toughness) } : {}) };
       const dataId = Object.keys(except).length > 0 ? copyDataWith(g, values.dataId, values.faceIndex, except) : values.dataId;
-      for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, dataId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, dataId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, dataId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? dataId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : dataId === values.dataId ? values.faceIndex : 0;
         instance.isToken = true;
@@ -312,7 +312,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         const chosen = g.cards[pick]!;
         const values = copiable(g, chosen);
         const made: CardInstance[] = [];
-        for (let k = 0, n = tokenCount(g, caster.id, 1), sub = n > 0 ? copyTokenReplacement(g, caster.id, values.dataId) : undefined; k < n; k++) {
+        for (let k = 0, n = tokenCount(g, caster.id, 1, copyTokenKind(g, values.dataId)), sub = n > 0 ? copyTokenReplacement(g, caster.id, values.dataId) : undefined; k < n; k++) {
           const instance = newInstance(g, sub ?? values.dataId, caster.id, "battlefield");
           instance.faceIndex = sub ? 0 : values.faceIndex;
           instance.isToken = true;
@@ -416,7 +416,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (const pid of order) {
         const p = g.players[pid];
         if (!p || p.hasConceded || pid === info.controllerId) continue;
-        for (let k = 0, made = tokenCount(g, pid, 1), sub = made > 0 ? copyTokenReplacement(g, pid, info.values.dataId) : undefined; k < made; k++) {
+        for (let k = 0, made = tokenCount(g, pid, 1, copyTokenKind(g, info.values.dataId)), sub = made > 0 ? copyTokenReplacement(g, pid, info.values.dataId) : undefined; k < made; k++) {
           const instance = newInstance(g, sub ?? info.values.dataId, pid, "battlefield");
           instance.faceIndex = sub ? 0 : info.values.faceIndex;
           instance.isToken = true;
@@ -434,7 +434,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const tok = id ? g.cards[id] : undefined;
       if (!tok || tok.zone !== "battlefield" || !tok.isToken || tok.controllerId !== caster.id) break;
       const values = copiable(g, tok);
-      for (let k = 0, made = tokenCount(g, caster.id, 1), sub = made > 0 ? copyTokenReplacement(g, caster.id, values.dataId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, values.dataId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, values.dataId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? values.dataId, caster.id, "battlefield");
         instance.faceIndex = sub ? 0 : values.faceIndex;
         instance.isToken = true;
@@ -451,7 +451,7 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       if (!t || t.kind !== "player" || !self3) break;
       const owner = g.players[t.id]!;
       const values = copiable(g, self3);
-      for (let k = 0, made = tokenCount(g, owner.id, 1), sub = made > 0 ? copyTokenReplacement(g, owner.id, values.dataId) : undefined; k < made; k++) {
+      for (let k = 0, made = tokenCount(g, owner.id, 1, copyTokenKind(g, values.dataId)), sub = made > 0 ? copyTokenReplacement(g, owner.id, values.dataId) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? values.dataId, owner.id, "battlefield");
         instance.faceIndex = sub ? 0 : values.faceIndex;
         instance.isToken = true;
