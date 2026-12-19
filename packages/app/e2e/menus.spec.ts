@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -568,6 +568,37 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   await page.keyboard.press("Escape");
   await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
+});
+
+test("revoir une partie contre des bots depuis l'historique (lecture, pas à pas, tours)", async () => {
+  const journal = journalReplay();
+  appli = await lancerAccueil({}, { "logs-parties-bots/partie-bots-2026-12-18-21-40-00-e2e-repl-interrompue.json": JSON.stringify(journal) });
+  const { page } = appli;
+  await page.getByTestId("onglet-historique").click();
+  await expect(page.getByTestId("replays-locaux")).toContainText("Alice (Alice Commander)");
+  await page.getByTestId("replay-local").first().click();
+  await expect(page.getByTestId("replay")).toBeVisible();
+  const position = page.getByTestId("replay-position");
+  await expect(position).toHaveAttribute("data-total", String(journal.actions.filter((a) => a.refused === undefined).length));
+  await expect(position).toHaveAttribute("data-etape", "0");
+  // Pas à pas : chaque clic avance jusqu'à la prochaine ligne du journal.
+  await page.getByTestId("replay-suivant").click();
+  await expect(position).not.toHaveAttribute("data-etape", "0");
+  await page.getByTestId("replay-precedent").click();
+  await expect(position).toHaveAttribute("data-etape", "0");
+  // Tour suivant : le tour 2 commence (Bruno).
+  await page.getByTestId("replay-tour-suivant").click();
+  await expect(position).toContainText("Tour 2");
+  await page.getByTestId("replay-tour-precedent").click();
+  await expect(position).toContainText("Tour 1");
+  // Lecture jusqu'au bout, puis retour à l'accueil.
+  await page.getByTestId("replay-vitesse").selectOption("3");
+  await page.getByTestId("replay-lecture").click();
+  await expect(position).toHaveAttribute("data-etape", "3", { timeout: 10_000 });
+  await expect(page.getByTestId("replay-lecture")).toContainText("Lecture");
+  await page.screenshot({ path: "e2e-captures/replay.png" });
+  await page.getByTestId("replay-quitter").click();
+  await expect(page.getByTestId("replays-locaux")).toBeVisible();
 });
 
 test("signalement : un clic molette sur une carte la met en évidence quelques secondes, avec le nom de qui la montre", async () => {

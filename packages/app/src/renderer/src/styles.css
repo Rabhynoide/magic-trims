@@ -3213,6 +3213,40 @@ textarea:focus {
   .sidebar-toggle.blink { animation: none; background: rgba(221, 51, 51, 0.55); }
 }
 
+/* Revoir une partie (écran de replay) */
+.replay-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: rgba(10, 12, 18, 0.85);
+  border: 1px solid var(--accent);
+}
+.replay-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 32ch;
+}
+.replay-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.replay-progress {
+  flex: 1;
+  min-width: 120px;
+}
+.replay-warning {
+  flex: none;
+  margin: 4px 0 0;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: rgba(180, 60, 40, 0.85);
+}
 /* Signalement (clic molette) : contour et pastille « X montre ceci », environ 3 s. */
 .card.signaled,
 .player-header.signaled {

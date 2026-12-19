@@ -40,6 +40,7 @@ import {
   type GameActionRecord,
   type GameLogFile,
   type GameState,
+  ENGINE_VERSION,
   type GameSummary,
   type CardSupportNote,
   type TurnSnapshot,
@@ -83,6 +84,8 @@ export interface GameRecord {
   reported?: boolean;
   /** Un instantané au début de chaque tour (analyse des parties). */
   timeline?: TurnSnapshot[];
+  /** État juste après la mise en place et version du moteur : de quoi revoir la partie (`GameLogFile.start`). */
+  start?: { engine: number; state: GameState };
 }
 
 /** Une partie terminée entre vrais joueurs : de quoi remplir l'historique du groupe. */
@@ -737,7 +740,7 @@ export class GameHost {
       this.game = createGame(options);
       this.rematchVotes.clear();
       this.sessionStart = Date.now();
-      this.record = { seed: options.seed, actions: [], elapsedMs: 0 };
+      this.record = { seed: options.seed, actions: [], elapsedMs: 0, start: { engine: ENGINE_VERSION, state: structuredClone(this.game) } };
     } catch (err) {
       throw new HostError(err instanceof Error ? err.message : "Impossible de lancer la partie.");
     }
@@ -1510,6 +1513,7 @@ export class GameHost {
       finished: outcome?.winners !== undefined,
       ...(unsupportedCards.length > 0 ? { unsupportedCards } : {}),
       ...(record.timeline?.length ? { timeline: record.timeline } : {}),
+      ...(record.start ? { start: record.start } : {}),
     };
     return { summary, log };
   }

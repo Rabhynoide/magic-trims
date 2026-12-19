@@ -33,9 +33,10 @@ import {
   isBotLevel,
   type GameAction,
   type GameState,
+  type GameLogFile,
 } from "@magic-trims/core";
 import { loadSnapshot, startHostServer, unpackGameLog, type GameReport, type HostServer } from "@magic-trims/host";
-import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo } from "../shared/api.js";
+import type { AppInfo, CardToLocalize, CentralResult, DeckImportResult, HostInfo, LocalReplay } from "../shared/api.js";
 import { createBotPool } from "./bot-pool.js";
 import { FileCache, FileCardCache } from "./scryfall-cache.js";
 import { setupUpdater } from "./updater.js";
@@ -172,6 +173,45 @@ ipcMain.handle("musique:lire", async (_e, nom: unknown) => {
 ipcMain.handle("logs:openBotFolder", async () => {
   await mkdir(botLogsDir, { recursive: true });
   await shell.openPath(botLogsDir);
+});
+
+// Revoir une partie : journaux des parties contre des bots gardés sur ce PC, ou fichier de journal choisi par le joueur.
+const BOT_LOG_NAME = /^partie-bots-[\w-]+\.json$/;
+/** Journaux listés au plus (les plus récents), pour ne pas lire des centaines de fichiers. */
+const MAX_LOCAL_REPLAYS = 30;
+
+ipcMain.handle("replay:listLocal", async (): Promise<LocalReplay[]> => {
+  if (!existsSync(botLogsDir)) return [];
+  const files = (await readdir(botLogsDir)).filter((f) => BOT_LOG_NAME.test(f)).sort().reverse().slice(0, MAX_LOCAL_REPLAYS);
+  const list: LocalReplay[] = [];
+  for (const file of files) {
+    try {
+      const log = JSON.parse(await readFile(join(botLogsDir, file), "utf8")) as GameLogFile;
+      if (log?.format !== 1 || !log.summary) continue;
+      list.push({ file, summary: log.summary, finished: log.finished !== false, canReplay: !!log.start });
+    } catch {
+      // Un journal illisible est simplement ignoré.
+    }
+  }
+  return list;
+});
+
+ipcMain.handle("replay:readLocal", async (_e, file: unknown): Promise<GameLogFile | null> => {
+  if (typeof file !== "string" || !BOT_LOG_NAME.test(file) || basename(file) !== file) return null;
+  return JSON.parse(await readFile(join(botLogsDir, file), "utf8")) as GameLogFile;
+});
+
+ipcMain.handle("replay:openFile", async (e): Promise<GameLogFile | null> => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const options = {
+    title: "Revoir une partie",
+    defaultPath: existsSync(botLogsDir) ? botLogsDir : app.getPath("downloads"),
+    filters: [{ name: "Journal de partie", extensions: ["json"] }],
+    properties: ["openFile" as const],
+  };
+  const { canceled, filePaths } = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+  if (canceled || !filePaths[0]) return null;
+  return JSON.parse(await readFile(filePaths[0], "utf8")) as GameLogFile;
 });
 
 /** Copie lisible hors de l'appli (decks importés + connexion au groupe) pour `scripts/bots/campagne.mts` : le stockage de l'interface (localStorage) n'est pas lisible par un script. */
@@ -407,6 +447,7 @@ ipcMain.handle("central:listGames", (_e, conn: CentralConnection) => central(() 
 ipcMain.handle("central:heartbeatMembers", (_e, conn: CentralConnection, active: boolean) => central(() => centralClient(conn).heartbeatMembers(active)));
 ipcMain.handle("central:listTables", (_e, conn: CentralConnection) => central(() => centralClient(conn).listTables()));
 ipcMain.handle("central:createTable", (_e, conn: CentralConnection) => central(() => centralClient(conn).createTable()));
+ipcMain.handle("central:gameLog", (_e, conn: CentralConnection, id: string) => central(async () => unpackGameLog(await centralClient(conn).gameLog(String(id)))));
 ipcMain.handle("central:downloadGameLog", (e, conn: CentralConnection, id: string, fileName: string) =>
   central(async () => {
     const log = unpackGameLog(await centralClient(conn).gameLog(id));

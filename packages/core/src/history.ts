@@ -133,6 +133,11 @@ export interface GameLogFile {
   unsupportedCards?: CardSupportNote[];
   /** Un instantané par tour. */
   timeline?: TurnSnapshot[];
+  /**
+   * Départ de la partie, pour la revoir (`replay.ts`) : l'état complet juste après la mise en place (données des cartes
+   * comprises) et la version du moteur qui l'a jouée. Absent des parties d'avant le replay.
+   */
+  start?: { engine: number; state: unknown };
   /** Éléments retirés pour tenir dans la limite de taille. */
   truncated?: string[];
 }

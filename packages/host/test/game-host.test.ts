@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chooseBotAction, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
+import { chooseBotAction, ENGINE_VERSION, GameReplay, replaySource, PROTOCOL_VERSION, timeoutAction, type ClientMessage, type ServerMessage } from "@magic-trims/core";
 import { GameHost, type ConnectionIdentity, type GameHostOptions, type GameReport, type HostSnapshot } from "../src/game-host.js";
 import { packGameLog, unpackGameLog } from "../src/game-log.js";
 import { fakeDeck, fakeBotDeck } from "./helpers.js";
@@ -709,6 +709,14 @@ describe("historique des parties", () => {
     expect(log.players[0]!.deck.cards).toHaveLength(99);
     expect(log.log.length).toBeGreaterThan(0);
     expect(log.cardNames && Object.values(log.cardNames)).toContain("Alice Commander");
+    // Replay : l'état de départ et les actions acceptées redonnent la fin de la partie.
+    const source = replaySource(log);
+    if ("error" in source) throw new Error(source.error);
+    expect(source.engine).toBe(ENGINE_VERSION);
+    const replay = new GameReplay(source);
+    while (!replay.prepare(1000));
+    expect(replay.stopped).toBeNull();
+    expect(replay.stateAt(replay.total).players[bruno.last("welcome").playerId]!.hasConceded).toBe(true);
     // La partie peut continuer à la main : pas de second envoi.
     expect(host.state).not.toBeNull();
     bruno.send({ type: "action", action: { type: "nextStep" } });

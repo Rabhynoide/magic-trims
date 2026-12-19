@@ -5,12 +5,13 @@
  * Les textes Oracle sont exacts : l'interface lit les cartes comme en vrai.
  */
 import type { HostSnapshot } from "@magic-trims/host";
-import type { CardData, GameState } from "@magic-trims/core";
+import type { CardData, GameLogFile, GameState } from "@magic-trims/core";
+import { ENGINE_VERSION } from "../../core/src/engine-version.js";
 import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
 import { dealDamage } from "../../core/src/reducer-degats.js";
-import { applySpellEffects } from "../../core/src/reducer.js";
-import { fakeCard, fakeDeck, newTestGame } from "../../core/test/helpers.js";
+import { applyAction as applyCoreAction, applySpellEffects } from "../../core/src/reducer.js";
+import { fakeCard, fakeDeck, newTestGame, openingTestGame } from "../../core/test/helpers.js";
 
 export interface Scenario {
   game: GameState;
@@ -325,4 +326,49 @@ export function terrainsEngages(): Scenario {
   }
   g = act(g, "p1", { type: "setTapped", cardIds: ids.slice(0, 4), tapped: true });
   return { game: g, ids: {} };
+}
+
+/**
+ * Journal d'une partie contre des bots, comme l'hôte l'écrit dans `logs-parties-bots/` : état de départ (mains de
+ * départ à garder), puis les deux mains gardées et le tour d'Alice passé. Sert au test de « Revoir une partie ».
+ */
+export function journalReplay(): GameLogFile {
+  const start = openingTestGame(2);
+  let g = start;
+  const actions: GameLogFile["actions"] = [];
+  const jouer = (actorId: string, action: GameAction) => {
+    const r = applyCoreAction(g, { actorId, action: action as never });
+    if (!r.ok) throw new Error(r.error);
+    actions.push({ t: actions.length * 1000, version: g.version, actorId, action });
+    g = r.state;
+  };
+  jouer("p1", { type: "keepHand" } as GameAction);
+  jouer("p2", { type: "keepHand" } as GameAction);
+  jouer("p1", { type: "passTurn" } as GameAction);
+  const endedAt = Date.UTC(2026, 11, 18, 21, 40);
+  return {
+    format: 1,
+    gameId: "e2e-replay",
+    players: [],
+    summary: {
+      id: "e2e-replay",
+      mode: "freeForAll",
+      startedAt: endedAt - 60_000,
+      endedAt,
+      durationMs: 60_000,
+      turns: g.turn.number,
+      players: [
+        { name: "Alice", commanders: ["Alice Commander"], winner: false },
+        { name: "Bruno", commanders: ["Bruno Commander"], winner: false },
+      ],
+      winners: [],
+    },
+    config: {},
+    seed: 42,
+    actions,
+    log: g.log,
+    vsBots: true,
+    finished: false,
+    start: { engine: ENGINE_VERSION, state: start },
+  };
 }
