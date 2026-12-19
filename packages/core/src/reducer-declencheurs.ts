@@ -186,7 +186,7 @@ export function flushTriggers(g: GameState): boolean {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
         const gy = g.cards[id]!;
         const text = g.cardData[gy.cardId]?.oracleText ?? "";
-        if (/from your graveyard to the battlefield|if this card is in your graveyard/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
+        if (/from your graveyard to the battlefield|if this card is in your graveyard|is in your graveyard or on the battlefield/i.test(text)) sources.push({ card: gy, dataId: gy.cardId, faceIndex: 0, graveyard: true });
       }
       // Worldspine Wurm : « When ~ is put into a graveyard from anywhere » : la carte elle-même, depuis le cimetière.
       if (event.type === "toGraveyard") {
@@ -226,7 +226,7 @@ export function flushTriggers(g: GameState): boolean {
           if (!!lostControl !== (trigger.condition.on === "lostControl")) return;
           if (sacrificedSelf && !(trigger.condition.on === "sacrificed" && trigger.condition.self)) return;
           // Une capacité « depuis le cimetière » ne fonctionne que de là, et celles du cimetière n'ont pas d'autre source.
-          if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && card.zone !== "graveyard") return;
+          if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && !trigger.alsoOnBattlefield && card.zone !== "graveyard") return;
           // Boneyard Scourge : la carte qui vient de mourir n'avait pas encore sa capacité de cimetière quand elle a quitté le champ de bataille (603.10a).
           if (trigger.fromGraveyard && card.zone === "graveyard" && (event.type === "dies" || event.type === "leaves") && event.cardId === card.instanceId) return;
           if (!conditionMatches(g, trigger.condition, event, card)) return;

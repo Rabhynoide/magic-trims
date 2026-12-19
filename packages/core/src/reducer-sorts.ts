@@ -29,7 +29,8 @@ export function checkModes(spec: NonNullable<SpellEffects["modes"]>, modes: numb
   }
   const max = modesMax(spec, withCommander);
   // Intrication (702.42a) : un seul mode, ou tous (en payant le coût d'intrication).
-  if (spec.entwine && chosen.length > 1 && chosen.length !== spec.list.length) throw new ActionError("Intrication : choisis un seul mode, ou tous les modes.");
+  // Kaya's Guile : « Choose two — … Entwine {3} » : le nombre habituel de modes, ou tous.
+  if (spec.entwine && chosen.length > spec.max && chosen.length !== spec.list.length) throw new ActionError(spec.max === 1 ? "Intrication : choisis un seul mode, ou tous les modes." : `Intrication : choisis ${plural(spec.max, "mode")}, ou tous les modes.`);
   if (chosen.length < Math.max(1, spec.min) || chosen.length > max || chosen.some((i) => !Number.isInteger(i) || i < 0 || i >= spec.list.length)) {
     throw new ActionError(spec.min === max ? `Choisis ${plural(spec.min, "mode")}.` : `Choisis entre ${Math.max(1, spec.min)} et ${max} modes.`);
   }
@@ -204,7 +205,7 @@ export function withModes(effects: SpellEffects, card: CardInstance): Effect[] {
 /** La carte exilée peut-elle encore être lancée (rebond, cascade) ? */
 export function exilePermissionHolds(g: GameState, card: CardInstance): boolean {
   const p = card.castPermission;
-  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary))) return false;
+  if (!p || (card.zone !== "exile" && card.zone !== "graveyard" && !(card.zone === "hand" && p.fromHand) && !(card.zone === "library" && p.fromLibrary) && !(card.zone === "command" && p.fromCommand))) return false;
   if (p.foretell) return g.turn.number > p.turn;
   if (p.plotted || p.warped) return card.zone === "exile" && g.turn.number > p.turn;
   if (p.casterTurnOnly && g.turn.activePlayerId !== (p.caster ?? card.ownerId)) return false;

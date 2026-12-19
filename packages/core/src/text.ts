@@ -187,6 +187,8 @@ export const CANT_BE_REGENERATED = "can't be regenerated";
 export const CAN_ATTACK_DESPITE_DEFENDER = "can attack as though it didn't have defender";
 /** Baldin, Bill the Pony : « ~ assigns combat damage equal to its toughness rather than its power » (510.1a : l'endurance remplace la force). */
 export const ASSIGNS_TOUGHNESS = "assigns combat damage equal to its toughness rather than its power";
+/** Master of Cruelties : « This creature assigns no combat damage this combat » (510.1a : elle n'assigne aucune blessure ; ce n'est pas une prévention). */
+export const ASSIGNS_NO_DAMAGE = "assigns no combat damage this combat";
 /** Bark of Doran : « As long as … toughness is greater than its power, it assigns combat damage equal to its toughness rather than its power ». */
 export const ASSIGNS_TOUGHNESS_IF_GREATER = "assigns combat damage equal to its toughness rather than its power if its toughness is greater than its power";
 

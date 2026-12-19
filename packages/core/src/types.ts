@@ -508,6 +508,8 @@ export interface CardInstance {
     whileOnBattlefield?: CardInstanceId;
     /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
     fromHand?: boolean;
+    /** Geode Golem : « you may cast your commander from the command zone without paying its mana cost » (608.2g) ; la taxe de commandant reste due (118.8). */
+    fromCommand?: boolean;
     /** Aetherworks Marvel : une carte regardée dans la bibliothèque, lancée gratuitement pendant la résolution (608.2g). */
     fromLibrary?: boolean;
     /** Amped Raptor : coût alternatif (118.9) : des {E} égaux à la valeur de mana au lieu du coût de mana. */

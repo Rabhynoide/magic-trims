@@ -109,7 +109,7 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
     return { on: "attack", whose: "you", min: NUMBER[m[1]!.toLowerCase()]!, filter: f };
   }
   // Sujet × verbe.
-  if ((m = /^(.+?) (enters?(?: the battlefield)?|dies?|(?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield|leaves? the battlefield|attacks?|blocks?|attacks? or blocks?|attacks? and (?:isn't|aren't) blocked|becomes? tapped|becomes? blocked|becomes? the target of a spell or ability(?: an opponent controls| you control(?: for the first time each turn)?)?|becomes? the target of a spell(?: an opponent controls| you control)?|deals? combat damage to (?:a player|an opponent|one of your opponents|you))$/i.exec(t))) {
+  if ((m = /^(.+?) (enters?(?: the battlefield)?|dies?|(?:is|are) put into (?:a|your|an opponent's) graveyard from the battlefield|leaves? the battlefield|attacks?|blocks?|attacks? or blocks?|attacks? (?:an opponent|a player)|attacks? (?:a player )?and (?:isn't|aren't) blocked|becomes? tapped|becomes? blocked|becomes? the target of a spell or ability(?: an opponent controls| you control(?: for the first time each turn)?)?|becomes? the target of a spell(?: an opponent controls| you control)?|deals? combat damage to (?:a player|an opponent|one of your opponents|you))$/i.exec(t))) {
     const s = parseSubject(m[1]!);
     if (!s) return null;
     const verb = m[2]!.toLowerCase();
@@ -140,6 +140,8 @@ export function parseConditionPieces(text: string): TriggerCondition | null {
     }
     if (plural) return null;
     if (/^attacks? and/.test(verb)) return { on: "unblocked", whose: "any", ...common };
+    if (/^attacks? a player and/.test(verb)) return { on: "unblocked", whose: "any", playerOnly: true, ...common };
+    if (/^attacks? (?:an opponent|a player)$/.test(verb)) return { on: "combat", attacks: true, blocks: false, anyCreature: true, playerOnly: true, ...common };
     if (/^attack|^block/.test(verb)) return { on: "combat", attacks: verb.includes("attack"), blocks: verb.includes("block"), anyCreature: true, ...common };
     if (/tapped$/.test(verb)) return { on: "tapped", whose: "any", types: [], ...common };
     if (/blocked$/.test(verb)) return { on: "becomesBlocked", ...common };
@@ -232,9 +234,10 @@ export function piecesMatch(g: GameState, c: TriggerCondition, event: TriggerEve
       if (!(event.type === "attacks" ? c.attacks : c.blocks)) return false;
       // MacCready, Lamplight Mayor : « a creature with power 4 or greater attacks you » : le joueur attaqué est le contrôleur de la source.
       if (c.defender === "you" && (event.type !== "attacks" || g.combat?.attackers[event.cardId] !== me)) return false;
+      if (c.playerOnly && g.combat?.attackTargets?.[event.cardId]) return false;
       return subjectOk(event.cardId) && onBattlefield(g, event.cardId, f, me);
     case "unblocked":
-      return event.type === "unblocked" && event.cardIds.some((id) => subjectOk(id) && onBattlefield(g, id, f, me));
+      return event.type === "unblocked" && event.cardIds.some((id) => subjectOk(id) && onBattlefield(g, id, f, me) && !(c.playerOnly && g.combat?.attackTargets?.[id]));
     case "tapped":
       return event.type === "tapped" && subjectOk(event.cardId) && onBattlefield(g, event.cardId, f, me);
     case "becomesBlocked":

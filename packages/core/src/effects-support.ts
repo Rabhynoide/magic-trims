@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost, offspringCost } from "./statics.js";
-import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
+import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -109,6 +109,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
 
   if (/^enchant /i.test(line) && auraTarget(typeLine, line)) return { title: "Aura", status: "auto" };
   if (printedEvoke(line)) return { title: "Évocation", status: "auto" };
+  // Sephara, Sky's Blade : « You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost » (coût alternatif d'un permanent, `castSpell`, `altTap`).
+  if (/^you may pay .+ rather than pay (?:this spell's|~'s) mana cost\.?$/i.test(line) && parseSpellEffects(line, name, { alternative: true }).alternativeTap) return { title: "Coût alternatif", status: "auto" };
   // Hierophant Bio-Titan : retirer des marqueurs +1/+1 de ses créatures pour payer {2} de moins chacun (`castSpell`, `counterCost`).
   if (/^(?:[A-Z][\w' ]+ — )?as an additional cost to cast this spell, you may remove any number of \+1\/\+1 counters from among creatures you control\. This spell costs \{\d+\} less to cast for each counter removed this way\.?$/i.test(line)) return { title: "Coût additionnel : retirer des marqueurs", status: "auto" };
   // Gorex : exiler des cartes de créature de son cimetière pour payer {2} de moins chacune (`castSpell`, `exileCost`).
@@ -328,6 +330,7 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   [CANT_ATTACK]: { name: "Ne peut pas attaquer", help: "Ne peut pas attaquer (508.1c)." },
   [CANT_BE_REGENERATED]: { name: "Ne peut pas être régénérée", help: "Les boucliers de régénération sont ignorés (701.19)." },
   [CAN_ATTACK_DESPITE_DEFENDER]: { name: "Peut attaquer malgré le défenseur", help: "Peut attaquer comme si elle n'avait pas le défenseur (702.3b)." },
+  [ASSIGNS_NO_DAMAGE]: { name: "N'assigne aucune blessure de combat", help: "N'assigne aucune blessure de combat (510.1a)." },
   [ASSIGNS_TOUGHNESS]: { name: "Blessures selon l'endurance", help: "Assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
   [ASSIGNS_TOUGHNESS_IF_GREATER]: { name: "Blessures selon l'endurance (si supérieure)", help: "Si son endurance dépasse sa force, assigne ses blessures de combat égales à son endurance plutôt qu'à sa force (510.1a)." },
   [CANT_BLOCK]: { name: "Ne peut pas bloquer", help: "Ne peut pas bloquer (509.1b)." },

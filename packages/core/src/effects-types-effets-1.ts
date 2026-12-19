@@ -124,6 +124,8 @@ export type EffectPart1 =
   /** Last March of the Ents (`any` : autant de créatures que voulu), Shadowfax (`lesserPower` : force inférieure à la source, `attacking` : engagée et attaquante). */
   | {
       type: "putFromHand";
+      /** Kaalia of the Vast : « tapped and attacking that opponent » : arrive attaquante contre le joueur que la source attaque (508.4), sans question. */
+      sameDefender?: boolean;
       subtype?: string;
       land?: boolean;
       drawFirst?: Amount;

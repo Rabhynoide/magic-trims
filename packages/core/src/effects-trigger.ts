@@ -163,9 +163,9 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = /^exchange life totals with target (player|opponent)$/i.exec(s))) return [{ type: "exchangeLife", a: "you", b: target(playerTarget(`target ${m[1]!}`)) }];
   // Le total de vie devient N (119.5) : Worldfire, Magister Sphinx.
-  if ((m = new RegExp(`^(each player's|your|target (?:player|opponent)'s) life total becomes ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
+  if ((m = new RegExp(`^(each player's|your|that player's|defending player's|target (?:player|opponent)'s) life total becomes ${NUM}$`, "i").exec(s)) && typeof amount(m[2]!) === "number") {
     const w = m[1]!.toLowerCase();
-    const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
+    const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : w === "that player's" ? "event" : w === "defending player's" ? "defending" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
     return [{ type: "setLife", who, value: amount(m[2]!) }];
   }
   // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
@@ -436,6 +436,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^put ~ on the bottom of its owner's library$/i.test(s)) return [{ type: "selfToLibraryBottom" }];
   // Alicia Masters : « each player gains control of all creatures they own ».
   if (/^each player gains control of all creatures they own$/i.test(s)) return [{ type: "returnControlAll" }];
+  // Kaya's Guile : « Exile all opponents' graveyards. »
+  if (/^exile all opponents' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: "opponents" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {

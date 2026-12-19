@@ -26,7 +26,7 @@ import { noteManaSpentCasting, payMana, spellsCastThisTurn } from "./reducer-pil
 export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
 
 
-  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
+  castSpell(g, actor, { cardId, face, x, targets, sacrifice, tapCost, altTap, escalateTap, conspire, replicateTap, squadCards, discardCost, extraCosts, alternative, castAlt, chapter, evoke, evokeExile, lifeOpponent, topPayLife, grantedAlt, chosenType, protector, modes, improvise, delve, counterCost, exileCost, convoke, graveyardCast, escapeExile, kicked, kickCount, kickers, gift, bargain, casualty, payWith, splice, fuse, assist }) {
     const card = getCardToEdit(g, cardId);
     // 702.61a seconde scindée : aucun sort ne peut être lancé tant qu'un sort à seconde scindée est sur la pile.
     const split = splitSecondSpell(g);
@@ -35,7 +35,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     // Rebond, cascade : lancée depuis l'exil, avec la permission notée sur la carte.
     // Etali : la permission peut aller à un autre joueur que le propriétaire de la carte.
     const permitted = (card.castPermission?.caster ?? card.ownerId) === actor.id;
-    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
+    const permission = (card.zone === "exile" || card.zone === "graveyard" || (card.zone === "hand" && card.castPermission?.fromHand) || (card.zone === "library" && card.castPermission?.fromLibrary) || (card.zone === "command" && card.castPermission?.fromCommand)) && permitted && exilePermissionHolds(g, card) ? card.castPermission : undefined;
     // Rétrospective, perturbation, échappée : lancer sa carte depuis son cimetière pour un autre coût (702.34, 702.146, 702.138).
     const gyCast = graveyardCastOption(g, card, actor, graveyardCast, permission);
     // Bolas's Citadel, Realmwalker : un sort du dessus de sa bibliothèque.
@@ -386,6 +386,18 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         throw new ActionError(`Il faut engager un(e) ${permanentLabel(tapFilter)} dégagé(e).`);
       }
     }
+    // Sephara : coût alternatif « pay {W} and tap four untapped creatures you control with flying » (118.9) : les créatures engagées, validées ici.
+    const altTapped: CardInstance[] = [];
+    if (alternative && effects?.alternativeTap) {
+      const { filter, count } = effects.alternativeTap;
+      const ids = altTap ?? [];
+      if (ids.length !== count || new Set(ids).size !== count) throw new ActionError(`Coût alternatif de ${name} : engage ${count} permanents dégagés (${permanentLabel(filter)}).`);
+      for (const id of ids) {
+        const c = getCard(g, id);
+        if (c.zone !== "battlefield" || c.controllerId !== actor.id || c.tapped || !matchesPermanent(g, c, filter, actor.id)) throw new ActionError(`Coût alternatif de ${name} : il faut engager un(e) ${permanentLabel(filter)} dégagé(e).`);
+        altTapped.push(c);
+      }
+    }
     // Escalade (702.120a) : un coût supplémentaire par mode choisi au-delà du premier ; ici, engager des créatures dégagées.
     const escalateTapped: CardInstance[] = [];
     if (parsedEffects?.escalate?.tap) {
@@ -665,6 +677,10 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         if (removeCounters(g, g.cards[cid]!, kind, 1) > 0) removed.push(`${cardName(g, g.cards[cid]!)} (${counterLabel(kind)})`);
       }
       log(g, actor.id, `${actor.name} retire ${removed.length} marqueurs pour lancer ${name} depuis son cimetière : ${removed.join(", ")}.`);
+    }
+    for (const c of altTapped) {
+      tapCard(g, c);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, c)} (coût alternatif de ${name}).`);
     }
     for (const c of escalateTapped) {
       tapCard(g, c);

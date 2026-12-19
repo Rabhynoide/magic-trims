@@ -980,6 +980,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (match) return { kind: "blocksOnly", match };
   }
   if (/^~ can't attack alone$/i.test(l)) return { kind: "attackAlone" };
+  if (/^~ can only attack alone$/i.test(l)) return { kind: "onlyAttackAlone" };
   if ((m = /^~ can't attack (unless|if) defending player controls an? (.+)$/i.exec(l))) {
     const filter = parsePermanentGroup(m[2]!, "all");
     if (filter) return { kind: "attackDefender", filter, unless: m[1]!.toLowerCase() === "unless" };

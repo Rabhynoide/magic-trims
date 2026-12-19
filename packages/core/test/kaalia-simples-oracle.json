@@ -1,0 +1,90 @@
+[
+ {
+  "name": "Ancient Gold Dragon",
+  "typeLine": "Creature — Elder Dragon",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, roll a d20. You create a number of 1/1 blue Faerie Dragon creature tokens with flying equal to the result.",
+  "manaCost": "{5}{W}{W}",
+  "power": "7",
+  "toughness": "10"
+ },
+ {
+  "name": "Painful Truths",
+  "typeLine": "Sorcery",
+  "oracleText": "Converge — You draw X cards and lose X life, where X is the number of colors of mana spent to cast this spell.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Kaalia, Zenith Seeker",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Flying, vigilance\nWhen Kaalia enters, look at the top six cards of your library. You may reveal an Angel card, a Demon card, and/or a Dragon card from among them and put them into your hand. Put the rest on the bottom of your library in a random order.",
+  "manaCost": "{R}{W}{B}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Firemane Angel",
+  "typeLine": "Creature — Angel",
+  "oracleText": "Flying, first strike\nAt the beginning of your upkeep, if Firemane Angel is in your graveyard or on the battlefield, you may gain 1 life.\n{6}{R}{R}{W}{W}: Return this card from your graveyard to the battlefield. Activate only during your upkeep.",
+  "manaCost": "{3}{R}{W}{W}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Kaya's Guile",
+  "typeLine": "Instant",
+  "oracleText": "Choose two —\n• Each opponent sacrifices a creature of their choice.\n• Exile all opponents' graveyards.\n• Create a 1/1 white and black Spirit creature token with flying.\n• You gain 4 life.\nEntwine {3} (Choose all if you pay the entwine cost.)",
+  "manaCost": "{1}{W}{B}"
+ },
+ {
+  "name": "Dawn Charm",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Prevent all combat damage that would be dealt this turn.\n• Regenerate target creature.\n• Counter target spell that targets you.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Geode Golem",
+  "typeLine": "Artifact Creature — Golem",
+  "oracleText": "Trample\nWhenever this creature deals combat damage to a player, you may cast your commander from the command zone without paying its mana cost. (You still pay any additional costs.)",
+  "manaCost": "{5}",
+  "power": "5",
+  "toughness": "3"
+ },
+ {
+  "name": "Sephara, Sky's Blade",
+  "typeLine": "Legendary Creature — Angel",
+  "oracleText": "You may pay {W} and tap four untapped creatures you control with flying rather than pay this spell's mana cost.\nFlying, lifelink\nOther creatures you control with flying have indestructible. (Damage and effects that say \"destroy\" don't destroy them.)",
+  "manaCost": "{4}{W}{W}{W}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Kaalia of the Vast",
+  "typeLine": "Legendary Creature — Human Cleric",
+  "oracleText": "Flying\nWhenever Kaalia attacks an opponent, you may put an Angel, Demon, or Dragon creature card from your hand onto the battlefield tapped and attacking that opponent.",
+  "manaCost": "{1}{R}{W}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Bladewing, Deathless Tyrant",
+  "typeLine": "Legendary Creature — Dragon Skeleton",
+  "oracleText": "Flying, haste\nWhenever Bladewing deals combat damage to a player or planeswalker, for each creature card in your graveyard, create a 2/2 black Zombie Knight creature token with menace.",
+  "manaCost": "{5}{B}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Master of Cruelties",
+  "typeLine": "Creature — Demon",
+  "oracleText": "First strike, deathtouch\nThis creature can only attack alone.\nWhenever this creature attacks a player and isn't blocked, that player's life total becomes 1. This creature assigns no combat damage this combat.",
+  "manaCost": "{3}{B}{R}",
+  "power": "1",
+  "toughness": "4"
+ },
+ {
+  "name": "Crackling Doom",
+  "typeLine": "Instant",
+  "oracleText": "Crackling Doom deals 2 damage to each opponent. Each opponent sacrifices a creature with the greatest power among creatures that player controls.",
+  "manaCost": "{R}{W}{B}"
+ }
+]

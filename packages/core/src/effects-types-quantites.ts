@@ -68,6 +68,10 @@ export type Quantity =
   | { commanderCasts: number | "you"; plusX?: boolean }
   /** Localized Destruction, Aether Refinery : « the amount of {E} paid this way » (effet `payEnergy` précédent). */
   | { energyPaid: true }
+  /** Painful Truths (converge) : « the number of colors of mana spent to cast ~ » (couleurs distinctes du mana dépensé, 107.4 ; lu sur la source). */
+  | { colorsSpent: true }
+  /** Ancient Gold Dragon : « equal to the result » (le résultat du dé lancé par l'effet précédent, 706.2). */
+  | { dieRoll: true }
   /** Graven Lore, Blessing of Frost : « the amount of {S} spent to cast ~ » (le mana de source neige dépensé pour lancer le sort, 107.4h). */
   | { snowSpent: true }
   /** Toph, Greatest Earthbender : « the amount of mana spent to cast her » (tout le mana dépensé pour lancer la source, 107.4 ; lu sur la carte, 0 si elle n'a pas été lancée). */

@@ -68,6 +68,8 @@ export type GameAction =
       sacrifice?: CardInstanceId;
       /** Le permanent engagé pour un coût supplémentaire (« As an additional cost… tap an untapped Vampire you control »). */
       tapCost?: CardInstanceId;
+      /** Sephara, Sky's Blade : les permanents dégagés engagés pour le coût alternatif (`alternativeTap`). */
+      altTap?: CardInstanceId[];
       /** Escalade (702.120) : les créatures engagées pour le coût, une par mode choisi au-delà du premier (« Escalate—Tap an untapped creature you control »). */
       escalateTap?: CardInstanceId[];
       /** Conspiration (702.78a) : les deux créatures engagées qui partagent une couleur avec le sort (le sort est copié). */
