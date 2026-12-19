@@ -57,7 +57,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     consumeOneOf(g, oneOf, played.instanceId);
     actor.landsPlayed += 1;
     usePlayPermission(g, actor, played, topPlay, gyPlay);
-    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId });
+    emit(g, { type: "landPlayed", playerId: actor.id, cardId: played.instanceId, ...(fromExile ? { fromExile: true } : {}) });
   },
 
   foretell(g, actor, { cardId }) {

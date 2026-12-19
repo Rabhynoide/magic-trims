@@ -293,6 +293,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (filter) return [{ type: "fromGraveyard", target: target({ label: graveyardLabel(filter), graveyard: filter }), to: "libraryBottom" }];
   }
   if ((m = /^(?:you )?draw that many cards$/i.exec(s))) return [{ type: "draw", who: "you", count: "event" }];
+  // Cass, Hand of Vengeance : « return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature »,
+  // « then attach any number of Equipment that were attached to it to that creature » (les objets attachés à la créature morte).
+  if (/^return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature$/i.test(s)) {
+    return [{ type: "attachedOfEventTo", target: target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } }), kind: "aura" }];
+  }
+  if (/^(?:then )?attach any number of Equipment that were attached to it to that creature$/i.test(s) && lastTarget() >= 0) {
+    return [{ type: "attachedOfEventTo", target: lastTarget(), kind: "equipment" }];
+  }
   if ((m = /^(?:you may )?attach (~|it|that equipment) to target ((?:legendary |nonlegendary )?creature .+)$/i.exec(s)) && lastTarget() < 0) {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {

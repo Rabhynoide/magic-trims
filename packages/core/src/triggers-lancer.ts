@@ -262,6 +262,8 @@ export interface TriggeredAbility {
   ifHadCounters?: boolean;
   /** Slurrk, Reyhan : « if it had a +1/+1 counter on it » : au moins un marqueur de cette sorte (dernière information connue). */
   ifHadCounterKind?: string;
+  /** Cass, Hand of Vengeance : « if it was enchanted or equipped » (au moins une Aura ou un Équipement attaché en mourant). */
+  ifWasAttached?: boolean;
   /** Kicker (702.33d) : « When ~ enters, if it was kicked, … » : seulement si le permanent a été lancé avec son kicker (vérifié au déclenchement, 603.4). */
   ifKicked?: boolean;
   /** Plusieurs kickers (702.33b) : « if it was kicked with its {W} kicker ». */

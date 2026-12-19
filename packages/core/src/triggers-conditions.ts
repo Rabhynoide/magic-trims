@@ -472,6 +472,7 @@ export function conditionMatches(
       return c.on === "youPrevented" && event.playerId === source.controllerId;
     case "landPlayed": {
       if (c.on !== "landPlayed") return false;
+      if (c.fromExile && !event.fromExile) return false;
       if (c.legendary) {
         const land = event.cardId ? g.cards[event.cardId] : undefined;
         const data = land ? g.cardData[land.cardId] : undefined;

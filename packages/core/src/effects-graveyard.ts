@@ -102,6 +102,13 @@ export function parseGraveyardReturn(s: string, target: (spec: TargetSpec) => nu
     const filter = parseGraveyardTarget(`target ${m[1]!.replace(/ and /gi, " or ")} card from your graveyard that was put there from anywhere this turn`);
     if (filter) return [{ type: "graveyardAll", filter, to: "hand" }];
   }
+  // Gerrard, Weatherlight Hero, Gerrard's Hourglass Pendant : « return to the battlefield [tapped] all artifact and creature cards in your graveyard
+  // that were put there from the battlefield this turn » (cartes mortes ou sacrifiées ce tour, sous le contrôle de leur propriétaire = vous).
+  if ((m = /^return to the battlefield( tapped)? all (.+?) cards in your graveyard that were put there from the battlefield this turn$/i.exec(s))) {
+    const types = m[2]!.replace(/,? and /gi, " or ").replace(/, /g, " or ");
+    const filter = parseGraveyardTarget(`target ${types} card from your graveyard that was put there from the battlefield this turn`);
+    if (filter) return [{ type: "graveyardAll", filter, to: "battlefield", ...(m[1] ? { tapped: true } : {}) }];
+  }
   // Replenish, Rise of the Dark Realms : « Return all enchantment cards from your graveyard to the battlefield », « Put all creature cards from all graveyards onto the battlefield under your control ».
   if ((m = new RegExp(`^(?:you may )?(?:return|put) (?:all|each) (?:(.+?) )?cards? from (your graveyard|all graveyards) (to your hand|to the battlefield|onto the battlefield)${TAIL}$`, "i").exec(s))) {
     const filter = parseGraveyardTarget(`target ${m[1] ? `${m[1].replace(/ and /gi, " or ")} ` : ""}card from ${/^your/i.test(m[2]!) ? "your" : "a"} graveyard`);

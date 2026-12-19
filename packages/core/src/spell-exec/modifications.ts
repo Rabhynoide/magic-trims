@@ -531,6 +531,35 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
+    case "attachedOfEventTo": {
+      // Cass, Hand of Vengeance : chaque objet qui était attaché à la créature morte (dernière information connue), au choix de son contrôleur.
+      const host = card(effect.target);
+      if (!host || host.zone !== "battlefield") break;
+      for (const id of ability?.eventAttachedIds ?? []) {
+        const o = g.cards[id];
+        if (!o) continue;
+        const typeLine = g.cardData[o.cardId]?.faces?.[o.faceIndex]?.typeLine ?? g.cardData[o.cardId]?.typeLine ?? "";
+        if (effect.kind === "aura") {
+          // Une carte d'Aura de votre cimetière ; elle n'y arrive que si elle peut enchanter la cible (303.4i, 303.4g).
+          if (o.zone !== "graveyard" || o.ownerId !== caster.id || !/\bAura\b/.test(typeLine)) continue;
+          const spec = auraTarget(typeLine, g.cardData[o.cardId]?.faces?.[o.faceIndex]?.oracleText ?? g.cardData[o.cardId]?.oracleText ?? "");
+          if (!spec?.permanent || !matchesPermanent(g, host, spec.permanent, caster.id) || protectedFromObject(g, host, o)) continue;
+          const name = cardName(g, o);
+          if (askReplacementChoice(caster.id, `${sourceName} : renvoyer ${name} sur le champ de bataille, attachée à ${cardName(g, host)} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") !== "oui") continue;
+          const back = moveCardTo(g, o.instanceId, "battlefield", "top", { controllerId: caster.id });
+          if (back.zone !== "battlefield") continue;
+          back.attachedTo = host.instanceId;
+          back.timestamp = nextTimestamp(g);
+          log(g, null, `${name} revient sur le champ de bataille, attachée à ${cardName(g, host)}.`);
+          noteAttached(g, back);
+        } else {
+          if (o.zone !== "battlefield" || !/\bEquipment\b/.test(typeLine) || o.attachedTo === host.instanceId) continue;
+          if (askReplacementChoice(caster.id, `${sourceName} : attacher ${cardName(g, o)} à ${cardName(g, host)} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non" }], "oui") !== "oui") continue;
+          attachByEffect(g, o, { kind: "card", card: host });
+        }
+      }
+      break;
+    }
     case "attachEventTo": {
       const equipment = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       const c = card(effect.target);
