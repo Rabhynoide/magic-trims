@@ -74,9 +74,11 @@ export function mayStayTapped(g: GameState, card: CardInstance): boolean {
 }
 
 
-/** Au plus une créature attaque ce joueur à chaque combat (Judoon Enforcers). */
-export function maxOneAttacksPlayer(g: GameState, playerId: PlayerId): boolean {
-  return controls(g, playerId, "maxOneAttacksYou");
+/** Nombre maximal de créatures qui peuvent attaquer ce joueur à chaque combat (Judoon Enforcers : une, Crawlspace : deux) ; `Infinity` sans limite. Plusieurs limites : la plus basse (508.1c). */
+export function maxAttackersOnPlayer(g: GameState, playerId: PlayerId): number {
+  let cap = Infinity;
+  for (const id of g.players[playerId]!.zones.battlefield) for (const s of staticsOfKind(g, g.cards[id]!, "maxAttacksYou")) if (s.kind === "maxAttacksYou") cap = Math.min(cap, s.count);
+  return cap;
 }
 
 

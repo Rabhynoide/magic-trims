@@ -2,7 +2,7 @@
  * Regard, mélange de main, « if you can't »
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : coût supplémentaire « sacrifice a … », regard (scry, look at the top), main mélangée dans la bibliothèque, « if you can't, … », lancer une carte exilée, retour au choix.
- * Effets produits : `scry`, `exchangeWithEventSpell`, `exchangeControlSelf`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
+ * Effets produits : `scry`, `exchangeWithEventSpell`, `exchangeControlSelf`, `winIfLibraryAtMost`, `spellsUncounterable`, `noMaxHandSize`, `hexproofFromColors`, `draw`, `shuffleHandGraveyard`, `shuffleHandDraw`, `wheelHand`, `counterEventTo`, `exileTop`, `castExiledWithFree`, `castExiledWith`, `returnChoose`, `pumpSelf`.
  */
 import { splitPropositions } from "../effects-clauses.js";
 import { amount, CARD_TYPES, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
@@ -179,6 +179,11 @@ export function lireRegardMelange(c: Lecture): boolean {
   }
   if ((m = /^(?:(each player|you) )?shuffles? (?:their|your) (?:hand and graveyard|graveyard and hand) into (?:their|your) library$/i.exec(s))) {
     result.effects.push({ type: "shuffleHandGraveyard", who: /^each/i.test(m[1] ?? "") ? "all" : "you" });
+    return true;
+  }
+  // Winds of Change, Whirlpool Warrior : « Each player shuffles the cards from their hand into their library, then draws that many cards. »
+  if ((m = /^(?:(each player|you) )?shuffles? the cards from (?:their|your) hand into (?:their|your) library, then draws? that many cards$/i.exec(s))) {
+    result.effects.push({ type: "shuffleHandDraw", who: /^each/i.test(m[1] ?? "") ? "all" : "you" });
     return true;
   }
   if ((m = new RegExp(`^draws? ${NUM} cards?$`, "i").exec(s)) && result.effects.at(-1)?.type === "shuffleHandGraveyard") {

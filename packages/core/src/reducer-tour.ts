@@ -1,6 +1,6 @@
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
-import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxOneAttacksPlayer, combatDuties } from "./statics.js";
+import { goadersOf, attackTaxPerCreature, extraTurnSkippedBy, maxOneCreature, maxAttackersOnPlayer, combatDuties } from "./statics.js";
 import { canAttack, cantAttackPlayer } from "./combat.js";
 import { STEP_PHRASES, TURN_STEPS, stepIndex, type TurnStep } from "./turn.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PendingAdvance, type PlayerState } from "./types.js";
@@ -35,7 +35,7 @@ export function goadViolationUnavoidable(g: GameState, actor: PlayerState, attac
     const others = allowed.filter((f) => !goaders.includes(f));
     if (others.length > 0) duty.push({ id, others });
   }
-  const capacity = (f: PlayerId) => (maxOneAttacksPlayer(g, f) ? 1 : Infinity);
+  const capacity = (f: PlayerId) => maxAttackersOnPlayer(g, f);
   const taken = new Map<PlayerId, CardInstanceId[]>();
   const assign = (i: number, seen: Set<PlayerId>): boolean => {
     for (const f of duty[i]!.others) {

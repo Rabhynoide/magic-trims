@@ -115,6 +115,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 106 / 401 : voir `regles.md` pour les affichages liés.
 
 ## 9. Divers (cartes isolées, d, S)
+- 603.2c Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » ne déclenche qu'une fois par passage de déclencheurs ; deux pertes de 1 PV du même adversaire dans des passages distincts déclenchent deux fois, et des pertes simultanées de plusieurs adversaires une seule fois (PR du deck Nekusar, cartes simples).
 - 701.66b Terrapliage : l'événement « whenever a player earthbends » n'est pas émis (aucune carte du deck Toph ne le lit) ; la capacité retardée de retour de 701.66a est lue (PR du deck Toph, cartes simples).
 - 702.95e âme liée : les dons « as long as ~ is paired … » (filtre `PermFilter.paired`) ne revérifient pas, pendant les couches, que les deux permanents sont encore des créatures ; actuel : le don reste si l'une cesse d'être une créature en restant appariée ; attendu : l'appariement prend fin (PR 660).
 - Initiative (702.7) : entre le passage de blessures de l'initiative et le passage normal, seules les créatures mortellement blessées sont traitées (`destroyLethal`) ; les autres actions d'état (défaite d'un joueur, planeswalker sans loyauté…) attendent la fin des blessures de combat, au lieu d'avoir lieu avant le second passage (510.4) (PR 416, écart existant relevé).

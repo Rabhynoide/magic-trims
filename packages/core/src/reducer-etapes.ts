@@ -187,6 +187,13 @@ export function enterStep(g: GameState, step: TurnStep): void {
     const stepPlayers = activePlayers(g);
     for (const p of stepPlayers.length > 0 ? stepPlayers : [g.players[g.turn.activePlayerId]!]) emit(g, { type: "step", step, playerId: p.id });
   }
+  // « Until your next end step, you may play that card » : la permission cesse quand l'étape de fin du lanceur commence (611.2 : « until » finit à l'arrivée de ce moment).
+  if (step === "end") {
+    for (const card of Object.values(g.cards)) {
+      const p = card.castPermission;
+      if (p?.untilNextEndStep && p.caster === g.turn.activePlayerId) delete editCardOf(g, card).castPermission;
+    }
+  }
   // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
   if (step === "end" && g.monarch) {
     const monarch = activePlayers(g).find((p) => p.id === g.monarch);

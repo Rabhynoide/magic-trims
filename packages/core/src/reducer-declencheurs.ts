@@ -306,7 +306,7 @@ export function flushTriggers(g: GameState): boolean {
               return;
             }
           }
-          const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone"));
+          const once = trigger.oncePerTurn || ((((trigger.condition.on === "dies" || trigger.condition.on === "enters" || trigger.condition.on === "leftGraveyard" || trigger.condition.on === "leaves" || trigger.condition.on === "toGraveyard") && trigger.condition.batched) || trigger.condition.on === "massZone" || (trigger.condition.on === "lifeLoss" && trigger.condition.batched)));
           if (once && pending.some((p) => p.source.instanceId === card.instanceId && p.index === index)) return;
           if (trigger.oncePerTurn) {
             let live = g.cards[card.instanceId];

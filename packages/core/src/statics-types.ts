@@ -585,8 +585,8 @@ export type StaticAbility =
   | { kind: "creaturesCantAttack" }
   /** « No more than one creature can attack (block) each combat. » */
   | { kind: "maxOne"; attack: boolean }
-  /** Judoon Enforcers : « No more than one creature can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
-  | { kind: "maxOneAttacksYou" }
+  /** Judoon Enforcers, Crawlspace : « No more than one (two) creature(s) can attack you each combat. » (le contrôleur, pas ses planeswalkers). */
+  | { kind: "maxAttacksYou"; count: number }
   /** Idris : « ~ has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value » (couches 6 et 7c). */
   | { kind: "imprintAbilities"; ptMv?: boolean; /** Nicol Bolas, Dragon-God : « ~ has all loyalty abilities of all other planeswalkers on the battlefield » (couche 6) au lieu de celles de la carte exilée. */ loyaltyOfOthers?: boolean }
   /** Psychic Paper : « As this Equipment becomes attached to a creature, choose a creature card name and a creature type. » */

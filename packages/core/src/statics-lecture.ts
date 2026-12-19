@@ -147,6 +147,9 @@ function onlyColoredMana(line: string): boolean {
 }
 
 export function parseStaticLine(line: string, opts: { noQuoted?: boolean } = {}): StaticAbility | null {
+  // Razorkin Needlehead : « This creature has first strike during your turn. » = « During your turn, this creature has first strike. » (même condition « pendant ton tour »).
+  const during = /^(~|this (?:creature|permanent|artifact|enchantment)) (has|gets) ([^,."]+?) during your turn\.?$/i.exec(line.trim());
+  if (during) line = `During your turn, ${during[1]!.toLowerCase()} ${during[2]!.toLowerCase()} ${during[3]!}`;
   const read = parseStaticLineRaw(line, opts);
   if (read) return read;
   // Barbara Wright : « History Teacher — Sagas you control have read ahead. » : un mot de capacité (207.2c) sans effet de jeu, quel que soit le texte qui suit.
@@ -869,7 +872,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if (/^skip your draw step$/i.test(l)) return { kind: "skipDraw" };
   if (/^creatures you control can't attack$/i.test(l)) return { kind: "creaturesCantAttack" };
-  if (/^no more than one creature can attack you each combat$/i.test(l)) return { kind: "maxOneAttacksYou" };
+  if ((m = /^no more than (one|two|three|four|five) creatures? can attack you each combat$/i.exec(l))) return { kind: "maxAttacksYou", count: NUMBER_WORDS[m[1]!.toLowerCase()] ?? 1 };
   if (/^you may choose not to untap ~ during your untap step$/i.test(l)) return { kind: "mayStayTapped" };
   if (/^you may activate the loyalty abilities of planeswalkers you control twice each turn rather than only once$/i.test(l)) return { kind: "loyaltyTwice" };
   if (/^as long as ~ entered this turn, you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant$/i.test(l)) return { kind: "loyaltyAtInstant", ifEntered: true };
@@ -1147,6 +1150,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Ancient Cellarspawn : « Each spell you cast that's a Demon, Horror, or Nightmare costs {1} less to cast. » (= « Demon, Horror, and Nightmare spells you cast … »).
   if ((m = /^each spell you cast that's an? ([A-Z][a-z]+(?:, [A-Z][a-z]+)*,? or [A-Z][a-z]+) costs (\{\d+\}) (less|more) to cast$/.exec(l.replace(/^E/, "e")))) {
     return parseStaticLine(`${m[1]!.replace(/,? or /, ", and ")} spells you cast cost ${m[2]!} ${m[3]!} to cast`, opts);
+  }
+  // Nightscape Familiar : « Blue spells and red spells you cast cost {1} less to cast. » (même lecture que « each spell you cast that's blue or red »).
+  if ((m = /^(white|blue|black|red|green) spells and (white|blue|black|red|green) spells you cast cost \{(\d+)\} less to cast$/i.exec(l))) {
+    return { kind: "costReduction", amount: parseInt(m[3]!, 10), colors: [COLOR_WORDS[m[1]!.toLowerCase()]!, COLOR_WORDS[m[2]!.toLowerCase()]!], types: [], notTypes: [] };
   }
   // Goblin Anarchomancer : « Each spell you cast that's red or green costs {1} less to cast. »
   if ((m = /^each spell you cast that's (white|blue|black|red|green) or (white|blue|black|red|green) costs \{(\d+)\} less to cast$/i.exec(l))) {

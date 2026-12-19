@@ -70,6 +70,16 @@ export function parseWard(part: string): Unless | null {
 export function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payLife?: number; unless?: Unless } | null {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
+  // Kederekt Parasite : « if you control a red permanent, you may have ~ deal 1 damage to that player » : la condition est revérifiée à la résolution (603.4), portée par chaque effet ; le choix reste facultatif.
+  const ifMay = /^if (you control an? [^,]+?), (you may .+)$/i.exec(text);
+  if (ifMay) {
+    const inner = parseTriggerBody(ifMay[2]!);
+    const cond = parseSpellEffects(`If ${ifMay[1]!}, draw a card.`, "~").effects[0]?.ifControls;
+    if (inner && cond) {
+      for (const e of inner.effects.effects) e.ifControls = cond;
+      return inner;
+    }
+  }
   // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » : le choix est celui de `castExiledWithFree` (min 0), pas un effet facultatif.
   if (/^you may cast the exiled card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // 603.12 : « [You may] sacrifice X. When you do, … » : la capacité réflexe n'existe que si le sacrifice a eu lieu (Ace, Grist, Heart-Piercer Manticore, terrains à cycle).
@@ -336,6 +346,9 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(`${mayLose[1]!} loses ${mayLose[2]!}`), "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: true };
   }
+  // Kederekt Parasite : « you may have this creature deal 1 damage to that player » (accepter = les blessures ont lieu).
+  const mayDeal = /^you may have (?:~|this creature|it) deal (\d+) damage to (that player|them)\.?$/i.exec(text);
+  if (mayDeal) return { effects: parseSpellEffects(`~ deals ${mayDeal[1]!} damage to that player.`, "~"), optional: true };
   // Voltstorm Angel : « you may pay {E}{E}. When you do, choose one — • … » : paiement à la résolution, puis capacité réflexe (603.12), modes compris.
   const energyReflex = /^you may pay ((?:\{E\})+)\. When you do, (choose (?:one|two|one or more|one or both)\b.+)$/is.exec(bare);
   if (energyReflex) {
@@ -472,6 +485,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\buntil end of turn, you may cast them\.?$/i, "")
     // Anep, Reckless Impulse : « Until the end of your next turn, you may play those cards » : une permission (`playExiledThisTurn.untilNextTurnEnd`), pas un choix à la résolution.
     .replace(/\buntil the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)\.?$/i, "")
+    // Ob Nixilis, Captive Kingpin : « Until your next end step, you may play that card » (`playExiledThisTurn.untilNextEndStep`).
+    .replace(/\buntil your next end step, you may play (?:them|the exiled cards?|that card|those cards)\.?$/i, "")
     // Descendants' Path : « If it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost » (choix à la résolution, `revealTopCastSharingType`).
     .replace(/\bIf it's a creature card that shares a creature type with a creature you control, you may cast it without paying its mana cost\. /i, "")
     // Mysterious Stranger : « You may cast the copy without paying its mana cost » (choix à la résolution, `exileGraveyardTargetsCopyRandom`).

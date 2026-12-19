@@ -2,7 +2,7 @@ import { editCardOf } from "./etat-copie.js";
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { isActivePlayer } from "./modes.js";
 import { formatMana } from "./mana.js";
-import { goadersOf, attackTaxPerCreature, attackTaxFor, canAttackAsThoughHaste, maxOneCreature, maxOneAttacksPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
+import { goadersOf, attackTaxPerCreature, attackTaxFor, canAttackAsThoughHaste, maxOneCreature, maxAttackersOnPlayer, mayExert, hasEnlist, combatDuties } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { blockRestriction, cantAttackAlone, cantBlockAlone, maxBlockersOf, minBlockersOf, canAttack, defenderBlocksAttack, cantAttack, cantAttackPlayer, cantBlock, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstanceId } from "./types.js";
@@ -78,7 +78,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       if (attackers.length > 1 && maxOneCreature(g, true)) throw new ActionError("Une seule créature peut attaquer à chaque combat.");
       // Judoon Enforcers (508.1c) : au plus une créature attaque ce joueur (ses planeswalkers et batailles ne comptent pas).
       for (const id of new Set(attackers.map((a) => a.defender))) {
-        if (attackers.filter((a) => a.defender === id && !a.permanent).length > 1 && maxOneAttacksPlayer(g, id)) throw new ActionError(`Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.`);
+        if (attackers.filter((a) => a.defender === id && !a.permanent).length > maxAttackersOnPlayer(g, id)) throw new ActionError(maxAttackersOnPlayer(g, id) === 1 ? `Une seule créature peut attaquer ${g.players[id]!.name} à chaque combat.` : `Au plus ${maxAttackersOnPlayer(g, id)} créatures peuvent attaquer ${g.players[id]!.name} à chaque combat.`);
       }
       // 508.1d avec « une seule créature peut attaquer » : l'attaque déclarée doit respecter autant d'obligations (Gideon Jura,
       // provocation, « attaque à chaque combat ») que la meilleure attaque possible d'une seule créature, quelle qu'en soit la source.
