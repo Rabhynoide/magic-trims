@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -69,11 +69,13 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
       // Après « target player … » : le joueur ciblé ; sinon le joueur de l'événement (déclencheur).
       return lastPlayer() >= 0 ? { target: lastPlayer() } : "event";
     case "defending player":
+    case "the defending player":
       return "defending";
     case "enchanted player":
       return "enchanted";
     // MacCready, Lamplight Mayor : « Whenever a creature … attacks you, its controller … » : le contrôleur d'une créature attaquante est le joueur attaquant (506.2).
     case "attacking player":
+    case "the attacking player":
       return "attacking";
     // Yes Man, Personal Securitron : « When ~ leaves the battlefield, its owner creates … » : le propriétaire de la source (sans cible précédente).
     case "its owner":

@@ -58,6 +58,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Jorn, God of Winter (cartes simples) | `docs/regles/deck-jorn-simples.md` | 1 |
 | Deck Jorn, God of Winter (cartes délicates) | `docs/regles/deck-jorn-delicates.md` | 5 |
 | Deck Tidus, Yuna's Guardian (cartes délicates) | `docs/regles/deck-tidus-delicates.md` | 4 |
+| Deck Atraxa, Praetors' Voice (cartes simples : toxique, Norn's Decree, Skrelv) | `docs/regles/deck-atraxa-praetors-voice-simples.md` | 8 |
 | Deck Tidus, Yuna's Guardian (cartes simples) | `docs/regles/deck-tidus-simples.md` | 7 |
 | Deck Nekusar, the Mindrazer (cartes simples : Winds of Change, Wheel and Deal, Razorkin Needlehead, Kederekt Parasite, Valgavoth, Ob Nixilis, Crawlspace, Snapcaster Mage…) | `docs/regles/deck-nekusar-simples.md` | 10 |
 | Deck Kaalia of the Vast (cartes simples : Master of Cruelties, Kaya's Guile, Dawn Charm, Crackling Doom, Geode Golem, Sephara…) | `docs/regles/deck-kaalia-simples.md` | 17 |

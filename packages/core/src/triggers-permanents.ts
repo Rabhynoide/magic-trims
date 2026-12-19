@@ -477,6 +477,13 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         condition = { ...condition, notTheirTurn: true };
         body = notTheirTurn[1]!;
       }
+      // Norn's Decree : « Whenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card. » (603.4 : vérifié au déclenchement, parmi les joueurs attaqués).
+      const poisonedDefenders = /^if one or more players being attacked are poisoned, (.+)$/i.exec(body);
+      if (poisonedDefenders && condition?.on === "attack") {
+        condition = { ...condition, defendersPoisoned: true };
+        conditions = [condition, ...(conditions?.slice(1) ?? [])];
+        body = poisonedDefenders[1]!;
+      }
       // Bloodchief Ascension : conditions « intervening if » sur la vie perdue ou les marqueurs de la source.
       let ifState: TriggeredAbility["ifState"];
       const lostLife = /^if an opponent lost (\w+) or more life this turn, (.+)$/i.exec(body);

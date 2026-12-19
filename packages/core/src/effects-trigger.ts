@@ -169,7 +169,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "setLife", who, value: amount(m[2]!) }];
   }
   // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
-  if ((m = new RegExp(`^(that player|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {
+  if ((m = new RegExp(`^(that player|that opponent|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {
     const w = m[1]!.toLowerCase();
     const count = amount(m[2]!);
     if (typeof count !== "number") return null;

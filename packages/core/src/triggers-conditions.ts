@@ -248,6 +248,7 @@ export function conditionMatches(
       }
       if (c.yourPlaneswalkers && !Object.keys(event.attackers).some((id) => { const pw = g.combat?.attackTargets?.[id]; return !!pw && g.cards[pw]?.controllerId === source.controllerId && /\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[pw]!)); })) return false;
       if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
+      if (c.defendersPoisoned && !Object.values(event.attackers).some((d) => (g.players[d]?.poison ?? 0) > 0)) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
       const attackers = Object.values(event.attackers).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
@@ -523,6 +524,8 @@ export function conditionMatches(
       return c.on === "manifestedDread" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "scried":
       return c.on === "scried" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "proliferated":
+      return c.on === "proliferated" && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "surveilled":
       if (c.on === "scried") return Boolean(c.orSurveil) && whoseMatches(g, c.whose, source.controllerId, event.playerId);
       if (c.on !== "surveilled") return false;

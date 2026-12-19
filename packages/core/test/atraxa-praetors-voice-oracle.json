@@ -1,0 +1,592 @@
+[
+ {
+  "name": "Tundra",
+  "typeLine": "Land — Plains Island",
+  "oracleText": "({T}: Add {W} or {U}.)"
+ },
+ {
+  "name": "Plague Stinger",
+  "typeLine": "Creature — Phyrexian Insect Horror",
+  "oracleText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Unnatural Restoration",
+  "typeLine": "Sorcery",
+  "oracleText": "Return target permanent card from your graveyard to your hand. Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Skrelv's Hive",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your upkeep, you lose 1 life and create a 1/1 colorless Phyrexian Mite artifact creature token with toxic 1 and \"This token can't block.\"\nCorrupted — As long as an opponent has three or more poison counters, creatures you control with toxic have lifelink.",
+  "manaCost": "{1}{W}"
+ },
+ {
+  "name": "Command Tower",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Bloated Contaminator",
+  "typeLine": "Creature — Phyrexian Beast",
+  "oracleText": "Trample\nToxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhenever this creature deals combat damage to a player, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Misty Rainforest",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Forest or Island card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Everflowing Chalice",
+  "typeLine": "Artifact",
+  "oracleText": "Multikicker {2} (You may pay an additional {2} any number of times as you cast this spell.)\nThis artifact enters with a charge counter on it for each time it was kicked.\n{T}: Add {C} for each charge counter on this artifact.",
+  "manaCost": "{0}"
+ },
+ {
+  "name": "Arcane Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Gemstone Mine",
+  "typeLine": "Land",
+  "oracleText": "This land enters with three mining counters on it.\n{T}, Remove a mining counter from this land: Add one mana of any color. If there are no mining counters on this land, sacrifice it."
+ },
+ {
+  "name": "Teferi's Protection",
+  "typeLine": "Instant",
+  "oracleText": "Until your next turn, your life total can't change and you gain protection from everything. All permanents you control phase out. (While they're phased out, they're treated as though they don't exist. They phase in before you untap during your untap step.)\nExile Teferi's Protection.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Glistening Sphere",
+  "typeLine": "Artifact",
+  "oracleText": "This artifact enters tapped.\nWhen this artifact enters, proliferate.\n{T}: Add one mana of any color.\nCorrupted — {T}: Add three mana of any one color. Activate only if an opponent has three or more poison counters.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Skrelv, Defector Mite",
+  "typeLine": "Legendary Artifact Creature — Phyrexian Mite",
+  "oracleText": "Toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nSkrelv can't block.\n{W/P}, {T}: Choose a color. Another target creature you control gains toxic 1 and hexproof from that color until end of turn. It can't be blocked by creatures of that color this turn. ({W/P} can be paid with either {W} or 2 life.)",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Breeding Pool",
+  "typeLine": "Land — Forest Island",
+  "oracleText": "({T}: Add {G} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Exotic Orchard",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce."
+ },
+ {
+  "name": "Plague Myr",
+  "typeLine": "Artifact Creature — Phyrexian Myr",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{T}: Add {C}.",
+  "manaCost": "{2}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Vraska's Fall",
+  "typeLine": "Instant",
+  "oracleText": "Each opponent sacrifices a creature or planeswalker of their choice and gets a poison counter.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Malcolm, Alluring Scoundrel",
+  "typeLine": "Legendary Creature — Siren Pirate",
+  "oracleText": "Flash\nFlying\nWhenever Malcolm deals combat damage to a player, put a chorus counter on it. Draw a card, then discard a card. If there are four or more chorus counters on Malcolm, you may cast the discarded card without paying its mana cost.",
+  "manaCost": "{1}{U}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Prologue to Phyresis",
+  "typeLine": "Instant",
+  "oracleText": "Each opponent gets a poison counter.\nDraw a card.",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Phyresis Outbreak",
+  "typeLine": "Sorcery",
+  "oracleText": "Each opponent gets a poison counter. Then each creature your opponents control gets -1/-1 until end of turn for each poison counter its controller has.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Farseek",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Underground Sea",
+  "typeLine": "Land — Island Swamp",
+  "oracleText": "({T}: Add {U} or {B}.)"
+ },
+ {
+  "name": "Farewell",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one or more —\n• Exile all artifacts.\n• Exile all creatures.\n• Exile all enchantments.\n• Exile all graveyards.",
+  "manaCost": "{4}{W}{W}"
+ },
+ {
+  "name": "Phyrexian Swarmlord",
+  "typeLine": "Creature — Phyrexian Insect Horror",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nAt the beginning of your upkeep, create a 1/1 green Phyrexian Insect creature token with infect for each poison counter your opponents have.",
+  "manaCost": "{4}{G}{G}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Rhystic Study",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.",
+  "manaCost": "{2}{U}"
+ },
+ {
+  "name": "Chromatic Lantern",
+  "typeLine": "Artifact",
+  "oracleText": "Lands you control have \"{T}: Add one mana of any color.\"\n{T}: Add one mana of any color.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Swamp",
+  "typeLine": "Basic Land — Swamp",
+  "oracleText": "({T}: Add {B}.)"
+ },
+ {
+  "name": "Fortified Village",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Forest or Plains card from your hand. If you don't, this land enters tapped.\n{T}: Add {G} or {W}."
+ },
+ {
+  "name": "Bring the Ending",
+  "typeLine": "Instant",
+  "oracleText": "Counter target spell unless its controller pays {2}.\nCorrupted — Counter that spell instead if its controller has three or more poison counters.",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Vorinclex, Monstrous Raider",
+  "typeLine": "Legendary Creature — Phyrexian Praetor",
+  "oracleText": "Trample, haste\nIf you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.\nIf an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down.",
+  "manaCost": "{4}{G}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Casualties of War",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one or more —\n• Destroy target artifact.\n• Destroy target creature.\n• Destroy target enchantment.\n• Destroy target land.\n• Destroy target planeswalker.",
+  "manaCost": "{2}{B}{B}{G}{G}"
+ },
+ {
+  "name": "Duelist's Heritage",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever one or more creatures attack, you may have target attacking creature gain double strike until end of turn.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Mother of Runes",
+  "typeLine": "Creature — Human Cleric",
+  "oracleText": "{T}: Target creature you control gains protection from the color of your choice until end of turn.",
+  "manaCost": "{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Infectious Inquiry",
+  "typeLine": "Sorcery",
+  "oracleText": "You draw two cards and you lose 2 life. Each opponent gets a poison counter.",
+  "manaCost": "{2}{B}"
+ },
+ {
+  "name": "Verdant Catacombs",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Swamp or Forest card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Tyrranax Rex",
+  "typeLine": "Creature — Phyrexian Dinosaur",
+  "oracleText": "This spell can't be countered.\nTrample, ward {4}, haste\nToxic 4 (Players dealt combat damage by this creature also get four poison counters.)",
+  "manaCost": "{4}{G}{G}{G}",
+  "power": "8",
+  "toughness": "8"
+ },
+ {
+  "name": "Savannah",
+  "typeLine": "Land — Forest Plains",
+  "oracleText": "({T}: Add {G} or {W}.)"
+ },
+ {
+  "name": "Harrow",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for up to two basic land cards, put them onto the battlefield, then shuffle.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Tropical Island",
+  "typeLine": "Land — Forest Island",
+  "oracleText": "({T}: Add {G} or {U}.)"
+ },
+ {
+  "name": "Necroblossom Snarl",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Swamp or Forest card from your hand. If you don't, this land enters tapped.\n{T}: Add {B} or {G}."
+ },
+ {
+  "name": "Beast Within",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target permanent. Its controller creates a 3/3 green Beast creature token.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "The Great Henge",
+  "typeLine": "Legendary Artifact",
+  "oracleText": "This spell costs {X} less to cast, where X is the greatest power among creatures you control.\n{T}: Add {G}{G}. You gain 2 life.\nWhenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card.",
+  "manaCost": "{7}{G}{G}"
+ },
+ {
+  "name": "Vishgraz, the Doomhive",
+  "typeLine": "Legendary Creature — Phyrexian Insect",
+  "oracleText": "Menace, toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhen Vishgraz enters, create three 1/1 colorless Phyrexian Mite artifact creature tokens with toxic 1 and \"This token can't block.\"\nVishgraz gets +1/+1 for each poison counter your opponents have.",
+  "manaCost": "{2}{W}{B}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Infectious Bite",
+  "typeLine": "Instant",
+  "oracleText": "Target creature you control deals damage equal to its power to target creature you don't control. Each opponent gets a poison counter.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Arcane Sanctum",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {W}, {U}, or {B}."
+ },
+ {
+  "name": "Atraxa, Praetors' Voice",
+  "typeLine": "Legendary Creature — Phyrexian Angel Horror",
+  "oracleText": "Flying, vigilance, deathtouch, lifelink\nAt the beginning of your end step, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{G}{W}{U}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Flux Channeler",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Whenever you cast a noncreature spell, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Out of Time",
+  "typeLine": "Enchantment",
+  "oracleText": "When this enchantment enters, untap all creatures, then those creatures phase out until this enchantment leaves the battlefield. Put a time counter on this enchantment for each creature that phased out this way.\nVanishing (At the beginning of your upkeep, remove a time counter from this enchantment. When the last is removed, sacrifice it.)",
+  "manaCost": "{1}{W}{W}"
+ },
+ {
+  "name": "Rampant Growth",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Viridian Corrupter",
+  "typeLine": "Creature — Phyrexian Elf Shaman",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhen this creature enters, destroy target artifact.",
+  "manaCost": "{1}{G}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Phyrexian Crusader",
+  "typeLine": "Creature — Phyrexian Zombie Knight",
+  "oracleText": "First strike, protection from red and from white\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+  "manaCost": "{1}{B}{B}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Norn's Decree",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever one or more creatures an opponent controls deal combat damage to you, that opponent gets a poison counter.\nWhenever a player attacks, if one or more players being attacked are poisoned, the attacking player draws a card.",
+  "manaCost": "{2}{W}"
+ },
+ {
+  "name": "Sylvan Library",
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of your draw step, you may draw two additional cards. If you do, choose two cards in your hand drawn this turn. For each of those cards, pay 4 life or put the card on top of your library.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Fellwar Stone",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color that a land an opponent controls could produce.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Tainted Strike",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gets +1/+0 and gains infect until end of turn. (It deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Overgrown Tomb",
+  "typeLine": "Land — Swamp Forest",
+  "oracleText": "({T}: Add {B} or {G}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Noble Hierarch",
+  "typeLine": "Creature — Human Druid",
+  "oracleText": "Exalted (Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)\n{T}: Add {G}, {W}, or {U}.",
+  "manaCost": "{G}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Glistener Elf",
+  "typeLine": "Creature — Phyrexian Elf Warrior",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Ixhel, Scion of Atraxa",
+  "typeLine": "Legendary Creature — Phyrexian Angel",
+  "oracleText": "Flying, vigilance, toxic 2\nCorrupted — At the beginning of your end step, each opponent who has three or more poison counters exiles the top card of their library face down. You may look at and play those cards for as long as they remain exiled, and you may spend mana as though it were mana of any color to cast those spells.",
+  "manaCost": "{1}{W}{B}{G}",
+  "power": "2",
+  "toughness": "5"
+ },
+ {
+  "name": "Karn's Bastion",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{4}, {T}: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)"
+ },
+ {
+  "name": "Swords to Plowshares",
+  "typeLine": "Instant",
+  "oracleText": "Exile target creature. Its controller gains life equal to its power.",
+  "manaCost": "{W}"
+ },
+ {
+  "name": "Island",
+  "typeLine": "Basic Land — Island",
+  "oracleText": "({T}: Add {U}.)"
+ },
+ {
+  "name": "Tezzeret's Gambit",
+  "typeLine": "Sorcery",
+  "oracleText": "({U/P} can be paid with either {U} or 2 life.)\nDraw two cards, then proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{3}{U/P}"
+ },
+ {
+  "name": "Forest",
+  "typeLine": "Basic Land — Forest",
+  "oracleText": "({T}: Add {G}.)"
+ },
+ {
+  "name": "Evolution Sage",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Might of Old Krosa",
+  "typeLine": "Instant",
+  "oracleText": "Target creature gets +2/+2 until end of turn. If you cast this spell during your main phase, that creature gets +4/+4 until end of turn instead.",
+  "manaCost": "{G}"
+ },
+ {
+  "name": "Bayou",
+  "typeLine": "Land — Swamp Forest",
+  "oracleText": "({T}: Add {B} or {G}.)"
+ },
+ {
+  "name": "Contaminant Grafter",
+  "typeLine": "Creature — Phyrexian Druid",
+  "oracleText": "Trample, toxic 1\nWhenever one or more creatures you control deal combat damage to one or more players, proliferate.\nCorrupted — At the beginning of your end step, if an opponent has three or more poison counters, draw a card, then you may put a land card from your hand onto the battlefield.",
+  "manaCost": "{4}{G}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Plains",
+  "typeLine": "Basic Land — Plains",
+  "oracleText": "({T}: Add {W}.)"
+ },
+ {
+  "name": "Thirsting Roots",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one —\n• Search your library for a basic land card, reveal it, put it into your hand, then shuffle.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{G}"
+ },
+ {
+  "name": "Toxrill, the Corrosive",
+  "typeLine": "Legendary Creature — Slug Horror",
+  "oracleText": "At the beginning of each end step, put a slime counter on each creature you don't control.\nCreatures you don't control get -1/-1 for each slime counter on them.\nWhenever a creature you don't control with a slime counter on it dies, create a 1/1 black Slug creature token.\n{U}{B}, Sacrifice a Slug: Draw a card.",
+  "manaCost": "{5}{B}{B}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Scrubland",
+  "typeLine": "Land — Plains Swamp",
+  "oracleText": "({T}: Add {W} or {B}.)"
+ },
+ {
+  "name": "Shineshadow Snarl",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Plains or Swamp card from your hand. If you don't, this land enters tapped.\n{T}: Add {W} or {B}."
+ },
+ {
+  "name": "Ezuri, Stalker of Spheres",
+  "typeLine": "Legendary Creature — Phyrexian Elf Warrior",
+  "oracleText": "When Ezuri enters, you may pay {3}. If you do, proliferate twice.\nWhenever you proliferate, draw a card.",
+  "manaCost": "{2}{G}{U}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Birds of Paradise",
+  "typeLine": "Creature — Bird",
+  "oracleText": "Flying\n{T}: Add one mana of any color.",
+  "manaCost": "{G}",
+  "power": "0",
+  "toughness": "1"
+ },
+ {
+  "name": "Cankerbloom",
+  "typeLine": "Creature — Phyrexian Fungus",
+  "oracleText": "{1}, Sacrifice this creature: Choose one —\n• Destroy target artifact.\n• Destroy target enchantment.\n• Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Cyclonic Rift",
+  "typeLine": "Instant",
+  "oracleText": "Return target nonland permanent you don't control to its owner's hand.\nOverload {6}{U} (You may cast this spell for its overload cost. If you do, change \"target\" in its text to \"each.\")",
+  "manaCost": "{1}{U}"
+ },
+ {
+  "name": "Marsh Flats",
+  "typeLine": "Land",
+  "oracleText": "{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle."
+ },
+ {
+  "name": "Skithiryx, the Blight Dragon",
+  "typeLine": "Legendary Creature — Phyrexian Dragon Skeleton",
+  "oracleText": "Flying\nInfect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\n{B}: Skithiryx gains haste until end of turn.\n{B}{B}: Regenerate Skithiryx.",
+  "manaCost": "{3}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Canopy Vista",
+  "typeLine": "Land — Forest Plains",
+  "oracleText": "({T}: Add {G} or {W}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ {
+  "name": "Blighted Agent",
+  "typeLine": "Creature — Phyrexian Human Rogue",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nThis creature can't be blocked.",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Thrummingbird",
+  "typeLine": "Creature — Phyrexian Bird Horror",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{U}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Venerated Rotpriest",
+  "typeLine": "Creature — Phyrexian Druid",
+  "oracleText": "Toxic 1 (Players dealt combat damage by this creature also get a poison counter.)\nWhenever a creature you control becomes the target of a spell, target opponent gets a poison counter.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Indatha Triome",
+  "typeLine": "Land — Plains Swamp Forest",
+  "oracleText": "({T}: Add {W}, {B}, or {G}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
+ },
+ {
+  "name": "Dreamtide Whale",
+  "typeLine": "Creature — Whale",
+  "oracleText": "Vanishing 2 (This creature enters with two time counters on it. At the beginning of your upkeep, remove a time counter from it. When the last is removed, sacrifice it.)\nWhenever a player casts their second spell each turn, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{2}{U}",
+  "power": "7",
+  "toughness": "5"
+ },
+ {
+  "name": "Hallowed Fountain",
+  "typeLine": "Land — Plains Island",
+  "oracleText": "({T}: Add {W} or {U}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Grateful Apparition",
+  "typeLine": "Creature — Spirit",
+  "oracleText": "Flying\nWhenever this creature deals combat damage to a player or planeswalker, proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+  "manaCost": "{1}{W}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Temple Garden",
+  "typeLine": "Land — Forest Plains",
+  "oracleText": "({T}: Add {G} or {W}.)\nAs this land enters, you may pay 2 life. If you don't, it enters tapped."
+ },
+ {
+  "name": "Feign Death",
+  "typeLine": "Instant",
+  "oracleText": "Until end of turn, target creature gains \"When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it.\"",
+  "manaCost": "{B}"
+ },
+ {
+  "name": "Ichor Rats",
+  "typeLine": "Creature — Phyrexian Rat",
+  "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nWhen this creature enters, each player gets a poison counter.",
+  "manaCost": "{1}{B}{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Zagoth Triome",
+  "typeLine": "Land — Swamp Forest Island",
+  "oracleText": "({T}: Add {B}, {G}, or {U}.)\nThis land enters tapped.\nCycling {3} ({3}, Discard this card: Draw a card.)"
+ },
+ {
+  "name": "Necrogen Communion",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant creature you control\nEnchanted creature has toxic 2. (Players dealt combat damage by it also get two poison counters.)\nWhen enchanted creature dies, return that card to the battlefield under your control.",
+  "manaCost": "{1}{B}"
+ }
+]

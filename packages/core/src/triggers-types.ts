@@ -32,6 +32,8 @@ export type TriggerEvent =
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
   | { type: "scried"; playerId: PlayerId }
+  /** Prolifération (701.34) : un joueur vient de proliférer (Ezuri, Stalker of Spheres : « Whenever you proliferate »). */
+  | { type: "proliferated"; playerId: PlayerId }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */
   | { type: "investigated"; playerId: PlayerId }
   /** Affrontement terminé (Sylvan Echoes : « whenever you clash and win »). */
@@ -271,6 +273,7 @@ type TriggerConditionBase =
   /** Dimir Spybug : « Whenever you surveil » ; Whispering Snitch : « … for the first time each turn » (`first`). */
   | { on: "surveilled"; whose: Whose; first?: boolean }
   /** « Whenever you scry » ; avec `orSurveil` : « Whenever you scry or surveil » (Matoya, Saheeli, Consul of Oversight). */
+  | { on: "proliferated"; whose: Whose }
   | { on: "scried"; whose: Whose; orSurveil?: boolean; /** River Song : « scries, surveils, or searches their library ». */ orSearch?: boolean }
   /** Lonis, Cryptozoologist… : « Whenever you investigate ». */
   | { on: "investigated"; whose: Whose }
@@ -326,7 +329,7 @@ type TriggerConditionBase =
    */
   /** `commander` : « Whenever you attack with your commander » (W'Kabi) : un de vos commandants fait partie des attaquants. */
   /** Prodigy's Prototype : `vehicles` — « Whenever one or more Vehicles you control attack » (au moins un Véhicule parmi les attaquants). */
-  | { on: "attack"; whose: Whose; defender?: "you" | "initiative"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean; /** Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects » : au moins un de vos attaquants correspond ; ceux-là forment le lot (`ability.batch`). */ attackersWith?: PermanentFilter }
+  | { on: "attack"; whose: Whose; /** Norn's Decree : « if one or more players being attacked are poisoned » (au moins un joueur attaqué a un marqueur poison). */ defendersPoisoned?: boolean; defender?: "you" | "initiative"; /** Frontier Warmonger : « one or more creatures attack one of your opponents or a planeswalker they control » : une capacité par adversaire attaqué, avec ses attaquants (`batch`). */ perOpponentDefender?: boolean; min?: number; commander?: boolean; vehicles?: boolean; /** Akki Battle Squad : « one or more modified creatures you control attack » (au moins un attaquant modifié). */ modified?: boolean; /** Exalted : « a creature you control attacks alone » (506.5). */ alone?: boolean; /** Mila, Crafty Companion : « an opponent attacks one or more planeswalkers you control ». */ yourPlaneswalkers?: boolean; /** Vrestin, Menoptra Leader : « Whenever you attack with one or more Insects » : au moins un de vos attaquants correspond ; ceux-là forment le lot (`ability.batch`). */ attackersWith?: PermanentFilter }
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose; /** « attacks a player and isn't blocked » : un joueur attaqué, pas un planeswalker ni une bataille. */ playerOnly?: boolean }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
