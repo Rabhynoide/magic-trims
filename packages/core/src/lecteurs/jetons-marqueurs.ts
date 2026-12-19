@@ -212,7 +212,7 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "returnLinkedExile" });
     return true;
   }
-  if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, the(?: [A-Z][\w'-]*)+)?), an? (legendary )?(.+ creature token(?: with .+)?)$/.exec(s)) && parseToken(m[3]!)) {
+  if ((m = /^[Cc]reate ([A-Z][\w'-]*(?: [A-Z][\w'-]*)*(?:, the(?: [A-Z][\w'-]*)+)?), an? (legendary )?(.+ (?:creature|Vehicle artifact) token(?: with .+)?)$/.exec(s)) && parseToken(m[3]!)) {
     // Kari Zev : « create Ragavan, a legendary 2/1 red Monkey creature token » ; Nissa : « Create Ashaya, the Awoken World, a legendary 4/4 … ».
     result.effects.push({ type: "token", count: 1, token: { ...parseToken(m[3]!)!, name: m[1]!, ...(m[2] ? { legendary: true } : {}) }, tapped: false });
     return true;

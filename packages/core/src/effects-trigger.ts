@@ -580,6 +580,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (lastTarget() >= 0) return m[1] ? null : [{ type: "delayedAtEnd", action: "returnHand", of: { target: lastTarget() } }];
     return [{ type: "eventCardToHandAtEnd", ...(m[1] ? { optional: true as const } : {}) }];
   }
+  // Avacyn, Angel of Horror : « return that card to the battlefield under your control at the beginning of the next end step » (603.7, la carte de l'événement).
+  // « it » après « Exile ~ » (Argent Sphinx, Charming Prince) désigne l'objet exilé, pas la carte de l'événement : non lu ici.
+  if ((m = /^return that card to the battlefield under (your|its owner's) control at the beginning of the next end step$/i.exec(s))) {
+    return [{ type: "eventCardToHandAtEnd", toBattlefield: /owner/i.test(m[1]!) ? "owner" : "you" }];
+  }
   if (/^return ~ to the battlefield attached to that creature$/i.test(s)) return [{ type: "returnSelfAttached" }];
   // Yedora, Grave Gardener : « return it to the battlefield face down under its owner's control » (« It's a Forest land. » suit).
   if ((m = /^return (?:it|that card) to the battlefield face down under (your|its owner's) control$/i.exec(s))) return [{ type: "returnEventCard", tapped: false, owner: /owner/i.test(m[1]!), faceDown: true }];

@@ -547,7 +547,7 @@ export interface CardInstance {
   /** Vislor Turlough : provoquée par `by` tant que `controller` la contrôle (« goaded for as long as they control it »). */
   goadedWhile?: { by: PlayerId; controller: PlayerId };
   /** Hot Pursuit : « As long as this enchantment remains on the battlefield, that creature is also goaded » (retiré quand la source part). */
-  goadedWhileSource?: { by: PlayerId; source: CardInstanceId }[];
+  goadedWhileSource?: { by: PlayerId; source: CardInstanceId; /** Kang, Suspicious Captain : « for as long as you control ~ » : il faut aussi que `by` contrôle la source. */ controlled?: boolean }[];
   /**
    * Promise of Loyalty, Immortal Obligation : « can't attack you or planeswalkers you control for as long as it has a vow counter on it » :
    * `player` protégé tant que la créature a un marqueur `counter` (`goaded` : provoquée par lui aussi ; `cantBlockYours` : ne peut pas bloquer ses créatures).

@@ -20,6 +20,8 @@ export interface TokenSpec {
   /** Jeton nommé (« create Ragavan, a legendary 2/1 red Monkey creature token »). */
   name?: string;
   legendary?: boolean;
+  /** The Blackjack : jeton Véhicule, artefact non-créature (301.7) ; il devient une créature quand on le pilote. */
+  notCreature?: boolean;
   /** « that's all colors » (Mechtitan) : les cinq couleurs. */
   allColors?: boolean;
   /** « When that token leaves the battlefield, return all cards exiled with this Vehicle… » : le jeton garde le lien vers sa source (`exileLink`). */

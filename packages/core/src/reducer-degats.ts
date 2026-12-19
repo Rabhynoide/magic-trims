@@ -168,6 +168,14 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
       emit(g, { type: "playerDamaged", playerId: t.id, amount });
       return amount;
     }
+    if (damageCausesNoLifeLoss(g, t.id)) {
+      // Archon of Coronation : les blessures sont infligées (déclencheurs, monarque) mais ne font pas perdre de points de vie.
+      if (onBattlefield && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
+      log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${g.players[t.id]!.name}, qui ne perd pas de points de vie.`);
+      if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
+      emit(g, { type: "playerDamaged", playerId: t.id, amount });
+      return amount;
+    }
     const sharers = lifeSharers(g, t.id);
     const loss = amount * lifeLossMultiplier(g, t.id);
     for (const p of sharers) p.life -= loss;
@@ -490,3 +498,9 @@ damageHooks.mill = (g, playerId, n, note) => {
   log(g, null, `${p.name} meule ${plural(ids.length, "carte")} (${note}).`);
   emitMilled(g, p.id, ids);
 };
+
+
+/** Archon of Coronation : « damage doesn't cause you to lose life » (éventuellement tant que ce joueur est le monarque). */
+function damageCausesNoLifeLoss(g: GameState, playerId: PlayerId): boolean {
+  return g.players[playerId]!.zones.battlefield.some((id) => staticsOf(g, g.cards[id]!).some((st) => st.kind === "damageNoLifeLoss" && (!st.monarch || g.monarch === playerId)));
+}

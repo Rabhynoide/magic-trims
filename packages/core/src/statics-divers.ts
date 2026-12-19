@@ -165,7 +165,7 @@ export function partySize(g: GameState, playerId: PlayerId): number {
 export function goadersOf(g: GameState, card: CardInstance): PlayerId[] {
   const out = [...(card.goadedBy ?? [])];
   if (card.goadedWhile && card.zone === "battlefield" && card.controllerId === card.goadedWhile.controller) out.push(card.goadedWhile.by);
-  if (card.zone === "battlefield") for (const r of card.goadedWhileSource ?? []) if (g.cards[r.source]?.zone === "battlefield") out.push(r.by);
+  if (card.zone === "battlefield") for (const r of card.goadedWhileSource ?? []) if (g.cards[r.source]?.zone === "battlefield" && (!r.controlled || g.cards[r.source]!.controllerId === r.by)) out.push(r.by);
   for (const b of card.bondedTo ?? []) if (b.goaded && card.zone === "battlefield" && (card.counters[b.counter] ?? 0) > 0) out.push(b.by ?? b.player);
   if (card.zone === "battlefield") for (const k of grantedTo(g, card).keywords) if (k.startsWith(GOADED_BY)) {
       // Les couches passent les mots-clés en minuscules : on retrouve le joueur.
