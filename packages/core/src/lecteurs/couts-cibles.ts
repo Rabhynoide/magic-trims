@@ -108,6 +108,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "life", who, amount: -parseInt(m[1]!, 10) }, { type: "sacrificeMany", who, count: 1, filter: { types: ["creature"], notTypes: [], controller: "you" } });
     return true;
   }
+  // Wheel and Deal : « Any number of target opponents each discard their hands, then draw seven cards. » (115.1 ; ce sont ces adversaires qui défaussent puis piochent)
+  if ((m = new RegExp(`^any number of target opponents each discard their hands?, then draw ${NUM} cards?$`, "i").exec(s))) {
+    const who = { targetsFrom: target({ label: "adversaire", player: true, opponent: true, anyNumber: true }) };
+    result.effects.push({ type: "discardHand", who }, { type: "draw", who, count: amount(m[1]!) });
+    return true;
+  }
   // Fell the Mighty : « Destroy all creatures with power greater than target creature's power. »
   if ((m = /^destroy all (creatures) with power greater than target (creature)'s power$/i.exec(s))) {
     const f = parsePermanentFilter(m[2]!)!;

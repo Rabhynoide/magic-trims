@@ -72,6 +72,8 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const items: MenuItem[] = [];
   const flashback = flashbackCost(data, 0);
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
+  // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte.
+  else if (!card.hidden && card.flashbackGrant?.turn === view.turn.number && (data.faces?.[0]?.manaCost ?? data.manaCost)) items.push({ label: `Lancer ${name} en rétrospective ${data.faces?.[0]?.manaCost ?? data.manaCost}`, onClick: cast("flashback", 0) });
   const after = aftermathFace(data);
   if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
   const disturb = disturbCost(data);

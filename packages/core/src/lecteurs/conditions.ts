@@ -2,7 +2,7 @@
  * Conditions en tête de phrase
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « if you control … », coûts alternatifs conditionnels, maîtrise des sorts, cadeau, kicker, « if you do », monarque, initiative, coût {X}.
- * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
+ * Effets produits : `damage`, `damageUnpreventableTurn`, `payEnergy`, `grantEscape`, `grantFlashback`, `grantJumpStart`, `tapUntappedX`, `takeControl`, `fromGraveyard`, `grantAll`, `counterAll`, `revealedDamagesOpponents`.
  */
 import { amount, COLORS, NUM, parsePermanentFilter } from "../effects-filters.js";
 import { KEYWORD_HELP } from "../effects-support.js";
@@ -232,6 +232,16 @@ export function lireConditions(c: Lecture): boolean {
     const n = NUMBER_WORDS[m[3]!.toLowerCase()];
     if (n) {
       result.effects.push({ type: "grantEscapeAll", types: m[1]!.toLowerCase() === "nonland" ? ["nonland"] : m[1]!.toLowerCase() === "permanent" ? ["permanent"] : [m[1]!.toLowerCase()], mana: m[2]!, exile: n });
+      return true;
+    }
+  }
+  // Snapcaster Mage : « target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. »
+  if ((m = /^target (.+? card) in your graveyard gains flashback until end of turn$/i.exec(s))) {
+    const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+    const filter = parseGraveyardTarget(`target ${m[1]!} from your graveyard`);
+    if (filter && /^the flashback cost is equal to its mana cost\.?$/i.test(next)) {
+      result.effects.push({ type: "grantFlashback", target: target({ label: graveyardLabel(filter), graveyard: filter }) });
+      followUps.push(/^the flashback cost is equal to its mana cost$/i);
       return true;
     }
   }

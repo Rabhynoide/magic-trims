@@ -367,7 +367,8 @@ export function graveyardCastOption(
   const data = g.cardData[card.cardId]!;
   const name = cardName(g, card);
   if (kind === "flashback") {
-    const cost = flashbackCost(data, 0);
+    // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte (702.34a).
+    const cost = flashbackCost(data, 0) ?? (card.flashbackGrant?.turn === g.turn.number ? (data.faces?.[0]?.manaCost ?? data.manaCost) || null : null);
     if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
     return { mana: cost, reason: "rétrospective", exile: true };
   }

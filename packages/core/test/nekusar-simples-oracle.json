@@ -1,0 +1,76 @@
+[
+ {
+  "name": "Crawlspace",
+  "typeLine": "Artifact",
+  "oracleText": "No more than two creatures can attack you each combat.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Snapcaster Mage",
+  "typeLine": "Creature — Human Wizard",
+  "oracleText": "Flash\nWhen this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. (You may cast that card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{1}{U}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Valgavoth, Harrower of Souls",
+  "typeLine": "Legendary Creature — Elder Demon",
+  "oracleText": "Flying\nWard—Pay 2 life.\nWhenever an opponent loses life for the first time during each of their turns, put a +1/+1 counter on Valgavoth and draw a card.",
+  "manaCost": "{2}{B}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Ob Nixilis, Captive Kingpin",
+  "typeLine": "Legendary Creature — Demon",
+  "oracleText": "Flying, trample\nWhenever one or more opponents each lose exactly 1 life, put a +1/+1 counter on Ob Nixilis. Exile the top card of your library. Until your next end step, you may play that card.",
+  "manaCost": "{2}{B}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Nightscape Familiar",
+  "typeLine": "Creature — Zombie",
+  "oracleText": "Blue spells and red spells you cast cost {1} less to cast.\n{1}{B}: Regenerate this creature.",
+  "manaCost": "{1}{B}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Razorkin Needlehead",
+  "typeLine": "Creature — Human Assassin",
+  "oracleText": "This creature has first strike during your turn.\nWhenever an opponent draws a card, this creature deals 1 damage to them.",
+  "manaCost": "{R}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Wheel and Deal",
+  "typeLine": "Instant",
+  "oracleText": "Any number of target opponents each discard their hands, then draw seven cards.\nDraw a card.",
+  "manaCost": "{3}{U}"
+ },
+ {
+  "name": "Whirlpool Warrior",
+  "typeLine": "Creature — Merfolk Warrior",
+  "oracleText": "When this creature enters, shuffle the cards from your hand into your library, then draw that many cards.\n{R}, Sacrifice this creature: Each player shuffles the cards from their hand into their library, then draws that many cards.",
+  "manaCost": "{2}{U}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Winds of Change",
+  "typeLine": "Sorcery",
+  "oracleText": "Each player shuffles the cards from their hand into their library, then draws that many cards.",
+  "manaCost": "{R}"
+ },
+ {
+  "name": "Kederekt Parasite",
+  "typeLine": "Creature — Horror",
+  "oracleText": "Whenever an opponent draws a card, if you control a red permanent, you may have this creature deal 1 damage to that player.",
+  "manaCost": "{B}",
+  "power": "1",
+  "toughness": "1"
+ }
+]

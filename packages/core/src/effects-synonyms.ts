@@ -27,6 +27,14 @@ interface Synonym {
 
 export const LINE_SYNONYMS: Synonym[] = [
   {
+    // Razorkin Needlehead : « them » désigne le joueur de l'événement, comme « that player » (603.2).
+    id: "blessures-a-eux-evenement",
+    example: "Whenever an opponent draws a card, this creature deals 1 damage to them.",
+    from: /^(Whenever (?:an opponent|a player) [^,."]+, (?:~|this creature|this permanent) deals (?:\d+|X) damage to) them\.$/i,
+    to: "$1 that player.",
+    force: true,
+  },
+  {
     // Lulu, Stern Guardian : « …, choose target creature attacking you. Put a stun counter on that creature. » = « …, put a stun counter on target creature attacking you. » (la cible choisie à l'avance, 601.2c).
     id: "choisir-cible-puis-marqueur",
     example: "Whenever an opponent attacks you, choose target creature attacking you. Put a stun counter on that creature.",

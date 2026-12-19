@@ -30,7 +30,7 @@ export function conditionMatches(
   if (c.during && !duringHolds(g, c.during, source.controllerId)) return false;
   if (c.filter) return piecesMatch(g, c, event, source);
   // Wedding Ring : « an opponent who controls an artifact named ~ draws a card during their turn ».
-  if ((c.on === "draw" || c.on === "lifeGain") && (event.type === "draw" || event.type === "lifeGain")) {
+  if ((c.on === "draw" || c.on === "lifeGain" || c.on === "lifeLoss") && (event.type === "draw" || event.type === "lifeGain" || event.type === "lifeLoss")) {
     if (c.theirTurn && !isActivePlayer(g, event.playerId)) return false;
     if (c.notTheirTurn && isActivePlayer(g, event.playerId)) return false;
     if (c.exceptFirstInDrawStep && event.type === "draw" && event.drawStepNth === 1) return false;
@@ -565,7 +565,7 @@ export function conditionMatches(
     }
     case "lifeGain":
     case "lifeLoss":
-      if (c.on !== event.type || (c.nth !== undefined && event.nth !== c.nth)) return false;
+      if (c.on !== event.type || (c.nth !== undefined && event.nth !== c.nth) || (c.exactAmount !== undefined && event.amount !== c.exactAmount)) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     default:
       return c.on === event.type && whoseMatches(g, c.whose, source.controllerId, event.playerId);

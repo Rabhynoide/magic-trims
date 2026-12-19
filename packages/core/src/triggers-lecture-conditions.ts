@@ -196,6 +196,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "draw", whose: whose(m[1]!)!, nth: m[2]!.toLowerCase() === "second" ? 2 : 3 };
   }
   if ((m = /^(you|an opponent|a player) gains? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeGain", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
+  // Ob Nixilis, Captive Kingpin : « one or more opponents each lose exactly 1 life » (603.2c : une seule capacité pour tous les adversaires qui perdent la vie en même temps).
+  if ((m = /^one or more opponents each lose exactly (\d+) life$/i.exec(t))) return { on: "lifeLoss", whose: "opponent", exactAmount: parseInt(m[1]!, 10), batched: true };
+  // Valgavoth, Harrower of Souls : « an opponent loses life for the first time during each of their turns » (la première perte de ce joueur pendant son propre tour).
+  if ((m = /^(an opponent|a player) loses? life for the first time during each of their turns$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, nth: 1, theirTurn: true };
   if ((m = /^(you|an opponent|a player) loses? life( for the first time each turn)?$/i.exec(t))) return { on: "lifeLoss", whose: whose(m[1]!)!, ...(m[2] ? { nth: 1 } : {}) };
   // Liliana's Caress, Necropotence : « Whenever an opponent discards a card ».
   if ((m = /^(you|an opponent|a player) discards? a card$/i.exec(t))) return { on: "discarded", whose: whose(m[1]!)! };

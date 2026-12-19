@@ -182,4 +182,6 @@ export type EffectPart6 =
   /** 702.11d : « You gain hexproof until end of turn » (Surge of Salvation : « You and permanents you control gain hexproof until end of turn », suivi d'un `grantAll`). */
   | { type: "playerHexproof" }
   /** Immortus : « Each player shuffles their hand and graveyard into their library » (la pioche suit, comme effet à part). */
-  | { type: "shuffleHandGraveyard"; who: Who };
+  | { type: "shuffleHandGraveyard"; who: Who }
+  /** Winds of Change, Whirlpool Warrior : « shuffle the cards from your hand into your library, then draw that many cards » (chaque joueur concerné pioche autant de cartes qu'il en a mélangé). */
+  | { type: "shuffleHandDraw"; who: Who };

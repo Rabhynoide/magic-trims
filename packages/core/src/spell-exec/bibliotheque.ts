@@ -298,6 +298,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (n > 0) log(g, null, `${plural(n, "carte")} de ${caster.name} au cimetière gagne${n > 1 ? "nt" : ""} l'échappée jusqu'à la fin du tour (${effect.mana}, ${plural(effect.exile, "autre carte exilée", "autres cartes exilées")}).`);
       break;
     }
+    case "grantFlashback": {
+      let c = legal[effect.target] ? card(effect.target) : undefined;
+      if (!c || c.zone !== "graveyard") break;
+      c = editCardOf(g, c);
+      c.flashbackGrant = { turn: g.turn.number };
+      log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (son coût de mana).`);
+      break;
+    }
     case "grantJumpStart": {
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
@@ -633,6 +641,18 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         shuffleLibrary(g, p);
         log(g, null, `${p.name} mélange sa main et son cimetière (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
       }
+      break;
+    }
+    case "shuffleHandDraw": {
+      // Winds of Change : chaque joueur mélange sa main dans sa bibliothèque (103.3 : mélange), puis pioche autant de cartes qu'il en a mélangé (tous mélangent avant que quiconque pioche).
+      const counts = whoOf(effect.who).map((p) => {
+        const ids = [...p.zones.hand];
+        for (const id of ids) moveCardTo(g, id, "library", "top");
+        shuffleLibrary(g, p);
+        log(g, null, `${p.name} mélange sa main (${plural(ids.length, "carte")}) dans sa bibliothèque.`);
+        return { p, n: ids.length };
+      });
+      for (const { p, n } of counts) drawCards(g, p, n);
       break;
     }
     case "wheelHand": {
