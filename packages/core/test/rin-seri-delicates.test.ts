@@ -41,11 +41,11 @@ describe("Skyknight Squire", () => {
     [g, squire] = put(g, "p1", SQUIRE);
     g = structuredClone(g);
     g.cards[squire]!.counters = { "+1/+1": 2 };
-    expect(hasKeyword(g, g.cards[squire]!, "flying")).toBe(false);
+    expect(hasKeyword(g, g.cards[squire]!, "Flying")).toBe(false);
     expect(hasCreatureType(g, g.cards[squire]!, "Knight")).toBe(false);
     g = structuredClone(g);
     g.cards[squire]!.counters = { "+1/+1": 3 };
-    expect(hasKeyword(g, g.cards[squire]!, "flying")).toBe(true);
+    expect(hasKeyword(g, g.cards[squire]!, "Flying")).toBe(true);
     expect(hasCreatureType(g, g.cards[squire]!, "Knight")).toBe(true);
     // « in addition to its other types » : il reste un Chat Éclaireur.
     expect(hasCreatureType(g, g.cards[squire]!, "Cat")).toBe(true);
@@ -111,7 +111,7 @@ describe("Jinnie Fay, Jetmir's Second", () => {
     expect(tokenNames(g)).toEqual(["Cat", "Cat"]);
     for (const t of tokens(g)) {
       expect(creatureStats(g, t)).toMatchObject({ power: 2, toughness: 2 });
-      expect(hasKeyword(g, t, "haste")).toBe(true);
+      expect(hasKeyword(g, t, "Haste")).toBe(true);
       expect(g.cardData[t.cardId]!.colors).toEqual(["G"]);
     }
   });
@@ -121,7 +121,7 @@ describe("Jinnie Fay, Jetmir's Second", () => {
     expect(tokenNames(g)).toEqual(["Dog"]);
     const [dog] = tokens(g);
     expect(creatureStats(g, dog!)).toMatchObject({ power: 3, toughness: 1 });
-    expect(hasKeyword(g, dog!, "vigilance")).toBe(true);
+    expect(hasKeyword(g, dog!, "Vigilance")).toBe(true);
   });
 
   it("« that many » : après un doublement, deux fois plus de Chats (616.1)", () => {
