@@ -1,6 +1,6 @@
 import { editCardOf } from "./etat-copie.js";
 import { counterLabel } from "./counters.js";
-import { PROTECTION_COLOR_OF_CHOICE } from "./text.js";
+import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_PREFIX, HEXPROOF_COLOR_OF_CHOICE, PROTECTION_COLOR_OF_CHOICE } from "./text.js";
 import { isActivePlayer, areTeammates } from "./modes.js";
 import { isLegalTarget, matchesPermanent, spellEffectsOf, type Effect, type SpellEffects, type Target, type Who, type VillainWho, type VillainFacing, type DigPick } from "./effects.js";
 import { isSuspended, staticConditionHolds, kickConditionHolds, staticsOf, staticsOfKind, cardTypeLine, isCreatureSubtype, hasCreatureType } from "./statics.js";
@@ -278,14 +278,17 @@ const COLOR_WORDS_FR: Record<string, string> = { white: "blanc", blue: "bleu", b
  * une seule fois pour tout l'effet. Recommandée : la couleur la plus présente chez les adversaires.
  */
 function withChosenProtection(g: GameState, effect: Effect, playerId: PlayerId, source: CardInstance): Effect {
-  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.includes(PROTECTION_COLOR_OF_CHOICE)) return effect;
+  const placeholders = [PROTECTION_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE];
+  if (!("keywords" in effect) || !Array.isArray(effect.keywords) || !effect.keywords.some((k: string) => placeholders.includes(k))) return effect;
   const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
   const seen: Record<string, number> = {};
   for (const o of opponentsOf(g, playerId)) for (const id of o.zones.battlefield) for (const col of colorsOf(g, g.cards[id]!)) seen[col] = (seen[col] ?? 0) + 1;
   const best = Object.keys(letters).sort((a, b) => (seen[letters[b]!] ?? 0) - (seen[letters[a]!] ?? 0))[0]!;
-  const color = askReplacementChoice(playerId, `${cardName(g, source)} : protection contre quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
+  const color = askReplacementChoice(playerId, `${cardName(g, source)} : quelle couleur ?`, Object.keys(letters).map((k) => ({ id: k, label: COLOR_WORDS_FR[k]! })), best);
   log(g, null, `${cardName(g, source)} : couleur choisie, ${COLOR_WORDS_FR[color]}.`);
-  return { ...effect, keywords: effect.keywords.map((k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k)) } as Effect;
+  // Une seule couleur pour tout l'effet (Skrelv : « hexproof from that color … can't be blocked by creatures of that color »).
+  const resolve = (k: string) => (k === PROTECTION_COLOR_OF_CHOICE ? `protection from ${color}` : k === HEXPROOF_COLOR_OF_CHOICE ? `hexproof from ${color}` : k === CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE ? `${CANT_BE_BLOCKED_BY_COLOR_PREFIX}${color}` : k);
+  return { ...effect, keywords: effect.keywords.map(resolve) } as Effect;
 }
 
 

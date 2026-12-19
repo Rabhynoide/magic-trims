@@ -415,6 +415,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         grown.push(cardName(g, liveCard(g, c)));
       }
       log(g, null, grown.length > 0 ? `${caster.name} prolifère : ${grown.join(", ")}.` : `${caster.name} prolifère (aucun marqueur de plus).`);
+      // 701.34 : chaque prolifération est une action (« Whenever you proliferate »), même sans marqueur de plus.
+      emit(g, { type: "proliferated", playerId: caster.id });
       }
       break;
     }

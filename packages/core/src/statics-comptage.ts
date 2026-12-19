@@ -144,13 +144,15 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
  * un mot-clé donné par un autre seigneur (approximation connue).
  */
 function stateHasKeyword(g: GameState, card: CardInstance, st: CardState, keyword: string): boolean {
-  if (st.keywords.includes(keyword)) return true;
+  // Toxique (702.164) : « creatures with toxic » = n'importe quel toxique N, imprimé ou donné.
+  const matches = (k: string) => k === keyword || (keyword === "toxic" && /^toxic \d+$/.test(k));
+  if (st.keywords.some(matches)) return true;
   if (st.noPrinted || st.lost?.includes(keyword) || card.faceDown) return false;
   const data = g.cardData[card.cardId];
   const text = (data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? "").split("\n");
   return text.some((line) => {
     const clean = line.replace(/\([^)]*\)/g, "").trim();
-    return !clean.includes(".") && clean.split(/[,;]\s*/).some((part) => part.toLowerCase() === keyword);
+    return !clean.includes(".") && clean.split(/[,;]\s*/).some((part) => matches(part.toLowerCase()));
   });
 }
 

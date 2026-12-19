@@ -6,7 +6,7 @@ import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTar
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
 import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost, offspringCost } from "./statics.js";
-import { ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
+import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
 import { RE_EPHEMERE_RITUEL } from "./motifs-types.js";
@@ -218,7 +218,7 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
     // Stonecoil Serpent : « protection from multicolored » (702.16, `protectedFromObject`).
     // Needlebug : « protection from artifacts » ; « everything », « creatures », « colorless »… : lus par `protectedFromObject` (combat.ts).
     const isProtection = (p: string) => /^protection from (?:white|blue|black|red|green|each opponent|opponents|multicolored|monocolored|artifacts|artifact creatures|creatures|everything|colorless|all colors|each color|auras|equipment)(?:,? and from (?:white|blue|black|red|green|each opponent|opponents|artifacts|creatures))*$/.test(p);
-    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p) || (parts.length > 1 && /^(?:and )?annihilator \d+$/.test(p)))) {
+    if (parts.every((p) => HANDLED_KEYWORDS.has(p) || isProtection(p) || parseWard(p) || (parts.length > 1 && /^(?:and )?(?:annihilator|toxic) \d+$/.test(p)))) {
       known++;
       continue;
     }
@@ -293,6 +293,8 @@ export const KEYWORD_HELP: Record<string, { name: string; help: string }> = {
   hexproof: { name: "Défense talismanique", help: "Les adversaires ne peuvent pas la cibler." },
   shroud: { name: "Linceul", help: "Personne ne peut la cibler." },
   "protection from each color": { name: "Protection contre chaque couleur", help: "Ni ciblée, ni bloquée, ni blessée par une source de couleur." },
+  [HEXPROOF_COLOR_OF_CHOICE]: { name: "Défense talismanique contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; les sources adverses de cette couleur ne peuvent pas la cibler." },
+  [CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE]: { name: "Ne peut pas être bloquée par la couleur de ton choix", help: "La couleur est choisie à la résolution ; les créatures de cette couleur ne peuvent pas la bloquer." },
   [PROTECTION_COLOR_OF_CHOICE]: { name: "Protection contre la couleur de ton choix", help: "La couleur est choisie à la résolution ; ni ciblée, ni bloquée, ni blessée par une source de cette couleur." },
   "protection from white": { name: "Protection contre le blanc", help: "Ni ciblée, ni bloquée, ni blessée par une source blanche." },
   "protection from blue": { name: "Protection contre le bleu", help: "Ni ciblée, ni bloquée, ni blessée par une source bleue." },

@@ -5,7 +5,7 @@
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
 import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
-import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
+import { CANT_BE_BLOCKED_BY_COLOR_PREFIX, CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 
@@ -190,6 +190,13 @@ function isCreatureIn(g: GameState, card: CardInstance): boolean {
   return (card.zone === "battlefield" ? characteristicsBeforePT(g, card) : stateOf(g, card)).types.includes("Creature");
 }
 
+/** Valeur de toxique totale (702.164b) : somme des N du toxique imprimé et de celui qu'un effet lui donne (Necrogen Communion, Skrelv). */
+export function totalToxic(g: GameState, card: CardInstance): number {
+  return withReadOnlyLayers(g, () =>
+    staticsOf(g, card).reduce((n, s) => n + (s.kind === "toxic" ? s.n : 0), 0)
+    + grantedTo(g, card).keywords.reduce((n, k) => n + (/^toxic \d+$/.test(k) ? parseInt(k.slice(6), 10) : 0), 0));
+}
+
 /**
  * La carte a-t-elle ce mot-clé ? On regarde la liste de Scryfall et le texte
  * de la face visible (« Flying », « Flying, vigilance »…).
@@ -327,6 +334,12 @@ export function unblockableBy(g: GameState, attacker: CardInstance, blocker?: Ca
       const wanted = k.slice(CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX.length);
       // Rime Transfusion : « snow » est un supertype, pas un type de créature.
       if (wanted === "snow" ? !/\bSnow\b/.test(cardTypeLine(g, blocker)) : !hasCreatureType(g, blocker, wanted.replace(/^./, (c) => c.toUpperCase()))) return true;
+    }
+    // Skrelv, Defector Mite : « can't be blocked by creatures of that color » (couleur choisie à la résolution).
+    for (const k of granted) {
+      if (!k.startsWith(CANT_BE_BLOCKED_BY_COLOR_PREFIX)) continue;
+      const letter = { white: "W", blue: "U", black: "B", red: "R", green: "G" }[k.slice(CANT_BE_BLOCKED_BY_COLOR_PREFIX.length)];
+      if (letter && colorsOf(g, blocker).includes(letter)) return true;
     }
     if (granted.includes(CANT_BE_BLOCKED_EXCEPT_FLYING_REACH) && !hasKeyword(g, blocker, "Flying") && !hasKeyword(g, blocker, "Reach")) return true;
   }

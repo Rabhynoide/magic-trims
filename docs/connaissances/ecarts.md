@@ -69,6 +69,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
+- 603.4 Norn's Decree (deck Atraxa, Praetors' Voice) : « if one or more players being attacked are poisoned » n'est vérifié qu'au déclenchement, pas de nouveau à la résolution (un marqueur poison perdu entre-temps ne l'annule pas).
 - 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
 - 603.10a Scrap Trawler : un artefact jeton parti au cimetière a cessé d'exister ; sa valeur de mana n'est plus connue et le déclencheur n'a pas de cible (une copie-jeton de valeur de mana non nulle ne rend rien ; un Trésor, valeur 0, ne rendrait rien de toute façon) (PR 828).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).

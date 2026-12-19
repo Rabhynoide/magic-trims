@@ -1468,6 +1468,9 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
     if (s) result.push(s);
+    // Liste de mots-clés où le toxique (702.164) est un élément : « Trample, toxic 1 » (Contaminant Grafter), « Menace, toxic 1 » (Vishgraz).
+    const toxicInList = !s ? /^(?:[a-z]+(?: [a-z]+)?, )+(?:and )?toxic (\d+)$/i.exec(stripped) : null;
+    if (toxicInList) result.push({ kind: "toxic", n: parseInt(toxicInList[1]!, 10) });
     // Windcrag Siege : « As ~ enters, choose Mardu or Jeskai. • Mardu — <doubleur> • Jeskai — … » : le doubleur de déclenchement
     // d'une option ne compte que si elle a été choisie en arrivant (`onlyChosen`, comparé au `chosenType` du permanent).
     const choice = /^As .+? enters, choose [A-Z][A-Za-z]+ or [A-Z][A-Za-z]+\.\s*(•.+)$/.exec(stripped);

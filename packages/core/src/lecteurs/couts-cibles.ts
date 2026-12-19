@@ -147,6 +147,15 @@ export function lireCoutsCibles(c: Lecture): boolean {
       return true;
     }
   }
+  // Phyresis Outbreak : « Then each creature your opponents control gets -1/-1 until end of turn for each poison counter its controller has. »
+  // (la normalisation « for each » l'a réécrit en « -X/-X …, where X is the number of poison counter its controller has »).
+  if ((m = /^(?:then )?(?:all|each) (.+?) gets? ([+-])X\/([+-])X until end of turn, where X is the number of poison counters? its controller has$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter && filter.types.includes("creature")) {
+      result.effects.push({ type: "grantAll", filter, keywords: [], power: m[2] === "-" ? -1 : 1, toughness: m[3] === "-" ? -1 : 1, perControllerPoison: true });
+      return true;
+    }
+  }
   // « All creatures get -X/-X until end of turn. »
   if ((m = /^all (.+?) get ([+-](?:\d+|X))\/([+-](?:\d+|X)) until end of turn$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

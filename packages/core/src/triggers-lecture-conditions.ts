@@ -237,6 +237,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^one or more creatures block$/i.test(t)) return { on: "blockersDeclared" };
   if ((m = /^you (clash(?: and win)?|win a clash)$/i.exec(t))) return { on: "clashed", whose: "you", ...(/win/i.test(m[1]!) ? { won: true } : {}) };
   if ((m = /^(you|a player|an opponent) surveils?( for the first time each turn)?$/i.exec(t))) return { on: "surveilled", whose: whose(m[1]!)!, ...(m[2] ? { first: true } : {}) };
+  if ((m = /^(you|a player|an opponent) proliferates?$/i.exec(t))) return { on: "proliferated", whose: whose(m[1]!)! };
   if ((m = /^(you|a player|an opponent) scr(?:y|ies)( or surveils?)?$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, ...(m[2] ? { orSurveil: true } : {}) };
   // River Song : « an opponent scries, surveils, or searches their library » (un déclenchement par action).
   if ((m = /^(you|a player|an opponent) scr(?:y|ies), surveils?, or searche?s? (?:their|your) library$/i.exec(t))) return { on: "scried", whose: whose(m[1]!)!, orSurveil: true, orSearch: true };
@@ -414,6 +415,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (f) return { on: "attack", whose: "you", attackersWith: f };
   }
   if (/^an opponent attacks one or more planeswalkers you control$/i.test(t)) return { on: "attack", whose: "opponent", yourPlaneswalkers: true };
+  // Norn's Decree : « a player attacks » (le joueur attaquant est le joueur de l'événement).
+  if ((m = /^(an opponent|a player) attacks$/i.exec(t))) return { on: "attack", whose: whose(m[1]!)! };
   // Cunning Rhetoric : « an opponent attacks you and/or one or more planeswalkers you control » (le joueur défenseur est vous, 506.2 : un planeswalker attaqué compte).
   if ((m = /^(an opponent|a player) attacks you(?: and\/or one or more planeswalkers you control)?$/i.exec(t))) return { on: "attack", whose: whose(m[1]!)!, defender: "you" };
   if ((m = /^(an opponent|a player) attacks you(?: and\/or planeswalkers you control)? with (two|three|four|five) or more creatures$/i.exec(t))) {
@@ -472,6 +475,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Nelly Borca : « one or more creatures an opponent controls deal combat damage to one or more of your opponents » : une fois par contrôleur (603.2c).
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
+  }
+  // Norn's Decree : « one or more creatures an opponent controls deal combat damage to you » : une capacité par adversaire (« that opponent » = le joueur de l'événement).
+  if (/^one or more creatures an opponent controls deal combat damage to you$/i.test(t)) {
+    return { on: "combatDamage", self: false, creature: "opponent", player: "you", batched: true, perController: true };
   }
   // Malcolm, Ramirez DePietro, Francisco : « one or more Pirates you control deal (combat) damage to a player / your opponents » : une capacité par joueur blessé.
   if ((m = /^one or more (nontoken )?([A-Z][a-z]+)s you control deal (combat )?damage to (a player|your opponents|an opponent)$/.exec(t))) {
