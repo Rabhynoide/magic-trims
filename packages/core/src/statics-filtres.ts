@@ -1,4 +1,4 @@
-import { ATTACKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
+import { ATTACKS_EACH_COMBAT, CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY, CANT_BE_BLOCKED, CANT_BLOCK, GOADED, MUST_BE_BLOCKED, mustBeBlockedBy, mustBeBlockedBySubtype, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, keywordList, keywordReminderLines, NUMBER_WORDS } from "./text.js";
 import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility } from "./statics-types.js";
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
@@ -354,6 +354,12 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     keywords.push(CANT_ATTACK_SOURCE_CONTROLLER);
     rest = rest.slice(0, cantYou.index).trim().replace(/^(gets? [+-][^,]*), (ha(?:s|ve) [^,]+)$/i, "$1 and $2");
   }
+  // Fealty to the Realm : « attacks each combat if able and can't attack you » (le joueur seul : ses planeswalkers restent attaquables).
+  const cantYouOnly = /,?(?: and)? can't attack you$/i.exec(rest);
+  if (cantYouOnly) {
+    keywords.push(CANT_ATTACK_SOURCE_CONTROLLER_ONLY);
+    rest = rest.slice(0, cantYouOnly.index).trim();
+  }
   // Ace's Baseball Bat : « it has first strike and must be blocked by a Dalek if able ».
   const mustBlockedBy = /,?(?: and)? must be blocked by an? ([A-Z][\w-]*) if able$/.exec(rest);
   if (mustBlockedBy) {
@@ -439,7 +445,7 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     // Sword of Truth and Justice : « has protection from white and from blue » = deux mots-clés de protection (702.16).
     const COLOR = "white|blue|black|red|green";
     keywords = [...keywords, ...keywordList(has[1]!.replace(new RegExp(`protection from (${COLOR}) and (?:from )?(${COLOR})`, "gi"), "protection from $1, protection from $2"))];
-    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k))) return null;
+    if (keywords.some((k) => ![CAN_ATTACK_DESPITE_DEFENDER, CANT_BE_BLOCKED, CANT_ATTACK, CANT_BLOCK, ATTACKS_EACH_COMBAT, CANT_ACTIVATE, CANT_ACTIVATE_NONMANA, CANT_ATTACK_SOURCE_CONTROLLER, CANT_ATTACK_SOURCE_CONTROLLER_ONLY].includes(k) && !mustBeBlockedBySubtype(k) && !/^[a-z]+( [a-z]+)?$/.test(k) && !/^protection from (?:white|blue|black|red|green|creatures|colorless)$/.test(k))) return null;
   }
   return { keywords, power, toughness, ...(perCount ? { perCount } : {}), ...(addTypes ? { addTypes } : {}), ...(grantText ? { grantText } : {}), ...(lose ? { lose } : {}) };
 }

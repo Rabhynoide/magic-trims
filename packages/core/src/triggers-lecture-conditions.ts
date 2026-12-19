@@ -283,6 +283,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     if (filter) return { on: "cast", whose: whose(m[1]!)!, ...filter };
   }
   if ((m = /^(you|an opponent|a player) plays? a legendary land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, legendary: true };
+  // Unsettled Mariner : « you or a permanent you control becomes the target of a spell or ability an opponent controls » (une fois par objet ciblé).
+  if ((m = /^you or an? (permanent|creature|artifact|land|enchantment) you control becomes the target of a spell or ability an opponent controls$/i.exec(t)) && parsePermanentFilterText(`${m[1]!} you control`)) {
+    return { on: "targeted", by: "opponent", orYou: true, filter: parsePermanentFilterText(`${m[1]!} you control`)! };
+  }
   // Black Bolt : « ~ becomes the target of a spell or ability an opponent controls ».
   if (/^~ becomes the target of a spell or ability an opponent controls$/i.test(t)) return { on: "targeted" };
   if (/^~ becomes blocked(?: by one or more creatures)?$/i.test(t)) return { on: "becomesBlocked" };
@@ -445,6 +449,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Rikku, Resourceful Guardian : « you put one or more counters on a creature » (n'importe quelle créature, la source comprise).
   if (/^you put one or more counters on a creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnAny: true };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
+  // Tamiyo, Upriser Crowned : « one or more creatures deal combat damage to you while you're the monarch » (monarque au moment des blessures, avant qu'il ne change, 724.2).
+  if (/^one or more creatures deal combat damage to you while you're the monarch$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "you", batched: true, whileMonarch: true };
   // Nelly Borca : « one or more creatures an opponent controls deal combat damage to one or more of your opponents » : une fois par contrôleur (603.2c).
   if (/^one or more creatures an opponent controls deal combat damage to one or more of your opponents$/i.test(t)) {
     return { on: "combatDamage", self: false, creature: "opponent", player: "opponent", batched: true, perController: true };
@@ -582,6 +588,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "step", step: "main1", whose: whose(m[1]!)! };
   }
   if (/^the beginning of combat on your turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "you" };
+  // Champions of Minas Tirith : « At the beginning of combat on each opponent's turn » (« that opponent » : le joueur actif).
+  if (/^the beginning of combat on each opponent's turn$/i.test(t)) return { on: "step", step: "beginCombat", whose: "opponent" };
   if (/^the beginning of each combat$/i.test(t)) return { on: "step", step: "beginCombat", whose: "any" };
   // Kytheon, Hero of Akros : « At end of combat, … » (l'étape de fin de combat de chaque tour, 511).
   if (/^end of combat$/i.test(t)) return { on: "step", step: "endCombat", whose: "any" };

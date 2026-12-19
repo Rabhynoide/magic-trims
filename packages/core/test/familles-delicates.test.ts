@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
-import { hasKeyword, isCreature } from "../src/combat.js";
+import { cantAttackPlayer, hasKeyword, isCreature } from "../src/combat.js";
+import { effectiveControllers } from "../src/layers.js";
 import { goadersOf } from "../src/statics-divers.js";
 import type { CardData, GameState } from "../src/types.js";
-import { fakeCard, newTestGame } from "./helpers.js";
+import { fakeCard, newTestGame, nextStepNoBlocks } from "./helpers.js";
 import { act, creature, mana, put, inHand, resolveAll, toMain } from "./argentum-helpers.js";
 import precons from "../../app/src/renderer/src/data/precon-oracle.json" with { type: "json" };
 
@@ -24,6 +25,13 @@ function settle(g: GameState, pick?: (c: GameState["cards"][string]) => { kind: 
     if (g.replacementChoice || g.pendingCast || g.stack.some((id) => g.cards[id]?.cardChoice || g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
       g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: g.triggerOrder[0]!.ids });
+      continue;
+    }
+    // Regard (scry / surveil) : tout reste au-dessus, dans le même ordre.
+    const looking = g.stack.map((id) => g.cards[id]!).find((c) => c.scry && !c.scry.done);
+    if (looking) {
+      const top = g.players[looking.controllerId]!.zones.library.slice(0, looking.scry!.count);
+      g = act(g, looking.controllerId, { type: "scry", cardId: looking.instanceId, top, bottom: [] });
       continue;
     }
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
@@ -176,5 +184,191 @@ describe("Archon of Coronation (#94)", () => {
     g = mana(g, "p1", "R");
     g = settle(act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p1" }] }));
     expect(g.players.p1!.life).toBe(life - 3);
+  });
+});
+
+describe("Fealty to the Realm (#94)", () => {
+  const FEALTY = real("Fealty to the Realm", { manaCost: "{4}{W}" });
+  it("est géré", () => expect(cardSupport(FEALTY)).toEqual({ level: "full", unknown: [] }));
+
+  it("le monarque contrôle la créature enchantée, qui ne peut pas attaquer le contrôleur de l'Aura", () => {
+    let g = toMain(newTestGame(3));
+    let bear: string, fealty: string;
+    [g, bear] = put(g, "p2", creature("Ours 2", 2, 2));
+    [g, fealty] = inHand(g, "p1", FEALTY);
+    g = mana(g, "p1", "CCCCW");
+    g = settle(act(g, "p1", { type: "castSpell", cardId: fealty, targets: [card(bear)] }));
+    expect(g.monarch).toBe("p1");
+    expect(g.cards[bear]!.controllerId).toBe("p1");
+    expect(hasKeyword(g, g.cards[bear]!, "attacks each combat if able")).toBe(true);
+    // Un autre joueur devient le monarque : il prend la créature.
+    g = structuredClone(g);
+    g.monarch = "p3";
+    expect(effectiveControllers(g).get(bear)).toBe("p3");
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p1")).not.toBeNull();
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p2")).toBeNull();
+    // Ses planeswalkers restent attaquables (« can't attack you » seulement).
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p1", "pw")).toBeNull();
+  });
+});
+
+describe("Tamiyo, Upriser Crowned (#94)", () => {
+  const TAMIYO = real("Tamiyo, Upriser Crowned", { power: "3", toughness: "3" });
+  it("est gérée", () => expect(cardSupport(TAMIYO)).toEqual({ level: "full", unknown: [] }));
+
+  /** p1 attaque p2 (qui contrôle Tamiyo) avec deux créatures non bloquées. */
+  function attack(monarch: string): [GameState, string, string] {
+    let g = toMain(newTestGame(2));
+    let a: string, b: string;
+    [g] = put(g, "p2", TAMIYO);
+    [g, a] = put(g, "p1", creature("Ours A", 2, 2));
+    [g, b] = put(g, "p1", creature("Ours B", 3, 3), 1);
+    g = settle(g);
+    g.monarch = monarch;
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "nextStep" });
+    g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: a, defender: "p2" }, { cardId: b, defender: "p2" }] });
+    for (let i = 0; i < 6 && g.turn.step !== "end"; i++) g = settle(nextStepNoBlocks(settle(g)));
+    return [g, a, b];
+  }
+
+  it("le monarque blessé au combat : les créatures du lot reçoivent un marqueur étourdissement, et le monarque change", () => {
+    const [g, a, b] = attack("p2");
+    expect(g.cards[a]!.counters["stun"]).toBe(1);
+    expect(g.cards[b]!.counters["stun"]).toBe(1);
+    expect(g.monarch).toBe("p1");
+  });
+
+  it("rien si p2 n'était pas le monarque", () => {
+    const [g, a] = attack("p1");
+    expect(g.cards[a]!.counters["stun"] ?? 0).toBe(0);
+  });
+});
+
+describe("Champions of Minas Tirith (#94)", () => {
+  const CHAMPIONS = real("Champions of Minas Tirith", { power: "3", toughness: "4" });
+  it("est gérée", () => expect(cardSupport(CHAMPIONS)).toEqual({ level: "full", unknown: [] }));
+
+  /** p2 (monarque) contrôle Champions ; p1 arrive au début du combat de son tour. */
+  function atCombat(accept: boolean): [GameState, string] {
+    let g = toMain(newTestGame(3));
+    let bear: string;
+    [g] = put(g, "p2", CHAMPIONS);
+    [g, bear] = put(g, "p1", creature("Ours", 2, 2), 1);
+    g = settle(g);
+    g.monarch = "p2";
+    const hand = g.players.p1!.zones.hand.length;
+    g = settle(act(g, "p1", { type: "nextStep" }));
+    g = mana(g, "p1", "C".repeat(hand));
+    const ab = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    expect(ab).toBeDefined();
+    g = act(g, "p1", { type: "decideOptional", cardId: ab!.instanceId, accept });
+    g = settle(g);
+    if (accept) expect(g.players.p1!.manaPool.C ?? 0).toBe(0);
+    return [g, bear];
+  }
+
+  it("sans paiement, p1 ne peut pas attaquer le monarque pendant ce combat (les autres adversaires, si)", () => {
+    let [g, bear] = atCombat(false);
+    g = act(g, "p1", { type: "nextStep" });
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p2")).not.toBeNull();
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p3")).toBeNull();
+  });
+
+  it("en payant X = cartes en main, l'attaque reste possible", () => {
+    let [g, bear] = atCombat(true);
+    g = act(g, "p1", { type: "nextStep" });
+    expect(cantAttackPlayer(g, g.cards[bear]!, "p2")).toBeNull();
+  });
+});
+
+describe("Coin of Fate (#94)", () => {
+  const COIN = real("Coin of Fate", { manaCost: "{W}" });
+  it("est géré", () => expect(cardSupport(COIN)).toEqual({ level: "full", unknown: [] }));
+
+  it("l'adversaire choisit la carte exilée qui va sous la bibliothèque ; l'autre revient engagée ; tu deviens le monarque", () => {
+    let g = toMain(newTestGame(2));
+    let coin: string, a: string, b: string;
+    [g, coin] = put(g, "p1", COIN);
+    g = settle(g);
+    [g, a] = put(g, "p1", creature("Ours A", 2, 2), 0);
+    [g, b] = put(g, "p1", creature("Ours B", 3, 3), 0);
+    g = act(g, "p1", { type: "moveCard", cardId: a, to: "graveyard", force: true });
+    g = act(g, "p1", { type: "moveCard", cardId: b, to: "graveyard", force: true });
+    g = mana(g, "p1", "CCCW");
+    g = act(g, "p1", { type: "activateAbility", cardId: coin, index: 0, exile: [a, b] });
+    for (let i = 0; i < 10 && !g.replacementChoice && g.stack.length > 0; i++) g = act(g, g.priority!.playerId, { type: "passPriority" });
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    const bottomId = g.replacementChoice!.options.find((o) => o.label === "Ours B")!.id;
+    g = settle(act(g, "p2", { type: "chooseReplacement", optionId: bottomId }));
+    const lib = g.players.p1!.zones.library;
+    expect(g.cardData[g.cards[lib[lib.length - 1]!]!.cardId]!.name).toBe("Ours B");
+    const back = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).find((c) => g.cardData[c.cardId]!.name === "Ours A");
+    expect(back?.tapped).toBe(true);
+    expect(g.monarch).toBe("p1");
+  });
+});
+
+describe("Desert Warfare (#73)", () => {
+  const WARFARE = real("Desert Warfare", { manaCost: "{3}{R}{G}{W}" });
+  const DESERT = fakeCard("Désert", { typeLine: "Land — Desert", oracleText: "{T}, Sacrifice this land: You gain 1 life." });
+  it("est géré", () => expect(cardSupport(WARFARE)).toEqual({ level: "full", unknown: [] }));
+
+  it("un Désert sacrifié revient sur le champ de bataille au début de ta prochaine étape de fin", () => {
+    let g = toMain(newTestGame(2));
+    let desert: string;
+    [g] = put(g, "p1", WARFARE);
+    [g, desert] = put(g, "p1", DESERT, 1);
+    g = settle(act(g, "p1", { type: "activateAbility", cardId: desert, index: 0 }));
+    expect(g.cards[desert]!.zone).toBe("graveyard");
+    for (let i = 0; i < 5 && g.turn.step !== "end"; i++) g = settle(toEnd(g));
+    g = settle(g);
+    expect(g.cards[desert]!.zone).toBe("battlefield");
+    expect(g.cards[desert]!.controllerId).toBe("p1");
+  });
+
+  it("avec cinq Déserts au début du combat : cinq Guerriers des sables 1/1 rouges, verts et blancs, avec la célérité", () => {
+    let g = toMain(newTestGame(2));
+    [g] = put(g, "p1", WARFARE);
+    for (let i = 0; i < 5; i++) [g] = put(g, "p1", { ...DESERT, name: `Désert ${i}` }, 1);
+    g = settle(act(g, "p1", { type: "nextStep" }));
+    const tokens = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken);
+    expect(tokens).toHaveLength(5);
+    expect(g.cardData[tokens[0]!.cardId]!.colors.sort()).toEqual(["G", "R", "W"]);
+    expect(hasKeyword(g, tokens[0]!, "Haste")).toBe(true);
+  });
+});
+
+describe("Unsettled Mariner (#75)", () => {
+  const MARINER = real("Unsettled Mariner", { power: "2", toughness: "2" });
+  const BOLT = fakeCard("Lightning Bolt", { typeLine: "Instant", oracleText: "Lightning Bolt deals 3 damage to any target.", manaCost: "{R}" });
+  it("est géré", () => expect(cardSupport(MARINER)).toEqual({ level: "full", unknown: [] }));
+
+  /** p2 lance Lightning Bolt sur p1 (qui contrôle Unsettled Mariner) en réponse à un sort de p1. */
+  function boltOnP1(payMana: boolean): GameState {
+    let g = toMain(newTestGame(2));
+    let bear: string, bolt: string;
+    [g] = put(g, "p1", MARINER);
+    [g, bear] = inHand(g, "p1", creature("Ours", 2, 2, { manaCost: "{G}", manaValue: 1 }), 1);
+    g = mana(g, "p1", "G");
+    g = act(g, "p1", { type: "castSpell", cardId: bear, targets: [] });
+    g = act(g, "p1", { type: "passPriority" });
+    [g, bolt] = inHand(g, "p2", BOLT, 0);
+    g = mana(g, "p2", payMana ? "RC" : "R");
+    g = act(g, "p2", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p1" }] });
+    g = settle(g);
+    const ab = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+    expect(ab).toBeDefined();
+    return settle(act(g, "p2", { type: "decideOptional", cardId: ab!.instanceId, accept: payMana }));
+  }
+
+  it("un sort adverse qui cible son contrôleur est contré si l'adversaire ne paie pas {1}", () => {
+    const g = boltOnP1(false);
+    expect(g.players.p1!.life).toBe(40);
+  });
+
+  it("en payant {1}, le sort se résout", () => {
+    const g = boltOnP1(true);
+    expect(g.players.p1!.life).toBe(37);
   });
 });

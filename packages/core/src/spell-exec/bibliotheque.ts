@@ -1614,7 +1614,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       if (c.isToken || (effect.toBattlefield && c.zone === "battlefield")) break;
       const inEnd = g.turn.step === "end" || g.turn.step === "cleanup";
-      const playerId = inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
+      const playerId = effect.yourNext ? caster.id : inEnd ? (g.turnOrder[(g.turnOrder.indexOf(g.turn.activePlayerId) + 1) % g.turnOrder.length] ?? g.turn.activePlayerId) : g.turn.activePlayerId;
       (g.delayedTriggers ??= []).push({
         text: `At the beginning of the end step, ${effect.optional ? "you may " : ""}return it to ${effect.toBattlefield ? `the battlefield under ${effect.toBattlefield === "owner" ? "its owner's" : "your"} control` : "its owner's hand"}.`,
         sourceId: c.instanceId,

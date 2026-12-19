@@ -252,7 +252,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           payLife(g, actor, u.life * age);
         }
         if (u.mana) {
-          const x = u.xPower ? unlessX(g, ability.sourceId) : 0;
+          const x = u.xPower ? unlessX(g, ability.sourceId) : u.xHand ? actor.zones.hand.length : 0;
           const paid = payMana(g, actor, u.mana.repeat(age), x, 0, undefined, "payer ce coût");
           log(g, actor.id, `${actor.name} paie ${paid.spent.length > 0 ? formatMana(paid.spent) : "rien"}.`);
         }

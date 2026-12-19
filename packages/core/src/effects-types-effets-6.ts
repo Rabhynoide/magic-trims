@@ -65,7 +65,11 @@ export type EffectPart6 =
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }
   /** Vrestin, Menoptra Leader : « put a +1/+1 counter on each of them » : chaque créature du lot de l'événement (`ability.batch`). */
-  | { type: "counterBatch"; kind: string; count: number }
+  /** Champions of Minas Tirith : « they can't attack you this combat » (le joueur de l'événement). */
+  | { type: "eventPlayerCantAttackYouThisCombat" }
+  /** Coin of Fate : « An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. » (cartes exilées pour le coût). */
+  | { type: "opponentSplitsCostExiled" }
+  | { type: "counterBatch"; kind: string; count: number; /** Tamiyo, Upriser Crowned : « tap those creatures and put a stun counter on each of them ». */ tap?: boolean }
   /** « put a +1/+1 counter on it » : la créature de l'événement (The Great Henge). */
   /** Lily Bowen : « remove all but one +1/+1 counter from it, then you gain 1 life for each +1/+1 counter removed this way » (la source). */
   | { type: "removeCountersKeepGain"; kind: string; keep: number; gain: number }

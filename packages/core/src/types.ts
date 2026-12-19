@@ -718,6 +718,8 @@ export interface StackAbility {
   sacrificedStats?: { power: number; toughness: number; manaValue?: number };
   /** Wonderscape Sage : le terrain sacrifié ou renvoyé pour le coût avait un type de terrain non de base (dernière information connue, 608.2h). */
   sacrificedNonbasicLandType?: boolean;
+  /** Coin of Fate : les cartes exilées du cimetière pour le coût (« the exiled cards »). */
+  costExiledIds?: CardInstanceId[];
   /** Source sacrifiée pour le coût : ses marqueurs et sa force / endurance juste avant (dernière information connue, 608.2h : Time Bomb, Ghitu Fire-Eater). */
   sourceCounters?: Record<string, number>;
   sourceStats?: { power: number; toughness: number };
@@ -1259,7 +1261,7 @@ export interface GameState {
   priority: PriorityState | null;
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
-  attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string }[];
+  attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
   /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
   attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
   /**

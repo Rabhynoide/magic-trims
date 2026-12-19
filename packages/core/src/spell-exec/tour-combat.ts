@@ -6,6 +6,7 @@ import { meldResultData } from "../meld.js";
 import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { askReplacementChoice } from "../replacement.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean {
@@ -150,6 +151,32 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       removeAttacker(g.combat, c.instanceId);
       delete g.combat.blockers[c.instanceId];
       log(g, null, `${cardName(g, c)} est retiré(e) du combat.`);
+      break;
+    }
+    case "opponentSplitsCostExiled": {
+      // Coin of Fate : le contrôleur désigne l'adversaire (« an opponent »), qui choisit ; 400.7 : seules les cartes restées en exil comptent.
+      const cards = (ability?.costExiledIds ?? []).map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "exile");
+      if (cards.length === 0) break;
+      const foes = opponentsOf(g, caster.id);
+      if (foes.length === 0) break;
+      const foe = foes.length === 1 ? foes[0]! : g.players[askReplacementChoice(caster.id, `${sourceName} : quel adversaire choisit ?`, foes.map((p) => ({ id: p.id, label: p.name })), foes[0]!.id)]!;
+      const pickId = cards.length === 1 ? cards[0]!.instanceId : askReplacementChoice(foe.id, `${sourceName} : quelle carte ${caster.name} met-il sous sa bibliothèque (l'autre revient sur le champ de bataille engagée) ?`, cards.map((x) => ({ id: x.instanceId, label: cardName(g, x) })), cards[0]!.instanceId);
+      const bottom = g.cards[pickId]!;
+      log(g, null, `${foe.name} choisit ${cardName(g, bottom)} : elle va sous la bibliothèque de ${caster.name}.`);
+      moveCardTo(g, pickId, "library", "bottom");
+      for (const other of cards) {
+        if (other.instanceId === pickId) continue;
+        const name = cardName(g, other);
+        moveCardTo(g, other.instanceId, "battlefield", "top", { controllerId: caster.id, tapped: true });
+        log(g, null, `${name} revient sur le champ de bataille engagé(e).`);
+      }
+      break;
+    }
+    case "eventPlayerCantAttackYouThisCombat": {
+      const pid = ability?.eventPlayerId;
+      if (!pid || pid === caster.id || !g.players[pid]) break;
+      (g.attackBans ??= []).push({ attacker: pid, protectedId: caster.id, source: sourceName, combat: { turn: g.turn.number, n: g.turn.combats ?? 0 }, playerOnly: true });
+      log(g, null, `${sourceName} : les créatures de ${g.players[pid]!.name} ne peuvent pas attaquer ${caster.name} pendant ce combat.`);
       break;
     }
     case "goad": {

@@ -37,6 +37,17 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // Coin of Fate : « An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. »
+  if (/^an opponent chooses one of the exiled cards$/i.test(c.s) && /^you put that card on the bottom of your library and return the other to the battlefield tapped\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "")) {
+    c.result.effects.push({ type: "opponentSplitsCostExiled" });
+    c.followUps.push(/^you put that card on the bottom of your library and return the other to the battlefield tapped$/i);
+    return true;
+  }
+  // Champions of Minas Tirith : « If they don't, they can't attack you this combat » (le joueur de l'événement ; ses créatures, le joueur seul).
+  if (/^(?:they|that player|that opponent) can't attack you this combat$/i.test(c.s)) {
+    c.result.effects.push({ type: "eventPlayerCantAttackYouThisCombat" });
+    return true;
+  }
   const { cardName, result, target, sentences, lastFightable, followUps } = c;
   const { s } = c;
   const { sentence } = c;

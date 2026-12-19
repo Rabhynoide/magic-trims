@@ -428,7 +428,7 @@ function chooseAttacks(g: GameState, botId: PlayerId): { cardId: CardInstanceId;
   // Gideon Jura & co (508.1d) : les créatures qui le peuvent attaquent le planeswalker désigné.
   for (const card of attackersOf(g, botId)) {
     const pw = forcedAttackFor(g, botId, card.instanceId);
-    if (!pw || cantAttackPlayer(g, card, pw.controllerId) || attackTaxPerCreature(g, pw.controllerId, true) > 0) continue;
+    if (!pw || cantAttackPlayer(g, card, pw.controllerId, pw.instanceId) || attackTaxPerCreature(g, pw.controllerId, true) > 0) continue;
     const entry = { cardId: card.instanceId, defender: pw.controllerId, permanent: pw.instanceId };
     const i = chosen.findIndex((a) => a.cardId === card.instanceId);
     if (i >= 0) chosen[i] = entry;

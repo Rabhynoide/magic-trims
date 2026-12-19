@@ -67,6 +67,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Notion Thief : pioche déjà volée non revolée par le même voleur (garde-fou) (PR 263).
 - 701.19 Opposition Agent : seules les recherches de l'effet « search » détournées (PR 215).
 - 701.34 « Proliferate X times » (Expansion Algorithm) : les X choix sont demandés avant d'appliquer les proliférations ; un permanent qui reçoit son premier marqueur à la première n'est pas proposé à la deuxième (PR 377).
+- 603.4 Desert Warfare : « if you control five or more Deserts » au début du combat est lu comme une condition de l'effet (vérifiée à la résolution seulement) : la capacité va sur la pile même avec moins de cinq Déserts et ne fait rien (PR 826).
 - Zimone's Hypothesis : impair ou pair choisi avec le marqueur, avant la résolution (même résultat) (PR 377).
 - Ingenious Prodigy : « If you do » après le retrait facultatif d'un marqueur repose sur la condition revérifiée (PR 377).
 - 722 préparé : la copie du sort réutilise l'identifiant de la carte (face 1) au lieu d'un objet propre (PR 377).

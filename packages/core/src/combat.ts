@@ -3,7 +3,7 @@
  * Fonctions pures, sans modification de la partie.
  */
 import { characteristics, characteristicsBeforePT, computePT, textBoxOf, withReadOnlyLayers } from "./layers.js";
-import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_PLAYER } from "./text.js";
+import { CAN_ATTACK_DESPITE_DEFENDER, CANT_ATTACK_ONLY_PLAYER, CANT_ATTACK_PLAYER } from "./text.js";
 import { CANT_BE_BLOCKED, type BlockerMatch, hasCreatureType, matchesFilter, canAttackAsThoughHaste, staticConditionHolds, cardTypeLine, countValue, creaturesCantAttack, grantedTo, isRingBearer, lostPrintedAbilities, stateOf, staticsOf, staticsOfKind, staticsOfOrEmblem, CANT_ATTACK_YOU_ANY } from "./statics.js";
 import { CANT_ATTACK, CANT_BLOCK, CANT_BLOCK_PREFIX, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_TYPE_PREFIX, CANT_BE_BLOCKED_POWER_LE_2, DETAINED } from "./text.js";
 import { areTeammates } from "./modes.js";
@@ -410,7 +410,8 @@ function nearestOpponent(g: GameState, playerId: PlayerId, dir: "left" | "right"
   return undefined;
 }
 
-export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: PlayerId): string | null {
+/** `permanent` : la créature attaque un planeswalker ou une bataille de ce joueur, pas le joueur lui-même. */
+export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: PlayerId, permanent?: string): string | null {
   const defender = g.players[defenderId];
   if (!defender) return null;
   const power = creatureStats(g, card).power;
@@ -427,6 +428,8 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   }
   // Vow of Duty : « Enchanted creature … can't attack you or planeswalkers you control ».
   if (grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_PLAYER) && k.slice(CANT_ATTACK_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name} ni ses planeswalkers.`;
+  // Fealty to the Realm : « … can't attack you » (le joueur seul).
+  if (!permanent && grantedTo(g, card).keywords.some((k) => k.startsWith(CANT_ATTACK_ONLY_PLAYER) && k.slice(CANT_ATTACK_ONLY_PLAYER.length) === defenderId.toLowerCase())) return `Cette créature ne peut pas attaquer ${defender.name}.`;
   // Orzhov Advokist : « creatures that player controls can't attack you or planeswalkers you control until your next turn ».
   // Teyo, Geometric Tactician : seulement l'adversaire le plus proche dans la direction choisie (et ses planeswalkers).
   if (g.attackDirection) {
@@ -437,7 +440,8 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
   if (card.attackedPlayers?.turn === g.turn.number && card.attackedPlayers.ids.includes(defenderId) && staticsOfKind(g, card, "cantAttackAgain").some((s) => s.kind === "cantAttackAgain")) {
     return `${g.cardData[card.cardId]?.name ?? "Cette créature"} ne peut pas attaquer un joueur qu'elle a déjà attaqué ce tour (${defender.name}).`;
   }
-  const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId);
+  const ban = g.attackBans?.find((b) => b.attacker === card.controllerId && b.protectedId === defenderId && (!b.playerOnly || !permanent) && (!b.combat || (b.combat.turn === g.turn.number && b.combat.n === (g.turn.combats ?? 0))));
+  if (ban?.combat) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} pendant ce combat.`;
   if (ban) return `${ban.source} : tes créatures ne peuvent pas attaquer ${defender.name} ni ses planeswalkers jusqu'à son prochain tour.`;
   // Promise of Loyalty, Immortal Obligation : tant que la créature a le marqueur.
   const bond = card.bondedTo?.find((b) => b.player === defenderId && (card.counters[b.counter] ?? 0) > 0);

@@ -95,7 +95,8 @@ export function parseToken(text: string): TokenSpec | null {
   if (!m) return null;
   // Wrenn and Seven −3 : « a green Treefolk creature token with reach and "This token's power and toughness are each equal to …" » : sans force ni endurance imprimées (0/0), une caractéristique définie par une capacité (604.3).
   if (!m[2] && !/"This token's power and toughness are each equal to [^"]+"/i.test(m[8] ?? "")) return null;
-  const words = m[4]!.split(/ and |\s+/).filter(Boolean);
+  // Desert Warfare : « 1/1 red, green, and white Sand Warrior » : virgules de la liste des couleurs.
+  const words = m[4]!.split(/,? and |,\s*|\s+/).filter(Boolean);
   const colors: string[] = [];
   const subtypes: string[] = [];
   for (const w of words) {

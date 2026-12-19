@@ -269,6 +269,11 @@ export function lireCopies(c: Lecture): boolean {
     prev.hasteEOT = true;
     return true;
   }
+  // Desert Warfare : « create … tokens. They gain haste. » (sans durée : pour toujours, 611.2a).
+  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste$/i.test(s) && prev?.type === "token" && !prev.hasteEOT && !prev.hasteForever) {
+    prev.hasteForever = true;
+    return true;
+  }
   if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
     prev.haste = true;
     return true;

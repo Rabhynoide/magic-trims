@@ -1,3 +1,4 @@
+import { tapCard } from "../reducer-permanents.js";
 import { editCardOf, liveCard } from "../etat-copie.js";
 import { creatureStats, isCreature } from "../combat.js";
 import { counterLabel } from "../counters.js";
@@ -576,6 +577,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
           ...(effect.hasteEOT ? { hasteEOT: true } : {}),
+          ...(effect.hasteForever ? { hasteForever: true } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
           ...(effect.goadWhileSource ? { goadWhileSource: true } : {}),
         });
@@ -899,8 +901,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const id of ability?.batch ?? []) {
         const t = g.cards[id];
         if (!t || t.zone !== "battlefield") continue;
-        const put = addCounters(g, t, effect.kind, effect.count);
-        if (put > 0) log(g, null, `${cardName(g, t)} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
+        const name = cardName(g, t);
+        if (effect.tap && !t.tapped) {
+          tapCard(g, editCardOf(g, t));
+          log(g, null, `${name} est engagé(e).`);
+        }
+        const put = addCounters(g, g.cards[id]!, effect.kind, effect.count);
+        if (put > 0) log(g, null, `${name} reçoit ${plural(put, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       }
       break;
     }
