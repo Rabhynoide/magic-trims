@@ -266,9 +266,10 @@ export function flushTriggers(g: GameState): boolean {
           // Frontier Warmonger : une capacité par adversaire attaqué, avec les créatures qui l'attaquent (lui ou ses planeswalkers).
           if (trigger.condition.on === "attack" && trigger.condition.perOpponentDefender && event.type === "attackDeclared") {
             const defenders = [...new Set(Object.values(event.attackers))].filter((d) => opponentsOf(g, card.controllerId).some((p) => p.id === d));
+            const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events);
             for (const d of defenders) {
               const batch = Object.entries(event.attackers).filter(([, who]) => who === d).map(([id]) => id);
-              pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch, delayedPlayerId: d });
+              for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch], delayedPlayerId: d });
             }
             return;
           }

@@ -1078,6 +1078,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^if a creature you control dealing combat damage to a player causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", combatDamageToPlayer: true };
   }
+  // Isshin, Two Heavens as One : « If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. » (603.2d).
+  if (/^if a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
+    return { kind: "triggerDoubler", attacking: true };
+  }
   // Teysa Karlov : « If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time. » (603.2d, 700.4).
   if (/^if a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time$/i.test(l)) {
     return { kind: "triggerDoubler", dying: true };
@@ -1464,6 +1468,16 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
     if (pair) { result.push(...pair); continue; }
     const s = parseStaticLine(stripped);
     if (s) result.push(s);
+    // Windcrag Siege : « As ~ enters, choose Mardu or Jeskai. • Mardu — <doubleur> • Jeskai — … » : le doubleur de déclenchement
+    // d'une option ne compte que si elle a été choisie en arrivant (`onlyChosen`, comparé au `chosenType` du permanent).
+    const choice = /^As .+? enters, choose [A-Z][A-Za-z]+ or [A-Z][A-Za-z]+\.\s*(•.+)$/.exec(stripped);
+    if (choice) {
+      for (const bullet of choice[1]!.split("•").map((b) => b.trim()).filter(Boolean)) {
+        const opt = /^([A-Z][A-Za-z]+) — (.+)$/.exec(bullet);
+        const st = opt ? parseStaticLine(opt[2]!.trim()) : null;
+        if (st?.kind === "triggerDoubler") result.push({ ...st, onlyChosen: opt![1]! });
+      }
+    }
   }
   cache.set(key, result);
   return result;

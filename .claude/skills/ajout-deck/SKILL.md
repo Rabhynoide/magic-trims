@@ -19,7 +19,7 @@ Le prompt ne contient que les cartes **non gérées** (texte Oracle et phrases m
 
 ## Déroulé
 
-1. **Lire le prompt** : en-tête (version / commit du moteur ; si `main` a avancé, refaire `cardSupport` sur les cartes citées avant de coder), vue d'ensemble, notions transverses, familles avec issue `effet`, cartes « très uniques » en bas (à laisser de côté sauf demande).
+1. **Lire le prompt** : en-tête (version / commit du moteur ; si `main` a avancé, refaire `cardSupport` sur les cartes citées avant de coder), vue d'ensemble, notions transverses, familles avec issue `effet`, cartes « très uniques » en bas (« À faire en dernier » : à traiter quand même, le deck finit à 100 %), liste du deck (à enregistrer hors dépôt pour le test de bots ; peut aussi servir à `scripts/deck-oracle.mts`).
 2. **Fichier Oracle du test** (`packages/core/test/<deck>-oracle.json`, copie dans `/mnt/project-files/decks/`) : par script, jamais à la main ni de mémoire.
    - Liste du deck : celle du user (Moxfield, deckstats…), ou à défaut les cartes du prompt.
    - `npx tsx scripts/deck-oracle.mts <liste.txt> packages/core/test/<deck>-oracle.json` (bulk Scryfall en cache, voir **moteur-mesure** ; `--gaps` pour ne garder que les cartes non « full »).

@@ -842,6 +842,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       // la ligne n'est pas gérée (sinon la carte est comptée « full » à tort : Kira, Nadu, Mesmeric Sliver…).
       if (stat && "grantText" in stat && stat.grantText && !grantedTextsRead(stat.grantText, line, cardName)) stat = null;
     }
+    // Windcrag Siege : le doubleur d'une option choisie en arrivant (« • Mardu — … ») ne compte que si cette option a été choisie.
+    if (stat?.kind === "triggerDoubler" && chosenLines.has(line)) stat = { ...stat, onlyChosen: chosenLines.get(line)! };
     if (stat) result.statics.push(stat);
   }
   for (const t of result.triggers) {

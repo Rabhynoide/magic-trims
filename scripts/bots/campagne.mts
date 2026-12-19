@@ -6,7 +6,8 @@
 // Procédure complète : docs/campagne-bugs.md.
 // Decks : seuls les decks à 100 % auto (deckSupport) sont joués. Par défaut tous les préconstruits (packages/app/src/renderer/src/data/precons.json) ; --decks a,b : seulement ceux dont le nom ou le
 //   commandant contient a ou b ; --exclure x,y : retire ceux qui contiennent x ou y ; --lister : affiche les decks retenus et s'arrête ;
-//   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier.
+//   --listes DOSSIER : ajoute chaque fichier .txt (liste Moxfield / Archidekt) du dossier ;
+//   --adversaires N : avec --decks, complète avec N autres decks 100 % auto (choisis de façon répartie et stable parmi les autres), pour tester un deck contre des adversaires sans les nommer.
 // Sources : sans option, préconstruits + decks importés dans l'appli + decks partagés du groupe (tous à 100 % auto). --sources precons,importes,communaute en restreint la liste.
 //   Importés et connexion au groupe : lus dans miroir-campagne.json (écrit par l'appli dans son dossier de données ; --miroir CHEMIN pour un autre fichier) ; variables
 //   MAGIC_TRIMS_CENTRAL_URL / MAGIC_TRIMS_CENTRAL_TOKEN en remplacement. Aucun secret en argument. Source indisponible : signalée, la campagne continue.
@@ -71,7 +72,10 @@ const sources = lireSources(opt("sources"));
 const filtres = (opt("decks") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
 const exclus = (opt("exclure") ?? "").split(",").map((s) => foldName(s.trim())).filter(Boolean);
 const contient = (nom: string, commandants: string, qs: string[]) => qs.some((q) => foldName(nom).includes(q) || foldName(commandants).includes(q));
-const retenu = (nom: string, commandants: string) => (!filtres.length || contient(nom, commandants, filtres)) && !(exclus.length && contient(nom, commandants, exclus));
+const adversaires = num("adversaires", 0);
+const cible = (nom: string, commandants: string) => (!filtres.length || contient(nom, commandants, filtres)) && !(exclus.length && contient(nom, commandants, exclus));
+// --adversaires : tous les decks sont chargés, le tri entre cibles et adversaires se fait après le contrôle « 100 % auto ».
+const retenu = (nom: string, commandants: string) => adversaires > 0 || cible(nom, commandants);
 let specs = sources.includes("precons") ? allPreconSpecs() : [];
 const dossierListes = opt("listes");
 const listes: string[] = dossierListes ? readdirSync(dossierListes).filter((f) => /\.txt$/i.test(f)).sort().map((f) => join(dossierListes, f)) : [];
@@ -98,6 +102,17 @@ const decks = [...charges.decks, ...supplementaires.map(({ name, deck }) => ({ n
   return false;
 });
 decks.sort((a, b) => a.name.localeCompare(b.name));
+if (adversaires > 0) {
+  if (!filtres.length) throw new Error("--adversaires s'utilise avec --decks (le deck à tester).");
+  const cibles = decks.filter((d) => cible(d.name, d.deck.commanders.map((c) => c.name).join(" ")));
+  if (!cibles.length) throw new Error("Aucun deck 100 % auto ne correspond à --decks (voir --lister : les decks écartés sont listés en fin de sortie).");
+  const autres = decks.filter((d) => !cibles.includes(d));
+  // Répartis sur la liste triée par nom (stable d'une exécution à l'autre : la reprise d'une campagne reste possible).
+  const n = Math.min(adversaires, autres.length);
+  const choisis = Array.from({ length: n }, (_, i) => autres[Math.floor(((i + 0.5) * autres.length) / n)]!);
+  decks.splice(0, decks.length, ...cibles, ...choisis);
+  decks.sort((a, b) => a.name.localeCompare(b.name));
+}
 if (args.includes("--lister")) {
   console.log(`${decks.length} decks retenus (100 % auto ; ${sources.map((k) => `${decks.filter((d) => sourceDe.get(d.name) === k).length} ${LIBELLE_SOURCE[k]}`).join(", ")}) :\n${decks.map((d) => `  [${LIBELLE_SOURCE[sourceDe.get(d.name) ?? "precons"]}] ${d.name} (${d.deck.commanders.map((c) => c.name).join(" + ")})`).join("\n")}`);
   console.log(`\n${ecartes.length} deck(s) écarté(s) :\n${ecartes.map((e) => `  ${e.name} — ${e.raison}`).join("\n")}`);

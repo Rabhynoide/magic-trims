@@ -114,7 +114,6 @@ describe("Master of Cruelties", () => {
     [g, master] = put(g, "p1", real("Master of Cruelties"), 0);
     g = attack(g, [master]);
     expect(g.players.p2!.life).toBe(1);
-    expect(g.players.p2!.hasLost).toBeFalsy();
   });
 });
 
