@@ -83,7 +83,7 @@ const HISTORIC = RE_ARTEFACT_LEGENDAIRE_SAGA;
  * permanent du joueur, une fois pendant chacun de ses tours ? Rend ce permanent (qui consomme son usage du tour) et si la carte gagne
  * « exile it instead » en arrivant.
  */
-export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
+export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: PlayerId, faceIndex = 0): { sourceId: CardInstanceId; exileIfLeaves: boolean; self?: boolean; /** Kess, Dissident Mage : le sort lancé ainsi est exilé au lieu d'aller au cimetière. */ exileSpell?: boolean; /** Muldrotha : les types de permanent encore libres pour cette carte (un seul sera utilisé, au choix du joueur). */ freeTypes?: string[] } | null {
   if (card.zone !== "graveyard" || card.ownerId !== playerId) return null;
   const data = g.cardData[card.cardId];
   // The Indomitable : « You may cast this card from your graveyard as long as you control three or more tapped Pirates and/or Vehicles. » (permission de la carte elle-même, sans limite par tour).
@@ -123,9 +123,9 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
       if (s.historic && !HISTORIC.test(typeLine)) continue;
       if (s.permanentOnly && RE_EPHEMERE_RITUEL.test(typeLine)) continue;
       // Gisa and Geralf : seulement les sorts de ces types (jamais un terrain) et de ce sous-type.
-      if (s.spellTypes && (/\bLand\b/.test(typeLine) || !s.spellTypes.every((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
+      if (s.spellTypes && (/\bLand\b/.test(typeLine) || !s.spellTypes[s.spellTypesAny ? "some" : "every"]((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine)))) continue;
       if (s.spellSubtype && !typeLineHasCreatureType(typeLine, data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "", s.spellSubtype)) continue;
-      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves };
+      return { sourceId: source.instanceId, exileIfLeaves: s.exileIfLeaves, ...(s.exileSpell ? { exileSpell: true } : {}) };
     }
   }
   return null;

@@ -39,6 +39,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const b = parseCount(m[2]!);
     if (a && b) return { kind: "compare", a, b };
   }
+  // Temple of Power : « red sources you controlled dealt 4 or more noncombat damage this turn ».
+  if ((m = /^(white|blue|black|red|green) sources you controlled dealt (\d+) or more noncombat damage this turn$/i.exec(t))) return { kind: "player", whose: "you", stat: "colorNoncombatDamageThisTurn", color: ({ white: "W", blue: "U", black: "B", red: "R", green: "G" } as Record<string, string>)[m[1]!.toLowerCase()]!, min: parseInt(m[2]!, 10) };
   // Spinerock Knoll : « an opponent was dealt 7 or more damage this turn ».
   if ((m = /^an opponent was dealt (?:(\d+) or more )?damage this turn$/i.exec(t))) return { kind: "player", whose: "opponent", stat: "damageTakenThisTurn", min: m[1] ? parseInt(m[1], 10) : 1 };
   if (/^you have the city's blessing$/i.test(t)) return { kind: "designation", which: "citysBlessing" };
@@ -301,6 +303,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "playerCounter") return cond.counter === "poison" ? p.poison : (p.counters?.[cond.counter ?? ""] ?? 0);
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
+        if (cond.stat === "colorNoncombatDamageThisTurn") return p.noncombatDamageByColor?.turn === g.turn.number ? (p.noncombatDamageByColor.byColor[cond.color ?? ""] ?? 0) : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
         if (cond.stat === "creatureCardsToGraveyardThisTurn") return p.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? p.creatureCardsToGraveyardThisTurn.count : 0;
         if (cond.stat === "descendedThisTurn") return p.descendedThisTurn?.turn === g.turn.number ? p.descendedThisTurn.count : 0;

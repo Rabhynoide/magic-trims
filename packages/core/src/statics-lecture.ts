@@ -194,6 +194,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   if (/^you have no maximum hand size$/i.test(l)) return { kind: "noMaxHandSize" };
+  // Library of Leng : « If an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard. » (614.1a, 701.9 : pas pour une défausse payée en coût ni pour la taille maximale de main).
+  if (/^if an effect causes you to discard a card, discard it, but you may put it on top of your library instead of into your graveyard$/i.test(l)) return { kind: "discardToLibraryTop" };
   if (/^you draw cards from the bottom of your library rather than the top$/i.test(l)) return { kind: "drawFromBottom" };
   if ((m = /^(as long as you're the monarch, )?damage doesn't cause you to lose life$/i.exec(l))) return { kind: "damageNoLifeLoss", ...(m[1] ? { monarch: true } : {}) };
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/i.test(l)) return { kind: "villainExtra" };
@@ -797,6 +799,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Gisa and Geralf : « Once during each of your turns, you may cast a Zombie creature spell from your graveyard. »
   if ((m = /^once during each of your turns, you may cast an? (?:(?!artifact|creature|enchantment|planeswalker)([a-z]+) )?(artifact|creature|enchantment|planeswalker) spell from your graveyard$/i.exec(l))) {
     return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, spellTypes: [m[2]!.toLowerCase()], ...(m[1] ? { spellSubtype: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() } : {}) };
+  }
+  // Kess, Dissident Mage : « Once during each of your turns, you may cast an instant or sorcery spell from your graveyard. If a spell cast this way would be put into your graveyard, exile it instead. » (614.1a : remplacement sur le sort lancé ainsi).
+  if ((m = /^once during each of your turns, you may cast an? (instant or sorcery|instant|sorcery) spell from your graveyard(\. if a spell cast this way would be put into your graveyard, exile it instead)?$/i.exec(l))) {
+    return { kind: "playFromGraveyard", historic: false, permanentOnly: false, once: "yourTurn", exileIfLeaves: false, spellTypes: m[1]!.toLowerCase().split(" or "), spellTypesAny: true, ...(m[2] ? { exileSpell: true } : {}) };
   }
   // Defiler of Faith : « As an additional cost to cast white permanent spells, you may pay 2 life. Those spells cost {W} less to cast if you paid life this way. This effect reduces only the amount of white mana you pay. »
   if ((m = /^as an additional cost to cast (white|blue|black|red|green) permanent spells, you may pay (\d+) life\. those spells cost \{([WUBRG])\} less to cast if you paid life this way\. this effect reduces only the amount of (white|blue|black|red|green) mana you pay$/i.exec(line.replace(/\.$/, "").trim())) && COLOR_WORDS[m[1]!.toLowerCase()] === m[3]!.toUpperCase() && m[1]!.toLowerCase() === m[4]!.toLowerCase()) {

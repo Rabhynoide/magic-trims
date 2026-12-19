@@ -180,7 +180,7 @@ export const actions_jeu: { [T in "playLand" | "foretell" | "revealMiracle" | "o
     if (info.life > 0) payLife(g, actor, info.life);
     if (chosen && info.discard) {
       const n = cardName(g, chosen);
-      discardCard(g, chosen.instanceId);
+      discardCard(g, chosen.instanceId, { cost: true });
       log(g, actor.id, `${actor.name} défausse ${n}.`);
     } else if (chosen) {
       addRevealed(g, chosen, g.turnOrder);

@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -126,17 +126,41 @@ export function insertAt(list: CardInstanceId[], id: CardInstanceId, zone: Zone,
 export const FINALITY = "finality";
 
 
-/** Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis. */
-export function discardCard(g: GameState, cardId: CardInstanceId): void {
+/**
+ * Défausse une carte de la main (701.9) : elle va au cimetière de son propriétaire, puis l'événement « discarded » est émis.
+ * `cost` : défausse payée en coût (ou imposée par la taille maximale de main), qui n'est pas « causée par un effet » (Library of Leng).
+ */
+export function discardCard(g: GameState, cardId: CardInstanceId, opts: { cost?: boolean } = {}): void {
   const c = getCard(g, cardId);
   const playerId = c.ownerId;
+  const madness = c.zone === "hand" && !!madnessCost(g.cardData[c.cardId], c.faceIndex);
+  // Library of Leng (614.1a) : « discard it, but you may put it on top of your library instead » ; avec la folie, le joueur choisit le remplacement appliqué (616.1).
+  const leng = c.zone === "hand" && !opts.cost && controls(g, playerId, "discardToLibraryTop");
+  let where = (madness ? "madness" : "graveyard") as "graveyard" | "library" | "madness";
+  if (leng) {
+    const options = [
+      ...(madness ? [{ id: "madness", label: "Exil (folie)" }] : []),
+      { id: "graveyard", label: "Cimetière" },
+      { id: "library", label: "Dessus de la bibliothèque" },
+    ];
+    where = askReplacementChoice(playerId, `${cardName(g, c)} est défaussée : où la mettre ?`, options, madness ? "madness" : "library") as typeof where;
+  }
   // Folie (702.35a) : défaussée en exil plutôt qu'au cimetière (remplacement), puis une capacité déclenchée permet de la lancer.
-  if (c.zone === "hand" && madnessCost(g.cardData[c.cardId], c.faceIndex)) {
+  if (where === "madness") {
     const exiled = moveCardTo(g, cardId, "exile", "top");
     if (exiled.zone === "exile") {
       log(g, null, `${cardName(g, exiled)} est défaussée en exil (folie).`);
       emit(g, { type: "discarded", playerId, cardId });
       emit(g, { type: "madnessExiled", cardId });
+      return;
+    }
+  }
+  if (where === "library") {
+    const name = cardName(g, c);
+    const moved = moveCardTo(g, cardId, "library", "top");
+    if (moved.zone === "library") {
+      log(g, null, `${name} est défaussée sur le dessus de la bibliothèque de ${g.players[playerId]!.name}.`);
+      emit(g, { type: "discarded", playerId, cardId });
       return;
     }
   }

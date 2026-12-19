@@ -621,7 +621,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
           break;
         case "discard":
           log(g, actor.id, `${actor.name} défausse ${list}${cost.random ? " (au hasard)" : ""} pour lancer ${name}.`);
-          for (const c of cards) discardCard(g, c.instanceId);
+          for (const c of cards) discardCard(g, c.instanceId, { cost: true });
           break;
         case "bounce":
           for (const c of cards) moveCardTo(g, c.instanceId, "hand", "top");
@@ -652,7 +652,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     }
     if (discardedForCost) {
       log(g, actor.id, `${actor.name} défausse ${cardName(g, discardedForCost)} pour lancer ${name}.`);
-      discardCard(g, discardedForCost.instanceId);
+      discardCard(g, discardedForCost.instanceId, { cost: true });
     }
     // Quilled Greatwurm : le joueur choisit un à un les marqueurs retirés parmi ses créatures.
     if (gyCast?.removeCounters) {
@@ -706,7 +706,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (squadPaid.length > 0) {
       log(g, actor.id, `${actor.name} ${kickInfo?.discard ? "défausse" : "exile de son cimetière"} ${squadPaid.map((c) => cardName(g, c)).join(", ")} (escouade de ${name}).`);
       for (const c of squadPaid) {
-        if (kickInfo?.discard) discardCard(g, c.instanceId);
+        if (kickInfo?.discard) discardCard(g, c.instanceId, { cost: true });
         else moveCardTo(g, c.instanceId, "exile", "top");
       }
     }

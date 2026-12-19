@@ -6,7 +6,7 @@ import { parseToken, type Effect, type Target } from "./effects.js";
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
+import { colorsOf, hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { applyRetraitEffect } from "./spell-exec/retrait.js";
 import { applyBibliothequeEffect } from "./spell-exec/bibliotheque.js";
@@ -135,6 +135,19 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     // Undead Alchemist : remplacées par de la meule (déjà écrite au journal), pas prévenues.
     if (!applied.some((id) => id.startsWith("combatDamageToMill:"))) log(g, null, `Les blessures de ${sourceName} sont prévenues.`);
     return 0;
+  }
+  // Temple of Power : blessures non liées au combat infligées ce tour par les sources de chaque couleur que contrôle ce joueur (couleur au moment des blessures, 609.7).
+  if (!from.combat && g.players[from.controllerId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
+    const c = from.creature ?? (from.sourceId ? g.cards[from.sourceId] : undefined);
+    const obj = c?.ability ? g.cards[c.ability.sourceId] : c;
+    const colors = from.lastKnown?.colors ?? (obj ? colorsOf(g, obj) : (from.colors ?? []));
+    if (colors.length > 0) {
+      const p = g.players[from.controllerId]!;
+      const prev = p.noncombatDamageByColor?.turn === g.turn.number ? p.noncombatDamageByColor.byColor : {};
+      const byColor = { ...prev };
+      for (const col of new Set(colors)) byColor[col] = (byColor[col] ?? 0) + amount;
+      p.noncombatDamageByColor = { turn: g.turn.number, byColor };
+    }
   }
   // « Whenever ~ deals damage » (Mourning Thrull) : la source, son contrôleur et le destinataire.
   if (from.sourceId && g.cards[from.sourceId] && (t.kind === "player" || g.cards[t.id]?.zone === "battlefield")) {
