@@ -73,6 +73,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Rakdos, the Showstopper (cartes délicates : Krark's Thumb, copies, remplacements, exil lié) | `docs/regles/deck-rakdos-delicates.md` | 9 |
 | Deck Toph, the First Metalbender (cartes délicates : Gogo, Liquimetal Torque, Roaming Throne) | `docs/regles/deck-toph-delicates.md` | 3 |
 | Deck Rin and Seri, Inseparable (cartes délicates : Jinnie Fay, Mirror Entity, Skyknight Squire) | `docs/regles/deck-rin-seri-delicates.md` | 3 |
+| Deck Atraxa, Praetors' Voice (cartes délicates : Might of Old Krosa, Bring the Ending, Ixhel) | `docs/regles/deck-atraxa-delicates.md` | 3 |
 | Deck Urza, Lord High Artificer (cartes délicates : Narset's Reversal, Worldwalker Helm, Stridehangar Automaton, Tezzeret the Seeker, Portal to Phyrexia) | `docs/regles/deck-urza-delicates.md` | 4 |
 | Deck Urza, Lord High Artificer (cartes simples : Mox Opal, Karn, Radiant Lotus, Forensic Gadgeteer, Jin-Gitaxias, The Reality Chip, Liberator, Tezzeret Artifice Master, Fomori Vault…) | `docs/regles/deck-urza-simples.md` | 13 |
 | Familles d'effets, cartes délicates (#73 #75 #77 #93 #94 : retours en fin de tour, Véhicule nommé, provocation durable, monarque, dernière information connue à la mort, historique, mise hors phase, jouer depuis l'exil, donjons) | `docs/regles/familles-delicates.md` | 26 |

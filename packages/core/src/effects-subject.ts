@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|defending player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -48,6 +48,12 @@ export function perPlayerCount(text: string): Amount | null {
 
 /** « each player » → `"all"`… ; la cible (« target player ») n'est créée qu'au moment de l'appel (elle modifie la liste des cibles). */
 function resolveSubject(word: string, target: (spec: TargetSpec) => number, lastTarget: () => number, lastPlayer: () => number): Who | null {
+  // Ixhel, Scion of Atraxa (Corrupted) : « each opponent who has three or more poison counters » (compté à la résolution).
+  const counted = /^each opponent who has (\w+) or more (poison|rad|experience) counters$/i.exec(word);
+  if (counted) {
+    const n = amount(counted[1]!);
+    return typeof n === "number" && Number.isInteger(n) ? { opponentsWith: { counter: counted[2]!.toLowerCase(), atLeast: n } } : null;
+  }
   switch (word.toLowerCase()) {
     case "you":
       return "you";
@@ -140,6 +146,11 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
   if (/^mills? twice X cards$/i.test(rest)) return [{ type: "mill", who: who(), count: { q: { xPaid: true }, times: 2 } }];
   if ((m = /^mills? cards equal to (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
   if ((m = /^mills? X cards?, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "mill", who: who(), count: q(m[1]!)! }];
+  // Exiler le dessus de sa bibliothèque (406.3) : « each opponent … exiles the top card of their library face down » (Ixhel, Scion of Atraxa).
+  if ((m = new RegExp(`^exiles? the top (?:card|${NUM} cards) of (?:their|your) library( face down)?$`, "i").exec(rest))) {
+    const n = m[1] ? amount(m[1]) : 1;
+    if (typeof n === "number") return [{ type: "exileTop", who: who(), count: n, ...(m[2] ? { faceDown: true } : {}) }];
+  }
   // Mélanger (701.20) : « shuffles ».
   if (/^shuffles?$/i.test(rest)) return [{ type: "shuffle", who: who() }];
   // Énergie (122.1b) : « you get {E}{E} », « that player gets {E} », « you get that many {E} ».
@@ -207,6 +218,8 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
   if (!split) return null;
   const subject = split[1]!;
   const rest = split[2]!;
+  // « each opponent who has … counters » : seulement pour les effets qui comptent leurs joueurs à la résolution (`whoOf`).
+  const counted = /^each opponent who has /i.test(subject);
   // « its controller » sans cible précédente : on ne devine pas (la phrase reste « non reconnue »).
   if (/^its controller$/i.test(subject) && lastTarget() < 0) return null;
   // Deux passes : la première (à blanc) vérifie que toute la phrase se lit, sans créer de cible ; la seconde produit les effets.
@@ -241,7 +254,8 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
     }
     return null;
   };
-  if (!run(() => 0, lastTarget)) return null;
+  const dry = run(() => 0, lastTarget);
+  if (!dry || (counted && !dry.every((e) => COUNTED_SUBJECT_EFFECTS.has(e.type)))) return null;
   return run(target, lastTarget);
 }
 
@@ -251,6 +265,9 @@ function parsePlayerSentenceWith(s: string, target: (spec: TargetSpec) => number
   if (!split) return null;
   return parseVerb(split[2]!, () => resolveSubject(split[1]!, target, lastTarget, lastPlayer)!, lastTarget, split[1]!);
 }
+
+/** Effets dont les joueurs sont lus par `whoOf` à la résolution : seuls à accepter le sujet « each opponent who has N or more … counters ». */
+const COUNTED_SUBJECT_EFFECTS = new Set(["draw", "life", "mill", "exileTop", "poison", "playerCounters"]);
 
 const PLAYER_EFFECTS = new Set(["draw", "life", "discardPlayers", "discardHand", "mill", "shuffle", "namedToken", "token", "sacrificeMany", "poison", "playerCounters"]);
 

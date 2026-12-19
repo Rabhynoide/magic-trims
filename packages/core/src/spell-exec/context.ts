@@ -1,5 +1,6 @@
 import { addContinuousEffect } from "../layers.js";
 import { editCard } from "../etat-copie.js";
+import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
@@ -380,6 +381,11 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       const p = id ? g.players[id] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }
+    // Ixhel, Scion of Atraxa : « each opponent who has three or more poison counters » (compté à la résolution).
+    if ("opponentsWith" in who) {
+      const { counter, atLeast } = who.opponentsWith;
+      return apnap(opponentsOf(g, caster.id).filter((p) => playerCounterAmount(p, counter) >= atLeast));
+    }
     if ("villain" in who) return villainChoosers(g, source, who);
     if ("controllerOf" in who) {
       const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
@@ -394,7 +400,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       }
       return apnap(ps);
     }
-    const p = player(who.target);
+    const p = "target" in who ? player(who.target) : undefined;
     return p ? [p] : [];
   };
   // Copie à l'écriture : les cartes rendues aux effets (cibles, permanents concernés) sont modifiables d'emblée, la

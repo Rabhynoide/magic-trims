@@ -1,4 +1,4 @@
-import { counterLabel } from "./counters.js";
+import { counterLabel, playerCounterAmount } from "./counters.js";
 import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
 import { cantBeCountered, proliferateCount } from "./statics.js";
 import { parseTypeLine, characteristics } from "./layers.js";
@@ -20,7 +20,9 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
   // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
   if (effect.type === "counter" && (effect.unlessPay || effect.unlessPayPer)) {
     const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
-    if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t)) {
+    // Bring the Ending (Corrupted) : le contrôleur du sort a assez de marqueurs, le sort est contrecarré sans paiement possible.
+    const noPay = !!t && !!effect.noPayIf && playerCounterAmount(g.players[t.controllerId]!, effect.noPayIf.counter) >= effect.noPayIf.atLeast;
+    if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t) && !noPay) {
       // Montant variable (Oppressive Will, Spell Rupture) : lu maintenant, à la résolution ; un montant nul se paie sans rien dépenser.
       let cost = effect.unlessPay ?? "";
       if (effect.unlessPayPer) {

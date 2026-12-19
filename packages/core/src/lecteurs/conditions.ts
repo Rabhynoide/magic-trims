@@ -426,6 +426,13 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^(?:addendum — )?if you cast ~ during your main phase, (.+)$/i.exec(s))) {
     c.pendingMainPhase = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
+    // Might of Old Krosa : « If you cast this spell during your main phase, that creature gets +4/+4 until end of turn instead » :
+    // la phrase d'avant n'a lieu que sinon (608.2e).
+    const instead = /^(.+?),? instead$/i.exec(s);
+    if (instead && c.previousStart < c.sentenceStart) {
+      s = c.s = instead[1]!;
+      c.pendingMainPhaseInstead = { from: c.previousStart, to: c.sentenceStart };
+    }
   }
   // « … put a +1/+1 counter on each of those creatures and they gain vigilance until end of turn » : les créatures de l'effet précédent.
   const previous = result.effects.at(-1);
