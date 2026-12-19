@@ -474,6 +474,7 @@ function layerEffects(g: GameState, card: CardInstance, sources: CardInstance[],
             },
           });
         }
+        if (s.everyCreatureType) out.push({ id: `${id}:changeling`, group, layer: 4, timestamp, exists, affects: applies, affectsOne: appliesOne, apply: (o) => ({ ...o, changeling: true }) });
         if (s.loseKeywords) {
           const gone = s.loseKeywords;
           const forbid = s.forbid;

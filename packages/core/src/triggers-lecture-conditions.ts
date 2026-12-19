@@ -484,6 +484,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^one or more creatures you control(?: with base power (\d+))? deal combat damage to (a player|one or more players)$/i.exec(t))) {
     return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, ...(m[1] ? { basePower: parseInt(m[1], 10) } : {}), ...(m[2]!.toLowerCase() === "a player" ? {} : { oncePerBatch: true }) };
   }
+  // Kutzil, Malamet Exemplar : « one or more creatures you control each with power greater than its base power deal combat damage to a player ».
+  if (/^one or more creatures you control each with power greater than (?:its|their) base power deals? combat damage to a player$/i.test(t)) {
+    return { on: "combatDamage", self: false, creature: "you", player: "any", batched: true, powerAboveBase: true };
+  }
   // The Beast, Deathless Prince : « a creature deals combat damage to its owner ».
   if (/^a creature deals combat damage to its owner$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "any", toOwner: true };
   // The Rani : « a goaded creature deals combat damage to one of your opponents ».

@@ -50,6 +50,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Deck Grand Larceny (cartes délicates) | `docs/regles/deck-grand-larceny-delicates.md` | 7 |
 | Deck The Prismatic Bridge (cartes délicates) | `docs/regles/deck-prismatic-bridge-delicates.md` | 14 |
 | Deck The Prismatic Bridge (cartes simples) | `docs/regles/deck-prismatic-bridge-simples.md` | 8 |
+| Deck Rin and Seri, Inseparable (cartes simples) | `docs/regles/deck-rin-and-seri-simples.md` | 9 |
 | Deck Ulalek, Fused Atrocity (cartes délicates) | `docs/regles/deck-ulalek-delicates.md` | 6 |
 | Deck Ulalek, Fused Atrocity (cartes simples) | `docs/regles/deck-ulalek-simples.md` | 7 |
 | Deck Thrun, Breaker of Silence | `docs/regles/deck-thrun.md` | 8 |

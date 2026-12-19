@@ -6,7 +6,7 @@ import { formatMana, parseManaCost } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, type AdditionalCost, spellEffectsOf, flattenModes, kickerEffects, type KickState, modesAtCast, modesCost, modesTargeted, auraTarget, permanentLabel, printedAdditionalCost } from "./effects.js";
 import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
-import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
+import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
 import { colorsOf, creatureStats, isCreature } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
@@ -744,7 +744,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * (castCost.match(/\{X\}/g)?.length ?? 0),
       fromHand,
       hasX: /\{X\}/.test(castCost),
-      ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) ? { changeling: true } : {}),
+      ...(/^Changeling\b/m.test(faceData?.oracleText ?? data.oracleText) || (/\bCreature\b/.test(typeLine) && everyCreatureTypeSpells(g, actor.id)) ? { changeling: true } : {}),
       ...(fromZone ? { zone: fromZone } : {}),
       manaSpent: payment.spent.length + assisted,
     };

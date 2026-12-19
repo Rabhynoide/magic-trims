@@ -230,6 +230,8 @@ export interface ManaTapEffect {
   monarch?: boolean;
   /** Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C} » : seulement si le mana produit contient ce mana. */
   produces?: ManaType;
+  /** Roxanne, Starfall Savant : « Whenever you tap an artifact token for mana » : seulement un jeton. */
+  tokenOnly?: boolean;
 }
 
 export function manaTapEffect(line: string): ManaTapEffect | null {
@@ -241,6 +243,9 @@ export function manaTapEffect(line: string): ManaTapEffect | null {
   // Kinnan, Bonder Prodigy : « Whenever you tap a nonland permanent for mana, add one mana of any type that permanent produced. »
   let m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that \w+ produced\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "sameType" } };
+  // Roxanne, Starfall Savant : « Whenever you tap an artifact token for mana, add one mana of any type that artifact token produced. »
+  m = /^Whenever (you|a player) taps? an? (artifact) token for mana, (?:that player )?adds? (?:one|an additional one) (?:additional )?mana of any type that artifact token produced\.$/i.exec(text);
+  if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: "Artifact", add: { kind: "sameType" }, tokenOnly: true };
   // Forsaken Monument : « Whenever you tap a permanent for {C}, add an additional {C}. »
   m = /^Whenever (you|a player) taps? an? (\w+|nonland permanent) for \{([WUBRGC])\}, (?:that player )?adds? (?:an|one) additional \{([WUBRGC])\}\.$/i.exec(text);
   if (m) return { who: m[1]!.toLowerCase() === "you" ? "you" : "player", source: source(m[2]!), add: { kind: "mana", mana: m[4] as ManaType }, produces: m[3] as ManaType };

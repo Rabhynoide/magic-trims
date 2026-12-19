@@ -54,7 +54,7 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
   const pool = owner.manaPool;
   const only = cardManaRestrictions(g, card)[choice];
   const typeLine = faceTypeLine(g, card, card.faceIndex);
-  const effects = manaTapEffectsFor(g, owner.id, typeLine).filter((e) => !e.produces || mana.includes(e.produces));
+  const effects = manaTapEffectsFor(g, owner.id, typeLine, card.isToken).filter((e) => !e.produces || mana.includes(e.produces));
   // Mana Reflection, Nyxbloom Ancient : le mana produit est multiplié (remplacement).
   const factor = effects.reduce((f, e) => (e.add.kind === "multiply" ? f * e.add.factor : f), 1);
   const produced = Array.from({ length: factor }, () => mana).flat();
@@ -214,7 +214,7 @@ export function manaSurelyShort(
     // Comme `tapForMana` : le mana produit multiplié (Mana Reflection), puis le mana en plus (Mana Flare, Crypt Ghast).
     let factor = 1;
     let extra = 0;
-    for (const e of manaTapEffectsFor(g, actor.id, typeLine)) {
+    for (const e of manaTapEffectsFor(g, actor.id, typeLine, card.isToken)) {
       if (e.produces && !colors.has(e.produces)) continue;
       if (e.add.kind === "multiply") factor *= e.add.factor;
       else {
@@ -428,7 +428,7 @@ function grantedManaAbilities(g: GameState, card: CardInstance, typeLine: string
 
 
 /** Les effets « quand vous engagez un terrain pour du mana » qui s'appliquent à ce permanent engagé par ce joueur. */
-function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): ManaTapEffect[] {
+function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string, isToken = false): ManaTapEffect[] {
   const effects: ManaTapEffect[] = [];
   for (const pid of g.turnOrder) {
     for (const id of g.players[pid]?.zones.battlefield ?? []) {
@@ -439,7 +439,7 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string): Ma
       if (!/for (?:mana|\{[WUBRGC]\})/.test(text)) continue;
       for (const line of text.split("\n")) {
         const effect = manaTapEffect(line);
-        if (!effect || !manaTapSourceFits(effect, typeLine)) continue;
+        if (!effect || !manaTapSourceFits(effect, typeLine) || (effect.tokenOnly && !isToken)) continue;
         if (effect.who === "you" && other.controllerId !== tapper) continue;
         if (effect.monarch && g.monarch !== other.controllerId) continue;
         effects.push(effect);
