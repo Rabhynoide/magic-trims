@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { counterLabel, faceTexts, otherFaceIndex, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { counterLabel, faceTexts, otherFaceIndex, rappelsMotsCles, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { cardData, cardImage, cardName } from "../cards";
 import { useUi } from "../ui-store";
 import { AbilityPanel } from "./AbilityPanel";
@@ -72,6 +72,7 @@ export function CardZoom(props: { view: GameView }) {
   const { width, height } = zoomSize();
   const ft = data ? faceTexts(data, shown.faceIndex) : null;
   const markers = showOther ? [] : cardMarkers(card);
+  const rappels = data && !card.faceDown ? rappelsMotsCles(data, shown.faceIndex) : [];
   const hints = [other !== null ? `F : ${showOther ? "face d'origine" : "autre face"}` : "", data ? `T : ${texts ? "image" : "textes"}` : ""].filter(Boolean).join(" · ");
 
   return (
@@ -99,9 +100,18 @@ export function CardZoom(props: { view: GameView }) {
           )
         )}
       </div>
-      {(markers.length > 0 || hints) && (
+      {(markers.length > 0 || hints || rappels.length > 0) && (
         <div className="zoom-markers" style={{ left, top: top + height + 6, width }}>
           {markers.length > 0 && <div data-testid="zoom-markers">Marqueurs : {markers.join(" · ")}</div>}
+          {rappels.length > 0 && (
+            <ul className="zoom-keywords" data-testid="zoom-keywords">
+              {rappels.map((r) => (
+                <li key={r.motCle}>
+                  <strong>{r.motCle}</strong> : {r.definition}
+                </li>
+              ))}
+            </ul>
+          )}
           {hints && <div className="zoom-hints">{hints}</div>}
         </div>
       )}

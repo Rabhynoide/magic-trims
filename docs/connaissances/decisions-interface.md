@@ -15,3 +15,5 @@ Détail des choix d'interface (goûts et demandes du user). Lu par la compétenc
 ## Barre du bas et raccourcis (décision du user, 2026-12-10)
 
 Conception : barre du bas = touches 1 (OK / Passer / Valider, Entrée idem), 3 Oui, 4 Non ; 2, 5, 6, 0 = passages automatiques (fil moteur). Les boutons des questions portent `data-raccourci="ok|oui|non"` (le raccourci clique le premier actif). Arrêts : clic sur les étapes de la frise (`RESPONSE_STEPS`), plus de menu « Arrêts ». Engrenage ⚙ = « Choisir mes sources de mana ». Retirés : 8, Z, Q, W, CTRL, « Texte complet ». Reste : 3/4 pour la règle des légendes (plusieurs choix) non branchés ; 2, 5, 0 désactivés jusqu'à la PR moteur.
+
+- **Rappel des mots-clés au survol** (demande du user, 19/12) : sous la carte agrandie (`CardZoom.tsx`), liste « Mot-clé : définition » en français pour les mots-clés de la face (`core/src/mots-cles-rappel.ts`, `rappelsMotsCles`). Définitions écrites à la main d'après `docs/cr/glossaire.md` (le test vérifie que chaque nom y figure). Pour en ajouter un : une ligne dans `MOTS_CLES_RAPPEL`. Pas de scénario e2e (le survol n'en avait pas encore).

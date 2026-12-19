@@ -20,6 +20,7 @@ import {
   timeoutAction,
   type ClockState,
   createGame,
+  buildRecap,
   evaluateOutcome,
   formatForMode,
   GAME_MODES,
@@ -1388,6 +1389,7 @@ export class GameHost {
     const durationMs = this.elapsedMs();
     const names = new Map(this.players.map((p) => [p.id, p.name]));
     const eliminatedOf = (id: PlayerId) => outcome?.eliminated[id] ?? game.players[id]?.lostReason;
+    const recap = buildRecap(game, outcome?.eliminated ?? {});
     const summary: GameSummary = {
       id: this.gameId,
       mode: game.settings.mode,
@@ -1405,6 +1407,7 @@ export class GameHost {
         };
       }),
       winners: (outcome?.winners ?? []).map((id) => names.get(id) ?? id),
+      ...(recap ? { recap } : {}),
     };
     const { cardData, ...state } = game;
     const hostPlayer = this.players.find((p) => p.isHost);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatDuration, GAME_MODES, playerStats, type GameHistoryEntry } from "@magic-trims/core";
+import { deckStats, formatDuration, GAME_MODES, playerStats, winRate, type GameHistoryEntry } from "@magic-trims/core";
 import { session } from "../session";
 import { storage } from "../storage";
 
@@ -55,6 +55,7 @@ export function HistoryPanel() {
   };
 
   const stats = playerStats(games);
+  const decks = deckStats(games);
 
   return (
     <section className="panel history">
@@ -74,13 +75,40 @@ export function HistoryPanel() {
       {status === "ok" && games.length === 0 && <p className="deck-empty hint">Aucune partie enregistrée pour l'instant.</p>}
       {games.length > 0 && (
         <>
-          <div className="history-stats">
+          <div className="history-stats" data-testid="stats-joueurs">
             {stats.map((s) => (
-              <span key={s.name} className="history-stat">
-                <strong>{s.name}</strong> {s.wins} victoire{s.wins > 1 ? "s" : ""} sur {s.games} partie{s.games > 1 ? "s" : ""}
+              <span key={s.name} className="history-stat" data-testid="stat-joueur" data-joueur={s.name}>
+                <strong>{s.name}</strong> {s.wins} victoire{s.wins > 1 ? "s" : ""} sur {s.games} partie{s.games > 1 ? "s" : ""} ({winRate(s.wins, s.games)} %)
+                {s.kills > 0 && <>, {s.kills} élimination{s.kills > 1 ? "s" : ""}</>}
+                {s.damage > 0 && <>, {s.damage} blessures infligées</>}
               </span>
             ))}
           </div>
+          <details className="history-decks" data-testid="stats-decks">
+            <summary>Statistiques par deck ({decks.length})</summary>
+            <table className="deck-table">
+              <thead>
+                <tr>
+                  <th>Deck</th>
+                  <th>Parties</th>
+                  <th>Victoires</th>
+                  <th>Taux</th>
+                  <th>Joué par</th>
+                </tr>
+              </thead>
+              <tbody>
+                {decks.map((d) => (
+                  <tr key={d.deck} data-testid="stat-deck" data-deck={d.deck}>
+                    <td>{d.deck}</td>
+                    <td>{d.games}</td>
+                    <td>{d.wins}</td>
+                    <td>{winRate(d.wins, d.games)} %</td>
+                    <td>{d.players.join(", ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
           <div className="deck-table-wrap">
             <table className="deck-table history-table">
               <thead>
@@ -111,6 +139,26 @@ export function HistoryPanel() {
                           {p.eliminated && <span className="hint"> ({p.eliminated})</span>}
                         </div>
                       ))}
+                      {g.recap && (
+                        <details className="history-recap" data-testid="recap-historique">
+                          <summary>Récapitulatif</summary>
+                          {g.recap.eliminations.map((e) => (
+                            <div key={e.player}>
+                              {e.player} : {e.by ? `éliminé par ${e.by} (${e.source})` : e.reason}
+                            </div>
+                          ))}
+                          {g.recap.biggestTurn && (
+                            <div>
+                              Plus gros tour : {g.recap.biggestTurn.player} ({g.recap.biggestTurn.amount} blessures, tour {g.recap.biggestTurn.turn})
+                            </div>
+                          )}
+                          {g.recap.mvp && (
+                            <div>
+                              Carte MVP : {g.recap.mvp.card} ({g.recap.mvp.player}, {g.recap.mvp.amount} blessures)
+                            </div>
+                          )}
+                        </details>
+                      )}
                     </td>
                     <td>
                       {g.logSize > 0 ? (
