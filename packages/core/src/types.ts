@@ -196,7 +196,7 @@ type EffectMod =
   /** Couche 6 : perd ces mots-clés (« Target creature loses flying until end of turn »), 613.1f ; un effet plus récent qui les redonne l'emporte. */
   | { kind: "loseKeywords"; keywords: string[] }
   /** Couche 4 : gagne ces sous-types en plus des siens (amass : « it becomes an Orc in addition to its other types », 701.47). */
-  | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean }
+  | { kind: "addSubtypes"; subtypes: string[]; /** Otherworldly Escort : « It's a Spirit Detective. (It's no longer a Human.) » : ils remplacent ses types de créature (205.1b). */ replaceCreatureTypes?: boolean; /** Mirror Entity : « … and gain all creature types » (205.3m : tous les types de créature). */ allCreatureTypes?: boolean }
   /** Couche 4 : n'a plus que ces types de carte (« It's an enchantment. ») ; les sous-types des types perdus disparaissent (205.3d). */
   | { kind: "setCardTypes"; types: string[] }
   /** Couche 4 : gagne ces types de carte en plus des siens (Liquimetal Torque : « becomes an artifact in addition to its other types »), 205.1b. */

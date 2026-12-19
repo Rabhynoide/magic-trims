@@ -535,6 +535,16 @@ export function lireAnimation(c: Lecture): boolean {
       return true;
     }
   }
+  // Mirror Entity : « Until end of turn, creatures you control have base power and toughness X/X and gain all creature types. » (couches 4 et 7b ;
+  // 611.2c : les créatures touchées sont celles contrôlées à la résolution ; 205.3m : tous les types de créature).
+  if ((m = /^until end of turn, (.+?) have base power and toughness (\d+|X)\/(\d+|X) and gain all creature types$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[1]!);
+    const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
+    if (filter && filter.types.includes("creature") && filter.controller === "you") {
+      result.effects.push({ type: "setBasePT", filter, power: pt(m[2]!), toughness: pt(m[3]!), allCreatureTypes: true });
+      return true;
+    }
+  }
   // Tanazir Quandrix : « you may have the base power and toughness of other creatures you control become equal to ~'s power and toughness until end of turn ».
   if ((m = /^(?:you may )?have the base power and toughness of (other )?(.+?) become equal to ~'s power and toughness until end of turn$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
     result.effects.push({ type: "setBasePT", filter: parsePermanentFilter(m[2]!)!, fromSource: true, ...(m[1] ? { exceptSelf: true } : {}) });

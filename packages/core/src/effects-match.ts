@@ -196,7 +196,7 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
     {
       ...(stats ?? {}),
       typeLine: card.faceDown ? "Creature" : cardTypeLine(g, card),
-      changeling: !card.faceDown && ((st.changeling && !st.noPrinted) || st.keywords.includes("changeling")),
+      changeling: (!card.faceDown && ((st.changeling && !st.noPrinted) || st.keywords.includes("changeling"))) || !!st.allCreatureTypes,
       colors: card.faceDown ? [] : st.colors,
       manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0),
       isToken: card.isToken,

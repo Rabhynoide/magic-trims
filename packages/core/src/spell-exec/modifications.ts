@@ -202,8 +202,11 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));
       if (list.length === 0) break;
-      addContinuousEffect(g, { layer: "7b", duration: effect.forever ? { type: "forever" } : effect.untilNextTurn ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
-      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
+      const duration = effect.forever ? ({ type: "forever" } as const) : effect.untilNextTurn ? ({ type: "untilTurnOf", playerId: caster.id } as const) : ({ type: "endOfTurn" } as const);
+      // Mirror Entity : tous les types de créature (couche 4), pour les mêmes créatures et la même durée.
+      if (effect.allCreatureTypes) addContinuousEffect(g, { layer: 4, duration, affected: list.map((c) => c.instanceId), mod: { kind: "addSubtypes", subtypes: [], allCreatureTypes: true } });
+      addContinuousEffect(g, { layer: "7b", duration, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness}${effect.allCreatureTypes ? " et tous les types de créature" : ""}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "loseAllAbilities": {

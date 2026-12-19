@@ -1,0 +1,9 @@
+# Deck Rin and Seri, Inseparable (cartes délicates)
+
+Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `docs/regles.md`. Fil Opus ; les cartes simples sont traitées dans un autre fil.
+
+| Règle | St. | Où | Écart | Issue |
+|---|---|---|---|---|
+| 611.3a / 613.1d / 613.1f « As long as this creature has three or more +1/+1 counters on it, it has flying and is a Knight in addition to its other types » : Skyknight Squire | R | statique `conditionalSelf` avec `addTypes` (`statics-lecture.ts`, condition « ~ has N or more … counters on it », `statics-conditions.ts`), couche 4 (`layers.ts`) | | #69 |
+| 611.2c / 613.1d / 613.4b / 205.3m « {X}: Until end of turn, creatures you control have base power and toughness X/X and gain all creature types » : Mirror Entity | R | effet `setBasePT` avec `allCreatureTypes` (`lecteurs/animation.ts`, `spell-exec/modifications.ts`), effet continu couche 4 `addSubtypes.allCreatureTypes` (`CardState.allCreatureTypes`, effacé par un effet plus récent qui fixe les types de créature) | | #69 |
+| 614.1a / 614.5 / 616.1 « If you would create one or more tokens, you may instead create that many 2/2 green Cat … with haste or that many 3/1 green Dog … with vigilance » : Jinnie Fay, Jetmir's Second | R | statique `tokenSubstitute` (`statics-lecture.ts`), `tokenReplacement` (`reducer-divers.ts`, question au joueur, ordre avec Divine Visitation par `resolveReplacements`) ; branché sur toutes les créations de jetons qui passent par `tokenCount` : `makeTokens`, jetons prédéfinis, de terrain, Rôles (`createReplacedTokens`), jetons copies (`copyTokenReplacement`) | jetons de l'Encore et de la Myriade : ni doublement ni remplacement (`ecarts.md`) ; le choix « garder / Chats / Chiens » est posé avant l'ordre des remplacements (même résultat possible) | |

@@ -635,6 +635,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "counterModify", creature: m[1] === "a creature", plusOne: m[2] === "that many plus one", ...(/artifact/i.test(m[1]!) ? { anyTypes: ["artifact", "creature"] } : {}) };
   // Winding Constrictor : « If you would get one or more counters, you get that many plus one of each of those kinds of counters instead. »
   if ((m = /^if you would get one or more counters, you get (that many plus one|twice that many) of each of those kinds of counters instead$/i.exec(l))) return { kind: "energyModify", plusOne: m[1] === "that many plus one", allKinds: true };
+  // Jinnie Fay, Jetmir's Second : « If you would create one or more tokens, you may instead create that many 2/2 green Cat creature tokens with haste or that many 3/1 green Dog creature tokens with vigilance. »
+  // (Forme stricte des jetons, lue ensuite par `parseToken` : « 2/2 green Cat creature tokens with haste ».)
+  {
+    const TOKEN = String.raw`\d+\/\d+ (?:white|blue|black|red|green|colorless)(?: and (?:white|blue|black|red|green))? (?:[A-Z][a-z]+ )+creature tokens(?: with [a-z]+(?:,? and [a-z]+|, [a-z]+)*)?`;
+    if ((m = new RegExp(`^if you would create one or more tokens, you may instead create that many (${TOKEN}) or that many (${TOKEN})$`).exec(l.charAt(0).toLowerCase() + l.slice(1)))) return { kind: "tokenSubstitute", tokens: [m[1]!, m[2]!] };
+  }
   if ((m = /^if one or more creature tokens would be created under your control, that many (.+ creature tokens?(?: with .+)?) are created instead$/i.exec(l))) return { kind: "tokenReplace", token: m[1]! };
   if (/^prevent all combat damage that would be dealt to and dealt by creatures you control$/i.test(l)) return { kind: "preventCombatCreatures" };
   if (/^if ~ would deal combat damage to a creature, prevent that damage and that creature's owner shuffles it into their library$/i.test(l)) return { kind: "preventDamage", combat: true, bySelf: true, toCreatures: true, shuffleTarget: true };
@@ -992,7 +998,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const [grantText, condText] = /^as long as/i.test(l) ? [m[2]!, m[1]!] : [m[1]!, m[2]!];
     const condition = parseStaticCondition(condText);
     const gr = grant(grantText);
-    if (condition && gr && !gr.perCount && !gr.addTypes) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords };
+    if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}) };
     return null;
   }
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
