@@ -1,0 +1,1 @@
+- **Nouveau : récapitulatif de fin de partie** : l'écran de fin montre qui a éliminé qui, les blessures infligées par joueur, le plus gros tour et la carte MVP ; l'historique ajoute le taux de victoire par joueur (éliminations, blessures) et des statistiques par deck. Aucune règle changée.

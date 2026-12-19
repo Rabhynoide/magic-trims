@@ -1,4 +1,5 @@
 import { editCard, editCardOf } from "./etat-copie.js";
+import { noteDamageStat } from "./recap.js";
 import { CANT_BE_REGENERATED } from "./text.js";
 import { lifeSharers, areTeammates } from "./modes.js";
 import { type Effect, type Target } from "./effects.js";
@@ -158,6 +159,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
       if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
+      noteDamageStat(g, sourceName, from.controllerId, t.id, amount);
       emit(g, { type: "playerDamaged", playerId: t.id, amount });
       return amount;
     }
@@ -175,6 +177,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
     }
     log(g, null, `${sourceName} inflige ${amount} blessure${amount > 1 ? "s" : ""} à ${names(sharers)} (${sharers[0]!.life} PV).`);
     if (dealer) noteDamagedPlayer(g, dealer, t.id, !!from.combat);
+    noteDamageStat(g, sourceName, from.controllerId, t.id, amount);
     emit(g, { type: "playerDamaged", playerId: t.id, amount });
     return amount;
   }
