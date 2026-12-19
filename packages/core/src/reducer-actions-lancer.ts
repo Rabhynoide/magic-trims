@@ -526,7 +526,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
         case "bounce":
         case "sacrificeMany":
         case "tapMany": {
-          const n = cost.kind === "bounce" ? 1 : cost.count;
+          const n = cost.kind === "bounce" ? 1 : cost.count === "X" ? xValue : cost.count;
           cards = need(n, `permanent(s) (${permanentLabel(cost.filter)})`);
           for (const c of cards) {
             if (c.zone !== "battlefield" || c.controllerId !== actor.id || !matchesPermanent(g, c, cost.filter, actor.id) || (cost.kind === "tapMany" && c.tapped)) {

@@ -4,7 +4,7 @@ import { isClassText } from "./text.js";
 import { areTeammates } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { sagaChapters } from "./triggers.js";
-import { type GraveyardReplace, enterAsCopyOf, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
+import { type GraveyardReplace, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature } from "./combat.js";
@@ -467,6 +467,22 @@ export function moveCardTo(
     if (r) {
       options = { ...options, copyDataId: r.copyDataId, ...(r.asCopy.tapped ? { tapped: true } : {}) };
       selfCopy = r.asCopy;
+    }
+  }
+  // Dévorer (702.82a) pour une arrivée sans lancer (réanimé, clignoté) : le joueur choisit, créature par créature, celles qu'il sacrifie ;
+  // le sort qui se résout a déjà posé la question (`DEVOUR_CHOICE`).
+  if (to === "battlefield" && from !== "battlefield" && from !== "stack" && !card.ability && !card.faceDown && !options.faceDown) {
+    const devour = devourCount(g.cardData[options.copyDataId ?? card.cardId], options.copyDataId ? 0 : card.faceIndex);
+    const who = options.controllerId ?? card.controllerId;
+    if (devour > 0) {
+      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === who && c.instanceId !== card.instanceId && isCreature(g, c));
+      const chosen = fodder.filter((c) => askReplacementChoice(who, `${cardName(g, card)} (dévorer) : sacrifier ${cardName(g, c)} en arrivant ?`, [{ id: "yes", label: "Sacrifier", cardId: c.instanceId }, { id: "no", label: "Garder" }], "no") === "yes");
+      let eaten = 0;
+      for (const c of chosen) {
+        sacrificePermanent(g, c);
+        if (g.cards[c.instanceId]?.zone !== "battlefield") eaten++;
+      }
+      if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
     }
   }
   // 616.1b, c : contrôleur et copie d'abord (Gather Specimens, Essence of the Wild) ; les autres remplacements d'arrivée sont lus

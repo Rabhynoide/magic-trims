@@ -33,6 +33,13 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  */
 export function splitPropositions(s: string): string[] | null {
   const text = s.trim().replace(/\.$/, "");
+  // Root Manipulation : « Until end of turn, creatures you control get +2/+2 and gain menace and "Whenever ~ attacks, you gain 1 life." » :
+  // le bonus (avec ses mots-clés), puis la capacité citée, pour le même groupe et la même durée.
+  const quotedGrant = /^(until end of turn, )?(.+?) (gets?) ([+-]\d+\/[+-]\d+(?: and gains? [a-z, ]+?)?) and (?:gains? )?("[^"]+")( until end of turn)?$/i.exec(text);
+  if (quotedGrant && (quotedGrant[1] || quotedGrant[6])) {
+    const verb = quotedGrant[3]!.toLowerCase() === "gets" ? "gains" : "gain";
+    return [`${cap(quotedGrant[2]!)} ${quotedGrant[3]!} ${quotedGrant[4]!} until end of turn.`, `${cap(quotedGrant[2]!)} ${verb} ${quotedGrant[5]!} until end of turn.`];
+  }
   // Un préfixe qui n'est pas une condition porte sur toute la phrase : coût (« As an additional cost to cast ~, discard a card and sacrifice a creature »),
   // durée (« Until end of turn, … »), répétition (« For each … ») : rien à couper.
   if (/^(?:as |until |during |for each |each time |starting )/i.test(text)) return null;
@@ -73,7 +80,12 @@ export function splitPropositions(s: string): string[] | null {
   // Une proposition facultative ou conditionnelle ne se coupe pas : « you may tap it and draw a card » n'est pas « tap it » + « draw a card ».
   if (pieces.slice(0, -1).some((p) => /\b(?:may|unless|if|where|for each)\b/i.test(p))) return null;
   // « You draw X cards and ~ deals X damage to each opponent, where X is … » : le X de la fin vaut pour toutes les propositions.
-  if (/\bwhere X is\b/i.test(pieces.at(-1)!) && pieces.slice(0, -1).some((p) => /\bX\b/.test(p))) return null;
+  // Chaque proposition reprend alors la définition de X (« You gain X life, where X is … » + « Put X +1/+1 counters on …, where X is … »).
+  const whereX = /^(.+?),? (where X is .+)$/i.exec(pieces.at(-1)!);
+  if (whereX && pieces.slice(0, -1).some((p) => /\bX\b/.test(p))) {
+    if (pieces.slice(0, -1).some((p) => /\bwhere X is\b/i.test(p))) return null;
+    return [...pieces.slice(0, -1), whereX[1]!].map((p) => `${cap(p)}, ${whereX[2]!}.`);
+  }
   // « gets / gains » n'ouvrent une proposition qu'après un sujet explicite : « target creature gets +2/+2 and gains flying until end of turn » garde sa durée commune.
   return pieces.map((p) => `${cap(p)}.`);
 }

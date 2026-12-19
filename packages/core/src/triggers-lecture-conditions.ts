@@ -424,6 +424,9 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(a player|an opponent) loses the game$/i.exec(t))) return { on: "playerLost", whose: whose(m[1]!)! };
   // Ordeal of Nylea : « When you sacrifice this Aura » (la source elle-même).
   if (/^you sacrifice ~$/i.test(t)) return { on: "sacrificed", whose: "you", nontoken: false, self: true };
+  // Mirkwood Bats : « Whenever you create a token » : un jeton arrive sous ton contrôle (tout jeton arrive en étant créé, 111.1).
+  if ((m = /^you create (?:an?|one or more) (creature )?tokens?$/i.exec(t))) return { on: "enters", self: false, another: false, creature: !!m[1], token: true, whose: "you" };
+  if (/^you sacrifice an? tokens?$/i.test(t)) return { on: "sacrificed", whose: "you", nontoken: false, token: true };
   if ((m = /^you sacrifice an? (nontoken )?(\w+)(?: or (?:an? )?([A-Z]\w+))?$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
     return { on: "sacrificed", whose: "you", nontoken: !!m[1], ...(what === "permanent" ? {} : { subtype: m[2]! }), ...(m[3] ? { orSubtype: m[3] } : {}) };
@@ -647,6 +650,13 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
   if (entersOrAttacks) {
     const a = parseTriggerCondition(`${entersOrAttacks[1]} enters`);
     const b = parseTriggerCondition(`${entersOrAttacks[1]} attacks`);
+    if (a && b) return [a, b];
+  }
+  // Mirkwood Bats : « you create or sacrifice a token » : deux événements, une même capacité.
+  const createOrSacrifice = /^you create or sacrifice an? (creature )?token$/i.exec(text.trim());
+  if (createOrSacrifice) {
+    const a = parseTriggerCondition(`you create a ${createOrSacrifice[1] ?? ""}token`);
+    const b = parseTriggerCondition("you sacrifice a token");
     if (a && b) return [a, b];
   }
   // Warped Tusker : « you cast or cycle ~ ».

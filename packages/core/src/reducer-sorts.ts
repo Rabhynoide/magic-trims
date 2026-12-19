@@ -544,6 +544,9 @@ export const MUTATE_CHOICE = -2;
 /** Déchaîner, émeute : arriver avec un marqueur +1/+1 ou non. */
 export const ENTER_COUNTER_CHOICE = -3;
 
+/** Dévorer : les créatures sacrifiées en arrivant. */
+export const DEVOUR_CHOICE = -4;
+
 
 
 /** Les données d'un permanent fusionné : celles de la carte du dessus, avec les capacités de toutes ses cartes (702.140e). */

@@ -3,7 +3,7 @@ import { parseActivatedLine } from "./activated.js";
 import { manaOptionsDetailed } from "./mana.js";
 import { parsePermanentFilterText, selfToTilde } from "./effects.js";
 import { joinModes, keywordReminderLines, stripAbilityWord } from "./text.js";
-import { squadCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
+import { squadCost, offspringCost, parseStaticLine, parseStaticPair, parseStaticCondition } from "./statics.js";
 import { type PermanentAbilities, type TriggeredAbility } from "./triggers-lancer.js";
 import { V } from "./triggers-variables.js";
 import { EXPLOIT, cache, parseTriggerBody, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
@@ -127,6 +127,11 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     // Les paiements sont comptés comme ceux d'un multikicker (`kickCount`) ; un jeton copie n'a rien payé et ne déclenche pas (603.4).
     if (squadCost(line)) {
       result.triggers.push({ text: line, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "copySelf", count: { q: { kicks: true } } }], unknown: [] }, ifUntapped: false, optional: false, ifKicked: true });
+      continue;
+    }
+    // Rejeton (702.175a) : « When this creature enters, if its offspring cost was paid, create a 1/1 token that's a copy of it. »
+    if (offspringCost(line)) {
+      result.triggers.push({ text: line, condition: { on: "enters", self: true, another: false, creature: false, whose: "you" }, effects: { targets: [], effects: [{ type: "copySelf", except: { power: "1", toughness: "1" } }], unknown: [] }, ifUntapped: false, optional: false, ifKicked: true });
       continue;
     }
     // Âme liée (702.95a) : « When this creature enters, if it's unpaired, you may pair it with another unpaired creature you control » et

@@ -728,6 +728,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     return [{ type: "manifest", who: "you" }];
   }
   if (/^return ~ from your graveyard to your hand$/i.test(s)) return [{ type: "returnSelf" }];
+  if (/^exile (?:~|this card) from your graveyard$/i.test(s)) return [{ type: "exileSelfGraveyard" }];
   if (/^return (?:~|this card) to its owner's hand$/i.test(s)) return [{ type: "returnSelf", anyZone: true }];
   if (/^remove a time counter from ~$/i.test(s)) return [{ type: "suspendTick" }];
   // Coalition Relic : « remove all charge counters from ~ » (le nombre retiré sert à « for each … counter removed this way »).

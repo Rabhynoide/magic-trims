@@ -110,6 +110,15 @@ export function lireConditions(c: Lecture): boolean {
       }
     }
   }
+  // Pest Rescuer : « If you don't control a Pest creature token, create … » : l'effet n'a lieu que si le joueur ne contrôle aucun permanent de ce genre (`not`, 603.4 pour la version déclenchée).
+  if ((m = /^if you don't control (?:an?|any) (?!commander\b)(.+?), (.+)$/i.exec(s)) && !/ or more /i.test(m[1]!)) {
+    const base = parsePermanentFilter(m[1]!);
+    const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
+    if (filter) {
+      c.pendingIf = { from: result.effects.length, cond: { filter, atLeast: 1, not: true } };
+      s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+    }
+  }
   // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
   // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
   s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");
@@ -439,7 +448,7 @@ export function lireConditions(c: Lecture): boolean {
     for (const t of c.chosenGroup) result.effects.push({ type: "fromGraveyard", target: t, to: "battlefield", ...(m[1] ? { tapped: true } : {}), ifPaid: true });
     return true;
   }
-  if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrifice" || (prevEffect?.type === "counterSelf" && prevEffect.count < 0))) {
+  if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrifice" || prevEffect?.type === "life" || (prevEffect?.type === "counterSelf" && prevEffect.count < 0))) {
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
   return false;

@@ -3,7 +3,7 @@ import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
 import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type StaticAbility } from "./statics-types.js";
-import { cardTypeLine, matchesFilter } from "./statics-comptage.js";
+import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { areTeammates } from "./modes.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
@@ -48,11 +48,19 @@ export function kickerInfo(data: CardData | undefined, faceIndex = 0): KickerInf
   if ((m = /^Replicate ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text))) return { mana: m[1]!, multi: true, replicate: true };
   const squad = squadCost(text);
   if (squad) return squad;
+  const offspring = offspringCost(text);
+  if (offspring) return offspring;
   // Exterminate! : « Replicate—Tap an untapped Dalek you control » (un permanent différent par paiement).
   if ((m = /^Replicate\s*[—–-]\s*Tap an untapped ([^.(]+?)\.?(?:\s*\(|$)/m.exec(text))) return { tap: m[1]!, multi: true, replicate: true };
   return null;
 }
 
+
+/** Rejeton (702.175a) : « Offspring {2}{B} » : le coût supplémentaire facultatif (payé au plus une fois), ou `null`. */
+export function offspringCost(text: string): KickerInfo | null {
+  const m = /^Offspring ((?:\{[^}]+\})+)(?:\s*\(|$)/m.exec(text);
+  return m ? { mana: m[1]!, offspring: true } : null;
+}
 
 /**
  * Escouade (702.157a) : « Squad {2} », « Squad—{1}, Discard a card. », « Squad—Exile four cards from your graveyard. » :
@@ -184,7 +192,7 @@ export function extraEnterCounters(g: GameState, card: CardInstance): { counter:
   const out: { counter: string; count: number }[] = [];
   for (const other of [...battlefield(g), ...emblems(g)]) {
     if (other.instanceId === card.instanceId) continue;
-    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.count });
+    for (const s of staticsOfOrEmblem(g, other)) if (s.kind === "othersEnterWithCounters" && matchesFilter(g, card, s.filter, other)) out.push({ counter: s.counter, count: s.per ? s.count * countValue(g, s.per, other) : s.count });
   }
   return out;
 }

@@ -295,10 +295,12 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it. » ; « Each other creature you control enters with an additional +1/+1 counter on it. »
   // Curator Beastie : « Colorless creatures you control enter with two additional +1/+1 counters on them. »
-  if ((m = /^(?:each )?(.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)$/i.exec(l))) {
+  // Gorma, the Gullet : « … enter with an additional +1/+1 counter on them for each creature that died under your control this turn » (décompte lu avant l'arrivée, 614.1c).
+  if ((m = /^(?:each )?(.+?) you control enters? with (an|one|two|three) additional (\+1\/\+1|loyalty|[a-z]+) counters? on (?:it|them)(?: for each (.+))?$/i.exec(l))) {
     const filter = parsePermanentGroup(m[1]!, "you");
     const n = { an: 1, one: 1, two: 2, three: 3 }[m[2]!.toLowerCase()]!;
-    if (filter) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n };
+    const per = m[4] ? parseCount(m[4]) : undefined;
+    if (filter && (!m[4] || per)) return { kind: "othersEnterWithCounters", filter, counter: counterKey(m[3]!), count: n, ...(per ? { per } : {}) };
   }
   // Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. »
   if ((m = /^as an? (.+?) you control enters, it becomes an? (\d+)\/(\d+) ((?:[A-Z][a-z]+ )*)creature in addition to its other types$/.exec(l.charAt(0).toLowerCase() + l.slice(1)))) {

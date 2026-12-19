@@ -29,6 +29,8 @@ export type EffectPart4 =
    * cours de résolution ; Ringskipper : la carte au cimetière ; un permanent sur le champ de bataille).
    */
   | { type: "returnSelf"; anyZone?: boolean }
+  /** Skyfisher Spider : « exile this card from your graveyard » (la source, si elle y est encore). */
+  | { type: "exileSelfGraveyard" }
   /** Suspension (702.62a) : « remove a time counter from ~ » (à l'entretien, si la carte est suspendue). */
   | { type: "suspendTick" }
   /** Suspension : « cast ~ without paying its mana cost » quand le dernier marqueur de temps est retiré. */

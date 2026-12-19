@@ -72,6 +72,8 @@ export const MOTS_CLES_RAPPEL: Record<string, string> = {
   Dash: "Alternative : célérité, renvoyée en main à la fin du tour.",
   Evoke: "Alternative : se sacrifie à son arrivée, mais son effet d'arrivée se déclenche.",
   Casualty: "Tu peux sacrifier une créature de force N ou plus en la lançant pour copier ce sort.",
+  Devour: "En arrivant, tu peux sacrifier des créatures : N marqueurs +1/+1 par créature sacrifiée.",
+  Offspring: "Tu peux payer son coût supplémentaire : à son arrivée, un jeton copie 1/1 arrive.",
   Squad: "Tu peux payer son coût de section autant de fois que tu veux : un jeton copie arrive par paiement.",
   Disturb: "Tu peux la lancer depuis ton cimetière transformée (face Aura), puis elle est exilée.",
   Bushido: "Quand elle bloque ou est bloquée, elle gagne +N/+N jusqu'à la fin du tour.",

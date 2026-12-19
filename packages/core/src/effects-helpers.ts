@@ -109,6 +109,8 @@ export function parseToken(text: string): TokenSpec | null {
   }
   const quoted = [...(m[8] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
   const plain = (m[8] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  // « … token with "…" for each opponent you have » : la quantité n'est pas un mot-clé (elle est lue ensuite, `parseFactoredQuantity`).
+  if (/^for each\b/i.test(plain)) return null;
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
   return { power: (m[2] ?? "0").toUpperCase(), toughness: (m[3] ?? "0").toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(m[6] ? { land: true } : {}), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(m[7] ? { name: m[7] } : {}) };
 }
@@ -290,6 +292,11 @@ export function parseAdditionalCost(text: string): AdditionalCost | null {
   }
   if ((mm = /^return (?:a|an) (.+?) you control to its owner's hand$/i.exec(body)) && parsePermanentFilter(mm[1]!)) {
     return withMana({ kind: "bounce", filter: { ...parsePermanentFilter(mm[1]!)!, controller: "you" } });
+  }
+  // Immoral Bargain : « sacrifice X creatures » (X annoncé en lançant le sort, 107.3a).
+  if ((mm = /^sacrifice X (.+)$/.exec(body))) {
+    const filter = parsePermanentFilter(mm[1]!) ?? parsePermanentFilter(singular(mm[1]!));
+    if (filter) return withMana({ kind: "sacrificeMany", count: "X", filter: { ...filter, controller: "you" } });
   }
   if ((mm = /^sacrifice (a|an|one|two|three|\d+) (.+)$/i.exec(body)) && count(mm[1]!)) {
     const n = count(mm[1]!)!;

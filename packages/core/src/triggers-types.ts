@@ -330,7 +330,7 @@ type TriggerConditionBase =
   /** Coveted Jewel : « Whenever one or more creatures an opponent controls attack you and aren't blocked ». */
   | { on: "unblocked"; whose: Whose }
   /** « Whenever you sacrifice a nontoken Elemental » : `subtype` (ou type), `nontoken`. */
-  | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean; /** Ordeal of Nylea : « When you sacrifice this Aura » : seulement la source elle-même (elle regarde en arrière, 603.10a). */ self?: boolean; /** Astrid Peth : « a Clue or Food » (l'un ou l'autre). */ orSubtype?: string }
+  | { on: "sacrificed"; whose: Whose; subtype?: string; nontoken: boolean; /** Mirkwood Bats : « you create or sacrifice a token » : seulement un jeton sacrifié. */ token?: boolean; /** Ordeal of Nylea : « When you sacrifice this Aura » : seulement la source elle-même (elle regarde en arrière, 603.10a). */ self?: boolean; /** Astrid Peth : « a Clue or Food » (l'un ou l'autre). */ orSubtype?: string }
   /** Bronze Bombshell : « When a player other than ~'s owner controls it ». */
   | { on: "controlledByNonOwner" }
   /** Valentin : « When you do » après « exile it instead » (le remplacement de ce permanent vient d'exiler une carte). */

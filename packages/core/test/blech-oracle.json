@@ -1,0 +1,130 @@
+[
+ {
+  "name": "Pest Rescuer",
+  "typeLine": "Creature — Dryad Druid",
+  "oracleText": "At the beginning of each upkeep, if you don't control a Pest creature token, create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"\nIf you would gain life, you gain that much life plus 1 instead.",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Mirkwood Bats",
+  "typeLine": "Creature — Bat",
+  "oracleText": "Flying\nWhenever you create or sacrifice a token, each opponent loses 1 life.",
+  "manaCost": "{3}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Pest Infestation",
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy up to X target artifacts and/or enchantments. Create twice X 1/1 black and green Pest creature tokens with \"When this token dies, you gain 1 life.\"",
+  "manaCost": "{X}{X}{G}"
+ },
+ {
+  "name": "Skyfisher Spider",
+  "typeLine": "Creature — Spider",
+  "oracleText": "Reach\nWhen this creature enters, you may sacrifice another creature. When you do, destroy target nonland permanent.\nWhen this creature dies, you may gain 1 life for each creature card in your graveyard. If you do, exile this card from your graveyard.",
+  "manaCost": "{2}{B}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Darkstar Augur",
+  "typeLine": "Creature — Bat Warlock",
+  "oracleText": "Offspring {B} (You may pay an additional {B} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)\nFlying\nAt the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.",
+  "manaCost": "{2}{B}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Witch of the Moors",
+  "typeLine": "Creature — Human Warlock",
+  "oracleText": "Deathtouch\nAt the beginning of your end step, if you gained life this turn, each opponent sacrifices a creature of their choice and you return up to one target creature card from your graveyard to your hand.",
+  "manaCost": "{3}{B}{B}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "Ribtruss Roaster",
+  "typeLine": "Creature — Troll Druid",
+  "oracleText": "Devour 1 (As this creature enters, you may sacrifice any number of creatures. This creature enters with that many +1/+1 counters on it.)\nAt the beginning of your end step, create a number of 1/1 black and green Pest creature tokens equal to the number of +1/+1 counters on this creature. They have \"When this token dies, you gain 1 life.\"",
+  "manaCost": "{4}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Starscape Cleric",
+  "typeLine": "Creature — Bat Cleric",
+  "oracleText": "Offspring {2}{B} (You may pay an additional {2}{B} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.)\nFlying\nThis creature can't block.\nWhenever you gain life, each opponent loses 1 life.",
+  "manaCost": "{1}{B}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Dina's Guidance",
+  "typeLine": "Instant",
+  "oracleText": "Search your library for a creature card, reveal it, put it into your hand or graveyard, then shuffle.",
+  "manaCost": "{1}{B}{G}"
+ },
+ {
+  "name": "Gorma, the Gullet",
+  "typeLine": "Legendary Creature — Pest Frog",
+  "oracleText": "Lifelink\nWhenever another creature you control dies, put a +1/+1 counter on Gorma.\nNontoken creatures you control enter with an additional +1/+1 counter on them for each creature that died under your control this turn.",
+  "manaCost": "{1}{B}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Blech, Loafing Pest",
+  "typeLine": "Legendary Creature — Pest",
+  "oracleText": "Whenever you gain life, put a +1/+1 counter on each Pest, Bat, Insect, Snake, and Spider you control.",
+  "manaCost": "{1}{B}{G}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Immoral Bargain",
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, sacrifice X creatures.\nDestroy X target nonland permanents.",
+  "manaCost": "{1}{B}{G}"
+ },
+ {
+  "name": "Root Manipulation",
+  "typeLine": "Sorcery",
+  "oracleText": "Until end of turn, creatures you control get +2/+2 and gain menace and \"Whenever this creature attacks, you gain 1 life.\" (A creature with menace can't be blocked except by two or more creatures.)",
+  "manaCost": "{3}{B}{G}"
+ },
+ {
+  "name": "Eccentric Pestfinder // Turn Stones",
+  "typeLine": "Creature — Troll Druid // Sorcery",
+  "oracleText": "Trample\nAt the beginning of each end step, if you gained life this turn, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)\n//\nFor each opponent, you create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+  "manaCost": "{2}{B}{G} // {B}{G}",
+  "power": "5",
+  "toughness": "5",
+  "faces": [
+   {
+    "name": "Eccentric Pestfinder",
+    "typeLine": "Creature — Troll Druid",
+    "oracleText": "Trample\nAt the beginning of each end step, if you gained life this turn, this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. Doing so unprepares it.)",
+    "manaCost": "{2}{B}{G}",
+    "power": "5",
+    "toughness": "5"
+   },
+   {
+    "name": "Turn Stones",
+    "typeLine": "Sorcery",
+    "oracleText": "For each opponent, you create a 1/1 black and green Pest creature token with \"When this token dies, you gain 1 life.\"",
+    "manaCost": "{B}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Dina, Essence Brewer",
+  "typeLine": "Legendary Creature — Dryad Druid",
+  "oracleText": "Whenever you sacrifice a creature, draw a card. This ability triggers only once each turn.\n{2}, {T}, Sacrifice another creature: You gain X life and put X +1/+1 counters on target creature you control, where X is the sacrificed creature's power.",
+  "manaCost": "{1}{B}{G}",
+  "power": "2",
+  "toughness": "3"
+ }
+]
