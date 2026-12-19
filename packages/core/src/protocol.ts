@@ -3,7 +3,7 @@ import type { GameAction } from "./actions.js";
 import type { ClockState } from "./clock.js";
 import type { DeckIssue } from "./deck/validate.js";
 import type { ResolvedDeck } from "./deck/resolve.js";
-import type { CardData, GameModeType, GameSettings, GameState, PlayerId } from "./types.js";
+import type { CardData, CardInstanceId, GameModeType, GameSettings, GameState, PlayerId } from "./types.js";
 import type { GameView } from "./view.js";
 import type { SharedTranslations } from "./translations.js";
 
@@ -109,7 +109,15 @@ export interface LobbyState {
   planeCount: number;
   started: boolean;
   maxPlayers: number;
+  /** Partie finie : joueurs qui ont demandé la revanche (même table, mêmes joueurs, mêmes decks). */
+  rematch?: PlayerId[];
 }
+
+/** Ce que montre un signalement (clic molette) : une carte publique ou un joueur. */
+export type SignalTarget = { kind: "card"; id: CardInstanceId } | { kind: "player"; id: PlayerId };
+
+/** Durée d'affichage d'un signalement. */
+export const SIGNAL_DURATION_MS = 3000;
 
 export type ClientMessage =
   | {
@@ -145,6 +153,10 @@ export type ClientMessage =
   | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
   | { type: "action"; action: GameAction; requestId?: string }
   | { type: "chat"; text: string }
+  /** Montre une carte (zone publique) ou un joueur aux autres pendant quelques secondes. */
+  | { type: "signal"; target: SignalTarget }
+  /** Partie finie : demande la revanche ; elle démarre quand tous les joueurs humains l'ont demandée. */
+  | { type: "rematch" }
   /** Traductions trouvées par ce joueur (au plus `TRANSLATIONS_PER_MESSAGE` cartes), transmises aux autres par l'hôte. */
   | { type: "translations"; lang: string; cards: SharedTranslations }
   /** Vote ouvert quand un joueur est déconnecté (tables du serveur en ligne). */
@@ -169,6 +181,8 @@ export type ServerMessage =
   | { type: "clock"; clock: ClockState | null }
   | { type: "actionResult"; requestId?: string; ok: boolean; error?: string }
   | { type: "chat"; fromId: PlayerId; fromName: string; text: string; at: number }
+  /** Signalement d'un joueur : à afficher environ `SIGNAL_DURATION_MS`. */
+  | { type: "signal"; fromId: PlayerId; fromName: string; target: SignalTarget; at: number }
   /** `fatal` : la connexion va être fermée (refus, exclusion…). */
   | { type: "error"; message: string; fatal?: boolean }
   /** Traductions partagées par les autres joueurs (toutes à l'arrivée, puis les nouvelles). */

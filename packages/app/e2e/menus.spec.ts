@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
+import { finDePartie, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -568,4 +568,45 @@ test("deck lié à un site : « Modifier » propose de synchroniser avec Archide
   await page.keyboard.press("Escape");
   await page.getByRole("row", { name: /Deck lié/ }).getByRole("button", { name: "Modifier" }).click();
   await expect(page.getByTestId("synchroniser-deck")).toHaveText("Synchroniser avec Archidekt");
+});
+
+test("signalement : un clic molette sur une carte la met en évidence quelques secondes, avec le nom de qui la montre", async () => {
+  appli = await lancer(badges());
+  const { page } = appli;
+  const carte = page.locator(`[data-instance-id="${appli.ids.ours}"]`).first();
+  await expect(carte).not.toHaveAttribute("data-signale", /.+/);
+  await carte.click({ button: "middle" });
+  await expect(carte).toHaveAttribute("data-signale", "Alice");
+  await expect(carte).toHaveClass(/signaled/);
+  // La feuille de style s'applique vraiment : contour jaune et pastille avec le nom.
+  await expect(carte).toHaveCSS("outline-style", "solid");
+  expect(await carte.evaluate((el) => getComputedStyle(el, "::after").content)).toContain("Alice");
+  await page.screenshot({ path: "e2e-captures/signalement.png" });
+  // Le marqueur disparaît tout seul au bout d'environ 3 s.
+  await expect(carte).not.toHaveAttribute("data-signale", /.+/, { timeout: 6000 });
+});
+
+test("signalement d'un joueur : clic molette sur son en-tête", async () => {
+  appli = await lancer(badges());
+  const { page } = appli;
+  const entete = page.locator('.player-header[data-player-id="p2"]').first();
+  await entete.click({ button: "middle" });
+  await expect(entete).toHaveAttribute("data-signale", "Alice");
+});
+
+test("revanche : le bouton de l'écran de fin demande la revanche et attend les autres joueurs", async () => {
+  appli = await lancer(finDePartie());
+  const { page } = appli;
+  await expect(page.getByTestId("fin-de-partie")).toBeVisible();
+  const bouton = page.getByTestId("revanche");
+  await expect(bouton).toHaveText("Revanche");
+  await expect(bouton).toHaveAttribute("data-demandee", "non");
+  await bouton.click();
+  // Bruno n'est pas connecté : la demande est enregistrée et la partie attend sa réponse.
+  await expect(bouton).toHaveAttribute("data-demandee", "oui");
+  await expect(bouton).toContainText("en attente de Bruno");
+  await page.screenshot({ path: "e2e-captures/revanche.png" });
+  // L'écran de fin fermé, le bouton reste accessible.
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(page.getByTestId("revanche")).toBeVisible();
 });

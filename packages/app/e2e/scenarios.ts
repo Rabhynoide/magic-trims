@@ -282,6 +282,12 @@ export function jetons(): Scenario {
   return { game: g, ids: {} };
 }
 
+/** Partie finie : Bruno a abandonné, Alice a gagné. Écran de fin avec le bouton « Revanche » (Bruno, absent, est attendu). */
+export function finDePartie(): Scenario {
+  const g = act(base(2), "p2", { type: "concede" });
+  return { game: g, ids: {} };
+}
+
 export function snapshotOf(s: Scenario): HostSnapshot {
   const joueurs = s.game.turnOrder.map((id, i) => ({
     id,
