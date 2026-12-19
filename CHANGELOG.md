@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Deck Blech, Loafing Pest : rejeton, dévorer, « sacrifice X creatures », jetons créés ou sacrifiés et 10 autres cartes simples lues ; 54 cartes Commander gérées de plus (PR 833).
 - Pest Infestation, Immoral Bargain (sa destruction), Release the Gremlins, Klauth's Will, Orcish Settlers et d'autres sorts « détruisez (jusqu'à) X cibles » sont joués par le moteur ; une capacité activée « X cibles » ne peut plus viser plus de X objets (PR 832, +7 cartes Commander gérées).
 - Cartes délicates : Hama Pashar (salles de donjon déclenchées deux fois) et Kang Dynasty sont gérées ; 3 cartes Commander de plus entièrement gérées (PR 831)
 - Cartes délicates : Gerrard, Cass, Disa, Klaw et Prosper sont gérées (retour des cartes mortes ce tour, Auras et Équipements d'une créature morte, jeton Tarmogoyf, jouer une carte depuis l'exil) ; 8 cartes Commander de plus entièrement gérées (PR 830)
