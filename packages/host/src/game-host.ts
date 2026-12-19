@@ -56,6 +56,7 @@ import {
   defaultSleeve,
   cleanTranslations,
   TranslationPool,
+  type SignalTarget,
 } from "@magic-trims/core";
 
 /** Nombre d'entrées du journal envoyées à chaque mise à jour (tout le journal au premier envoi d'une connexion). */
@@ -246,7 +247,7 @@ type Send = (msg: ServerMessage) => void;
  */
 export class GameHost {
   readonly hostKey: string;
-  readonly gameId: string;
+  private currentGameId: string;
   private players: HostedPlayer[] = [];
   private config: LobbyConfig = { mode: "freeForAll" };
   private planarDeck: CardData[] = [];
@@ -277,6 +278,8 @@ export class GameHost {
   private voteTimer: ReturnType<typeof setTimeout> | null = null;
   /** Partie arrêtée par vote : plus rien n'est accepté. */
   private endedByVote = false;
+  /** Fin de partie : joueurs qui ont demandé la revanche. */
+  private readonly rematchVotes = new Set<PlayerId>();
   /** Membres retirés du salon par l'hôte (tables en ligne) : ils ne peuvent pas revenir. */
   private readonly kickedAccounts = new Set<string>();
   /** Début de la session de jeu de l'hôte en cours (pour le temps de jeu). */
@@ -284,7 +287,12 @@ export class GameHost {
 
   constructor(private readonly options: GameHostOptions) {
     this.hostKey = options.hostKey;
-    this.gameId = options.gameId ?? randomUUID();
+    this.currentGameId = options.gameId ?? randomUUID();
+  }
+
+  /** Identifiant de la partie en cours (une revanche en ouvre une nouvelle). */
+  get gameId(): string {
+    return this.currentGameId;
   }
 
   /** Reprend une partie sauvegardée. Tous les joueurs sont déconnectés. */
@@ -405,6 +413,10 @@ export class GameHost {
           return this.addBot(player, msg.deck, msg.level);
         case "chat":
           return this.chat(player, msg.text);
+        case "signal":
+          return this.signal(player, msg.target);
+        case "rematch":
+          return this.askRematch(player);
         case "action":
           return this.action(player, msg.action, msg.requestId);
         case "translations":
@@ -624,6 +636,49 @@ export class GameHost {
   private start(player: HostedPlayer): void {
     this.assertHost(player);
     this.assertLobby();
+    this.launchGame();
+  }
+
+  /** Partie finie (vainqueur ou égalité), pas arrêtée par vote. */
+  private isOver(): boolean {
+    return this.game !== null && !this.endedByVote && evaluateOutcome(this.game).winners !== null;
+  }
+
+  /**
+   * Revanche : chaque joueur humain la demande ; quand tous l'ont fait, une nouvelle partie démarre à la même table,
+   * avec les mêmes joueurs (bots compris) et les mêmes decks. Un joueur absent est attendu.
+   */
+  private askRematch(player: HostedPlayer): void {
+    if (!this.isOver()) throw new HostError("La revanche n'est possible qu'une fois la partie terminée.");
+    this.rematchVotes.add(player.id);
+    if (this.players.every((p) => p.isBot || this.rematchVotes.has(p.id))) {
+      this.launchGame();
+      return;
+    }
+    this.broadcastLobby();
+  }
+
+  /** Montre une carte (zone publique) ou un joueur à tous pendant quelques secondes ; rien de caché n'est dévoilé. */
+  private signal(player: HostedPlayer, target: SignalTarget): void {
+    if (!this.game || !target || typeof target !== "object") return;
+    if (target.kind === "player") {
+      if (!this.game.players[target.id]) throw new HostError("Joueur inconnu.");
+    } else if (target.kind === "card") {
+      const card = typeof target.id === "string" ? this.game.cards[target.id] : undefined;
+      if (!card || !["battlefield", "graveyard", "exile", "command", "stack"].includes(card.zone)) {
+        throw new HostError("Seules les cartes visibles de tous peuvent être signalées.");
+      }
+    } else throw new HostError("Signalement invalide.");
+    this.broadcast({
+      type: "signal",
+      fromId: player.id,
+      fromName: player.name,
+      target: target.kind === "card" ? { kind: "card", id: target.id } : { kind: "player", id: target.id },
+      at: Date.now(),
+    });
+  }
+
+  private launchGame(): void {
     const missing = this.players.filter((p) => !p.deck);
     if (missing.length > 0) {
       throw new HostError(`En attente du deck de ${missing.map((p) => p.name).join(", ")}.`);
@@ -671,7 +726,19 @@ export class GameHost {
         options.planarDeck = this.planarDeck;
       }
       options.seed = this.options.seed ?? randomSeed();
+      const rematch = this.game !== null;
+      if (rematch) {
+        // Revanche : nouvelle partie, nouvel identifiant (historique) ; ce que l'ancienne attendait est oublié.
+        this.currentGameId = randomUUID();
+        options.id = this.currentGameId;
+        this.botEpoch++;
+        this.botRequests.clear();
+        this.vote = null;
+        this.voteDue = null;
+        this.deadline = null;
+      }
       this.game = createGame(options);
+      this.rematchVotes.clear();
       this.sessionStart = Date.now();
       this.record = { seed: options.seed, actions: [], elapsedMs: 0, start: { engine: ENGINE_VERSION, state: structuredClone(this.game) } };
     } catch (err) {
@@ -1186,6 +1253,7 @@ export class GameHost {
       planeCount: this.planarDeck.length,
       started: this.started,
       maxPlayers: MAX_PLAYERS,
+      ...(this.isOver() ? { rematch: [...this.rematchVotes] } : {}),
     };
   }
 
@@ -1499,7 +1567,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "action", "chat", "translations", "vote", "botAction", "ping"];
+  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

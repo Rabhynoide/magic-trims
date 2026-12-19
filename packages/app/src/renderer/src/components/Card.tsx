@@ -3,7 +3,12 @@ import type { CardView, GameView } from "@magic-trims/core";
 import { cardData, cardImage, cardName, creaturePT, supportHint, supportOf } from "../cards";
 import { counterLabel, playableIds, timingBlockedIds } from "@magic-trims/core";
 import { ui, useUi } from "../ui-store";
+import { session } from "../session";
+import { useSignaledBy } from "../signals";
 import { useStackTargets } from "./StackTargets";
+
+/** Zones où une carte est visible de tous : seules celles-ci se signalent. */
+const SIGNALABLE_ZONES: string[] = ["battlefield", "graveyard", "exile", "command", "stack"];
 
 export const DRAG_TYPE = "application/x-magic-card";
 
@@ -31,6 +36,7 @@ export function Card(props: {
   const counters = Object.entries(card.counters);
   const id = card.instanceId;
   const stackTargets = useStackTargets();
+  const signaledBy = useSignaledBy("card", id ?? undefined);
   const { targeting, boardPick } = useUi();
   // Choix de permanents sur la table : la carte devient cliquable sans que chaque endroit qui l'affiche s'en occupe.
   const pickable = Boolean(id && boardPick?.ids.includes(id));
@@ -43,7 +49,7 @@ export function Card(props: {
   const timingBlocked = Boolean(id && !playable && !onSelect && !targeting && card.zone !== "battlefield" && timingBlockedIds(view).has(id));
   return (
     <div
-      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""}`}
+      className={`card card-${props.size ?? "small"} ${playable ? "playable" : ""} ${timingBlocked ? "timing-blocked" : ""} ${stackTargeted ? "stack-targeted" : ""} ${card.tapped ? "tapped" : ""} ${pickable ? "pickable" : ""} ${onSelect ? "selectable" : ""} ${selected ? "selected" : ""} ${props.combat ? props.combat.kind : ""} ${signaledBy.length > 0 ? "signaled" : ""}`}
       draggable={Boolean(props.draggable && id)}
       onDragStart={(e) => {
         if (!id) return;
@@ -71,7 +77,15 @@ export function Card(props: {
         ui.setPreview(null);
         ui.cancelZoom();
       }}
-      onMouseDown={() => ui.cancelZoom()}
+      onMouseDown={(e) => {
+        ui.cancelZoom();
+        // Clic molette : montre la carte aux autres (zones visibles de tous seulement ; le moteur le revérifie).
+        if (e.button === 1) {
+          e.preventDefault();
+          if (id && !card.hidden && SIGNALABLE_ZONES.includes(card.zone)) session.signal({ kind: "card", id });
+        }
+      }}
+      data-signale={signaledBy.length > 0 ? signaledBy.join(", ") : undefined}
       data-testid="carte"
       data-card-name={name}
       data-instance-id={id ?? undefined}

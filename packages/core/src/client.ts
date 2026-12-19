@@ -11,6 +11,7 @@ import {
   type LobbyConfig,
   type LobbyState,
   type ServerMessage,
+  type SignalTarget,
 } from "./protocol.js";
 import type { CardData, PlayerId } from "./types.js";
 import { chunkTranslations, type SharedTranslations } from "./translations.js";
@@ -57,6 +58,7 @@ interface ClientEvents {
   /** Chrono de réflexion : `remainingMs` est compté à partir de `receivedAt` (heure locale). */
   clock: (ClockState & { receivedAt: number }) | null;
   chat: { fromId: PlayerId; fromName: string; text: string; at: number };
+  signal: { fromId: PlayerId; fromName: string; target: SignalTarget; at: number };
   error: { message: string; fatal: boolean };
   /** Traductions de cartes partagées par les autres joueurs. */
   translations: { lang: string; cards: SharedTranslations };
@@ -177,6 +179,16 @@ export class GameClient {
     this.send({ type: "chat", text });
   }
 
+  /** Montre une carte ou un joueur aux autres (clic molette). */
+  signal(target: SignalTarget): void {
+    this.send({ type: "signal", target });
+  }
+
+  /** Fin de partie : demande la revanche. */
+  rematch(): void {
+    this.send({ type: "rematch" });
+  }
+
   /** Répond au vote ouvert quand un joueur est déconnecté. */
   voteDisconnect(choice: DisconnectChoice): void {
     this.send({ type: "vote", choice });
@@ -284,6 +296,9 @@ export class GameClient {
       }
       case "chat":
         this.emit("chat", { fromId: msg.fromId, fromName: msg.fromName, text: msg.text, at: msg.at });
+        break;
+      case "signal":
+        this.emit("signal", { fromId: msg.fromId, fromName: msg.fromName, target: msg.target, at: Date.now() });
         break;
       case "error":
         if (msg.fatal) this.fatal = true;

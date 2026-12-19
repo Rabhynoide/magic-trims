@@ -28,6 +28,8 @@ La CI (`.github/workflows/tests-interface.yml`) fait la même chose sur les PR q
 - `jetons()` : un Soldat, un Trésor et un jeton sans équivalent officiel ; test des vrais visuels (`img[src]` Scryfall pour les deux premiers, `.card-back` pour le troisième).
 
 - `journalReplay()` : journal d'une partie contre des bots (état de départ + 3 actions), posé dans `logs-parties-bots/` par `lancerAccueil(stockage, fichiers)` ; test de « Revoir une partie » (onglet Historique, `data-testid` `replay-*`).
+- `badges()` sert aussi au signalement (clic molette sur une carte `data-instance-id` ou sur `.player-header[data-player-id]` : attribut `data-signale` = nom de qui montre, classe `signaled`, 3 s). `finDePartie()` : Bruno a abandonné ; écran de fin, `data-testid="revanche"` (`data-demandee` oui / non). Revanche : message `rematch`, `LobbyState.rematch` (demandeurs), partie relancée par `GameHost` quand tous les humains l'ont demandée (nouvel identifiant de partie).
+- **Piège** : un `@keyframes` mal fermé dans `styles.css` fait taire silencieusement tout le CSS qui suit (vu en PR 823 : ~150 lignes perdues). Si un style « ne s'applique pas », vérifier avec `toHaveCSS` / `getComputedStyle`.
 
 ## Économie de tokens
 

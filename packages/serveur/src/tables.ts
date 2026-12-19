@@ -274,6 +274,8 @@ export class TableManager {
       ...(this.options.cardVerifier ? { cardVerifier: this.options.cardVerifier } : {}),
       onChange: (s: HostSnapshot) => {
         table.lastActivity = this.now();
+        // Revanche : une nouvelle partie démarre à la même table, qui n'est plus finie.
+        if (table.finishedAt !== null && s.game && !evaluateOutcome(s.game).winners) table.finishedAt = null;
         this.save(table, s);
       },
       onGameOver: (report: GameReport) => {
