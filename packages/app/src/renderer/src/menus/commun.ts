@@ -56,7 +56,7 @@ export function extraCostLabel(cost: AdditionalCost): string {
     case "bounce":
       return `Renvoyer en main un(e) ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "sacrificeMany":
-      return `Sacrifier ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
+      return `Sacrifier ${cost.count === "X" ? "X ×" : cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "")}`;
     case "tapMany":
       return `Engager ${cost.count > 1 ? `${cost.count} ×` : "un(e)"} ${permanentLabel(cost.filter).replace(/ que tu contrôles$/, "").replace(/ dégagé\(e\)$/, "")}`;
     case "payLife":

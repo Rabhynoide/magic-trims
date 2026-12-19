@@ -303,7 +303,14 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
           }
           // Coûts supplémentaires (Makeshift Mauler, Deprive, Spark Harvest…) : les cartes à choisir pour chacun, ou « or pay {N} » à la place.
           const extraCosts: { cards?: string[]; mana?: boolean }[] = [];
-          for (const cost of effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? []) {
+          // Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a).
+          const additionalCosts = effects?.additionalCosts ?? printedAdditionalCost(spellText)?.additional ?? [];
+          if (additionalCosts.some((c) => c.kind === "sacrificeMany" && c.count === "X") && x === undefined) {
+            const value = await ui.ask("Valeur de X (créatures à sacrifier)", "1", "number");
+            if (value === null) return;
+            x = Math.max(0, Math.floor(Number(value) || 0));
+          }
+          for (const cost of additionalCosts) {
             const label = extraCostLabel(cost);
             if (cost.orMana) {
               const pick = await ui.chooseModes(`${f.name} : coût supplémentaire`, [label, `Payer ${cost.orMana} à la place`], 1, 1);
@@ -314,7 +321,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
               }
             }
             const spec = extraCostSpec(cost);
-            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? cost.count : cost.kind === "bounce" || cost.kind === "reveal" || cost.kind === "beholdExile" ? 1 : 0;
+            const times = cost.kind === "exileGraveyard" || cost.kind === "sacrificeMany" || cost.kind === "tapMany" || (cost.kind === "discard" && !cost.random) ? (cost.count === "X" ? x ?? 0 : cost.count) : cost.kind === "bounce" || cost.kind === "reveal" || cost.kind === "beholdExile" ? 1 : 0;
             const cards = spec ? await ui.chooseCards(cardName(view, card), id, spec, times, times) : [];
             if (!cards) return;
             extraCosts.push({ cards });
@@ -537,6 +544,7 @@ export function playItems(view: GameView, card: CardView, topPayLife?: boolean, 
         items.push({ label: `Lancer ${f.name} avec conspiration (engager deux créatures de sa couleur pour le copier)`, onClick: cast(false, undefined, undefined, "conspire") });
       }
       if (kicker?.replicate) items.push({ label: `Lancer ${f.name} avec réplique ${kicker.mana ?? `(engager un ${kicker.tap ?? "permanent"} par paiement)`} (une copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
+      else if (kicker?.offspring) items.push({ label: `Lancer ${f.name} avec rejeton ${kicker.mana} (un jeton copie 1/1)`, onClick: cast(false, undefined, undefined, true) });
       else if (kicker?.squad) items.push({ label: `Lancer ${f.name} avec escouade ${[kicker.mana, kicker.discard ? `défausser ${kicker.discard} carte(s)` : "", kicker.exileGraveyard ? `exiler ${kicker.exileGraveyard} cartes de ton cimetière` : ""].filter(Boolean).join(", ")} (un jeton copie par paiement)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.multi) items.push({ label: `Lancer ${f.name} avec multikicker ${kicker.mana} (autant de fois que voulu)`, onClick: cast(false, undefined, undefined, "multi") });
       else if (kicker?.buyback) items.push({ label: `Lancer ${f.name} avec rachat ${kicker.mana ?? `(sacrifier un(e) ${kicker.sacrifice})`}`, onClick: cast(false, undefined, undefined, true) });

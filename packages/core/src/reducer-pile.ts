@@ -3,18 +3,19 @@ import { type GameAction, type ManaSource } from "./actions.js";
 import { reduceGenericCost } from "./activated.js";
 import { MANA_TYPES, parseManaCost, payFromPool, type ManaType } from "./mana.js";
 import { cardSupport, isLegalTarget, specAt, spellEffectsOf, auraTarget } from "./effects.js";
-import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf } from "./statics.js";
+import { impendingInfo, entersWithCounters, mutateTarget, enterAsCopyOf, devourCount } from "./statics.js";
+import { isCreature } from "./combat.js";
 import { addContinuousEffect, effectiveControllers, nextTimestamp, pruneContinuousEffects } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type EffectDuration, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { resolveAbility, targetName } from "./reducer-cibles.js";
 import { cardName, log } from "./reducer-divers.js";
 import { cardManaOptions, cardManaRestrictions, currentTypeLine, findManaSource, manaSurelyShort, restrictionFits, tapForMana } from "./reducer-mana.js";
-import { COPY_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
+import { COPY_CHOICE, DEVOUR_CHOICE, ENTER_COUNTER_CHOICE, MUTATE_CHOICE, addDelayedAction, exileResolvedAdventure, finishSpell, grantAbilityText, mergeOnto, startModes, unbestow, withModes } from "./reducer-sorts.js";
 import { enterAsCopyData, enterAsCopyOptions, getCard, getPlayer, moveCardTo, removeFromZone } from "./reducer-zones.js";
 import { WORD_OPTION, applySpellEffects, lateSurveilPending, startScry } from "./reducer-effets.js";
 import { startCardChoice } from "./reducer-choix-cartes.js";
 import { emit, entryEffects } from "./reducer-instances.js";
-import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife } from "./reducer-permanents.js";
+import { BLITZ_TRIGGER, EVOKE_TRIGGER, payLife, sacrificePermanent } from "./reducer-permanents.js";
 import { V } from "./reducer-variables.js";
 import { ActionError } from "./reducer-types.js";
 import { handlers } from "./reducer.js";
@@ -123,6 +124,27 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         return;
       }
       card.enterWithCounter = pick[0] === yes;
+    }
+    // Dévorer (702.82a) : « As this creature enters, you may sacrifice any number of creatures » : un remplacement de son arrivée,
+    // le choix et les sacrifices se font avant qu'il n'arrive (il ne voit donc pas les créatures sacrifiées quitter le champ de bataille).
+    const devour = !card.faceDown ? devourCount(g.cardData[copyDataId ?? card.cardId], card.faceIndex) : 0;
+    if (devour > 0) {
+      const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === card.controllerId && c.instanceId !== id && isCreature(g, c)).map((c) => c.instanceId);
+      if (fodder.length > 0) {
+        const pick = card.choices?.[DEVOUR_CHOICE];
+        if (!pick) {
+          card.cardChoice = { index: DEVOUR_CHOICE, options: fodder, min: 0, max: fodder.length, label: `Dévorer : choisis les créatures à sacrifier pour ${name} (${devour} marqueur(s) +1/+1 par créature)` };
+          return;
+        }
+        let eaten = 0;
+        for (const cid of pick.filter((p) => fodder.includes(p))) {
+          const victim = g.cards[cid];
+          if (!victim || victim.zone !== "battlefield") continue;
+          sacrificePermanent(g, victim);
+          if (g.cards[cid]?.zone !== "battlefield") eaten++;
+        }
+        if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
+      }
     }
     const evoked = card.evoked;
     const castAlt = card.castAlt;

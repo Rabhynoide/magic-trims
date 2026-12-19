@@ -269,7 +269,7 @@ export function conditionMatches(
     case "unblocked":
       return c.on === "unblocked" && event.defender === source.controllerId && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "sacrificed":
-      if (c.on !== "sacrificed" || (c.nontoken && event.isToken)) return false;
+      if (c.on !== "sacrificed" || (c.nontoken && event.isToken) || (c.token && !event.isToken)) return false;
       if (c.self && event.cardId !== source.instanceId) return false;
       if (c.subtype && !sacrificedHasType(g, event, c.subtype) && !(c.orSubtype && sacrificedHasType(g, event, c.orSubtype))) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.controllerId);

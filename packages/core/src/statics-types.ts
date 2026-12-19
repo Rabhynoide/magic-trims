@@ -216,7 +216,7 @@ export type StaticAbility =
   /** Spider-Woman : « Artifacts and creatures your opponents control enter tapped » (l'un ou l'autre des filtres). */
   | { kind: "othersEnterTapped"; filters: PermFilter[] }
   /** Oath of Gideon : « Each planeswalker you control enters with an additional loyalty counter on it » (614.1c, `others` : « Each other … »). */
-  | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number }
+  | { kind: "othersEnterWithCounters"; filter: PermFilter; counter: string; count: number; /** Gorma : « for each creature that died under your control this turn » : `count` fois ce décompte (pour le contrôleur de la source). */ per?: CountSpec }
   /** Susan Foreman : « If you would planeswalk, instead look at the top two cards of your planar deck, put one on the bottom of your planar deck and the other on top, then planeswalk. » (901.8 / 614). */
   | { kind: "planeswalkLook"; count: number }
   /** Displaced Dinosaurs : « As a historic permanent you control enters, it becomes a 7/7 Dinosaur creature in addition to its other types. » (614.12, effet sans fin). */

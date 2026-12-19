@@ -731,7 +731,9 @@ function additionalCostChoices(ctx: Ctx, card: CardInstance, cost: AdditionalCos
       return pick(me.zones.hand.filter((id) => id !== card.instanceId && (!cost.land || /\bLand\b/.test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))), cost.count);
     case "bounce":
     case "sacrificeMany":
-      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.kind === "bounce" ? 1 : cost.count);
+      // « Sacrifice X creatures » (Immoral Bargain) : le bot ne choisit pas X pour un coût supplémentaire ; pas de coup.
+      if (cost.kind === "sacrificeMany" && cost.count === "X") return [];
+      return pick(mine.filter((id) => matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.kind === "bounce" || cost.count === "X" ? 1 : cost.count);
     case "tapMany":
       return pick(mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, cost.filter, playerId)), cost.count);
     case "reveal":

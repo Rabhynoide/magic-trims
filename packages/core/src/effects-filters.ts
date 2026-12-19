@@ -588,7 +588,7 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
   // des alternatives aux adjectifs différents, lues une à une (le contrôleur final vaut pour toutes).
   const union = /^(.+?)( you control| an opponent controls| your opponents control| you don't control)?$/i.exec(t)!;
   const alts = union[1]!.split(/,? (?:and\/or|or|and) |, /i);
-  if (alts.length >= 2 && alts.length <= 4) {
+  if (alts.length >= 2 && alts.length <= 6) {
     const parts = alts.map((a) => parsePermanentFilterCore(`${a}${union[2] ?? ""}`) ?? parsePermanentFilterCore(`${a.replace(/s$/, "")}${union[2] ?? ""}`));
     if (parts.every((f): f is PermanentFilter => !!f && f.types.length > 0 && !f.anyOf)) {
       const ctl = parts[0]!.controller;

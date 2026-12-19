@@ -357,8 +357,9 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     return q ? [{ type: "namedToken", name: named(m[2]!), count: q, tapped: !!m[1] }] : null;
   }
   // Multikicker (Wolfbriar Elemental) : « Create a 2/2 green Wolf creature token for each time it was kicked. »
-  if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(.+? token) for each (.+)$/i.exec(s))) {
-    const token = parseToken(`${m[2]!}s`);
+  // Eccentric Pestfinder : « Create a 1/1 … Pest creature token with "When this token dies, …" for each opponent you have. »
+  if ((m = /^(?:you )?create (?:a|an|one) (tapped )?(.+? token(?: with "[^"]*")?) for each (.+)$/i.exec(s))) {
+    const token = parseToken(m[2]!.replace(/\btoken\b/, "tokens"));
     const q = token ? countOf(m[3]!) : null;
     if (token && q && typeof q === "object" && "q" in q) return [{ type: "token", count: q, token, tapped: !!m[1] }];
   }

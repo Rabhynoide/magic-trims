@@ -739,6 +739,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           log(g, null, sEff.reveal ? `${owner.name} révèle ${name}, mélange sa bibliothèque et met ${name} sur le dessus.` : `${owner.name} prend une carte dans sa bibliothèque, la mélange et met la carte trouvée sur le dessus.`);
           continue;
         }
+        // Dina's Guidance : la carte est révélée, puis son contrôleur choisit sa main ou son cimetière.
+        if (sEff.orGraveyard && sEff.to === "hand" && c.zone === "library") {
+          if (sEff.reveal) announceReveal(g, finder.id, [id]);
+          const dest = askReplacementChoice(finder.id, `${sourceName} : mettre ${name} dans ta main ou dans ton cimetière ?`, [{ id: "hand", label: "Dans ma main", cardId: id }, { id: "graveyard", label: "Dans mon cimetière", cardId: id }], "hand");
+          moveCardTo(g, id, dest === "graveyard" ? "graveyard" : "hand", "top");
+          log(g, null, `${finder.name} ${sEff.reveal ? "révèle " + name + " et " : ""}met ${dest === "graveyard" ? "la carte trouvée dans son cimetière" : "la carte trouvée dans sa main"}.`);
+          continue;
+        }
         if (sEff.to === "graveyard") moveCardTo(g, id, "graveyard", "top");
         else if (sEff.to === "exile") {
           // Face cachée : seul le lanceur voit la carte.

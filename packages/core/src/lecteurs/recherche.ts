@@ -243,6 +243,11 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: "battlefield", reveal: false }, { type: "attachFoundToChosen" });
     return true;
   }
+  // Dina's Guidance : « Search your library for a creature card, reveal it, put it into your hand or graveyard » : le joueur choisit la zone après avoir trouvé la carte.
+  if ((m = /^search your library for an? (creature|artifact|enchantment|instant|sorcery|planeswalker|land) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) into your hand or graveyard$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: "hand", reveal: !!m[2], orGraveyard: true });
+    return true;
+  }
   // The Eleventh Hour : « Search your library for a Doctor card, reveal it, put it into your hand » (un sous-type, avec sa majuscule).
   if ((m = /^[Ss]earch your library for an? ([A-Z][a-z]+) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s)) && !/^(?:Basic|Legendary|Land|Creature|Artifact|Enchantment|Instant|Sorcery|Planeswalker|Nonland)$/.test(m[1]!)) {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2] });

@@ -190,6 +190,12 @@ export function entersWithCounters(data: CardData | undefined, faceIndex: number
 }
 
 
+/** Dévorer (702.82a) : « Devour 1 » : le nombre de marqueurs +1/+1 par créature sacrifiée, 0 sans cette capacité. */
+export function devourCount(data: CardData | undefined, faceIndex: number): number {
+  const m = /^Devour (\d+)(?:\s*\(|$)/m.exec(data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "");
+  return m ? parseInt(m[1]!, 10) : 0;
+}
+
 /** Le coût pour retourner une créature face visible (702.37) : mana, points de vie, défausse ou révélation d'une carte de la main. */
 export interface MorphCost {
   /** Texte du coût, tel qu'imprimé (« {4}{G} », « Pay 5 life »). */
@@ -286,6 +292,8 @@ export interface KickerInfo {
   options?: string[];
   /** Escouade (702.157a) : coût supplémentaire payé autant de fois que voulu ; en arrivant, un jeton copie par paiement. */
   squad?: boolean;
+  /** Rejeton (702.175a, « Offspring {2} ») : coût supplémentaire facultatif, payé une seule fois ; en arrivant, un jeton copie 1/1. */
+  offspring?: boolean;
   /** Thrill-Kill Disciple (« Squad—{1}, Discard a card. ») : cartes de la main défaussées par paiement. */
   discard?: number;
   /** Ruthless Radrat (« Squad—Exile four cards from your graveyard. ») : cartes de son cimetière exilées par paiement. */

@@ -76,7 +76,7 @@ export type AdditionalCost = (
   | { kind: "exileGraveyard"; count: number; types?: string[] }
   | { kind: "discard"; count: number; random?: boolean; land?: boolean }
   | { kind: "bounce"; filter: PermanentFilter }
-  | { kind: "sacrificeMany"; count: number; filter: PermanentFilter }
+  | { kind: "sacrificeMany"; /** Immoral Bargain : « sacrifice X creatures » : X est annoncé en lançant le sort (107.3a). */ count: number | "X"; filter: PermanentFilter }
   | { kind: "tapMany"; count: number; filter: PermanentFilter }
   | { kind: "payLife"; amount: number }
   | { kind: "reveal"; subtype: string }

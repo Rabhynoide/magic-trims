@@ -22,6 +22,10 @@ describe("Découpage en propositions", () => {
     ["You gain 2 life and scry 2", ["You gain 2 life.", "Scry 2."]],
     ["Discard a card, lose 2 life, and sacrifice a creature", ["Discard a card.", "Lose 2 life.", "Sacrifice a creature."]],
     ["Put a +1/+1 counter on ~ and it gains menace until end of turn", ["Put a +1/+1 counter on ~.", "It gains menace until end of turn."]],
+    // Le X de la fin vaut pour les deux propositions : chacune reprend sa définition.
+    ["You draw X cards and ~ deals X damage to each opponent, where X is the number of planeswalkers you control", ["You draw X cards, where X is the number of planeswalkers you control.", "~ deals X damage to each opponent, where X is the number of planeswalkers you control."]],
+    // Root Manipulation : le bonus puis la capacité citée, même groupe et même durée.
+    ["Until end of turn, creatures you control get +2/+2 and gain menace and \"Whenever ~ attacks, you gain 1 life.\"", ["Creatures you control get +2/+2 and gain menace until end of turn.", "Creatures you control gain \"Whenever ~ attacks, you gain 1 life.\" until end of turn."]],
   ])("« %s »", (text, pieces) => {
     expect(splitPropositions(text)).toEqual(pieces);
   });
@@ -29,8 +33,6 @@ describe("Découpage en propositions", () => {
   it.each([
     // Le choix porterait sur les deux verbes.
     "You may tap it and draw a card",
-    // Le X de la fin vaut pour les deux propositions.
-    "You draw X cards and ~ deals X damage to each opponent, where X is the number of planeswalkers you control",
     // Un coût supplémentaire n'est pas un effet.
     "As an additional cost to cast this spell, discard a card and sacrifice a creature",
     // La durée commune reste attachée : « gains » sans sujet n'ouvre pas de proposition.

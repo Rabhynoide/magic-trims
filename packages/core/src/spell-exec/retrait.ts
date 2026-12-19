@@ -1066,6 +1066,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${name} retourne ${from} dans la main de ${g.players[me.ownerId]!.name}.`);
       break;
     }
+    case "exileSelfGraveyard": {
+      // « Exile this card from your graveyard » : la carte qui a déclenché la capacité, seulement si elle y est toujours (400.7 : une capacité « when this dies » regarde la carte arrivée au cimetière, un déplacement de plus et c'est un autre objet).
+      const me = self ?? (ability ? g.cards[ability.sourceId] : source);
+      if (!me || me.isToken || me.zone !== "graveyard" || (ability?.sourceMoves !== undefined && ![ability.sourceMoves, ability.sourceMoves + 1].includes(me.moves ?? 0))) break;
+      moveCardTo(g, me.instanceId, "exile", "top");
+      log(g, null, `${cardName(g, me)} est exilée du cimetière de ${g.players[me.ownerId]!.name}.`);
+      break;
+    }
     case "sacrificeAny": {
       // Nyssa of Traken : le joueur choisit un à un les permanents à sacrifier (zéro ou plus), puis ils sont sacrifiés ensemble.
       const chosen: CardInstance[] = [];

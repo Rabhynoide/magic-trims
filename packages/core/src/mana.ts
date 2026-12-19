@@ -383,8 +383,8 @@ export function payFromPool(pool: ManaPool, cost: CostSymbol[], x = 0, extraGene
     spent.push(m);
     snowSpent.push(m);
   }
-  // {X}{X} (Numa) : chaque symbole {X} vaut X.
-  let generic = x * Math.max(1, cost.filter((s) => s.kind === "x").length) + extraGeneric;
+  // {X}{X} (Numa) : chaque symbole {X} vaut X ; sans symbole {X}, X n'est pas du mana (Immoral Bargain : « sacrifice X creatures », 107.3a).
+  let generic = x * cost.filter((s) => s.kind === "x").length + extraGeneric;
   for (const s of cost) {
     if (s.kind === "generic") generic += s.amount;
     // {2/W} : la couleur si on l'a, sinon deux génériques.

@@ -5,7 +5,7 @@ import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-hel
 import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost } from "./statics.js";
+import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost, offspringCost } from "./statics.js";
 import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -119,6 +119,8 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Kicker (?:\{[^}]+\})*\{X\}(?:\{[^}]+\})*\. X can't be 0\.?$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Kicker (?:\{[^}]+\})+ and\/or (?:\{[^}]+\})+$/i.test(line)) return { title: "Kicker", status: "auto" };
   if (/^Multikicker (?:\{[^}]+\})+$/i.test(line)) return { title: "Multikicker", status: "auto" };
+  if (/^Devour \d+$/.test(line)) return { title: "Dévorer", status: "auto" };
+  if (/^Offspring\b/.test(line) && offspringCost(line)) return { title: "Rejeton", status: "auto" };
   if (/^Squad\b/.test(line) && squadCost(line)) return { title: "Escouade", status: "auto" };
   // Kicker à coût autre que du mana : lu par `kickerInfo` (le filtre doit être compris).
   if (/^Kicker\s*[—–-]/i.test(line)) {
