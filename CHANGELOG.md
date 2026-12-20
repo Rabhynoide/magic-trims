@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Moteur 157** : les blessures infligées « au contrôleur de cette créature » visent le contrôleur relevé au début de la résolution, même si la créature meurt avant ; les jetons créés pour chaque adversaire suivent l'ordre des tours (PR 855).
 - **Moteur, refonte interne** : les joueurs touchés par un effet (blessures à chaque adversaire ou chaque joueur, jeton créé par le contrôleur d'une cible, emblèmes) passent par une brique commune ; aucun changement de jeu (PR 854).
 - Moteur : la durée commune s'étend à la célérité des jetons créés, aux emblèmes temporaires et aux cartes exilées jouables plus d'un tour ; aucun changement en partie (PR 853)
 - Moteur : la durée commune des effets s'étend à la prise de contrôle, aux capacités retardées, aux copies et à la prévention ; aucun changement en partie (PR 852)
