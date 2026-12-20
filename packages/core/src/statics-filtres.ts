@@ -190,6 +190,11 @@ export function parseXValue(text: string): CountSpec | null {
 export function parseCount(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
+  // Boneyard Mycodrax : « other creature cards in your graveyard » (la source exclue si elle y est).
+  if ((m = /^other (.+ cards? in (?:your|all) graveyards?)$/i.exec(t))) {
+    const c = parseCount(m[1]!);
+    if (c?.kind === "graveyard") return { ...c, other: true };
+  }
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^(?:the )?greatest mana value among cards in exile$/i.test(t)) return { kind: "greatestExileMv" };
@@ -281,7 +286,7 @@ export function parseCount(text: string): CountSpec | null {
   // Aetherflux Reservoir, Volcanic Torrent, Murmuration : « spell you've cast this turn ».
   if (/^spells? you(?:'ve| have) cast this turn$/i.test(t)) return { kind: "spellsCastThisTurn" };
   // Altar of the Goyf, Deluge of Doom : « card types among cards in all graveyards / your graveyard » (205.2a).
-  if ((m = /^card types? among cards in (your graveyard|all graveyards)$/i.exec(t))) return { kind: "graveyardTypes", ...(/^all/i.test(m[1]!) ? { all: true } : {}) };
+  if ((m = /^card types? among cards in (your graveyard|all graveyards|your opponents' graveyards)$/i.exec(t))) return { kind: "graveyardTypes", ...(/^all/i.test(m[1]!) ? { all: true } : /opponents/i.test(m[1]!) ? { opponents: true } : {}) };
   // Golden Ratio, Celebrate the Harvest : « different power(s) among creatures you control ».
   if ((m = /^different powers? among (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);

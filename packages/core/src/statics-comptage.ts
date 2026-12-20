@@ -201,7 +201,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
           const has = (t: string) => new RegExp(`\\b${t}\\b`, "i").test(tl);
           return (spec.anyOf ? spec.types.some(has) : spec.types.every(has)) && !(spec.notTypes ?? []).some(has);
         })
-        .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype)).length;
+        .filter((id) => !spec.subtype || hasCreatureType(g, g.cards[id]!, spec.subtype))
+        .filter((id) => !spec.other || id !== source.instanceId).length;
     }
     case "exiledWith":
       return Object.values(g.cards).filter((c) => c.zone === "exile" && c.exiledWith === source.instanceId).length;
@@ -218,6 +219,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       );
     case "countersAmong":
       return permanentsMatching(g, spec.filter, source).reduce((n, c) => n + (spec.counter === "*" ? Object.values(c.counters).reduce((a, v) => a + (v ?? 0), 0) : (c.counters[spec.counter] ?? 0)), 0);
+    case "fixed":
+      return spec.n;
     case "sum":
       return spec.parts.reduce((n, p) => n + countValue(g, p, source), 0);
     case "permanents":
@@ -326,7 +329,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return g.turnOrder.filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id) && g.players[id]!.zones.hand.length >= spec.min).length;
     case "graveyardTypes": {
       const types = new Set<string>();
-      for (const id of spec.all ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard) : me.zones.graveyard) {
+      const whose = spec.all ? g.turnOrder : spec.opponents ? g.turnOrder.filter((pid) => pid !== me.id && !areTeammates(g, pid, me.id)) : [me.id];
+      for (const id of whose.flatMap((pid) => g.players[pid]!.zones.graveyard)) {
         const tl = g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "";
         for (const t of CARD_TYPES) if (new RegExp(`\\b${t}\\b`).test(tl)) types.add(t);
       }

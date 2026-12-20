@@ -139,6 +139,8 @@ export type Quantity =
   | { exiledPower: true }
   /** Sandstone Oracle : « the difference » entre la main du joueur choisi (n° de cible) et la sienne, si elle est plus grande (0 sinon). */
   | { handDifference: number }
+  /** Damia, Kozilek : « if you have fewer than seven cards in hand, draw cards equal to the difference » (N moins la main du lanceur, 0 au minimum). */
+  | { handBelow: number }
   /** First Family : « the number of colors among permanents you control and spells you've cast this turn ». */
   | { colorsAmong: "permanentsAndSpells" }
   /** Flame On! : « the number of noncreature, nonland cards in your graveyard » (cartes de ces types, aucun des types exclus). */

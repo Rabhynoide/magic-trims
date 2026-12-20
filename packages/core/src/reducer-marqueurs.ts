@@ -3,7 +3,7 @@ import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText } from "./text.js";
 import { parseToken, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
+import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -368,7 +368,7 @@ export function graveyardCastOption(
   const name = cardName(g, card);
   if (kind === "flashback") {
     // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte (702.34a).
-    const cost = flashbackCost(data, 0) ?? (card.flashbackGrant?.turn === g.turn.number ? (data.faces?.[0]?.manaCost ?? data.manaCost) || null : null);
+    const cost = flashbackCost(data, 0) ?? grantedFlashbackCost(g, card);
     if (!cost) throw new ActionError(`${name} n'a pas de rétrospective (flashback).`);
     return { mana: cost, reason: "rétrospective", exile: true };
   }

@@ -100,13 +100,16 @@ export type EffectPart1 =
   /** Myr Battlesphere : « you may tap X untapped Myr you control » : X choisi à la résolution (les permanents engagés) ; « If you do » suit (`ifPaid`). */
   | { type: "tapUntappedX"; filter: PermanentFilter }
   /** Myr Battlesphere : « deals X damage to the player or planeswalker it's attacking » (la source attaque ; 506.3). */
-  | { type: "damageAttacked"; amount: Amount }
+  | { type: "damageAttacked"; amount: Amount; /** Mage Slayer : « it deals damage equal to its power to the player or planeswalker it's attacking » (la créature de l'événement attaque et inflige). */ fromEvent?: boolean }
   /** Filigree Racer : « target instant or sorcery card in your graveyard gains jump-start until end of turn » (702.133a). */
   | { type: "grantJumpStart"; target: number }
   /** Desdemona : « … gains escape until end of turn. The escape cost is equal to its mana cost plus exile N other cards from your graveyard » (702.138). */
   | { type: "grantEscape"; target: number; exile: number }
   /** Snapcaster Mage : « target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost » (702.34). */
   | { type: "grantFlashback"; target: number }
+  /** Past in Flames, Will of the Jeskai, Backdraft Hellkite : « Each instant and sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost. »
+   *  (611.2c : seulement les cartes présentes à la résolution). */
+  | { type: "grantFlashbackAll"; types: string[] }
   /** The Grim Captain's Locker : « Until end of turn, each creature card in your graveyard gains "Escape—{3}{B}, Exile four other cards from your graveyard." » (702.138). */
   | { type: "grantEscapeAll"; types: string[]; mana: string; exile: number }
   | { type: "discardChoose"; count: number; /** Hordewing Skaab : « discard that many cards » (le nombre de la capacité déclenchée, `eventAmount`) ; `count` est alors ignoré. */ countEvent?: true; /** Chart a Course : « discard a card unless you attacked this turn » : rien à défausser si la condition tient au moment du choix (après la pioche). */ unlessCond?: StaticCondition; /** Illuminate History : « Discard any number of cards » (`count` vaut 99, au plus la main). */ anyNumber?: boolean; drawFirst?: Amount; unlessType?: string; /** Wonderscape Sage : rien à défausser si le terrain du coût avait un type de terrain non de base (`sacrificedNonbasicLandType`). */ unlessCostNonbasicLand?: true; thenDraw?: number; /** Fable of the Mirror-Breaker : « draw that many cards » (autant que de cartes défaussées). */ thenDrawThatMany?: boolean; optional?: boolean; learn?: boolean; /** Azor's Gateway : « exile a card from your hand » : exilée au lieu d'être défaussée, liée à la source (`exiledWith`). */ exileLinked?: boolean; /** Lukka : « If a creature card was discarded this way, draw two cards instead. » */ thenDrawIfType?: { type: string; count: number } }

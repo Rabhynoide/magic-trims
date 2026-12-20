@@ -442,6 +442,11 @@ export function lireRetardesLancer(c: Lecture): boolean {
       return true;
     }
   }
+  // Damia, Sage of Stone ; Kozilek, the Great Distortion : « if you have fewer than seven cards in hand, draw cards equal to the difference ».
+  if ((m = new RegExp(`^if you have fewer than ${NUM} cards in hand, draw cards equal to the difference$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+    result.effects.push({ type: "draw", who: "you", count: { q: { handBelow: amount(m[1]!) as number } } });
+    return true;
+  }
   // Sandstone Oracle : « choose an opponent. If that player has more cards in hand than you, draw cards equal to the difference. »
   if (/^choose an opponent$/i.test(s) && /^if that player has more cards in hand than you, draw cards equal to the difference\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
     const t = target({ label: "adversaire", player: true, opponent: true, choice: true });

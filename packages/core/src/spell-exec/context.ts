@@ -270,6 +270,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return (eventPlayer && mine.length === 0 ? [] : mine).reduce((n, c) => n + (g.cardData[c.cardId]?.manaValue ?? 0), 0);
         }
         // Sandstone Oracle : « If that player has more cards in hand than you, draw cards equal to the difference » (0 sinon).
+        if ("handBelow" in q) return Math.max(0, q.handBelow - caster.zones.hand.length);
         if ("handDifference" in q) return Math.max(0, (player(q.handDifference)?.zones.hand.length ?? 0) - caster.zones.hand.length);
         if ("manaValueOf" in q) return manaValueAtStart[q.manaValueOf] ?? 0;
         if ("eventSpell" in q) {

@@ -3,7 +3,7 @@ import { parseDamageModify } from "./damage-modify.js";
 import { parseDamageRedirect } from "./damage-redirect.js";
 import { parseDrawReplace, parseLifeGainReplace } from "./life-draw-replace.js";
 import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, expandKeywordReminders, keywordList, NUMBER_WORDS, oracleLines, selfToTilde, stripAbilityWord } from "./text.js";
-import { CANT_ATTACK_YOU_ANY, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
+import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
 import { enteringWith } from "./statics-mots-cles.js";
@@ -271,6 +271,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "grantMiracle", type: m[1]!.toLowerCase(), reduce: parseInt(m[2]!, 10) };
   }
   // Underworld Breach : le coût d'échappée est lu par `escapeGranted` au lancement.
+  // Lier, Disciple of the Drowned ; Return the Past (« During your turn, … Its flashback cost is equal to its mana cost »).
+  if ((m = /^(during your turn, )?each (instant and sorcery|instant|sorcery) card in your graveyard has flashback\. (?:the|its) flashback cost is equal to (?:its|that card's) mana cost$/i.exec(l))) {
+    return { kind: "graveyardFlashback", types: m[2]!.toLowerCase().split(" and "), ...(m[1] ? { yourTurn: true } : {}) };
+  }
   // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
   if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
@@ -743,6 +747,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const gr = /^if /i.test(l) ? parseGraveyardReplace(l) : null;
     if (gr && !gr.turn) return { kind: "graveyardReplace", rep: gr.rep };
   }
+  if (/^spells can't be countered$/i.test(l)) return { kind: "uncounterable", noncreature: false, all: true };
   if ((m = /^(noncreature |creature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
     const color = /^(white|blue|black|red|green) $/i.test(m[1] ?? "") ? { W: "white", U: "blue", B: "black", R: "red", G: "green" } : null;
     const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;
@@ -1025,6 +1030,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const gr = grant(grantText);
     if (condition && gr && !gr.perCount) return { kind: "conditionalSelf", condition, power: gr.power, toughness: gr.toughness, keywords: gr.keywords, ...(gr.addTypes ? { addTypes: gr.addTypes } : {}) };
     return null;
+  }
+  // Caractéristique définie (604.3, 7a) : « ~'s power and toughness are each equal to … », « ~'s power is equal to … » (Serra Avatar : « your life total » ;
+  // Majestic Myriarch : « twice the number of … » ; Nighthawk Scavenger : « 1 plus the number of … » ; Lhurgoyf : « … and its toughness is equal to that number plus 1 »).
+  if ((m = /^~'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number plus (\w+))?$/i.exec(l))) {
+    const count = cdaCount(m[2]!);
+    const plus = m[3] ? nombre(m[3]) : undefined;
+    const only = /^power and/i.test(m[1]!) ? undefined : (m[1]!.split(" ")[0]!.toLowerCase() as "power" | "toughness");
+    if (count && (m[3] === undefined || (plus !== undefined && only === "power"))) return { kind: "ptEquals", count, ...(only ? { only } : {}), ...(plus !== undefined ? { toughnessPlus: plus } : {}) };
   }
   if ((m = /^~'s power and toughness are each equal to the number of (.+)$/i.exec(l))) {
     const count = parseCount(m[1]!);
@@ -1502,4 +1515,24 @@ export function parseStatics(oracleText: string, cardName: string): StaticAbilit
   }
   cache.set(key, result);
   return result;
+}
+
+/** Un nombre écrit en chiffres ou en lettres (« 1 », « one »). */
+function nombre(w: string): number | undefined {
+  return /^\d+$/.test(w) ? parseInt(w, 10) : NUMBER_WORDS[w.toLowerCase()];
+}
+
+/** Valeur d'une caractéristique définie : « the number of … », « your life total », « twice … », « 1 plus … », « the greatest mana value among … ». */
+function cdaCount(text: string): CountSpec | null {
+  let m: RegExpExecArray | null;
+  const t = text.trim().replace(/^the total number of /i, "the number of ");
+  if ((m = /^twice (.+)$/i.exec(t))) {
+    const c = cdaCount(m[1]!);
+    return c ? { kind: "sum", parts: [c, c] } : null;
+  }
+  if ((m = /^(\w+) plus (the number of .+)$/i.exec(t)) && nombre(m[1]!) !== undefined) {
+    const c = cdaCount(m[2]!);
+    return c ? { kind: "sum", parts: [{ kind: "fixed", n: nombre(m[1]!)! }, c] } : null;
+  }
+  return parseXValue(t) ?? (/^the number of /i.test(t) ? null : parseCount(t));
 }

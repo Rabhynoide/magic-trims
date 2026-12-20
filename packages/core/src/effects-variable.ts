@@ -317,11 +317,18 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Pioche (impérative) : « Draw cards equal to the greatest toughness among creatures you control. », « Draw a card for each creature you control. »
   // (avec un sujet : « target player draws cards equal to … » passe par effects-subject.ts)
   // Soul's Majesty : « Draw cards equal to the power of target creature you control. » (la cible est choisie à la mise sur la pile, lue à la résolution).
-  if ((m = /^draw cards equal to the (power|toughness) of target (.+)$/i.exec(s))) {
-    const filter = parsePermanentFilter(m[2]!);
+  // Wall of Reverence : « you gain life equal to the power of target creature you control ».
+  if ((m = /^(draw cards|you gain life) equal to the (power|toughness) of target (.+)$/i.exec(s))) {
+    const filter = parsePermanentFilter(m[3]!);
     if (!filter) return null;
     const t = target({ label: permanentLabel(filter), permanent: filter });
-    return [{ type: "draw", who: "you", count: { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: t } } }];
+    const q: Amount = { q: { stat: m[2]!.toLowerCase() as "power" | "toughness", of: t } };
+    return [/^draw/i.test(m[1]!) ? { type: "draw", who: "you", count: q } : { type: "life", who: "you", amount: q }];
+  }
+  // Recurring Insight : « Draw cards equal to the number of cards in target opponent's hand. »
+  if ((m = /^draw cards equal to the number of cards in target (opponent|player)'s hand$/i.exec(s))) {
+    const t = target({ label: m[1]!.toLowerCase() === "opponent" ? "adversaire" : "joueur", player: true, ...(m[1]!.toLowerCase() === "opponent" ? { opponent: true } : {}) });
+    return [{ type: "draw", who: "you", count: { q: { handOf: t } } }];
   }
   if ((m = /^draw cards equal to (.+)$/i.exec(s))) {
     const q = quantityOf(m[1]!, lastTarget());
@@ -372,8 +379,13 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Balefire Dragon : « ~ deals that much damage to each creature that player controls. »
   if (/^(?:~|it) deals that much damage to each creature that player controls$/i.test(s)) return [{ type: "damageEventPlayerCreatures", amount: "event" }];
   if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageGroup", permanents: [], players: "otherOpponents", amount: "event" }];
+  // Mage Slayer : « it deals damage equal to its power to the player or planeswalker it's attacking » (la créature de l'événement).
+  if ((m = /^it deals damage equal to its (power|toughness) to the player or planeswalker it's attacking$/i.exec(s)) && lastTarget() < 0) {
+    return [{ type: "damageAttacked", amount: { q: { stat: m[1]!.toLowerCase() as "power" | "toughness", of: "event" } }, fromEvent: true }];
+  }
   // Warstorm Surge, Pyrogoyf : « Whenever a creature you control enters, it deals damage equal to its power to any target. » (la créature de l'événement est la source).
-  if ((m = /^(?:it|that creature) deals damage equal to its (power|toughness) to (any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*|each opponent)$/i.exec(s)) && lastTarget() < 0) {
+  // Lothlórien Blade : « … to target creature defending player controls ».
+  if ((m = /^(?:it|that creature) deals damage equal to its (power|toughness) to (any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*(?: defending player controls)?|each opponent)$/i.exec(s)) && lastTarget() < 0) {
     const stat = m[1]!.toLowerCase() as "power" | "toughness";
     const amount: Amount = { q: { stat, of: "event" } };
     if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageGroup", permanents: [], players: "opponents", amount }];

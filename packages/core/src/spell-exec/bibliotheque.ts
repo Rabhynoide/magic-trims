@@ -306,6 +306,19 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${cardName(g, c)} gagne la rétrospective (flashback) jusqu'à la fin du tour (son coût de mana).`);
       break;
     }
+    case "grantFlashbackAll": {
+      let n = 0;
+      for (const id of [...caster.zones.graveyard]) {
+        const c = g.cards[id]!;
+        const d = g.cardData[c.cardId];
+        const tl = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
+        if (!effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(tl))) continue;
+        editCardOf(g, c).flashbackGrant = { turn: g.turn.number };
+        n++;
+      }
+      if (n > 0) log(g, null, `${plural(n, "carte")} du cimetière de ${caster.name} gagne${n > 1 ? "nt" : ""} la rétrospective (flashback) jusqu'à la fin du tour (leur coût de mana).`);
+      break;
+    }
     case "grantJumpStart": {
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;

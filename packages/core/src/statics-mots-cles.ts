@@ -137,6 +137,8 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
       return true;
     }
   }
+  // Lier : « Spells can't be countered » (un permanent de n'importe quel joueur).
+  if (battlefield(g).some((c) => staticsOfKind(g, c, "uncounterable").some((s) => s.kind === "uncounterable" && s.all))) return true;
   return false;
 }
 
@@ -413,4 +415,26 @@ export function enteringWith(text: string): { keywords?: string[]; abilities?: s
   if (quoted) return { abilities: [quoted[1]!.replace(/~/g, "this creature")] };
   const kw = text.trim().toLowerCase();
   return /^(?:flying|first strike|trample|haste|vigilance|lifelink|deathtouch|reach|menace)$/.test(kw) ? { keywords: [kw] } : null;
+}
+
+
+/** Rétrospective donnée (702.34a) au coût de mana de la carte : Snapcaster Mage / Past in Flames (`flashbackGrant` du tour), Lier ou Return the Past (statique
+ *  d'un permanent de son propriétaire). `null` si la carte n'en a pas. */
+export function grantedFlashbackCost(g: GameState, card: CardInstance): string | null {
+  if (card.zone !== "graveyard") return null;
+  const data = g.cardData[card.cardId];
+  const face = data?.faces?.[0] ?? data;
+  const cost = face?.manaCost ?? data?.manaCost ?? "";
+  if (!cost) return null;
+  if (card.flashbackGrant?.turn === g.turn.number) return cost;
+  const typeLine = face?.typeLine ?? "";
+  for (const src of battlefield(g)) {
+    if (src.controllerId !== card.ownerId) continue;
+    for (const st of staticsOf(g, src)) {
+      if (st.kind !== "graveyardFlashback" || !st.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(typeLine))) continue;
+      if (st.yourTurn && g.turn.activePlayerId !== card.ownerId) continue;
+      return cost;
+    }
+  }
+  return null;
 }
