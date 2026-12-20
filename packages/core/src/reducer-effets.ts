@@ -179,6 +179,8 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifPaid === false && c.state.optionalDone) continue;
     // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
     if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
+    // Delayed Blast Fireball : le sort (ou le permanent source) a été lancé depuis l'exil, ou non (`false`, phrase remplacée par « instead »).
+    if (effect.ifCastFromExile !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.castFromExile !== effect.ifCastFromExile) continue;
     // Uro : « sacrifice it unless it escaped » (702.138c) : la source (le permanent de la capacité) s'est échappée ou non.
     if (effect.ifEscaped !== undefined && !!(source.ability ? g.cards[source.ability.sourceId] : source)?.escaped !== effect.ifEscaped) continue;
     if (effect.ifVote) {

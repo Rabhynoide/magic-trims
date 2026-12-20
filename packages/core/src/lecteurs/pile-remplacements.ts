@@ -200,6 +200,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.effects.push({ type: "exiledWithToBottom" });
     return true;
   }
+  // River Song's Diary : « Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves. »
+  if (/^exile (?:it|that spell) instead of putting it into (?:a|its owner's|their) graveyard as it resolves$/i.test(s)) {
+    result.effects.push({ type: "exileEventSpellOnResolve" });
+    return true;
+  }
   // Champion of the Path : « return the exiled card to its owner's hand » (carte exilée en payant le coût, `beholdExile`).
   if (/^(?:return the exiled card to its owner's hand|put the exiled card into your hand)$/i.test(s)) {
     result.effects.push({ type: "returnExiledToHand" });

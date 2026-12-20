@@ -441,6 +441,8 @@ export interface CardInstance {
   expiresTurnOf?: PlayerId;
   /** Arena of Glory : le mana dépensé pour ce sort de créature donne la célérité jusqu'à la fin du tour à son arrivée. */
   enterHaste?: boolean;
+  /** Sort de permanent qui a reçu des capacités sur la pile (Nalfeshnee : « the copy gains haste and "…" ») : le permanent qu'il devient les garde (400.7a). */
+  enterGains?: { keywords: string[]; abilities?: string[] };
   enterExtraCounters?: { kind: string; n: number; ifType?: string }[];
   /** Imminence (702.176a) : ce permanent est arrivé après le paiement de son coût d'imminence. */
   impending?: boolean;
@@ -529,6 +531,8 @@ export interface CardInstance {
   encodedOn?: CardInstanceId;
   /** Serpent's Soul-Jar : exilée « avec » ce permanent (ses cartes se lancent ensuite grâce à lui). */
   exiledWith?: CardInstanceId;
+  /** River Song's Diary : ce sort est exilé au lieu d'aller au cimetière en se résolvant, lié à ce permanent (`exiledWith`). */
+  exileOnResolveWith?: CardInstanceId;
   /** Jeton créé par une capacité qui a exilé des cartes (Mechtitan Core) : la source à laquelle il est lié. */
   exileLink?: CardInstanceId;
   /** Palace Jailer : exilée jusqu'à ce qu'un adversaire de ce joueur devienne le monarque. */

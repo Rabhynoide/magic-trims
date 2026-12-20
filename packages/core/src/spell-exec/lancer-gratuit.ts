@@ -93,6 +93,21 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     return;
   }
 
+  // River Song's Diary : « choose one of them at random. You may cast it without paying its mana cost » : la carte est tirée au hasard
+  // parmi toutes (706.2 : choix aléatoire), puis proposée seulement si c'est un sort qui convient ; le lanceur peut y renoncer.
+  if (effect.random) {
+    if (pool.length === 0) return;
+    const drawn = [...pool];
+    g.rngState = shuffleInPlace(drawn, g.rngState);
+    const chosen = drawn[0]!;
+    log(g, null, `${sourceName} : ${cardName(g, g.cards[chosen]!)} est choisi(e) au hasard.`);
+    if (!candidates.includes(chosen)) return;
+    permission(chosen);
+    g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: chosen, playerId: caster.id, declined: declinedOf(effect), ...onDecline };
+    log(g, null, `${caster.name} peut lancer ${cardName(g, g.cards[chosen]!)} sans payer son coût de mana (${sourceName}).`);
+    return;
+  }
+
   // Un seul sort : le lanceur le choisit parmi les candidats (choix privé si les cartes sont cachées : sa main, le dessus regardé).
   let pick: CardInstanceId | undefined;
   if (candidates.length === 1) pick = candidates[0];
