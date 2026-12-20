@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -72,8 +72,11 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   const items: MenuItem[] = [];
   const flashback = flashbackCost(data, 0);
   if (flashback) items.push({ label: `Lancer ${name} en rétrospective ${flashback}`, onClick: cast("flashback", 0) });
-  // Snapcaster Mage : rétrospective donnée jusqu'à la fin du tour, au coût de mana de la carte.
-  else if (!card.hidden && card.flashbackGrant?.turn === view.turn.number && (data.faces?.[0]?.manaCost ?? data.manaCost)) items.push({ label: `Lancer ${name} en rétrospective ${data.faces?.[0]?.manaCost ?? data.manaCost}`, onClick: cast("flashback", 0) });
+  // Snapcaster Mage, Past in Flames, Lier : rétrospective donnée, au coût de mana de la carte.
+  else {
+    const granted = card.hidden ? null : grantedFlashbackCost(state, state.cards[id] ?? card);
+    if (granted) items.push({ label: `Lancer ${name} en rétrospective ${granted}`, onClick: cast("flashback", 0) });
+  }
   const after = aftermathFace(data);
   if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
   const disturb = disturbCost(data);

@@ -69,6 +69,13 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true, otherThanPrevious: true } : {}) }), ...(times ? { times } : {}) });
     return true;
   }
+  // Chandra's Ignition : « Target creature you control deals damage equal to its power to each other creature and each opponent. »
+  if ((m = /^target (.+? you control) deals damage equal to its power to (each other creature|each opponent|each other creature and each opponent)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const fa = parsePermanentFilter(m[1]!)!;
+    const a = target({ label: permanentLabel(fa), permanent: fa });
+    result.effects.push({ type: "biteAll", source: a, ...(/opponent/i.test(m[2]!) ? { opponents: true } : {}), ...(!/creature/i.test(m[2]!) ? { noCreatures: true } : {}) });
+    return true;
+  }
   if (/^if the creature you control has trample, excess damage is dealt to that creature's controller instead$/i.test(s) && result.effects.at(-1)?.type === "bite") {
     (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).trampleExcess = true;
     return true;

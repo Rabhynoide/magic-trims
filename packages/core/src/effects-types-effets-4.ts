@@ -162,7 +162,7 @@ export type EffectPart4 =
   /** `x` : « Put X +1/+1 counters on target creature, where X is … » (Flame On!) : lu à la résolution. */
   | { type: "counterTarget"; target: number; kind: string; count: number; x?: Amount; /** The Night of the Doctor : « Put your choice of a first strike, vigilance, or lifelink counter on it » (choix à la résolution, `kind` recommandé). */ choiceKinds?: string[]; /** Silkguard : « on each of up to X target creatures » : chaque cible à partir de `target`. */ each?: boolean }
   /** Nova Flame : « It deals damage equal to its power to each other creature » (la créature ciblée `source` inflige, après les marqueurs). */
-  | { type: "biteAll"; source: number }
+  | { type: "biteAll"; source: number; /** Chandra's Ignition : « … and each opponent ». */ opponents?: boolean; /** « … to each opponent » seulement (aucune créature). */ noCreatures?: boolean }
   /** Find // Finality : « You may put two +1/+1 counters on a creature you control » : la créature est choisie à la résolution (pas une cible). */
   | { type: "counterChoose"; filter: PermanentFilter; kind: string; count: number; optional?: boolean }
   /** « Put a +1/+1 counter on each Plant creature you control. » */

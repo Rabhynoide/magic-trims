@@ -402,6 +402,9 @@ export type StaticAbility =
   | { kind: "handGrant"; text: string; historic?: boolean; types?: string[] }
   /** Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. » (702.97 : capacité donnée aux cartes du cimetière du contrôleur). */
   | { kind: "graveyardScavenge"; types: string[] }
+  /** Lier, Disciple of the Drowned : « Each instant and sorcery card in your graveyard has flashback. The flashback cost is equal to that card's mana cost. » ;
+   *  Return the Past : « During your turn, … » (`yourTurn`). Rétrospective (702.34a) donnée aux cartes du cimetière du contrôleur (`grantedFlashbackCost`). */
+  | { kind: "graveyardFlashback"; types: string[]; yourTurn?: boolean }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */
@@ -618,7 +621,7 @@ export type StaticAbility =
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
-  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string }
+  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string; /** Lier, Disciple of the Drowned : « Spells can't be countered » (les sorts de tous les joueurs). */ all?: boolean }
 /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */
@@ -766,7 +769,7 @@ export type CountSpec =
   /** « cards in your hand » */
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
-  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[] }
+  | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[]; /** Boneyard Mycodrax : « other creature cards in your graveyard » (la source elle-même exclue). */ other?: boolean }
   /** Oskar : « different mana value among cards in your graveyard » ; Eris : « … among instant and sorcery cards in your graveyard » (`types` : l'un de ces types). */
   | { kind: "graveyardManaValues"; types?: string[] }
   /** Sentry Bot : « creature attacking you » (créatures qui attaquent le contrôleur lui-même). */
@@ -788,7 +791,9 @@ export type CountSpec =
   /** Dragon Man : « the greatest mana value among noncreature permanents you control and noncreature cards in your graveyard ». */
   | { kind: "greatestManaValue"; permanents: PermFilter; /** Absent : seuls les permanents comptent (Sunderflock : « the greatest mana value among Elementals you control »). */ graveyardNotTypes?: string[] }
   /** Délire : « N or more card types among cards in your graveyard » : le nombre de types de cartes différents dans votre cimetière (205.2a). */
-  | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean }
+  | { kind: "graveyardTypes"; /** Pyrogoyf, Tarmogoyf : « among cards in all graveyards ». */ all?: boolean; /** Nighthawk Scavenger : « among cards in your opponents' graveyards ». */ opponents?: boolean }
+  /** Nighthawk Scavenger : « 1 plus the number of … » (constante d'une somme). */
+  | { kind: "fixed"; n: number }
   /** Door of Destinies : « for each charge counter on this artifact » (marqueur en minuscules, comme dans `counters`). */
   | { kind: "selfCounters"; counter: string }
   /** Toxrill : « -1/-1 for each slime counter on them » : les marqueurs de chaque permanent touché (lu par couche 7c, pas par `countValue`). */

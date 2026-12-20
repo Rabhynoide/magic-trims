@@ -269,12 +269,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "damageAttacked": {
       // Myr Battlesphere : le joueur, le planeswalker ou la bataille qu'attaque la source.
-      const attacker = ability?.sourceId ?? source.instanceId;
+      const ev = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const attacker = ev?.instanceId ?? ability?.sourceId ?? source.instanceId;
       const pw = g.combat?.attackTargets?.[attacker];
       const defender = g.combat?.attackers[attacker];
       const t: Target | undefined = pw && g.cards[pw]?.zone === "battlefield" ? { kind: "card", id: pw } : defender && !g.players[defender]?.hasConceded ? { kind: "player", id: defender } : undefined;
       const n = amountOf(effect.amount);
-      if (t && n > 0) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
+      // Mage Slayer : la créature équipée inflige elle-même les blessures (contact mortel, lien de vie).
+      const from = ev ? { ...damageFrom, controllerId: ev.controllerId, spell: false, sourceId: ev.instanceId, colors: colorsOf(g, ev) } : damageFrom;
+      if (t && n > 0) state.dealt += dealDamage(g, ev ? cardName(g, ev) : sourceName, t, n, from);
       break;
     }
     case "damageDivided": {
@@ -742,12 +745,16 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       const a = legal[effect.source] ? card(effect.source) : undefined;
       if (!a || a.zone !== "battlefield" || !isCreature(g, a)) break;
       const power = Math.max(0, creatureStats(g, a).power);
-      log(g, null, `${cardName(g, a)} inflige ${power} blessures à chaque autre créature.`);
+      log(g, null, `${cardName(g, a)} inflige ${power} blessures à ${effect.noCreatures ? "chaque adversaire" : effect.opponents ? "chaque autre créature et chaque adversaire" : "chaque autre créature"}.`);
       let total = 0;
-      for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
-        if (c.instanceId === a.instanceId) continue;
-        total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
+      // 120.3 : blessures simultanées aux créatures et aux joueurs.
+      if (!effect.noCreatures) {
+        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
+          if (c.instanceId === a.instanceId) continue;
+          total += creatureDamage(g, a, { kind: "card", id: c.instanceId }, power);
+        }
       }
+      if (effect.opponents) for (const foe of opponentsOf(g, caster.id)) total += creatureDamage(g, a, { kind: "player", id: foe.id }, power);
       lifelinkGain(g, a, total);
       break;
     }
