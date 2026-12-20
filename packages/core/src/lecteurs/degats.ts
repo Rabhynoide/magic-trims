@@ -2,7 +2,7 @@
  * Blessures
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
- * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `damageEventController`, `damageControllerOf`, `countersDivided`, `damageDivided`, `life`.
+ * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `countersDivided`, `damageDivided`, `life`.
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
@@ -62,12 +62,12 @@ export function lireDegats(c: Lecture): boolean {
   }
   if ((m = new RegExp(`^it deals ${NUM} damage to its controller$`, "i").exec(s)) && result.targets.length === 0 && result.effects.length === 0) {
     // Vengeful Ancestor : « Whenever a goaded creature attacks, it deals 1 damage to its controller » : la créature de l'événement blesse son contrôleur.
-    result.effects.push({ type: "damageEventController", amount: amount(m[1]!), fromEvent: true });
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController", fromEvent: true });
     return true;
   }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to that (?:creature|permanent)'s controller$`, "i").exec(s)) && result.targets.length === 0) {
     // Heat of Battle, Dingus Staff, Lust for War : le contrôleur de la créature de l'événement (dernière information connue si elle a quitté le champ de bataille).
-    result.effects.push({ type: "damageEventController", amount: amount(m[1]!) });
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: "eventController" });
     return true;
   }
   if ((m = /^(?:~|it) deals damage to (target (?:player|opponent)) equal to the number of cards in (?:that player's|their) hand$/i.exec(s))) {
@@ -116,7 +116,7 @@ export function lireDegats(c: Lecture): boolean {
     ([[m[1]!, parts[0]], [m[3]!, parts[1]]] as [string, DamageRecipient][]).forEach(([n, r], i) => {
       const amt = amount(n);
       if (r.you) result.effects.push({ type: "damage", target: "you", amount: amt });
-      else if (r.controllerOfPrev) result.effects.push({ type: "damageControllerOf", target: first, amount: amt });
+      else if (r.controllerOfPrev) result.effects.push({ type: "damageGroup", amount: amt, permanents: [], players: { controllerOf: first } });
       else {
         const idx = target(r.spec!);
         if (i === 0) first = idx;
@@ -127,7 +127,7 @@ export function lireDegats(c: Lecture): boolean {
   }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (?:that|its) (?:creature|permanent|land|spell|planeswalker|artifact|player or planeswalker)'s controller$`, "i").exec(s)) && result.targets.length > 0 && (result.targets.at(-1)!.permanent || result.targets.at(-1)!.spell)) {
     // Melt Terrain, Ionize : « ~ deals 2 damage to that land's controller. » (la dernière cible lue).
-    result.effects.push({ type: "damageControllerOf", target: result.targets.length - 1, amount: amount(m[1]!) });
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: [], players: { controllerOf: result.targets.length - 1 } });
     return true;
   }
   // Blessing of Frost : « Distribute X +1/+1 counters among any number of creatures you control, where X is the amount of {S} spent to cast ~. » (aucune cible : attribués à la résolution)

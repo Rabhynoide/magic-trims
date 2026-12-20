@@ -1,5 +1,5 @@
 // Parité de lecture d'un lot de briques combinables (#846) : la lecture d'une référence (worktree), normalisée vers la nouvelle forme,
-// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée » ; lot 4 : brique « sujet ».
+// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée » ; lots 4 et 5 : brique « sujet ».
 //   git worktree add /tmp/ref origin/main && ln -s $PWD/node_modules /tmp/ref/node_modules
 //   REF=/tmp/ref npx tsx scripts/outils/briques/parite.mts <oracle-cards.jsonl>
 // Pour un lot suivant : adapter `norm` (ancienne forme → nouvelle).
@@ -20,6 +20,10 @@ function norm(o: any): any {
       else if (w === "yourOtherCreatures") { r.permanents = [{ types: ["creature"], notTypes: [], controller: "you" }]; r.other = true; }
       else { r.permanents = []; r.players = w === "players" ? "all" : w; }
     }
+    // Lot 5 (brique « sujet », lot 2) : blessures au contrôleur, jetons « each opponent creates ».
+    if (r.type === "damageControllerOf") { r.type = "damageGroup"; r.permanents = []; r.players = { controllerOf: r.target }; delete r.target; }
+    if (r.type === "damageEventController") { r.type = "damageGroup"; r.permanents = []; r.players = "eventController"; }
+    if (r.type === "token" && r.forOpponents) { delete r.forOpponents; r.who = "opponents"; }
     if (r.type === "tokenForController") { r.type = "token"; r.count = 1; r.tapped = false; r.who = { controllerOf: r.target }; delete r.target; }
     return r;
   }

@@ -144,19 +144,15 @@ export type EffectPart2 =
   | { type: "damage"; target: number | "event" | "you" | "eventCard" | /** Ghyrson Starn : « that permanent or player » (le destinataire des blessures de l'événement). */ "eventRecipient"; amount: Amount; unpreventable?: boolean; /** Warstorm Surge : « it deals damage … » : la créature de l'événement est la source des blessures. */ fromEvent?: boolean; /** Craig Boone : « unless that creature's controller has ~ deal that much damage to them » : ce joueur choisit de subir les blessures à la place. */ orController?: boolean; /** Tri-Sentinel : « for each opponent, ~ deals 3 damage to up to one target creature that player controls » : chaque cible à partir de `target`. */ fromIndex?: boolean }
   /** 615.12 : « Damage can't be prevented this turn » (Flaring Pain, Unstable Footing). */
   | { type: "damageUnpreventableTurn" }
-  /** Chandra's Outrage, Melt Terrain : « ~ deals 2 damage to that creature's controller » (le contrôleur de la cible `target`, même si elle a quitté le champ de bataille). */
   /**
    * Blessures réparties (601.2d) : Fire Covenant, Electrolyze : « ~ deals X damage divided as you choose among any number of target creatures ».
    * Chaque emplacement de cible à partir de `from` vaut 1 blessure (le même objet peut revenir) ; au plus `amount` blessures sont infligées.
    */
   | { type: "damageDivided"; from: number; amount: Amount; /** Shatterskull Smashing : « If X is 6 or more, ~ deals twice X damage divided as you choose among them instead » (chaque emplacement vaut 2 blessures). */ doubleIfXAtLeast?: number }
-  | { type: "damageControllerOf"; target: number; amount: Amount }
   /** Repentance, Solar Blaze : « target creature deals damage to itself equal to its power » (`target`), « each (tapped) creature deals damage to itself equal to its power » (`each`) ; la créature est la source (contact mortel, lien de vie). */
   | { type: "damageSelf"; target?: number; each?: PermanentFilter }
-  /** Heat of Battle, Dingus Staff : « ~ deals N damage to that creature's controller » (la créature de l'événement, sans cible). */
   /** Rakdos Charm : « Each creature deals 1 damage to its controller » (chaque créature est la source de ses propres blessures, 120.3). */
   | { type: "damageEachCreatureToController"; amount: Amount }
-  | { type: "damageEventController"; amount: Amount; /** Vengeful Ancestor : « it deals 1 damage to its controller » : la créature de l'événement est la source. */ fromEvent?: boolean }
   /** Âme liée (702.95) : apparier la source avec une autre créature non appariée qu'on contrôle (`event` : celle qui vient d'arriver). */
   | { type: "soulbondPair"; event?: boolean }
   /** Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it » (en même temps, 120.2). */
@@ -168,7 +164,7 @@ export type EffectPart2 =
    * « … to each opponent and each creature and planeswalker they control » : les blessures sont infligées en même temps (120.2)
    * à chaque permanent qui correspond à l'un des `permanents` et à chaque joueur de `players`. `other` : pas la source.
    */
-  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; /** Brique « sujet » (#846) : les joueurs blessés (« each opponent », « each player », « each other opponent »), pris dans l'ordre des sièges (blessures simultanées, 120.2) ; une quantité `perPlayer` est évaluée pour chacun. */ players?: Who; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
+  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; /** Brique « sujet » (#846) : les joueurs blessés (« each opponent », « each player », « each other opponent »), pris dans l'ordre des sièges (blessures simultanées, 120.2) ; une quantité `perPlayer` est évaluée pour chacun. */ players?: Who; other?: boolean; /** Vengeful Ancestor : « it deals 1 damage to its controller » : la créature de l'événement est la source des blessures (si elle est encore sur le champ de bataille). */ fromEvent?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who; /** Orochi Soul-Reaver, Thieving Amalgam : « manifest the top card of that player's library » (bibliothèque de ce joueur ; la créature reste sous le contrôle de `who`). */ libraryOf?: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean; /** Scroll of Fate : « a card from your hand » (au lieu du dessus de la bibliothèque). */ fromHand?: boolean }
