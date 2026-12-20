@@ -296,6 +296,8 @@ export type StaticAbility =
       coloredToGeneric?: boolean;
       anyColor?: boolean;
       perCounter?: string;
+      /** Hamza, Magnus the Red, Mizzix : « {1} less to cast for each … » ; Ezzaroot Channeler : « {X} less to cast, where X is … » (décompte du contrôleur de la source). */
+      per?: CountSpec;
       /** Rakdos, Lord of Riots : « {1} less for each 1 life your opponents have lost this turn » (total des PV perdus ce tour par les adversaires du contrôleur). */
       perOpponentLifeLost?: boolean;
       legendary?: boolean;
@@ -319,6 +321,8 @@ export type StaticAbility =
       keyword?: string;
       /** Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control » : le sort doit viser un permanent de ces types contrôlé par le contrôleur de la source. */
       targetsYours?: string[];
+      /** Pursued Whale, Elderwood Scion : « spells … that target this creature » : le sort doit viser la source. */
+      targetsSource?: boolean;
     }
   /**
    * Le coût du sort lui-même, appliqué en le lançant : « This spell costs {1} less to cast for each creature on the
@@ -763,8 +767,12 @@ export type CountSpec =
   | { kind: "hand" }
   /** « (creature) cards in your graveyard » */
   | { kind: "graveyard"; types: string[]; whose: "you" | "all"; subtype?: string; /** « instant and sorcery cards » : l'un ou l'autre des types (au lieu de tous). */ anyOf?: boolean; /** « noncreature, nonland cards » : aucun de ces types. */ notTypes?: string[] }
-  /** Oskar : « different mana value among cards in your graveyard ». */
-  | { kind: "graveyardManaValues" }
+  /** Oskar : « different mana value among cards in your graveyard » ; Eris : « … among instant and sorcery cards in your graveyard » (`types` : l'un de ces types). */
+  | { kind: "graveyardManaValues"; types?: string[] }
+  /** Sentry Bot : « creature attacking you » (créatures qui attaquent le contrôleur lui-même). */
+  | { kind: "attackingYou" }
+  /** Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls » (le plus grand nombre chez un même adversaire). */
+  | { kind: "opponentMostPermanents"; filter: PermFilter }
   /** Domaine : « basic land type among lands you control ». */
   | { kind: "domain" }
   /** Avatar of Growth : « opponent you have » (adversaires encore dans la partie). */
@@ -839,7 +847,7 @@ export type CountSpec =
  */
 export type StaticCondition =
   | { kind: "count"; count: CountSpec; min?: number; max?: number; /** Zimone, All-Questioning : « you control a prime number of lands ». */ prime?: boolean }
-  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "creatureCardsToGraveyardThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn" | "colorNoncombatDamageThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; /** Avec `colorNoncombatDamageThisTurn` : la couleur des sources (Temple of Power : « red sources you controlled »). */ color?: string; min?: number; max?: number }
+  | { kind: "player"; whose: "you" | "opponent"; stat: "life" | "hand" | "graveyard" | "castThisTurn" | "drawnThisTurn" | "speed" | "lifeGainedThisTurn" | "attackedThisTurn" | "permanentLeftThisTurn" | "attackersThisTurn" | "belowHalfStartingLife" | /** Game Over : « less than or equal to half their starting life total ». */ "atMostHalfStartingLife" | "energySpentThisTurn" | "loyaltyActivatedThisTurn" | "landsEnteredThisTurn" | "creaturesEnteredThisTurn" | "descendedThisTurn" | "creatureCardsToGraveyardThisTurn" | "damageTakenThisTurn" | "playerCounter" | "lifeLostThisTurn" | "colorNoncombatDamageThisTurn"; /** Avec `playerCounter` : « three or more poison counters » (Corrupted), « N experience counters ». */ counter?: string; /** Avec `colorNoncombatDamageThisTurn` : la couleur des sources (Temple of Power : « red sources you controlled »). */ color?: string; min?: number; max?: number }
   /** « if A and B » : toutes les conditions (Zimone, All-Questioning). */
   | { kind: "all"; conds: StaticCondition[] }
   /** « if you gained or lost life this turn » (Starseer Mentor) : au moins une des conditions. */

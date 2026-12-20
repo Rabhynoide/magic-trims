@@ -8,7 +8,7 @@ import { isActivePlayer } from "./modes.js";
 import { formatMana, isManaType, parseManaCost, type ManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, matchesCardInHand, permanentLabel, type Target, graveyardLabel } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules } from "./statics.js";
+import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
 import { creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
@@ -298,7 +298,7 @@ export function activateAbility(
   // Tezzeret : la première capacité d'un artefact que l'on active chaque tour coûte {2} de moins.
   const abilityReduction = !ability.mana ? abilityCostReduction(g, actor.id, asSpell.typeLine) : 0;
   const reducedMana = cost.reduction
-    ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
+    ? reduceGenericCost(cost.mana, cost.reduction.amount * (cost.reduction.perPlayerCounter ? (actor.counters[cost.reduction.perPlayerCounter] ?? 0) : cost.reduction.count ? countValue(g, cost.reduction.count, card) : actor.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, cost.reduction!.per!, actor.id)).length))
     : cost.mana;
   const handReduced = cost.handReduction && actor.zones.hand.length <= cost.handReduction.maxCards ? reduceGenericCost(reducedMana, cost.handReduction.amount) : reducedMana;
   const equipRules = ability.equip ? equipCostRules(g, actor.id) : undefined;

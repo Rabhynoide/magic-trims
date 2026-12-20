@@ -240,6 +240,17 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "graveyard", types: [], whose: "you", notTypes: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] };
   }
   if (/^different mana values? among cards in your graveyard$/i.test(t)) return { kind: "graveyardManaValues" };
+  // Eris, Roar of the Storm : « different mana value among instant and sorcery cards in your graveyard ».
+  if ((m = /^different mana values? among ([a-z]+)(?: (?:and|or|and\/or) ([a-z]+))? cards in your graveyard$/i.exec(t)) && [m[1], m[2]].filter(Boolean).every((x) => ["creature", "artifact", "enchantment", "land", "instant", "sorcery", "planeswalker"].includes(x!.toLowerCase()))) {
+    return { kind: "graveyardManaValues", types: [m[1]!, m[2]].filter((x): x is string => !!x).map((x) => x.toLowerCase()) };
+  }
+  // Sentry Bot : « creature attacking you ».
+  if (/^creatures? attacking you$/i.test(t)) return { kind: "attackingYou" };
+  // Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls ».
+  if ((m = /^(?:the )?greatest number of (.+?) an opponent controls$/i.exec(t))) {
+    const f = parsePermanentSubject(`${m[1]!} you control`);
+    if (f) return { kind: "opponentMostPermanents", filter: f };
+  }
   if (RE_CREATURES_DU_GROUPE.test(t)) return { kind: "party" };
   if ((m = /^([a-z]+) counters? (you|your opponents) have$/i.exec(t)) && !/^(?:\+1|-1)/.test(m[1]!)) {
     return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };

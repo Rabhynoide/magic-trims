@@ -1153,6 +1153,18 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(creature )?spells you cast cost \{(\d+)\} less to cast for each (\+1\/\+1) counter on ~$/i.exec(l))) {
     return { kind: "costReduction", amount: parseInt(m[2]!, 10), colors: [], types: m[1] ? ["creature"] : [], notTypes: [], perCounter: m[3]! };
   }
+  // Hamza, Magnus the Red, Mizzix, Herald of War : « <sorts> you cast cost {1} less to cast for each … » (la réduction lue sans le décompte, puis multipliée).
+  if ((m = /^((?!~ |this spell ).+? you cast(?: [^,]+?)?) cost \{(\d+)\} less to cast for each (.+)$/i.exec(l))) {
+    const base = parseStaticLine(`${m[1]!} cost {${m[2]!}} less to cast`, opts);
+    const per = parseCount(m[3]!);
+    if (base && !Array.isArray(base) && base.kind === "costReduction" && !base.colored && per) return { ...base, per };
+  }
+  // Ezzaroot Channeler : « Creature spells you cast cost {X} less to cast, where X is the amount of life you gained this turn. »
+  if ((m = /^((?!~ |this spell ).+? you cast(?: [^,]+?)?) cost \{X\} less to cast, where X is (.+)$/i.exec(l))) {
+    const base = parseStaticLine(`${m[1]!} cost {1} less to cast`, opts);
+    const per = parseXValue(m[2]!) ?? parseCount(m[2]!.replace(/^the number of /i, ""));
+    if (base && !Array.isArray(base) && base.kind === "costReduction" && !base.colored && per) return { ...base, per };
+  }
   if (/^this effect reduces only the amount of colored mana you pay$/i.test(l)) return { kind: "restriction" };
   if ((m = /^([a-z]+) counters can't be removed from (permanents your opponents control|permanents you control|permanents)$/i.exec(l))) {
     return { kind: "countersLocked", counter: m[1]!.toLowerCase(), whose: /opponents/i.test(m[2]!) ? "opponents" : /you control/i.test(m[2]!) ? "you" : "all" };
@@ -1192,7 +1204,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   if ((m = /^~ costs ((?:\{[^}]+\})+) more to cast for each target beyond the first$/i.exec(l))) return { kind: "striveCost", cost: m[1]! };
   if ((m = /^(?:~|this spell) costs \{X\} less to cast, where X is (.+)$/i.exec(l))) {
-    const x = parseXValue(m[1]!);
+    // Sproutback Trudge : « the amount of life you gained this turn » ; Cavern-Hoard Dragon : « the greatest number of artifacts an opponent controls ».
+    const x = parseXValue(m[1]!) ?? parseCount(m[1]!);
     return x ? { kind: "selfCost", amount: 1, x } : null;
   }
   // Zimone, Infinite Analyst : « The first spell you cast with {X} in its mana cost each turn costs {1} less to cast for each +1/+1 counter on ~. »
@@ -1242,6 +1255,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^during (your turn|turns other than yours), (.+)$/i.exec(l))) {
     const inner = /spells you cast cost/i.test(m[2]!) ? parseStaticLine(m[2]!, opts) : null;
     if (inner && inner.kind === "costReduction") return { ...inner, turn: /^your/i.test(m[1]!) ? "yours" : "others" };
+  }
+  // Pursued Whale, Syr Elenora : « Spells your opponents cast that target this creature cost {3} more to cast » ; Elderwood Scion : « Spells you cast that target this creature cost {2} less ».
+  if ((m = /^spells (you|your opponents) cast that target (?:this creature|~) cost \{(\d+)\} (less|more) to cast$/i.exec(l))) {
+    const opp = /opponents/i.test(m[1]!);
+    return { kind: "costReduction", amount: parseInt(m[2]!, 10) * (/more/i.test(m[3]!) ? -1 : 1), colors: [], types: [], notTypes: [], ...(opp ? { everyone: true, opponents: true } : {}), targetsSource: true };
   }
   // Kasmina, Enigmatic Mentor : « Spells your opponents cast that target a creature or planeswalker you control cost {2} more to cast. »
   if ((m = /^spells your opponents cast that target an? (creature|planeswalker|artifact|enchantment|land)(?: or (creature|planeswalker|artifact|enchantment|land))? you control cost \{(\d+)\} more to cast$/i.exec(l))) {
