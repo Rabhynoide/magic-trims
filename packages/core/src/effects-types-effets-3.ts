@@ -1,4 +1,5 @@
 import { amount } from "./effects-filters.js";
+import { type Unless } from "./effects-types-condition.js";
 import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./effects-types-quantites.js";
 import { type TokenSpec } from "./effects-types-sorts.js";
 import { type Duration } from "./effects-types-condition.js";
@@ -18,12 +19,10 @@ export type EffectPart3 =
   /** `attacking` : « tapped and attacking » (même défenseur que la source) ; `exileEndOfCombat` : « Exile that token at end of combat » (Kari Zev). */
   /** `sizeX` : « create an X/X … token, where X is that spell's mana value » (Shark Typhoon) : valeur de X lue à la résolution. */
   | { type: "token"; count: Amount; token: TokenSpec; tapped: boolean; /** The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield ». */ goadWhileSource?: boolean; sizeX?: Amount; /** « each player creates … », « target player creates … » : les joueurs concernés (sinon le lanceur). */ who?: Who; attacking?: boolean; /** Soaring Lightbringer : « tapped and attacking that player » (le joueur de l'événement). */ attackingEvent?: boolean; exileEndOfCombat?: boolean; /** « They gain haste … » : les jetons créés gagnent la célérité, brique « durée » (sans `duration` : jusqu'à la fin du tour, Sokenzan ; « forever » sans durée écrite, Desert Warfare, 611.2a). */ gainsHaste?: { duration?: Extract<Duration, "forever"> }; /** Skyclave Apparition : « the exiled card's owner creates an X/X … token, where X is the mana value of the exiled card » (607.2a : cartes exilées par la source). */ exiledOwner?: boolean }
-  /** `unlessPay` : « unless its controller pays {3} » (Malevolent Hermit) : son contrôleur peut payer pour éviter la contre. */
   /** `instead` : « If that spell is countered this way, exile it instead of putting it into its owner's graveyard » (614), ou sur le dessus de la bibliothèque. */
-  /** `unlessPayPer` : montant variable (Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … ») : `each` mana génériques par unité de `amount`, en plus de `unlessPay`. */
   /** Reverse the Polarity : « Counter all other spells. » (sorts seulement, pas les capacités ; le sort qui résout n'est pas compté). */
   | { type: "counterAllSpells" }
-  | { type: "counter"; target: number; unlessPay?: string; unlessPayPer?: { amount: Amount; each: number }; instead?: "exile" | "libraryTop"; /** Bring the Ending (Corrupted) : « Counter that spell instead if its controller has three or more poison counters » : pas de paiement possible si le contrôleur du sort a au moins N marqueurs. */ noPayIf?: { counter: string; atLeast: number } }
+  | { type: "counter"; target: number; /** Brique « unless … pays » : « unless its controller pays {3} » (Malevolent Hermit), payeur `targetController`. */ unless?: Unless; instead?: "exile" | "libraryTop"; /** Bring the Ending (Corrupted) : « Counter that spell instead if its controller has three or more poison counters » : pas de paiement possible si le contrôleur du sort a au moins N marqueurs. */ noPayIf?: { counter: string; atLeast: number } }
   /** Retirer un sort de la pile sans le contrecarrer : « exile target spell » (Ashiok's Erasure), « return target spell to its owner's hand » (Take It Back). */
   | { type: "spellToZone"; target?: number; /** Krark, the Thumbless : « return that spell to its owner's hand » (le sort de l'événement). */ event?: boolean; to: "exile" | "hand"; /** Smirking Spelljacker : « exile target spell … » : la carte exilée est liée à la source (« exiled with it », 607.2a). */ linked?: boolean }
   /** Garde : contrer le sort ou la capacité qui a déclenché la capacité (« counter that spell or ability »). */
