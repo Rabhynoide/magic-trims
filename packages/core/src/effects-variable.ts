@@ -108,6 +108,11 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   if ((m = /^the sacrificed creature's (power|toughness)$/i.exec(t))) return { q: { sacrificed: m[1]!.toLowerCase() as "power" | "toughness" } };
   // Demon of Fate's Design : « the sacrificed enchantment's mana value ».
   if (/^the (?:sacrificed|exiled) (?:creature|artifact|enchantment|permanent|land)'s mana value$/i.test(t)) return { q: { sacrificed: "manaValue" } };
+  // Impending Flux : « 1 plus the number of spells you've cast from anywhere other than your hand this turn » (somme d'une constante et d'un décompte).
+  if ((m = /^(\w+) plus (the number of .+)$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
+    const inner = quantityOf(m[2]!, lastTarget);
+    if (inner && typeof inner === "object" && "q" in inner && !inner.plus) return { ...inner, plus: amount(m[1]!) as number };
+  }
   // Eldritch Evolution : « 2 plus the sacrificed creature's mana value ».
   if ((m = /^(\w+) plus the (?:sacrificed|exiled) (?:creature|artifact|permanent|enchantment|land)'s mana value$/i.exec(t)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
     return { q: { sacrificed: "manaValue" }, plus: amount(m[1]!) as number };
@@ -453,7 +458,7 @@ export function thisWayOf(text: string): ThisWay | null {
     const rest = thisWayOf(sub[2]!);
     return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
   }
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|put into a graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
@@ -466,7 +471,7 @@ export function thisWayOf(text: string): ThisWay | null {
     verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
     : verb === "discarded" ? { from: "hand", to: "graveyard" }
     : verb === "milled" ? { from: "library", to: "graveyard" }
-    : verb === "put into a graveyard" ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
+    : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
     : { from: "battlefield", to: "graveyard" };
   if (verb === "died" && !types.includes("creature")) types.push("creature");
   return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };

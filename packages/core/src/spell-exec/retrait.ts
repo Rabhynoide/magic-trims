@@ -108,6 +108,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         } else if (effect.action === "returnHand" && c.zone === "battlefield" && c.controllerId === caster.id) {
           moveCardTo(g, id, "hand", "top");
           log(g, null, `${name} retourne dans la main de son propriétaire.`);
+        } else if (effect.action === "toGraveyard" && c.zone === "exile" && !c.isToken) {
+          // Glimpse the Impossible : seules les cartes encore exilées vont au cimetière de leur propriétaire ; les jetons « pour chaque carte ainsi mise » les comptent.
+          const typeLine = g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+          moveCardTo(g, id, "graveyard", "top");
+          if (g.cards[id]?.zone === "graveyard") (state.moves[state.current] ??= []).push({ cardId: id, from: "exile", to: "graveyard", typeLine });
+          log(g, null, `${name} est mis(e) dans le cimetière.`);
         } else if (effect.action === "phaseOut" && c.zone === "battlefield") {
           phaseOut(g, [c]);
         } else if (effect.action === "returnBattlefield" && c.zone === "exile" && !c.isToken) {
@@ -304,15 +310,15 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "delayedAtEnd": {
       // 603.7 : une capacité retardée sur les objets de l'effet précédent (jetons créés, carte exilée), à la prochaine étape de fin.
       const of = effect.of;
-      const ofId = of === "self" ? (ability?.sourceId ?? source.instanceId) : of && "target" in of ? (legal[of.target] ? card(of.target)?.instanceId : undefined) : undefined;
+      const ofId = of === "self" ? (ability?.sourceId ?? source.instanceId) : of && typeof of === "object" && "target" in of ? (legal[of.target] ? card(of.target)?.instanceId : undefined) : undefined;
       // Vronos : « Up to two other target planeswalkers you control phase out at the beginning of the next end step » (toutes les cibles à partir de l'indice).
       const fromTargets = of && typeof of === "object" && "targetsFrom" in of ? targets.map((_, i) => (i >= of.targetsFrom ? card(i)?.instanceId : undefined)).filter((id): id is string => !!id && g.cards[id]?.zone === "battlefield") : undefined;
-      const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
+      const ids = of === "exiledThisWay" ? state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile") : fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
       const energyMv = effect.unless?.energy === "manaValue";
-      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
-      const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
+      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, ...(effect.then ? { then: effect.then, ...(effect.thenGrant ? { thenGrant: effect.thenGrant } : {}) } : {}), cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
+      const verb = { toGraveyard: "mis au cimetière (s'ils sont encore exilés)", exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
     }

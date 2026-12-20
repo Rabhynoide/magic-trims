@@ -225,6 +225,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^you may pay \{0\} rather than pay the mana cost for ([a-z]+) creature spells you cast$/i.exec(l))) {
     return { kind: "castAltGrant", cost: "free", zones: "any", spellTypes: ["creature"], spellSubtype: capitalize(m[1]!) };
   }
+  // Tlincalli Hunter : « Once each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile. »
+  if (/^once each turn, you may pay \{0\} rather than pay the mana cost for an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spell you cast from exile$/i.test(l)) {
+    const t = /(artifact|creature|enchantment|instant|sorcery|planeswalker)/i.exec(l)![1]!.toLowerCase();
+    return { kind: "castAltGrant", cost: "free", zones: ["exile"], spellTypes: [t], oncePerTurn: true, anyTurn: true };
+  }
   // Darksteel Monolith : « Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell you cast from your hand. »
   if (/^once each turn, you may pay \{0\} rather than pay the mana cost for a colorless spell you cast from your hand$/i.test(l)) {
     return { kind: "castAltGrant", cost: "free", zones: ["hand"], oncePerTurn: true, anyTurn: true, colorless: true };
@@ -237,7 +242,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     return { kind: "grantSpellKeyword", keyword: m[2]!.replace(/^c/, "C"), types: [], notTypes: [], colorless: true, minManaValue: parseInt(m[1]!, 10), fromHand: true };
   }
   // Ashad, the Lone Cyberman ; Rassilon, the War President : mots-clés de sort donnés (victime, conspiration).
-  if ((m = /^(the first|each) ((?:non)?legendary )?((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spell you cast (from exile )?(each turn )?has (casualty \d+|conspire)$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[5]) {
+  if ((m = /^(the first|each) ((?:non)?legendary )?((?:non)?(?:artifact|creature|enchantment|instant|sorcery|planeswalker) )?spell you cast (from exile )?(each turn )?has (casualty \d+|conspire|cascade)$/i.exec(l)) && (m[1]!.toLowerCase() === "each") === !m[5]) {
     const type = m[3]?.trim().toLowerCase();
     return {
       kind: "grantSpellKeyword",
@@ -1240,6 +1245,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(.*?spells you cast) with mana value (\d+) or greater (cost \{\d+\} (?:less|more) to cast)$/i.exec(l))) {
     const inner = parseStaticLine(`${m[1]!} ${m[3]!}`, opts);
     return inner && inner.kind === "costReduction" ? { ...inner, minManaValue: parseInt(m[2]!, 10) } : null;
+  }
+  // Goreclaw, Terror of Qal Sisma : « Creature spells you cast with power 4 or greater cost {2} less to cast. »
+  if ((m = /^(creature spells you cast) with power (\d+) or greater (cost \{\d+\} (?:less|more) to cast)$/i.exec(l))) {
+    const inner = parseStaticLine(`${m[1]!} ${m[3]!}`, opts);
+    return inner && inner.kind === "costReduction" ? { ...inner, minPower: parseInt(m[2]!, 10) } : null;
   }
   // Fortune Teller's Talent : « Spells you cast from anywhere other than your hand cost {1} less to cast. » ; Gravebreaker Lamia : « … from your graveyard … ».
   // Doc Aurlock, Grizzled Genius : « Spells you cast from your graveyard or from exile cost {2} less to cast. » ; « … from exile … ».

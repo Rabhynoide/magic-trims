@@ -280,6 +280,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       }
       break;
     }
+    case "chooseExiledOne": {
+      // Tectonic Giant : le joueur choisit une des cartes exilées par l'effet précédent ; les autres restent exilées, sans permission.
+      const options = state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile");
+      if (options.length > 1) {
+        const pick = askReplacementChoice(caster.id, `${sourceName} : choisis une des cartes exilées (tu pourras la jouer).`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
+        state.exiledThisWay = [pick];
+        log(g, null, `${caster.name} choisit ${cardName(g, g.cards[pick]!)} (${sourceName}).`);
+      } else state.exiledThisWay = options;
+      break;
+    }
     case "playExiledThisTurn": {
       const names: string[] = [];
       for (const id of state.exiledThisWay) {

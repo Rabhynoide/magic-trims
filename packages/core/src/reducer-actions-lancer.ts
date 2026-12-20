@@ -413,7 +413,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       }
     }
     // Réductions de coût (Jet Medallion…).
-    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), zone: card.zone, ownerId: card.ownerId, targets: chosen });
+    const reductions = costReductions(g, actor.id, { typeLine, colors: data.colors, oracleText: faceData?.oracleText ?? data.oracleText, hasX: /\{X\}/.test(faceData?.manaCost ?? data.manaCost), manaValue: (faceData ? manaValueOfCost(faceData.manaCost) : data.manaValue) + xValue * ((faceData?.manaCost ?? data.manaCost).match(/\{X\}/g)?.length ?? 0), power: Number.parseInt(faceData?.power ?? data.power ?? "", 10) || 0, zone: card.zone, ownerId: card.ownerId, targets: chosen });
     // Le sort lui-même (The Great Henge, Blasphemous Act) ; rien quand il est lancé sans payer son coût.
     const selfReduction = !permission?.free && !alternative && !evokeCost ? selfCostReduction(g, actor.id, card, faceIndex, chosen) : 0;
     const emergeReduction = castAlt === "emerge" && sacrificed && !sacrificed.faceDown ? (g.cardData[sacrificed.cardId]?.manaValue ?? 0) : 0;

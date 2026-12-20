@@ -67,7 +67,7 @@ export function matchesFilter(g: GameState, card: CardInstance, filter: PermFilt
   if (filter.whose === "opponents" && (card.controllerId === source.controllerId || areTeammates(g, card.controllerId, source.controllerId))) return false;
   if (filter.monarchControls && card.controllerId !== g.monarch) return false;
   // Sans condition de force ou d'endurance, les couches 1 à 6 suffisent (613.4 : la couche 7 ne change rien d'autre).
-  const st = filter.stat || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
+  const st = filter.stat || filter.exactPT || card.zone !== "battlefield" ? stateOf(g, card) : characteristicsBeforePT(g, card);
   return matchesFilterState(g, card, st, filter, source);
 }
 
@@ -126,6 +126,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.multicolored && st.colors.length < 2) return false;
   if (filter.colorless && st.colors.length > 0) return false;
   if (filter.faceDown !== undefined && !!card.faceDown !== filter.faceDown) return false;
+  if (filter.exactPT && (st.power !== filter.exactPT.power || st.toughness !== filter.exactPT.toughness)) return false;
   if (filter.stat) {
     const v = st[filter.stat.stat];
     if (filter.stat.cmp === "ge" ? v < filter.stat.n : v > filter.stat.n) return false;
@@ -312,6 +313,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return spec.totalPower ? died.reduce((n, d) => n + Math.max(0, d.power ?? 0), 0) : died.length;
     }
     case "spellsCastThisTurn":
+      if (spec.notFromHand) return me.castHistory?.turn === g.turn.number ? me.castHistory.spells.filter((r) => !r.fromHand).length : 0;
       return me.spellsCast?.turn === g.turn.number ? me.spellsCast.count : 0;
     case "distinctPowers":
       return new Set(permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power)).size;

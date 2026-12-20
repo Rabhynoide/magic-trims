@@ -250,6 +250,8 @@ type TriggerConditionBase =
       fromGraveyard?: boolean;
       /** Flayer of the Hatebound : « enters from your graveyard » (le propriétaire de la carte est le contrôleur de la source). */
       fromYourGraveyard?: boolean;
+      /** Faldorn : « a land you control enters from exile » (la zone d'où le permanent arrive). */
+      fromExile?: boolean;
       /** Curse of the Restless Dead : « a land enchanted player controls enters » (le joueur ensorcelé par cette Aura). */
       enchantedPlayer?: boolean;
     }

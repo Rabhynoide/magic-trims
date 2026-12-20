@@ -89,6 +89,8 @@ export type EffectPart4 =
   | { type: "lookTopExileOne"; who: Who; count: number; faceDown: boolean; rest: "bottom" | "graveyard"; randomOrder?: boolean }
   /** « You may play the exiled card this turn » / « You may play them this turn » : les cartes exilées par l'effet précédent, jouables ce tour. */
   /** `castOnly` : Ragavan, « Until end of turn, you may cast that card » (les terrains ne se jouent pas). */
+  /** Tectonic Giant : « Exile the top two cards of your library. Choose one of them. » : le joueur choisit une des cartes exilées par l'effet précédent ; la suite (« you may play that card ») ne vise que celle-là. */
+  | { type: "chooseExiledOne" }
   | { type: "playExiledThisTurn"; /** Urza, Lord High Artificer : « you may play that card without paying its mana cost » (les sorts seulement : un terrain se joue normalement). */ free?: boolean; /** Chandra, Hope's Beacon : « you may cast an instant or sorcery spell from among those exiled cards » (seules les cartes de ces types sont concernées). */ onlyTypes?: string[]; /** Durée : `duration` (« untilEndOfYourNextTurn » : Reckless Impulse ; « untilYourNextEndStep » : Ob Nixilis, Captive Kingpin ; sans : ce tour). */ castOnly?: boolean; /** Grenzo : « you may spend mana as though it were mana of any color to cast that spell ». */ anyColor?: boolean; /** Dire Fleet Daredevil : « mana of any type can be spent to cast that spell » (aussi {C}). */ anyType?: boolean; /** Dire Fleet Daredevil : « If that spell would be put into a graveyard, exile it instead » (614.1a). */ exileInstead?: boolean }
   /** Etali : exiler la carte du dessus de chaque bibliothèque, ses sorts se lancent gratuitement (pendant cette étape). */
   | { type: "exileTopEachCastFree" }

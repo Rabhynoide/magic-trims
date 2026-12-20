@@ -19,6 +19,14 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
+  // Ezuri's Predation : « For each creature your opponents control, create a 4/4 … token. Each of those tokens fights a different one of those creatures. »
+  if (/^each of those tokens fights a different one of those creatures$/i.test(s)) {
+    const prev = result.effects.at(-1);
+    if (prev?.type === "token" && typeof prev.count === "object" && "perPermanent" in prev.count) {
+      result.effects.push({ type: "tokensFightDifferent", filter: prev.count.perPermanent });
+      return true;
+    }
+  }
   // Pest Infestation : « Create twice X 1/1 … tokens » : la phrase « create X … » lue telle quelle, le nombre devenant deux fois le X payé (107.3).
   if ((m = /^create twice X (.+? tokens?\b.*)$/i.exec(s))) {
     const inner = parseSpellEffects(`Create X ${m[1]!}.`, c.cardName);

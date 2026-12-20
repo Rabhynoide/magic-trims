@@ -59,6 +59,8 @@ export type EffectPart8 =
   | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
+  /** Ezuri's Predation : « Each of those tokens fights a different one of those creatures » : chaque jeton créé par l'effet précédent affronte une créature différente du groupe `filter` (choisie par le lanceur à la résolution). */
+  | { type: "tokensFightDifferent"; filter: PermanentFilter }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
   | { type: "fightSelf"; b: number; /** Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » (la créature de l'événement, pas la source). */ event?: boolean }
   /**

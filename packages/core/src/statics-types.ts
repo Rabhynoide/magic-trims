@@ -305,6 +305,8 @@ export type StaticAbility =
       colorless?: boolean;
       /** It That Heralds the End : « … spells you cast with mana value 7 or greater cost {1} less » (X compris, 202.3e). */
       minManaValue?: number;
+      /** Goreclaw : « Creature spells you cast with power 4 or greater cost {2} less to cast » (force du sort de créature). */
+      minPower?: number;
       /** « The first artifact spell you cast each turn costs {1} less » (Artificer Class) : seulement tant que le joueur n'a lancé aucun sort de ce genre ce tour. */
       firstEachTurn?: boolean;
       /** Dualcast : « The second spell you cast each turn costs {2} less to cast » (2 : le deuxième, 3 : le troisième). */
@@ -395,7 +397,7 @@ export type StaticAbility =
    * One with the Multiverse (« Once during each of your turns, … from your hand or the top of your library without paying its mana cost »),
    * Demon of Fate's Design (« Once during each of your turns, … an enchantment spell by paying life equal to its mana value »).
    */
-  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top")[] | "any"; spellTypes?: string[]; /** Rooftop Storm : « Zombie creature spells you cast » (sous-type du sort). */ spellSubtype?: string; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
+  | { kind: "castAltGrant"; cost: "free" | "lifeForMv"; zones: ("hand" | "top" | "exile")[] | "any"; spellTypes?: string[]; /** Rooftop Storm : « Zombie creature spells you cast » (sous-type du sort). */ spellSubtype?: string; oncePerTurn?: boolean; /** « Once each turn » (As Foretold) : aussi pendant le tour des autres. */ anyTurn?: boolean; /** « with mana value X or less, where X is the number of time counters on ~ ». */ maxMvCounters?: string; /** Darksteel Monolith : « … for a colorless spell you cast from your hand » (le sort n'a aucune couleur). */ colorless?: boolean }
   /** Barbara Wright : « Sagas you control have read ahead. » (702.155 : le chapitre de départ est choisi en lançant la Saga). */
   | { kind: "sagasReadAhead" }
   /** Jo Grant : « Each historic card in your hand has cycling {2}{W}. » : capacité donnée aux cartes de la main du contrôleur (`handGrantedAbilities`). */
@@ -740,6 +742,8 @@ export interface PermFilter {
   faceDown?: boolean;
   /** Goblin Mutant : « creature with power 3 or greater » : force (ou endurance) actuelle au moins / au plus N. */
   stat?: { stat: "power" | "toughness"; cmp: "ge" | "le"; n: number };
+  /** Lovestruck Beast : « a 1/1 creature » (force et endurance exactes). */
+  exactPT?: { power: number; toughness: number };
   /** Wave Goodbye, Damning Verdict : sans marqueur (`none`), avec un marqueur quelconque (`any`). */
   counters?: "none" | "any";
   /** Matt Murdock, Iron Man : permanent modifié (700.9). */
@@ -828,7 +832,7 @@ export type CountSpec =
   /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
   | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string; /** « the total power of Daleks that died this turn » : la somme des forces au lieu du nombre. */ totalPower?: boolean; /** Gadrak : « nontoken creature that died this turn ». */ nontoken?: boolean; /** Fresh Meat : « creature put into your graveyard from the battlefield this turn » (cartes possédées, et non contrôlées). */ owned?: boolean }
   /** Aetherflux Reservoir, Volcanic Torrent : « spell you've cast this turn » (sorts lancés ce tour par le contrôleur, celui-ci compris). */
-  | { kind: "spellsCastThisTurn" }
+  | { kind: "spellsCastThisTurn"; /** Impending Flux : seulement les sorts lancés d'ailleurs que de la main. */ notFromHand?: boolean }
   /** Golden Ratio : « different power among creatures you control » (forces distinctes parmi les permanents du filtre). */
   | { kind: "distinctPowers"; filter: PermFilter }
   /** Strefan : « player who lost life this turn » ; Vivien's Stampede : « player who was dealt combat damage this turn » ; Tymna : « opponents that were dealt combat damage this turn ». */
