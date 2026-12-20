@@ -128,6 +128,20 @@ describe("Sylvan Library (famille 20)", () => {
     expect(topData(g, 2)).toEqual([da, db]);
   });
 
+  it("points de vie qui ne peuvent pas changer (119.8) : rien à payer, les cartes choisies reviennent dessus", () => {
+    let g = toLibraryTrigger();
+    g = structuredClone(g);
+    g.players.p1!.lifeLockTurn = g.turn.number;
+    g = decide(g, true);
+    const pick = choosing(g);
+    const [a, b] = pick.cardChoice!.options.slice(0, 2) as [string, string];
+    const [da, db] = [data(g, a), data(g, b)];
+    g = resolveAll(act(g, "p1", { type: "chooseCards", cardId: pick.instanceId, cardIds: [a, b] }));
+    expect(g.stack).toEqual([]);
+    expect(g.players.p1!.life).toBe(40);
+    expect(topData(g, 2)).toEqual([da, db]);
+  });
+
   it("sans assez de points de vie, les cartes reviennent toutes dessus", () => {
     let g = toLibraryTrigger();
     g = structuredClone(g);

@@ -4,6 +4,7 @@
  * (ou sa zone de commandement), on mélange, chacun repioche sept cartes et peut faire un mulligan ; le joueur qui a recommencé la partie joue
  * en premier (727.1a). Les cartes laissées en exil arrivent sur le champ de bataille sous son contrôle juste avant le premier dégagement (727.4).
  */
+import { baseDataId } from "./invariants.js";
 import { emptyPool } from "./mana.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import type { CardInstanceId, GameState, PlayerState, Zone } from "./types.js";
@@ -19,6 +20,7 @@ export function performRestart(g: GameState): void {
   if (!pending) return;
   const keep = new Set(pending.keep);
   const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+  // 727.2 (et 400.7) : la carte revient telle qu'imprimée, sans copie (`copyBaseId`), niveau de Classe ni Salle.
   // 727.2 : toutes les cartes de la partie, où qu'elles soient, sont dans la nouvelle ; la propriété ne change pas.
   const rebuild: { cardId: string; ownerId: string; commander: boolean }[] = [];
   for (const card of Object.values(g.cards)) {
@@ -28,7 +30,7 @@ export function performRestart(g: GameState): void {
       delete g.cards[card.instanceId];
       continue;
     }
-    rebuild.push({ cardId: card.originalCardId ?? card.cardId, ownerId: card.ownerId, commander: !!card.isCommander });
+    rebuild.push({ cardId: baseDataId(card.copyBaseId ?? card.originalCardId ?? card.cardId), ownerId: card.ownerId, commander: !!card.isCommander });
     delete g.cards[card.instanceId];
   }
   // État de la partie : on ne garde que ce qui est écrit dans `KEPT_FIELDS`.

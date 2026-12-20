@@ -80,8 +80,9 @@ interface DeckBaseline { dataIds: string[]; counts: Record<string, number> }
 
 // Une copie (Clone, Spark Double, Aurora Shifter) compte pour sa vraie carte (`copyBaseId`). Hors jetons, capacités sur la pile et objets sans carte de deck (Radiation, vitesse, initiative, donjons).
 /** Une Salle jouée change d'identifiant de données (`salle:<id>:<portes>`, 709.5) : on la ramène à la carte du deck. */
-function baseDataId(id: string): string {
-  return id.startsWith("salle:") ? id.split(":")[1]! : id;
+export function baseDataId(id: string): string {
+  const sansNiveau = id.replace(/#niveau:\d+$/, "");
+  return sansNiveau.startsWith("salle:") ? sansNiveau.split(":")[1]! : sansNiveau;
 }
 
 function countDeckCards(g: GameState, dataIds: string[]): Record<string, number> {
