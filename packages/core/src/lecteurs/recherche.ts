@@ -171,15 +171,15 @@ export function lireRecherche(c: Lecture): boolean {
   // Gonti, Lord of Luxury : « look at the top four cards of target opponent's library, exile one of them face down, then put the rest on the bottom of that library in a random order » ;
   // Thief of Sanity : « … of that player's library, exile one of them face down, then put the rest into their graveyard » ; Gonti, Canny Acquisitor : « look at the top card of that player's library, then exile it face down ».
   {
-    const LOOK = `^look at the top (?<n>card|${NUM} cards) of (?<who>target opponent's|target player's|that player's|their|defending player's) library`;
-    const REST = `(?:,? (?:and |then )*put the (?:rest|other) (?<rest>on the bottom of (?:that|their) library(?<random> in a random order)?|into (?:their|that player's) graveyard))?`;
-    const whoOf = (w: string): Who => (/^target/i.test(w) ? { target: target(playerTarget(w.replace(/'s$/i, ""))) } : /^defending/i.test(w) ? "defending" : "event");
+    const LOOK = `^look at the top (?<n>card|${NUM} cards) of (?<who>target opponent's|target player's|that player's|their|defending player's|your) library`;
+    const REST = `(?:,? (?:and |then )*put the (?:rest|other) (?<rest>on the bottom of (?:that|their|your) library(?: in any order|(?<random> in a random order))?|into (?:their|that player's) graveyard))?`;
+    const whoOf = (w: string): Who => (/^your$/i.test(w) ? "you" : /^target/i.test(w) ? { target: target(playerTarget(w.replace(/'s$/i, ""))) } : /^defending/i.test(w) ? "defending" : "event");
     const countOf = (w: string): number | null => {
       if (/^card$/i.test(w)) return 1;
       const n = amount(w.replace(/ cards$/i, ""));
       return typeof n === "number" ? n : null;
     };
-    const one = new RegExp(`${LOOK},? (?:then )?exile (?:it|one of them) face down${REST}$`, "i").exec(s)?.groups;
+    const one = new RegExp(`${LOOK},? (?:then )?exile (?:it|one of them|one) face down${REST}$`, "i").exec(s)?.groups;
     if (one) {
       const count = countOf(one.n!);
       if (count !== null) {
@@ -199,7 +199,7 @@ export function lireRecherche(c: Lecture): boolean {
     }
     // « , then put the rest … » coupé en phrase à part : il complète l'exil qui précède.
     const last = result.effects.at(-1);
-    const restAlone = new RegExp(`^(?:then )?put the (?:rest|other) (?<rest>on the bottom of (?:that|their) library(?<random> in a random order)?|into (?:their|that player's) graveyard)$`, "i").exec(s)?.groups;
+    const restAlone = new RegExp(`^(?:then )?put the (?:rest|other) (?<rest>on the bottom of (?:that|their|your) library(?: in any order|(?<random> in a random order))?|into (?:their|that player's) graveyard)$`, "i").exec(s)?.groups;
     if (restAlone && last?.type === "lookTopExileOne") {
       last.rest = /graveyard/i.test(restAlone.rest!) ? "graveyard" : "bottom";
       if (restAlone.random) last.randomOrder = true;
@@ -207,12 +207,12 @@ export function lireRecherche(c: Lecture): boolean {
     }
     const look = new RegExp(`${LOOK}$`, "i").exec(s)?.groups;
     const next = (sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, "");
-    const then = new RegExp(`^exile (?:it|one of them) face down${REST}$`, "i").exec(next)?.groups;
+    const then = new RegExp(`^exile (?:it|one of them|one) face down${REST}$`, "i").exec(next)?.groups;
     if (look && then) {
       const count = countOf(look.n!);
       if (count !== null) {
         result.effects.push({ type: "lookTopExileOne", who: whoOf(look.who!), count, faceDown: true, rest: then.rest && /graveyard/i.test(then.rest) ? "graveyard" : "bottom", ...(then.random ? { randomOrder: true } : {}) });
-        followUps.push(new RegExp(`^exile (?:it|one of them) face down${REST}$`, "i"));
+        followUps.push(new RegExp(`^exile (?:it|one of them|one) face down${REST}$`, "i"));
         return true;
       }
     }
@@ -227,6 +227,11 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.some((e) => e.type === "exileTop" || e.type === "lookTopExileOne" || e.type === "exile" || e.type === "exileAll" || e.type === "exileGraveyardCard")
   ) {
     result.effects.push({ type: "playExiledFree", lands: true, paid: true, ...(m[1] ? { anyColor: true } : {}), ...(m[2] ? { anyType: true } : {}) });
+    return true;
+  }
+  // Vivien, Champion of the Wilds : « For as long as it remains exiled, you may cast it if it's a creature spell. » (lancer seulement, pas de terrain : une carte d'un autre type reste exilée sans permission).
+  if ((m = /^for as long as (?:it remains|they remain) exiled, you may cast (?:it|them) if (?:it's|they're) an? (artifact|creature|enchantment|instant|sorcery|planeswalker) spells?$/i.exec(s)) && result.effects.some((e) => e.type === "lookTopExileOne")) {
+    result.effects.push({ type: "playExiledFree", lands: false, paid: true, onlyTypes: [m[1]!.toLowerCase()] });
     return true;
   }
   // Sunforger : « Search your library for a red or white instant card with mana value 4 or less and cast that card without paying its mana cost. »
@@ -360,6 +365,20 @@ export function lireRecherche(c: Lecture): boolean {
   // Oblivion Sower : « target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control ».
   if (/^you may put any number of land cards that player owns from exile onto the battlefield under your control$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
     result.effects.push({ type: "putExiledLand", types: ["land"], any: true });
+    return true;
+  }
+  // Eladamri, Korvecdal : « Reveal a card from your hand or the top card of your library. If you reveal a creature card this way, put it onto the battlefield. »
+  if ((m = /^reveal (a card from your hand or the top card of your library|a card from your hand|the top card of your library)$/i.exec(s))) {
+    const next = /^if you reveal an? ([a-z]+) card this way, put it onto the battlefield$/i.exec((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, ""));
+    if (next) {
+      result.effects.push({ type: "revealCardPut", from: [...(/hand/i.test(m[1]!) ? ["hand" as const] : []), ...(/library/i.test(m[1]!) ? ["library" as const] : [])], types: [next[1]!.toLowerCase()] });
+      followUps.push(/^if you reveal an? [a-z]+ card this way, put it onto the battlefield$/i);
+      return true;
+    }
+  }
+  // Xenagos, the Reveler : « You may put any number of creature and/or land cards from among them onto the battlefield. » (après « Exile the top seven cards of your library »).
+  if ((m = new RegExp(`^you may put any number of (${CARD_TYPE_LIST}(?: and\\/or ${CARD_TYPE_LIST})*) cards from among them onto the battlefield$`, "i").exec(s)) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "putExiledLand", types: m[1]!.split(/ and\/or /i).flatMap((t) => cardTypeList(t)), any: true });
     return true;
   }
   // Aminatou's Augury : après « Exile the top eight cards of your library ».

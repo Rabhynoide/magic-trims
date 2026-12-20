@@ -6,6 +6,7 @@
  */
 import { COLORS, amount } from "../effects-filters.js";
 import { parseGroupSentence } from "../effects-group.js";
+import { parseSpellEffects } from "../effects.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import { parseFactoredQuantity } from "../effects-quantities.js";
@@ -17,7 +18,7 @@ import { payPer } from "./outils.js";
 
 /** Changer les cibles, contresorts, dernier recours : changer la cible d'un sort, « counter target spell / ability », puis le dernier recours : sujet joueur normalisé et quantité en facteur, sinon phrase non reconnue. */
 export function lireContresortsDernierRecours(c: Lecture): boolean {
-  const { result, target, readAlone } = c;
+  const { result, target, readAlone, sentences, followUps } = c;
   const { s } = c;
   const { sentence, index } = c;
   let m: RegExpExecArray | null;
@@ -33,6 +34,20 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
     const spec = { label, spell, ...(m[3] ? { stackAbility: { activated: true, triggered: true } } : {}), ...(m[4] ? { singleTarget: true } : {}) };
     result.effects.push({ type: "changeTargets", target: target(spec), ...(m[5] ? { toSelf: true } : {}), ...(/^change the target/i.test(m[1]!) ? { mustChange: true } : {}) });
     return true;
+  }
+  // Green Slime : « counter target activated or triggered ability from an artifact or enchantment source. If a permanent's ability is countered this way, destroy that permanent. »
+  const fromSource = / from an? ((?:artifact|creature|enchantment|land|planeswalker)(?: or (?:artifact|creature|enchantment|land|planeswalker))*) source$/i.exec(s);
+  if (fromSource && /^counter target (?:activated|triggered)/i.test(s)) {
+    const inner = parseSpellEffects(`${s.slice(0, fromSource.index)}.`, c.cardName);
+    const counter = inner.effects[0];
+    if (inner.unknown.length === 0 && inner.effects.length === 1 && counter?.type === "counter" && inner.targets[counter.target]?.stackAbility) {
+      const spec = inner.targets[counter.target]!;
+      const destroyNext = /^if a permanent's ability is countered this way, destroy that permanent$/i.test((sentences[sentences.indexOf(sentence) + 1] ?? "").trim().replace(/\.$/, ""));
+      const t = target({ ...spec, label: `${spec.label} d'une source ${fromSource[1]!.toLowerCase().replace(/ or /g, " ou ")}`, stackAbility: { ...spec.stackAbility!, sourceTypes: fromSource[1]!.toLowerCase().split(" or ") } });
+      result.effects.push({ type: "counter", target: t, ...(destroyNext ? { destroySource: true } : {}) });
+      if (destroyNext) followUps.push(/^if a permanent's ability is countered this way, destroy that permanent$/i);
+      return true;
+    }
   }
   const targetsYours = / that targets you or a creature you control$/i.test(s);
   if ((m = /^counter target ((?:[a-z]+ )*?(?:spell|activated ability|triggered ability|activated or triggered ability)(?:(?:,| or|, or) (?:[a-z]+ )*?(?:spell|activated ability|triggered ability))*)$/i.exec(targetsYours ? s.replace(/ that targets you or a creature you control$/i, "").replace(/\bspell or ability$/i, "spell or activated or triggered ability") : s)) && /ability/i.test(m[1]!)) {

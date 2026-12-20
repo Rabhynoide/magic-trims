@@ -6,7 +6,7 @@ import { colorsOf, creatureStats, isCreature } from "../combat.js";
 import { type Effect, KEYWORD_HELP, matchesPermanent, typeLineMatches } from "../effects.js";
 import { addCounters, discardCard, releasePhased, confirmKey, askOrderByChoice, attackDefender, addDelayedAction, addRevealed, applySpellEffects, cardName, copiable, currentTypeLine, dealDamage, drawCards, emit, grantAbilityText, log, moveCardTo, names, phaseOut, plural, keepSeatKey, sacrificeKey, sacrificeOrder, sacrificePermanent, setMonarch } from "../reducer.js";
 import { nextRandom, shuffleInPlace } from "../rng.js";
-import { hasSuspend, sharesCreatureType } from "../statics.js";
+import { foretellCostFor, hasSuspend, sharesCreatureType } from "../statics.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { applyMayPayCost } from "./cout-resolution.js";
@@ -853,6 +853,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         moveCardTo(g, host.instanceId, "exile", "top");
         log(g, null, `${name} est exilé(e).`);
       }
+      break;
+    }
+    case "exileSelfForetold": {
+      // 702.143b : la carte exilée face cachée devient présagée ; elle se lance pour son coût de présage à un tour ultérieur.
+      const holder = ability ? g.cards[ability.sourceId] : undefined;
+      if (!holder || holder.zone !== "battlefield" || holder.isToken) break;
+      const cost = foretellCostFor(g, holder.ownerId, g.cardData[holder.cardId]);
+      const name = cardName(g, holder);
+      const exiled = moveCardTo(g, holder.instanceId, "exile", "top", { faceDown: true });
+      if (exiled.zone === "exile" && cost) editCardOf(g, exiled).castPermission = { free: false, turn: g.turn.number, foretell: cost, reason: "présage" };
+      log(g, null, `${name} est exilé(e) face cachée et devient présagé(e).`);
       break;
     }
     case "exileSelfPermanent": {

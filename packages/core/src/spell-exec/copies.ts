@@ -375,8 +375,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "nextSpellCascade": {
       // 702.85 : le prochain sort lancé ce tour a la cascade (mot-clé donné au sort, `spellGrants`), pas une capacité retardée.
-      caster.nextSpellCascade = g.turn.number;
-      log(g, null, `Le prochain sort que ${caster.name} lance ce tour a la cascade (${sourceName}).`);
+      const who = effect.player !== undefined ? (player(effect.player) ?? caster) : caster;
+      who.nextSpellCascade = g.turn.number;
+      log(g, null, `Le prochain sort que ${who.name} lance ce tour a la cascade (${sourceName}).`);
       break;
     }
     case "nextSpellGrant": {

@@ -233,6 +233,12 @@ export function lireCombatControle(c: Lecture): boolean {
     followUps.push(/^return it to the battlefield under its owner's control$/i);
     return true;
   }
+  // The Foretold Soldier : « Whenever this creature deals damage, exile it face down. It becomes foretold. »
+  if (/^exile (?:~|it) face down$/i.test(s) && /^it becomes foretold$/i.test((c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim().replace(/\.$/, ""))) {
+    result.effects.push({ type: "exileSelfForetold" });
+    c.followUps.push(/^it becomes foretold$/i);
+    return true;
+  }
   if (/^exile ~$/i.test(s)) {
     result.exileSelf = true;
     // Sur une capacité de permanent (corps lu avec le nom « ~ »), la source quitte le champ de bataille ; un sort est exilé par `exileSelf` en se résolvant.
@@ -249,6 +255,16 @@ export function lireCombatControle(c: Lecture): boolean {
     countOf(m[1]!)) {
     result.effects.push({ type: "manaPer", mana: "any", amount: countOf(m[1]!)! });
     followUps.push(/^add one mana of that color for each /i);
+    return true;
+  }
+  // Bigger on the Inside : « Target player adds two mana of any one color. The next spell they cast this turn has cascade. »
+  if ((m = /^target player adds (one|two|three|four|five) mana of any one color$/i.exec(s))) {
+    const player = target({ label: "joueur", player: true });
+    result.effects.push({ type: "manaCombo", count: NUMBER_WORDS[m[1]!.toLowerCase()]!, allowed: ["W", "U", "B", "R", "G"], sameColor: true, player });
+    return true;
+  }
+  if (/^the next spell they cast this turn has cascade$/i.test(s) && result.effects.at(-1)?.type === "manaCombo" && (result.effects.at(-1) as Extract<Effect, { type: "manaCombo" }>).player !== undefined) {
+    result.effects.push({ type: "nextSpellCascade", player: (result.effects.at(-1) as Extract<Effect, { type: "manaCombo" }>).player! });
     return true;
   }
   // Radiant Lotus : « Choose a color. Target player adds three mana of the chosen color for each artifact sacrificed this way. » (X = nombre sacrifié pour le coût).

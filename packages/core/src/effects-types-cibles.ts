@@ -32,7 +32,7 @@ export interface TargetSpec {
   /** Mister Fantastic : « target triggered ability you control » (une capacité déclenchée sur la pile, qu'on contrôle). */
   triggeredAbility?: boolean;
   /** Stifle, Disallow : « target activated ability », « target triggered ability » (sur la pile, de n'importe quel joueur). */
-  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean };
+  stackAbility?: { activated?: boolean; triggered?: boolean; /** Lithoform Engine : « ability you control ». */ youControl?: boolean; /** Green Slime : « from an artifact or enchantment source » : la source de la capacité a l'un de ces types (minuscules). */ sourceTypes?: string[] };
   /** Misdirection : « target spell with a single target » (115.7). */
   singleTarget?: boolean;
   /** Wyll's Reversal : « target spell or ability with one or more targets ». */

@@ -295,6 +295,10 @@ export function conditionMatches(
       return c.on === "countersRemoved" && event.cardId === source.instanceId && event.kind === c.kind && (event.zone === "exile") === !!c.exiled;
     case "phasedOut":
     case "putIntoExile":
+      if (c.on === "massZone" && event.type === "putIntoExile") {
+        if (c.fromZones && !(event.from && c.fromZones.includes(event.from))) return false;
+        if (c.ownedByYou && event.ownerId !== source.controllerId) return false;
+      }
       return c.on === "massZone" && c.what === (event.type === "phasedOut" ? "phasedOut" : "exiled") && !(c.others && event.cardId === source.instanceId);
     case "miracleRevealed":
       return c.on === "miracle" && event.cardId === source.instanceId;

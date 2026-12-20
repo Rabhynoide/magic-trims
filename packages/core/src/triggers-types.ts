@@ -127,7 +127,7 @@ export type TriggerEvent =
   /** Un permanent passe hors phase (directement ou indirectement, 702.26). */
   | { type: "phasedOut"; cardId: CardInstanceId }
   /** Une carte ou un jeton est mis en exil depuis une autre zone. */
-  | { type: "putIntoExile"; cardId: CardInstanceId }
+  | { type: "putIntoExile"; cardId: CardInstanceId; /** La zone d'où vient la carte et son propriétaire (Laelia : « from your library and/or your graveyard »). */ from?: Zone; ownerId?: PlayerId }
   /** Une créature est épuisée en attaquant (701.43). */
   | { type: "exerted"; cardId: CardInstanceId; playerId: PlayerId }
   /** Enrôlement (702.154a) : l'attaquant `cardId` a engagé une créature de force `amount` pour son coût d'enrôlement. */
@@ -481,7 +481,7 @@ type TriggerConditionBase =
   /** Regenerations Restored : « one or more time counters are removed from ~ » ; Dinosaurs on a Spaceship : « a time counter is removed from this card while it's exiled » (`perCounter`, `exiled`). */
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */
-  | { on: "massZone"; what: "phasedOut" | "exiled"; others: boolean }
+  | { on: "massZone"; what: "phasedOut" | "exiled"; others: boolean; /** Laelia, the Blade Reforged : seulement des cartes venues de ces zones de leur propriétaire, le contrôleur de la source. */ fromZones?: Zone[]; ownedByYou?: boolean }
   | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string; /** Sally Sparrow : « one or more other creatures you control leave the battlefield » (une fois par action). */ batched?: boolean };
 
 

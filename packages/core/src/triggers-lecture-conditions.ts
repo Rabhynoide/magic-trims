@@ -455,6 +455,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^an? ([a-z]+) counter is removed from ~( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase(), perCounter: true, ...(m[2] ? { exiled: true } : {}) };
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
+  // Laelia, the Blade Reforged : « one or more cards are put into exile from your library and/or your graveyard ».
+  if ((m = /^one or more cards are put into exile from your (library|graveyard)(?: and\/or your (library|graveyard))?$/i.exec(t))) {
+    return { on: "massZone", what: "exiled", others: false, fromZones: [m[1]!.toLowerCase() as "library" | "graveyard", ...(m[2] ? [m[2].toLowerCase() as "library" | "graveyard"] : [])], ownedByYou: true };
+  }
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
   // Rona, Herald of Invasion : « a source deals damage to ~ » (« that source's controller » : le contrôleur de la source, `eventPlayerId`).
   if (/^a source deals damage to ~$/i.test(t)) return { on: "damaged", sourceController: true };

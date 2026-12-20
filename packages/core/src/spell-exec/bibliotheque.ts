@@ -182,6 +182,28 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       log(g, null, `${p.name} exile ${plural(ids.length, "carte")} de sa bibliothèque : il ne lui en reste qu'une.`);
       break;
     }
+    case "revealCardPut": {
+      // Eladamri : le joueur révèle une carte de sa main ou celle du dessus de sa bibliothèque (701.20) ; une carte du type voulu arrive sur le champ de bataille.
+      const options: { id: string; label: string; cardId?: string }[] = [];
+      if (effect.from.includes("hand")) for (const id of caster.zones.hand) options.push({ id, cardId: id, label: cardName(g, g.cards[id]!) });
+      const topId = caster.zones.library[0];
+      if (effect.from.includes("library") && topId) options.push({ id: "top", label: "Révéler la carte du dessus de la bibliothèque" });
+      if (options.length === 0) {
+        log(g, null, `${caster.name} n'a aucune carte à révéler (${sourceName}).`);
+        break;
+      }
+      const pick = options.length === 1 ? options[0]!.id : askReplacementChoice(caster.id, `${sourceName} : quelle carte révéler ?`, options, options[0]!.id);
+      const revealedId = pick === "top" ? topId! : pick;
+      const revealed = g.cards[revealedId];
+      if (!revealed) break;
+      addRevealed(g, revealed, g.turnOrder);
+      log(g, null, `${caster.name} révèle ${cardName(g, revealed)}${pick === "top" ? " (dessus de la bibliothèque)" : " (main)"}.`);
+      if (effect.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(currentTypeLine(g, revealed)))) {
+        const entered = moveCardTo(g, revealedId, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
+        log(g, null, `${cardName(g, entered)} arrive sur le champ de bataille.`);
+      }
+      break;
+    }
     case "revealTopSort": {
       const id = caster.zones.library[0];
       const c = id ? g.cards[id] : undefined;

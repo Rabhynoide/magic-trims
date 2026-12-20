@@ -1052,7 +1052,7 @@ export function moveCardTo(
     emit(g, dies);
   }
   // The War Doctor : « one or more other cards are put into exile from anywhere ».
-  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id });
+  if (to === "exile" && from !== "exile") emit(g, { type: "putIntoExile", cardId: id, from, ownerId: card.ownerId });
   if (to === "battlefield" && from !== "battlefield") {
     // « As ~ enters, choose a creature type » : sans choix (posée à la main, copie), le type le plus courant.
     const entered = g.cards[id]!;
