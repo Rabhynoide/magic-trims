@@ -3,6 +3,7 @@ import { amount } from "./effects-filters.js";
 import { type Effect } from "./effects-types-condition.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Amount, type Who } from "./effects-types-quantites.js";
+import { type Unless } from "./effects-types-condition.js";
 import { type ChosenSource, type PreventBy, type PreventTo, type TokenSpec } from "./effects-types-sorts.js";
 
 export type EffectPart2 =
@@ -66,7 +67,7 @@ export type EffectPart2 =
    * `anyPlayer` : la prochaine étape de fin de n'importe quel joueur ; sinon celle de son contrôleur.
    */
   /** `of` : la source (Deathknell Kami) ou la cible d'un effet précédent (Krovikan Elementalist) ; sans `of`, les objets créés par l'effet précédent. */
-  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; tapped?: boolean; of?: "self" | { target: number } | { targetsFrom: number }; /** Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. » */ extraCounters?: boolean; /** Lukka : « Exile it at the beginning of your next upkeep. » */ atUpkeep?: boolean; /** Vanish into Memory : « If you do, discard cards equal to that creature's toughness » (après le retour). */ discardToughness?: boolean; /** Satya : « sacrifice that token unless you pay an amount of {E} equal to its mana value ». */ unlessEnergyMv?: boolean }
+  | { type: "delayedAtEnd"; action: "exile" | "sacrifice" | "returnBattlefield" | "returnHand" | "phaseOut"; tapped?: boolean; of?: "self" | { target: number } | { targetsFrom: number }; /** Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. » */ extraCounters?: boolean; /** Lukka : « Exile it at the beginning of your next upkeep. » */ atUpkeep?: boolean; /** Vanish into Memory : « If you do, discard cards equal to that creature's toughness » (après le retour). */ discardToughness?: boolean; /** Brique « unless … pays » : Satya, « sacrifice that token unless you pay an amount of {E} equal to its mana value » (`{ payer: "you", energy: "manaValue" }`). */ unless?: Unless }
   /** Mechtitan : le jeton rend les cartes exilées avec la Véhicule qui l'a créé (lien `exileLink`), sauf cette Véhicule, engagées. */
   | { type: "returnLinkedExile" }
   /** « return each other card exiled with ~ to the battlefield under its owner's control », seulement si l'exil précédent a eu lieu. */

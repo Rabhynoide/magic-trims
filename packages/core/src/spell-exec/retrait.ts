@@ -310,7 +310,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const ids = fromTargets ?? (of ? (ofId && g.cards[ofId]?.zone === "battlefield" ? [ofId] : []) : state.lastObjectsEffect < state.current ? state.lastObjects : []);
       if (ids.length === 0) break;
       // Satya : une capacité retardée par jeton (chacun sa valeur de mana).
-      for (const group of effect.unlessEnergyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(effect.unlessEnergyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
+      const energyMv = effect.unless?.energy === "manaValue";
+      for (const group of energyMv ? ids.map((id) => [id]) : [ids]) addDelayedAction(g, { action: effect.action, cardIds: [...group], controllerId: caster.id, player: "any", ...(effect.tapped ? { tapped: true } : {}), ...(energyMv ? { unlessEnergyMv: true } : {}), ...(effect.extraCounters ? { extraCounters: true } : {}), ...(effect.atUpkeep ? { atUpkeep: true } : {}), ...(effect.discardToughness ? { discardToughness: true } : {}) });
       const verb = { exile: "exilé(s)", sacrifice: "sacrifié(s)", returnBattlefield: "remis sur le champ de bataille", returnHand: "remis en main", phaseOut: "mis hors phase" }[effect.action];
       log(g, null, `${plural(ids.length, "objet")} seront ${verb} au début ${effect.atUpkeep ? "de ton prochain entretien" : "de la prochaine étape de fin"}.`);
       break;
@@ -571,7 +572,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "sacrificeSelf": {
       const self2 = ability ? g.cards[ability.sourceId] : undefined;
-      if (self2?.zone === "battlefield" && !(effect.unlessEscaped && self2.escaped)) {
+      if (self2?.zone === "battlefield") {
         const name = cardName(g, self2);
         const victim = self2.controllerId;
         sacrificePermanent(g, self2);

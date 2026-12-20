@@ -1,5 +1,5 @@
 // Parité de lecture d'un lot de briques combinables (#846) : la lecture d'une référence (worktree), normalisée vers la nouvelle forme,
-// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée » ; lots 4 et 5 : brique « sujet » ; lot 6 : brique « instead » ; lot 7 : brique « unless … pays ».
+// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée » ; lots 4 et 5 : brique « sujet » ; lot 6 : brique « instead » ; lot 7 : brique « unless … pays » ; lot 8 : restes.
 //   git worktree add /tmp/ref origin/main && ln -s $PWD/node_modules /tmp/ref/node_modules
 //   REF=/tmp/ref npx tsx scripts/outils/briques/parite.mts <oracle-cards.jsonl>
 // Pour un lot suivant : adapter `norm` (ancienne forme → nouvelle).
@@ -15,6 +15,9 @@ function norm(o: any): any {
     const r: any = {};
     for (const [k, v] of Object.entries(o)) r[k] = norm(v);
     for (const k of ["Kicked", "Gift", "Paid", "MainPhase"]) if (r[`ifNot${k}`]) { if (`if${k}` in r) r.__conflit = true; r[`if${k}`] = false; delete r[`ifNot${k}`]; }
+    // Lot 8 (restes) : Satya `delayedAtEnd.unlessEnergyMv` → `unless`, Uro `sacrificeSelf.unlessEscaped` → `ifEscaped: false`.
+    if (r.type === "delayedAtEnd" && r.unlessEnergyMv) { delete r.unlessEnergyMv; r.unless = { payer: "you", energy: "manaValue" }; }
+    if (r.type === "sacrificeSelf" && r.unlessEscaped) { delete r.unlessEscaped; r.ifEscaped = false; }
     // Lot 7 (brique « unless … pays ») : `counter.unlessPay` / `unlessPayPer` deviennent `counter.unless` (le `Unless` des déclenchées).
     if (r.type === "counter" && (r.unlessPay || r.unlessPayPer)) { r.unless = { payer: "targetController", ...(r.unlessPay ? { mana: r.unlessPay } : {}), ...(r.unlessPayPer ? { manaPer: r.unlessPayPer } : {}) }; delete r.unlessPay; delete r.unlessPayPer; }
     if (r.ifNotCastAlt) { if ("ifCastAlt" in r) r.__conflit = true; r.ifCastAlt = { not: r.ifNotCastAlt }; delete r.ifNotCastAlt; }

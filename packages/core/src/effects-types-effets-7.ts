@@ -178,6 +178,6 @@ export type EffectPart7 =
    */
   | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number }
   /** « Sacrifice ~. » */
-  | { type: "sacrificeSelf"; thenDamage?: number; /** Uro : « sacrifice it unless it escaped » (702.138c). */ unlessEscaped?: boolean }
+  | { type: "sacrificeSelf"; thenDamage?: number }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
   | { type: "siegeDefeated" };

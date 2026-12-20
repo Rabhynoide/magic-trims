@@ -427,7 +427,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
-  if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", unlessEscaped: true }];
+  if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", ifEscaped: false }];
   if ((m = /^monstrosity (\d+)$/i.exec(s))) return [{ type: "monstrosity", count: parseInt(m[1]!, 10) }];
   if (/^shuffle ~ and your graveyard into (?:their|its) owner's library$/i.test(s)) return [{ type: "shuffleSelfAndGraveyard" }];
   if (/^exile all graveyards$/i.test(s)) return [{ type: "exileGraveyards" }];

@@ -24,6 +24,8 @@ export interface Unless {
   /** Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … » : `each` mana génériques par unité de `amount` (lu à la résolution), en plus de `mana`. */
   manaPer?: { amount: Amount; each: number };
   life?: number;
+  /** Satya : « unless you pay an amount of {E} equal to its mana value » (la valeur de mana de l'objet concerné, une capacité retardée par objet). */
+  energy?: "manaValue";
   discard?: number;
   /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
   discardRandom?: boolean;
@@ -111,6 +113,8 @@ export type Effect = EffectBase & {
   ifFirstResolution?: boolean;
   /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
   ifCastFromHand?: boolean;
+  /** Évasion (702.138c) : la source s'est échappée (« if it escaped ») ; `false` : Uro, « sacrifice it unless it escaped ». */
+  ifEscaped?: boolean;
   /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût ; `{ not }` : la phrase précédente remplacée par « … instead » n'a lieu que sans ce coût (Rix Maadi Reveler). */
   ifCastAlt?: CastAltKind | { not: CastAltKind };
   /** « If X is 5 or more, … » (Martial Coup). */
