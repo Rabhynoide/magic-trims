@@ -1,6 +1,6 @@
 import { editCardOf, liveCard } from "./etat-copie.js";
 import { playerCounterCount } from "./reducer-permanents.js";
-import { classLevelText } from "./text.js";
+import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
@@ -310,7 +310,8 @@ export function copyDataWith(g: GameState, dataId: string, faceIndex: number, ex
   if (dropped.length > 0) text = text.split("\n").filter((line) => !dropped.some((re) => re.test(line))).join("\n");
   const keptKeywords = base.keywords.filter((k) => !(except.setColors && /^Devoid$/i.test(k)) && !((except.setSubtypes || except.setCreatureTypes) && /^Changeling$/i.test(k)));
   // 201.5 : la copie renommée parle d'elle-même sous son nouveau nom.
-  if (except.name) text = text.split(oldName).join(except.name);
+  // Le nom court compte aussi (« Sisay's power » pour Sisay, Weatherlight Captain, #877).
+  if (except.name) text = renameSelf(text, oldName, except.name);
   // Moritte of the Frost : « if it's a creature, … has changeling » (707.9b : selon ce qu'est la copie).
   const creatureKeywords = except.ifCreature?.keywords && /\bCreature\b/.test(typeLine) ? except.ifCreature.keywords : [];
   const addedKeywords = [...(except.keywords ?? []), ...creatureKeywords];

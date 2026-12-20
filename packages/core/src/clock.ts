@@ -81,9 +81,10 @@ function ownTimeoutAction(g: GameState, playerId: PlayerId): GameAction | null {
   if (g.pendingMana) return null;
 
   // Commandant : à défaut de réponse, il retourne dans la zone de commandement.
-  const choice = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
+  // Pendant un lancer en attente, le choix attend la fin de la résolution (903.9a, 704.3, #875).
+  const choice = g.pendingCast ? undefined : g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
   if (choice) return { type: "commanderZone", cardId: choice.cardId, accept: true };
-  if (g.commanderChoices?.length) return null;
+  if (g.commanderChoices?.length && !g.pendingCast) return null;
 
   if (g.nameTypeChoice?.playerId === playerId) return defaultNameType(g);
   if (g.nameTypeChoice) return null;

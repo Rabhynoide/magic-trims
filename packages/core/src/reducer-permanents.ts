@@ -290,8 +290,10 @@ export function lifeLocked(g: GameState, playerId: PlayerId): boolean {
  */
 export function phaseOut(g: GameState, cards: CardInstance[]): void {
   const done: CardInstance[] = [];
-  const out = (c: CardInstance, indirect: boolean) => {
-    if (c.zone !== "battlefield") return;
+  const out = (given: CardInstance, indirect: boolean) => {
+    // L'objet courant (copie à l'écriture) : celui de la liste a pu passer hors phase entre-temps avec son hôte.
+    let c = g.cards[given.instanceId];
+    if (!c || c.zone !== "battlefield") return;
     removeFromZone(g, c);
     c = editCardOf(g, c);
     c.zone = "phasedOut";
@@ -309,7 +311,18 @@ export function phaseOut(g: GameState, cards: CardInstance[]): void {
       if (other.attachedTo === c.instanceId) out(other, true);
     }
   };
-  for (const c of cards) out(c, false);
+  // 702.26h : un objet qui passerait hors phase à la fois directement et indirectement (attaché, même par une chaîne,
+  // à un autre permanent de la liste) ne passe hors phase qu'indirectement : il reviendra avec son hôte.
+  const direct = new Set(cards.map((c) => c.instanceId));
+  const withHost = (c: CardInstance) => {
+    const seen = new Set<CardInstanceId>();
+    for (let host = c.attachedTo; host && !seen.has(host); host = g.cards[host]?.attachedTo) {
+      if (direct.has(host) && g.cards[host]?.zone === "battlefield") return true;
+      seen.add(host);
+    }
+    return false;
+  };
+  for (const c of cards.filter((c) => !withHost(g.cards[c.instanceId] ?? c))) out(c, false);
   if (done.length === 0) return;
   for (const c of done) emit(g, { type: "phasedOut", cardId: c.instanceId });
   const names = done.filter((c) => !c.phasedOutIndirectly).map((c) => cardName(g, c));

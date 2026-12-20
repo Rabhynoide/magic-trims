@@ -64,9 +64,10 @@ function botActionFor(g: GameState, botId: PlayerId): GameAction | null {
 
   // Commandant : le bot le remet toujours dans la zone de commandement (903.9). Le moteur exige ce choix avant tout autre,
   // même le mana « any combination » en attente d'un autre joueur (sinon interblocage, #720).
-  const mine = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
+  // Pendant un lancer en attente, le choix attend la fin de la résolution (903.9a, 704.3, #875).
+  const mine = g.pendingCast ? undefined : g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === botId);
   if (mine) return { type: "commanderZone", cardId: mine.cardId, accept: true };
-  if (g.commanderChoices?.length) return null;
+  if (g.commanderChoices?.length && !g.pendingCast) return null;
 
   // Mana « any combination » : le bot prend la première couleur permise (une fois les choix de commandant faits).
   if (g.pendingMana?.playerId === botId) return { type: "chooseMana", mana: Array(g.pendingMana.count).fill(g.pendingMana.allowed[0]!) };
