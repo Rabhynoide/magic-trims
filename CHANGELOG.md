@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Prompt moteur** : le prompt généré pour un nouveau deck demande de passer par les briques communes du moteur (durée, joueur touché, « instead », « unless … pays ») au lieu d'options par carte. Aucune règle changée (PR 859).
 - Moteur : Satya et Uro passent par les briques communes (paiement « à moins que », condition « s'il s'est échappé ») ; aucun changement en partie (PR 858).
 - Moteur : le « … à moins que son contrôleur paie » des contresorts passe par la même brique que celui des capacités déclenchées ; aucun changement en partie (PR 857).
 - **Correctif** : Saproling Migration et Conqueror's Pledge kickés créent bien leurs jetons (aucun auparavant). Moteur 158 (PR 856).
