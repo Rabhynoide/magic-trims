@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Outil du moteur** : les tests de chaque lot de cartes sont générés automatiquement (carte gérée, lecture figée, partie de fumée jouée par les bots) au lieu d'être écrits à la main (PR 880).
 - Correctifs de la campagne de bots : plus de plantage quand un joueur perd pendant que son jeton porte des marqueurs +1/+1 et −1/−1, plus de blocage quand un commandant est sacrifié pendant un lancer gratuit, un équipement mis hors phase avec sa créature ne passe plus hors phase deux fois, et une copie renommée (Prisoner Zero) garde ses capacités qui citent le nom de l'original (PR 879).
 - **Outil du moteur** : script qui classe les cartes restantes des grosses familles par morceau manquant, pour choisir les prochains lots (PR 878).
 - Liste des decks : taux de victoire mis à jour d'après la seconde campagne de bots du 2026-12-20 (55 decks, 2200 parties, moteur 165) (PR 873).
