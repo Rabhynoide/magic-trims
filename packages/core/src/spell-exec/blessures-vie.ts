@@ -298,12 +298,6 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       for (const { t, n } of shares.values()) state.dealt += dealDamage(g, sourceName, t, n, damageFrom);
       break;
     }
-    case "damageControllerOf": {
-      const t = targets[effect.target];
-      const victim = t?.kind === "card" ? g.cards[t.id]?.controllerId : t?.kind === "player" ? t.id : undefined;
-      if (victim && !g.players[victim]?.hasConceded) state.dealt += dealDamage(g, sourceName, { kind: "player", id: victim }, amountOf(effect.amount), damageFrom);
-      break;
-    }
     case "damageSharedType": {
       const t = card(effect.target);
       if (!t || t.zone !== "battlefield") break;
@@ -329,9 +323,12 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         // 614.1a : posé avant les actions d'état qui suivent la résolution, seulement si des blessures ont été infligées.
         if (effect.exileIfDies && dealt > 0 && g.cards[c.instanceId]?.zone === "battlefield") editCard(g, c.instanceId).exileIfDiesTurn = g.turn.number;
       }
+      // Vengeful Ancestor : la créature de l'événement est la source (si elle est encore sur le champ de bataille).
+      const ev = effect.fromEvent && ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const playerFrom = ev && ev.zone === "battlefield" ? { ...damageFrom, controllerId: ev.controllerId, spell: false, sourceId: ev.instanceId, colors: colorsOf(g, ev) } : damageFrom;
       for (const p of players) {
         // « equal to the number of lands that player controls » (`perPlayer`) : évalué pour chaque joueur.
-        const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, typeof effect.amount === "object" && "perPlayer" in effect.amount ? amountOf(effect.amount, p) : n, damageFrom);
+        const dealt = dealDamage(g, ev ? cardName(g, ev) : sourceName, { kind: "player", id: p.id }, typeof effect.amount === "object" && "perPlayer" in effect.amount ? amountOf(effect.amount, p) : n, playerFrom);
         state.dealt += dealt;
         if (dealt > 0) (state.playersDealt ??= []).push(p.id);
       }
@@ -825,14 +822,6 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         const from = { ...damageFrom, controllerId: c.controllerId, spell: false, sourceId: c.instanceId, colors: colorsOf(g, c) };
         state.dealt += dealDamage(g, cardName(g, c), { kind: "player", id: c.controllerId }, n, from);
       }
-      break;
-    }
-    case "damageEventController": {
-      // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
-      const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-      const victimId = e && e.zone === "battlefield" ? e.controllerId : (ability?.eventControllerId ?? e?.controllerId);
-      const from = effect.fromEvent && e && e.zone === "battlefield" ? { ...damageFrom, controllerId: e.controllerId, spell: false, sourceId: e.instanceId, colors: colorsOf(g, e) } : damageFrom;
-      if (victimId && !g.players[victimId]?.hasConceded) state.dealt += dealDamage(g, effect.fromEvent && e ? cardName(g, e) : sourceName, { kind: "player", id: victimId }, amountOf(effect.amount), from);
       break;
     }
     case "damageSelf": {

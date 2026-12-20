@@ -574,7 +574,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       // Quantité propre à chaque joueur (Waiting in the Weeds) : un jeton par joueur, autant de fois que lui-même en compte.
-      for (const { owner, n } of (effect.who ? whoOf(effect.who) : effect.forOpponents ? opponentsOf(g, caster.id) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
+      for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),

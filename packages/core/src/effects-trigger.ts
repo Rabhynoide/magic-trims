@@ -701,7 +701,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   }
   if ((m = new RegExp(`^each opponent creates ${NUM} (tapped )?(.+)$`, "i").exec(s))) {
     const token = parseToken(m[3]!);
-    if (token) return [{ type: "token", count: amount(m[1]!), token, tapped: !!m[2], forOpponents: true }];
+    if (token) return [{ type: "token", count: amount(m[1]!), token, tapped: !!m[2], who: "opponents" }];
   }
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
   if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, duration: "forever" }];

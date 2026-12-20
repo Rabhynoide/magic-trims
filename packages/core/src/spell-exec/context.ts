@@ -361,6 +361,13 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
     // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
     if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);
+    if (who === "eventController") {
+      // Dingus Staff : la créature de l'événement est peut-être déjà au cimetière ; son contrôleur est alors celui d'avant (603.10a).
+      const e = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      const id = e && e.zone === "battlefield" ? e.controllerId : (ability?.eventControllerId ?? e?.controllerId);
+      const p = id ? g.players[id] : undefined;
+      return p && !p.hasConceded ? [p] : [];
+    }
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
     if (who === "owner") {
       // Thieving Amalgam : « Whenever a creature you control but don't own dies, its owner loses 2 life » : le propriétaire de la créature de l'événement (sinon, de la source : Yes Man).
@@ -396,7 +403,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     if ("villain" in who) return villainChoosers(g, source, who);
     if ("controllerOf" in who) {
-      const id = legal[who.controllerOf] ? controllers[who.controllerOf] : undefined;
+      // « that player or planeswalker's controller » : un joueur ciblé est lui-même désigné.
+      const t = targets[who.controllerOf];
+      const id = legal[who.controllerOf] ? (t?.kind === "player" ? t.id : controllers[who.controllerOf]) : undefined;
       const p = id ? g.players[id] : undefined;
       return p && !p.hasConceded ? [p] : [];
     }

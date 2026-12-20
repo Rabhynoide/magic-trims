@@ -26,7 +26,6 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
   draw: "count",
   playerCounters: "count",
   damage: "amount",
-  damageControllerOf: "amount",
   damageCreaturesOf: "amount",
   damageGroup: "amount",
   life: "amount",
@@ -90,6 +89,10 @@ function slots(e: Effect): Slot[] {
     if (e.x) out.push({ value: e.x.amount as number | string, set: (a) => ((e.x!.amount = a), true) });
     return out;
   }
+  // « that creature's controller » sans cible (le contrôleur de la créature de l'événement) ne reçoit pas de décompte : dans
+  // « Whenever ~ blocks a creature, ~ deals damage to that creature's controller equal to … » (Meglonoth), « that creature »
+  // est la créature bloquée, pas celle de l'événement.
+  if (e.type === "damageGroup" && e.players === "eventController") return out;
   const k = AMOUNT_FIELD[e.type];
   const v = k ? r[k] : undefined;
   if (k && (typeof v === "number" || v === "X" || v === "-X")) out.push({ value: v, set: (a) => ((r[k] = a), true) });
