@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Moteur : le « … à moins que son contrôleur paie » des contresorts passe par la même brique que celui des capacités déclenchées ; aucun changement en partie (PR 857).
 - **Correctif** : Saproling Migration et Conqueror's Pledge kickés créent bien leurs jetons (aucun auparavant). Moteur 158 (PR 856).
 - **Moteur 157** : les blessures infligées « au contrôleur de cette créature » visent le contrôleur relevé au début de la résolution, même si la créature meurt avant ; les jetons créés pour chaque adversaire suivent l'ordre des tours (PR 855).
 - **Moteur, refonte interne** : les joueurs touchés par un effet (blessures à chaque adversaire ou chaque joueur, jeton créé par le contrôleur d'une cible, emblèmes) passent par une brique commune ; aucun changement de jeu (PR 854).
