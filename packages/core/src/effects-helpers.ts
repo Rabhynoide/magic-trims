@@ -111,12 +111,21 @@ export function parseToken(text: string): TokenSpec | null {
     else if (/^[A-Z]/.test(w)) subtypes.push(w);
     else return null;
   }
-  const quoted = [...(m[8] ?? "").matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
-  const plain = (m[8] ?? "").replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
+  // Murmuration : « … token with flying named Storm Crow » : le nom après les mots-clés.
+  let withText = m[8] ?? "";
+  let name = m[7];
+  const lateName = !name ? / named ([A-Z][\w'-]*(?: (?:(?:of|the|and) )*[A-Z][\w'-]*)*)$/.exec(withText) : null;
+  if (lateName && !withText.includes('"')) {
+    name = lateName[1]!;
+    withText = withText.slice(0, lateName.index);
+  }
+  const quoted = [...withText.matchAll(/"([^"]+)"/g)].map((q) => q[1]!);
+  const plain = withText.replace(/(?:,? and |, )?"[^"]+"/g, "").trim();
   // « … token with "…" for each opponent you have » : la quantité n'est pas un mot-clé (elle est lue ensuite, `parseFactoredQuantity`).
-  if (/^for each\b/i.test(plain)) return null;
+  // « … token with flying for each opponent » non plus : « Flying for each opponent » n'est pas un mot-clé.
+  if (/\bfor each\b/i.test(plain)) return null;
   const keywords = plain ? plain.split(/, and |, | and /).map((k) => k.trim().replace(/^\w/, (c) => c.toUpperCase())) : [];
-  return { power: (m[2] ?? "0").toUpperCase(), toughness: (m[3] ?? "0").toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(m[6] ? { land: true } : {}), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(m[7] ? { name: m[7] } : {}) };
+  return { power: (m[2] ?? "0").toUpperCase(), toughness: (m[3] ?? "0").toUpperCase(), colors, subtypes, keywords, ...(quoted.length > 0 ? { abilities: quoted } : {}), artifact: /artifact/.test(m[5]!), ...(m[6] ? { land: true } : {}), ...(/enchantment/.test(m[5]!) ? { enchantment: true } : {}), ...(m[1] ? { legendary: true } : {}), ...(name ? { name } : {}) };
 }
 
 /** Lit « except … » d'une copie ; `null` si une partie n'est pas comprise. */

@@ -1207,7 +1207,7 @@ export interface GameState {
   /** Numéro du dernier tour où une créature est morte (Twinblade Assassins : « if a creature died this turn »). */
   creatureDiedTurn?: number;
   /** Les créatures mortes ce tour (« for each creature that died this turn », Bone Devourer) : contrôleur et sous-types au moment de mourir. */
-  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[]; /** Force au moment de mourir (Genesis of the Daleks : « the total power of Daleks that died this turn »). */ power?: number }[] };
+  deathsThisTurn?: { turn: number; list: { controllerId: PlayerId; subtypes: string[]; /** Force au moment de mourir (Genesis of the Daleks : « the total power of Daleks that died this turn »). */ power?: number; /** Propriétaire, s'il diffère du contrôleur (Fresh Meat : « put into your graveyard » = cimetière du propriétaire). */ ownerId?: PlayerId; /** Jeton (Gadrak : « nontoken creature that died this turn »). */ token?: boolean }[] };
   /**
    * Équipes. En chacun pour soi, chaque joueur est seul dans son équipe.
    * L'ordre des joueurs à l'intérieur d'une équipe suit l'ordre du tour.
