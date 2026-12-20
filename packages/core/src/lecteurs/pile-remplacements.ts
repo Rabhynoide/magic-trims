@@ -24,14 +24,14 @@ export function lirePileRemplacements(c: Lecture): boolean {
   if ((m = /^target (.+?) becomes an? (\d+)\/(\d+) (legendary )?([A-Z][a-z]+) creature named ([A-Z][\w' -]*) and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && parsePermanentFilter(m[1]!)?.types.includes("creature")) {
     const filter = parsePermanentFilter(m[1]!)!;
     const t = target({ label: permanentLabel(filter), permanent: filter });
-    result.effects.push({ type: "animate", target: t, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[5]!], keywords: [], forever: true, setTypes: true, loseAbilities: true, name: m[6]!, ...(m[4] ? { legendary: true } : {}) });
+    result.effects.push({ type: "animate", target: t, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10), subtypes: [m[5]!], keywords: [], duration: "forever", setTypes: true, loseAbilities: true, name: m[6]!, ...(m[4] ? { legendary: true } : {}) });
     return true;
   }
   // Hunted by The Family : « Target creature becomes a 1/1 white Human creature and loses all abilities » (sans durée : pour toujours, 611.2).
   if ((m = /^target creature becomes an? (\d+)\/(\d+) (white|blue|black|red|green) ([A-Z][a-z]+) creature and loses all abilities$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {
     const letters: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
     const t = target({ label: "créature", permanent: { types: ["creature"], notTypes: [] } });
-    result.effects.push({ type: "animate", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), colors: [letters[m[3]!]!], subtypes: [m[4]!], keywords: [], forever: true, setTypes: true, loseAbilities: true });
+    result.effects.push({ type: "animate", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), colors: [letters[m[3]!]!], subtypes: [m[4]!], keywords: [], duration: "forever", setTypes: true, loseAbilities: true });
     return true;
   }
   // Calamity, Galloping Inferno : « choose a nonlegendary creature that saddled it this turn and create a tapped and attacking token that's a copy of it.

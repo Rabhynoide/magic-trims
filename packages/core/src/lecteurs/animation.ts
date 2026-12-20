@@ -146,7 +146,7 @@ export function lireAnimation(c: Lecture): boolean {
   }
   // Butch DeLoria : « Put a menace counter on another target creature. It becomes a Rogue in addition to its other types. » (sans durée : pour toujours, 611.2a).
   if ((m = /^(?:it|that creature) becomes an? ([A-Z][a-z]+) in addition to its other (?:creature )?types$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && result.targets.at(-1)?.permanent?.types.includes("creature")) {
-    result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], forever: true });
+    result.effects.push({ type: "animate", target: result.targets.length - 1, keywords: [], subtypes: [m[1]!], duration: "forever" });
     return true;
   }
   // Karn, the Great Creator : « Until your next turn, up to one target noncreature artifact becomes an artifact creature with power and toughness
@@ -155,7 +155,7 @@ export function lireAnimation(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[3]!);
     if (filter && filter.types.includes("artifact")) {
       const nextTurn = /next turn/i.test(m[1] ?? m[4]!);
-      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }), keywords: [], types: ["Artifact"], ptMv: true, ...(nextTurn ? { untilNextTurn: true } : {}) });
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter, ...(m[2] ? { upTo: true } : {}) }), keywords: [], types: ["Artifact"], ptMv: true, ...(nextTurn ? { duration: "untilYourNextTurn" as const } : {}) });
       return true;
     }
   }
@@ -164,7 +164,7 @@ export function lireAnimation(c: Lecture): boolean {
   if ((m = /^target (.+?) loses all abilities and becomes an? (white|blue|black|red|green) ([A-Z][a-z]+) creature with base power and toughness (\d+)\/(\d+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) {
-      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], power: parseInt(m[4]!, 10), toughness: parseInt(m[5]!, 10), colors: [COLORS[m[2]!.toLowerCase()]!], subtypes: [m[3]!], replaceCreatureTypes: true, loseAbilities: true, forever: true });
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], power: parseInt(m[4]!, 10), toughness: parseInt(m[5]!, 10), colors: [COLORS[m[2]!.toLowerCase()]!], subtypes: [m[3]!], replaceCreatureTypes: true, loseAbilities: true, duration: "forever" });
       return true;
     }
   }
@@ -172,7 +172,7 @@ export function lireAnimation(c: Lecture): boolean {
   if ((m = /^target (.+?) becomes a creature in addition to its other types and has base power and base toughness each equal to its mana value$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);
     if (filter) {
-      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], forever: true, ptMv: true });
+      result.effects.push({ type: "animate", target: target({ label: permanentLabel(filter), permanent: filter }), keywords: [], duration: "forever", ptMv: true });
       return true;
     }
   }
@@ -185,7 +185,7 @@ export function lireAnimation(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
       const t = target({ label: permanentLabel(filter), permanent: filter, ...(/up to/i.test(m[1]!) ? { upTo: true } : {}), ...(/another|other/i.test(m[1]!) ? { another: true } : {}) });
-      result.effects.push({ type: "animate", target: t, keywords: m[5] ? keywordList(m[5]) : [], ...(/until end of turn/i.test(s) ? {} : { forever: true }) });
+      result.effects.push({ type: "animate", target: t, keywords: m[5] ? keywordList(m[5]) : [], ...(/until end of turn/i.test(s) ? {} : { duration: "forever" as const }) });
       return true;
     }
   }
@@ -260,8 +260,7 @@ export function lireAnimation(c: Lecture): boolean {
         ...(m[7] ? { types: ["Artifact"] } : {}),
         ...(subtypes.length > 0 ? { subtypes } : {}),
         ...(colors.length > 0 ? { colors } : {}),
-        ...(timed ? {} : { forever: true }),
-        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(!timed ? { duration: "forever" as const } : nextTurn ? { duration: "untilYourNextTurn" as const } : {}),
       });
       if (/^it's still a land\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) followUps.push(/^it's still a land$/i);
       return true;
@@ -318,7 +317,7 @@ export function lireAnimation(c: Lecture): boolean {
         ...(subtypes.length > 0 ? { subtypes } : {}),
         ...(colors.length > 0 ? { colors } : {}),
         ...(abilities.length > 0 ? { abilities } : {}),
-        ...(timed ? {} : { forever: true }),
+        ...(timed ? {} : { duration: "forever" as const }),
       });
       return true;
     }
@@ -334,7 +333,7 @@ export function lireAnimation(c: Lecture): boolean {
   // Ascendant Spirit : « This creature becomes a Spirit Warrior with base power and toughness 2/3. » (sans durée : pour toujours, 611.2a ;
   // les nouveaux types de créature remplacent les anciens, 205.1b ; force et endurance de base en couche 7b).
   if ((m = /^~ becomes an? ((?:[A-Z][a-z]+ )*[A-Z][a-z]+) with base power and toughness (\d+)\/(\d+)$/.exec(s))) {
-    result.effects.push({ type: "animate", self: true, forever: true, keywords: [], subtypes: m[1]!.split(" "), replaceCreatureTypes: true, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) });
+    result.effects.push({ type: "animate", self: true, duration: "forever", keywords: [], subtypes: m[1]!.split(" "), replaceCreatureTypes: true, power: parseInt(m[2]!, 10), toughness: parseInt(m[3]!, 10) });
     return true;
   }
   // Scale Up : « Until end of turn, target creature you control becomes a green Wurm with base power and toughness 6/4. » (surcharge : « each creature you control »).
@@ -507,7 +506,7 @@ export function lireAnimation(c: Lecture): boolean {
     const last = result.effects.at(-1);
     const t = result.targets.length - 1;
     if ((last?.type === "fromGraveyard" && last.to === "battlefield" && last.target === t) || result.targets[t]!.permanent?.types.includes("creature")) {
-      result.effects.push({ type: "setBasePT", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), forever: true });
+      result.effects.push({ type: "setBasePT", target: t, power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), duration: "forever" });
       return true;
     }
   }
@@ -517,7 +516,7 @@ export function lireAnimation(c: Lecture): boolean {
   // creatures each have base power and toughness 0/3 and lose all abilities until your next turn » (couches 6 et 7b, 611.2a).
   if ((m = /^(target (.+?) has|(?:(up to )?(one|two|three) target (.+?)s each have)|(.+?) have) base power and toughness (\d+|X)\/(\d+|X)( and loses? all abilities)? (until end of turn|until your next turn)$/i.exec(s.replace(/^until your next turn, (.+)$/i, "$1 until your next turn")))) {
     const pt = (v: string) => (v === "X" ? ("X" as const) : parseInt(v, 10));
-    const next = /next turn/i.test(m[10]!) ? { untilNextTurn: true } : {};
+    const next = /next turn/i.test(m[10]!) ? { duration: "untilYourNextTurn" as const } : {};
     const ofPlayer = m[6] ? /^(?:all |each )?(.+?) target (player|opponent) controls?$/i.exec(m[6]) : null;
     const filter = parsePermanentFilter(ofPlayer ? ofPlayer[1]!.replace(/^creatures$/i, "creature") : (m[2] ?? m[5] ?? m[6])!);
     const count = m[4] ? NUMBER_WORDS[m[4].toLowerCase()]! : 1;

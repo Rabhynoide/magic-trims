@@ -32,7 +32,7 @@ export function lireEarthbend(c: Lecture): boolean {
   if (!filter) return false;
   const t = target({ label: permanentLabel(filter), permanent: filter });
   // L'ordre de 701.66a : devient une créature, puis les marqueurs, puis la capacité retardée.
-  result.effects.push({ type: "animate", target: t, power: 0, toughness: 0, keywords: ["haste"], forever: true });
+  result.effects.push({ type: "animate", target: t, power: 0, toughness: 0, keywords: ["haste"], duration: "forever" });
   result.effects.push(typeof count === "number" ? { type: "counterTarget", target: t, kind: "+1/+1", count } : { type: "counterTarget", target: t, kind: "+1/+1", count: 0, x: count });
   result.effects.push({
     type: "delayedTrigger",

@@ -2,5 +2,5 @@
 export { type Target, type TargetSpec, expandTargetSpecs, targetGroup, multiTargetSpecs, specAt, type ResolutionCost } from "./effects-types-cibles.js";
 export { type GraveyardFilter, graveyardLabel, parseGraveyardTarget, type PermanentFilter, type ExchangeRelation, type SpellFilter } from "./effects-types-filtres.js";
 export { type PlayerCount, type Amount, type Quantity, type ThisWay, type Who, type FaceDownAs, type VillainWho, type VillainFacing } from "./effects-types-quantites.js";
-export { type Effect } from "./effects-types-condition.js";
+export { type Effect, type Duration } from "./effects-types-condition.js";
 export { type TokenSpec, type PreventTo, type ChosenSource, type PreventBy, type AdditionalCost, type SpellEffects, type DigPick, type CopyExcept } from "./effects-types-sorts.js";

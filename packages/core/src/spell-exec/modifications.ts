@@ -56,9 +56,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
   const { g, source, effects, targets, legal, caster, x, ability, sourceName, eventPlayer, amountOf, self, card, player, allMatching, state, whoOf, noteObject } = c;
   switch (effect.type) {
     case "noMaxHandSize":
-      if (effect.duration === "game") caster.noMaxHandSizeGame = true;
+      if (effect.duration === "forever") caster.noMaxHandSizeGame = true;
       else caster.untilNextTurn = { ...(caster.untilNextTurn ?? {}), noMaxHandSize: true };
-      log(g, null, `${caster.name} n'a plus de taille maximale de main${effect.duration === "game" ? " pour le reste de la partie" : " jusqu'à son prochain tour"}.`);
+      log(g, null, `${caster.name} n'a plus de taille maximale de main${effect.duration === "forever" ? " pour le reste de la partie" : " jusqu'à son prochain tour"}.`);
       break;
     case "spellsUncounterable":
       caster.uncounterableTurn = g.turn.number;
@@ -155,15 +155,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           ...(effect.legendary ? { legendary: true } : {}),
         };
         c = editCardOf(g, c);
-        const forever = effect.forever || c.animated?.forever;
+        const forever = effect.duration === "forever" || c.animated?.forever;
         c.animated = { ...c.animated, ...base, ...becomes, timestamp: nextTimestamp(g), ...(forever ? { forever: true } : {}) };
         // « Until your next turn » (611.2a) : la durée de l'animation la plus récente (une animation pour toujours le reste).
-        if (!forever && effect.untilNextTurn) c.animated.untilTurnOf = caster.id;
+        if (!forever && effect.duration === "untilYourNextTurn") c.animated.untilTurnOf = caster.id;
         else delete c.animated.untilTurnOf;
-        if (effect.forever) {
+        if (effect.duration === "forever") {
           if (effect.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [c.instanceId], mod: { kind: "keywords", keywords: effect.keywords.map((k) => k.toLowerCase()) } });
           for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "forever" });
-        } else if (effect.untilNextTurn) {
+        } else if (effect.duration === "untilYourNextTurn") {
           grantKeywords(g, c, effect.keywords, caster.id);
           for (const text of effect.abilities ?? []) grantAbilityText(g, c, text, { type: "untilTurnOf", playerId: caster.id });
         } else {
@@ -175,7 +175,7 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         const what = effect.subtypes || effect.colors
           ? `une créature${effect.types?.includes("Artifact") ? "-artefact" : ""} ${[...(effect.subtypes ?? []), ...(effect.colors ?? []).map((k) => colorNames[k] ?? k)].join(" ")}`
           : effect.types?.includes("Artifact") ? "une créature-artefact" : "une créature";
-        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
+        log(g, null, `${cardName(g, c)} devient ${what}${stats}${effect.keywords.length > 0 ? ` avec ${effect.keywords.map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k).join(" et ")}` : ""}${effect.duration === "forever" ? "" : effect.duration === "untilYourNextTurn" ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       }
       break;
     }
@@ -202,19 +202,19 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       }
       const list = (effect.target !== undefined ? [card(effect.target)] : allMatching(effect.filter!)).filter((c): c is CardInstance => !!c && c.zone === "battlefield" && !(effect.exceptSelf && c.instanceId === src?.instanceId) && (!ofPlayer || c.controllerId === ofPlayer.id));
       if (list.length === 0) break;
-      const duration = effect.forever ? ({ type: "forever" } as const) : effect.untilNextTurn ? ({ type: "untilTurnOf", playerId: caster.id } as const) : ({ type: "endOfTurn" } as const);
+      const duration = effect.duration === "forever" ? ({ type: "forever" } as const) : effect.duration === "untilYourNextTurn" ? ({ type: "untilTurnOf", playerId: caster.id } as const) : ({ type: "endOfTurn" } as const);
       // Mirror Entity : tous les types de créature (couche 4), pour les mêmes créatures et la même durée.
       if (effect.allCreatureTypes) addContinuousEffect(g, { layer: 4, duration, affected: list.map((c) => c.instanceId), mod: { kind: "addSubtypes", subtypes: [], allCreatureTypes: true } });
       addContinuousEffect(g, { layer: "7b", duration, affected: list.map((c) => c.instanceId), mod: { kind: "basePT", power, toughness } });
-      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness}${effect.allCreatureTypes ? " et tous les types de créature" : ""}${effect.forever ? "" : effect.untilNextTurn ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "ont" : "a"} une force et une endurance de base de ${power}/${toughness}${effect.allCreatureTypes ? " et tous les types de créature" : ""}${effect.duration === "forever" ? "" : effect.duration === "untilYourNextTurn" ? ` jusqu'au prochain tour de ${caster.name}` : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "loseAllAbilities": {
       // 613.1f : couche 6 ; l'objet touché est fixé à la résolution (611.2c).
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
-      addContinuousEffect(g, { layer: 6, duration: effect.untilNextTurn ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseAllAbilities" } });
-      log(g, null, `${cardName(g, c)} perd toutes ses capacités ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      addContinuousEffect(g, { layer: 6, duration: effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseAllAbilities" } });
+      log(g, null, `${cardName(g, c)} perd toutes ses capacités ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "doublePt": {
@@ -484,15 +484,15 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
           continue;
         }
         // Vines of Vastwood : « your opponents » désigne les adversaires du lanceur.
-        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.untilNextTurn ? caster.id : undefined, effect.whileControlSource && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
-        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
+        grantKeywords(g, c, effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `${k}${caster.id}` : k === CANT_BLOCK_THIS ? `${CANT_BLOCK_PREFIX}${(ability?.sourceId ?? self?.instanceId ?? "").toLowerCase()}` : k)), effect.duration === "untilYourNextTurn" ? caster.id : undefined, effect.duration === "whileControlSource" && (ability?.sourceId ?? self?.instanceId) ? { sourceId: (ability?.sourceId ?? self!.instanceId), playerId: caster.id } : undefined);
+        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
         const parts = [
           ...(power || toughness || effect.x ? [`${sign(power)}/${sign(toughness)}`] : []),
           ...effect.keywords.map((k) => (k === OPPONENT_UNTARGETABLE ? `« ne peut pas être la cible des sorts et capacités des adversaires de ${caster.name} »` : (KEYWORD_HELP[k]?.name.toLowerCase() ?? k))),
         ];
         const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
-        log(g, null, `${cardName(g, c)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+        log(g, null, `${cardName(g, c)} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       }
       break;
     }
@@ -528,8 +528,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         } else if (power || toughness) {
           addPtBoost(g, c, power, toughness);
         }
-        grantKeywords(g, c, chosenKeywords, effect.untilNextTurn ? caster.id : undefined);
-        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.untilNextTurn ? caster.id : undefined);
+        grantKeywords(g, c, chosenKeywords, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
+        if (effect.lose?.length) loseKeywordsUntil(g, c, effect.lose, effect.duration === "untilYourNextTurn" ? caster.id : undefined);
         if (effect.untap && c.tapped) {
           untap(g, c);
           log(g, null, `${cardName(g, c)} se dégage.`);
@@ -543,8 +543,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const noun = effect.filter.types.includes("creature") ? "créatures" : "permanents";
       const what = `${effect.others ? "Les autres" : "Les"} ${noun}${effect.filter.legendary ? " légendaires" : ""}${effect.filter.controller === "you" ? ` de ${caster.name}` : ""}`;
       const lostAll = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
-      if (lostAll.length > 0) log(g, null, `${what} perdent ${lostAll.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
-      if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.untilNextTurn ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      if (lostAll.length > 0) log(g, null, `${what} perdent ${lostAll.join(", ")} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      if (parts.length > 0) log(g, null, `${what} gagnent ${parts.join(", ")} ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "attachedOfEventTo": {

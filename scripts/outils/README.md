@@ -9,3 +9,4 @@ Générateurs (Node, `.cjs`) utilisés pour découper les gros fichiers du moteu
 | `decoupage-statics-declencheurs/` | `statics.ts` / `triggers.ts` → `statics-*.ts` / `triggers-*.ts` (#470) |
 | `decoupage-types-effets/` | types d'effets → `effects-types-effets-N.ts` |
 | `decoupage-choix-cartes/` | choix de cartes |
+| `briques/` | briques combinables (#846) : parité de lecture ancienne forme normalisée = nouvelle, sur tout le bulk (`parite.mts`) |

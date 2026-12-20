@@ -4,7 +4,17 @@ import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type ThisWay } from "./effects-types-quantites.js";
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
+/**
+ * Brique « durée » (#846), commune à tous les effets qui modifient des objets (couches 613) : absente = jusqu'à la fin du tour (514.2).
+ * - `forever` : sans durée écrite (611.2a : « It has base power and toughness 4/4 », « becomes a … » sans « until ») ;
+ * - `untilYourNextTurn` : « until your next turn » (611.2b, jusqu'au début du prochain tour du lanceur) ;
+ * - `whileControlSource` : « for as long as you control ~ » (611.2b).
+ * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities` (les autres gardent leurs champs, lots suivants).
+ */
+export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource";
+
 export type Effect = EffectBase & {
+  duration?: Duration;
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
   ifControls?: { filter: PermanentFilter; atLeast: number; another?: boolean; /** La phrase remplacée par « If you control …, instead … » : seulement sans ce permanent. */ not?: boolean };
   /** « if there are fifteen or more artifact cards in your graveyard » (Mirrodin Besieged). */
