@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Moteur : la durée commune s'étend à la célérité des jetons créés, aux emblèmes temporaires et aux cartes exilées jouables plus d'un tour ; aucun changement en partie (PR 853)
 - Moteur : la durée commune des effets s'étend à la prise de contrôle, aux capacités retardées, aux copies et à la prévention ; aucun changement en partie (PR 852)
 - Moteur : les durées des effets (« jusqu'à ton prochain tour », « pour toujours »…) sont maintenant décrites d'une seule façon pour tous les effets qui modifient des cartes ; aucun changement en partie (PR 851)
 - Le moteur ne compte plus comme gérée une carte dont une partie de ligne n'est pas jouée (13 cartes repassent en « partielle ») ; Quintessential Katana, Hunter's Axe, Voltaic Whip, Frontier Siege et trois batailles Invasion sont lues entièrement, Sigil of Valor ne compte plus la créature équipée (PR 850)
