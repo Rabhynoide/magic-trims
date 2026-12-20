@@ -178,7 +178,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       const key = digPickKey(index, k);
       if (card.choices?.[key]) continue;
       const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)) && (!pick.subtypes || pick.subtypes.some((sub) => typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", sub))) && (!pick.colorless || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0) && (pick.minPower === undefined || parseInt(g.cardData[g.cards[id]!.cardId]?.power ?? "0", 10) >= pick.minPower));
+      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)) && (!pick.subtypes || pick.subtypes.some((sub) => typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", sub))) && (!pick.anyOf || pick.anyOf.some((e) => (/^[A-Z]/.test(e) ? typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", e) : typeLineMatches(currentTypeLine(g, g.cards[id]!), [e])))) && (!pick.colorless || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0) && (pick.minPower === undefined || parseInt(g.cardData[g.cards[id]!.cardId]?.power ?? "0", 10) >= pick.minPower));
       if (options.length === 0 || pick.all) {
         card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
         continue;
@@ -282,7 +282,8 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       card.choices = { ...(card.choices ?? {}), [index]: [] };
       return false;
     }
-    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à remettre dans ta main` };
+    const max = Math.min(options.length, effect.max ?? 1);
+    card.cardChoice = { index, options, min: 0, max, label: `Tu peux choisir ${max > 1 ? `jusqu'à ${max} cartes` : "une carte"} (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "remettre dans ta main"}` };
     return true;
   }
   // Peupler (701.30) : le jeton de créature à copier.

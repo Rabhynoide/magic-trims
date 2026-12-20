@@ -145,9 +145,10 @@ export type EffectPart4 =
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
    */
   /** Tyvar : « you may return a creature card with mana value 2 or less from your graveyard to the battlefield » (`to`, `maxMv`, `optional`). */
-  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean }
+  | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean; /** Teval : « to the battlefield tapped ». */ tapped?: boolean }
   /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
-  | { type: "takeMilled"; types: string[] }
+  /** Mole Module : « onto the battlefield » (`to`, `tapped`) ; Transwarp Hub : « up to two artifact cards » (`max`). */
+  | { type: "takeMilled"; types: string[]; to?: "battlefield"; tapped?: boolean; max?: number }
   /**
    * Risen Reef : la carte du dessus, sur le champ de bataille engagée si c'est un terrain (au choix), sinon en main ;
    * `permanent` (N'Yami-Class Mother Ship) : n'importe quelle carte de permanent, sur le champ de bataille dégagée.

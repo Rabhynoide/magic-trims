@@ -400,11 +400,14 @@ export function lireAnimation(c: Lecture): boolean {
   // on the bottom of your library in a random order. »
   if (
     (m = new RegExp(`^reveal cards from the top of your library until you reveal ${NUM} (land|creature|artifact|enchantment|nonland) cards$`, "i").exec(s)) &&
-    (mb = /^put those (?:land|creature|artifact|enchantment|nonland) cards (onto the battlefield( tapped)?|into your hand) and the rest on the bottom of your library in a random order\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))
+    // Old Stickfingers : « Put all creature cards revealed this way into your graveyard, then put the rest on the bottom of your library in a random order. »
+    (mb = /^put (?:those|all) (?:land|creature|artifact|enchantment|nonland) cards (?:revealed this way )?(onto the battlefield( tapped)?|into your hand|into your graveyard)((?: and|, then put) the rest on the bottom of your library in a random order)?\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? "")) &&
+    (mb[3] || /^(?:then )?put the rest on the bottom of your library in a random order\.?$/i.test(sentences[sentences.indexOf(sentence) + 2]?.trim() ?? ""))
   ) {
+    if (!mb[3]) followUps.push(/^(?:then )?put the rest on the bottom of your library in a random order$/i);
     const kind = m[2]!.toLowerCase();
-    result.effects.push({ type: "revealUntil", types: [kind === "nonland" ? "land" : kind], ...(kind === "nonland" ? { not: true } : {}), to: /hand/i.test(mb[1]!) ? "hand" : "battlefield", count: amount(m[1]!), ...(mb[2] ? { tapped: true } : {}) });
-    followUps.push(/^put those (?:land|creature|artifact|enchantment|nonland) cards (?:onto the battlefield|into your hand)/i);
+    result.effects.push({ type: "revealUntil", types: [kind === "nonland" ? "land" : kind], ...(kind === "nonland" ? { not: true } : {}), to: /hand/i.test(mb[1]!) ? "hand" : /graveyard/i.test(mb[1]!) ? "graveyard" : "battlefield", count: amount(m[1]!), ...(mb[2] ? { tapped: true } : {}) });
+    followUps.push(/^put (?:those|all) (?:land|creature|artifact|enchantment|nonland) cards (?:revealed this way )?(?:onto the battlefield|into your hand|into your graveyard)/i);
     return true;
   }
   // Animist's Awakening : « untap those lands » (ceux que l'effet précédent a mis sur le champ de bataille).

@@ -12,6 +12,9 @@ import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
 
+/** Le reste des cartes révélées par « reveal cards … until … » (groupe 1 : la destination). */
+const RE_RESTE_REVELE = "(?:the rest|all other cards revealed this way) (on the bottom of your library in a random order|into your graveyard)";
+
 /** Fusion, attacher, suspension, révéler jusqu'à, devenir une copie : fusion, attacher ou détacher, marqueurs temps et suspension, « reveal cards until … », « becomes a copy of … », contrer tous les autres sorts. */
 export function lireSuspensionRevelation(c: Lecture): boolean {
   const { cardName, result, target, sentences, followUps } = c;
@@ -175,6 +178,12 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     delete prev.restExile;
     return true;
   }
+  // « Put the rest on the bottom of your library in a random order. » / « Put all other cards revealed this way into your graveyard. » (phrase à part).
+  if (prev?.type === "revealUntil" && (m = new RegExp(`^(?:then )?put ${RE_RESTE_REVELE}$`, "i").exec(s))) {
+    delete prev.restExile;
+    if (/graveyard/i.test(m[1]!)) prev.restGraveyard = true;
+    return true;
+  }
   if (prev?.type === "revealUntil" && prev.to === "exile" && /^you may play that card for as long as (?:~|this saga) remains on the battlefield$/i.test(s)) {
     prev.playWhileSource = true;
     return true;
@@ -197,9 +206,25 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     followUps.push(/^they put that card onto the battlefield and the rest on the bottom of their library in a random order$/i);
     return true;
   }
-  if ((m = /^put that card (into your hand|onto the battlefield) and the rest on the bottom of your library in a random order$/i.exec(s)) && prev?.type === "revealUntil") {
-    prev.to = /hand/i.test(m[1]!) ? "hand" : "battlefield";
-    return true;
+  // Suite de « reveal cards … until … » : où va la carte trouvée (« tapped », « tapped and attacking », 508.4), puis le reste
+  // (« the rest on the bottom … », « the rest into your graveyard », « all other cards revealed this way into your graveyard »).
+  // Songbirds' Blessing : « You may put that card onto the battlefield. If you don't, put it into your hand. » (choix du joueur).
+  if (prev?.type === "revealUntil" && !prev.count && (m = new RegExp(`^(you may )?put (?:that card|it) (into your hand|onto the battlefield|into your graveyard)( tapped)?( and attacking)?(?:,? (?:and|then) (?:put )?${RE_RESTE_REVELE})?$`, "i").exec(s))) {
+    const mayElse = m[1] ? /^if you don't, put it into your hand\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "") : false;
+    if (!m[1] || (mayElse && /battlefield/i.test(m[2]!))) {
+      prev.to = /hand/i.test(m[2]!) ? "hand" : /graveyard/i.test(m[2]!) ? "graveyard" : "battlefield";
+      if (m[3]) prev.tapped = true;
+      if (m[4]) prev.attacking = true;
+      if (mayElse) {
+        prev.optional = true;
+        followUps.push(/^if you don't, put it into your hand$/i);
+      }
+      if (m[5] && /graveyard/i.test(m[5])) {
+        delete prev.restExile;
+        prev.restGraveyard = true;
+      }
+      return true;
+    }
   }
   // Curse of Unbinding : « Put that card onto the battlefield under your control. That player puts the rest of the revealed cards into their graveyard. »
   if (prev?.type === "revealUntil" && /^put that card onto the battlefield under your control$/i.test(s)) {

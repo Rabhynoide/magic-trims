@@ -165,6 +165,8 @@ export interface DigPick {
   subtype?: string;
   /** The Sword of Kahless : « a Klingon or Warrior creature card » (l'un de ces sous-types). */
   subtypes?: string[];
+  /** Acclaimed Contender : « a Knight, Aura, Equipment, or legendary artifact card » : l'une de ces entrées (sous-type capitalisé, ou types de carte), `types` vide. */
+  anyOf?: string[];
   /** Ancient Stirrings : « a colorless card ». */
   colorless?: boolean;
   /** Mayael the Anima : « a creature card with power 5 or greater ». */

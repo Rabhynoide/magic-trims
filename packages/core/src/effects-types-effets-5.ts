@@ -165,7 +165,12 @@ export type EffectPart5 =
       anyOf?: { subtypes: string[]; keyword?: string };
       not?: boolean;
       /** `cast` : Plargg, Dean of Chaos, « You may cast that card without paying its mana cost » (depuis la bibliothèque, 608.2g ; sinon dessous avec le reste). */
-      to: "hand" | "battlefield" | "exile" | "cast";
+      /** `graveyard` : Old Stickfingers, « Put all creature cards revealed this way into your graveyard ». */
+      to: "hand" | "battlefield" | "exile" | "cast" | "graveyard";
+      /** Fireflux Squad : « Put that card onto the battlefield tapped and attacking » (508.4 : attaque sans avoir été déclarée). */
+      attacking?: boolean;
+      /** Songbirds' Blessing : « You may put that card onto the battlefield. If you don't, put it into your hand. » (choix du joueur). */
+      optional?: boolean;
       /** « a nonland card with mana value 3 or greater » (Sibylline Soothsayer). */
       minMv?: number;
       /** Plargg : « a nonlegendary, nonland card with mana value 3 or less » (`types` vide : toute carte qui n'a aucun de ces types). */

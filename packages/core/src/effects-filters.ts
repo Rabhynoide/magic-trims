@@ -92,11 +92,28 @@ export function parseDigPicks(next: string[], oneOfAny = false): { picks: DigPic
       picks.push({ types: [], to: "cast" });
       continue;
     }
-    // Kaalia, Zenith Seeker : « You may reveal an Angel card, a Demon card, and/or a Dragon card from among them and put them into your hand » (au plus une carte de chaque sous-type).
-    const subtypeEach = /^[Yy]ou may reveal an? ([A-Z][a-z]+) card, an? ([A-Z][a-z]+) card, and\/or an? ([A-Z][a-z]+) card from among them and put them into your hand$/.exec(s);
+    // Kaalia, Zenith Seeker : « You may reveal an Angel card, a Demon card, and/or a Dragon card from among them and put them into your hand » (au plus une carte de chaque sous-type) ;
+    // Harper Recruiter : « a Cleric card, a Rogue card, a Warrior card, and/or a Wizard card … and put those cards into your hand ».
+    const subtypeEach = /^[Yy]ou may reveal (an? [A-Z][a-z]+ card(?:, an? [A-Z][a-z]+ card)+,? and\/or an? [A-Z][a-z]+ card) from among them and put (?:them|those cards) into your hand$/.exec(s);
     if (subtypeEach) {
-      for (const sub of subtypeEach.slice(1, 4)) picks.push({ types: [], subtype: sub, to: "hand" });
+      for (const sub of subtypeEach[1]!.split(/,? and\/or |, /).map((x) => x.replace(/^an? | card$/g, ""))) picks.push({ types: [], subtype: sub, to: "hand" });
       continue;
+    }
+    // Tazri, Beacon of Unity : « You may reveal up to two Cleric, Rogue, Warrior, Wizard, and/or Ally cards from among them and put them into your hand » (chacune de l'un de ces sous-types).
+    const upToSubs = /^[Yy]ou may reveal up to (two|three) ((?:[A-Z][a-z]+, )+(?:and\/or |or )[A-Z][a-z]+) cards from among them and put them into your hand$/.exec(s);
+    if (upToSubs) {
+      const subs = upToSubs[2]!.split(/, (?:and\/or |or )?/);
+      for (let k = 0; k < (upToSubs[1] === "two" ? 2 : 3); k++) picks.push({ types: [], subtypes: subs, to: "hand" });
+      continue;
+    }
+    // Acclaimed Contender : « You may reveal a Knight, Aura, Equipment, or legendary artifact card from among them and put it into your hand » (l'un ou l'autre : sous-types et types mêlés).
+    const mixed = /^[Yy]ou may reveal an? ((?:(?:[A-Z][a-z]+|legendary [a-z]+|[a-z]+), )+or (?:[A-Z][a-z]+|legendary [a-z]+|[a-z]+)) card from among them and put it into your hand$/.exec(s);
+    if (mixed) {
+      const entries = mixed[1]!.split(/, (?:or )?/);
+      if (entries.every((e) => /^[A-Z][a-z]+$/.test(e) || /^(?:legendary )?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|battle)$/.test(e)) && entries.some((e) => /^[A-Z]/.test(e))) {
+        picks.push({ types: [], anyOf: entries, to: "hand" });
+        continue;
+      }
     }
     // Deploy the Gatewatch : « Put up to two planeswalker cards from among them onto the battlefield. » (autant de prises « up to one »).
     // Kruphix's Insight : « Put up to three enchantment cards from among them into your hand and the rest of the revealed cards into your graveyard. »

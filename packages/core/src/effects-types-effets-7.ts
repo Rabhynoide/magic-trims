@@ -164,6 +164,8 @@ export type EffectPart7 =
    * You may repeat this process any number of times. » Se joue pendant la résolution, avec une question « répéter ? » à chaque tour.
    */
   | { type: "revealTopLoseLifeRepeat" }
+  /** Augury Adept : « Reveal the top card of your library and put that card into your hand. » (la carte révélée sert ensuite de « its mana value », `revealedDrawnMv`). */
+  | { type: "revealTopToHand" }
   /** Dark Confidant : « Reveal the top card of your library and put that card into your hand. You lose life equal to its mana value. » (une seule fois). */
   | { type: "revealTopToHandLoseLife" }
   /** Nicol Bolas, the Arisen : « Exile all but the bottom card of target player's library. » */
@@ -171,7 +173,12 @@ export type EffectPart7 =
   /** B'Elanna Torres, Scrapper : « you may reveal the top card of your library. If an artifact card is revealed this way, draw a card. If you don't draw a card this way, put two +1/+1 counters on ~. » */
   | { type: "revealTopDrawOrCounters"; types: string[]; counters: number }
   /** Nissa, Sage Animist : « Reveal the top card of your library. If it's a land card, put it onto the battlefield. Otherwise, put it into your hand. » */
-  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop"; /** Isolated Watchtower : « a basic land card » (supertype de base). */ basic?: true; /** « …onto the battlefield tapped ». */ tapped?: true; /** « you may reveal the top card » : le joueur choisit de révéler ou non. */ mayReveal?: true }
+  /**
+   * `libraryBottom` : Lurking Predators, « Otherwise, you may put that card on the bottom of your library » ; `draw` : Thrasios, « Otherwise, draw a card » ;
+   * `mayMatch` : « you may put it onto the battlefield » (refusée : `stay`, elle reste dessus, Aid from the Cowl ; `otherwise`, elle suit l'autre branche, Matter Reshaper) ;
+   * `mayOtherwise` : « Otherwise, you may put … » (refusée : elle reste dessus) ; `maxMv` : « a permanent card with mana value 3 or less ».
+   */
+  | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop" | "libraryBottom" | "draw"; mayMatch?: "stay" | "otherwise"; mayOtherwise?: true; maxMv?: number; /** Isolated Watchtower : « a basic land card » (supertype de base). */ basic?: true; /** « …onto the battlefield tapped ». */ tapped?: true; /** « you may reveal the top card » : le joueur choisit de révéler ou non. */ mayReveal?: true }
   /**
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
    * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).
