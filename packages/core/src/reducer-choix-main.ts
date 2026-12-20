@@ -236,7 +236,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     const options = effect.ifX !== undefined && (card.xValue ?? 0) < effect.ifX ? [] : controller.zones.hand.filter((id) => {
       const d = g.cardData[g.cards[id]!.cardId];
       const t = d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "";
-      return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype)) && (!effect.suspendCost || !!suspendInfo(d, 0));
+      return !!d && !/\bLand\b/.test(t) && (effect.maxMv === undefined || d.manaValue <= effect.maxMv) && (!effect.subtype || typeLineHasCreatureType(t, d.faces?.[0]?.oracleText ?? d.oracleText ?? "", effect.subtype)) && (!effect.suspendCost || !!suspendInfo(d, 0)) && (!effect.types || effect.types.some((ty) => new RegExp(`\\b${ty}\\b`, "i").test(t)));
     });
     if (options.length === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
@@ -246,7 +246,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       card.cardChoice = { index, options, min: 0, max: 1, label: "Tu peux choisir un sort avec la suspension de ta main à lancer en payant son coût de suspension" };
       return true;
     }
-    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
+    card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.types ? ` (${effect.types.map((ty) => TYPE_FR[ty] ?? ty).join(" ou ")})` : ""}${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
     return true;
   }
   // Incandescent Soulstoke : une créature du type de sa main ; Growth Spiral : un terrain (facultatif).

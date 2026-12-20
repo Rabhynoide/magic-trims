@@ -9,7 +9,7 @@
  */
 import { NUMBER_WORDS } from "./text.js";
 import { counterKey } from "./counters.js";
-import { parseStaticCondition, type StaticCondition } from "./statics.js";
+import { parseCount, parseStaticCondition, type CountSpec, type StaticCondition } from "./statics.js";
 import { parsePermanentFilterText, parseSpellEffects, permanentLabel, type GraveyardFilter, type PermanentFilter, type SpellEffects } from "./effects.js";
 import type { ResolutionCost } from "./effects-types.js";
 import { COLORS } from "./effects-filters.js";
@@ -106,7 +106,7 @@ export interface ActivationCost {
   /** Station : engager une seule autre créature (sa force donne les marqueurs de charge). */
   station?: boolean;
   /** « This ability costs {1} less to activate for each legendary creature you control » (Otawara). */
-  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string };
+  reduction?: { amount: number; per?: PermanentFilter; /** Mariposa Military Base : « for each rad counter you have » (marqueurs du joueur). */ perPlayerCounter?: string; /** Exploding Barrel : « for each pressure counter on this artifact », Pteramander : « for each instant and sorcery card in your graveyard » (décompte de statique, la source pour référence). */ count?: CountSpec };
   /** Arm-Mounted Anchor : « This ability costs {2} less to activate if you have one or fewer cards in hand. » */
   handReduction?: { amount: number; maxCards: number };
 }
@@ -643,16 +643,18 @@ export function parseActivatedLine(line: string, isPlaneswalker: boolean): Activ
     oncePerTurn = true;
     body = body.replace(/\s*Activate only once each turn\.?$/i, "");
   }
-  const reduction = /\s*This ability costs \{(\d+)\} less to activate for each ([^.]+)\.?$/i.exec(body);
+  // Exploding Barrel : « … for each pressure counter on this artifact. Activate only as a sorcery. » (la restriction suivante est gardée).
+  const reduction = /\s*This ability costs \{(\d+)\} less to activate for each ([^.]+)\.?(\s*Activate only as a sorcery\.?)?$/i.exec(body);
   const perCounter = reduction && /^(rad|poison|experience|energy) counter you have$/i.exec(reduction[2]!);
   if (reduction && perCounter) {
     cost.reduction = { amount: parseInt(reduction[1]!, 10), perPlayerCounter: perCounter[1]!.toLowerCase() };
-    body = body.slice(0, reduction.index);
+    body = body.slice(0, reduction.index) + (reduction[3] ?? "");
   } else if (reduction) {
     const per = parsePermanentFilterText(reduction[2]!);
-    if (!per) return null;
-    cost.reduction = { amount: parseInt(reduction[1]!, 10), per };
-    body = body.slice(0, reduction.index);
+    const count = per ? null : parseCount(reduction[2]!);
+    if (!per && !count) return null;
+    cost.reduction = { amount: parseInt(reduction[1]!, 10), ...(per ? { per } : { count: count! }) };
+    body = body.slice(0, reduction.index) + (reduction[3] ?? "");
   }
   let ownTurn = ownTurnAndOnce;
   let beforeAttackers = false;

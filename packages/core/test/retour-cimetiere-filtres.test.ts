@@ -55,7 +55,8 @@ describe("Retour depuis le cimetière : lecture", () => {
     expect(t.optional).toBe(true);
     expect(t.effects.effects[0]).toMatchObject({ ifControls: { atLeast: 7, filter: { subtype: "Plains" } } });
     const o = parsePermanentAbilities(real("Oversold Cemetery").oracleText, "Oversold Cemetery", "Enchantment").triggers[0]!;
-    expect(o.effects.effects[0]).toMatchObject({ ifGraveyard: { types: ["creature"], atLeast: 4 } });
+    // Clause « if » intercalée (603.4) : vérifiée au déclenchement et à la résolution.
+    expect(o).toMatchObject({ optional: true, ifState: { condition: { kind: "count", count: { kind: "graveyard", types: ["creature"], whose: "you" }, min: 4 } } });
   });
 });
 

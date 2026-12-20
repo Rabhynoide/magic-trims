@@ -86,6 +86,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           });
           if (!hit) continue;
         }
+        if (s.targetsSource && !(spell.targets ?? []).some((t) => t.kind === "card" && t.id === source.instanceId)) continue;
         if (s.colors.length > 0 && !s.colors.some((c) => spell.colors.includes(c))) continue;
         if (s.colorless && spell.colors.length > 0) continue;
         if (s.types.length > 0 && !s.types.some(has)) continue;
@@ -105,7 +106,7 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
           generic += s.amount * lost;
           continue;
         }
-        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.amount;
+        generic += s.perCounter ? s.amount * (source.counters[s.perCounter] ?? 0) : s.per ? s.amount * countValue(g, s.per, source) : s.amount;
         if (s.colored) colored.push(...[...s.colored.matchAll(/\{([WUBRG])\}/g)].map((x) => ({ color: x[1]!, toGeneric: !!s.coloredToGeneric })));
       }
     }

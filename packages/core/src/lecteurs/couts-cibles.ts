@@ -391,9 +391,10 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "castCommanderFree" });
     return true;
   }
-  if (/^you may cast a spell from your hand without paying its mana cost$/i.test(s)) {
-    // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat).
-    result.effects.push({ type: "castFromHandFree" });
+  // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat) ; Maelstrom Archangel (déclenchée : « you may » retiré, le choix reste) ;
+  // Surtland Elementalist : « an instant or sorcery spell ».
+  if ((m = /^(?:you may )?cast an? (?:((?:instant|sorcery|creature|artifact|enchantment|planeswalker)(?:,? or (?:instant|sorcery|creature|artifact|enchantment|planeswalker))*) )?spell from your hand without paying its mana cost$/i.exec(s))) {
+    result.effects.push({ type: "castFromHandFree", ...(m[1] ? { types: m[1].toLowerCase().split(/,? or /) } : {}) });
     return true;
   }
   if ((m = /^you may cast a spell with mana value (\w+) or less from your hand without paying its mana cost$/i.exec(s)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {

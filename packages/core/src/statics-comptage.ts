@@ -239,7 +239,20 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return Math.max(0, ...fromBattlefield, ...fromGraveyard);
     }
     case "graveyardManaValues":
-      return new Set(me.zones.graveyard.map((id) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0)).size;
+      return new Set(
+        me.zones.graveyard
+          .filter((id) => !spec.types || spec.types.some((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))
+          .map((id) => g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0),
+      ).size;
+    case "attackingYou":
+      return Object.entries(g.combat?.attackers ?? {}).filter(([a, p]) => p === me.id && !g.combat?.attackTargets?.[a]).length;
+    case "opponentMostPermanents":
+      return Math.max(
+        0,
+        ...g.turnOrder
+          .filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id))
+          .map((id) => g.players[id]!.zones.battlefield.filter((c) => matchesFilter(g, g.cards[c]!, spec.filter, { instanceId: source.instanceId, controllerId: id })).length),
+      );
     case "domain": {
       const basics = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
       return basics.filter((t) => battlefield(g).some((c) => c.controllerId === source.controllerId && stateTypeLine(stateOf(g, c)).includes("Land") && stateOf(g, c).subtypes.includes(t))).length;

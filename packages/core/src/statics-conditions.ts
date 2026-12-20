@@ -146,6 +146,18 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if ((m = /^there are (\w+) or more card types among cards in your graveyard$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
     return { kind: "count", count: { kind: "graveyardTypes" }, min: numberOf(m[1]!)! };
   }
+  // Game Over : « a player's life total is less than or equal to half their starting life total » (n'importe quel joueur, vous compris).
+  if (/^a player's life total is less than or equal to half their starting life total$/i.test(t)) {
+    return { kind: "any", conds: [{ kind: "player", whose: "you", stat: "atMostHalfStartingLife", min: 1 }, { kind: "player", whose: "opponent", stat: "atMostHalfStartingLife", min: 1 }] };
+  }
+  // Heroic Return : « a creature is attacking you ».
+  if (/^an? creature is attacking you$/i.test(t)) return { kind: "count", count: { kind: "attackingYou" }, min: 1 };
+  // Avatar of Woe : « there are ten or more creature cards total in all graveyards ».
+  if ((m = /^there are (\w+) or more ((?:creature|artifact|enchantment|land|instant|sorcery) )?cards total in all graveyards$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "graveyard", types: m[2] ? [m[2].trim().toLowerCase()] : [], whose: "all" }, min: numberOf(m[1]!)! };
+  }
+  // Octavia, Living Thesis : « you have eight or more instant and/or sorcery cards in your graveyard » (= « there are … »).
+  if ((m = /^you have (\w+ or more (?:[a-z]+(?: and\/or [a-z]+)? )?cards in your graveyard)$/i.exec(t))) return parseStaticCondition(`there are ${m[1]!}`);
   // Seuil : « there are seven or more cards in your graveyard », « there is a land card in your graveyard », « there are no cards in your graveyard ».
   if ((m = /^there (?:are|is) (no|an?|\w+ or more|at least \w+) (.+? in your graveyards?)$/i.exec(t))) {
     const what = m[2]!.replace(/ in your graveyards?$/, "");
@@ -299,6 +311,7 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "permanentLeftThisTurn") return p.leftBattlefieldTurn === g.turn.number ? 1 : 0;
         if (cond.stat === "attackersThisTurn") return p.attackedPlayersTurn?.turn === g.turn.number ? (p.attackedPlayersTurn.creatures ?? 0) : 0;
         if (cond.stat === "belowHalfStartingLife") return belowHalfStartingLife(g, id) ? 1 : 0;
+        if (cond.stat === "atMostHalfStartingLife") return g.players[id]!.life * 2 <= startingLifeOf(g, id) ? 1 : 0;
         if (cond.stat === "lifeLostThisTurn") return p.lifeLost?.turn === g.turn.number ? p.lifeLost.amount : 0;
         if (cond.stat === "playerCounter") return cond.counter === "poison" ? p.poison : (p.counters?.[cond.counter ?? ""] ?? 0);
         if (cond.stat === "lifeGainedThisTurn") return p.lifeGainedThisTurn?.turn === g.turn.number ? p.lifeGainedThisTurn.amount : 0;
