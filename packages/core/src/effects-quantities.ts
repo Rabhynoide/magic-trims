@@ -179,6 +179,19 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     }
     return n > 0 && !hasSpellX(read.effects) ? read : null;
   }
+  // Borrowing 100,000 Arrows : « Draw a card for each tapped creature target opponent controls ».
+  if ((m = /^(.+?) for each (.+?) ()target (player|opponent) controls$/i.exec(s)) && !/\bX\b/.test(s) && !OTHER_PLAYER.test(m[1]!) && !/\btarget\b|\banother$/i.test(m[2]!)) {
+    const per = countOf(`${m[2]!} you control`);
+    if (!per || typeof per !== "object" || !("perPermanent" in per) || per.all) return null;
+    const read = inner(m[1]!, false);
+    if (!read || read.effects.length !== 1) return null;
+    const index = read.targets.length;
+    read.targets.push({ label: m[4]!.toLowerCase() === "opponent" ? "adversaire" : "joueur", player: true, ...(m[4]!.toLowerCase() === "opponent" ? { opponent: true } : {}) });
+    const numeric = slots(read.effects[0]!).filter((slot) => typeof slot.value === "number" && slot.value !== 0);
+    if (numeric.length !== 1 || (numeric[0]!.value as number) < 0) return null;
+    const scaled = times({ ...per, ofPlayer: index }, numeric[0]!.value as number);
+    return scaled && numeric[0]!.set(scaled) ? read : null;
+  }
   // Dark Salvation : « … for each Zombie that player controls » : les permanents du joueur désigné plus tôt (relié par `bindThatPlayer`).
   const thatPlayer = (m = /^(.+?) for each (.+?) that player controls$/i.exec(s)) && !/\bX\b/.test(s) ? [m[1]!, `${m[2]!} you control`] : null;
   if (thatPlayer) m = [s, thatPlayer[0], thatPlayer[1]] as unknown as RegExpExecArray;
@@ -224,7 +237,7 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
     each &&
     /^(?:you )?create\b/i.test(each[2]!) &&
     (/^(?:[a-z-]+ )*(?:creature|permanent|land|artifact|enchantment)(?: card)?s? (?:in your graveyard|you control)$/i.test(each[1]!) ||
-      (/^(?:spells? you've cast this turn|opponents?(?: you have)?)$/i.test(each[1]!) && !/\b(?:that (?:player|opponent)|they|their|them)\b/i.test(each[2]!)));
+      (/^(?:spells? you've cast this turn|opponents?(?: you have| you attacked this turn)?)$/i.test(each[1]!) && !/\b(?:that (?:player|opponent)|they|their|them)\b/i.test(each[2]!)));
   if (each && (eachCreate || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);

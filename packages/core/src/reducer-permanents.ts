@@ -415,7 +415,7 @@ export const CARD_TYPE_WORDS = [...PERMANENT_TYPES, "instant", "sorcery", "kindr
  * doit en avoir un ciblé. Renvoie le nom du premier joueur oublié.
  */
 export function missingPerPlayerTarget(g: GameState, specs: TargetSpec[], chosen: Target[], actorId: PlayerId, sourceId: CardInstanceId): string | undefined {
-  const spec = specs.find((s) => s.perPlayer && s.eachRequired);
+  const spec = specs.find((s) => (s.perPlayer || s.perOpponent) && s.eachRequired);
   if (!spec) return undefined;
   // Mysterious Stranger : « for each graveyard with an instant or sorcery card in it » (une carte par cimetière, par propriétaire).
   const covered = new Set(chosen.filter((t) => t.kind === "card").map((t) => (spec.graveyard ? g.cards[t.id]?.ownerId : g.cards[t.id]?.controllerId)));

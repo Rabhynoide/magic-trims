@@ -239,7 +239,7 @@ export function conditionMatches(
     }
     case "attackDeclared": {
       if (c.on !== "attack" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
-      if (c.commander && !Object.keys(event.attackers).some((id) => g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId)) return false;
+      if (c.commander && !Object.keys(event.attackers).some((id) => (g.cards[id]?.isCommander && g.cards[id]!.ownerId === source.controllerId) || (c.orSelf && id === source.instanceId))) return false;
       if (c.modified && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && isModified(g, g.cards[id]!))) return false;
       if (c.vehicles && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && /\bVehicle\b/.test((g.cardData[g.cards[id]!.cardId]?.faces?.[g.cards[id]!.faceIndex]?.typeLine ?? g.cardData[g.cards[id]!.cardId]?.typeLine ?? "")))) return false;
       if (c.alone) {

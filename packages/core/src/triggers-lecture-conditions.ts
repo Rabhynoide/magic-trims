@@ -412,6 +412,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Akki Battle Squad : « Whenever one or more modified creatures you control attack ».
   if (/^one or more modified creatures you control attack$/i.test(t)) return { on: "attack", whose: "you", modified: true };
   if (/^you attack with your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true };
+  // Ainok Strike Leader : « Whenever you attack with this creature and/or your commander » : l'un ou l'autre fait partie des attaquants (un seul déclenchement).
+  if (/^you attack with (?:this creature|~) and\/or your commander$/i.test(t)) return { on: "attack", whose: "you", commander: true, orSelf: true };
   if ((m = /^you attack with one or more (.+)$/i.exec(t)) && !/commander/i.test(m[1]!)) {
     const f = parsePermanentFilterText(m[1]!);
     if (f) return { on: "attack", whose: "you", attackersWith: f };

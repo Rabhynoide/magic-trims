@@ -7,6 +7,7 @@ import { type Effect, type PermanentFilter, type Target, type ThisWay, type Toke
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
+import { askReplacementChoice } from "../replacement.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
 import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
@@ -474,7 +475,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -507,7 +508,14 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         owner.zones.battlefield.push(instance.instanceId);
         // « Enters tapped and attacking » : attaque sans avoir été déclaré attaquant (pas de déclencheur « attacks »).
         const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id, cardName(g, instance))) : undefined;
-        if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
+        if (defender && g.combat) {
+          g.combat.attackers[instance.instanceId] = defender;
+          const walkers = combat.orPlaneswalker ? g.players[defender]!.zones.battlefield.filter((id) => /\bPlaneswalker\b/.test(currentTypeLine(g, g.cards[id]!))) : [];
+          if (walkers.length > 0) {
+            const pick = askReplacementChoice(owner.id, `${cardName(g, instance)} : attaquer ${g.players[defender]!.name} ou l'un de ses planeswalkers ?`, [{ id: defender, label: g.players[defender]!.name }, ...walkers.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], defender);
+            if (pick !== defender) (g.combat.attackTargets ??= {})[instance.instanceId] = pick;
+          }
+        }
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.gainsHaste && combat.gainsHaste.duration !== "forever") grantKeywords(g, instance, ["haste"]);
         if (combat.gainsHaste?.duration === "forever") addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [instance.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });

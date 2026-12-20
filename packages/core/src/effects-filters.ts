@@ -200,7 +200,8 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   // « non-Elf creature », « non-Elf creatures you control », « non-Aura enchantment » (Zur), « non-Equipment artifact » : un sous-type exclu ;
   // The Caves of Androzani, City of Death : « non-Saga permanent », « non-Saga token you control ».
-  const nonSub = /^[Nn]on-?([A-Z][a-z]+) (creatures?|enchantments?|artifacts?|permanents?|tokens?)( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
+  // Battle at the Helvault : « non-Saga, nonland permanent ».
+  const nonSub = /^[Nn]on-?([A-Z][a-z]+),? ((?:non[a-z]+ )?(?:creatures?|enchantments?|artifacts?|permanents?|tokens?))( you control| an opponent controls| your opponents control| you don't control)?$/.exec(text.trim());
   if (nonSub && !/^(Artifact|Battle|Creature|Enchantment|Land|Planeswalker|Legendary|Basic|Token)$/.test(nonSub[1]!)) {
     const base = parsePermanentFilter(`${nonSub[2]!.replace(/s$/, "")}${nonSub[3] ?? ""}`);
     return base ? { ...base, notSubtype: nonSub[1]! } : null;
