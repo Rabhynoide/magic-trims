@@ -867,7 +867,7 @@ export function moveCardTo(
     }
     if (card.isToken) {
       if (dies) {
-        noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power);
+        noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power, card.ownerId, card.isToken);
         emit(g, dies);
       }
       ceaseToExist(g, card);
@@ -1048,7 +1048,7 @@ export function moveCardTo(
     emit(g, { type: "leftGraveyard", playerId: card.ownerId, cardId: id, typeLine: data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "" });
   }
   if (dies) {
-    noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power);
+    noteDeath(g, dies.controllerId, diedSubtypes, dies.stats.power, card.ownerId, card.isToken);
     emit(g, dies);
   }
   // The War Doctor : « one or more other cards are put into exile from anywhere ».

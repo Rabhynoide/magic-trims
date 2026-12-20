@@ -203,7 +203,7 @@ export function parseCount(text: string): CountSpec | null {
   }
   if ((m = /^([a-z]+|\+1\/\+1|-1\/-1) counters? on (?:~|it|this [a-z]+)$/i.exec(t))) return { kind: "selfCounters", counter: m[1]!.toLowerCase() };
   // Hancock, Ghoulish Mayor : « the number of counters on ~ » (tous les genres de marqueurs).
-  if (/^counters on (?:~|it|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
+  if (/^counters? on (?:~|it|this [a-z]+)$/i.test(t)) return { kind: "selfCounters", counter: "*" };
   // Toxrill : « for each slime counter on them » (chaque permanent touché compte ses propres marqueurs).
   if ((m = /^([a-z]+) counters? on (?:them|each of them)$/i.exec(t))) return { kind: "ownCounters", counter: m[1]!.toLowerCase() };
   // Born to Drive : « for each creature and/or Vehicle you control ».
@@ -260,8 +260,36 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "diedThisTurn", ...(m[3] ? { whose: m[3] === "your" ? "you" : "opponents" } : {}), ...(sub ? { subtype: sub } : {}), ...(m[1] ? { totalPower: true } : {}) };
   }
   if ((m = /^opponents? who (lost life|(?:was|were) dealt damage) this turn$/i.exec(t))) return { kind: "opponentsHurt", how: /^lost/i.test(m[1]!) ? "lostLife" : "dealtDamage" };
+  // Strefan, Maurer Progenitor : « player who lost life this turn » ; Vivien's Stampede, Tymna the Weaver : « … dealt combat damage this turn ».
+  if ((m = /^(players?|opponents?|your opponents) (?:who|that) (lost life|(?:was|were) dealt combat damage) this turn$/i.exec(t))) {
+    return { kind: "playersHurt", how: /^lost/i.test(m[2]!) ? "lostLife" : "combatDamage", ...(/^players?$/i.test(m[1]!) ? {} : { opponents: true }) };
+  }
+  // Rampant Frogantua : « player who has lost the game ».
+  if (/^players? who (?:has|have) lost the game$/i.test(t)) return { kind: "playersLost" };
+  // Aetherflux Reservoir, Volcanic Torrent, Murmuration : « spell you've cast this turn ».
+  if (/^spells? you(?:'ve| have) cast this turn$/i.test(t)) return { kind: "spellsCastThisTurn" };
+  // Altar of the Goyf, Deluge of Doom : « card types among cards in all graveyards / your graveyard » (205.2a).
+  if ((m = /^card types? among cards in (your graveyard|all graveyards)$/i.exec(t))) return { kind: "graveyardTypes", ...(/^all/i.test(m[1]!) ? { all: true } : {}) };
+  // Golden Ratio, Celebrate the Harvest : « different power(s) among creatures you control ».
+  if ((m = /^different powers? among (.+)$/i.exec(t))) {
+    const f = parsePermanentSubject(m[1]!);
+    return f && f.types.join() === "creature" ? { kind: "distinctPowers", filter: f } : null;
+  }
+  // Gadrak : « nontoken creature that died this turn » ; Fresh Meat, Caller of the Claw : « (nontoken) creature put into your graveyard from the battlefield this turn ».
+  if ((m = /^(nontoken )?creatures? (?:that died|(put) into your graveyard from the battlefield) this turn$/i.exec(t))) {
+    return { kind: "diedThisTurn", ...(m[1] ? { nontoken: true } : {}), ...(m[2] ? { owned: true } : {}) };
+  }
+  // Wight of Precinct Six : « creature card in your opponents' graveyards ».
+  if ((m = /^(creature|artifact|enchantment|land|instant|sorcery|planeswalker)? ?cards? in (?:your )?opponents' graveyards$/i.exec(t))) return { kind: "opponentsGraveyards", types: m[1] ? [m[1].toLowerCase()] : [] };
+  // Wolfcaller's Howl : « your opponents with four or more cards in hand ».
+  if ((m = /^(?:your )?opponents? with (\w+) or more cards in (?:their )?hand$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "opponentsHandAtLeast", min: numberOf(m[1]!)! };
+  // Gimbal, Gremlin Prodigy : « differently named artifact tokens you control ».
+  if ((m = /^differently named (.+)$/i.exec(t)) && !/^lands you control$/i.test(m[1]!)) {
+    const f = parsePermanentSubject(m[1]!);
+    if (f) return { kind: "namedPermanents", filter: f };
+  }
   if (/^basic land types? among lands you control$/i.test(t)) return { kind: "domain" };
-  if (/^opponents? you have$/i.test(t)) return { kind: "opponents" };
+  if (/^opponents?(?: you have)?$/i.test(t)) return { kind: "opponents" };
   // Melee (702.121a) : « opponent you attacked with a creature this combat » (combat en cours seulement).
   if (/^opponents? you attacked(?: with a creature)? this combat$/i.test(t)) return { kind: "opponents", attackedThisCombat: true };
   if (/^opponents? you attacked(?: this turn)?$/i.test(t)) return { kind: "opponents", attacked: true };

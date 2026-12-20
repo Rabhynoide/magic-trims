@@ -289,10 +289,28 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       const died = (g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : []).filter(
         (d) =>
           (!spec.whose || (spec.whose === "you" ? d.controllerId === me.id : d.controllerId !== me.id && !areTeammates(g, d.controllerId, me.id))) &&
+          (!spec.owned || (d.ownerId ?? d.controllerId) === me.id) &&
+          (!spec.nontoken || !d.token) &&
           (!spec.subtype || d.subtypes.includes(spec.subtype)),
       );
       return spec.totalPower ? died.reduce((n, d) => n + Math.max(0, d.power ?? 0), 0) : died.length;
     }
+    case "spellsCastThisTurn":
+      return me.spellsCast?.turn === g.turn.number ? me.spellsCast.count : 0;
+    case "distinctPowers":
+      return new Set(permanentsMatching(g, spec.filter, source).map((c) => creatureStats(g, c).power)).size;
+    case "playersHurt":
+      return g.turnOrder
+        .filter((id) => !g.players[id]!.hasConceded && (!spec.opponents || (id !== me.id && !areTeammates(g, id, me.id))))
+        .map((id) => g.players[id]!)
+        .filter((p) => (spec.how === "lostLife" ? p.lifeEvents?.turn === g.turn.number && p.lifeEvents.losses > 0 : p.combatDamagedBy?.turn === g.turn.number && p.combatDamagedBy.sources.length > 0)).length;
+    case "opponentsGraveyards":
+      return g.turnOrder
+        .filter((id) => id !== me.id && !areTeammates(g, id, me.id))
+        .flatMap((id) => g.players[id]!.zones.graveyard)
+        .filter((id) => spec.types.every((t) => new RegExp(`\\b${t}\\b`, "i").test(g.cardData[g.cards[id]!.cardId]?.typeLine ?? ""))).length;
+    case "opponentsHandAtLeast":
+      return g.turnOrder.filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id) && g.players[id]!.zones.hand.length >= spec.min).length;
     case "graveyardTypes": {
       const types = new Set<string>();
       for (const id of spec.all ? g.turnOrder.flatMap((pid) => g.players[pid]!.zones.graveyard) : me.zones.graveyard) {

@@ -716,10 +716,10 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
 
 
 /** Une créature meurt : le tour de la dernière mort (« if a creature died this turn ») et la liste des morts de ce tour. */
-export function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[], power: number): void {
+export function noteDeath(g: GameState, controllerId: PlayerId, subtypes: string[], power: number, ownerId?: PlayerId, token?: boolean): void {
   g.creatureDiedTurn = g.turn.number;
   const list = g.deathsThisTurn?.turn === g.turn.number ? g.deathsThisTurn.list : [];
-  g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes, power }] };
+  g.deathsThisTurn = { turn: g.turn.number, list: [...list, { controllerId, subtypes, power, ...(ownerId && ownerId !== controllerId ? { ownerId } : {}), ...(token ? { token: true } : {}) }] };
 }
 
 

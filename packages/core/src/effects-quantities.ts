@@ -218,7 +218,13 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
   // « For each creature card milled this way, create a 2/2 … token » = « Create a 2/2 … token for each creature card milled this way ».
   const each = /^for each (.+?), (.+)$/i.exec(s);
   // Bladewing, Deathless Tyrant : « For each creature card in your graveyard, create a 2/2 … token with menace ».
-  const eachCreate = each && /^(?:[a-z-]+ )*(?:creature|permanent|land|artifact|enchantment)(?: card)?s? (?:in your graveyard|you control)$/i.test(each[1]!) && /^(?:you )?create\b/i.test(each[2]!);
+  // Murmuration : « For each spell you've cast this turn, create … » ; Endless Ranks of HYDRA : « For each opponent, you create … » (un décompte connu,
+  // tant que l'effet ne renvoie pas au joueur compté : « tapped and attacking that player », Adeline).
+  const eachCreate =
+    each &&
+    /^(?:you )?create\b/i.test(each[2]!) &&
+    (/^(?:[a-z-]+ )*(?:creature|permanent|land|artifact|enchantment)(?: card)?s? (?:in your graveyard|you control)$/i.test(each[1]!) ||
+      (/^(?:spells? you've cast this turn|opponents?(?: you have)?)$/i.test(each[1]!) && !/\b(?:that (?:player|opponent)|they|their|them)\b/i.test(each[2]!)));
   if (each && (eachCreate || thisWayOf(each[1]!) || /^(?:coin )?flip you win$/i.test(each[1]!))) return parseFactoredQuantity(`${each[2]!} for each ${each[1]!}`, inner);
   if (/^(?:if|when|whenever|otherwise|as long as|unless|for each|each time)\b/i.test(s)) return null;
   return parseFactoredQuantity(s, inner);

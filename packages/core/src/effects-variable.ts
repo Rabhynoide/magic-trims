@@ -425,7 +425,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
  */
 export function thisWayOf(text: string): ThisWay | null {
   // Vohar : « an instant or sorcery card » : l'un ou l'autre type suffit (`anyTypes`).
-  const either = /^(instant or sorcery |creature or planeswalker |artifact or creature |artifact or enchantment )(?=cards? )/i.exec(text.trim());
+  // Canoptek Scarab Swarm : « artifact or land card exiled this way ».
+  const either = /^((?:instant|sorcery|creature|planeswalker|artifact|enchantment|land) or (?:instant|sorcery|creature|planeswalker|artifact|enchantment|land) )(?=cards? )/i.exec(text.trim());
   if (either) {
     const rest = thisWayOf(text.trim().slice(either[0].length));
     if (!rest) return null;

@@ -813,7 +813,17 @@ export type CountSpec =
   /** Adversaires qui ont perdu des PV ce tour, ou à qui des blessures ont été infligées ce tour. */
   | { kind: "opponentsHurt"; how: "lostLife" | "dealtDamage" }
   /** « creature that died this turn », « … under your control this turn », « Zubera that died this turn ». */
-  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string; /** « the total power of Daleks that died this turn » : la somme des forces au lieu du nombre. */ totalPower?: boolean }
+  | { kind: "diedThisTurn"; whose?: "you" | "opponents"; subtype?: string; /** « the total power of Daleks that died this turn » : la somme des forces au lieu du nombre. */ totalPower?: boolean; /** Gadrak : « nontoken creature that died this turn ». */ nontoken?: boolean; /** Fresh Meat : « creature put into your graveyard from the battlefield this turn » (cartes possédées, et non contrôlées). */ owned?: boolean }
+  /** Aetherflux Reservoir, Volcanic Torrent : « spell you've cast this turn » (sorts lancés ce tour par le contrôleur, celui-ci compris). */
+  | { kind: "spellsCastThisTurn" }
+  /** Golden Ratio : « different power among creatures you control » (forces distinctes parmi les permanents du filtre). */
+  | { kind: "distinctPowers"; filter: PermFilter }
+  /** Strefan : « player who lost life this turn » ; Vivien's Stampede : « player who was dealt combat damage this turn » ; Tymna : « opponents that were dealt combat damage this turn ». */
+  | { kind: "playersHurt"; how: "lostLife" | "combatDamage"; /** Seulement les adversaires. */ opponents?: boolean }
+  /** Wight of Precinct Six : « creature card in your opponents' graveyards ». */
+  | { kind: "opponentsGraveyards"; types: string[] }
+  /** Wolfcaller's Howl : « your opponents with four or more cards in hand ». */
+  | { kind: "opponentsHandAtLeast"; min: number }
   /** Rose Tyler : « suspended card you own » (702.62b). */
   | { kind: "suspended" }
   /** Kate Stewart : « time counters among permanents you control ». */
