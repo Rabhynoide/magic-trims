@@ -153,6 +153,8 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const n = m[1] ? amount(m[1]) : 1;
     if (typeof n === "number") return [{ type: "exileTop", who: who(), count: n, ...(m[2] ? { faceDown: true } : {}) }];
   }
+  // Jeleva, Nephalia's Scourge : « each player exiles the top X cards of their library, where X is the amount of mana spent to cast ~ ».
+  if ((m = /^exiles? the top X cards of (?:their|your) library, where X is (.+)$/i.exec(rest)) && q(m[1]!)) return [{ type: "exileTop", who: who(), count: q(m[1]!)! }];
   // Mélanger (701.20) : « shuffles ».
   if (/^shuffles?$/i.test(rest)) return [{ type: "shuffle", who: who() }];
   // Énergie (122.1b) : « you get {E}{E} », « that player gets {E} », « you get that many {E} ».

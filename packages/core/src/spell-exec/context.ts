@@ -48,6 +48,8 @@ interface EffectState {
   voteBy?: Record<string, string[]>;
   /** Ensnared by the Mara : les cartes trouvées par « exile cards … until » pendant cette résolution (une par joueur concerné). */
   revealHits?: CardInstanceId[];
+  /** Les autres cartes révélées par « … until », mises dessous dans un ordre aléatoire. */
+  revealedToBottom?: CardInstanceId[];
   /** The Nipton Lottery : le permanent tiré au hasard (« Choose a creature at random »). */
   randomChosen?: CardInstanceId;
   // Gix : les cartes exilées par l'effet précédent (« cards exiled this way »).
@@ -336,6 +338,12 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     return c && (c.zone === "battlefield" || c.zone === "graveyard") ? (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)) : undefined;
   });
+  // Counterlash : « a spell that shares a card type with it » : la ligne de type de la cible au début de la résolution (elle a pu changer de zone depuis).
+  const typeLinesAtStart = targets.map((t, i) => {
+    const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
+    const d = c ? g.cardData[c.cardId] : undefined;
+    return d ? (d.faces?.[c!.faceIndex]?.typeLine ?? d.typeLine) : undefined;
+  });
   const statsAtStart = targets.map((t, i) => {
     const c = legal[i] && t.kind === "card" ? g.cards[t.id] : undefined;
     return c && c.zone === "battlefield" && isCreature(g, c) ? creatureStats(g, c) : undefined;
@@ -532,7 +540,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       if (n > 0) log(g, null, `${owner.name} crée ${n > 1 ? `${n} jetons` : "un jeton"} ${name} ${power}/${toughness}${combat.attacking && g.combat ? ", engagé(s) et attaquant(s)" : ""}.`);
     }
   };
-  return { g, source, effects, targets, legal, caster, x, ability, sourceName, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
+  return { g, source, effects, targets, legal, caster, x, ability, sourceName, typeLinesAtStart, eventAmount, get eventPlayer() { return eventPlayer; }, set eventPlayer(p: PlayerState | undefined) { eventPlayer = p; }, damageFrom, state, given, devotionTo, devotion, amountOf, statsAtStart, controlledMatching, controllers, self, whoOf, card, player, destroy, allMatching, created, makeTokens, noteObject };
 }
 
 export type EffectContext = ReturnType<typeof makeEffectContext>;

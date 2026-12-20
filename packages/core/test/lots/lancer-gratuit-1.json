@@ -1,0 +1,2676 @@
+{
+ "lot": "lancer-gratuit-1",
+ "titre": "Lancer gratuitement, lot 1",
+ "moteur": 167,
+ "cartes": [
+  {
+   "carte": {
+    "id": "e777c383-161f-4a80-acb3-2a5c9ed5e927",
+    "oracleId": "386a6fa7-db5b-4e82-bd25-fd86d910ed0c",
+    "name": "Baral and Kari Zev",
+    "manaCost": "{1}{U}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human",
+    "oracleText": "First strike, menace\nWhenever you cast your first instant or sorcery spell each turn, you may cast a spell with lesser mana value that shares a card type with it from your hand without paying its mana cost. If you don't, create First Mate Ragavan, a legendary 2/1 red Monkey Pirate creature token. It gains haste until end of turn.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "First strike",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "282",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast your first instant or sorcery spell each turn, you may cast a spell with lesser mana value that shares a card type with it from your hand without paying its mana cost. If you don't, create First Mate Ragavan, a legendary 2/1 red Monkey Pirate creature token. It gains haste until end of turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "notTypes": [],
+        "nth": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "hand",
+          "filter": {
+           "mv": {
+            "cmp": "lt",
+            "amount": {
+             "q": {
+              "eventSpell": "manaValue"
+             }
+            }
+           },
+           "sharesTypeWith": "event"
+          },
+          "ifNotCast": [
+           {
+            "type": "token",
+            "count": 1,
+            "token": {
+             "power": "2",
+             "toughness": "1",
+             "colors": [
+              "R"
+             ],
+             "subtypes": [
+              "Monkey",
+              "Pirate"
+             ],
+             "keywords": [],
+             "artifact": false,
+             "legendary": true,
+             "name": "First Mate Ragavan"
+            },
+            "tapped": false,
+            "gainsHaste": {}
+           }
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e2c2a069-7553-4879-abfb-b2aa3349e4b8",
+    "oracleId": "5370ee80-0354-454f-a16e-ec133e432ecb",
+    "name": "Breaching Dragonstorm",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Enchantment",
+    "oracleText": "When this enchantment enters, exile cards from the top of your library until you exile a nonland card. You may cast it without paying its mana cost if that spell's mana value is 8 or less. If you don't, put that card into your hand.\nWhen a Dragon you control enters, return this enchantment to its owner's hand.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "101",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this enchantment enters, exile cards from the top of your library until you exile a nonland card. You may cast it without paying its mana cost if that spell's mana value is 8 or less. If you don't, put that card into your hand.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "revealUntil",
+          "types": [
+           "land"
+          ],
+          "not": true,
+          "to": "exile",
+          "restExile": true
+         },
+         {
+          "type": "castFree",
+          "from": "thisWay",
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": 8
+           }
+          },
+          "rest": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When a Dragon you control enters, return this enchantment to its owner's hand.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": true,
+        "subtype": "Dragon",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelf",
+          "anyZone": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "862771b6-8e82-45b7-922f-4f40322a607e",
+    "oracleId": "f4aa0f64-d202-42a1-af62-0e53bbe87782",
+    "name": "Commune with Lava",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Exile the top X cards of your library. Until the end of your next turn, you may play those cards.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "afc",
+    "collectorNumber": "118",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": "X"
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d1cf1ead-fe91-4328-89ab-6d0bc9ff6cbe",
+    "oracleId": "0866a630-d962-4aa9-a15f-08b2947540ef",
+    "name": "Cosmic Cube",
+    "manaCost": "{5}",
+    "manaValue": 5,
+    "typeLine": "Artifact",
+    "oracleText": "Ward {2}\nWhenever you attack, look at the top six cards of your library. You may cast a spell from among them with mana value less than or equal to the greatest power among attacking creatures you control without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Ward"
+    ],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "245",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Ward {2}",
+       "condition": {
+        "on": "targeted"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterTriggering"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "unless": {
+        "payer": "event",
+        "mana": "{2}"
+       }
+      },
+      {
+       "text": "Whenever you attack, look at the top six cards of your library. You may cast a spell from among them with mana value less than or equal to the greatest power among attacking creatures you control without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "attack",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 6,
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "greatest": "power",
+              "filter": {
+               "types": [
+                "creature"
+               ],
+               "notTypes": [],
+               "controller": "you",
+               "state": "attacking"
+              }
+             }
+            }
+           }
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d3ec2c57-8e67-472d-8f2e-0492d311f130",
+    "oracleId": "16de96d0-a58e-42a7-9a13-45358542a246",
+    "name": "Counterlash",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell. You may cast a spell that shares a card type with it from your hand without paying its mana cost.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dka",
+    "collectorNumber": "33",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "castFree",
+       "from": "hand",
+       "filter": {
+        "sharesTypeWith": 0
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b74caf65-1e6c-444e-9121-906ba7e8ea20",
+    "oracleId": "dad4af15-5b26-417d-a41b-29e671e878f4",
+    "name": "Counterpoint",
+    "manaCost": "{3}{U}{B}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell. You may cast a creature, instant, sorcery, or planeswalker spell from your graveyard with mana value less than or equal to that spell's mana value without paying its mana cost.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkc",
+    "collectorNumber": "41",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "castFree",
+       "from": "graveyard",
+       "filter": {
+        "types": [
+         "creature",
+         "instant",
+         "sorcery",
+         "planeswalker"
+        ],
+        "mv": {
+         "cmp": "le",
+         "amount": {
+          "q": {
+           "manaValueOf": 0
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4b90313d-9f61-4788-a55e-1f8189bf1ef5",
+    "oracleId": "56ba8fe5-8693-4783-8406-9ced99de0b2a",
+    "name": "Deluxe Dragster",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Artifact — Vehicle",
+    "oracleText": "This Vehicle can't be blocked except by Vehicles.\nWhenever this Vehicle deals combat damage to a player, you may cast target instant or sorcery card from that player's graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.\nCrew 2",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Crew"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this Vehicle deals combat damage to a player, you may cast target instant or sorcery card from that player's graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel d'un cimetière (du joueur blessé)",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "any"
+          },
+          "eventPlayer": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "castGraveyardFree",
+          "target": 0,
+          "exileInstead": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Crew 2",
+       "costText": "Crew 2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "crew": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "crewed"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "cantBeBlocked",
+       "by": {
+        "match": {
+         "filter": {
+          "types": [],
+          "whose": "all",
+          "subtype": "Vehicle"
+         }
+        },
+        "except": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c2880977-4e68-4f04-9218-e6ade72238f6",
+    "oracleId": "abf4dcd8-5176-4f4a-b7c1-5ce24ff181bf",
+    "name": "Diviner of Mist",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nWhenever this creature attacks, mill four cards. You may cast an instant or sorcery spell from your graveyard with mana value 4 or less without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "20",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, mill four cards. You may cast an instant or sorcery spell from your graveyard with mana value 4 or less without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mill",
+          "who": "you",
+          "count": 4
+         },
+         {
+          "type": "castFree",
+          "from": "graveyard",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": 4
+           }
+          },
+          "exileInstead": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "85e29bdc-938e-4132-813e-70c5e922efaf",
+    "oracleId": "4a59d86e-405d-4c70-b2a5-c64f5cecfd9e",
+    "name": "Electrodominance",
+    "manaCost": "{X}{R}{R}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Electrodominance deals X damage to any target. You may cast a spell with mana value X or less from your hand without paying its mana cost.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "212",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "castFree",
+       "from": "hand",
+       "filter": {
+        "mv": {
+         "cmp": "le",
+         "amount": "X"
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d3ad9626-3124-4ad6-9cac-49aa9c3ce88c",
+    "oracleId": "08bc10fd-8901-4836-ad4d-a867e1bcba77",
+    "name": "Epic Experiment",
+    "manaCost": "{X}{U}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile the top X cards of your library. You may cast instant and sorcery spells with mana value X or less from among them without paying their mana costs. Then put all cards exiled this way that weren't cast into your graveyard.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "222",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": "X"
+      },
+      {
+       "type": "castFree",
+       "from": "thisWay",
+       "filter": {
+        "types": [
+         "instant",
+         "sorcery"
+        ],
+        "mv": {
+         "cmp": "le",
+         "amount": "X"
+        }
+       },
+       "any": true,
+       "rest": "graveyard"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c109ab72-2293-4c7e-bc68-62da268d2562",
+    "oracleId": "cb4f65b0-2841-42bf-8e18-d04a3b9f1a76",
+    "name": "Epistolary Librarian",
+    "manaCost": "{2}{W}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Astartes Wizard",
+    "oracleText": "Veil of Time — Whenever this creature attacks, you may cast a spell with mana value X or less from your hand without paying its mana cost, where X is the number of attacking creatures.",
+    "colors": [
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Veil of Time"
+    ],
+    "commanderLegality": "legal",
+    "set": "40k",
+    "collectorNumber": "118",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Veil of Time — Whenever this creature attacks, you may cast a spell with mana value X or less from your hand without paying its mana cost, where X is the number of attacking creatures.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "hand",
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "perPermanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "state": "attacking"
+             }
+            }
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "16c32c5a-e011-4729-a4a0-b2deac7d5056",
+    "oracleId": "118da256-d1ea-44e8-9026-317e49694d29",
+    "name": "Forger's Foundry",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Add {U}. When you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting it into its owner's graveyard as it resolves.\n{3}{U}{U}, {T}: You may cast any number of spells from among cards exiled with this artifact without paying their mana costs. Activate only as a sorcery.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "otc",
+    "collectorNumber": "14",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{U}{U}, {T}: You may cast any number of spells from among cards exiled with this artifact without paying their mana costs. Activate only as a sorcery.",
+       "costText": "{3}{U}{U}, {T}",
+       "cost": {
+        "mana": "{3}{U}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "exiledWith",
+          "filter": {},
+          "any": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d78f2105-030f-4951-aa02-0d4db3d34f59",
+    "oracleId": "182baad0-ec6e-4e93-9dfc-7c80b37005de",
+    "name": "Glorious Purpose",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Enchantment — Plan",
+    "oracleText": "Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.\nWhen the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Connive"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "31",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature you control connives, put a +1/+1 counter on that creature and a plan counter on this enchantment.",
+       "condition": {
+        "on": "connived",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterEvent",
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "counterSelf",
+          "kind": "plan",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When the sixth plan counter is put on this enchantment, sacrifice it. If you do, exile the top four cards of your library. You may cast any number of spells from among them without paying their mana costs. Put the rest into your hand.",
+       "condition": {
+        "on": "countersPut",
+        "kind": "plan",
+        "nth": 6
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeSelf"
+         },
+         {
+          "type": "reflexive",
+          "afterCost": true,
+          "effects": {
+           "targets": [],
+           "effects": [
+            {
+             "type": "exileTop",
+             "who": "you",
+             "count": 4
+            },
+            {
+             "type": "castFree",
+             "from": "thisWay",
+             "filter": {},
+             "any": true,
+             "rest": "hand"
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0a36fe06-225f-44c6-b608-452344e3585a",
+    "oracleId": "6c25c6b5-d98c-4eb4-aacd-b6960a8779a9",
+    "name": "Herald of Amity",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Creature — Griffin",
+    "oracleText": "Flying\nWhen this creature enters, exile the top eight cards of your library. You may cast an Aura spell from among them without paying its mana cost. Then put the rest on the bottom of your library in a random order.\nWhenever this creature attacks, it gets +X/+X until end of turn, where X is the number of Auras you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "15",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, exile the top eight cards of your library. You may cast an Aura spell from among them without paying its mana cost. Then put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 8
+         },
+         {
+          "type": "castFree",
+          "from": "thisWay",
+          "filter": {
+           "subtype": "Aura"
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature attacks, it gets +X/+X until end of turn, where X is the number of Auras you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "x": {
+           "amount": {
+            "perPermanent": {
+             "types": [
+              "enchantment"
+             ],
+             "notTypes": [],
+             "controller": "you",
+             "subtype": "Aura"
+            }
+           },
+           "power": true,
+           "toughness": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f09d7f4a-c947-4389-befa-1d547d0d1237",
+    "oracleId": "3c5c227a-335b-4995-9821-d4269a0a233a",
+    "name": "Hugs, Grisly Guardian",
+    "manaCost": "{X}{R}{R}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Badger Warrior",
+    "oracleText": "Trample\nWhen Hugs enters, exile the top X cards of your library. Until the end of your next turn, you may play those cards.\nYou may play an additional land on each of your turns.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "blb",
+    "collectorNumber": "218",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Hugs enters, exile the top X cards of your library. Until the end of your next turn, you may play those cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": "X"
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "extraLandPlays",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2970c679-562b-48ee-b631-2e3016f4f37c",
+    "oracleId": "e4a3d6f3-36ba-4e6d-a254-351bc8886f20",
+    "name": "Izzet Chemister",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Creature — Goblin Wizard",
+    "oracleText": "Haste\n{R}, {T}: Exile target instant or sorcery card from your graveyard.\n{1}{R}, {T}, Sacrifice this creature: Cast any number of cards exiled with this creature without paying their mana costs.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "798",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}, {T}: Exile target instant or sorcery card from your graveyard.",
+       "costText": "{R}, {T}",
+       "cost": {
+        "mana": "{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel de ton cimetière",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileGraveyardCard",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{1}{R}, {T}, Sacrifice this creature: Cast any number of cards exiled with this creature without paying their mana costs.",
+       "costText": "{1}{R}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "exiledWith",
+          "filter": {},
+          "any": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "83f9aeb8-05ba-49d9-a834-62f42fcd295b",
+    "oracleId": "a014f283-c531-415c-ac00-e6773ea5d64d",
+    "name": "Jeleva, Nephalia's Scourge",
+    "manaCost": "{1}{U}{B}{R}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Vampire Wizard",
+    "oracleText": "Flying\nWhen Jeleva enters, each player exiles the top X cards of their library, where X is the amount of mana spent to cast Jeleva.\nWhenever Jeleva attacks, you may cast an instant or sorcery spell from among cards exiled with Jeleva without paying its mana cost.",
+    "colors": [
+     "B",
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "c13",
+    "collectorNumber": "194",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Jeleva enters, each player exiles the top X cards of their library, where X is the amount of mana spent to cast Jeleva.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "all",
+          "count": {
+           "q": {
+            "manaSpentOnSource": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Jeleva attacks, you may cast an instant or sorcery spell from among cards exiled with Jeleva without paying its mana cost.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "exiledWith",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ]
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b48278fd-1d95-4ad6-9a51-f1c5a2ab9f4b",
+    "oracleId": "6677cd5a-0785-499b-ba99-f6bdcfb196d5",
+    "name": "Jessica Jones, Private Eye",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Detective Hero",
+    "oracleText": "{T}, Put a stun counter on Jessica Jones: Exile the top X cards of your library, where X is Jessica Jones's power. You may play those cards this turn. (If a permanent with a stun counter would become untapped, remove one from it instead.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "msh",
+    "collectorNumber": "139",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}, Put a stun counter on Jessica Jones: Exile the top X cards of your library, where X is Jessica Jones's power. You may play those cards this turn.",
+       "costText": "{T}, Put a stun counter on ~",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "putCounter": {
+         "kind": "stun",
+         "count": 1
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         },
+         {
+          "type": "playExiledThisTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "4f932b20-3f3e-4f59-ab82-46733e3f54b9",
+    "oracleId": "d55f0074-2772-48b1-8d60-ca2da52d4c9d",
+    "name": "Lieutenant Nyota Uhura",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Officer",
+    "oracleText": "Strange new worlds — {4}, {T}: Target opponent exiles the top X cards of their library, where X is the number of differently named lands you control. You may cast an instant or sorcery spell from among them without paying its mana cost. Then that player puts the rest on the bottom of their library in a random order.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Strange new worlds"
+    ],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "46",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Strange new worlds — {4}, {T}: Target opponent exiles the top X cards of their library, where X is the number of differently named lands you control. You may cast an instant or sorcery spell from among them without paying its mana cost. Then that player puts the rest on the bottom of their library in a random order.",
+       "costText": "{4}, {T}",
+       "cost": {
+        "mana": "{4}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": {
+           "target": 0
+          },
+          "count": {
+           "q": {
+            "count": {
+             "kind": "namedLands"
+            }
+           }
+          }
+         },
+         {
+          "type": "castFree",
+          "from": "thisWay",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ]
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e2a8c89c-2cd1-4f68-9758-449177be2880",
+    "oracleId": "f0bcdc43-c43d-4ce7-a283-b8dcab4fc497",
+    "name": "Perception Bobblehead",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Bobblehead",
+    "oracleText": "{T}: Add one mana of any color.\n{3}, {T}: Look at the top X cards of your library, where X is the number of Bobbleheads you control. You may cast a spell with mana value 3 or less from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "pip",
+    "collectorNumber": "139",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}, {T}: Look at the top X cards of your library, where X is the number of Bobbleheads you control. You may cast a spell with mana value 3 or less from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+       "costText": "{3}, {T}",
+       "cost": {
+        "mana": "{3}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "artifact"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Bobblehead"
+           }
+          },
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": 3
+           }
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "0ebaf0bf-7aa2-469d-bdbb-0fbf6741eede",
+    "oracleId": "f89d093d-c815-4df7-a348-2005aa227586",
+    "name": "Planetarium of Wan Shi Tong",
+    "manaCost": "{6}",
+    "manaValue": 6,
+    "typeLine": "Legendary Artifact",
+    "oracleText": "{1}, {T}: Scry 2.\nWhenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost. Do this only once each turn. (Look at the card after you scry or surveil.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Scry"
+    ],
+    "commanderLegality": "legal",
+    "set": "tla",
+    "collectorNumber": "259",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you scry or surveil, look at the top card of your library. You may cast that card without paying its mana cost. Do this only once each turn.",
+       "condition": {
+        "on": "scried",
+        "whose": "you",
+        "orSurveil": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 1,
+          "filter": {}
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "onceIfDone": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}, {T}: Scry 2.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e553935f-d8d8-4b98-ab4a-5a2eea3f3626",
+    "oracleId": "01a79429-7d57-4a51-9815-a20905ed4707",
+    "name": "Rashmi, Eternities Crafter",
+    "manaCost": "{2}{G}{U}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elf Druid",
+    "oracleText": "Whenever you cast your first spell each turn, reveal the top card of your library. You may cast it without paying its mana cost if it's a spell with lesser mana value. If you don't cast it, put it into your hand.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "231",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast your first spell each turn, reveal the top card of your library. You may cast it without paying its mana cost if it's a spell with lesser mana value. If you don't cast it, put it into your hand.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "nth": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 1,
+          "reveal": true,
+          "filter": {
+           "mv": {
+            "cmp": "lt",
+            "amount": {
+             "q": {
+              "eventSpell": "manaValue"
+             }
+            }
+           }
+          },
+          "rest": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "765e64ae-699c-46bd-a8cc-c8c1075d644f",
+    "oracleId": "e197104f-5382-4cb2-8afe-5ca0594629c2",
+    "name": "Reinterpret",
+    "manaCost": "{2}{U}{R}",
+    "manaValue": 4,
+    "typeLine": "Instant",
+    "oracleText": "Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost.",
+    "colors": [
+     "R",
+     "U"
+    ],
+    "colorIdentity": [
+     "R",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "73",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "sort",
+       "spell": {
+        "types": [],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      },
+      {
+       "type": "castFree",
+       "from": "hand",
+       "filter": {
+        "mv": {
+         "cmp": "le",
+         "amount": {
+          "q": {
+           "manaValueOf": 0
+          }
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "42684d97-fce6-4a96-9c64-20e2cb382dca",
+    "oracleId": "6c06e2d5-1473-4ce6-bcf6-10dfbbe5f801",
+    "name": "Ryan Sinclair",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human",
+    "oracleText": "Whenever Ryan attacks, exile cards from the top of your library until you exile a nonland card. You may cast the exiled card without paying its mana cost if it's a spell with mana value less than or equal to Ryan's power. Put the exiled cards not cast this way on the bottom of your library in a random order.\nDoctor's companion (You can have two commanders if the other is the Doctor.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Doctor's companion"
+    ],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "94",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Ryan attacks, exile cards from the top of your library until you exile a nonland card. You may cast the exiled card without paying its mana cost if it's a spell with mana value less than or equal to Ryan's power. Put the exiled cards not cast this way on the bottom of your library in a random order.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "revealUntil",
+          "types": [
+           "land"
+          ],
+          "not": true,
+          "to": "exile"
+         },
+         {
+          "type": "castFree",
+          "from": "thisWay",
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "stat": "power",
+              "of": "self"
+             }
+            }
+           }
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f65bb20b-e207-49da-9d15-a8718b53783e",
+    "oracleId": "aba60536-ffbd-480c-8e8f-9639bdc53d4b",
+    "name": "Spectral Arcanist",
+    "manaCost": "{3}{U}",
+    "manaValue": 4,
+    "typeLine": "Creature — Spirit Wizard",
+    "oracleText": "Flying\nWhen this creature enters, you may cast an instant or sorcery spell with mana value less than or equal to the number of Spirits you control from a graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "voc",
+    "collectorNumber": "15",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, you may cast an instant or sorcery spell with mana value less than or equal to the number of Spirits you control from a graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "graveyards",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "perPermanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "controller": "you",
+              "subtype": "Spirit"
+             }
+            }
+           }
+          },
+          "exileInstead": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "75c1eb6a-2183-4f60-b075-f7289df35be7",
+    "oracleId": "10d482fd-e034-4187-b148-51fe15885360",
+    "name": "Sunbird's Invocation",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Enchantment",
+    "oracleText": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "180",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell from your hand, reveal the top X cards of your library, where X is that spell's mana value. You may cast a spell with mana value X or less from among cards revealed this way without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "from": "hand"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": {
+           "q": {
+            "eventSpell": "manaValue"
+           }
+          },
+          "reveal": true,
+          "filter": {
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "eventSpell": "manaValue"
+             }
+            }
+           }
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1670393d-86f0-46fb-b577-f73a1da2a3ed",
+    "oracleId": "1e0cf860-6be6-4b4b-9a67-0c19b6018ae1",
+    "name": "Sword of Once and Future",
+    "manaCost": "{3}",
+    "manaValue": 3,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +2/+2 and has protection from blue and from black.\nWhenever equipped creature deals combat damage to a player, surveil 2. Then you may cast an instant or sorcery spell with mana value 2 or less from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.\nEquip {2}",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Surveil",
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "265",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever equipped creature deals combat damage to a player, surveil 2. Then you may cast an instant or sorcery spell with mana value 2 or less from your graveyard without paying its mana cost. If that spell would be put into your graveyard, exile it instead.",
+       "condition": {
+        "on": "combatDamage",
+        "self": false,
+        "creature": "any",
+        "player": "any",
+        "attached": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "scry",
+          "count": 2,
+          "surveil": true
+         },
+         {
+          "type": "castFree",
+          "from": "graveyard",
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": 2
+           }
+          },
+          "exileInstead": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {2}",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "protection from blue",
+        "protection from black"
+       ],
+       "power": 2,
+       "toughness": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "3c9a4205-eda8-4858-9d46-2428058c94fc",
+    "oracleId": "e83a629e-2d74-48e2-ad4d-f390067cc51a",
+    "name": "Transcendent Dragon",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flash\nFlying\nWhen this creature enters, if you cast it, counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard, then you may cast it without paying its mana cost.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "22",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, if you cast it, counter target spell. If that spell is countered this way, exile it instead of putting it into its owner's graveyard, then you may cast it without paying its mana cost.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you",
+        "ifCast": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "sort",
+          "spell": {
+           "types": [],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counter",
+          "target": 0,
+          "instead": "exile"
+         },
+         {
+          "type": "castFree",
+          "from": "thisWay",
+          "filter": {}
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ebc9c42d-035e-41e9-bf81-6dd15fedbc2e",
+    "oracleId": "3ef7e4c3-f87b-442d-8680-39673ede07e3",
+    "name": "Treasure Keeper",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Construct",
+    "oracleText": "When this creature dies, reveal cards from the top of your library until you reveal a nonland card with mana value 3 or less. You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "760",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature dies, reveal cards from the top of your library until you reveal a nonland card with mana value 3 or less. You may cast that card without paying its mana cost. Put all revealed cards not cast this way on the bottom of your library in a random order.",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "revealUntil",
+          "types": [],
+          "notTypes": [
+           "land"
+          ],
+          "maxMv": 3,
+          "to": "cast"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "523d8fe6-1efd-4278-82fe-ea4517e6665c",
+    "oracleId": "43832745-5d7d-4957-8e30-2072ad012564",
+    "name": "Velomachus Lorehold",
+    "manaCost": "{5}{R}{W}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Elder Dragon",
+    "oracleText": "Flying, vigilance, haste\nWhenever Velomachus Lorehold attacks, look at the top seven cards of your library. You may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance",
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "309",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Velomachus Lorehold attacks, look at the top seven cards of your library. You may cast an instant or sorcery spell with mana value less than or equal to Velomachus Lorehold's power from among them without paying its mana cost. Put the rest on the bottom of your library in a random order.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 7,
+          "filter": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "mv": {
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "stat": "power",
+              "of": "self"
+             }
+            }
+           }
+          },
+          "rest": "bottom"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "da030114-a4ee-46d7-a6fd-6c0d8e779bcf",
+    "oracleId": "a7fcdbab-491f-40d9-be40-409af0d6c3f5",
+    "name": "Worf, Defiant Commander",
+    "manaCost": "{2}{R}{W}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Klingon Warrior Officer",
+    "oracleText": "When Worf enters, create a 2/1 red Klingon Warrior creature token with haste.\nBattlefront — Whenever you attack, exile the top X cards of your library, where X is the number of opponents you attacked this turn. Until the end of your next turn, you may play those cards.",
+    "colors": [
+     "B",
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Battlefront"
+    ],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "4",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Worf enters, create a 2/1 red Klingon Warrior creature token with haste.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "1",
+           "colors": [
+            "R"
+           ],
+           "subtypes": [
+            "Klingon",
+            "Warrior"
+           ],
+           "keywords": [
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Battlefront — Whenever you attack, exile the top X cards of your library, where X is the number of opponents you attacked this turn. Until the end of your next turn, you may play those cards.",
+       "condition": {
+        "on": "attack",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": {
+           "q": {
+            "count": {
+             "kind": "opponents",
+             "attacked": true
+            }
+           }
+          }
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c96b11ad-67fd-4a2b-89ea-e9df9c50731e",
+    "oracleId": "fd36cc16-d3d9-4c9d-9d28-bbe7e5459d75",
+    "name": "Wrexial, the Risen Deep",
+    "manaCost": "{3}{U}{U}{B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Kraken",
+    "oracleText": "Islandwalk, swampwalk (This creature can't be blocked as long as defending player controls an Island or a Swamp.)\nWhenever Wrexial deals combat damage to a player, you may cast target instant or sorcery card from that player's graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+    "colors": [
+     "B",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "U"
+    ],
+    "keywords": [
+     "Landwalk",
+     "Swampwalk",
+     "Islandwalk"
+    ],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "359",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Wrexial deals combat damage to a player, you may cast target instant or sorcery card from that player's graveyard without paying its mana cost. If that spell would be put into a graveyard, exile it instead.",
+       "condition": {
+        "on": "combatDamage",
+        "self": true,
+        "creature": "any",
+        "player": "any"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère ou rituel d'un cimetière (du joueur blessé)",
+          "graveyard": {
+           "types": [
+            "instant",
+            "sorcery"
+           ],
+           "whose": "any"
+          },
+          "eventPlayer": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "castGraveyardFree",
+          "target": 0,
+          "exileInstead": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "28ee11c9-fa23-4863-8a18-25a008f18da5",
+    "oracleId": "4eec6838-3565-407f-8941-ce9421402f0b",
+    "name": "Yennett, Cryptic Sovereign",
+    "manaCost": "{2}{W}{U}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Sphinx",
+    "oracleText": "Flying, vigilance, menace\nWhenever Yennett attacks, reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd. If you don't cast it, draw a card.",
+    "colors": [
+     "B",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance",
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "363",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Yennett attacks, reveal the top card of your library. You may cast it without paying its mana cost if its mana value is odd. If you don't cast it, draw a card.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "castFree",
+          "from": "libraryTop",
+          "count": 1,
+          "reveal": true,
+          "filter": {
+           "odd": true
+          },
+          "ifNotCast": [
+           {
+            "type": "draw",
+            "who": "you",
+            "count": 1
+           }
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

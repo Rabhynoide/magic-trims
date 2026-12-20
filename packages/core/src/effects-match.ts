@@ -429,6 +429,8 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!f) return false;
     if (f.whose === "you" && card.ownerId !== casterId) return false;
     if (f.whose === "opponent" && card.ownerId === casterId) return false;
+    // Wrexial, Deluxe Dragster : « target … card from that player's graveyard » : le cimetière du joueur de l'événement (le joueur blessé).
+    if (spec.eventPlayer && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // « another » : pas la carte dont vient la capacité.
     if (f.another && sourceId && g.cards[sourceId]?.ability?.sourceId === card.instanceId) return false;
     const data = g.cardData[card.cardId];

@@ -6,6 +6,17 @@ import { type PermanentFilter } from "./effects-types-filtres.js";
 export type PlayerCount = { permanents: PermanentFilter } | { cards: "hand" | "graveyard" | "library"; types?: string[] } | { lifeFraction: number; /** « rounded down » (107.1a) au lieu de « rounded up ». */ down?: boolean };
 
 
+/**
+ * Borne de valeur de mana, brique commune (tuteurs, lancers gratuits) : « with mana value 3 or less » (`le`), « less than ~'s power »,
+ * « with lesser mana value » (`lt`, la valeur du sort de l'événement), « the same mana value as » (`eq`), « 3 or greater » (`ge`).
+ */
+export interface BorneMv {
+  cmp: "lt" | "le" | "eq" | "ge";
+  amount: Amount;
+  /** Transmutation : « the same mana value as this card » (la carte source, où qu'elle soit). */
+  ofSource?: boolean;
+}
+
 /** Un nombre : fixe, ou X (choisi au lancement). */
 /**
  * Un nombre : fixe, X (choisi au lancement), ou « that much » d'une capacité

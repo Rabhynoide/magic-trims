@@ -9,6 +9,7 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
+import { lancerGratuit } from "./lancer-gratuit.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
@@ -655,6 +656,10 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "castFree": {
+      lancerGratuit(c, effect);
       break;
     }
     case "castThatExiledFree": {

@@ -227,6 +227,12 @@ export function lireRetardesLancer(c: Lecture): boolean {
     result.effects.push({ type: "castGraveyardFree", target: target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), each: true });
     return true;
   }
+  // Wrexial, the Risen Deep : « you may cast target instant or sorcery card from that player's graveyard without paying its mana cost » (le joueur blessé).
+  if ((m = /^(?:you may )?cast target (.+? card) from that player's graveyard without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(`target ${m[1]!} from a graveyard`)) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} from a graveyard`)!;
+    result.effects.push({ type: "castGraveyardFree", target: target({ label: `${graveyardLabel(filter)} (du joueur blessé)`, graveyard: filter, eventPlayer: true }) });
+    return true;
+  }
   // Torrential Gearhulk : « You may cast target instant card from your graveyard without paying its mana cost. » (lancé pendant la résolution).
   if ((m = /^(?:you may )?cast (target .+) without paying its mana cost$/i.exec(s)) && parseGraveyardTarget(m[1]!)) {
     const filter = parseGraveyardTarget(m[1]!)!;

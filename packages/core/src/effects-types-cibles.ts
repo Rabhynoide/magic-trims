@@ -97,7 +97,7 @@ export interface TargetSpec {
   repeatable?: boolean;
   /** Shatterskull Smashing : « divided as you choose among up to two target … » : au plus ce nombre d'objets différents parmi les emplacements. */
   maxDistinct?: number;
-  /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga). */
+  /** « … that player controls » : un permanent du joueur de l'événement (le joueur attaqué, pour The Spear of Bashenga) ; « from that player's graveyard » : une carte de son cimetière (Wrexial). */
   eventPlayer?: boolean;
 }
 

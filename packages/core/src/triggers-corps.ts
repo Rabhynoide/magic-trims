@@ -379,6 +379,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     const parsed = parseSpellEffects(cap(text), "~");
     if (parsed.unknown.length === 0) return { effects: parsed, optional: false };
   }
+  // Brique `castFree` : « you may cast a spell … without paying its mana cost » : le « may » est le choix de l'effet (« Aucun » / refuser le lancer) ;
+  // la capacité n'est pas facultative, sa suite « If you don't, … » a lieu quand rien n'est lancé (Baral and Kari Zev).
+  if (/^you may cast /i.test(text)) {
+    const parsed = parseSpellEffects(cap(text), "~");
+    if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "castFree") return { effects: parsed, optional: false };
+  }
   const may = /^you may (.+)$/i.exec(text);
   // « you may gain 1 life » : le verbe d'un joueur à l'impératif reprend son sujet (« You gain 1 life »).
   if (may) return { effects: parseSpellEffects(/^(?:gain|lose) /i.test(may[1]!) ? `You ${may[1]!}` : cap(may[1]!), "~"), optional: true };
@@ -505,6 +511,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
     // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).
     .replace(/\bany opponent may sacrifice an? [^.]+? of their choice\./i, "")
+    // Brique `castFree` : « … You may cast a spell with mana value 4 or less from your graveyard without paying its mana cost » au milieu du corps (choix à la résolution, 608.2g).
+    .replace(/(?:\. (?:Then )?|, then )you may cast [^.]+? without paying (?:its|their) mana costs?(?:, where X is [^.]+| if [^.]+)?\./i, ".")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };
