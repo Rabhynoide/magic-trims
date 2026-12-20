@@ -59,6 +59,8 @@ export type EffectPart8 =
   | { type: "copySelf"; except?: CopyExcept; /** Escouade (702.157a) : « for each time its squad cost was paid ». */ count?: Amount }
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
+  /** Ezuri's Predation : « Each of those tokens fights a different one of those creatures » : chaque jeton créé par l'effet précédent affronte une créature différente du groupe `filter` (choisie par le lanceur à la résolution). */
+  | { type: "tokensFightDifferent"; filter: PermanentFilter }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
   | { type: "fightSelf"; b: number; /** Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » (la créature de l'événement, pas la source). */ event?: boolean }
   /**
@@ -94,6 +96,8 @@ export type EffectPart8 =
   | { type: "removeTimeSuspended"; amount: Amount }
   /** « Exile ~ » dans la capacité d'un permanent : la source est exilée si elle est encore sur le champ de bataille. */
   | { type: "exileSelfPermanent" }
+  /** The Foretold Soldier : « Exile it face down. It becomes foretold. » : la source quitte le champ de bataille face cachée, lancée plus tard pour son coût de présage (702.143). */
+  | { type: "exileSelfForetold" }
   /**
    * The Day of the Doctor IV : « Choose up to three Doctors. You may exile all other creatures. If you do, this Saga deals 13 damage to you. »
    * Choix des créatures gardées (`subtype`, `max`), puis oui / non ; `damage` : blessures infligées au contrôleur si l'exil a lieu.
@@ -169,7 +173,7 @@ export type EffectPart8 =
   /** Idris (Empreinte) : « exile another artifact you control until ~ leaves the battlefield » (choisi à la résolution, sans cible). */
   | { type: "exileChosenOwn"; filter: PermanentFilter; another?: boolean; untilLeaves?: boolean; /** Abdel Adrian : « exile any number of other nonland permanents you control » (`"any"`) ou « up to N » : de 0 à N permanents au lieu d'un seul obligatoire. */ upTo?: number | "any" }
   /** TARDIS : « the next spell you cast this turn has cascade » (capacité retardée « quand tu lances ton prochain sort », comme une cascade). */
-  | { type: "nextSpellCascade" }
+  | { type: "nextSpellCascade"; /** Bigger on the Inside : « The next spell they cast this turn has cascade » : le joueur visé (n° de cible). */ player?: number }
   /** « The next spell you cast this turn has improvise » (Archway of Innovation), « can't be countered » (Mistrise Village). */
   | { type: "nextSpellGrant"; grant: "Improvise" | "Can't be countered" }
   /** Glimpse of Nature : « Whenever you cast a creature spell this turn, draw a card » (capacité retardée qui se répète jusqu'à la fin du tour). */

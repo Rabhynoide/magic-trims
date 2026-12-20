@@ -179,6 +179,8 @@ export type EffectPart7 =
    * `mayMatch` : « you may put it onto the battlefield » (refusée : `stay`, elle reste dessus, Aid from the Cowl ; `otherwise`, elle suit l'autre branche, Matter Reshaper) ;
    * `mayOtherwise` : « Otherwise, you may put … » (refusée : elle reste dessus) ; `maxMv` : « a permanent card with mana value 3 or less ».
    */
+  /** Eladamri, Korvecdal : « Reveal a card from your hand or the top card of your library. If you reveal a creature card this way, put it onto the battlefield. » (`from` : où le joueur peut révéler ; une carte d'un autre type révélée reste où elle est). */
+  | { type: "revealCardPut"; from: ("hand" | "library")[]; types: string[]; tapped?: boolean }
   | { type: "revealTopSort"; types: string[]; match: "battlefield" | "hand" | "graveyard"; otherwise: "battlefield" | "hand" | "graveyard" | "libraryTop" | "libraryBottom" | "draw"; mayMatch?: "stay" | "otherwise"; mayOtherwise?: true; maxMv?: number; /** Isolated Watchtower : « a basic land card » (supertype de base). */ basic?: true; /** « …onto the battlefield tapped ». */ tapped?: true; /** « you may reveal the top card » : le joueur choisit de révéler ou non. */ mayReveal?: true }
   /**
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland

@@ -110,6 +110,14 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   let m: RegExpExecArray | null;
   let t = text.trim().replace(/^each (?=.+ (?:you control|your opponents control|an opponent controls)\b)/i, "");
   // Thunderclap Wyvern : « creatures you control with flying », « creatures you control without flying or reach ».
+  // Lovestruck Beast : « a 1/1 creature » (force et endurance exactes).
+  const exactPT = /^(?:(an?|one) )?(\d+)\/(\d+) (.+)$/i.exec(t);
+  if (exactPT) {
+    const base = parsePermanentSubject(exactPT[4]!);
+    const p = parseInt(exactPT[2]!, 10);
+    const th = parseInt(exactPT[3]!, 10);
+    return base && !base.exactPT ? { ...base, exactPT: { power: p, toughness: th } } : null;
+  }
   const statSuffix = / with (power|toughness) (\d+) or (greater|less)$/i.exec(t);
   if (statSuffix) {
     const base = parsePermanentSubject(t.slice(0, statSuffix.index));
@@ -285,6 +293,8 @@ export function parseCount(text: string): CountSpec | null {
   if (/^players? who (?:has|have) lost the game$/i.test(t)) return { kind: "playersLost" };
   // Aetherflux Reservoir, Volcanic Torrent, Murmuration : « spell you've cast this turn ».
   if (/^spells? you(?:'ve| have) cast this turn$/i.test(t)) return { kind: "spellsCastThisTurn" };
+  // Impending Flux : « spells you've cast from anywhere other than your hand this turn » (lancés depuis le cimetière, l'exil, le dessus de la bibliothèque…).
+  if (/^spells? you(?:'ve| have) cast from anywhere other than your hand this turn$/i.test(t)) return { kind: "spellsCastThisTurn", notFromHand: true };
   // Altar of the Goyf, Deluge of Doom : « card types among cards in all graveyards / your graveyard » (205.2a).
   if ((m = /^card types? among cards in (your graveyard|all graveyards|your opponents' graveyards)$/i.exec(t))) return { kind: "graveyardTypes", ...(/^all/i.test(m[1]!) ? { all: true } : /opponents/i.test(m[1]!) ? { opponents: true } : {}) };
   // Golden Ratio, Celebrate the Harvest : « different power(s) among creatures you control ».

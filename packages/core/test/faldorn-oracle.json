@@ -1,0 +1,618 @@
+[
+ {
+  "name": "Game Trail",
+  "typeLine": "Land",
+  "oracleText": "As this land enters, you may reveal a Mountain or Forest card from your hand. If you don't, this land enters tapped.\n{T}: Add {R} or {G}."
+ },
+ {
+  "name": "Blighted Woodland",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{3}{G}, {T}, Sacrifice this land: Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "The Foretold Soldier",
+  "typeLine": "Creature — Alien Zombie Soldier",
+  "oracleText": "This creature must be blocked if able.\nThis creature can't be blocked by more than one creature.\nWhenever this creature deals damage, exile it face down. It becomes foretold.\nForetell {1}{G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{2}{G}{G}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Cryptolith Rite",
+  "typeLine": "Enchantment",
+  "oracleText": "Creatures you control have \"{T}: Add one mana of any color.\"",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Etali, Primal Storm",
+  "typeLine": "Legendary Creature — Elder Dinosaur",
+  "oracleText": "Whenever Etali attacks, exile the top card of each player's library, then you may cast any number of spells from among those cards without paying their mana costs.",
+  "manaCost": "{4}{R}{R}",
+  "power": "6",
+  "toughness": "6"
+ },
+ {
+  "name": "Command Tower",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity."
+ },
+ {
+  "name": "Arcane Signet",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add one mana of any color in your commander's color identity.",
+  "manaCost": "{2}"
+ },
+ {
+  "name": "Exploration",
+  "typeLine": "Enchantment",
+  "oracleText": "You may play an additional land on each of your turns.",
+  "manaCost": "{G}"
+ },
+ {
+  "name": "Tectonic Giant",
+  "typeLine": "Creature — Elemental Giant",
+  "oracleText": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one —\n• This creature deals 3 damage to each opponent.\n• Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+  "manaCost": "{2}{R}{R}",
+  "power": "3",
+  "toughness": "4"
+ },
+ {
+  "name": "Green Slime",
+  "typeLine": "Creature — Ooze",
+  "oracleText": "Flash\nWhen this creature enters, counter target activated or triggered ability from an artifact or enchantment source. If a permanent's ability is countered this way, destroy that permanent.\nForetell {G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{2}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Jeska's Will",
+  "typeLine": "Sorcery",
+  "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Add {R} for each card in target opponent's hand.\n• Exile the top three cards of your library. You may play them this turn.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Vivien, Champion of the Wilds",
+  "typeLine": "Legendary Planeswalker — Vivien",
+  "oracleText": "You may cast creature spells as though they had flash.\n+1: Until your next turn, up to one target creature gains reach and vigilance.\n−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+  "manaCost": "{2}{G}",
+  "loyalty": "4"
+ },
+ {
+  "name": "Three Visits",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a Forest card, put it onto the battlefield, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Beanstalk Giant // Fertile Footsteps",
+  "typeLine": "Creature — Giant // Sorcery — Adventure",
+  "oracleText": "Beanstalk Giant's power and toughness are each equal to the number of lands you control.\n//\nSearch your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)",
+  "manaCost": "{6}{G} // {2}{G}",
+  "power": "*",
+  "toughness": "*",
+  "faces": [
+   {
+    "name": "Beanstalk Giant",
+    "typeLine": "Creature — Giant",
+    "oracleText": "Beanstalk Giant's power and toughness are each equal to the number of lands you control.",
+    "manaCost": "{6}{G}",
+    "power": "*",
+    "toughness": "*"
+   },
+   {
+    "name": "Fertile Footsteps",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "Search your library for a basic land card, put it onto the battlefield, then shuffle. (Then exile this card. You may cast the creature later from exile.)",
+    "manaCost": "{2}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Mossfire Valley",
+  "typeLine": "Land",
+  "oracleText": "{1}, {T}: Add {R}{G}."
+ },
+ {
+  "name": "Keeper of Secrets",
+  "typeLine": "Creature — Demon",
+  "oracleText": "First strike, haste\nSymphony of Pain — Whenever you cast a spell from anywhere other than your hand, this creature deals damage equal to that spell's mana value to target opponent.",
+  "manaCost": "{5}{R}",
+  "power": "6",
+  "toughness": "4"
+ },
+ {
+  "name": "Myriad Landscape",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\n{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Search your library for up to two basic land cards that share a land type, put them onto the battlefield tapped, then shuffle."
+ },
+ {
+  "name": "Return of the Wildspeaker",
+  "typeLine": "Instant",
+  "oracleText": "Choose one —\n• Draw cards equal to the greatest power among non-Human creatures you control.\n• Non-Human creatures you control get +3/+3 until end of turn.",
+  "manaCost": "{4}{G}"
+ },
+ {
+  "name": "Enduring Vitality",
+  "typeLine": "Enchantment Creature — Elk Glimmer",
+  "oracleText": "Vigilance\nCreatures you control have \"{T}: Add one mana of any color.\"\nWhen Enduring Vitality dies, if it was a creature, return it to the battlefield under its owner's control. It's an enchantment. (It's not a creature.)",
+  "manaCost": "{1}{G}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Ragavan, Nimble Pilferer",
+  "typeLine": "Legendary Creature — Monkey Pirate",
+  "oracleText": "Whenever Ragavan deals combat damage to a player, create a Treasure token and exile the top card of that player's library. Until end of turn, you may cast that card.\nDash {1}{R} (You may cast this spell for its dash cost. If you do, it gains haste, and it's returned from the battlefield to its owner's hand at the beginning of the next end step.)",
+  "manaCost": "{R}",
+  "power": "2",
+  "toughness": "1"
+ },
+ {
+  "name": "Temple of Abandon",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, scry 1. (Look at the top card of your library. You may put that card on the bottom.)\n{T}: Add {R} or {G}."
+ },
+ {
+  "name": "Bloodbraid Elf",
+  "typeLine": "Creature — Elf Berserker",
+  "oracleText": "Haste (This creature can attack and {T} as soon as it comes under your control.)\nCascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)",
+  "manaCost": "{2}{R}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Warstorm Surge",
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever a creature you control enters, it deals damage equal to its power to any target.",
+  "manaCost": "{5}{R}"
+ },
+ {
+  "name": "Escape to the Wilds",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile the top five cards of your library. You may play cards exiled this way until the end of your next turn.\nYou may play an additional land this turn.",
+  "manaCost": "{3}{R}{G}"
+ },
+ {
+  "name": "Anzrag, the Quake-Mole",
+  "typeLine": "Legendary Creature — Mole God",
+  "oracleText": "Whenever Anzrag becomes blocked, untap each creature you control. After this phase, there is an additional combat phase.\n{3}{R}{R}{G}{G}: Anzrag must be blocked each combat this turn if able.",
+  "manaCost": "{2}{R}{G}",
+  "power": "8",
+  "toughness": "4"
+ },
+ {
+  "name": "Shadow in the Warp",
+  "typeLine": "Enchantment",
+  "oracleText": "The first creature spell you cast each turn costs {2} less to cast.\nWhenever an opponent casts their first noncreature spell each turn, this enchantment deals 2 damage to that player.",
+  "manaCost": "{1}{R}{G}"
+ },
+ {
+  "name": "Iraxxa, Empress of Mars",
+  "typeLine": "Legendary Creature — Alien Warrior",
+  "oracleText": "Trample\nBattle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)\nParadox — Whenever you cast a spell from anywhere other than your hand, create a 2/2 red Alien Warrior creature token.",
+  "manaCost": "{2}{R}{R}",
+  "power": "5",
+  "toughness": "4"
+ },
+ {
+  "name": "Vine Trellis",
+  "typeLine": "Creature — Plant Wall",
+  "oracleText": "Defender (This creature can't attack.)\n{T}: Add {G}.",
+  "manaCost": "{1}{G}",
+  "power": "0",
+  "toughness": "4"
+ },
+ {
+  "name": "Urabrask the Hidden",
+  "typeLine": "Legendary Creature — Phyrexian Praetor",
+  "oracleText": "Creatures you control have haste.\nCreatures your opponents control enter tapped.",
+  "manaCost": "{3}{R}{R}",
+  "power": "4",
+  "toughness": "4"
+ },
+ {
+  "name": "River Song's Diary",
+  "typeLine": "Artifact — Book",
+  "oracleText": "Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.\nAt the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. You may cast it without paying its mana cost.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Passionate Archaeologist",
+  "typeLine": "Legendary Enchantment — Background",
+  "oracleText": "Commander creatures you own have \"Whenever you cast a spell from exile, this creature deals damage equal to that spell's mana value to target opponent.\"",
+  "manaCost": "{1}{R}"
+ },
+ {
+  "name": "Gruul Turf",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped.\nWhen this land enters, return a land you control to its owner's hand.\n{T}: Add {R}{G}."
+ },
+ {
+  "name": "Llanowar Elves",
+  "typeLine": "Creature — Elf Druid",
+  "oracleText": "{T}: Add {G}.",
+  "manaCost": "{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Spinerock Knoll",
+  "typeLine": "Land",
+  "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {R}.\n{R}, {T}: You may play the exiled card without paying its mana cost if an opponent was dealt 7 or more damage this turn."
+ },
+ {
+  "name": "End-Raze Forerunners",
+  "typeLine": "Creature — Boar",
+  "oracleText": "Vigilance, trample, haste\nWhen this creature enters, other creatures you control get +2/+2 and gain vigilance and trample until end of turn.",
+  "manaCost": "{5}{G}{G}{G}",
+  "power": "7",
+  "toughness": "7"
+ },
+ {
+  "name": "Sol Ring",
+  "typeLine": "Artifact",
+  "oracleText": "{T}: Add {C}{C}.",
+  "manaCost": "{1}"
+ },
+ {
+  "name": "Azusa, Lost but Seeking",
+  "typeLine": "Legendary Creature — Human Monk",
+  "oracleText": "You may play two additional lands on each of your turns.",
+  "manaCost": "{2}{G}",
+  "power": "1",
+  "toughness": "2"
+ },
+ {
+  "name": "Karvanista, Loyal Lupari // Lupari Shield",
+  "typeLine": "Legendary Creature — Alien Dog Soldier // Sorcery — Adventure",
+  "oracleText": "Vigilance, trample, haste\nWhenever Karvanista attacks, put a +1/+1 counter on each Human you control.\n//\nHumans you control gain indestructible until your next turn. (Then exile this card. You may cast the creature later from exile.)",
+  "manaCost": "{4}{G} // {1}{G}",
+  "power": "5",
+  "toughness": "5",
+  "faces": [
+   {
+    "name": "Karvanista, Loyal Lupari",
+    "typeLine": "Legendary Creature — Alien Dog Soldier",
+    "oracleText": "Vigilance, trample, haste\nWhenever Karvanista attacks, put a +1/+1 counter on each Human you control.",
+    "manaCost": "{4}{G}",
+    "power": "5",
+    "toughness": "5"
+   },
+   {
+    "name": "Lupari Shield",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "Humans you control gain indestructible until your next turn. (Then exile this card. You may cast the creature later from exile.)",
+    "manaCost": "{1}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Harrow",
+  "typeLine": "Instant",
+  "oracleText": "As an additional cost to cast this spell, sacrifice a land.\nSearch your library for up to two basic land cards, put them onto the battlefield, then shuffle.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Impending Flux",
+  "typeLine": "Sorcery",
+  "oracleText": "Paradox — Impending Flux deals X damage to each opponent and each creature they control, where X is 1 plus the number of spells you've cast from anywhere other than your hand this turn.\nForetell {1}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Entish Restoration",
+  "typeLine": "Instant",
+  "oracleText": "Sacrifice a land. Search your library for up to two basic land cards, put them onto the battlefield tapped, then shuffle. If you control a creature with power 4 or greater, instead search your library for up to three basic land cards, put them onto the battlefield tapped, then shuffle.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Beast Within",
+  "typeLine": "Instant",
+  "oracleText": "Destroy target permanent. Its controller creates a 3/3 green Beast creature token.",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Nature's Lore",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a Forest card, put that card onto the battlefield, then shuffle.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Tlincalli Hunter // Retrieve Prey",
+  "typeLine": "Creature — Scorpion Scout // Sorcery — Adventure",
+  "oracleText": "Trample\nOnce each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.\n//\nExile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the creature later from exile.)",
+  "manaCost": "{5}{G}{G} // {1}{G}",
+  "power": "7",
+  "toughness": "7",
+  "faces": [
+   {
+    "name": "Tlincalli Hunter",
+    "typeLine": "Creature — Scorpion Scout",
+    "oracleText": "Trample\nOnce each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.",
+    "manaCost": "{5}{G}{G}",
+    "power": "7",
+    "toughness": "7"
+   },
+   {
+    "name": "Retrieve Prey",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "Exile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the creature later from exile.)",
+    "manaCost": "{1}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Battle Mammoth",
+  "typeLine": "Creature — Elephant",
+  "oracleText": "Trample\nWhenever a permanent you control becomes the target of a spell or ability an opponent controls, you may draw a card.\nForetell {2}{G}{G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{3}{G}{G}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Glimpse the Impossible",
+  "typeLine": "Sorcery",
+  "oracleText": "Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way. Those tokens have \"Sacrifice this token: Add {C}.\"",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Mosswort Bridge",
+  "typeLine": "Land",
+  "oracleText": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)\nThis land enters tapped.\n{T}: Add {G}.\n{G}, {T}: You may play the exiled card without paying its mana cost if creatures you control have total power 10 or greater."
+ },
+ {
+  "name": "Lovestruck Beast // Heart's Desire",
+  "typeLine": "Creature — Beast Noble // Sorcery — Adventure",
+  "oracleText": "This creature can't attack unless you control a 1/1 creature.\n//\nCreate a 1/1 white Human creature token. (Then exile this card. You may cast the creature later from exile.)",
+  "manaCost": "{2}{G} // {G}",
+  "power": "5",
+  "toughness": "5",
+  "faces": [
+   {
+    "name": "Lovestruck Beast",
+    "typeLine": "Creature — Beast Noble",
+    "oracleText": "This creature can't attack unless you control a 1/1 creature.",
+    "manaCost": "{2}{G}",
+    "power": "5",
+    "toughness": "5"
+   },
+   {
+    "name": "Heart's Desire",
+    "typeLine": "Sorcery — Adventure",
+    "oracleText": "Create a 1/1 white Human creature token. (Then exile this card. You may cast the creature later from exile.)",
+    "manaCost": "{G}"
+   }
+  ]
+ },
+ {
+  "name": "Grenzo, Havoc Raiser",
+  "typeLine": "Legendary Creature — Goblin Rogue",
+  "oracleText": "Whenever a creature you control deals combat damage to a player, choose one —\n• Goad target creature that player controls.\n• Exile the top card of that player's library. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast that spell.",
+  "manaCost": "{R}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Sol Talisman",
+  "typeLine": "Artifact",
+  "oracleText": "Suspend 3—{1} (Rather than cast this card from your hand, pay {1} and exile it with three time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)\n{T}: Add {C}{C}."
+ },
+ {
+  "name": "Flaming Tyrannosaurus",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Menace\nParadox — Whenever you cast a spell from anywhere other than your hand, this creature deals 3 damage to any target. Then put a +1/+1 counter on this creature.\nWhen this creature dies, it deals damage equal to its power to each opponent.",
+  "manaCost": "{5}{R}{R}",
+  "power": "5",
+  "toughness": "5"
+ },
+ {
+  "name": "Light Up the Stage",
+  "typeLine": "Sorcery",
+  "oracleText": "Spectacle {R} (You may cast this spell for its spectacle cost rather than its mana cost if an opponent lost life this turn.)\nExile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+  "manaCost": "{2}{R}"
+ },
+ {
+  "name": "Bigger on the Inside",
+  "typeLine": "Enchantment — Aura",
+  "oracleText": "Enchant artifact or land\nEnchanted permanent has \"{T}: Target player adds two mana of any one color. The next spell they cast this turn has cascade.\" (When they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. They may cast it without paying its mana cost. They put the exiled cards on the bottom in a random order.)",
+  "manaCost": "{3}{R}{G}"
+ },
+ {
+  "name": "Castle Embereth",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Mountain.\n{T}: Add {R}.\n{1}{R}{R}, {T}: Creatures you control get +1/+0 until end of turn."
+ },
+ {
+  "name": "Xenagos, the Reveler",
+  "typeLine": "Legendary Planeswalker — Xenagos",
+  "oracleText": "+1: Add X mana in any combination of {R} and/or {G}, where X is the number of creatures you control.\n0: Create a 2/2 red and green Satyr creature token with haste.\n−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+  "manaCost": "{2}{R}{G}",
+  "loyalty": "3"
+ },
+ {
+  "name": "Nalfeshnee",
+  "typeLine": "Creature — Beast Demon",
+  "oracleText": "Flying\nWhenever you cast a spell from exile, copy it. You may choose new targets for the copy. If it's a permanent spell, the copy gains haste and \"At the beginning of the end step, sacrifice this permanent.\" (A copy of a permanent spell becomes a token.)",
+  "manaCost": "{5}{R}",
+  "power": "4",
+  "toughness": "6"
+ },
+ {
+  "name": "Delayed Blast Fireball",
+  "typeLine": "Instant",
+  "oracleText": "Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.\nForetell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{1}{R}{R}"
+ },
+ {
+  "name": "Eladamri, Korvecdal",
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "You may look at the top card of your library any time.\nYou may cast creature spells from the top of your library.\n{G}, {T}, Tap two untapped creatures you control: Reveal a card from your hand or the top card of your library. If you reveal a creature card this way, put it onto the battlefield. Activate only during your turn.",
+  "manaCost": "{1}{G}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Search for Tomorrow",
+  "typeLine": "Sorcery",
+  "oracleText": "Search your library for a basic land card, put it onto the battlefield, then shuffle.\nSuspend 2—{G} (Rather than cast this card from your hand, you may pay {G} and exile it with two time counters on it. At the beginning of your upkeep, remove a time counter. When the last is removed, you may cast it without paying its mana cost.)",
+  "manaCost": "{2}{G}"
+ },
+ {
+  "name": "Laelia, the Blade Reforged",
+  "typeLine": "Legendary Creature — Spirit Warrior",
+  "oracleText": "Haste\nWhenever Laelia attacks, exile the top card of your library. You may play that card this turn.\nWhenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
+  "manaCost": "{2}{R}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Mountain",
+  "typeLine": "Basic Land — Mountain",
+  "oracleText": "({T}: Add {R}.)"
+ },
+ {
+  "name": "Wild-Magic Sorcerer",
+  "typeLine": "Creature — Orc Shaman Sorcerer",
+  "oracleText": "The first spell you cast from exile each turn has cascade. (When you cast your first spell from exile, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)",
+  "manaCost": "{3}{R}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Annoyed Altisaur",
+  "typeLine": "Creature — Dinosaur",
+  "oracleText": "Reach, trample\nCascade (When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)",
+  "manaCost": "{5}{G}{G}",
+  "power": "6",
+  "toughness": "5"
+ },
+ {
+  "name": "Dinosaur Egg",
+  "typeLine": "Creature — Dinosaur Egg",
+  "oracleText": "Evolve (Whenever a creature you control enters, if that creature has greater power or toughness than this creature, put a +1/+1 counter on this creature.)\nWhen this creature dies, you may discover X, where X is its toughness.",
+  "manaCost": "{1}{G}",
+  "power": "0",
+  "toughness": "3"
+ },
+ {
+  "name": "Rhythm of the Wild",
+  "typeLine": "Enchantment",
+  "oracleText": "Creature spells you control can't be countered.\nNontoken creatures you control have riot. (They enter with your choice of a +1/+1 counter or haste.)",
+  "manaCost": "{1}{R}{G}"
+ },
+ {
+  "name": "Forest",
+  "typeLine": "Basic Land — Forest",
+  "oracleText": "({T}: Add {G}.)"
+ },
+ {
+  "name": "Explore",
+  "typeLine": "Sorcery",
+  "oracleText": "You may play an additional land this turn.\nDraw a card.",
+  "manaCost": "{1}{G}"
+ },
+ {
+  "name": "Tamiyo's Safekeeping",
+  "typeLine": "Instant",
+  "oracleText": "Target permanent you control gains hexproof and indestructible until end of turn. You gain 2 life. (A permanent with hexproof and indestructible can't be the target of spells or abilities your opponents control. Damage and effects that say \"destroy\" don't destroy it.)",
+  "manaCost": "{G}"
+ },
+ {
+  "name": "Goreclaw, Terror of Qal Sisma",
+  "typeLine": "Legendary Creature — Bear",
+  "oracleText": "Creature spells you cast with power 4 or greater cost {2} less to cast.\nWhenever Goreclaw attacks, each creature you control with power 4 or greater gets +1/+1 and gains trample until end of turn.",
+  "manaCost": "{3}{G}",
+  "power": "4",
+  "toughness": "3"
+ },
+ {
+  "name": "Kessig Wolf Run",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{X}{R}{G}, {T}: Target creature gets +X/+0 and gains trample until end of turn."
+ },
+ {
+  "name": "Ezuri's Predation",
+  "typeLine": "Sorcery",
+  "oracleText": "For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token. Each of those tokens fights a different one of those creatures.",
+  "manaCost": "{5}{G}{G}{G}"
+ },
+ {
+  "name": "Bonecrusher Giant // Stomp",
+  "typeLine": "Creature — Giant // Instant — Adventure",
+  "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.\n//\nDamage can't be prevented this turn. Stomp deals 2 damage to any target.",
+  "manaCost": "{2}{R} // {1}{R}",
+  "power": "4",
+  "toughness": "3",
+  "faces": [
+   {
+    "name": "Bonecrusher Giant",
+    "typeLine": "Creature — Giant",
+    "oracleText": "Whenever this creature becomes the target of a spell, this creature deals 2 damage to that spell's controller.",
+    "manaCost": "{2}{R}",
+    "power": "4",
+    "toughness": "3"
+   },
+   {
+    "name": "Stomp",
+    "typeLine": "Instant — Adventure",
+    "oracleText": "Damage can't be prevented this turn. Stomp deals 2 damage to any target.",
+    "manaCost": "{1}{R}"
+   }
+  ]
+ },
+ {
+  "name": "Faldorn, Dread Wolf Herald",
+  "typeLine": "Legendary Creature — Human Druid",
+  "oracleText": "Whenever you cast a spell from exile or a land you control enters from exile, create a 2/2 green Wolf creature token.\n{1}, {T}, Discard a card: Exile the top card of your library. You may play it this turn.",
+  "manaCost": "{1}{R}{G}",
+  "power": "3",
+  "toughness": "3"
+ },
+ {
+  "name": "Cinder Glade",
+  "typeLine": "Land — Mountain Forest",
+  "oracleText": "({T}: Add {R} or {G}.)\nThis land enters tapped unless you control two or more basic lands."
+ },
+ {
+  "name": "Sakura-Tribe Elder",
+  "typeLine": "Creature — Snake Shaman",
+  "oracleText": "Sacrifice this creature: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Izzet Chemister",
+  "typeLine": "Creature — Goblin Wizard",
+  "oracleText": "Haste\n{R}, {T}: Exile target instant or sorcery card from your graveyard.\n{1}{R}, {T}, Sacrifice this creature: Cast any number of cards exiled with this creature without paying their mana costs.",
+  "manaCost": "{2}{R}",
+  "power": "1",
+  "toughness": "3"
+ },
+ {
+  "name": "Goblin Anarchomancer",
+  "typeLine": "Creature — Goblin Shaman",
+  "oracleText": "Each spell you cast that's red or green costs {1} less to cast.",
+  "manaCost": "{R}{G}",
+  "power": "2",
+  "toughness": "2"
+ },
+ {
+  "name": "Outpost Siege",
+  "typeLine": "Enchantment",
+  "oracleText": "As this enchantment enters, choose Khans or Dragons.\n• Khans — At the beginning of your upkeep, exile the top card of your library. Until end of turn, you may play that card.\n• Dragons — Whenever a creature you control leaves the battlefield, this enchantment deals 1 damage to any target.",
+  "manaCost": "{3}{R}"
+ },
+ {
+  "name": "Rogue's Passage",
+  "typeLine": "Land",
+  "oracleText": "{T}: Add {C}.\n{4}, {T}: Target creature can't be blocked this turn."
+ },
+ {
+  "name": "Nightshade Dryad",
+  "typeLine": "Creature — Dryad",
+  "oracleText": "Deathtouch\n{T}: Add {C}.\n{T}: Add one mana of any color.",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "2"
+ }
+]

@@ -14,7 +14,7 @@ import type { EffectContext } from "./context.js";
 
 /** Jetons, emblèmes, marqueurs et prolifération. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): boolean {
-  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject } = c;
+  const { g, source, effects, targets, legal, caster, ability, sourceName, damageFrom, state, given, amountOf, controllers, self, whoOf, card, player, makeTokens, allMatching, noteObject, destroy } = c;
   switch (effect.type) {
     case "removeCountersAmong": {
       // Overseer of Vault 76 : les marqueurs peuvent venir de plusieurs permanents ; le joueur choisit chacun (rien sans assez de marqueurs).
@@ -797,9 +797,12 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       if (!c || c.zone !== "stack") break;
       // Une capacité contrecarrée quitte la pile sans effet (701.6b).
       if (c.ability) {
+        const abilitySource = g.cards[c.ability.sourceId];
         g.stack = g.stack.filter((id) => id !== c.instanceId);
         delete g.cards[c.instanceId];
         log(g, null, `La capacité de ${c.ability.sourceName} est contrecarrée.`);
+        // Green Slime : « If a permanent's ability is countered this way, destroy that permanent. »
+        if (effect.destroySource && abilitySource?.zone === "battlefield") destroy(abilitySource);
         break;
       }
       const name = cardName(g, c);

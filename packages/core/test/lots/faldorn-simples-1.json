@@ -1,0 +1,2764 @@
+{
+ "lot": "faldorn-simples-1",
+ "titre": "Faldorn, cartes simples, lot 1",
+ "moteur": 171,
+ "cartes": [
+  {
+   "carte": {
+    "id": "70e9d8b8-4b32-4414-b32f-1f47523239c5",
+    "oracleId": "4adcd967-9ff7-4940-b8b9-0c4215bbcb75",
+    "name": "Anzrag, the Quake-Mole",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Mole God",
+    "oracleText": "Whenever Anzrag becomes blocked, untap each creature you control. After this phase, there is an additional combat phase.\n{3}{R}{R}{G}{G}: Anzrag must be blocked each combat this turn if able.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mkm",
+    "collectorNumber": "186",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Anzrag becomes blocked, untap each creature you control. After this phase, there is an additional combat phase.",
+       "condition": {
+        "on": "becomesBlocked"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "untapAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "type": "extraPhases",
+          "phases": [
+           "combat"
+          ],
+          "during": "any"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{3}{R}{R}{G}{G}: Anzrag must be blocked each combat this turn if able.",
+       "costText": "{3}{R}{R}{G}{G}",
+       "cost": {
+        "mana": "{3}{R}{R}{G}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "must be blocked if able"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "4e5ffa95-5c5f-449b-820a-7d5bc1688d29",
+    "oracleId": "360f7bfd-3b4c-4e87-a251-fd55c8a62320",
+    "name": "Armory Paladin",
+    "manaCost": "{1}{R}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Knight",
+    "oracleText": "Trample\nWhenever you cast an Aura or Equipment spell, exile the top card of your library. You may play that card until the end of your next turn.",
+    "colors": [
+     "R",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "W"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "pip",
+    "collectorNumber": "93",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast an Aura or Equipment spell, exile the top card of your library. You may play that card until the end of your next turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "subtypes": [
+         "Aura",
+         "Equipment"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0d4d7293-657f-48ac-931b-fb6a44128e6d",
+    "oracleId": "dad0b69f-ef33-475b-aebc-3a3ca880feb1",
+    "name": "Artillery Blast",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Domain — Artillery Blast deals X damage to target tapped creature, where X is 1 plus the number of basic land types among lands you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Domain"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "6",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature engagé(e)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "state": "tapped"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": {
+        "q": {
+         "count": {
+          "kind": "domain"
+         }
+        },
+        "plus": 1
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "8d1178ac-35b9-4086-8ad4-6c629d976ce2",
+    "oracleId": "8f351961-69e3-4637-b010-d13f19daca39",
+    "name": "Bigger on the Inside",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Aura",
+    "oracleText": "Enchant artifact or land\nEnchanted permanent has \"{T}: Target player adds two mana of any one color. The next spell they cast this turn has cascade.\" (When they cast their next spell, they exile cards from the top of their library until they exile a nonland card that costs less. They may cast it without paying its mana cost. They put the exiled cards on the bottom in a random order.)",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Enchant"
+    ],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "115",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 0,
+       "toughness": 0,
+       "grantText": [
+        "{T}: Target player adds two mana of any one color. The next spell they cast this turn has cascade."
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "1d8779ec-0ebd-45a1-96c9-4b1146871ab7",
+    "oracleId": "5b42e91a-e3bd-4f69-9abf-ed6273715fff",
+    "name": "Brown Ouphe",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Creature — Ouphe",
+    "oracleText": "{1}{G}, {T}: Counter target activated ability from an artifact source. (Mana abilities can't be targeted.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mrd",
+    "collectorNumber": "115",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{G}, {T}: Counter target activated ability from an artifact source.",
+       "costText": "{1}{G}, {T}",
+       "cost": {
+        "mana": "{1}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée d'une source artifact",
+          "stackAbility": {
+           "activated": true,
+           "sourceTypes": [
+            "artifact"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counter",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e793fae6-ca9a-49e7-b90d-fe7e9c72de0d",
+    "oracleId": "5e0e5060-2be0-476b-8108-c8c7cd76942f",
+    "name": "Cleon, Merry Champion",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Soldier",
+    "oracleText": "Double strike\nHeroic — Whenever you cast a spell that targets Cleon, exile the top card of your library. You may play that card until the end of your next turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Heroic",
+     "Double strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "47",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Heroic — Whenever you cast a spell that targets Cleon, exile the top card of your library. You may play that card until the end of your next turn.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "targetsSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9d243099-94b1-4571-96af-4c5a34241911",
+    "oracleId": "c4d7a200-7401-4c9a-a7cf-6c98fa8eb61a",
+    "name": "Drag to the Bottom",
+    "manaCost": "{2}{B}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Domain — Each creature gets -X/-X until end of turn, where X is 1 plus the number of basic land types among lands you control.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Domain"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "91",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "grantAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       },
+       "keywords": [],
+       "power": "-X",
+       "toughness": "-X",
+       "xFrom": {
+        "q": {
+         "count": {
+          "kind": "domain"
+         }
+        },
+        "plus": 1,
+        "negative": false
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dfdabdda-bd46-4ea2-8b37-5d7f6cec6aff",
+    "oracleId": "9aff3d55-e25d-4f06-a783-c3aa9eb9fd50",
+    "name": "Eladamri, Korvecdal",
+    "manaCost": "{1}{G}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Elf Warrior",
+    "oracleText": "You may look at the top card of your library any time.\nYou may cast creature spells from the top of your library.\n{G}, {T}, Tap two untapped creatures you control: Reveal a card from your hand or the top card of your library. If you reveal a creature card this way, put it onto the battlefield. Activate only during your turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}, {T}, Tap two untapped creatures you control: Reveal a card from your hand or the top card of your library. If you reveal a creature card this way, put it onto the battlefield. Activate only during your turn.",
+       "costText": "{G}, {T}, Tap two untapped creatures you control",
+       "cost": {
+        "mana": "{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "tapOthers": {
+         "count": 2,
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "notTypes": [],
+          "controller": "you",
+          "state": "untapped"
+         }
+        }
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "revealCardPut",
+          "from": [
+           "hand",
+           "library"
+          ],
+          "types": [
+           "creature"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "ownTurn": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "lookTop"
+      },
+      {
+       "kind": "playFromTop",
+       "lands": false,
+       "spellTypes": [
+        "creature"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "889cdc42-fae3-4dda-9cf0-697730ef00e3",
+    "oracleId": "45a8c126-5396-4736-a37e-460a50706a98",
+    "name": "Escape to the Wilds",
+    "manaCost": "{3}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile the top five cards of your library. You may play cards exiled this way until the end of your next turn.\nYou may play an additional land this turn.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoc",
+    "collectorNumber": "115",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 5
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      },
+      {
+       "type": "extraLand",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9a6cd6f6-ae6e-4a77-95ca-64c6882357d5",
+    "oracleId": "d0dd425b-fdba-41b4-b9e6-f5161610bd7e",
+    "name": "Ezuri's Predation",
+    "manaCost": "{5}{G}{G}{G}",
+    "manaValue": 8,
+    "typeLine": "Sorcery",
+    "oracleText": "For each creature your opponents control, create a 4/4 green Phyrexian Beast creature token. Each of those tokens fights a different one of those creatures.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Fight"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "178",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": {
+        "perPermanent": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "notYou"
+        }
+       },
+       "token": {
+        "power": "4",
+        "toughness": "4",
+        "colors": [
+         "G"
+        ],
+        "subtypes": [
+         "Phyrexian",
+         "Beast"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      },
+      {
+       "type": "tokensFightDifferent",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "notYou"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "213e530e-33a9-4358-b43b-4a276a7e7190",
+    "oracleId": "d8e6294d-51cc-44ff-8bc6-b0a168e4f423",
+    "name": "Faldorn, Dread Wolf Herald",
+    "manaCost": "{1}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Druid",
+    "oracleText": "Whenever you cast a spell from exile or a land you control enters from exile, create a 2/2 green Wolf creature token.\n{1}, {T}, Discard a card: Exile the top card of your library. You may play it this turn.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "647",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell from exile or a land you control enters from exile, create a 2/2 green Wolf creature token.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "zone": "exile"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Wolf"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever you cast a spell from exile or a land you control enters from exile, create a 2/2 green Wolf creature token.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you",
+        "fromExile": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Wolf"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}, {T}, Discard a card: Exile the top card of your library. You may play it this turn.",
+       "costText": "{1}, {T}, Discard a card",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "playExiledThisTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "133ad0dd-5b61-4c38-9264-0b0e75b95d95",
+    "oracleId": "7b70696e-b09e-4bc9-8438-d31075d78c0c",
+    "name": "Glimpse the Impossible",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Exile the top three cards of your library. You may play those cards this turn. At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way. Those tokens have \"Sacrifice this token: Add {C}.\"",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "124",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 3
+      },
+      {
+       "type": "playExiledThisTurn"
+      },
+      {
+       "type": "delayedAtEnd",
+       "action": "toGraveyard",
+       "of": "exiledThisWay",
+       "then": "create a 0/1 colorless Eldrazi Spawn creature token for each card put into your graveyard this way",
+       "thenGrant": "Sacrifice this token: Add {C}"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ee47f23a-3ba9-4615-b170-c89d8ab99d78",
+    "oracleId": "befb211f-37ca-4083-98d4-9ff1f28be3f2",
+    "name": "Goreclaw, Terror of Qal Sisma",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Bear",
+    "oracleText": "Creature spells you cast with power 4 or greater cost {2} less to cast.\nWhenever Goreclaw attacks, each creature you control with power 4 or greater gets +1/+1 and gains trample until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "293",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Goreclaw attacks, each creature you control with power 4 or greater gets +1/+1 and gains trample until end of turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "minPower": 4
+          },
+          "keywords": [
+           "trample"
+          ],
+          "power": 1,
+          "toughness": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "costReduction",
+       "amount": 2,
+       "colors": [],
+       "types": [
+        "creature"
+       ],
+       "notTypes": [],
+       "minPower": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b1beaaae-9406-4beb-8e74-d278822434c7",
+    "oracleId": "0ec5a688-a884-410c-adee-ab784789d6e8",
+    "name": "Green Slime",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Ooze",
+    "oracleText": "Flash\nWhen this creature enters, counter target activated or triggered ability from an artifact or enchantment source. If a permanent's ability is countered this way, destroy that permanent.\nForetell {G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Flash",
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "680",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, counter target activated or triggered ability from an artifact or enchantment source. If a permanent's ability is countered this way, destroy that permanent.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "capacité activée ou déclenchée d'une source artifact ou enchantment",
+          "stackAbility": {
+           "activated": true,
+           "triggered": true,
+           "sourceTypes": [
+            "artifact",
+            "enchantment"
+           ]
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counter",
+          "target": 0,
+          "destroySource": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c1525c1c-b5ed-4707-83be-73457d04d2cd",
+    "oracleId": "43306a78-85b5-4df4-a018-75dd75aa8997",
+    "name": "Heroes' Hangout",
+    "manaCost": "{R}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one —\n• Date Night — Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.\n• Patrol Night — One or two target creatures each get +1/+0 and gain first strike until end of turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Patrol Night",
+     "Date Night"
+    ],
+    "commanderLegality": "legal",
+    "set": "msc",
+    "collectorNumber": "804",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Date Night — Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "chooseExiledOne"
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ]
+       },
+       {
+        "label": "Patrol Night — One or two target creatures each get +1/+0 and gain first strike until end of turn.",
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 1,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ]
+         },
+         {
+          "type": "pumpTarget",
+          "target": 1,
+          "power": 1,
+          "toughness": 0,
+          "keywords": [
+           "first strike"
+          ]
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "upTo": true,
+          "distinct": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "98cc159d-74f7-41fe-a866-c18d96219794",
+    "oracleId": "7089512e-f9b6-4d8e-bccc-29e6785cc041",
+    "name": "Impending Flux",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Paradox — Impending Flux deals X damage to each opponent and each creature they control, where X is 1 plus the number of spells you've cast from anywhere other than your hand this turn.\nForetell {1}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Paradox",
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "87",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "damageGroup",
+       "amount": {
+        "q": {
+         "count": {
+          "kind": "spellsCastThisTurn",
+          "notFromHand": true
+         }
+        },
+        "plus": 1
+       },
+       "permanents": [
+        {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "controller": "notYou"
+        }
+       ],
+       "players": "opponents"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2cb16354-1211-4230-90e2-4858ba68f348",
+    "oracleId": "a0be9bb2-3234-4c6c-b8ce-0879b1f43003",
+    "name": "Laelia, the Blade Reforged",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Spirit Warrior",
+    "oracleText": "Haste\nWhenever Laelia attacks, exile the top card of your library. You may play that card this turn.\nWhenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "246",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Laelia attacks, exile the top card of your library. You may play that card this turn.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "playExiledThisTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever one or more cards are put into exile from your library and/or your graveyard, put a +1/+1 counter on Laelia.",
+       "condition": {
+        "on": "massZone",
+        "what": "exiled",
+        "others": false,
+        "fromZones": [
+         "library",
+         "graveyard"
+        ],
+        "ownedByYou": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3817ea1a-b3d8-46f1-ac6c-69caf2466bab",
+    "oracleId": "c724dd2e-c62d-4a20-a1b9-54264d0b811a",
+    "name": "Liliana's Indignation",
+    "manaCost": "{X}{B}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Mill X cards. Target player loses 2 life for each creature card put into your graveyard this way.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "soi",
+    "collectorNumber": "120",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "mill",
+       "who": "you",
+       "count": "X"
+      },
+      {
+       "type": "life",
+       "who": {
+        "target": 0
+       },
+       "amount": {
+        "q": {
+         "thisWay": {
+          "to": "graveyard",
+          "types": [
+           "Creature"
+          ]
+         }
+        },
+        "times": 2,
+        "negative": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4f80af9c-07a1-46f1-b869-146fda5922f4",
+    "oracleId": "7e84aff5-2cb6-4214-befd-3d2de31229e5",
+    "name": "Lovestruck Beast // Heart's Desire",
+    "manaCost": "{2}{G} // {G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Beast Noble // Sorcery — Adventure",
+    "oracleText": "This creature can't attack unless you control a 1/1 creature.\n//\nCreate a 1/1 white Human creature token. (Then exile this card. You may cast the creature later from exile.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "827",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5",
+    "faces": [
+     {
+      "name": "Lovestruck Beast",
+      "manaCost": "{2}{G}",
+      "typeLine": "Creature — Beast Noble",
+      "oracleText": "This creature can't attack unless you control a 1/1 creature.",
+      "power": "5",
+      "toughness": "5",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "normal": "https://cards.scryfall.io/normal/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "large": "https://cards.scryfall.io/large/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405"
+      }
+     },
+     {
+      "name": "Heart's Desire",
+      "manaCost": "{G}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Create a 1/1 white Human creature token. (Then exile this card. You may cast the creature later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "normal": "https://cards.scryfall.io/normal/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "large": "https://cards.scryfall.io/large/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/f/4f80af9c-07a1-46f1-b869-146fda5922f4.jpg?1783922405"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "restriction",
+       "attack": true,
+       "unlessCond": {
+        "kind": "count",
+        "count": {
+         "kind": "permanents",
+         "filter": {
+          "types": [
+           "creature"
+          ],
+          "whose": "you",
+          "exactPT": {
+           "power": 1,
+           "toughness": 1
+          }
+         }
+        },
+        "min": 1
+       }
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "token",
+       "count": 1,
+       "token": {
+        "power": "1",
+        "toughness": "1",
+        "colors": [
+         "W"
+        ],
+        "subtypes": [
+         "Human"
+        ],
+        "keywords": [],
+        "artifact": false
+       },
+       "tapped": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a3107767-6c36-4982-8e0d-e100d5fca204",
+    "oracleId": "b1c346a4-fc9b-474a-9d51-cac168e363fa",
+    "name": "Maelstrom Nexus",
+    "manaCost": "{W}{U}{B}{R}{G}",
+    "manaValue": 5,
+    "typeLine": "Enchantment",
+    "oracleText": "The first spell you cast each turn has cascade. (When you cast your first spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)",
+    "colors": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "159",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "grantSpellKeyword",
+       "keyword": "Cascade",
+       "types": [],
+       "notTypes": [],
+       "firstEachTurn": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d8be6570-5b5f-4ffc-a5e5-67d7c41c8caa",
+    "oracleId": "382267da-c63c-432e-8a11-f803cf0e3a3a",
+    "name": "Magmatic Channeler",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "As long as there are four or more instant and/or sorcery cards in your graveyard, this creature gets +3/+1.\n{T}, Discard a card: Exile the top two cards of your library, then choose one of them. You may play that card this turn.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "znr",
+    "collectorNumber": "148",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}, Discard a card: Exile the top two cards of your library, then choose one of them. You may play that card this turn.",
+       "costText": "{T}, Discard a card",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "discardCards": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "chooseExiledOne"
+         },
+         {
+          "type": "playExiledThisTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "conditionalSelf",
+       "condition": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyard",
+         "types": [
+          "instant",
+          "sorcery"
+         ],
+         "whose": "you",
+         "anyOf": true
+        },
+        "min": 4
+       },
+       "power": 3,
+       "toughness": 1,
+       "keywords": []
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "bb142d99-b210-47c8-897c-be62f90d2192",
+    "oracleId": "95ac482c-c6ad-49b4-937e-460241ae355f",
+    "name": "Mishra's Research Desk",
+    "manaCost": "{1}",
+    "manaValue": 1,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}, Sacrifice this artifact: Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.\nUnearth {1}{R} ({1}{R}: Return this card from your graveyard to the battlefield. Exile it at the beginning of the next end step or if it would leave the battlefield. Unearth only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Unearth"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "162",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}, Sacrifice this artifact: Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+       "costText": "{1}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "chooseExiledOne"
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{1}{R}: Return this card from your graveyard to the battlefield. It gains haste. Exile it at the beginning of the next end step. If it would leave the battlefield, exile it instead of putting it anywhere else. Activate only as a sorcery.",
+       "costText": "{1}{R}",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnSelfToBattlefield",
+          "faceChoice": false,
+          "haste": true,
+          "exileIfLeaves": true
+         },
+         {
+          "type": "delayedAtEnd",
+          "action": "exile"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "graveyard",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "e96901eb-5b57-43f4-a7b1-ae3b809bc36e",
+    "oracleId": "2af01e09-f233-4675-89cd-470816471c62",
+    "name": "Painter's Studio // Defaced Gallery",
+    "manaCost": "{2}{R} // {1}{R}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Room // Enchantment — Room",
+    "oracleText": "When you unlock this door, exile the top two cards of your library. You may play them until the end of your next turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nWhenever you attack, attacking creatures you control get +1/+0 until end of turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "147",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Painter's Studio",
+      "manaCost": "{2}{R}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "When you unlock this door, exile the top two cards of your library. You may play them until the end of your next turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "normal": "https://cards.scryfall.io/normal/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "large": "https://cards.scryfall.io/large/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465"
+      }
+     },
+     {
+      "name": "Defaced Gallery",
+      "manaCost": "{1}{R}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "Whenever you attack, attacking creatures you control get +1/+0 until end of turn.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "normal": "https://cards.scryfall.io/normal/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "large": "https://cards.scryfall.io/large/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/e/9/e96901eb-5b57-43f4-a7b1-ae3b809bc36e.jpg?1783909465"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When you unlock this door, exile the top two cards of your library. You may play them until the end of your next turn.",
+       "condition": {
+        "on": "unlockDoor"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "Whenever you attack, attacking creatures you control get +1/+0 until end of turn.",
+       "condition": {
+        "on": "attack",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "state": "attacking"
+          },
+          "keywords": [],
+          "power": 1,
+          "toughness": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cb39e674-919d-4db6-9ac1-cfa1cca02207",
+    "oracleId": "9bdef081-1408-4125-82c3-04296dee05d5",
+    "name": "Rakshasa Vizier",
+    "manaCost": "{2}{B}{G}{U}",
+    "manaValue": 5,
+    "typeLine": "Creature — Demon",
+    "oracleText": "Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters on this creature.",
+    "colors": [
+     "B",
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ktk",
+    "collectorNumber": "193",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever one or more cards are put into exile from your graveyard, put that many +1/+1 counters on this creature.",
+       "condition": {
+        "on": "massZone",
+        "what": "exiled",
+        "others": false,
+        "fromZones": [
+         "graveyard"
+        ],
+        "ownedByYou": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1,
+          "times": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "686fe623-ee50-407d-87c9-664fb039f4d9",
+    "oracleId": "917aef2b-0e6d-460e-8745-8da8423d1592",
+    "name": "Riverwheel Sweep",
+    "manaCost": "{2/U}{2/R}{2/W}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Tap target creature. Put three stun counters on it. (If a permanent with a stun counter would become untapped, remove one from it instead.)\nExile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+    "colors": [
+     "R",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "R",
+     "U",
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdm",
+    "collectorNumber": "219",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "tap",
+       "target": 0
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "stun",
+       "count": 3
+      },
+      {
+       "type": "exileTop",
+       "who": "you",
+       "count": 2
+      },
+      {
+       "type": "chooseExiledOne"
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ad4974c8-34c5-4290-b325-7586a67f6d56",
+    "oracleId": "597ca66c-6bb1-4661-8ed9-8236f546e536",
+    "name": "Rust",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Counter target activated ability from an artifact source. (Mana abilities can't be targeted.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "leg",
+    "collectorNumber": "203",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "capacité activée d'une source artifact",
+       "stackAbility": {
+        "activated": true,
+        "sourceTypes": [
+         "artifact"
+        ]
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "counter",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4497a1d7-6604-4f2d-9484-1f1d77a6228f",
+    "oracleId": "ab4b6524-3667-4db3-b5cb-1b02ee944906",
+    "name": "Song of Blood",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Mill four cards. Whenever a creature attacks this turn, it gets +1/+0 until end of turn for each creature card put into your graveyard this way.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "vis",
+    "collectorNumber": "94",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "mill",
+       "who": "you",
+       "count": 4
+      },
+      {
+       "type": "delayedTrigger",
+       "text": "Whenever a creature attacks, it gets +1/+0 until end of turn for each creature card put into your graveyard this way.",
+       "once": false
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "b2223eb8-59f9-489b-a3f3-b6496218cb79",
+    "oracleId": "ba5a2689-3578-4b1a-99d6-6b6d2356330e",
+    "name": "Strongbox Raider",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Orc Pirate",
+    "oracleText": "Raid — When this creature enters, if you attacked this turn, exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Raid"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "96",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Raid — When this creature enters, if you attacked this turn, exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "chooseExiledOne"
+         },
+         {
+          "type": "playExiledThisTurn",
+          "duration": "untilEndOfYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifState": {
+        "condition": {
+         "kind": "player",
+         "whose": "you",
+         "stat": "attackedThisTurn",
+         "min": 1
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "4134a2aa-623c-49fc-bd87-26b861860ad5",
+    "oracleId": "0e5e46e3-f9af-47cc-a740-bf808d5cb4b1",
+    "name": "Tectonic Giant",
+    "manaCost": "{2}{R}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Elemental Giant",
+    "oracleText": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one —\n• This creature deals 3 damage to each opponent.\n• Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "168",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one — • This creature deals 3 damage to each opponent. • Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "~ deals 3 damage to each opponent.",
+           "effects": [
+            {
+             "type": "damageGroup",
+             "amount": 3,
+             "permanents": [],
+             "players": "opponents"
+            }
+           ]
+          },
+          {
+           "label": "Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+           "effects": [
+            {
+             "type": "exileTop",
+             "who": "you",
+             "count": 2
+            },
+            {
+             "type": "chooseExiledOne"
+            },
+            {
+             "type": "playExiledThisTurn",
+             "duration": "untilEndOfYourNextTurn"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature attacks or becomes the target of a spell an opponent controls, choose one — • This creature deals 3 damage to each opponent. • Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+       "condition": {
+        "on": "targeted",
+        "by": "opponent",
+        "spellOnly": true,
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [],
+        "unknown": [],
+        "modes": {
+         "min": 1,
+         "max": 1,
+         "list": [
+          {
+           "label": "~ deals 3 damage to each opponent.",
+           "effects": [
+            {
+             "type": "damageGroup",
+             "amount": 3,
+             "permanents": [],
+             "players": "opponents"
+            }
+           ]
+          },
+          {
+           "label": "Exile the top two cards of your library. Choose one of them. Until the end of your next turn, you may play that card.",
+           "effects": [
+            {
+             "type": "exileTop",
+             "who": "you",
+             "count": 2
+            },
+            {
+             "type": "chooseExiledOne"
+            },
+            {
+             "type": "playExiledThisTurn",
+             "duration": "untilEndOfYourNextTurn"
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "93391c14-a22c-4223-a980-5f98350c6a99",
+    "oracleId": "02a45719-ee4a-49c4-96ec-a140cd6e1547",
+    "name": "The Foretold Soldier",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Creature — Alien Zombie Soldier",
+    "oracleText": "This creature must be blocked if able.\nThis creature can't be blocked by more than one creature.\nWhenever this creature deals damage, exile it face down. It becomes foretold.\nForetell {1}{G} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "who",
+    "collectorNumber": "102",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature deals damage, exile it face down. It becomes foretold.",
+       "condition": {
+        "on": "dealsDamage",
+        "by": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileSelfForetold"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "combatDuty",
+       "duty": "must be blocked if able"
+      },
+      {
+       "kind": "maxBlockers",
+       "n": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "45b5d677-ff77-47ce-8612-bae70c326e4e",
+    "oracleId": "79b69b38-c01d-499a-a865-8c1cecf9fae0",
+    "name": "Tlincalli Hunter // Retrieve Prey",
+    "manaCost": "{5}{G}{G} // {1}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Scorpion Scout // Sorcery — Adventure",
+    "oracleText": "Trample\nOnce each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.\n//\nExile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the creature later from exile.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "682",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7",
+    "faces": [
+     {
+      "name": "Tlincalli Hunter",
+      "manaCost": "{5}{G}{G}",
+      "typeLine": "Creature — Scorpion Scout",
+      "oracleText": "Trample\nOnce each turn, you may pay {0} rather than pay the mana cost for a creature spell you cast from exile.",
+      "power": "7",
+      "toughness": "7",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "normal": "https://cards.scryfall.io/normal/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "large": "https://cards.scryfall.io/large/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499"
+      }
+     },
+     {
+      "name": "Retrieve Prey",
+      "manaCost": "{1}{G}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Exile target creature card from your graveyard. Until the end of your next turn, you may cast that card. (Then exile this card. You may cast the creature later from exile.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "normal": "https://cards.scryfall.io/normal/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "large": "https://cards.scryfall.io/large/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/4/5/45b5d677-ff77-47ce-8612-bae70c326e4e.jpg?1783922499"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "castAltGrant",
+       "cost": "free",
+       "zones": [
+        "exile"
+       ],
+       "spellTypes": [
+        "creature"
+       ],
+       "oncePerTurn": true,
+       "anyTurn": true
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exileGraveyardCard",
+       "target": 0
+      },
+      {
+       "type": "playExiledThisTurn",
+       "duration": "untilEndOfYourNextTurn",
+       "castOnly": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e11dc967-ae38-4c19-bf54-b3209e203b39",
+    "oracleId": "146eb8c8-93d5-4dd5-af7a-46d5acd4a89d",
+    "name": "Vivien, Champion of the Wilds",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Legendary Planeswalker — Vivien",
+    "oracleText": "You may cast creature spells as though they had flash.\n+1: Until your next turn, up to one target creature gains reach and vigilance.\n−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "838",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Until your next turn, up to one target creature gains reach and vigilance.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "reach",
+           "vigilance"
+          ],
+          "duration": "untilYourNextTurn"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−2: Look at the top three cards of your library. Exile one face down and put the rest on the bottom of your library in any order. For as long as it remains exiled, you may cast it if it's a creature spell.",
+       "costText": "−2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "lookTopExileOne",
+          "who": "you",
+          "count": 3,
+          "faceDown": true,
+          "rest": "bottom"
+         },
+         {
+          "type": "playExiledFree",
+          "lands": false,
+          "paid": true,
+          "onlyTypes": [
+           "creature"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "flashFor",
+       "types": [
+        "creature"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b5de7331-d0c6-46a5-b08d-0e032db63223",
+    "oracleId": "a450ef56-8511-43e0-bdca-0c25f54ba338",
+    "name": "Wild-Magic Sorcerer",
+    "manaCost": "{3}{R}",
+    "manaValue": 4,
+    "typeLine": "Creature — Orc Shaman Sorcerer",
+    "oracleText": "The first spell you cast from exile each turn has cascade. (When you cast your first spell from exile, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom in a random order.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "816",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "grantSpellKeyword",
+       "keyword": "Cascade",
+       "types": [],
+       "notTypes": [],
+       "fromExile": true,
+       "firstEachTurn": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "edfd90ee-a142-4a80-b383-802bbee2cef1",
+    "oracleId": "942a318e-90eb-4f10-bb30-2e10f5cc922a",
+    "name": "Xenagos, the Reveler",
+    "manaCost": "{2}{R}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Planeswalker — Xenagos",
+    "oracleText": "+1: Add X mana in any combination of {R} and/or {G}, where X is the number of creatures you control.\n0: Create a 2/2 red and green Satyr creature token with haste.\n−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "853",
+    "duelLegality": "legal",
+    "loyalty": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Add X mana in any combination of {R} and/or {G}, where X is the number of creatures you control.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "manaCombo",
+          "count": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           }
+          },
+          "allowed": [
+           "R",
+           "G"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "0: Create a 2/2 red and green Satyr creature token with haste.",
+       "costText": "0",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "R",
+            "G"
+           ],
+           "subtypes": [
+            "Satyr"
+           ],
+           "keywords": [
+            "Haste"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−6: Exile the top seven cards of your library. You may put any number of creature and/or land cards from among them onto the battlefield.",
+       "costText": "−6",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -6
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "exileTop",
+          "who": "you",
+          "count": 7
+         },
+         {
+          "type": "putExiledLand",
+          "types": [
+           "creature",
+           "land"
+          ],
+          "any": true
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  }
+ ]
+}

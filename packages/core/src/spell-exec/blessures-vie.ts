@@ -740,6 +740,28 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       lifelinkGain(g, b, doneB);
       break;
     }
+    case "tokensFightDifferent": {
+      // Ezuri's Predation : le lanceur associe chaque jeton créé à une créature différente du groupe ; chaque combat se joue ensuite (701.14).
+      const tokens = state.lastObjects.map((id) => g.cards[id]).filter((x): x is CardInstance => !!x && x.zone === "battlefield" && isCreature(g, x));
+      const tokenIds = new Set(tokens.map((t) => t.instanceId));
+      let pool = allMatching(effect.filter).filter((c) => !tokenIds.has(c.instanceId) && isCreature(g, c));
+      const pairs: [CardInstance, CardInstance][] = [];
+      for (const t of tokens) {
+        if (pool.length === 0) break;
+        const pick = pool.length === 1 ? pool[0]!.instanceId : askReplacementChoice(caster.id, `${sourceName} : quelle créature ${cardName(g, t)} doit-il affronter ?`, pool.map((o) => ({ id: o.instanceId, cardId: o.instanceId, label: cardName(g, o) })), pool[0]!.instanceId);
+        pairs.push([t, g.cards[pick]!]);
+        pool = pool.filter((o) => o.instanceId !== pick);
+      }
+      for (const [a, b] of pairs) {
+        if (a.zone !== "battlefield" || b.zone !== "battlefield") continue;
+        log(g, null, `${cardName(g, a)} et ${cardName(g, b)} se battent.`);
+        const doneA = creatureDamage(g, a, { kind: "card", id: b.instanceId }, Math.max(0, creatureStats(g, a).power));
+        const doneB = creatureDamage(g, b, { kind: "card", id: a.instanceId }, Math.max(0, creatureStats(g, b).power));
+        lifelinkGain(g, a, doneA);
+        lifelinkGain(g, b, doneB);
+      }
+      break;
+    }
     case "biteAll": {
       // Nova Flame : la créature ciblée inflige des blessures égales à sa force (après les marqueurs) à chaque autre créature.
       const a = legal[effect.source] ? card(effect.source) : undefined;

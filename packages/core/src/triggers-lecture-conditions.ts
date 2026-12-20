@@ -31,6 +31,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^((?:an?|another) .+? you control) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
   // Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie : « enters from a graveyard » (le permanent arrive depuis un cimetière, 400.6).
   // Flayer of the Hatebound : « this creature or another creature enters from your graveyard » (la carte venait du cimetière de son propriétaire : le contrôleur de la source).
+  // Faldorn, Dread Wolf Herald : « a land you control enters from exile » (la carte arrive depuis l'exil, 400.6).
+  if ((m = /^(.+?) enters(?: the battlefield)? from exile$/i.exec(t))) {
+    const base = parseTriggerCondition(`${m[1]} enters`);
+    return base?.on === "enters" ? { ...base, fromExile: true } : null;
+  }
   if ((m = /^(.+?) enters(?: the battlefield)? from (a|your) graveyard$/i.exec(t))) {
     const orSelf = /^~ or (another .+)$/i.exec(m[1]!);
     const base = parseTriggerCondition(`${m[1]} enters`) ?? (orSelf ? parseTriggerCondition(`${orSelf[1]} enters`) : null);
@@ -450,6 +455,10 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^an? ([a-z]+) counter is removed from ~( while it's exiled)?$/i.exec(t))) return { on: "countersRemoved", kind: m[1]!.toLowerCase(), perCounter: true, ...(m[2] ? { exiled: true } : {}) };
   if ((m = /^one or more (other )?permanents phase out$/i.exec(t))) return { on: "massZone", what: "phasedOut", others: !!m[1] };
   if ((m = /^one or more (other )?cards are put into exile from anywhere$/i.exec(t))) return { on: "massZone", what: "exiled", others: !!m[1] };
+  // Laelia, the Blade Reforged : « one or more cards are put into exile from your library and/or your graveyard ».
+  if ((m = /^one or more cards are put into exile from your (library|graveyard)(?: and\/or your (library|graveyard))?$/i.exec(t))) {
+    return { on: "massZone", what: "exiled", others: false, fromZones: [m[1]!.toLowerCase() as "library" | "graveyard", ...(m[2] ? [m[2].toLowerCase() as "library" | "graveyard"] : [])], ownedByYou: true };
+  }
   if (/^~ is dealt damage$/i.test(t)) return { on: "damaged" };
   // Rona, Herald of Invasion : « a source deals damage to ~ » (« that source's controller » : le contrôleur de la source, `eventPlayerId`).
   if (/^a source deals damage to ~$/i.test(t)) return { on: "damaged", sourceController: true };
@@ -673,6 +682,13 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
     const b = parseTriggerCondition(`${entersOrAttacks[1]} attacks`);
     if (a && b) return [a, b];
   }
+  // Tectonic Giant : « ~ attacks or becomes the target of a spell an opponent controls » : deux événements, une même capacité.
+  const attacksOrTargeted = /^(.+?) attacks or (becomes the target of .+)$/i.exec(text.trim());
+  if (attacksOrTargeted) {
+    const a = parseTriggerCondition(`${attacksOrTargeted[1]} attacks`);
+    const b = parseTriggerCondition(`${attacksOrTargeted[1]} ${attacksOrTargeted[2]}`);
+    if (a && b) return [a, b];
+  }
   // Mirkwood Bats : « you create or sacrifice a token » : deux événements, une même capacité.
   const createOrSacrifice = /^you create or sacrifice an? (creature )?token$/i.exec(text.trim());
   if (createOrSacrifice) {
@@ -687,7 +703,7 @@ export function parseTriggerConditions(text: string): TriggerCondition[] | null 
     if (a && b) return [a, b];
   }
   // Staff of the Mind Magus : « you cast a blue spell or an Island you control enters ».
-  const castOrEnters = /^(you cast .+? spell) or (an? .+ enters)$/i.exec(text.trim());
+  const castOrEnters = /^(you cast .+?) or (an? .+ enters(?: from exile)?)$/i.exec(text.trim());
   if (castOrEnters) {
     const a = parseTriggerCondition(castOrEnters[1]!);
     const b = parseTriggerCondition(castOrEnters[2]!);

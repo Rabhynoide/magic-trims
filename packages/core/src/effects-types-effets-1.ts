@@ -84,7 +84,7 @@ export type EffectPart1 =
   /** Radiation (725.? / 702 « rad counters ») : au début de la phase principale précombat, meuler autant de cartes que de marqueurs rad ; chaque carte non-terrain fait perdre 1 PV et retire un marqueur. */
   | { type: "radiation" }
   /** Capacité retardée sur plusieurs objets (603.7) : « At the beginning of the end step, exile / sacrifice / return those objects ». */
-  | { type: "delayedBatch"; action: "exile" | "sacrifice" | "returnHand" | "returnBattlefield" | "phaseOut"; tapped?: boolean; extraCounters?: boolean; /** Vanish into Memory : « If you do, discard cards equal to that creature's toughness » (endurance une fois revenue). */ discardToughness?: boolean }
+  | { type: "delayedBatch"; action: "exile" | "sacrifice" | "returnHand" | "returnBattlefield" | "phaseOut" | /** Glimpse the Impossible : « put them into your graveyard » (celles qui sont encore exilées). */ "toGraveyard"; tapped?: boolean; extraCounters?: boolean; /** Vanish into Memory : « If you do, discard cards equal to that creature's toughness » (endurance une fois revenue). */ discardToughness?: boolean }
   /** Vitesse (702.179) : « increase your speed by 1 » (jusqu'à 4). */
   | { type: "increaseSpeed" }
   /** L'Anneau (niveau 3) : « that creature's controller sacrifices it at end of combat » (la créature de l'événement). */

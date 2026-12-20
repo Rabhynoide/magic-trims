@@ -269,6 +269,22 @@ export function lirePreventionFinTour(c: Lecture): boolean {
       return true;
     }
   }
+  // Glimpse the Impossible : « At the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard, then create … for each card put into your graveyard this way. »
+  if ((m = /^at the beginning of the next end step, if any of those cards remain exiled, put them into your graveyard(?:, then (create .+ for each card put into your graveyard this way))?$/i.exec(s)) && (prev?.type === "exileTop" || prev?.type === "playExiledThisTurn")) {
+    result.effects.push({ type: "delayedAtEnd", action: "toGraveyard", of: "exiledThisWay", ...(m[1] ? { then: m[1] } : {}) });
+    return true;
+  }
+  // … puis la suite coupée par la lecture : « create … for each card put into your graveyard this way. Those tokens have "…" ».
+  if (prev?.type === "delayedAtEnd" && prev.action === "toGraveyard") {
+    if (!prev.then && /^create .+ for each card put into your graveyard this way$/i.test(s)) {
+      prev.then = s;
+      return true;
+    }
+    if (prev.then && !prev.thenGrant && (m = /^those tokens have "([^"]+?)\.?"$/i.exec(s))) {
+      prev.thenGrant = m[1]!;
+      return true;
+    }
+  }
   // Semester's End : « Each of them enters with an additional +1/+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker. »
   if (/^each of them enters with an additional \+1\/\+1 counter on it if it's a creature and an additional loyalty counter on it if it's a planeswalker$/i.test(s) && prev?.type === "delayedAtEnd" && prev.action === "returnBattlefield") {
     prev.extraCounters = true;

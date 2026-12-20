@@ -461,9 +461,14 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^until end of turn, you may play (?:it|that card) without paying its mana cost$/i.test(s)) return [{ type: "playExiledThisTurn", free: true }];
   // Breeches, Brazen Plunderer : « You may play those cards this turn, and you may spend mana as though it were mana of any color to cast those spells. »
   if (/^you may play (?:them|that card|those cards) (?:this turn|until end of turn),? and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells)$/i.test(s)) return [{ type: "playExiledThisTurn", anyColor: true }];
-  if (/^until the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn" }];
+  // Tectonic Giant : « Exile the top two cards of your library. Choose one of them. »
+  if (/^choose one of them$/i.test(s)) return [{ type: "chooseExiledOne" }];
+  // Escape to the Wilds : « You may play cards exiled this way until the end of your next turn. »
+  if (/^(?:until the end of your next turn, )?you may play (?:them|the exiled cards?|that card|those cards|cards exiled this way)(?: until the end of your next turn)?$/i.test(s) && /until the end of your next turn/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn" }];
   // Ob Nixilis, Captive Kingpin : « Until your next end step, you may play that card. » (la permission finit quand cette étape commence).
   if (/^until your next end step, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilYourNextEndStep" }];
+  // Retrieve Prey : « Until the end of your next turn, you may cast that card. » (sorts seulement).
+  if (/^until the end of your next turn, you may cast (?:it|that card|them|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn", castOnly: true }];
   // Chandra, Hope's Beacon : « Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards. »
   if (/^until the end of your next turn, you may cast an instant or sorcery spell from among (?:those|the) exiled cards$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn", castOnly: true, onlyTypes: ["instant", "sorcery"] }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
@@ -517,6 +522,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
     return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifPaid: false }];
   }
+  // Glimpse the Impossible : « put those objects into your graveyard » (texte de la capacité retardée ; les cartes encore exilées).
+  if (/^put those objects into your graveyard$/i.test(s)) return [{ type: "delayedBatch", action: "toGraveyard" }];
   if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();
     return [{ type: "delayedBatch", action: w === "exile" ? "exile" : w === "sacrifice" ? "sacrifice" : w === "return to hand" ? "returnHand" : w === "phase out" ? "phaseOut" : "returnBattlefield", ...(m[2] ? { tapped: true } : {}), ...(m[3] && /^return to the battlefield/.test(w) ? { discardToughness: true } : {}), ...(m[4] ? { extraCounters: true } : {}) }];
@@ -771,7 +778,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (n && (!p || !t || p === t)) return [{ type: "pumpEvent", power: 0, toughness: 0, x: { amount: { q: { sharedTypeAttackers: true }, times: Math.abs(n), ...(n < 0 ? { negative: true } : {}) }, power: p !== 0, toughness: t !== 0 } }];
   }
   // Obligations de blocage (509.1c) : « ~ must be blocked this turn if able », « All creatures able to block ~ this turn do so ».
-  if ((m = /^(?:~|it|this creature) must be blocked (?:this turn |this combat )?if able$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
+  if ((m = /^(?:~|it|this creature) must be blocked (?:this turn |this combat |each combat this turn )?if able$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [MUST_BE_BLOCKED] }];
   if ((m = /^all creatures able to block (?:~|it|this creature)(?: this turn)? do so$/i.exec(s))) return [{ type: "pumpSelf", power: 0, toughness: 0, keywords: [ALL_MUST_BLOCK] }];
   // « ~ can't be blocked this turn », « ~ gets +1/+0 and can't be blocked this turn ».
   if ((m = /^~ (?:gets ([+-]\d+)\/([+-]\d+) and )?can't be blocked this turn$/i.exec(s))) {

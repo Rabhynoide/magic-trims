@@ -280,6 +280,16 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       }
       break;
     }
+    case "chooseExiledOne": {
+      // Tectonic Giant : le joueur choisit une des cartes exilées par l'effet précédent ; les autres restent exilées, sans permission.
+      const options = state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile");
+      if (options.length > 1) {
+        const pick = askReplacementChoice(caster.id, `${sourceName} : choisis une des cartes exilées (tu pourras la jouer).`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
+        state.exiledThisWay = [pick];
+        log(g, null, `${caster.name} choisit ${cardName(g, g.cards[pick]!)} (${sourceName}).`);
+      } else state.exiledThisWay = options;
+      break;
+    }
     case "playExiledThisTurn": {
       const names: string[] = [];
       for (const id of state.exiledThisWay) {
@@ -334,6 +344,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         const isLand = /\bLand\b/.test(faceTypeLine(g, c, 0));
         if (isLand && !effect.lands) continue;
         if (effect.landsOnly && !isLand) continue;
+        if (effect.onlyTypes && !effect.onlyTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(faceTypeLine(g, c, 0)))) continue;
         if (effect.notTypes?.some((t) => new RegExp(`\\b${t}\\b`, "i").test(faceTypeLine(g, c, 0)))) continue;
         c.castPermission = { free: !effect.landsOnly && !effect.paid, turn: g.turn.number, ...(effect.thisTurn ? {} : { lasting: true }), reason: sourceName, caster: caster.id, ...(effect.lands ? { lands: true } : {}), ...(effect.anyType ? { anyType: true } : {}), ...(effect.anyColor ? { anyColor: true } : {}), ...(by ? { untilNextExileBy: by } : {}) };
       }

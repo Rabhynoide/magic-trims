@@ -167,7 +167,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       given: a === "given" ? given() : 0,
       devotion: a === "devotion" || a === "-devotion" ? devotion() : 0,
       count: (filter, all, ofPlayer) => {
-        if (ofPlayer === undefined) return (all ? allMatching(filter) : controlledMatching(filter)).length;
+        // Ezuri's Predation : « for each creature your opponents control » : un filtre qui nomme un autre contrôleur que « you » compte tous les permanents.
+        if (ofPlayer === undefined) return (all || (filter.controller !== undefined && filter.controller !== "you") ? allMatching(filter) : controlledMatching(filter)).length;
         // « for each Zombie that player controls » : les permanents du joueur ciblé (ou de l'événement).
         const who = ofPlayer === "event" ? eventPlayer : player(ofPlayer);
         return who ? who.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, { ...filter, controller: "you" }, who.id)).length : 0;
