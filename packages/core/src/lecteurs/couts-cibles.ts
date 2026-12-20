@@ -509,7 +509,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
   }
   if (/^at the beginning of the next end step, sacrifice that token unless you pay an amount of \{E\} equal to its mana value$/i.test(s) && ["copyTarget", "token"].includes(result.effects.at(-1)?.type ?? "") || (/^at the beginning of the next end step, sacrifice that token unless you pay an amount of \{E\} equal to its mana value$/i.test(s) && result.effects.at(-1)?.type === "playerCounters" && ["copyTarget", "token"].includes(result.effects.at(-2)?.type ?? ""))) {
     // Satya : « You get {E}{E}. At the beginning of the next end step, sacrifice that token unless you pay … » (le jeton créé plus haut).
-    result.effects.push({ type: "delayedAtEnd", action: "sacrifice", unlessEnergyMv: true });
+    result.effects.push({ type: "delayedAtEnd", action: "sacrifice", unless: { payer: "you", energy: "manaValue" } });
     return true;
   }
   if (/^(?:sacrifice (?:it|that (?:creature|artifact|permanent)) at the beginning of the next end step|at the beginning of the next end step, sacrifice (?:it|that (?:creature|artifact|permanent)))$/i.test(s) && result.effects.at(-1)?.type === "putFromHand") {
