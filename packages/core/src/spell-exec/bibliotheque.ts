@@ -546,7 +546,8 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         break;
       }
       g.rngState = shuffleInPlace(rest, g.rngState);
-      for (const x of rest) moveCardTo(g, x, "library", "bottom");
+      // Ryan Sinclair : la carte trouvée, si elle n'est pas lancée (`castFree.rest`), se mêle au hasard à celles mises dessous ici.
+      state.revealedToBottom = rest.map((x) => moveCardTo(g, x, "library", "bottom").instanceId);
       break;
     }
     case "revealedDamagesOpponents": {

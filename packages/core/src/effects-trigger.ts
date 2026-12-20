@@ -440,7 +440,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile all opponents' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: "opponents" }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
-  if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && typeof amount(m[1]!) === "number") {
+  // Epic Experiment : « Exile the top X cards of your library » (le X du sort).
+  if ((m = new RegExp(`^exile the top ${NUM} cards? of your library$`, "i").exec(s)) && (typeof amount(m[1]!) === "number" || amount(m[1]!) === "X")) {
     return [{ type: "exileTop", who: "you", count: amount(m[1]!) }];
   }
   if (RE_EXILER_DESSUS_BIBLIOTHEQUE.test(s)) return [{ type: "exileTop", who: "you", count: 1 }];

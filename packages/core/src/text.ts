@@ -45,6 +45,8 @@ function namesToTilde(oracleText: string, cardName: string): string {
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
+  // Ryan Sinclair : « less than or equal to Ryan's power » : la force ou l'endurance de la carte, sous son nom court.
+  if (shortTwo) text = text.replace(new RegExp(`\\b${shortTwo}'s (power|toughness)\\b`, "g"), "~'s $1");
   return text;
 }
 

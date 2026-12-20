@@ -816,7 +816,9 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         break;
       }
       // 614 : « exile it instead » / « put it on top of its owner's library instead ».
-      moveCardTo(g, c.instanceId, effect.instead === "exile" ? "exile" : effect.instead === "libraryTop" ? "library" : "graveyard", "top");
+      const moved = moveCardTo(g, c.instanceId, effect.instead === "exile" ? "exile" : effect.instead === "libraryTop" ? "library" : "graveyard", "top");
+      // Transcendent Dragon : « … exile it instead …, then you may cast it » : la carte exilée ainsi (`castFree`).
+      if (effect.instead === "exile" && moved.zone === "exile") state.exiledThisWay = [moved.instanceId];
       log(g, null, `${name} est contré(e)${effect.instead === "exile" ? " et exilé(e)" : effect.instead === "libraryTop" ? " et remis(e) sur le dessus de sa bibliothèque" : ""}.`);
       break;
     }

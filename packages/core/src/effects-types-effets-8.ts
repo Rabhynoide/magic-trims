@@ -1,7 +1,8 @@
 import { amount } from "./effects-filters.js";
-import { type Amount, type Who } from "./effects-types-quantites.js";
+import { type Amount, type BorneMv, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
 import { type CopyExcept, type TokenSpec } from "./effects-types-sorts.js";
+import { type Effect } from "./effects-types-condition.js";
 import { type EffectPart1 } from "./effects-types-effets-1.js";
 import { type EffectPart2 } from "./effects-types-effets-2.js";
 import { type EffectPart3 } from "./effects-types-effets-3.js";
@@ -206,7 +207,42 @@ export type EffectPart8 =
    * (`aura`), « then attach any number of Equipment that were attached to it to that creature » (`equipment`) : les objets attachés à la créature morte
    * (dernière information connue), chacun au choix du contrôleur ; une Aura qui ne peut pas enchanter la cible reste au cimetière (303.4).
    */
-  | { type: "attachedOfEventTo"; target: number; kind: "aura" | "equipment" };
+  | { type: "attachedOfEventTo"; target: number; kind: "aura" | "equipment" }
+  /**
+   * Brique commune « lancer sans payer » (608.2g) : pendant la résolution, le lanceur choisit un sort (ou `any` : autant qu'il veut, un à la fois)
+   * parmi des cartes d'une zone, filtrées par `filter`, et le lance sans payer son coût de mana ; refusé, il reste où il est (ou va avec `rest`).
+   * Electrodominance (main, « mana value X or less »), Diviner of Mist (son cimetière), Spectral Arcanist (un cimetière), Herald of Amity
+   * (cartes exilées par l'effet précédent), Velomachus Lorehold (« look at the top seven cards »), Rashmi (« reveal the top card … if it's a
+   * spell with lesser mana value »), Forger's Foundry (cartes exilées avec la source, `any`).
+   */
+  | {
+      type: "castFree";
+      /**
+       * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
+       * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
+       */
+      from: "hand" | "graveyard" | "graveyards" | "thisWay" | "libraryTop" | "exiledWith";
+      count?: Amount;
+      reveal?: boolean;
+      filter: FiltreLancerGratuit;
+      any?: boolean;
+      /** « If that spell would be put into a graveyard, exile it instead » (614.1a). */
+      exileInstead?: boolean;
+      /** Les autres cartes (et celle qui n'est pas lancée) : « Put the rest on the bottom of your library in a random order », « … into your hand ». */
+      rest?: "bottom" | "hand" | "graveyard";
+      /** « If you don't [cast it], put that card into your hand / draw a card » : effets appliqués si aucun sort n'est lancé ainsi. */
+      ifNotCast?: Effect[];
+    };
+
+/** Filtre d'un lancer gratuit : types (« an instant or sorcery spell »), sous-type (« an Aura spell »), borne de valeur de mana, parité (« if its mana value is odd »), type partagé avec un autre objet (Baral and Kari Zev, Counterlash). */
+export interface FiltreLancerGratuit {
+  types?: string[];
+  subtype?: string;
+  mv?: BorneMv;
+  odd?: boolean;
+  /** « that shares a card type with it » : le sort de l'événement (Baral and Kari Zev) ou une cible (son numéro : Counterlash, le sort contré). */
+  sharesTypeWith?: "event" | number;
+}
 
 
 export type EffectBase = EffectPart1 | EffectPart2 | EffectPart3 | EffectPart4 | EffectPart5 | EffectPart6 | EffectPart7 | EffectPart8;
