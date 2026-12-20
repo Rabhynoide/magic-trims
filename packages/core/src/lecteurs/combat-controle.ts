@@ -118,6 +118,13 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "fightSelf", b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] === "another " ? { another: true } : m[1] ? { upTo: true } : {}) }) });
     return true;
   }
+  // Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » :
+  // « it » en tête de la première phrase d'un déclencheur = la créature de l'événement.
+  if ((m = /^(?:(?:you may )?have it fight|it fights) (up to one )?target (creature.*)$/i.exec(s)) && result.effects.length === 0 && result.targets.length === 0 && c.index === 0 && parsePermanentFilter(m[2]!)) {
+    const filter = parsePermanentFilter(m[2]!)!;
+    result.effects.push({ type: "fightSelf", event: true, b: target({ label: permanentLabel(filter), permanent: filter, ...(m[1] ? { upTo: true } : {}) }) });
+    return true;
+  }
   if ((m = /^(?:then )?it fights (up to one )?target (creature.*)$/i.exec(s)) && lastFightable() < 0 && result.effects.at(-1)?.type === "counterSelf" && parsePermanentFilter(m[2]!)) {
     // Ace, Fearless Rebel : « put a +1/+1 counter on ~, then it fights up to one target creature defending player controls » (« it » : la source).
     const filter = parsePermanentFilter(m[2]!)!;
@@ -356,6 +363,11 @@ export function lireCombatControle(c: Lecture): boolean {
       (result.effects.at(-1) as Extract<Effect, { type: "takeControl" }>).keywords = kws;
       return true;
     }
+  }
+  // Hunter's Axe : « it gains your choice of trample or deathtouch until end of turn » (choix du contrôleur à la résolution).
+  if ((m = /^(?:it|that creature) gains your choice of ([a-z ]+?) or ([a-z ]+?) until end of turn$/i.exec(s)) && result.targets.length === 0 && KEYWORD_HELP[m[1]!.toLowerCase()] && KEYWORD_HELP[m[2]!.toLowerCase()]) {
+    result.effects.push({ type: "pumpEvent", power: 0, toughness: 0, keywords: [], chooseKeyword: [m[1]!.toLowerCase(), m[2]!.toLowerCase()] });
+    return true;
   }
   if ((m = /^(?:it|that creature|that [A-Z][a-z]+) gains (.+?) until end of turn$/i.exec(s)) &&
     result.targets.length === 0 &&

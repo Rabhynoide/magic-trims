@@ -5,7 +5,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | Règle | St. | Où | Écart | Issue |
 |---|---|---|---|---|
 | 603.2 / 603.3 mise sur la pile à la prochaine priorité | R | `red.flushTriggers` | Aucune perdue : simple garde-fou mémoire à 2 000 par lot (`MAX_TRIGGERS_PER_ACTION`, 50 avant #619) | |
-| 603.6a / 310.12 capacité d'arrivée d'un Siège (« When this Siege enters, … », Invasion of …) | R | `selfToTilde` (`text.ts`) lit « this Siege » / « this battle » comme « ~ » | avant le moteur 155 la ligne n'était jamais lue (22 cartes comptées « full » à tort, trouvé par le test aller-retour #845) ; corps encore non lus : 10 Sièges (voir #845) | #845 |
+| 603.6a / 310.12 capacité d'arrivée d'un Siège (« When this Siege enters, … », Invasion of …) | R | `selfToTilde` (`text.ts`) lit « this Siege » / « this battle » comme « ~ » | avant le moteur 155 la ligne n'était jamais lue (22 cartes comptées « full » à tort, trouvé par le test aller-retour #845) ; corps encore non lus : Regatha, Tarkir, Kaldheim, Gobakhan, Arcavios, Lorwyn (cartes « partial » depuis le moteur 156) | #845 |
 | 603.3b ordre APNAP entre contrôleurs | R | `flushTriggers` (tri par `priorityUnits`) | | |
 | 603.3b ordre choisi par un même contrôleur | R | `flushTriggers`, `GameState.triggerOrder`, action `orderTriggers` | le contrôleur ordonne ses déclencheurs simultanés ; bot et chrono gardent l'ordre actuel | |
 | 603.3d cibles choisies à la mise sur la pile | P | `assignAbilityTargets`, `exchangePairLegal` | choisies d'office quand un seul choix ; sinon `needsTargets` ; la relation d'un échange de contrôle (valeur de mana, type partagé) fait partie du ciblage | |

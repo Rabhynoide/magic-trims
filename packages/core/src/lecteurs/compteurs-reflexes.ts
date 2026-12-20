@@ -165,6 +165,8 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     const mayBody = may ? parseSpellEffects(may[1]!.charAt(0).toUpperCase() + may[1]!.slice(1), "~") : undefined;
     const optional = !!mayBody && mayBody.unknown.length === 0 && mayBody.effects.length > 0;
     const body = optional ? mayBody! : parseSpellEffects(m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1), "~");
+    // Back for More : « When you do, it fights … » : « it » est l'objet de l'effet précédent, pas la créature d'un événement (non lu).
+    if (body.effects.some((e) => e.type === "fightSelf" && e.event)) return false;
     // Regenerations Restored : « Then if ~ has no time counters on it, exile it. When you do, … » : la capacité réflexe suit la même condition.
     const before = result.effects.at(-1);
     result.effects.push({ type: "reflexive", effects: { targets: body.targets, effects: body.effects, unknown: [] }, ...(before?.type === "exileSelfPermanent" || before?.type === "payEnergy" || before?.type === "mayPayCost" ? { afterCost: true } : {}), ...(optional ? { optional: true as const } : {}) });

@@ -171,7 +171,10 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^\{T\}: Add one mana of any of the exiled card's colors\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   if (grantedManaAbility(line)) return { title: "Capacité de mana donnée", status: "auto" };
   if (manaTapEffect(line)) return { title: "Mana en plus", status: "auto" };
-  if (abilities.triggers.length > 0) return { title: "Capacité déclenchée", status: "auto" };
+  // Une partie de la ligne non lue (Siège : la capacité inhérente 310.12b est toujours ajoutée ; Équipement : « gets +1/+1 and has "…" »
+  // dont la capacité donnée n'est pas lue) : la ligne n'est que partielle, même si une capacité a été lue (#845).
+  const partial = (title: string): LineStatus => ({ title, status: "partial", manual: abilities.unknown });
+  if (abilities.triggers.length > 0) return abilities.unknown.length > 0 ? partial("Capacité déclenchée") : { title: "Capacité déclenchée", status: "auto" };
   const activated = abilities.activated[0];
   if (activated) {
     const title = activated.equip ? "Équipement" : activated.cost.loyalty !== undefined ? "Capacité de loyauté" : activated.mana ? "Capacité de mana" : "Capacité activée";
@@ -180,7 +183,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
     // Le coût est payé par le moteur ; l'effet (ou une partie) reste à faire à la main.
     return { title, status: "partial", manual: unknown };
   }
-  if (abilities.statics.length > 0) return { title: "Effet statique", status: "auto" };
+  if (abilities.statics.length > 0) return abilities.unknown.length > 0 ? partial("Effet statique") : { title: "Effet statique", status: "auto" };
   const title = /^(When|Whenever|At) /.test(line) ? "Capacité déclenchée" : /^[^"]*:/.test(line) ? "Capacité activée" : "Capacité";
   return { title, status: "manual" };
 }

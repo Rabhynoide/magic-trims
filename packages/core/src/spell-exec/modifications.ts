@@ -412,14 +412,23 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
       // « for each … », « where X is … » : la quantité est lue à la résolution.
-      const xv = effect.x ? amountOf(effect.x.amount) : 0;
+      let xv = effect.x ? amountOf(effect.x.amount) : 0;
+      // Sigil of Valor : « it gets +1/+1 … for each other creature you control » : « other » se rapporte à la créature de l'événement,
+      // pas à la source de la capacité (l'Équipement) : la créature qui reçoit le bonus ne se compte pas.
+      const counted = effect.type === "pumpEvent" && effect.x && typeof effect.x.amount === "object" && "q" in effect.x.amount ? (effect.x.amount.q as { count?: { kind?: string; filter?: { types?: string[]; whose?: string; others?: boolean } } }).count : undefined;
+      const f = counted?.kind === "permanents" ? counted.filter : undefined;
+      // Seulement le cas simple « each other creature you control » (aucun autre critère à vérifier sur la créature qui reçoit le bonus).
+      if (f?.others && f.whose === "you" && f.types?.length === 1 && f.types[0] === "creature" && Object.keys(f).every((k) => ["types", "whose", "others", "notTypes"].includes(k)) && ability && pumped.instanceId !== ability.sourceId && pumped.controllerId === caster.id && isCreature(g, pumped)) xv = Math.max(0, xv - 1);
       const dPower = effect.power + (effect.x?.power ? xv : 0);
       const dToughness = effect.toughness + (effect.x?.toughness ? xv : 0);
       addPtBoost(g, pumped, dPower, dToughness);
-      if (effect.keywords?.length) grantKeywords(g, pumped, effect.keywords);
+      const keywords = effect.type === "pumpEvent" && effect.chooseKeyword
+        ? [askReplacementChoice(caster.id, `${sourceName} : choisis une capacité`, effect.chooseKeyword.map((k) => ({ id: k, label: KEYWORD_HELP[k]?.name ?? k })), effect.chooseKeyword[0]!)]
+        : effect.keywords;
+      if (keywords?.length) grantKeywords(g, pumped, keywords);
       if (effect.lose?.length) loseKeywordsUntil(g, pumped, effect.lose);
       const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
-      const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(effect.keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
+      const parts = [...(dPower || dToughness ? [`${sign(dPower)}/${sign(dToughness)}`] : []), ...(keywords ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k)];
       const lost = (effect.lose ?? []).map((k) => KEYWORD_HELP[k]?.name.toLowerCase() ?? k);
       log(g, null, `${cardName(g, liveCard(g, pumped))} ${parts.length > 0 ? `gagne ${parts.join(" et ")}` : ""}${parts.length > 0 && lost.length > 0 ? " et " : ""}${lost.length > 0 ? `perd ${lost.join(" et ")}` : ""} jusqu'à la fin du tour.`);
       break;

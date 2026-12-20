@@ -67,7 +67,8 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
     const choice = /^(As .+? enters, choose [A-Z][A-Za-z]+ or [A-Z][A-Za-z]+\.)\s*(•.+)$/.exec(raw.trim());
     if (choice) {
       const bullets = choice[2]!.split("•").map((b) => b.trim()).filter(Boolean).map((b) => /^([A-Z][A-Za-z]+) — (.+)$/.exec(b));
-      if (bullets.every((b) => b)) return [choice[1]!, ...bullets.map((b) => `\u0001${b![1]!}\u0001${b![2]!}`)];
+      // Frontier Siege : le texte d'un choix passe aussi par les synonymes de ligne (« each of your main phases » → deux déclencheurs).
+      if (bullets.every((b) => b)) return [choice[1]!, ...bullets.flatMap((b) => (V.noLineRewrite ? [b![2]!] : rewriteLine(b![2]!)).map((l) => `\u0001${b![1]!}\u0001${l}`))];
     }
     // Umbral Mantle : « Equipped creature has "{3}, {Q}: This creature gets +2/+2 until end of turn." » : une capacité de l'équipement, dont le coût dégage la créature équipée.
     const grantedQ = /^Equipped creature has "((?:\{[^}]+\}, )*\{Q\}(?:, \{[^}]+\})*: .+?)\.?"\.?(?: \(.*\))?$/.exec(raw.trim());

@@ -57,7 +57,7 @@ export type EffectPart8 =
   /** « It fights target creature » : chacune inflige à l'autre des blessures égales à sa force. */
   | { type: "fight"; a: number; b: number }
   /** Brash Taunter : « ~ fights another target creature » : la source (permanent de la capacité, ou le sort lui-même s'il est sur le champ) se bat. */
-  | { type: "fightSelf"; b: number }
+  | { type: "fightSelf"; b: number; /** Frontier Siege : « Whenever a creature you control with flying enters, you may have it fight target creature you don't control » (la créature de l'événement, pas la source). */ event?: boolean }
   /**
    * Rabid Bite : « Target creature you control deals damage equal to its power to target creature you don't control. »
    * (pas de riposte, contrairement à `fight`). `trampleExcess` (Ram Through) : si `a` a le piétinement, le surplus va au contrôleur de `b`.
