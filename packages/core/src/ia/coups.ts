@@ -701,16 +701,25 @@ function costVariants(ctx: Ctx, card: CardInstance, effects: ReturnType<typeof s
     if (altTap.length === count) offer(ctx, { ...action, altTap });
     return;
   }
-  if (effects?.sacrifice) {
-    for (const sacrifice of mine.filter((id) => matchesPermanent(g, g.cards[id]!, effects.sacrifice!, playerId))) offer(ctx, { ...action, sacrifice });
-    return;
-  }
-  if (effects?.tapCost) {
-    for (const tapCost of mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, effects.tapCost!, playerId))) offer(ctx, { ...action, tapCost });
-    return;
-  }
+  // Sort de permanent (Goremand) : pas d'effets de sort, le coût est lu sur le texte imprimé (comme `castSpell`).
   const faceData = g.cardData[card.cardId]?.faces?.[action.face ?? card.faceIndex] ?? g.cardData[card.cardId];
-  const additional = effects?.additionalCosts ?? printedAdditionalCost(faceData?.oracleText ?? "")?.additional;
+  const printed = effects ? null : printedAdditionalCost(faceData?.oracleText ?? "");
+  const sacrificeFilter = effects?.sacrifice ?? printed?.sacrifice;
+  if (sacrificeFilter) {
+    for (const sacrifice of mine.filter((id) => matchesPermanent(g, g.cards[id]!, sacrificeFilter, playerId))) offer(ctx, { ...action, sacrifice });
+    return;
+  }
+  const tapFilter = effects?.tapCost ?? printed?.tapCost;
+  if (tapFilter) {
+    for (const tapCost of mine.filter((id) => !g.cards[id]!.tapped && matchesPermanent(g, g.cards[id]!, tapFilter, playerId))) offer(ctx, { ...action, tapCost });
+    return;
+  }
+  // Thrill of Possibility : « discard a card » seul est lu par `discardCost`, pas par `additionalCosts`.
+  if (effects?.discardCost || printed?.discard) {
+    for (const discardCost of g.players[playerId]!.zones.hand.filter((id) => id !== card.instanceId)) offer(ctx, { ...action, discardCost });
+    return;
+  }
+  const additional = effects?.additionalCosts ?? printed?.additional;
   if (additional?.length) {
     // Coûts supplémentaires (défausse, exil, sacrifice de plusieurs permanents, renvoi en main…) : les cartes à choisir
     // pour chaque coût (la variante « payer le mana à la place » quand elle existe, puis quelques choix de cartes).

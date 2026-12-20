@@ -8,6 +8,7 @@ import { faceTypeLine } from "./reducer-mana.js";
 import { cardName, drawCards, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { moveCardTo } from "./reducer-zones.js";
+import { lifeLocked } from "./reducer-permanents.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
@@ -96,8 +97,8 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   }
   if (effect.type === "payLifeOrTop") {
     const options = (card.choices?.[index - 1] ?? []).filter((id) => g.cards[id]?.zone === "hand");
-    // On ne paie des points de vie que si on les a (règle 119.4).
-    const affordable = controller.life > 0 ? Math.floor(controller.life / effect.life) : 0;
+    // On ne paie des points de vie que si on les a (règle 119.4), et si ils peuvent changer (119.8).
+    const affordable = controller.life > 0 && !lifeLocked(g, controller.id) ? Math.floor(controller.life / effect.life) : 0;
     const max = Math.min(options.length, affordable);
     if (max === 0) {
       card.choices = { ...(card.choices ?? {}), [index]: [] };
