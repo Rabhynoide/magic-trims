@@ -492,7 +492,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
           playerId: caster.id,
           turn: g.turn.number,
           onlyCard: true,
-          ...(effect.untilNextTurn ? { untilNextTurn: true } : {}),
+          ...(effect.duration === "untilYourNextTurn" ? { untilNextTurn: true } : {}),
           ...(effect.once ? {} : { repeat: true }),
         });
         break;
@@ -510,8 +510,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
         cardId: t?.kind === "card" ? t.id : source.instanceId,
         step: "event",
         playerId: caster.id,
-        ...(until || effect.forever ? {} : { turn: g.turn.number }),
-        ...(effect.forever ? { forever: true } : {}),
+        ...(until || effect.duration === "forever" ? {} : { turn: g.turn.number }),
+        ...(effect.duration === "forever" ? { forever: true } : {}),
         ...(t ? { onlyCard: true } : {}),
         ...(effect.once ? {} : { repeat: true }),
       });

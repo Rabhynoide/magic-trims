@@ -120,7 +120,7 @@ export function lireAnimation(c: Lecture): boolean {
     const prevTarget = !m[3] && result.targets.at(-1)?.permanent ? result.targets.length - 1 : -1;
     if ((m[3] && filter) || prevTarget >= 0) {
       const t = filter ? target({ label: permanentLabel(filter), permanent: filter }) : prevTarget;
-      result.effects.push({ type: "addCardTypes", target: t, types: [m[4]!.toLowerCase() === "artifact" ? "Artifact" : "Enchantment"], ...(!m[1] && !m[5] ? { forever: true } : {}) });
+      result.effects.push({ type: "addCardTypes", target: t, types: [m[4]!.toLowerCase() === "artifact" ? "Artifact" : "Enchantment"], ...(!m[1] && !m[5] ? { duration: "forever" as const } : {}) });
       return true;
     }
   }

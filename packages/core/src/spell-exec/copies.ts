@@ -481,13 +481,13 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       for (const id of g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield)) {
         const other = editCard(g, id);
         if (id === src.instanceId || (effect.others ? !matchesPermanent(g, other, effect.others, caster.id) : !isCreature(g, other))) continue;
-        if (!effect.forever) other.tempCopyRevert ??= other.cardId;
+        if (effect.duration !== "forever") other.tempCopyRevert ??= other.cardId;
         other.copyBaseId ??= other.cardId;
         other.cardId = copyId;
         other.faceIndex = 0;
         n++;
       }
-      log(g, null, `${plural(n, effect.others ? "permanent devient" : "créature devient", effect.others ? "permanents deviennent" : "créatures deviennent")} une copie de ${cardName(g, src)}${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${plural(n, effect.others ? "permanent devient" : "créature devient", effect.others ? "permanents deviennent" : "créatures deviennent")} une copie de ${cardName(g, src)}${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "copySelfOrLandType": {
@@ -582,11 +582,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       const copyId = copyDataWith(g, values.dataId, values.faceIndex, except);
       const before = cardName(g, self);
       if (effect.whileTapped) self.copyWhileTapped = { of: src.instanceId, revert: self.copyWhileTapped?.revert ?? self.cardId };
-      else if (!effect.forever) self.tempCopyRevert ??= self.cardId;
+      else if (effect.duration !== "forever") self.tempCopyRevert ??= self.cardId;
       self.copyBaseId ??= self.cardId;
       self.cardId = copyId;
       self.faceIndex = 0;
-      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.forever ? "" : effect.whileTapped ? ` tant que ${cardName(g, src)} reste engagée` : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${before} devient une copie de ${cardName(g, src)}${effect.duration === "forever" ? "" : effect.whileTapped ? ` tant que ${cardName(g, src)} reste engagée` : " jusqu'à la fin du tour"}.`);
       break;
     }
     default:

@@ -125,7 +125,7 @@ export function lirePreventionFinTour(c: Lecture): boolean {
     const targets = result.targets.length;
     const sub: Lecture = { ...c, s: `${m[1]!} this turn`, untilNextTurnPrevention: true };
     if (lirePreventionFinTour(sub) && result.effects.length === effects + 1 && result.effects[effects]!.type === "preventDamage") {
-      (result.effects[effects] as Extract<Effect, { type: "preventDamage" }>).untilNextTurn = true;
+      (result.effects[effects] as Extract<Effect, { type: "preventDamage" }>).duration = "untilYourNextTurn";
       return true;
     }
     result.effects.length = effects;

@@ -125,8 +125,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     case "grantTriggerSelf": {
       const c = ability ? g.cards[ability.sourceId] : undefined;
       if (!c || c.zone !== "battlefield") break;
-      grantAbilityText(g, c, effect.text, effect.forever ? { type: "forever" } : undefined);
-      log(g, null, `${cardName(g, c)} gagne « ${effect.text} »${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      grantAbilityText(g, c, effect.text, effect.duration === "forever" ? { type: "forever" } : undefined);
+      log(g, null, `${cardName(g, c)} gagne « ${effect.text} »${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "returnControlAll": {
@@ -744,8 +744,8 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
         // « Jusqu'à la fin du tour » : l'effet de couche 2 prend fin au nettoyage et le contrôleur d'avant (autre effet ou arrivée) revient.
         // Kellogg : « for as long as you control ~ » : l'effet prend fin si la source part ou change de contrôleur (611.2b).
         const src = ability ? g.cards[ability.sourceId] : self;
-        if (effect.whileControlSource && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id)) break;
-        giveControl(g, c, caster.id, effect.untilEndOfTurn ? { type: "endOfTurn" } : effect.whileControlSource ? { type: "sourceControlled", playerId: caster.id } : { type: "forever" }, effect.whileControlSource ? src!.instanceId : undefined);
+        if (effect.duration === "whileControlSource" && (!src || src.zone !== "battlefield" || src.controllerId !== caster.id)) break;
+        giveControl(g, c, caster.id, effect.duration === "whileControlSource" ? { type: "sourceControlled", playerId: caster.id } : effect.duration === "forever" ? { type: "forever" } : { type: "endOfTurn" }, effect.duration === "whileControlSource" ? src!.instanceId : undefined);
         if (effect.untap) untap(g, c);
         if (effect.haste) grantKeywords(g, c, ["haste"]);
         if (effect.keywords) grantKeywords(g, c, effect.keywords);
@@ -785,9 +785,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
       // Liquimetal Torque : couche 4 (613.1d), l'objet touché fixé à la résolution (611.2c).
       const c = card(effect.target);
       if (!c || c.zone !== "battlefield") break;
-      addContinuousEffect(g, { layer: 4, duration: effect.forever ? { type: "forever" } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "addCardTypes", types: effect.types } });
+      addContinuousEffect(g, { layer: 4, duration: effect.duration === "forever" ? { type: "forever" } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "addCardTypes", types: effect.types } });
       const noms: Record<string, string> = { Artifact: "un artefact", Enchantment: "un enchantement", Land: "un terrain", Creature: "une créature" };
-      log(g, null, `${cardName(g, c)} devient ${effect.types.map((t) => noms[t] ?? t).join(" et ")} en plus de ses autres types${effect.forever ? "" : " jusqu'à la fin du tour"}.`);
+      log(g, null, `${cardName(g, c)} devient ${effect.types.map((t) => noms[t] ?? t).join(" et ")} en plus de ses autres types${effect.duration === "forever" ? "" : " jusqu'à la fin du tour"}.`);
       break;
     }
     case "selfNotCreatureTurn": {
