@@ -1,7 +1,7 @@
 import type { StaticCondition } from "./statics.js";
 import { type EffectBase } from "./effects-types-effets-8.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
-import { type ThisWay } from "./effects-types-quantites.js";
+import { type Amount, type ThisWay } from "./effects-types-quantites.js";
 
 /** « If you control eight or more lands, draw a card » : l'effet n'a lieu que si la condition tient à la résolution. */
 /**
@@ -12,6 +12,38 @@ import { type ThisWay } from "./effects-types-quantites.js";
  * - `untilEndOfYourNextTurn` : « until the end of your next turn » ; `untilYourNextEndStep` : « until your next end step » (permissions de jouer des cartes exilées seulement).
  * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities`, `noMaxHandSize`, `takeControl`, `delayedTrigger`, `grantTriggerSelf`, `becomeCopy`, `othersBecomeCopy`, `addCardTypes`, `preventDamage`, `emblem`, `playExiledThisTurn` ; `token.gainsHaste` la reprend pour la célérité des jetons créés.
  */
+/**
+ * Brique « unless … pays » (#846), commune aux capacités déclenchées (`TriggeredAbility.unless`) et aux effets (`counter.unless`) :
+ * l'effet n'a pas lieu si le payeur paie (`ifPaid` : seulement s'il paie). Le payeur répond avant la résolution.
+ */
+export interface Unless {
+  /** Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature » : l'effet n'a lieu que si le payeur a payé (au lieu de « unless »). */
+  ifPaid?: boolean;
+  payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController" | /** Malevolent Hermit : « counter target spell unless its controller pays {3} » (le contrôleur de la cible). */ "targetController";
+  mana?: string;
+  /** Oppressive Will : « {1} for each card in your hand » ; Spell Rupture : « {X}, where X is the greatest power … » : `each` mana génériques par unité de `amount` (lu à la résolution), en plus de `mana`. */
+  manaPer?: { amount: Amount; each: number };
+  life?: number;
+  discard?: number;
+  /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
+  discardRandom?: boolean;
+  /** « unless you discard a land card » : seule une carte de ce type convient. */
+  discardType?: string;
+  perAge?: boolean;
+  /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
+  echo?: boolean;
+  /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
+  xPower?: boolean;
+  /** Champions of Minas Tirith : « {X}, where X is the number of cards in their hand » : la main du payeur au moment de payer. */
+  xHand?: boolean;
+  /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
+  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
+  /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
+  exileGraveyard?: { type?: string; top?: boolean };
+  /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
+  removeCounter?: string;
+}
+
 /** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
 export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
 

@@ -1,3 +1,4 @@
+import { type Unless } from "./effects-types-condition.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
 import { resolutionCostOf } from "./activated.js";
@@ -23,32 +24,8 @@ function unlessFilter(text: string): PermanentFilter | null {
 }
 
 
-export interface Unless {
-  /** Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature » : l'effet n'a lieu que si le payeur a payé (au lieu de « unless »). */
-  ifPaid?: boolean;
-  payer: "event" | "you" | /** Kazuul : « unless that creature's controller pays » (le contrôleur de la créature de l'événement). */ "eventController";
-  mana?: string;
-  life?: number;
-  discard?: number;
-  /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
-  discardRandom?: boolean;
-  /** « unless you discard a land card » : seule une carte de ce type convient. */
-  discardType?: string;
-  perAge?: boolean;
-  /** Écho (702.30) : à la résolution, le permanent n'est plus « arrivé depuis le dernier entretien », qu'on ait payé ou non. */
-  echo?: boolean;
-  /** « {X}, where X is this creature's power » : X vaut la force de la source au moment de payer (Esper Sentinel). */
-  xPower?: boolean;
-  /** Champions of Minas Tirith : « {X}, where X is the number of cards in their hand » : la main du payeur au moment de payer. */
-  xHand?: boolean;
-  /** Darigaaz's Caldera : « unless you return a non-Lair land you control to its owner's hand » ; Rogue Elephant : « unless you sacrifice a Forest » (un permanent choisi par le payeur). */
-  permanent?: { action: "return" | "sacrifice"; filter: PermanentFilter; another?: boolean; /** Ulamog, the Defiler : « Ward—Sacrifice two permanents » (plusieurs permanents, choisis un par un à la résolution du paiement). */ count?: number };
-  /** Rotting Giant : « unless you exile a card from your graveyard » (choix) ; `top` : Barrow Ghoul, « the top creature card of your graveyard » (automatique). */
-  exileGraveyard?: { type?: string; top?: boolean };
-  /** Junk Golem : « unless you remove a +1/+1 counter from it » (la source). */
-  removeCounter?: string;
-}
 
+export type { Unless };
 
 /** Coût de la garde (« ward {2} », « Ward—Pay 3 life. », « Ward—Discard a card. »), payé par le contrôleur du sort ; null sinon. */
 export function parseWard(part: string): Unless | null {

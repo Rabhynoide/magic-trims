@@ -62,7 +62,7 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
   // Bring the Ending : « Counter target spell unless its controller pays {2}. Corrupted — Counter that spell instead if its controller has three or more
   // poison counters. » : le même contresort, sans paiement possible quand le contrôleur du sort a ces marqueurs (lu à la résolution, 608.2b).
   const prevCounter = result.effects.at(-1);
-  if ((m = /^(?:corrupted — )?counter that spell instead if its controller has (\w+) or more (poison|rad|experience) counters$/i.exec(s)) && prevCounter?.type === "counter" && (prevCounter.unlessPay || prevCounter.unlessPayPer)) {
+  if ((m = /^(?:corrupted — )?counter that spell instead if its controller has (\w+) or more (poison|rad|experience) counters$/i.exec(s)) && prevCounter?.type === "counter" && prevCounter.unless) {
     const n = amount(m[1]!);
     if (typeof n === "number" && Number.isInteger(n)) {
       prevCounter.noPayIf = { counter: m[2]!.toLowerCase(), atLeast: n };
@@ -105,7 +105,7 @@ export function lireContresortsDernierRecours(c: Lecture): boolean {
       result.unknown.push(sentence);
       return true;
     }
-    result.effects.push({ type: "counter", target: t, ...(m[2] ? { unlessPay: m[2] } : {}), ...(per ? { unlessPayPer: per } : {}) });
+    result.effects.push({ type: "counter", target: t, ...(m[2] || per ? { unless: { payer: "targetController", ...(m[2] ? { mana: m[2] } : {}), ...(per ? { manaPer: per } : {}) } } : {}) });
     return true;
   }
   // Dernier recours : sujet joueur normalisé (« each player gains 3 life », « target opponent draws two cards »…).

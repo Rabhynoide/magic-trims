@@ -18,15 +18,15 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
 export function choixPermanents(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
   const { g, card, effects, targets, legal, controller } = c;
   // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
-  if (effect.type === "counter" && (effect.unlessPay || effect.unlessPayPer)) {
+  if (effect.type === "counter" && effect.unless) {
     const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;
     // Bring the Ending (Corrupted) : le contrôleur du sort a assez de marqueurs, le sort est contrecarré sans paiement possible.
     const noPay = !!t && !!effect.noPayIf && playerCounterAmount(g.players[t.controllerId]!, effect.noPayIf.counter) >= effect.noPayIf.atLeast;
     if (t && t.zone === "stack" && !t.ability && !cantBeCountered(g, t) && !noPay) {
       // Montant variable (Oppressive Will, Spell Rupture) : lu maintenant, à la résolution ; un montant nul se paie sans rien dépenser.
-      let cost = effect.unlessPay ?? "";
-      if (effect.unlessPayPer) {
-        const n = Math.max(0, makeEffectContext(g, card, effects, targets, legal).amountOf(effect.unlessPayPer.amount)) * effect.unlessPayPer.each;
+      let cost = effect.unless.mana ?? "";
+      if (effect.unless.manaPer) {
+        const n = Math.max(0, makeEffectContext(g, card, effects, targets, legal).amountOf(effect.unless.manaPer.amount)) * effect.unless.manaPer.each;
         const base = /^\{(\d+)\}$/.exec(cost);
         cost = base ? `{${parseInt(base[1]!, 10) + n}}` : n > 0 ? `${cost}{${n}}` : cost;
       }

@@ -804,7 +804,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       // Bring the Ending (Corrupted) : avec assez de marqueurs, le contrôleur du sort n'a pas pu payer (aucun choix ne lui a été posé).
       const noPay = !!effect.noPayIf && playerCounterAmount(g.players[c.controllerId]!, effect.noPayIf.counter) >= effect.noPayIf.atLeast;
       if (noPay) log(g, null, `${g.players[c.controllerId]!.name} a ${plural(effect.noPayIf!.atLeast, "marqueur")} ${effect.noPayIf!.counter === "poison" ? "poison" : effect.noPayIf!.counter} ou plus : ${name} est contré(e) sans paiement possible.`);
-      if (!noPay && (effect.unlessPay || effect.unlessPayPer) && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
+      if (!noPay && effect.unless && (source.choices?.[effects.indexOf(effect)] ?? []).length > 0) {
         log(g, null, `${name} n'est pas contré(e) : ${g.players[c.controllerId]!.name} a payé le coût demandé.`);
         break;
       }
