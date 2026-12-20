@@ -52,13 +52,16 @@ export function lireCombatControle(c: Lecture): boolean {
   const { s } = c;
   const { sentence } = c;
   let m: RegExpExecArray | null;
-  if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any target)$/i.exec(s)) &&
+  if ((m = /^(target (.+? you control)|it) deals damage equal to (twice |three times )?its power to (another )?(target .+|any (?:other )?target)$/i.exec(s)) &&
     (m[1]!.toLowerCase() === "it" || parsePermanentFilter(m[2]!)) &&
     damageTarget(m[5]!) &&
     (m[1]!.toLowerCase() !== "it" || lastFightable() >= 0)) {
     // Rabid Bite, Nature's Way, Ram Through : la créature inflige des blessures égales à sa force, sans riposte.
     // Flesh // Blood (« any target »), Punishing Punch (« twice its power »), Fall of the Hammer (« another target creature »).
-    const bSpec = damageTarget(m[5]!)!;
+    // Special Move : « any other target » : n'importe quelle cible autre que la créature qui inflige les blessures (115.3).
+    const anyOther = /^any other target$/i.test(m[5]!);
+    const bSpec = damageTarget(anyOther ? "any target" : m[5]!)!;
+    if (anyOther) m[4] = "another ";
     let a: number;
     if (m[1]!.toLowerCase() === "it") a = lastFightable();
     else {
@@ -67,6 +70,11 @@ export function lireCombatControle(c: Lecture): boolean {
     }
     const times = m[3] ? (/twice/i.test(m[3]) ? 2 : 3) : undefined;
     result.effects.push({ type: "bite", a, b: target({ ...bSpec, ...(m[4] ? { distinct: true, otherThanPrevious: true } : {}) }), ...(times ? { times } : {}) });
+    return true;
+  }
+  // Special Move : « Target creature you control deals damage equal to its power to any other target. Then sacrifice it. » (la créature qui a mordu).
+  if (/^(?:then )?sacrifice it$/i.test(s) && result.effects.at(-1)?.type === "bite") {
+    result.effects.push({ type: "sacrificeTarget", target: (result.effects.at(-1) as Extract<Effect, { type: "bite" }>).a });
     return true;
   }
   // Chandra's Ignition : « Target creature you control deals damage equal to its power to each other creature and each opponent. »

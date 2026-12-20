@@ -197,6 +197,12 @@ export interface PermanentFilter {
   minManaValue?: number;
   /** Anticausal Vestige : « mana value less than or equal to the number of lands you control » (compté à la résolution). */
   maxManaValueLands?: boolean;
+  /**
+   * Seuil variable : « with mana value less than or equal to that spell's mana value » (Hammerhead Tyrant), « with power greater than the number
+   * of cards in your hand » (Nightmare Unmaking), « toughness X or less, where X is … » (Scourge of Fleets). La quantité est évaluée à la
+   * résolution (et au ciblage pour une cible, 601.2c / 608.2b), puis ramenée aux bornes `min…` / `max…`.
+   */
+  threshold?: FilterThreshold;
   maxManaValue?: number;
   /** Kinetic Ooze : « with mana value X or less » (`max`) ; Entrancing Melody : « with mana value X » (`eq`) : le X du sort ou de la capacité (vérifié pour une cible). */
   manaValueX?: "max" | "eq";
@@ -302,4 +308,11 @@ export interface SpellFilter {
   youControl?: boolean;
   /** Smirking Spelljacker : « target spell an opponent controls » (le contrôleur du sort est un adversaire du contrôleur de la capacité). */
   opponentControls?: boolean;
+}
+
+/** Seuil variable d'un filtre : caractéristique, comparaison, quantité (`PermanentFilter.threshold`). */
+export interface FilterThreshold {
+  stat: "manaValue" | "power" | "toughness";
+  cmp: "le" | "lt" | "ge" | "gt" | "eq";
+  amount: import("./effects-types-quantites.js").Amount;
 }

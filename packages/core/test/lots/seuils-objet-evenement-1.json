@@ -1,0 +1,1701 @@
+{
+ "lot": "seuils-objet-evenement-1",
+ "titre": "Seuils variables et « its power » d'un objet désigné, lot 1",
+ "moteur": 171,
+ "cartes": [
+  {
+   "carte": {
+    "id": "b6beac36-e12f-408d-a37b-a70e0e6c52d8",
+    "oracleId": "b8d87d15-0ab4-46e3-8258-8ca267f354fd",
+    "name": "Blazing Hope",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Exile target creature with power greater than or equal to your life total.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rix",
+    "collectorNumber": "3",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "créature (force ≥ une quantité)",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "threshold": {
+         "stat": "power",
+         "cmp": "ge",
+         "amount": {
+          "q": {
+           "count": {
+            "kind": "lifeTotal"
+           }
+          }
+         }
+        }
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "exile",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "770ee3da-d33e-466f-9a2e-ad2d08ef5012",
+    "oracleId": "0e7405e3-e9e6-4213-a73f-e0c01a7d6721",
+    "name": "Callous Sell-Sword // Burn Together",
+    "manaCost": "{1}{B} // {R}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Soldier // Sorcery — Adventure",
+    "oracleText": "This creature enters with a +1/+1 counter on it for each creature that died under your control this turn.\n//\nTarget creature you control deals damage equal to its power to any other target. Then sacrifice it.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "woe",
+    "collectorNumber": "221",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2",
+    "faces": [
+     {
+      "name": "Callous Sell-Sword",
+      "manaCost": "{1}{B}",
+      "typeLine": "Creature — Human Soldier",
+      "oracleText": "This creature enters with a +1/+1 counter on it for each creature that died under your control this turn.",
+      "power": "2",
+      "toughness": "2",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "normal": "https://cards.scryfall.io/normal/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "large": "https://cards.scryfall.io/large/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066"
+      }
+     },
+     {
+      "name": "Burn Together",
+      "manaCost": "{R}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Target creature you control deals damage equal to its power to any other target. Then sacrifice it.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "normal": "https://cards.scryfall.io/normal/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "large": "https://cards.scryfall.io/large/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/7/7/770ee3da-d33e-466f-9a2e-ad2d08ef5012.jpg?1783915066"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "per": {
+        "kind": "diedThisTurn",
+        "whose": "you"
+       }
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       },
+       "distinct": true
+      },
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       },
+       "distinct": true,
+       "otherThanPrevious": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "bite",
+       "a": 0,
+       "b": 1
+      },
+      {
+       "type": "sacrificeTarget",
+       "target": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fe4ab58f-3fb5-45fa-8ea1-794efa6f7da9",
+    "oracleId": "29a9aff7-184c-459d-8002-e0287d978764",
+    "name": "Dimension X Pizzasaur",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Food Alien Mutant",
+    "oracleText": "When this creature enters, put two +1/+1 counters on target creature. When you do, destroy up to one target creature with mana value less than or equal to the number of counters among permanents you control.\n{2}, {T}, Sacrifice this creature: You gain 3 life and each opponent loses 3 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tmc",
+    "collectorNumber": "16",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put two +1/+1 counters on target creature. When you do, destroy up to one target creature with mana value less than or equal to the number of counters among permanents you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 2
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [
+            {
+             "label": "créature (valeur de mana ≤ une quantité)",
+             "permanent": {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "threshold": {
+               "stat": "manaValue",
+               "cmp": "le",
+               "amount": {
+                "q": {
+                 "count": {
+                  "kind": "countersAmong",
+                  "counter": "*",
+                  "filter": {
+                   "types": [],
+                   "whose": "you"
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "upTo": true
+            }
+           ],
+           "effects": [
+            {
+             "type": "destroy",
+             "target": 0
+            }
+           ],
+           "unknown": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{2}, {T}, Sacrifice this creature: You gain 3 life and each opponent loses 3 life.",
+       "costText": "{2}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "life",
+          "who": "you",
+          "amount": 3
+         },
+         {
+          "type": "life",
+          "who": "opponents",
+          "amount": -3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "c8e133a2-631f-43f6-9fdd-e542d4d15e10",
+    "oracleId": "3808afb9-962f-48ba-94c5-6b3eae7053d0",
+    "name": "Dredging Claw",
+    "manaCost": "{2}",
+    "manaValue": 2,
+    "typeLine": "Artifact — Equipment",
+    "oracleText": "Equipped creature gets +1/+0 and has menace. (It can't be blocked except by two or more creatures.)\nWhenever a creature enters from your graveyard, you may attach this Equipment to it.\nEquip {1}{B} ({1}{B}: Attach to target creature you control. Equip only as a sorcery.)",
+    "colors": [],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Equip"
+    ],
+    "commanderLegality": "legal",
+    "set": "bro",
+    "collectorNumber": "119",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever a creature enters from your graveyard, you may attach this Equipment to it.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": true,
+        "whose": "any",
+        "fromGraveyard": true,
+        "fromYourGraveyard": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "attachEvent"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [
+      {
+       "text": "Equip {1}{B}",
+       "costText": "{1}{B}",
+       "cost": {
+        "mana": "{1}{B}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "attach",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": true
+      }
+     ],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [
+        "menace"
+       ],
+       "power": 1,
+       "toughness": 0
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "ae544d03-2d12-4994-b573-424c41ecc91d",
+    "oracleId": "921e7f6b-bf49-46f1-9fdd-b0e5fde5a5a1",
+    "name": "Fiery Encore",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Discard a card, then draw a card. When you discard a nonland card this way, Fiery Encore deals damage equal to that card's mana value to target creature or planeswalker.\nStorm (When you cast this spell, copy it for each spell cast before it this turn.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Storm"
+    ],
+    "commanderLegality": "legal",
+    "set": "c21",
+    "collectorNumber": "51",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardChoose",
+       "count": 1
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      },
+      {
+       "type": "reflexive",
+       "effects": {
+        "targets": [
+         {
+          "label": "créature ou planeswalker",
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "eventManaValue": true
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifDiscarded": {
+        "notTypes": [
+         "land"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "620e8ec3-aeea-498b-a54a-acd922c4bb60",
+    "oracleId": "ba9f3c5d-556f-48d1-8d87-723f7893cfcd",
+    "name": "Flayer of the Hatebound",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Creature — Devil",
+    "oracleText": "Undying (When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield under its owner's control with a +1/+1 counter on it.)\nWhenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Undying"
+    ],
+    "commanderLegality": "legal",
+    "set": "c19",
+    "collectorNumber": "144",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Undying",
+       "condition": {
+        "on": "dies",
+        "self": true,
+        "others": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "returnEventCard",
+          "tapped": false,
+          "owner": true,
+          "counters": {
+           "kind": "+1/+1",
+           "count": 1
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false,
+       "ifNoCounters": "+1/+1"
+      },
+      {
+       "text": "Whenever this creature or another creature enters from your graveyard, that creature deals damage equal to its power to any target.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": true,
+        "creature": true,
+        "orSelf": true,
+        "whose": "any",
+        "fromGraveyard": true,
+        "fromYourGraveyard": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "event"
+           }
+          },
+          "fromEvent": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "fba20e7e-9581-4a9b-bdda-5c85d3450d4c",
+    "oracleId": "ca02cb31-9850-48bf-bc8d-ed86a4d4d4f7",
+    "name": "Giggling Skitterspike",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Toy",
+    "oracleText": "Indestructible\nWhenever this creature attacks, blocks, or becomes the target of a spell, it deals damage equal to its power to each opponent.\n{5}: Monstrosity 5. (If this creature isn't monstrous, put five +1/+1 counters on it and it becomes monstrous.)",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [
+     "Indestructible",
+     "Monstrosity"
+    ],
+    "commanderLegality": "legal",
+    "set": "dsc",
+    "collectorNumber": "39",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature attacks, it deals damage equal to its power to each opponent.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "permanents": [],
+          "players": "opponents",
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature blocks, it deals damage equal to its power to each opponent.",
+       "condition": {
+        "on": "combat",
+        "attacks": false,
+        "blocks": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "permanents": [],
+          "players": "opponents",
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature becomes the target of a spell, it deals damage equal to its power to each opponent.",
+       "condition": {
+        "on": "targeted",
+        "by": "any",
+        "spellOnly": true,
+        "filter": {
+         "types": [],
+         "notTypes": []
+        },
+        "subject": "self"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "permanents": [],
+          "players": "opponents",
+          "amount": {
+           "q": {
+            "stat": "power",
+            "of": "self"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{5}: Monstrosity 5.",
+       "costText": "{5}",
+       "cost": {
+        "mana": "{5}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "monstrosity",
+          "count": 5
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8415c0b3-9bf7-4c45-a215-4a73f1a42cbd",
+    "oracleId": "d6c7d7a6-2d38-4c06-ab83-bee9cc18de52",
+    "name": "Guardian Scalelord",
+    "manaCost": "{4}{W}",
+    "manaValue": 5,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Backup 1 (When this creature enters, put a +1/+1 counter on target creature. If that's another creature, it gains the following abilities until end of turn.)\nFlying\nWhenever this creature attacks, return target nonland permanent card with mana value X or less from your graveyard to the battlefield, where X is this creature's power.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Backup"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put a +1/+1 counter on target creature. If that's another creature, it gains the following abilities until end of turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1
+         },
+         {
+          "type": "backupGrant",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever this creature attacks, return target nonland permanent card with mana value X or less from your graveyard to the battlefield, where X is this creature's power.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de permanent non-terrain de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact",
+            "creature",
+            "enchantment",
+            "planeswalker",
+            "battle"
+           ],
+           "maxManaValueSelfPower": true,
+           "whose": "you",
+           "permanent": "nonland"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "87d4d694-c80e-435a-ba1b-f2f1949f91fc",
+    "oracleId": "7830f600-c7c7-48f8-8020-3493c5745eed",
+    "name": "Hammerhead Tyrant",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Creature — Dragon",
+    "oracleText": "Flying\nWhenever you cast a spell, return up to one target nonland permanent an opponent controls with mana value less than or equal to that spell's mana value to its owner's hand.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a spell, return up to one target nonland permanent an opponent controls with mana value less than or equal to that spell's mana value to its owner's hand.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": []
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "permanent non-terrain d'un adversaire (valeur de mana ≤ une quantité)",
+          "permanent": {
+           "types": [],
+           "notTypes": [
+            "land"
+           ],
+           "threshold": {
+            "stat": "manaValue",
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "eventSpell": "manaValue"
+             }
+            }
+           },
+           "controller": "notYou"
+          },
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "bounce",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0301c7fe-2acf-4f7b-9941-fd7e44a81e15",
+    "oracleId": "bbc8c2b4-9949-416f-a722-b1645eff64d7",
+    "name": "Julian Bashir, Frontier Doctor",
+    "manaCost": "{2}{W}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Doctor",
+    "oracleText": "Seek out — Whenever you draw your second card each turn, put a +1/+1 counter on Julian Bashir.\nWhenever Julian Bashir attacks, return target creature card with mana value X or less from your graveyard to the battlefield, where X is Julian Bashir's power.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Seek",
+     "Seek out"
+    ],
+    "commanderLegality": "legal",
+    "set": "trc",
+    "collectorNumber": "21",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Seek out — Whenever you draw your second card each turn, put a +1/+1 counter on Julian Bashir.",
+       "condition": {
+        "on": "draw",
+        "whose": "you",
+        "nth": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterSelf",
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever Julian Bashir attacks, return target creature card with mana value X or less from your graveyard to the battlefield, where X is Julian Bashir's power.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "maxManaValueSelfPower": true,
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "44dc5937-4186-4ebf-a3cb-053c270370f3",
+    "oracleId": "285fecb7-f872-454d-ac2f-bc5615c70cd8",
+    "name": "Nightmare Unmaking",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one —\n• Exile each creature with power greater than the number of cards in your hand.\n• Exile each creature with power less than the number of cards in your hand.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ncc",
+    "collectorNumber": "253",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Exile each creature with power greater than the number of cards in your hand.",
+        "effects": [
+         {
+          "type": "exileAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "power",
+            "cmp": "gt",
+            "amount": "hand"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "label": "Exile each creature with power less than the number of cards in your hand.",
+        "effects": [
+         {
+          "type": "exileAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "power",
+            "cmp": "lt",
+            "amount": "hand"
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "a79471f9-5cc0-48f5-9fa4-1f1374993825",
+    "oracleId": "57308fc8-8915-4211-a5fd-9363caea9ab9",
+    "name": "Scourge of Fleets",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Kraken",
+    "oracleText": "When this creature enters, return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmr",
+    "collectorNumber": "403",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "bounceAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "toughness",
+            "cmp": "le",
+            "amount": {
+             "q": {
+              "count": {
+               "kind": "permanents",
+               "filter": {
+                "types": [],
+                "whose": "you",
+                "subtype": "Island"
+               }
+              }
+             }
+            }
+           },
+           "controller": "notYou"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "600e2c3f-dfbd-4d5c-813a-47ae2d75ac12",
+    "oracleId": "7564afbb-b29e-4234-a3b2-3354c6f5c90a",
+    "name": "Special Move",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Choose two —\n• Jump Kick — Destroy target artifact.\n• Dash Attack — Put two +1/+1 counters on target attacking or blocking creature you control.\n• Foot Toss — Target creature you control deals damage equal to its power to any other target. Then sacrifice it.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Foot Toss",
+     "Dash Attack",
+     "Jump Kick"
+    ],
+    "commanderLegality": "legal",
+    "set": "tmc",
+    "collectorNumber": "26",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 2,
+      "max": 2,
+      "list": [
+       {
+        "label": "Jump Kick — Destroy target artifact.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "artefact",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Dash Attack — Put two +1/+1 counters on target attacking or blocking creature you control.",
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 2
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature attaquant(e) ou bloqueur(se) que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "state": "attackingOrBlocking"
+          }
+         }
+        ]
+       },
+       {
+        "label": "Foot Toss — Target creature you control deals damage equal to its power to any other target. Then sacrifice it.",
+        "effects": [
+         {
+          "type": "bite",
+          "a": 0,
+          "b": 1
+         },
+         {
+          "type": "sacrificeTarget",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "distinct": true
+         },
+         {
+          "label": "n'importe quelle cible",
+          "player": true,
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker",
+            "battle"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "otherThanPrevious": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7238c46e-6338-4aca-96f2-934c44c8cc36",
+    "oracleId": "bb9bb65e-504f-4edd-8d47-d0efa03e7d17",
+    "name": "Spectral Deluge",
+    "manaCost": "{4}{U}{U}",
+    "manaValue": 6,
+    "typeLine": "Sorcery",
+    "oracleText": "Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.\nForetell {1}{U}{U} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Foretell"
+    ],
+    "commanderLegality": "legal",
+    "set": "khc",
+    "collectorNumber": "7",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "bounceAll",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "threshold": {
+         "stat": "toughness",
+         "cmp": "le",
+         "amount": {
+          "q": {
+           "count": {
+            "kind": "permanents",
+            "filter": {
+             "types": [],
+             "whose": "you",
+             "subtype": "Island"
+            }
+           }
+          }
+         }
+        },
+        "controller": "notYou"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "ba934866-efd0-4126-b1ff-9c7e82b73bd6",
+    "oracleId": "9fe77f70-85cf-4a18-9451-2fad4c341f07",
+    "name": "Summon: Kujata",
+    "manaCost": "{5}{R}",
+    "manaValue": 6,
+    "typeLine": "Enchantment Creature — Saga Ox",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Lightning — This creature deals 3 damage to each of up to two target creatures.\nII — Ice — Up to three target creatures can't block this turn.\nIII — Fire — Discard a card, then draw two cards. When you discard a card this way, this creature deals damage equal to that card's mana value to each opponent.\nTrample, haste",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Haste",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "fic",
+    "collectorNumber": "61",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I — Lightning — This creature deals 3 damage to each of up to two target creatures.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 3
+         },
+         {
+          "type": "damage",
+          "target": 1,
+          "amount": 3
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — Ice — Up to three target creatures can't block this turn.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         },
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "distinct": true,
+          "upTo": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't block"
+          ]
+         },
+         {
+          "type": "pumpTarget",
+          "target": 1,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't block"
+          ]
+         },
+         {
+          "type": "pumpTarget",
+          "target": 2,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't block"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Fire — Discard a card, then draw two cards. When you discard a card this way, this creature deals damage equal to that card's mana value to each opponent.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "discardChoose",
+          "count": 1
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 2
+         },
+         {
+          "type": "reflexive",
+          "effects": {
+           "targets": [],
+           "effects": [
+            {
+             "type": "damageGroup",
+             "permanents": [],
+             "players": "opponents",
+             "amount": {
+              "q": {
+               "eventManaValue": true
+              }
+             }
+            }
+           ],
+           "unknown": []
+          },
+          "ifDiscarded": {
+           "notTypes": []
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "65c903e3-d622-415e-9144-a5b2f3f7b9ed",
+    "oracleId": "1402c792-6e2f-4a85-8a0c-8db3c8ce5f1f",
+    "name": "Zar Ojanen, Scion of Efrava",
+    "manaCost": "{3}{G}{W}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Cat Warrior",
+    "oracleText": "Domain — Whenever Zar Ojanen becomes tapped, put a +1/+1 counter on each creature you control with toughness less than the number of basic land types among lands you control.",
+    "colors": [
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Domain"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "227",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Domain — Whenever Zar Ojanen becomes tapped, put a +1/+1 counter on each creature you control with toughness less than the number of basic land types among lands you control.",
+       "condition": {
+        "on": "tapped",
+        "whose": "any",
+        "types": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "counterAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "threshold": {
+            "stat": "toughness",
+            "cmp": "lt",
+            "amount": {
+             "q": {
+              "count": {
+               "kind": "domain"
+              }
+             }
+            }
+           },
+           "controller": "you"
+          },
+          "kind": "+1/+1",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -44,6 +44,7 @@ export function conditionMatches(
     case "enters":
       if (c.on !== "enters") return false;
       if (c.fromGraveyard && event.fromZone !== "graveyard") return false;
+      if (c.fromYourGraveyard && g.cards[event.cardId]?.ownerId !== source.controllerId) return false;
       if (c.ifCast && !event.cast) return false;
       if (c.tapped && !event.tapped) return false;
       if (c.self) return event.cardId === source.instanceId;

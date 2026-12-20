@@ -248,6 +248,8 @@ type TriggerConditionBase =
       ownedByOpponent?: boolean;
       /** Triarch Praetorian : « enters from a graveyard » (la zone d'où le permanent arrive). */
       fromGraveyard?: boolean;
+      /** Flayer of the Hatebound : « enters from your graveyard » (le propriétaire de la carte est le contrôleur de la source). */
+      fromYourGraveyard?: boolean;
       /** Curse of the Restless Dead : « a land enchanted player controls enters » (le joueur ensorcelé par cette Aura). */
       enchantedPlayer?: boolean;
     }

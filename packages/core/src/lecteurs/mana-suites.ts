@@ -368,7 +368,8 @@ export function lireManaSuites(c: Lecture): boolean {
     }
   }
   // Narset of the Ancient Way : « When you discard a nonland card this way, ~ deals damage equal to that card's mana value to … » (603.12).
-  if ((m = /^when you discard an? ((?:non\w+ )*)card this way, (.+)$/i.exec(s)) && result.effects.at(-1)?.type === "discardChoose") {
+  if ((m = /^when you discard an? ((?:non\w+ )*)card this way, (.+)$/i.exec(s)) && (result.effects.at(-1)?.type === "discardChoose" || (result.effects.at(-1)?.type === "draw" && result.effects.at(-2)?.type === "discardChoose"))) {
+    // Fiery Encore : « Discard a card, then draw a card. When you discard … » : la pioche est faite avant la capacité réflexe (603.12).
     const text = m[2]!.replace(/\bthat card's mana value\b/i, "the discarded card's mana value");
     const body = parseSpellEffects(text.charAt(0).toUpperCase() + text.slice(1), "~");
     const notTypes = [...m[1]!.matchAll(/non(\w+)/gi)].map((x) => x[1]!.toLowerCase());

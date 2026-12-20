@@ -30,9 +30,11 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Aetherworks Marvel : « a permanent you control is put into a graveyard » : un permanent ne peut y aller que depuis le champ de bataille.
   if ((m = /^((?:an?|another) .+? you control) is put into a graveyard$/i.exec(t))) return parseTriggerCondition(`${m[1]} is put into a graveyard from the battlefield`);
   // Triarch Praetorian, Canoptek Tomb Sentinel, River Kelpie : « enters from a graveyard » (le permanent arrive depuis un cimetière, 400.6).
-  if ((m = /^(.+?) enters(?: the battlefield)? from a graveyard$/i.exec(t))) {
-    const base = parseTriggerCondition(`${m[1]} enters`);
-    if (base?.on === "enters") return { ...base, fromGraveyard: true };
+  // Flayer of the Hatebound : « this creature or another creature enters from your graveyard » (la carte venait du cimetière de son propriétaire : le contrôleur de la source).
+  if ((m = /^(.+?) enters(?: the battlefield)? from (a|your) graveyard$/i.exec(t))) {
+    const orSelf = /^~ or (another .+)$/i.exec(m[1]!);
+    const base = parseTriggerCondition(`${m[1]} enters`) ?? (orSelf ? parseTriggerCondition(`${orSelf[1]} enters`) : null);
+    if (base?.on === "enters") return { ...base, ...(orSelf && !base.orSelf ? { orSelf: true } : {}), fromGraveyard: true, ...(m[2]!.toLowerCase() === "your" ? { fromYourGraveyard: true } : {}) };
     return null;
   }
   // God-Eternal Oketra, Psychomancer, Shard of the Void Dragon : « X dies or is put into exile from the battlefield », « X is put into a graveyard from the battlefield or is put into exile from the battlefield » (700.4 : quitte le champ de bataille pour le cimetière ou l'exil).
