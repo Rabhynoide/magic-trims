@@ -1,5 +1,5 @@
 // Parité de lecture d'un lot de briques combinables (#846) : la lecture d'une référence (worktree), normalisée vers la nouvelle forme,
-// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 et 2 : brique « durée ».
+// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée ».
 //   git worktree add /tmp/ref origin/main && ln -s $PWD/node_modules /tmp/ref/node_modules
 //   REF=/tmp/ref npx tsx scripts/outils/briques/parite.mts <oracle-cards.jsonl>
 // Pour un lot suivant : adapter `norm` (ancienne forme → nouvelle).
@@ -18,12 +18,10 @@ function norm(o: any): any {
       delete r.forever; delete r.untilNextTurn; delete r.whileControlSource;
       if (d) r.duration = d;
     }
-    // takeControl : sans champ, le contrôle durait pour toujours ; « until end of turn » devient l'absence de durée.
-    if (r.type === "takeControl" && !r.duration) {
-      const d = r.untilEndOfTurn ? undefined : r.whileControlSource ? "whileControlSource" : "forever";
-      delete r.untilEndOfTurn; delete r.whileControlSource;
-      if (d) r.duration = d;
-    }
+    // (lot 2, takeControl : l'absence de champ voulait dire « pour toujours » ; règle retirée, la référence est maintenant main après le lot 2.)
+    if (r.type === "emblem" && !r.duration) { r.duration = r.untilYourNextTurn ? "untilYourNextTurn" : "forever"; delete r.untilYourNextTurn; }
+    if (r.type === "playExiledThisTurn" && (r.untilNextTurnEnd || r.untilNextEndStep)) { r.duration = r.untilNextTurnEnd ? "untilEndOfYourNextTurn" : "untilYourNextEndStep"; delete r.untilNextTurnEnd; delete r.untilNextEndStep; }
+    if (r.type === "token" && (r.hasteEOT || r.hasteForever)) { r.gainsHaste = r.hasteForever ? { duration: "forever" } : {}; delete r.hasteEOT; delete r.hasteForever; }
     if (r.type === "noMaxHandSize" && (r.duration === "game" || r.duration === "nextTurn")) r.duration = r.duration === "game" ? "forever" : "untilYourNextTurn";
     return r;
   }

@@ -276,13 +276,13 @@ export function lireCopies(c: Lecture): boolean {
     return true;
   }
   // Sokenzan : « Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn. »
-  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.hasteEOT) {
-    prev.hasteEOT = true;
+  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste until end of turn$/i.test(s) && prev?.type === "token" && !prev.gainsHaste) {
+    prev.gainsHaste = {};
     return true;
   }
   // Desert Warfare : « create … tokens. They gain haste. » (sans durée : pour toujours, 611.2a).
-  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste$/i.test(s) && prev?.type === "token" && !prev.hasteEOT && !prev.hasteForever) {
-    prev.hasteForever = true;
+  if (/^(?:they|it|(?:the|those|that) tokens?) gains? haste$/i.test(s) && prev?.type === "token" && !prev.gainsHaste) {
+    prev.gainsHaste = { duration: "forever" };
     return true;
   }
   if (/^(?:the|that) token gains haste(?: until end of turn)?$/i.test(s) && prev?.type === "copyEquipped") {
