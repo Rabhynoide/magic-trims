@@ -70,9 +70,9 @@ describe("Nalfeshnee (707.10, 400.7a)", () => {
     const tokens = g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken && g.cardData[c.cardId]?.name === "Ours");
     expect(tokens).toHaveLength(1);
     const token = tokens[0]!;
-    expect(hasKeyword(g, token, "haste")).toBe(true);
+    expect(hasKeyword(g, token, "Haste")).toBe(true);
     expect(g.cards[bear]!.zone).toBe("battlefield");
-    expect(hasKeyword(g, g.cards[bear]!, "haste")).toBe(false);
+    expect(hasKeyword(g, g.cards[bear]!, "Haste")).toBe(false);
     // À l'étape de fin, le jeton se sacrifie (la capacité donnée se déclenche) ; l'original reste.
     g = endTurn(g, "p1");
     g = resolveAll(g);
