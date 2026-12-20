@@ -20,6 +20,6 @@ Mémoire partagée entre les Claude qui travaillent sur Magic Trims, consignée 
 - une nouvelle préférence ou règle de travail donnée par le user : `preferences-et-workflow.md` ;
 - une nouvelle étude : l'ajouter à `etudes.md` et déposer le rapport dans `docs/etudes/`.
 
-**`etat-chantiers.md` = totaux, tableau « Derniers lots » (une ligne ≤ 300 caractères par PR), file de travail suivante.** Le détail va dans la PR et `changelog.d/`. Au-delà d'une douzaine de lignes, déplacer les plus anciennes dans `archives/reprises-2026-12-08-a-17.md` (bots et vitesse : `archives/bots-et-vitesse.md` ; familles terminées : `archives/chantiers-familles.md`). Ne lire les archives que pour reprendre une famille précise.
+**`etat-chantiers.md` = totaux, tableau « Derniers lots » (une ligne ≤ 300 caractères par PR), file de travail suivante.** Le détail va dans la PR et `changelog.d/`. Au-delà d'une douzaine de lignes, déplacer les plus anciennes dans `archives/reprises-2026-12-08-a-19.md` (bots et vitesse : `archives/bots-et-vitesse.md` ; familles terminées : `archives/chantiers-familles.md`). Ne lire les archives que pour reprendre une famille précise.
 
 Pas d'informations personnelles dans ces fichiers (pas d'email, pas de coordonnées). Garder chaque section courte : des faits, la raison, où reprendre. Les chiffres sont ceux de la dernière PR fusionnée.
