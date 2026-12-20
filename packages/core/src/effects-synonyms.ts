@@ -82,6 +82,13 @@ export const LINE_SYNONYMS: Synonym[] = [
     to: "$1At the beginning of your precombat main phase, $2\n$1At the beginning of your postcombat main phase, $2",
   },
   {
+    // Giggling Skitterspike : « Whenever this creature attacks, blocks, or becomes the target of a spell, … » : trois déclencheurs (603.2).
+    id: "declencheur-trois-evenements",
+    example: "Whenever this creature attacks, blocks, or becomes the target of a spell, it deals damage equal to its power to each opponent.",
+    from: new RegExp(`^((?:When|Whenever) [^,]+?) (${EVENT}), (${EVENT}),? or (${EVENT}), (.+)$`, "i"),
+    to: "$1 $2, $5\n$1 $3, $5\n$1 $4, $5",
+  },
+  {
     id: "declencheur-deux-evenements",
     example: "When this creature enters or dies, surveil 1.",
     from: new RegExp(`^((?:When|Whenever) [^,]+?) (${EVENT}) or (${EVENT}), (.+)$`, "i"),
@@ -194,6 +201,13 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
   { id: "aussi-gagnent", example: "If the gift was promised, permanents you control also gain indestructible until end of turn.", from: /\b(permanents|creatures) you control also (gain|have)\b/gi, to: "$1 you control $2" },
   // Maester Seymour : « put a number of +1/+1 counters equal to ~'s power on another target creature you control » = « put X +1/+1 counters on …, where X is ~'s power ».
   { id: "un-nombre-de-marqueurs-egal", example: "Put a number of +1/+1 counters equal to ~'s power on another target creature you control.", from: /^put a number of (\+1\/\+1|-1\/-1|[a-z]+) counters equal to (.+?) on (.+?)(\.?)$/i, to: "Put X $1 counters on $3, where X is $2$4" },
+  // Scourge of Fleets : « with toughness X or less …, where X is the number of Islands you control » = seuil variable du filtre (`threshold`).
+  {
+    id: "seuil-x-ou-moins-ou-x-est",
+    example: "Return each creature your opponents control with toughness X or less to its owner's hand, where X is the number of Islands you control.",
+    from: /^((?:(?!\bX\b).)*?\bwith (?:mana value|power|toughness)) X or (less|greater)((?:(?!\bX\b).)*?), where X is ((?:(?!\bX\b).)+?)(\.?)$/i,
+    to: "$1 $2 than or equal to $4$3$5",
+  },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
 ];
 

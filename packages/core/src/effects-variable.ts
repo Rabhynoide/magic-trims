@@ -1,5 +1,5 @@
 /** Lecture des quantités variables : « égal à », « pour chaque », X. */
-import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
+import { CARD_TYPES, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget, setThresholdQuantityParser } from "./effects-filters.js";
 import { counterKind, damageTarget, parseToken, NAMED_TOKEN_RE } from "./effects-helpers.js";
 import type { Amount, Effect, TargetSpec, ThisWay, Who } from "./effects-types.js";
 import { parseCount, parseXValue } from "./statics.js";
@@ -471,3 +471,5 @@ export function thisWayOf(text: string): ThisWay | null {
   if (verb === "died" && !types.includes("creature")) types.push("creature");
   return { ...way, ...(types.length ? { types: types.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}), ...(notTypes.length ? { notTypes: notTypes.map((x) => x.charAt(0).toUpperCase() + x.slice(1)) } : {}) };
 }
+
+setThresholdQuantityParser((text) => quantityOf(text, -1));

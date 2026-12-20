@@ -3,12 +3,13 @@ import { withReadOnlyLayers } from "./layers.js";
 import { type CombatKeyword, colorsOf, creatureStats, hasKeyword, playerProtectedFrom, protectedFromObject } from "./combat.js";
 import { CARD_TYPES, parsePermanentFilter } from "./effects-filters.js";
 import { parseCopyExcept } from "./effects-helpers.js";
-import { type Amount, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
+import { type Amount, type FilterThreshold, type PermanentFilter, type PlayerCount, type Quantity, type SpellEffects, type SpellFilter, type Target, type TargetSpec, specAt } from "./effects-types.js";
 import { parseSpellEffects } from "./effects.js";
 import { areTeammates } from "./modes.js";
 import { staticsOfKind } from "./statics.js";
 import { cardTypeLine, goadersOf, grantedTo, installFilterHooks, isCreatureSubtype, isSuspended, isModified, graveyardsUntargetable, playerHasHexproof, playerHasShroud, stateOf, typeLineHasCreatureType } from "./statics.js";
 import { OPPONENT_UNTARGETABLE } from "./text.js";
+import { countValue } from "./statics-comptage.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { RE_EPHEMERE_RITUEL, RE_CREATURE_KINDRED, RE_ARTEFACT_LEGENDAIRE_SAGA } from "./motifs-types.js";
 
@@ -213,6 +214,45 @@ function matchesPermanentIn(g: GameState, card: CardInstance, filter: PermanentF
   );
 }
 
+/**
+ * Valeur d'un seuil variable (`PermanentFilter.threshold`) pour la source `sourceId` (sort, capacité sur la pile ou permanent) :
+ * les quantités acceptées à la lecture (`thresholdAmountSupported`) se calculent sans l'état de la résolution.
+ */
+export function thresholdValue(g: GameState, amount: Amount, casterId: PlayerId, sourceId?: string): number {
+  if (typeof amount === "number") return amount;
+  const caster = g.players[casterId];
+  if (amount === "hand") return caster?.zones.hand.length ?? 0;
+  if (typeof amount !== "object" || !("q" in amount)) return 0;
+  const src = sourceId ? g.cards[sourceId] : undefined;
+  const q = amount.q;
+  let v = 0;
+  if ("count" in q) {
+    const perm = src?.ability ? (g.cards[src.ability.sourceId] ?? src) : src;
+    v = perm ? countValue(g, q.count, { ...perm, controllerId: casterId }) : 0;
+  } else if ("eventSpell" in q) {
+    const id = src?.ability?.eventCardId;
+    v = (id ? caster?.castHistory?.spells.find((r) => r.cardId === id)?.manaValue : undefined) ?? 0;
+  }
+  return v * (amount.times ?? 1) + (amount.plus ?? 0);
+}
+
+/** Le filtre avec son seuil variable ramené aux bornes fixes (`min…` / `max…`) pour la valeur `value`. */
+export function withThresholdBounds(filter: PermanentFilter, value: number): PermanentFilter {
+  const th: FilterThreshold | undefined = filter.threshold;
+  if (!th) return filter;
+  const { threshold: _t, ...rest } = filter;
+  const key = th.stat === "manaValue" ? "ManaValue" : th.stat === "power" ? "Power" : "Toughness";
+  const out: PermanentFilter = { ...rest };
+  const bounds = out as unknown as Record<string, number | undefined>;
+  const setMin = (n: number) => (bounds[`min${key}`] = Math.max(n, bounds[`min${key}`] ?? -Infinity));
+  const setMax = (n: number) => (bounds[`max${key}`] = Math.min(n, bounds[`max${key}`] ?? Infinity));
+  if (th.cmp === "le" || th.cmp === "eq") setMax(value);
+  if (th.cmp === "lt") setMax(value - 1);
+  if (th.cmp === "ge" || th.cmp === "eq") setMin(value);
+  if (th.cmp === "gt") setMin(value + 1);
+  return out;
+}
+
 /** Une carte hors du champ de bataille (main…) correspond-elle au filtre (type, sous-type, valeur de mana, couleur) ? Elvish Pioneer : « a basic land card from your hand ». */
 export function matchesCardInHand(g: GameState, card: CardInstance, filter: PermanentFilter, casterId: PlayerId): boolean {
   const d = g.cardData[card.cardId];
@@ -332,7 +372,7 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
   }
   if (card.zone === "graveyard" && !spec.choice && graveyardsUntargetable(g)) return false;
   if (card.zone === "battlefield") {
-    if (!spec.permanent || !matchesPermanent(g, card, spec.permanent, casterId)) return false;
+    if (!spec.permanent || !matchesPermanent(g, card, spec.permanent.threshold ? withThresholdBounds(spec.permanent, thresholdValue(g, spec.permanent.threshold.amount, casterId, sourceId)) : spec.permanent, casterId)) return false;
     if (spec.crewedIt) {
       const src = sourceId ? g.cards[sourceId] : undefined;
       const perm = src?.ability ? g.cards[src.ability.sourceId] : src;

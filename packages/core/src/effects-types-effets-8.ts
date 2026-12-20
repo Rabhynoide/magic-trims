@@ -70,6 +70,8 @@ export type EffectPart8 =
   | { type: "eachDealsDamage"; filter: PermanentFilter; amount: number; to: "event" | "eventCreature" | number }
   /** Garruk Relentless : « That creature deals damage equal to its power to him. » (la cible `a` blesse la source). */
   | { type: "biteSelf"; a: number }
+  /** Special Move : « Then sacrifice it. » après une morsure : la créature ciblée, si on la contrôle encore (701.21a). */
+  | { type: "sacrificeTarget"; target: number }
   | { type: "bite"; a: number; b: number; trampleExcess?: boolean; /** Punishing Punch : « twice its power ». */ times?: number }
   /** Tangle Angler : « Target creature blocks ~ this turn if able » (règle 509.1c). */
   | { type: "forceBlock"; target: number; /** Fighter Class : « blocks it this combat if able » : l'attaquant est la créature de l'événement (et non la source). */ attackerIsEvent?: boolean }

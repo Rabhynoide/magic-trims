@@ -595,6 +595,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       log(g, null, "Tous les cimetières sont exilés.");
       break;
+    case "sacrificeTarget": {
+      // 701.21a : on ne sacrifie qu'un permanent qu'on contrôle ; une cible devenue illégale n'est pas touchée (608.2b).
+      const t = targets[effect.target];
+      const c = legal[effect.target] && t?.kind === "card" ? g.cards[t.id] : undefined;
+      if (c?.zone === "battlefield" && c.controllerId === caster.id) sacrificePermanent(g, c);
+      break;
+    }
     case "playerGraveyardChoose":
       // Chaque joueur touché choisit lui-même la carte de son cimetière (608.2d).
       for (const p of whoOf(effect.who)) {

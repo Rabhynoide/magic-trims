@@ -243,7 +243,7 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   }
   let t = text.trim().toLowerCase();
   // « creature you control with flying », « creatures you control with a +1/+1 counter on it » : le contrôleur passe en fin (« creature with flying you control »).
-  t = t.replace(/^(.+?) (you control|an opponent controls|your opponents control|you don't control|each opponent controls) (with(?:out)? .+)$/, "$1 $3 $2");
+  t = t.replace(/^(.+?) (you control|an opponent controls|your opponents control|you don't control|each opponent controls) (with(?:out)? .+)$/, (all: string, a: string, ctrl: string, w: string) => (thresholdOf(text.trim().slice(a.length + ctrl.length + 2), w) ? all : `${a} ${w} ${ctrl}`));
   const filter: PermanentFilter = { types: [], notTypes: [] };
   // Scourglass : « permanents except for artifacts and lands ».
   const except = /^permanents except for ((?:artifact|creature|enchantment|land|planeswalker|battle)s)(?:,? and ((?:artifact|creature|enchantment|land|planeswalker|battle)s))?$/.exec(t);
@@ -290,6 +290,15 @@ function parsePermanentFilterCore(text: string): PermanentFilter | null {
   if (mvLands) {
     filter.maxManaValueLands = true;
     t = t.slice(0, mvLands.index);
+  }
+  // Seuil variable (« with mana value less than or equal to that spell's mana value ») : la quantité est lue par la brique commune,
+  // dans la casse d'origine (« the number of Islands you control » : sous-type).
+  const seuil = / with (?:mana value|power|toughness) (?:less|greater|equal) .+$/.exec(t);
+  const brut = text.trim();
+  const seuilLu = seuil && brut.toLowerCase().startsWith(t) ? thresholdOf(brut.slice(seuil.index + 1), seuil[0].slice(1)) : null;
+  if (seuil && seuilLu) {
+    filter.threshold = seuilLu;
+    t = t.slice(0, seuil.index);
   }
   const suffixes: [RegExp, PermanentFilter["controller"]][] = [
     [/ (an opponent controls|your opponents control|each opponent controls|you don't control)$/, "notYou"],
@@ -695,6 +704,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.maxTotalPT !== undefined) label += ` (force + endurance ≤ ${f.maxTotalPT})`;
   if (f.minManaValue !== undefined) label += ` de valeur de mana ${f.minManaValue} ou plus`;
   if (f.maxManaValue !== undefined) label += ` de valeur de mana ${f.maxManaValue} ou moins`;
+  if (f.threshold) label += ` (${{ manaValue: "valeur de mana", power: "force", toughness: "endurance" }[f.threshold.stat]} ${{ le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" }[f.threshold.cmp]} une quantité)`;
   if (f.manaValueX) label += f.manaValueX === "max" ? " de valeur de mana X ou moins" : " de valeur de mana X";
   // Pendelhaven : « 1/1 creature ».
   if (f.minPower !== undefined && f.minPower === f.maxPower && f.minToughness !== undefined && f.minToughness === f.maxToughness) return `${label} ${f.minPower}/${f.minToughness}`;
@@ -708,6 +718,32 @@ export function permanentLabel(f: PermanentFilter): string {
 /** « target player », « target opponent ». */
 export function playerTarget(text: string): TargetSpec {
   return /opponent/i.test(text) ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true };
+}
+
+/**
+ * Lecteur des quantités (`quantityOf`), branché par `effects-variable.ts` (qui importe ce module : pas d'import circulaire).
+ * `var` sans valeur initiale : le branchement peut arriver avant l'évaluation de cette ligne (cycle d'imports).
+ */
+// eslint-disable-next-line no-var
+var thresholdQuantity: ((text: string) => Amount | null) | undefined;
+export function setThresholdQuantityParser(f: (text: string) => Amount | null): void {
+  thresholdQuantity = f;
+}
+/** « with power greater than the number of cards in your hand » (`brut` : casse d'origine, `lower` : le même texte en minuscules) → seuil, ou `null`. */
+function thresholdOf(brut: string, lower: string): PermanentFilter["threshold"] | null {
+  const m = /^with (mana value|power|toughness) (less than or equal to|less than|greater than or equal to|greater than|equal to) (.+)$/.exec(lower);
+  if (!m || !thresholdQuantity || brut.length !== lower.length) return null;
+  const q = thresholdQuantity(brut.slice(brut.length - m[3]!.length));
+  if (q === null || !thresholdAmountSupported(q)) return null;
+  const cmp = ({ "less than or equal to": "le", "less than": "lt", "greater than or equal to": "ge", "greater than": "gt", "equal to": "eq" } as const)[m[2] as "less than"];
+  return { stat: m[1] === "mana value" ? "manaValue" : (m[1] as "power" | "toughness"), cmp, amount: q };
+}
+
+/** Quantités qu'un seuil sait évaluer au ciblage comme à la résolution (`thresholdValue` d'`effects-match.ts`). */
+function thresholdAmountSupported(a: Amount): boolean {
+  if (typeof a === "number" || a === "hand") return true;
+  if (typeof a !== "object" || !("q" in a) || a.negative || a.half) return false;
+  return "count" in a.q || ("eventSpell" in a.q && a.q.eventSpell === "manaValue");
 }
 
 export const neg = (a: Amount): Amount => (a === "X" ? "-X" : a === "event" ? "-event" : -(a as number));

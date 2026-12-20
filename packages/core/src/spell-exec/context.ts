@@ -3,7 +3,7 @@ import { editCard } from "../etat-copie.js";
 import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
-import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
+import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
@@ -317,7 +317,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           // La créature est morte : sa dernière information connue (608.2h).
           if (ability?.eventStats) return Math.max(0, ability.eventStats[q.stat]);
           // River Song : « ~ deals damage to that player equal to its power » après un événement de joueur (aucune carte) : « its » est la source.
-          if (ability && !ability.eventCardId && !e) {
+          // Giggling Skitterspike : « Whenever this creature becomes the target of a spell, it deals damage equal to its power » : l'objet de
+          // l'événement est le sort qui cible (sans force s'il n'est pas une créature) : « its » est la source.
+          if (ability && ((!ability.eventCardId && !e) || (e?.zone === "stack" && !e.ability && !/\bCreature\b/.test(currentTypeLine(g, e))))) {
             if (self?.zone !== "battlefield" && ability.sourceStats) return Math.max(0, ability.sourceStats[q.stat]);
             return self && self.zone === "battlefield" && isCreature(g, self) ? Math.max(0, creatureStats(g, self)[q.stat]) : 0;
           }
@@ -455,7 +457,9 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const src = (ability ? g.cards[ability.sourceId] : undefined) ?? source;
     return { ...filter, named: stateOf(g, src).name };
   };
-  const withX = (f: Parameters<typeof matchesPermanent>[2]): Parameters<typeof matchesPermanent>[2] => {
+  const withX = (f0: Parameters<typeof matchesPermanent>[2]): Parameters<typeof matchesPermanent>[2] => {
+    // Seuil variable (« with power greater than the number of cards in your hand ») : évalué à la résolution (608.2h).
+    const f = f0.threshold ? withThresholdBounds(f0, amountOf(f0.threshold.amount)) : f0;
     if (!f.manaValueX) return f;
     const { manaValueX, ...rest } = f;
     return manaValueX === "max" ? { ...rest, maxManaValue: x } : { ...rest, minManaValue: x, maxManaValue: x };
