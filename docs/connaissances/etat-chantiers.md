@@ -1,6 +1,6 @@
 # État du moteur et des chantiers
 
-Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (moteur 105, deck Jorn lot 2 ; bulk du 11/12 et suivants, mesuré par la CI à chaque PR). Les totaux et le détail de chaque lot (puces d'une à cinq lignes du 08 au 17/12) sont dans [`archives/reprises-2026-12-08-a-17.md`](archives/reprises-2026-12-08-a-17.md) ; les PR et `changelog.d/` les redisent.
+Dernière mise à jour : 2026-12-20. **20 027 cartes Commander « full »** (moteur 105, deck Jorn lot 2 ; bulk du 11/12 et suivants, mesuré par la CI à chaque PR). Les totaux et le détail de chaque lot (puces d'une à cinq lignes du 08 au 17/12) sont dans [`archives/reprises-2026-12-08-a-17.md`](archives/reprises-2026-12-08-a-17.md) ; les PR et `changelog.d/` les redisent.
 
 **Règle de mise à jour : une PR ajoute UNE ligne (≤ 300 caractères) au tableau ci-dessous** (qui, quand, moteur, PR, total « Commander full » avant → après, reste éventuel) ; le détail va dans la PR et `changelog.d/`, pas ici. Quand le tableau dépasse ~12 lignes, déplacer les plus anciennes en bas de l'archive.
 
@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-17. **20 027 cartes Commander « full »** (mot
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 20/12 | Test aller-retour, lot 1 (Opus, #845) : `scripts/aller-retour/verifier.mts` (nombres texte ↔ lecture, lignes lues en partie) sur les 20 801 « full » ; correctif « When this Siege enters » jamais lu (22 batailles) | 155 | 20 795 → 20 801 | 20 cartes faussement « full » (`permanentLineStatus` ignore `unknown`) : PR séparée, décision du user ; 71 alertes de nombres à trier |
 | 19/12 | Atraxa, Praetors' Voice, délicates (Opus) : Might of Old Krosa (Addendum « … instead »), Bring the Ending (Corrupted : contré sans paiement possible), Ixhel (sujet « each opponent who has N or more poison counters », exil face cachée jouable) ; +Sulfurous Blast, Haunting Hymn, Feed the Infection… ; deck 100 % (PR 844) | 154 | 20 783 → 20 794 | campagne du deck à lancer sur le PC de Rémi |
 | 19/12 | Atraxa, Praetors' Voice, simples (Sonnet) : toxique dans une liste de mots-clés et donné par un effet (702.164b, Necrogen Communion), « with toxic » (Skrelv's Hive), Norn's Decree (une capacité par adversaire, « if … players being attacked are poisoned »), « whenever you proliferate » (Ezuri), -1/-1 par marqueur poison du contrôleur (Phyresis Outbreak), Skrelv (couleur choisie : hexproof + blocage interdit) ; 8 / 8 full | 153 | 20 771 → 20 783 | Might of Old Krosa, Ixhel, Bring the Ending dans un autre fil ; campagne du deck à lancer sur le PC de Rémi après les deux PR |
 | 19/12 | Kaalia of the Vast, simples (Sonnet, PR 842) : Master of Cruelties (« can only attack alone », vie à 1, aucune blessure assignée), Kaya's Guile (intrication « choose two »), Dawn Charm, Crackling Doom, Firemane Angel (cimetière ou champ), Painful Truths (converge), Ancient Gold Dragon (d20), Bladewing, Kaalia x2, Geode Golem (commandant gratuit), Sephara (coût alternatif avec engagement) | 153 | 20 743 → 20 763 | Isshin, Two Heavens as One (fil Opus) |

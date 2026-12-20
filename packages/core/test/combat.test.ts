@@ -375,6 +375,20 @@ describe("Attaque de planeswalkers et de batailles", () => {
     expect(g.cards[id]!.protectorId).toBe("p3");
   });
 
+  it("la capacité d'arrivée d'un Siège (« When this Siege enters ») se déclenche (#845)", () => {
+    let g = newTestGame(3);
+    g = structuredClone(g);
+    g.turn.step = "main1";
+    const id = g.players.p1!.zones.hand[0]!;
+    const invasion = fakeCard("Invasion of Test", { typeLine: "Battle — Siege", defense: "4", oracleText: "When this Siege enters, you gain 4 life and draw a card." });
+    g.cardData[g.cards[id]!.cardId] = { ...invasion, id: g.cards[id]!.cardId, manaCost: "", manaValue: 0 };
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "castSpell", cardId: id, protector: "p2" });
+    for (let i = 0; i < 2; i++) for (const p of ["p1", "p2", "p3"]) g = act(g, p, { type: "passPriority" });
+    expect(g.cards[id]!.zone).toBe("battlefield");
+    expect(g.players.p1!.life).toBe(life + 4);
+  });
+
   it("un Siège vaincu sans face arrière est exilé par sa capacité (310.12b)", () => {
     let g = newTestGame(3);
     let a: string, sg: string;
