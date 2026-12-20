@@ -14,7 +14,7 @@ export function lireEarthbend(c: Lecture): boolean {
   const { result, target } = c;
   // « Earthbend 8, then untap that land. » : la phrase est coupée en « Earthbend 8 » puis « untap that land ».
   const last = result.effects.at(-1);
-  if (/^untap that land$/i.test(c.s) && last?.type === "delayedTrigger" && last.forever && last.target !== undefined) {
+  if (/^untap that land$/i.test(c.s) && last?.type === "delayedTrigger" && last.duration === "forever" && last.target !== undefined) {
     result.effects.push({ type: "untapTarget", target: last.target });
     return true;
   }
@@ -38,7 +38,7 @@ export function lireEarthbend(c: Lecture): boolean {
     type: "delayedTrigger",
     text: "Whenever a creature dies or is put into exile, return that card to the battlefield tapped under your control.",
     once: true,
-    forever: true,
+    duration: "forever",
     target: t,
   });
   return true;

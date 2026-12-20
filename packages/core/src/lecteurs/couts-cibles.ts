@@ -99,7 +99,7 @@ export function lireCoutsCibles(c: Lecture): boolean {
     return true;
   }
   if ((m = /^(?:you )?gain control of that (creature|permanent)( until end of turn)?$/i.exec(s)) && result.effects.some((e) => e.type === "chooseRandomPermanent")) {
-    result.effects.push({ type: "takeControl", chosen: true, ...(m[2] ? { untilEndOfTurn: true } : {}) });
+    result.effects.push({ type: "takeControl", chosen: true, ...(m[2] ? {} : { duration: "forever" as const }) });
     return true;
   }
   // Priest of Forgotten Gods : « Any number of target players each lose 2 life and sacrifice a creature of their choice. » (115.1 : de zéro à tous les joueurs, chacun choisit sa créature, 101.4).

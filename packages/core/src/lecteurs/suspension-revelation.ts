@@ -218,7 +218,7 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     const chosen = parsePermanentFilter(m[1]!);
     const others = parsePermanentFilter(mb[1]!);
     if (chosen && others) {
-      result.effects.push({ type: "othersBecomeCopy", target: -1, chosen, others, forever: true });
+      result.effects.push({ type: "othersBecomeCopy", target: -1, chosen, others, duration: "forever" });
       followUps.push(new RegExp(`^${escapeRe(mb[0].replace(/\.$/, ""))}$`, "i"));
       return true;
     }
@@ -256,7 +256,7 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     const except = m[4] ? parseCopyExcept(m[4]) : undefined;
     if (filter && except !== null) {
       const t = target({ label: graveyardLabel(filter), graveyard: filter });
-      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), forever: true });
+      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), duration: "forever" });
       return true;
     }
   }
@@ -268,7 +268,7 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     const except = m[6] ? parseCopyExcept(m[6]) : undefined;
     if (filter && except !== null) {
       const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { crewedIt: true } : {}), ...(m[2] ? { another: true } : {}) });
-      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { forever: true } : {}) });
+      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { duration: "forever" as const } : {}) });
       return true;
     }
   }

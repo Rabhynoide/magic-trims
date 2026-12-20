@@ -177,7 +177,7 @@ export function lireCombatControle(c: Lecture): boolean {
   // Hideous Taskmaster : « for each opponent, gain control of up to one target creature that player controls until end of turn » (une cible par adversaire).
   if ((m = /^for each opponent, gain control of up to one target (.+?) that player controls until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
-    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true, untilEndOfTurn: true });
+    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
     return true;
   }
   // Candelabra of Tawnos : « {X}, {T}: Untap X target lands. » (exactement X cibles distinctes, choisies à l'activation).
@@ -333,19 +333,19 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({
       type: "takeControl",
       ...(m[1]!.toLowerCase() === "target" ? { target: target({ label: permanentLabel(filter), permanent: filter }) } : { filter }),
-      ...(m[3] && /end of turn/i.test(m[3]) ? { untilEndOfTurn: true } : m[3] ? { whileControlSource: true } : {}),
+      ...(m[3] && /end of turn/i.test(m[3]) ? {} : m[3] ? { duration: "whileControlSource" as const } : { duration: "forever" as const }),
     });
     return true;
   }
   // Frenzied Fugue : « gain control of enchanted permanent until end of turn » (le permanent auquel l'Aura est attachée, à la résolution).
   if (/^gain control of enchanted (?:permanent|creature|artifact|land) until end of turn$/i.test(s)) {
-    result.effects.push({ type: "takeControl", attached: true, untilEndOfTurn: true });
+    result.effects.push({ type: "takeControl", attached: true });
     return true;
   }
   if ((m = /^untap target (.+?) and gain control of it until end of turn$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Word of Seizing, Threaten.
     const filter = parsePermanentFilter(m[1]!)!;
-    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter }), untilEndOfTurn: true, untap: true });
+    result.effects.push({ type: "takeControl", target: target({ label: permanentLabel(filter), permanent: filter }), untap: true });
     return true;
   }
   if (/^untap (?:them|it|that creature|that permanent|those permanents|those creatures)$/i.test(s) && result.effects.at(-1)?.type === "takeControl") {

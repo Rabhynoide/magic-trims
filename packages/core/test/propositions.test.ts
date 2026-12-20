@@ -82,7 +82,7 @@ describe("Découpage en propositions", () => {
     // (Mark of Mutiny, « Put a +1/+1 counter on it and untap it », est désormais lue en entier : `counterTarget` puis `untapTarget`.)
     const r = effectsOf("Gain control of target creature until end of turn. Frobnicate it and untap it.");
     expect(r.unknown).toEqual(["Frobnicate it and untap it."]);
-    expect(r.effects).toEqual([{ type: "takeControl", target: 0, untilEndOfTurn: true }]);
+    expect(r.effects).toEqual([{ type: "takeControl", target: 0 }]);
   });
 
   it("nombres jusqu'à vingt (« create ten tapped Treasure tokens »)", () => {

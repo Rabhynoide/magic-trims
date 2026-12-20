@@ -200,7 +200,7 @@ export type EffectPart8 =
    * Liquimetal Torque : « Target nonland permanent becomes an artifact in addition to its other types until end of turn » (couche 4,
    * 205.1b, 613.1d ; l'objet touché est fixé à la résolution, 611.2c). `forever` : sans durée (611.2a).
    */
-  | { type: "addCardTypes"; target: number; types: string[]; forever?: boolean }
+  | { type: "addCardTypes"; target: number; types: string[] /** durée : `duration` (« forever » sans « until end of turn »). */ }
   /**
    * Cass, Hand of Vengeance : « return any number of Aura cards that were attached to it from your graveyard to the battlefield attached to target creature »
    * (`aura`), « then attach any number of Equipment that were attached to it to that creature » (`equipment`) : les objets attachés à la créature morte

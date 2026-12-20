@@ -27,12 +27,11 @@ export type EffectPart6 =
       chosen?: PermanentFilter;
       /** Brudiclad : « each other token you control » (sinon : chaque autre créature). */
       others?: PermanentFilter;
-      /** Sans « until end of turn » : la copie dure (611.2). */
-      forever?: boolean;
+      /** Sans « until end of turn » : `duration: "forever"` (611.2). */
     }
   /** Valki, God of Lies : « Choose a creature card exiled with ~ with mana value X. ~ becomes a copy of that card. » (choix à la résolution, pour toujours). */
   | { type: "becomeCopyExiledWith"; types: string[]; mvX?: boolean }
-  | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », la copie dure (611.2). */ forever?: boolean; /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
+  | { type: "becomeCopy"; target: number; /** Saheeli, Sublime Artificer : « Target artifact you control becomes a copy of another target … » : la cible qui devient la copie (sinon la source). */ who?: number; except?: CopyExcept; /** Thespian's Stage : sans « until end of turn », `duration: "forever"` (611.2). */ /** Zygon Infiltrator : « for as long as that creature remains tapped ». */ whileTapped?: boolean }
   /** Twisted Image : « Switch target creature's power and toughness until end of turn. » (couche 7d) */
   /** 701.10b : « double target creature's power and toughness until end of turn » (Nylea's Colossus) ou « double the power and toughness of each creature you control » (Unnatural Growth, Zopandrel) : +X/+Y, X et Y lus à la résolution. */
   | { type: "doublePt"; target?: number; filter?: PermanentFilter }
@@ -108,7 +107,7 @@ export type EffectPart6 =
   | { type: "takeControlChosen"; who: Who; attacking?: boolean }
   /** The Nipton Lottery : « Choose a creature at random » (le permanent tiré devient « that creature » pour la suite). */
   | { type: "chooseRandomPermanent"; filter: PermanentFilter }
-  | { type: "takeControl"; target?: number; /** Frenzied Fugue : « enchanted permanent » (l'objet auquel la source est attachée). */ attached?: boolean; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untilEndOfTurn?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Kellogg : « for as long as you control ~ » (611.2b). */ whileControlSource?: boolean }
+  | { type: "takeControl"; target?: number; /** Frenzied Fugue : « enchanted permanent » (l'objet auquel la source est attachée). */ attached?: boolean; filter?: PermanentFilter; /** The Nipton Lottery : le permanent tiré par `chooseRandomPermanent`. */ chosen?: boolean; untap?: boolean; haste?: boolean; /** Hideous Taskmaster : « They gain trample, haste, and annihilator 1 until end of turn ». */ keywords?: string[]; /** « for each opponent, … up to one target … » : toutes les cibles à partir de `target`. */ fromIndex?: boolean; /** Durée : `duration` (sans : jusqu'à la fin du tour ; « forever » sans durée écrite, « whileControlSource » pour Kellogg, 611.2b). */ }
   /** Chaos Warp : le propriétaire mélange le permanent dans sa bibliothèque ; `revealPermanent` : puis révèle et met en jeu un permanent. */
   | { type: "shuffleIntoLibrary"; target: number; revealPermanent?: boolean }
   /** Condemn : « Put target attacking creature on the bottom of its owner's library » ; Griptide : « on top of ». */

@@ -297,7 +297,7 @@ export function lireConditions(c: Lecture): boolean {
   }
   // Après « you may pay … {E} » : « gain control of it » (Confiscation Coup), « return it from your graveyard to the battlefield » (Jolted Awake) : la dernière cible.
   if (c.pendingPaid !== null && /^gain control of (?:it|that permanent)$/i.test(s) && result.targets.at(-1)?.permanent) {
-    result.effects.push({ type: "takeControl", target: result.targets.length - 1 });
+    result.effects.push({ type: "takeControl", target: result.targets.length - 1, duration: "forever" });
     return true;
   }
   if (c.pendingPaid !== null && /^return it from your graveyard to the battlefield$/i.test(s) && result.targets.at(-1)?.graveyard) {

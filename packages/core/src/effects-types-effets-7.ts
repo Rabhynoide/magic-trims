@@ -76,7 +76,7 @@ export type EffectPart7 =
    * `target` = la créature ciblée, une seule fois), « Whenever a creature dies this turn, you gain 1 life » (Death Frenzy : à chaque fois).
    * `text` : la capacité lue comme une capacité déclenchée (« Whenever a creature dies, … »).
    */
-  | { type: "delayedTrigger"; text: string; /** Earthbend (701.66a) : la capacité retardée dure tant qu'elle ne s'est pas déclenchée (pas seulement ce tour). */ forever?: boolean; target?: number; /** Tamiyo, Field Researcher : « whenever either of those creatures deals combat damage » : plusieurs cibles, la capacité ne vaut que pour celles qui sont encore légales. */ targets?: number[]; /** Kang Dynasty : toutes les cibles à partir de cet indice (une par adversaire). */ targetsFrom?: number; /** « Until your next turn, whenever … » : valable jusqu'au début du prochain tour du lanceur (603.7c) au lieu de la fin de ce tour. */ untilNextTurn?: boolean; once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
+  | { type: "delayedTrigger"; text: string; target?: number; /** Tamiyo, Field Researcher : « whenever either of those creatures deals combat damage » : plusieurs cibles, la capacité ne vaut que pour celles qui sont encore légales. */ targets?: number[]; /** Kang Dynasty : toutes les cibles à partir de cet indice (une par adversaire). */ targetsFrom?: number; /** Durée : `duration` (« forever » : Earthbend 701.66a, tant qu'elle ne s'est pas déclenchée ; « untilYourNextTurn » : « Until your next turn, whenever … », 603.7c). */ once: boolean; /** Nuka-Nuke Launcher : la capacité dure jusqu'à la fin du prochain tour de ce joueur (« defending player's next turn ») ; seuls ses événements comptent. */ untilTurnOf?: "defending"; /** Great Train Heist : « deals combat damage to that player this turn » : seulement les événements qui touchent ce joueur ciblé (indice de la cible). */ targetPlayer?: number }
   /**
    * Malcolm, Alluring Scoundrel : « you may cast the discarded card without paying its mana cost » (`from: "discarded"` : la carte défaussée par l'effet précédent, restée au cimetière) ;
    * Rona, Herald of Invasion : « If it's a land card, you may put it onto the battlefield under your control. Otherwise, you may cast it without paying its mana cost. » (`from: "exiled"`, `landToBattlefield` : la carte exilée par l'effet précédent).
@@ -106,7 +106,7 @@ export type EffectPart7 =
       ifNotCast?: Effect[];
     }
   /** Human Torch : « until end of turn, whenever he deals combat damage to an opponent, … » : la capacité est donnée à la source jusqu'à la fin du tour. */
-  | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée (pour toujours, 611.2a). */ forever?: boolean }
+  | { type: "grantTriggerSelf"; text: string; /** Summon: Primal Odin : « This creature gains "Whenever …" » sans durée : `duration: "forever"` (611.2a). */ }
   /** « Until end of turn, whenever a player taps a Swamp for mana, that player adds an additional {B}. » */
   | { type: "manaBonus"; subtype: string; mana: string }
   /** Une carte d'un cimetière va sur le champ de bataille (sous le contrôle du lanceur) ou dans la main de son propriétaire. */

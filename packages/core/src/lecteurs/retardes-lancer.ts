@@ -42,7 +42,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
       const text = later ? `Whenever a creature ${later[1]!}, ${later[2]!}.` : "";
       const ability = later ? parsePermanentAbilities(text, cardName) : null;
       if (ability && ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
-        result.effects.push({ type: "delayedTrigger", text, once: false, targetsFrom: first, untilNextTurn: true });
+        result.effects.push({ type: "delayedTrigger", text, once: false, targetsFrom: first, duration: "untilYourNextTurn" });
         followUps.push(/^until your next turn, whenever (?:any|either|one) of those creatures deals combat damage(?: to a player)?, .+$/i);
       }
     }
@@ -54,7 +54,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const text = `Whenever a creature ${m[1]!}, ${m[2]!}.`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0 && ability.triggers[0]!.effects.targets.length === 0) {
-      result.effects.push({ type: "delayedTrigger", text, once: false, targets: [...c.chosenGroup], untilNextTurn: true });
+      result.effects.push({ type: "delayedTrigger", text, once: false, targets: [...c.chosenGroup], duration: "untilYourNextTurn" });
       return true;
     }
   }
@@ -382,7 +382,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
     const inner = m[1]!.replace(/ with '([^']+)'$/, ' with "$1"');
     const text = /[.'"]$/.test(inner) ? inner : `${inner}.`;
     if (grantedTextsRead([text], sentence, cardName)) {
-      result.effects.push({ type: "grantTriggerSelf", text, forever: true });
+      result.effects.push({ type: "grantTriggerSelf", text, duration: "forever" });
       return true;
     }
   }
@@ -390,7 +390,7 @@ export function lireRetardesLancer(c: Lecture): boolean {
   if ((m = /^~ gains "((?:When(?:ever)?|At) .+?)\.?"\.?$/i.exec(sentence.trim()))) {
     const granted = parsePermanentAbilities(`${m[1]!}.`, cardName);
     if (granted.triggers.length === 1 && granted.unknown.length === 0 && granted.triggers[0]!.effects.unknown.length === 0) {
-      result.effects.push({ type: "grantTriggerSelf", text: `${m[1]!}.`, forever: true });
+      result.effects.push({ type: "grantTriggerSelf", text: `${m[1]!}.`, duration: "forever" });
       return true;
     }
   }
