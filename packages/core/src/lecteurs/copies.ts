@@ -6,6 +6,8 @@
  */
 import { amount, NUM, parsePermanentFilter } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
+import { KEYWORD_HELP } from "../effects-support.js";
+import { keywordList } from "../text.js";
 import { parseSpellFilter, spellLabel } from "../effects-match.js";
 import type { Lecture } from "./contexte.js";
 import { stackObjectSpec } from "./outils.js";
@@ -197,6 +199,12 @@ export function lireCopies(c: Lecture): boolean {
   }
   if (NOUVELLES_CIBLES_SUITE.test(s) && prev?.type === "copySpell") {
     prev.newTargets = true;
+    return true;
+  }
+  // Nalfeshnee : « If it's a permanent spell, the copy gains haste and "At the beginning of the end step, sacrifice this permanent." »
+  // (400.7a : ce qu'un effet donne à un sort de permanent sur la pile reste au permanent qu'il devient).
+  if ((m = /^if it's a permanent spell, the copy gains ([a-z ,]+?)(?:,? and "([^"]+?)\.?")?$/i.exec(s)) && prev?.type === "copySpell" && keywordList(m[1]!).every((k) => KEYWORD_HELP[k])) {
+    prev.permanentGains = { keywords: keywordList(m[1]!), ...(m[2] ? { abilities: [`${m[2]}.`] } : {}) };
     return true;
   }
   // Ashling : « create a token that's a copy of it. The token gains haste until end of turn.

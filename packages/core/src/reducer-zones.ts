@@ -939,6 +939,7 @@ export function moveCardTo(
     delete card.snowSpentCast;
     delete card.attackedTurn;
   }
+  if (from === "stack" && to !== "stack") delete card.exileOnResolveWith;
   if ((from === "exile" || from === "graveyard") && to !== from) {
     delete card.castPermission;
     delete card.exiledWith;

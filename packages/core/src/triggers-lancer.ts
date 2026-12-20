@@ -37,7 +37,7 @@ export function parseCastFilter(text: string): CastFilter | null {
     else if ((m = / that targets only (?:~|it)$/i.exec(t))) f.targetsOnlySelf = true;
     else if ((m = / of the chosen type$/i.exec(t))) f.chosenType = true;
     else if ((m = / that shares a creature type with (?:~|it)$/i.exec(t))) f.sharesType = true;
-    else if ((m = / from your hand$/i.exec(t))) f.from = "hand";
+    else if ((m = / from (?:your|their) hand$/i.exec(t))) f.from = "hand";
     else if ((m = / from anywhere other than (?:your|their) hand$/i.exec(t))) f.from = "notHand";
     else if ((m = / from (?:your|a) graveyard$/i.exec(t))) f.zone = "graveyard";
     else if ((m = / from exile$/i.exec(t))) f.zone = "exile";

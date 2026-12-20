@@ -180,7 +180,11 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
         copier = pick ? g.players[pick] : undefined;
       }
       if (!copier) break;
-      for (let i = 0; i < n; i++) copySpellOnStack(g, spell, copier.id, effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, effect.except);
+      for (let i = 0; i < n; i++) {
+        const copy = copySpellOnStack(g, spell, copier.id, effect.newTargets || effect.perSpellCast || effect.forPlayer !== undefined || !!effect.chooseOpponent, effect.except);
+        // Nalfeshnee : « If it's a permanent spell, the copy gains … » (400.7a : gardé par le jeton qu'elle devient).
+        if (effect.permanentGains && isPermanentSpellCopy(g, copy)) editCardOf(g, copy).enterGains = structuredClone(effect.permanentGains);
+      }
       if (n > 0) log(g, null, `${copier.name} copie ${cardName(g, spell)}${n > 1 ? ` ${n} fois` : ""}.`);
       else if (!effect.perSpellCast) log(g, null, `${cardName(g, spell)} n'est pas copié (commandant jamais lancé depuis la zone de commandement).`);
       break;
@@ -594,4 +598,10 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
       return false;
   }
   return true;
+}
+
+
+/** Une copie de sort de permanent (707.10f : elle deviendra un jeton en se résolvant). */
+function isPermanentSpellCopy(g: GameState, copy: CardInstance): boolean {
+  return /\b(?:Artifact|Creature|Enchantment|Land|Planeswalker|Battle)\b/.test(currentTypeLine(g, copy));
 }

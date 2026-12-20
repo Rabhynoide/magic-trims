@@ -93,6 +93,14 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "exileEventSpellOnResolve": {
+      // 614.1a : remplacement noté sur le sort ; appliqué par `finishSpell` s'il se résout (contrecarré, il va au cimetière).
+      const spell = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      if (!spell || spell.zone !== "stack" || spell.ability || spell.spellCopy) break;
+      editCardOf(g, spell).exileOnResolveWith = ability?.sourceId ?? source.instanceId;
+      log(g, null, `${cardName(g, spell)} sera exilé(e) avec ${sourceName} en se résolvant.`);
+      break;
+    }
     case "exiledWithToBottom": {
       const holder = ability?.sourceId ?? source.instanceId;
       const ids = g.turnOrder.flatMap((pid) => g.players[pid]!.zones.exile).filter((id) => g.cards[id]?.exiledWith === holder);

@@ -288,9 +288,32 @@ export function exileResolvedAdventure(g: GameState, card: CardInstance, before?
 
 /** Un éphémère ou un rituel résolu va au cimetière, ou en exil avec le rebond ou l'aventure. */
 export function finishSpell(g: GameState, card: CardInstance): void {
-  if (exileResolvedAdventure(g, card)) return;
   const data = g.cardData[card.cardId];
-  if (card.castFromHand && (card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""))) {
+  const rebound = !!card.castFromHand && (!!card.gainsRebound || /^Rebound\b/m.test(data?.faces?.[card.faceIndex]?.oracleText ?? data?.oracleText ?? ""));
+  // River Song's Diary : « exile it instead of putting it into a graveyard as it resolves » (614.1a), exilé avec la source (607.2a).
+  // 616.1 : si l'aventure ou le rebond s'appliquent aussi, le contrôleur du sort choisit le remplacement appliqué.
+  if (card.exileOnResolveWith && !card.ability && !card.spellCopy) {
+    const holder = card.exileOnResolveWith;
+    const adventure = !card.isToken && /\bAdventure\b/.test(data?.faces?.[card.faceIndex]?.typeLine ?? "");
+    const holderName = g.cards[holder] ? cardName(g, g.cards[holder]!) : "la source";
+    const other = adventure ? "aventure" : rebound ? "rebond" : null;
+    const pick = other
+      ? askReplacementChoice(card.controllerId, `${cardName(g, card)} : quel remplacement appliquer en se résolvant ?`, [{ id: "lien", label: `Exilé avec ${holderName}` }, { id: "autre", label: other === "aventure" ? "Exilé en aventure" : "Exilé avec le rebond" }], "lien")
+      : "lien";
+    if (pick === "lien") {
+      const name = cardName(g, card);
+      const exiled = moveCardTo(g, card.instanceId, "exile", "top");
+      delete exiled.exileOnResolveWith;
+      if (exiled.zone === "exile") {
+        exiled.exiledWith = holder;
+        log(g, null, `${name} est exilé(e) avec ${holderName} au lieu d'aller au cimetière.`);
+      }
+      return;
+    }
+  }
+  if (card.exileOnResolveWith) delete editCardOf(g, card).exileOnResolveWith;
+  if (exileResolvedAdventure(g, card)) return;
+  if (rebound) {
     const owner = card.ownerId;
     const name = cardName(g, card);
     const exiled = moveCardTo(g, card.instanceId, "exile", "top");

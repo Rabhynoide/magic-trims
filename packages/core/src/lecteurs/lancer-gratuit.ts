@@ -218,6 +218,15 @@ export function lireLancerGratuit(c: Lecture): boolean {
     return true;
   }
 
+  // River Song's Diary : « choose a card exiled with ~ at random. You may cast it without paying its mana cost. » (« one of them » réécrit
+  // par la condition « if there are four or more cards exiled with this artifact », triggers-permanents.ts).
+  if (/^choose a card exiled with (?:~|this (?:artifact|creature|enchantment|permanent)) at random$/i.test(s)) {
+    const next = sentences[c.index + 1]?.replace(/\.$/, "");
+    if (!next || !/^you may cast (?:it|that card) without paying its mana cost$/i.test(next)) return false;
+    result.effects.push({ type: "castFree", from: "exiledWith", filter: {}, random: true });
+    followUps.push(new RegExp(`^${echapper(next)}$`, "i"));
+    return true;
+  }
   const lu = lireLancer(s, undefined, cibleSort(c));
   if (!lu) return false;
   let from: CastFree["from"];
