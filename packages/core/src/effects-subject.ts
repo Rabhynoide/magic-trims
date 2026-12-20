@@ -184,6 +184,12 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     const c = perPlayerCount(m[4]!);
     if (c && typeof c === "object") return [{ type: "token", count: { ...c, times: amount(m[1]!) as number }, token: parseToken(m[3]!)!, tapped: !!m[2], who: who() }];
   }
+  // Relic of Progenitus : « Target player exiles a card from their graveyard » ; Obscura Confluence : « Target player returns a creature card from their graveyard
+  // to their hand » (le joueur choisit la carte, 608.2d ; aucune cible).
+  if ((m = /^(exiles?|returns?) an? (?:(.+?) )?card from their graveyard( to their hand)?$/i.exec(rest)) && !/^you$/i.test(subject) && /^exile/i.test(m[1]!) === !m[3]) {
+    const types = m[2] ? m[2].toLowerCase().split(/ or /) : [];
+    if (types.every((t) => /^(?:non)?(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle)$/.test(t))) return [{ type: "playerGraveyardChoose", who: who(), types, to: m[3] ? "hand" : "exile" }];
+  }
   // Legate Lanius (Décimer) : « sacrifices a tenth of the creatures they control of their choice, rounded up » (nombre propre à chaque joueur).
   if ((m = /^sacrifices? (?:a|one) (half|third|quarter|tenth) of the (.+?) they control(?: of their choice)?, rounded up$/i.exec(rest)) && /^(?:each player|each opponent|target player|target opponent|that player)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/s$/i, ""));

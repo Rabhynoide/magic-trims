@@ -595,6 +595,17 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       log(g, null, "Tous les cimetières sont exilés.");
       break;
+    case "playerGraveyardChoose":
+      // Chaque joueur touché choisit lui-même la carte de son cimetière (608.2d).
+      for (const p of whoOf(effect.who)) {
+        const options = p.zones.graveyard.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
+        if (options.length === 0) continue;
+        const pick = options.length === 1 ? options[0]! : askReplacementChoice(p.id, `${sourceName} : choisis la carte de ton cimetière à ${effect.to === "exile" ? "exiler" : "reprendre en main"}`, options.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), options[0]!);
+        const name = cardName(g, g.cards[pick]!);
+        moveCardTo(g, pick, effect.to, "top");
+        log(g, null, `${p.name} ${effect.to === "exile" ? "exile" : "reprend"} ${name} de son cimetière.`);
+      }
+      break;
     case "exileGraveyard":
       for (const p of whoOf(effect.who)) {
         const n = p.zones.graveyard.length;
