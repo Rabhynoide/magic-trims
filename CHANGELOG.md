@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Moteur : les durées des effets (« jusqu'à ton prochain tour », « pour toujours »…) sont maintenant décrites d'une seule façon pour tous les effets qui modifient des cartes ; aucun changement en partie (PR 851)
 - Le moteur ne compte plus comme gérée une carte dont une partie de ligne n'est pas jouée (13 cartes repassent en « partielle ») ; Quintessential Katana, Hunter's Axe, Voltaic Whip, Frontier Siege et trois batailles Invasion sont lues entièrement, Sigil of Valor ne compte plus la créature équipée (PR 850)
 - Les batailles Invasion déclenchent enfin leur capacité « quand ce Siège arrive » (28 cartes, dont 6 nouvelles gérées) ; nouvel outil qui repère les cartes mal lues par le moteur (PR 849)
 - **Atraxa, Praetors' Voice, cartes délicates** : Might of Old Krosa donne +4/+4 à la place de +2/+2 pendant ta phase principale ; Bring the Ending contrecarre sans paiement possible un sort dont le contrôleur a trois marqueurs poison ou plus ; Ixhel, Scion of Atraxa fait exiler face cachée la carte du dessus des adversaires empoisonnés, que tu peux jouer. deck 100 % automatique ; 20 794 cartes Commander gérées (+11). Moteur 154 (PR 844).
