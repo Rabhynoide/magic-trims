@@ -10,3 +10,9 @@ Générateurs (Node, `.cjs`) utilisés pour découper les gros fichiers du moteu
 | `decoupage-types-effets/` | types d'effets → `effects-types-effets-N.ts` |
 | `decoupage-choix-cartes/` | choix de cartes |
 | `briques/` | briques combinables (#846) : parité de lecture ancienne forme normalisée = nouvelle, sur tout le bulk (`parite.mts`) |
+
+## Autres outils
+
+| Dossier | Rôle |
+|---|---|
+| `morceaux/` | `classer.mts` : cartes non « full » des grosses familles classées par morceau manquant et par gain (test par substitution des quantités), brique « quantité » chiffrée ; résultat dans `docs/etudes/morceaux-manquants.md` |
