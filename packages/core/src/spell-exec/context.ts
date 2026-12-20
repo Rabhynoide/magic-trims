@@ -350,10 +350,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     const rank = (p: PlayerState) => (g.turnOrder.indexOf(p.id) - start + n) % n;
     return [...players].sort((a, b) => rank(a) - rank(b));
   };
-  const whoOf = (who: Who): PlayerState[] => {
+  // Brique « sujet » (#846) : les joueurs désignés par `who`. Plusieurs joueurs sont pris dans l'ordre APNAP (101.4), ou dans
+  // l'ordre des sièges (`seat`) pour un effet simultané sans choix (blessures, emblèmes).
+  const whoOf = (who: Who, order: "apnap" | "seat" = "apnap"): PlayerState[] => {
+    const ordered = (players: PlayerState[]) => (order === "seat" ? players : apnap(players));
     if (who === "you") return [caster];
-    if (who === "opponents") return apnap(opponentsOf(g, caster.id));
-    if (who === "all") return apnap(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
+    if (who === "opponents") return ordered(opponentsOf(g, caster.id));
+    // Human Torch : « each other opponent » : sauf le joueur de l'événement.
+    if (who === "otherOpponents") return ordered(opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId));
+    if (who === "all") return ordered(g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded));
+    // Chandra, Roaring Flame : « each player dealt damage this way » : les joueurs blessés par l'effet précédent, dans l'ordre des blessures.
+    if (who === "dealtThisWay") return (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded);
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
     if (who === "owner") {
       // Thieving Amalgam : « Whenever a creature you control but don't own dies, its owner loses 2 life » : le propriétaire de la créature de l'événement (sinon, de la source : Yes Man).

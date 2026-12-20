@@ -28,7 +28,6 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
   damage: "amount",
   damageControllerOf: "amount",
   damageCreaturesOf: "amount",
-  damageEach: "amount",
   damageGroup: "amount",
   life: "amount",
   token: "count",

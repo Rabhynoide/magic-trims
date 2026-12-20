@@ -578,7 +578,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (typeof n === "number") return [{ type: "untapLands", count: n }];
   }
   if ((m = new RegExp(`^~ deals ${NUM} damage to each other creature you control$`, "i").exec(s))) {
-    return [{ type: "damageEach", who: "yourOtherCreatures", amount: amount(m[1]!) }];
+    return [{ type: "damageGroup", permanents: [{ types: ["creature"], notTypes: [], controller: "you" }], other: true, amount: amount(m[1]!) }];
   }
   if (/^put (?:the same number and kind of|its|those) counters on ~$/i.test(s)) return [{ type: "counterSelfEvent" }];
   if (/^return ~ to the battlefield attached to that creature at the beginning of the next end step$/i.test(s)) return [{ type: "delayReturnSelfAttached" }];

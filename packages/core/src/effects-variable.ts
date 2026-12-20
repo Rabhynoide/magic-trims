@@ -371,12 +371,12 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
   // Human Torch : « ~ deals that much damage to each other opponent » (« each other opponent » : sauf le joueur de l'événement).
   // Balefire Dragon : « ~ deals that much damage to each creature that player controls. »
   if (/^(?:~|it) deals that much damage to each creature that player controls$/i.test(s)) return [{ type: "damageEventPlayerCreatures", amount: "event" }];
-  if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageEach", who: "otherOpponents", amount: "event" }];
+  if (/^~ deals that much damage to each other opponent$/i.test(s)) return [{ type: "damageGroup", permanents: [], players: "otherOpponents", amount: "event" }];
   // Warstorm Surge, Pyrogoyf : « Whenever a creature you control enters, it deals damage equal to its power to any target. » (la créature de l'événement est la source).
   if ((m = /^(?:it|that creature) deals damage equal to its (power|toughness) to (any target|target (?:creature|player|opponent|planeswalker)(?: or (?:creature|player|planeswalker))*|each opponent)$/i.exec(s)) && lastTarget() < 0) {
     const stat = m[1]!.toLowerCase() as "power" | "toughness";
     const amount: Amount = { q: { stat, of: "event" } };
-    if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageEach", who: "opponents", amount }];
+    if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageGroup", permanents: [], players: "opponents", amount }];
     const spec = damageTarget(m[2]!);
     if (!spec) return null;
     return [{ type: "damage", target: target(spec), amount, fromEvent: true }];
@@ -396,8 +396,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const perPlayer = /^each (?:opponent|player)$/i.test(who) && PER_PLAYER.test(qText) ? perPlayerCount(qText) : null;
     const q = perPlayer ?? (selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget()));
     if (!q) return null;
-    if (/^each opponent$/i.test(who)) return [{ type: "damageEach", who: "opponents", amount: q }];
-    if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageEach", who: "players", amount: q }];
+    if (/^each opponent$/i.test(who)) return [{ type: "damageGroup", permanents: [], players: "opponents", amount: q }];
+    if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageGroup", permanents: [], players: "all", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
     if (/^that (?:player|opponent)$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "event", amount: q }];
     const spec = damageTarget(who);
@@ -411,7 +411,7 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = countOf(m[3]!);
     if (typeof n !== "number" || !q || typeof q !== "object") return null;
     const per: Amount = { ...q, times: n };
-    if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageEach", who: "opponents", amount: per }];
+    if (/^each opponent$/i.test(m[2]!)) return [{ type: "damageGroup", permanents: [], players: "opponents", amount: per }];
     const spec = damageTarget(m[2]!);
     return spec ? [{ type: "damage", target: target(spec), amount: per }] : null;
   }
