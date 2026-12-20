@@ -12,7 +12,7 @@ Fonction : `red.checkStateBasedActions`, appelée après chaque action, boucle j
 | 303.7 Rôles | R | `roleRuleActions` (reducer, avec `illegalAttachmentActions`), `createRoleTokens` | Un seul Rôle par contrôleur et par hôte : les plus anciens vont au cimetière ; « le plus récent » = dernier arrivé sur le champ de bataille (approximation de l'horodatage). |
 | 704.5m aura sans hôte / hôte illégal | R | `illegalAttachmentActions` (reducer) | hôte quitte le jeu, ne correspond plus à « Enchant … », est protégé de l'aura, ou joueur hôte parti / non conforme (« Enchant opponent ») | |
 | 704.5n équipement / fortification mal attaché | R | `illegalAttachmentActions` | Équipement attaché à un non-créature, Fortification à un non-terrain, ou hôte protégé (toute qualité) : se détache | |
-| 704.5q marqueurs +1/+1 et −1/−1 | R | | |
+| 704.5q marqueurs +1/+1 et −1/−1 | R | `scanStateBasedActions` | le permanent parti au même passage (joueur qui perd, 800.4a) est ignoré (#874) |
 | 704.5i planeswalker sans loyauté | R | | |
 | 704.5s saga au dernier chapitre | R | | |
 | 704.5d jeton hors du champ de bataille | R | supprimé à la sortie (`moveCardTo`) | |

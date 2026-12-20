@@ -258,7 +258,9 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
       const waiting = draft.triggerOrder.map((o) => draft.players[o.playerId]!.name).join(", ");
       throw new ActionError(`En attente de l'ordre des capacités déclenchées de ${waiting}.`);
     }
-    if (draft.commanderChoices?.length && !COMMANDER_CHOICE_ACTIONS.has(envelope.action.type)) {
+    // 903.9a : le choix de zone de commandement est une action d'état, faite quand un joueur recevrait la priorité (704.3) :
+    // pendant un lancer en attente de la résolution (608.2g), il attend la fin de celle-ci (sinon interblocage, #875).
+    if (draft.commanderChoices?.length && !COMMANDER_CHOICE_ACTIONS.has(envelope.action.type) && !castFirst) {
       const waiting = [...new Set(draft.commanderChoices.map((c) => draft.players[draft.cards[c.cardId]!.ownerId]!.name))].join(", ");
       throw new ActionError(`En attente du choix de ${waiting} pour son commandant (zone de commandement).`);
     }

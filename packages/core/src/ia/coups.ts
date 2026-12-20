@@ -265,9 +265,10 @@ function collect(ctx: Ctx): void {
   if (g.pendingMana?.playerId === playerId) return manaChoices(ctx);
   if (g.pendingMana) return;
 
-  const cmd = g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
+  // Pendant un lancer en attente, le choix attend la fin de la résolution (903.9a, 704.3, #875).
+  const cmd = g.pendingCast ? undefined : g.commanderChoices?.find((c) => g.cards[c.cardId]?.ownerId === playerId);
   if (cmd) return offerAll(ctx, [true, false].map((accept) => ({ type: "commanderZone", cardId: cmd.cardId, accept }) as GameAction));
-  if (g.commanderChoices?.length) return;
+  if (g.commanderChoices?.length && !g.pendingCast) return;
 
   if (g.nameTypeChoice?.playerId === playerId) {
     // Le nom et le type se choisissent dans des listes longues : seul le choix par défaut est proposé.

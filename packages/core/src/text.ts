@@ -7,6 +7,20 @@ import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
  * artifact »… du texte Oracle moderne. Retire aussi le texte de rappel.
  */
 export function selfToTilde(oracleText: string, cardName: string): string {
+  const text = namesToTilde(oracleText.replace(/\([^)]*\)/g, ""), cardName);
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem)\b/gi, "~");
+}
+
+/**
+ * 201.5 : une copie renommée (« except its name is … », « named Prisoner Zero ») parle d'elle-même sous son nouveau nom :
+ * chaque mention de l'original (nom complet ou court, comme « Sisay » pour Sisay, Weatherlight Captain) prend le nouveau nom.
+ */
+export function renameSelf(oracleText: string, oldName: string, newName: string): string {
+  return namesToTilde(oracleText, oldName).replace(/~/g, newName);
+}
+
+/** Les mentions du nom de la carte (complet, d'une face, ou court) remplacées par « ~ ». */
+function namesToTilde(oracleText: string, cardName: string): string {
   // « Rhys the Exiled » s'appelle « Rhys » dans son texte (« Shang-Chi and the Ten Rings » : « Shang-Chi »), comme « Vito, Thorn of the Dusk Rose » s'appelle « Vito ».
   const shortThe = /^([A-Z][A-Za-z'-]{2,}) (?:and )?the [A-Z]/.exec(cardName)?.[1];
   // « Kiora of Fire and Ashes » s'appelle « Kiora » (« Rosie Cotton of South Lane » : « Rosie Cotton ») : le nom avant « of », seulement pour une carte sans virgule.
@@ -15,7 +29,7 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   const front = cardName.split(" // ")[0]!;
   const shortTwo = !front.includes(",") ? /^([A-Z][a-z'-]{2,}) [A-Z][a-z'-]+$/.exec(front)?.[1] : undefined;
   const names = [cardName, ...cardName.split(" // "), cardName.split(",")[0]!, ...(shortThe ? [shortThe] : [])].filter(Boolean);
-  let text = oracleText.replace(/\([^)]*\)/g, "");
+  let text = oracleText;
   // Kher Keep : « token named Kobolds of Kher Keep » : le nom de la carte dans un nom plus long n'est pas la carte.
   const kept: string[] = [];
   for (const n of names) {
@@ -31,7 +45,7 @@ export function selfToTilde(oracleText: string, cardName: string): string {
   if (shortOf) text = text.replace(new RegExp(`(?<!\\b(?:an?|another|other|each|target|all|the|this|non-?[a-z]*|nontoken) )\\b${shortOf}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|has|can|can't|and|or|perpetually|then)\\b|[,.:'])`, "g"), "~");
   // Nom court à deux mots : seulement en sujet d'un verbe (« Garruk deals », « When Garruk has ») ; pas « Create Mechtitan, … », « Sacrifice two Eldrazi: ».
   if (shortTwo) text = text.replace(new RegExp(`(?<=^|[.:—] |\\b(?:When|Whenever|If|As|then|until|and) )\\b${shortTwo}\\b(?= (?:enters|dies|attacks|blocks|deals|leaves|becomes|is|isn't|gets|gains|has|can|can't|perpetually)\\b)`, "gm"), "~");
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem)\b/gi, "~");
+  return text;
 }
 
 /** Les lignes du texte, sans texte de rappel ni lignes vides. */

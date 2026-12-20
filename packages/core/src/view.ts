@@ -274,7 +274,8 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
     view.pendingCast = { ...pending, ...(castFirst.length > 0 ? { castFirst } : {}) };
   }
   if (g.nameTypeChoice) view.nameTypeChoice = { ...g.nameTypeChoice };
-  if (g.commanderChoices?.length) view.commanderChoices = structuredClone(g.commanderChoices);
+  // Pendant un lancer en attente, le choix de zone de commandement attend la fin de la résolution (903.9a, #875).
+  if (g.commanderChoices?.length && !g.pendingCast) view.commanderChoices = structuredClone(g.commanderChoices);
   if (g.legendChoices?.length) view.legendChoices = structuredClone(g.legendChoices);
   if (g.pendingMana) view.pendingMana = structuredClone(g.pendingMana);
   // L'image de la carte qu'une option désigne : une carte que ce joueur voit, ou une carte de sa main ou de sa bibliothèque que l'effet lui fait regarder pour choisir.

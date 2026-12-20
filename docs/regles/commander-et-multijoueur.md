@@ -8,7 +8,7 @@ Statut : **R** respectée · **P** partielle · **A** absente. Voir l'index `doc
 | 903.7 40 PV | R | `setup.ts` `startingLife` | | |
 | 903.6 / 903.8 commandant en zone de commandement, lancable de là | R | `red.castSpell` (`fromCommand`) | | |
 | 903.8 taxe de commandant {2} par lancement depuis la zone | R | `moveCardTo` (`commanderCasts`, seulement command → pile) | | #174 |
-| 903.9a cimetière/exil → zone de commandement (« peut ») | R | `checkStateBasedActions`, `askCommanderZone`, action `commanderZone` | choix du propriétaire, la partie attend sa réponse | #174 |
+| 903.9a cimetière/exil → zone de commandement (« peut ») | R | `checkStateBasedActions`, `askCommanderZone`, action `commanderZone` | choix du propriétaire, la partie attend sa réponse ; action d'état (704.3) : pendant un lancer en attente d'une résolution (608.2g), le choix attend la fin de celle-ci (`castFirst` du réducteur, bot, vue, #875) | #174, #875 |
 | 903.9b main/bibliothèque → remplacement optionnel | R | `moveCardTo` (`askReplacementChoice`, options `command` / `stay`) | le propriétaire choisit avant le déplacement : la carte ne passe jamais par la main ou la bibliothèque (aucun déclencheur d'arrivée en main) | #174, #231 |
 | 903.10a 21 blessures de commandant (par commandant) | R | `commanderDamage`, `applyCombatHit` | comptent aussi avec Infect | #174 |
 | 903.3 partenaires, arrière-plans | R | `validate.ts` (`Pairing`) | | |

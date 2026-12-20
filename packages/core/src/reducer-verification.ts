@@ -49,6 +49,8 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
     const minus = card.counters["-1/-1"] ?? 0;
     if (plus > 0 && minus > 0) {
       actions.push(() => {
+        // Le permanent a pu partir avec un joueur qui perd au même passage (800.4a).
+        if (!present(id)) return;
         const c = g.cards[id]!;
         const n = Math.min(c.counters["+1/+1"] ?? 0, c.counters["-1/-1"] ?? 0);
         if (n <= 0) return;
@@ -69,14 +71,14 @@ export function scanStateBasedActions(g: GameState): StateBasedScan {
     // (310.12b) reste jusqu'à ce qu'elle ait quitté la pile ; sinon il va au cimetière de son propriétaire.
     if (card.hasDefense && /\bBattle\b/.test(currentTypeLine(g, card))) {
       if ((card.counters["défense"] ?? 0) > 0) {
-        if (card.defeatTriggered) actions.push(() => void delete g.cards[id]!.defeatTriggered);
+        if (card.defeatTriggered) actions.push(() => void (present(id) && delete editCard(g, id).defeatTriggered));
       } else {
         const name = cardName(g, card);
         const siege = /\bSiege\b/.test(currentTypeLine(g, card));
         if (siege && !card.defeatTriggered) {
           actions.push(() => {
             if (!present(id)) return;
-            g.cards[id]!.defeatTriggered = true;
+            editCard(g, id).defeatTriggered = true;
             emit(g, { type: "defeated", cardId: id });
             log(g, null, `${name} n'a plus de marqueurs de défense : sa capacité « vaincu » se déclenche.`);
           });
