@@ -129,7 +129,8 @@ export function lireConditions(c: Lecture): boolean {
   // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
   s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");
   // Search for Azcanta : « Then if you have seven or more cards in your graveyard, … ».
-  s = c.s = s.replace(/^(?:then )?if you have (\w+) or more cards in your graveyard, /i, "If there are $1 or more cards in your graveyard, ");
+  // Oversold Cemetery : « if you have four or more creature cards in your graveyard, … ».
+  s = c.s = s.replace(/^(?:then )?if you have (\w+) or more ((?:[a-z]+(?: and\/or [a-z]+)? )?)cards in your graveyard, /i, "If there are $1 or more $2cards in your graveyard, ");
   if ((m = /^if there are (\w+) or more (?:([a-z]+(?: and\/or [a-z]+)?) )?cards in your graveyard, (.+)$/i.exec(s)) && typeof amount(m[1]!) === "number") {
     const kinds = m[2] ? m[2].toLowerCase().split(" and/or ") : [];
     const cond = { types: kinds, atLeast: amount(m[1]!) as number, ...(kinds.length > 1 ? { anyOf: true } : {}) };

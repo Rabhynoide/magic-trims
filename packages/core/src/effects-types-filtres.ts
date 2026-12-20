@@ -52,6 +52,14 @@ export interface GraveyardFilter {
   historic?: boolean;
   /** Elena, Turk Recruit : « non-Assassin » : aucun de ces sous-types. */
   notSubtypes?: string[];
+  /** Call to the Netherworld : « black creature card » : au moins une de ces couleurs (lettres W U B R G). */
+  colors?: string[];
+  /** Groundskeeper : « basic land card » (supertype Basic). */
+  basic?: boolean;
+  /** Otrimi : « card with mutate », Niko : « with foretell », Spellpyre Phoenix : « with a cycling ability » (mot-clé imprimé, en minuscules ; « cycling » compte aussi les cyclages de type, 702.29e). */
+  withKeyword?: string;
+  /** Ruxa : « creature card with no abilities » (texte de règles vide, 113.1). */
+  noAbilities?: boolean;
 }
 
 
@@ -61,12 +69,36 @@ export function graveyardLabel(f: GraveyardFilter): string {
   const type = f.subtype ? (f.types.length === 1 ? ` de ${FR[f.types[0]!] ?? f.types[0]} ${f.subtype}` : ` ${f.subtype}`) : f.subtypes ? ` ${f.subtypes.join(" ou ")}` : f.permanent ? ` de permanent${f.permanent === "nonland" ? " non-terrain" : ""}` : f.types.length > 0 ? ` de ${f.types.map((t) => FR[t] ?? t).join(" ou ")}` : "";
   const mv = f.maxManaValue !== undefined ? ` (valeur de mana ${f.maxManaValue} ou moins)` : f.manaValueX ? " (valeur de mana X)" : f.lesserThanEvent ? " (valeur de mana inférieure)" : "";
   const not = f.notTypes && f.notTypes.length > 0 ? ` non-${f.notTypes.map((t) => FR[t] ?? t).join(" ni ")}` : "";
-  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${type}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
+  return `carte${f.historic ? " historique" : ""}${f.notSubtypes ? ` non-${f.notSubtypes.join(", non-")}` : ""}${f.legendary ? " légendaire" : ""}${f.snow ? " de neige" : ""}${f.basic ? " de base" : ""}${type}${f.colors ? ` ${f.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ")}` : ""}${f.withKeyword ? ` avec ${f.withKeyword}` : ""}${f.noAbilities ? " sans capacité" : ""}${f.ofChosenType ? " du type choisi" : ""}${not}${mv} ${f.whose === "you" ? "de ton cimetière" : f.whose === "opponent" ? "du cimetière d'un adversaire" : "d'un cimetière"}${f.milledThisTurn ? " meulée ce tour" : ""}`;
 }
 
 
 /** « another target creature card with mana value 3 or less from your graveyard » ; `null` si non compris. */
 export function parseGraveyardTarget(text: string): GraveyardFilter | null {
+  let m: RegExpExecArray | null;
+  // Call to the Netherworld : « target black creature card », Nucklavee : « target red sorcery card » (couleur de la carte).
+  if ((m = /^((?:another )?target )(white|blue|black|red|green) (.+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
+    const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
+    return inner && !inner.colors ? { ...inner, colors: [letter[m[2]!.toLowerCase()]!] } : null;
+  }
+  // Groundskeeper : « target basic land card ».
+  if ((m = /^((?:another )?target )basic (land card .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTargetBase(`${m[1]!}${m[2]!}`);
+    return inner ? { ...inner, basic: true } : null;
+  }
+  // Charred Graverobber : « target outlaw card » (Assassin, Mercenary, Pirate, Rogue, Warlock : 700.17).
+  if ((m = /^((?:another )?target )outlaw (card .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTargetBase(`${m[1]!}${m[2]!}`);
+    return inner ? { ...inner, subtypes: ["Assassin", "Mercenary", "Pirate", "Rogue", "Warlock"] } : null;
+  }
+  // Otrimi : « target creature card with mutate », Spellpyre Phoenix : « … with a cycling ability », Ruxa : « … with no abilities ».
+  if ((m = /^(.+? card) with (no abilities|a cycling ability|foretell|mutate|flashback|cycling|escape|unearth|disturb|encore|embalm|eternalize)( (?:from|in) .+)$/i.exec(text.trim()))) {
+    const inner = parseGraveyardTarget(`${m[1]!}${m[3]!}`);
+    if (!inner || inner.withKeyword || inner.noAbilities) return null;
+    const kw = m[2]!.toLowerCase();
+    return kw === "no abilities" ? { ...inner, noAbilities: true } : { ...inner, withKeyword: kw === "a cycling ability" ? "cycling" : kw };
+  }
   // Elena, Turk Recruit : « target non-Assassin historic card from your graveyard » (700.6 ; sous-type exclu).
   const hist = /^(another )?target (?:non-([A-Z][a-z]+) )?historic card ((?:from|in) (?:your|a) graveyard)$/.exec(text.trim());
   if (hist) {
