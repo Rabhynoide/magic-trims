@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -54,6 +54,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
     const n = amount(counted[1]!);
     return typeof n === "number" && Number.isInteger(n) ? { opponentsWith: { counter: counted[2]!.toLowerCase(), atLeast: n } } : null;
   }
+  // Will of the Abzan : « Any number of target opponents each sacrifice … » (115.1 : de zéro à tous ces joueurs, choisis en lançant le sort).
+  const many = /^any number of target (players|opponents) each$/i.exec(word);
+  if (many) return { targetsFrom: target({ label: many[1]!.toLowerCase() === "opponents" ? "adversaire" : "joueur", player: true, ...(many[1]!.toLowerCase() === "opponents" ? { opponent: true } : {}), anyNumber: true, distinct: true }) };
   switch (word.toLowerCase()) {
     case "you":
       return "you";
@@ -188,16 +191,16 @@ function parseVerb(rest: string, who: () => Who, lastTarget: () => number, subje
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 1, fraction, filter: { ...filter, controller: "you" } }];
   }
   // Ravenous Rotbelly : « each opponent sacrifices that many creatures of their choice » (autant que de Zombies sacrifiés, `eventAmount` de la capacité réflexe).
-  if ((m = /^sacrifices? that many (.+?)(?: of their choice)?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+  if ((m = /^sacrifices? that many (.+?)(?: of their choice)?$/i.exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[1]!.replace(/^creatures$/i, "creature"));
     if (filter) return [{ type: "sacrificeMany", who: who(), count: 0, countEvent: true, filter: { ...filter, controller: "you" } }];
   }
   // Crackling Doom : « Each opponent sacrifices a creature with the greatest power among creatures that player controls. »
-  if (/^sacrifices? a creature (?:with the greatest power among creatures (?:that player|they) controls?|they control with the greatest power)$/i.test(rest) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+  if (/^sacrifices? a creature (?:with the greatest power among creatures (?:that player|they) controls?|they control with the greatest power)$/i.test(rest) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     return [{ type: "sacrificeMany", who: who(), count: 1, filter: { ...parsePermanentFilter("creature")!, controller: "you" }, greatestPower: true }];
   }
   // Sacrifier (701.21) : chaque joueur concerné choisit ses permanents, dans l'ordre du tour (pas de cible : voir sacrificeOrder).
-  if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent)$/i.test(subject)) {
+  if ((m = new RegExp(`^sacrifices? ${NUM} (.+?)(?: of their choice)?$`, "i").exec(rest)) && /^(?:each player|all players|each opponent|your opponents|each other player|that player|defending player|target player|target opponent|any number of target (?:players|opponents) each)$/i.test(subject)) {
     const filter = parsePermanentFilter(m[2]!.replace(/^creatures$/i, "creature"));
     const count = amount(m[1]!);
     if (filter && typeof count === "number") return [{ type: "sacrificeMany", who: who(), count, filter: { ...filter, controller: "you" } }];

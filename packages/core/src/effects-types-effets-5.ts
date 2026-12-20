@@ -114,7 +114,7 @@ export type EffectPart5 =
   | { type: "extraCounterKindTarget"; target: number }
   | { type: "extraCounterKindEach"; filter: PermanentFilter }
   /** Nyssa of Traken : « sacrifice any number of artifacts » (choix à la résolution ; le nombre sacrifié est noté pour « this way »). */
-  | { type: "sacrificeAny"; filter: PermanentFilter; /** Ravenous Rotbelly : « sacrifice up to three Zombies » (au plus). */ max?: number; /** Empty the Laboratory : « sacrifice X Zombies » (exactement ce nombre, au plus ce que le joueur a : 701.21). */ count?: Amount }
+  | { type: "sacrificeAny"; filter: PermanentFilter; /** Ravenous Rotbelly : « sacrifice up to three Zombies » (au plus). */ max?: number; /** Empty the Laboratory : « sacrifice X Zombies » (exactement ce nombre, au plus ce que le joueur a : 701.21). */ count?: Amount; /** God-Eternal Bontu : « any number of other permanents » (pas la source). */ another?: true }
   | { type: "untapSelf"; /** « untap it » : la créature de l'événement du déclencheur (sinon la source). */ event?: boolean }
   /**
    * « Tap target creature. It doesn't untap during its controller's next untap step. » (Ojutai's Breath) : `on` désigne la cible

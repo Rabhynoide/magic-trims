@@ -69,6 +69,12 @@ function parseGraveyardSet(s: string, target: (spec: TargetSpec) => number): Eff
     const player = target({ label: "joueur", player: true });
     return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, ofPlayer: player }), to: "libraryTop" }];
   }
+  // Reunion of the House, Nethroi : « Return any number of target creature cards with total power 10 or less from your graveyard to the battlefield. »
+  if ((m = /^return any number of target (.+? cards?) with total power (\d+) or less from your graveyard to the battlefield$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!.replace(/cards\b/i, "card")} from your graveyard`);
+    if (!filter) return null;
+    return [{ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, distinct: true, maxTotalPower: parseInt(m[2]!, 10) }), to: "battlefield" }];
+  }
   m = /^(?:(target player) )?(?:you may )?(shuffles?|exile|put) (up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) (?:from|in) (your|their|a single) graveyard(?: (into (?:your|their) library|on top of your library))?$/i.exec(s);
   if (!m) return null;
   const verb = m[2]!.toLowerCase();

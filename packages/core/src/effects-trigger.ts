@@ -438,6 +438,8 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^each player gains control of all creatures they own$/i.test(s)) return [{ type: "returnControlAll" }];
   // Kaya's Guile : « Exile all opponents' graveyards. »
   if (/^exile all opponents' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: "opponents" }];
+  // Stonespeaker Crystal : « Exile any number of target players' graveyards. » (115.1 : de zéro à tous les joueurs).
+  if (/^exile any number of target players' graveyards$/i.test(s)) return [{ type: "exileGraveyard", who: { targetsFrom: target({ label: "joueur", player: true, anyNumber: true, distinct: true }) } }];
   if (/^exile target (player|opponent)'s graveyard$/i.test(s)) return [{ type: "exileGraveyard", who: { target: target(playerTarget(s.split(" ")[2]!)) } }];
   // Jeska's Will : « Exile the top three cards of your library. You may play them this turn. »
   // Epic Experiment : « Exile the top X cards of your library » (le X du sort).

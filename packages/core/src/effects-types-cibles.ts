@@ -45,6 +45,8 @@ export interface TargetSpec {
   targetsYourPermanent?: boolean;
   /** Radiant Performer : « target spell or ability that targets only a single permanent or player » (une seule cible, permanent ou joueur). */
   onlyPermanentOrPlayer?: boolean;
+  /** Reunion of the House : « any number of target creature cards with total power 10 or less » (force totale des cibles de cette spécification). */
+  maxTotalPower?: number;
   /** « up to one target » : la cible peut être omise. */
   upTo?: boolean;
   /** « up to two target … » : un même objet ne peut pas être choisi deux fois pour un même mot « target » (115.3). Les cibles marquées `distinct` doivent être différentes. */

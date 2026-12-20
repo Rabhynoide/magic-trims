@@ -276,6 +276,12 @@ export function targetSetError(g: GameState, specs: TargetSpec[], targets: Targe
     const total = targets.reduce((n, t, i) => n + (specAt(specs, i)?.totalMvAtMostX && t.kind === "card" && g.cards[t.id] ? (g.cardData[g.cards[t.id]!.cardId]?.manaValue ?? 0) : 0), 0);
     if (total > x) return `La valeur de mana totale des cibles (${total}) dépasse X (${x}).`;
   }
+  // Reunion of the House : la force totale des cartes visées ne dépasse pas N (force imprimée de la carte hors du champ de bataille).
+  const capPower = specs.find((s) => s.maxTotalPower !== undefined)?.maxTotalPower;
+  if (capPower !== undefined) {
+    const total = targets.reduce((n, t, i) => n + (specAt(specs, i)?.maxTotalPower !== undefined && t.kind === "card" && g.cards[t.id] ? Math.max(0, parseInt(g.cardData[g.cards[t.id]!.cardId]?.power ?? "0", 10) || 0) : 0), 0);
+    if (total > capPower) return `La force totale des cibles (${total}) dépasse ${capPower}.`;
+  }
   let single: string | undefined;
   for (let i = 0; i < targets.length; i++) {
     const spec = specAt(specs, i);

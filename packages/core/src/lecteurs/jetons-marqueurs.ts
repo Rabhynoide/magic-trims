@@ -152,6 +152,12 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, maxX: true }), kind: m[2]!, count: amount(m[1]!) as number, each: true });
     return true;
   }
+  // Sweet-Gum Recluse : « put three +1/+1 counters on each of any number of target creatures that entered this turn » (115.1, cibles choisies en mettant la capacité sur la pile).
+  if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|${COUNTER_KIND_WORDS}) counters? on each of any number of (other )?target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[1]!) === "number") {
+    const filter = parsePermanentFilter(m[4]!)!;
+    result.effects.push({ type: "counterTarget", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, ...(m[3] ? { another: true } : {}) }), kind: m[2]!, count: amount(m[1]!) as number, each: true });
+    return true;
+  }
   if ((m = new RegExp(`^put ${NUM} (\\+1/\\+1|-1/-1|${COUNTER_KIND_WORDS}) counters? on each of up to ${NUM} target (.+)$`, "i").exec(s)) && parsePermanentFilter(m[4]!) && typeof amount(m[3]!) === "number") {
     // Katsumasa : « put a +1/+1 counter on each of up to three target noncreature artifacts » : autant de cibles facultatives.
     // The Caves of Androzani : « Put two stun counters on each of up to two target tapped creatures. »
