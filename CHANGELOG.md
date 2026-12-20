@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Correctif : le bot ne paie plus sans fin le coût facultatif d'Ulalek, Fused Atrocity (copies en chaîne avec Echoes of Eternity) ; il s'arrête quand la pile est déjà grande, ce qui évitait des tours de plusieurs milliers d'actions (PR 866).
+- Correctif : après le redémarrage de Karn Liberated, copies, Classes de niveau et Salles reviennent comme cartes imprimées ; Sylvan Library ne demande plus de payer des PV quand ils ne peuvent pas changer ; le bot joue Thrill of Possibility et Goremand (PR 865).
 - **Prompt moteur** : le prompt généré pour un nouveau deck demande de passer par les briques communes du moteur (durée, joueur touché, « instead », « unless … pays ») au lieu d'options par carte. Aucune règle changée (PR 859).
 - Moteur : Satya et Uro passent par les briques communes (paiement « à moins que », condition « s'il s'est échappé ») ; aucun changement en partie (PR 858).
 - Moteur : le « … à moins que son contrôleur paie » des contresorts passe par la même brique que celui des capacités déclenchées ; aucun changement en partie (PR 857).
