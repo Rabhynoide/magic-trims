@@ -37,6 +37,16 @@ node scripts/photo-moteur/mesure.mjs
 
 Pour regarder une carte précise : `jq '."Nom de la carte"' <tmp>/photo-moteur/apres.json`.
 
+## Générer les tests du lot
+
+Juste après une mesure sans baisse, les photos servent à générer les tests des cartes passées « full » (au lieu des tests « X est gérée » écrits à la main) :
+
+```bash
+npx tsx scripts/outils/tests-lot/generer.mts --lot <famille>-<n> --titre "<Famille>, lot <n> (#issue)"
+```
+
+Écrit `packages/core/test/lots/<lot>.json` + `<lot>.test.ts` : support « full », lecture figée, scénario de fumée (lancée, résolue, activée, un tour de table de bots, sans exception, incohérence ni effet « à la main »). Code de sortie 1 = carte en défaut dans la fumée : corriger le moteur avant la PR. Une lecture changée d'un lot déjà fusionné fait échouer son test : si c'est voulu, `--maj <lot>` et relire le diff du JSON. Détail et options : `scripts/outils/tests-lot/README.md`.
+
 ## À reporter
 
 - Description de la PR : « Commander full A → B (+N), 0 baisse », plus les lectures changées acceptées.
