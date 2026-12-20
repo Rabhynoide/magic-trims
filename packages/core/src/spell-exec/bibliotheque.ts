@@ -1097,12 +1097,20 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     case "graveyardAll": {
       // « Return all … cards from your graveyard (from all graveyards) to … » : aucune cible, aucun choix.
       const spec: TargetSpec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };
-      const movers = (effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
+      const victim = effect.player !== undefined ? (legal[effect.player] && targets[effect.player]?.kind === "player" ? g.players[targets[effect.player]!.id] : undefined) : undefined;
+      if (effect.player !== undefined && !victim) break;
+      const movers = (victim ? [victim] : effect.filter.whose === "you" ? [caster] : g.turnOrder.map((id) => g.players[id]!))
         .flatMap((p) => p.zones.graveyard.map((id) => g.cards[id]!))
         .filter((c) => c.zone === "graveyard" && isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, caster.id, source.instanceId))
         .filter((c) => !effect.manaValueX || (g.cardData[c.cardId]?.manaValue ?? 0) === (source.xValue ?? 0));
       for (const c of movers) {
         const name = cardName(g, c);
+        if (effect.to === "exile") {
+          const gone = moveCardTo(g, c.instanceId, "exile", "top");
+          if (gone.zone === "exile") state.exiledThisWay.push(gone.instanceId);
+          log(g, null, `${name} est exilée du cimetière de ${g.players[c.ownerId]!.name}.`);
+          continue;
+        }
         if (effect.to === "hand") {
           moveCardTo(g, c.instanceId, "hand", "top");
           log(g, null, `${name} retourne dans la main de ${g.players[c.ownerId]!.name}.`);

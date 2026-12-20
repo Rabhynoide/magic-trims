@@ -435,6 +435,14 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (!f) return false;
     if (f.whose === "you" && card.ownerId !== casterId) return false;
     if (f.whose === "opponent" && card.ownerId === casterId) return false;
+    // Rakshasa Debaser : le cimetière du joueur que la source attaque (506.2 ; un planeswalker attaqué compte pour son contrôleur).
+    if (f.whose === "defending") {
+      const src = sourceId ? g.cards[sourceId] : undefined;
+      const perm = src?.ability ? g.cards[src.ability.sourceId] : src;
+      const attacked = perm ? g.combat?.attackers[perm.instanceId] : undefined;
+      const defender = attacked && g.players[attacked] ? attacked : attacked ? g.cards[attacked]?.controllerId : undefined;
+      if (!defender || card.ownerId !== defender) return false;
+    }
     // Wrexial, Deluxe Dragster : « target … card from that player's graveyard » : le cimetière du joueur de l'événement (le joueur blessé).
     if (spec.eventPlayer && card.ownerId !== (sourceId ? g.cards[sourceId]?.ability?.eventPlayerId : undefined)) return false;
     // « another » : pas la carte dont vient la capacité.

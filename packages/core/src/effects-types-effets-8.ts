@@ -31,6 +31,8 @@ export type EffectPart8 =
   /** « Shuffle ~ and your graveyard into their owner's library. » */
   | { type: "shuffleSelfAndGraveyard" }
   | { type: "exileGraveyards" }
+  /** Relic of Progenitus : « Target player exiles a card from their graveyard » ; Obscura Confluence : « … returns a creature card from their graveyard to their hand » (choix du joueur). */
+  | { type: "playerGraveyardChoose"; who: Who; types: string[]; to: "exile" | "hand" }
   /** Bojuka Bog : « exile target player's graveyard » (le cimetière d'un joueur ciblé). */
   | { type: "exileGraveyard"; who: Who }
   /** « Each opponent mills cards equal to the number of cards in their hand. » */
