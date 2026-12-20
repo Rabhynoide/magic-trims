@@ -75,6 +75,13 @@ export const LINE_SYNONYMS: Synonym[] = [
     force: true,
   },
   {
+    // Frontier Siege (Khans) : « At the beginning of each of your main phases, add {G}{G} » : chaque phase principale (505.1), avant et après le combat.
+    id: "chacune-de-tes-phases-principales",
+    example: "At the beginning of each of your main phases, add {G}{G}.",
+    from: /^((?:[A-Z][\w' ]+ — )?)At the beginning of each of your main phases, (.+)$/,
+    to: "$1At the beginning of your precombat main phase, $2\n$1At the beginning of your postcombat main phase, $2",
+  },
+  {
     id: "declencheur-deux-evenements",
     example: "When this creature enters or dies, surveil 1.",
     from: new RegExp(`^((?:When|Whenever) [^,]+?) (${EVENT}) or (${EVENT}), (.+)$`, "i"),

@@ -49,6 +49,10 @@ export function damageTarget(text: string): TargetSpec | null {
   if (t === "any target") {
     return { label: "n'importe quelle cible", player: true, permanent: { types: ["creature", "planeswalker", "battle"], notTypes: [] } };
   }
+  // Invasion of Ulgrotha : « ~ deals 3 damage to any other target » (pas la source elle-même, 115.10).
+  if (t === "any other target") {
+    return { label: "n'importe quelle autre cible", player: true, permanent: { types: ["creature", "planeswalker", "battle"], notTypes: [] }, another: true };
+  }
   if (t === "target player" || t === "target opponent") return playerTarget(t);
   if (t === "target player or planeswalker" || t === "target opponent or planeswalker") {
     return { label: "joueur ou planeswalker", player: true, permanent: { types: ["planeswalker"], notTypes: [] } };

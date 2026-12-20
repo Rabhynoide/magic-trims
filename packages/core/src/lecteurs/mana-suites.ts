@@ -172,8 +172,9 @@ export function lireManaSuites(c: Lecture): boolean {
       return true;
     }
   }
-  // Bloodthirster, Genji Glove, Finest Hour : « untap it / that creature » en première phrase = la créature de l'événement (la source elle-même pour « whenever ~ … »).
-  if (/^untap (?:it|that creature)$/i.test(s) && result.effects.length === 0 && result.targets.length === 0 && sentences.indexOf(sentence) === 0) {
+  // Bloodthirster, Genji Glove, Finest Hour : « untap it / that creature » en première phrase (ou première proposition de la première phrase :
+  // Quintessential Katana, « untap it and you gain 2 life ») = la créature de l'événement (la source elle-même pour « whenever ~ … »).
+  if (/^untap (?:it|that creature)$/i.test(s) && result.effects.length === 0 && result.targets.length === 0 && (sentences.indexOf(sentence) === 0 || (c.group?.index === 1 && c.index === 1))) {
     result.effects.push({ type: "untapSelf", event: true });
     return true;
   }

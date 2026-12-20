@@ -740,7 +740,7 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "fight":
     case "fightSelf": {
-      const a = effect.type === "fightSelf" ? self : legal[effect.a] ? card(effect.a) : undefined;
+      const a = effect.type === "fightSelf" ? (effect.event ? (ability?.eventCardId ? g.cards[ability.eventCardId] : undefined) : self) : legal[effect.a] ? card(effect.a) : undefined;
       const b = legal[effect.b] ? card(effect.b) : undefined;
       if (!a || !b || a.zone !== "battlefield" || b.zone !== "battlefield" || !isCreature(g, a) || !isCreature(g, b)) break;
       const pa = Math.max(0, creatureStats(g, a).power);

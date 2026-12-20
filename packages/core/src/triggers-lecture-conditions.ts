@@ -318,6 +318,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Flanking (702.25) : « ~ becomes blocked by a creature without flanking ».
   if ((m = /^~ becomes blocked by a creature without (flanking)$/i.exec(t))) return { on: "becomesBlockedBy", withoutKeyword: m[1]!.toLowerCase() };
   if (/^~ attacks alone$/i.test(t)) return { on: "combat", attacks: true, blocks: false, alone: true };
+  // Voltaic Whip : « Whenever equipped creature attacks alone » (capacité donnée « Whenever this creature attacks alone »).
+  if (/^equipped creature attacks alone$/i.test(t)) return { on: "combat", attacks: true, blocks: false, attached: true, alone: true };
   // Battalion (Boros Elite…) : « ~ and at least two other creatures attack ».
   if ((m = /^~ and at least (one|two|three|four|five) other creatures attack$/i.exec(t))) {
     return { on: "combat", attacks: true, blocks: false, withOthers: NUMBER_WORDS[m[1]!.toLowerCase()]! };

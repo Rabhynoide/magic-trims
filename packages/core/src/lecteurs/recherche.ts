@@ -283,8 +283,9 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // Time of Need, Open the Armory : « Search your library for a legendary creature card », « an Aura or Equipment card, reveal it, put it into your hand ».
-  if ((m = /^search your library for an? (legendary )?((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+))?) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1).replace(/^earch/, "earch"))) && !/^(?:Basic|Legendary|Nonland)\b/.test(m[2]!)) {
-    result.effects.push({ type: "search", types: m[2]!.toLowerCase().split(" or "), to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], ...(m[1] ? { legendary: true } : {}) });
+  if ((m = /^search your library for an? (legendary )?((?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+)(?: or (?:land|creature|artifact|enchantment|instant|sorcery|planeswalker|[A-Z][a-z]+)|(?:, [A-Z][a-z]+)+,? or [A-Z][a-z]+)?) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/.exec(s.charAt(0).toLowerCase() + s.slice(1).replace(/^earch/, "earch"))) && !/^(?:Basic|Legendary|Nonland)\b/.test(m[2]!)) {
+    // Invasion of Theros : « an Aura, God, or Demigod card » (liste de sous-types).
+    result.effects.push({ type: "search", types: m[2]!.toLowerCase().split(/,? or |, /), to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], ...(m[1] ? { legendary: true } : {}) });
     return true;
   }
   // Natural Order : « Search your library for a green creature card, put it onto the battlefield ».
