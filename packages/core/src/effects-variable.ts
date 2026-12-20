@@ -131,9 +131,10 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
   // Painful Truths (converge) : « the number of colors of mana spent to cast ~ ».
   if (/^the number of colors of mana spent to cast (?:it|~|this spell)$/i.test(t)) return { q: { colorsSpent: true } };
   // Surgehacker Mech : « twice the number of Vehicles you control ».
-  if ((m = /^twice the number of (.+)$/i.exec(t))) {
-    const q = countOf(m[1]!);
-    return q && typeof q === "object" && "perPermanent" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
+  // Siegfried, Famed Swordsman : « twice the number of creature cards in your graveyard » (tout décompte objet, doublé).
+  if ((m = /^twice (the number of .+)$/i.exec(t))) {
+    const q = countOf(m[1]!.replace(/^the number of /i, "")) ?? quantityOf(m[1]!, lastTarget);
+    return q && typeof q === "object" && ("perPermanent" in q || "q" in q) ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   // Endless Ranks of the Dead : « half the number of Zombies you control, rounded down » (107.1a : l'arrondi est dit par le texte).
   if ((m = /^half (the number of .+?), rounded (up|down)$/i.exec(t))) {
@@ -146,6 +147,8 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return q && typeof q === "object" && "q" in q ? { ...q, times: (q.times ?? 1) * 2 } : null;
   }
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return countOf(m[1]!);
+  // Augury Adept, Yuriko : « reveal the top card of your library and put that card into your hand. … equal to its mana value » (la carte révélée, `revealTopToHand`).
+  if (/^the revealed top card's mana value$/i.test(t)) return { q: { revealedDrawnMv: true } };
   if (/^the total mana value of the cards milled this way$/i.test(t)) return { q: { milledMv: true } };
   if (/^the total mana value of (?:those exiled cards|the exiled cards|cards exiled this way)$/i.test(t)) return { q: { exiledMv: true } };
   if (/^the total power of (?:those exiled cards|the exiled cards|the cards exiled this way|cards exiled this way)$/i.test(t)) return { q: { exiledPower: true } };

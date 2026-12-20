@@ -287,6 +287,19 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     }
     return true;
   }
+  // Mole Module : « You may put a permanent card from among them onto the battlefield » ; Transwarp Hub : « up to two artifact cards from among them into your hand » ;
+  // Szarekh : « an artifact creature card or Vehicle card from among the cards milled this way » ; Leyline Dowser : « an instant or sorcery card milled this way ».
+  const meule = result.effects.at(-1);
+  if (meule?.type === "mill" && meule.who === "you" && typeof meule.count === "number" &&
+    (m = /^you may put (an?|up to two|up to three) (.+?) cards? (?:from among (?:them|the milled cards|the cards milled this way)|milled this way) (into your hand|onto the battlefield)( tapped)?$/i.exec(s))) {
+    const kinds = m[2]!.split(/,? and\/or (?:an? )?|,? or (?:an? )?|, (?:an? )?/i).map((k) => k.replace(/ card$/i, "").trim());
+    const WORDS = /^(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker|permanent|battle|legendary|nonland|noncreature|basic)$/;
+    if (kinds.every((k) => k.split(" ").every((w) => WORDS.test(w) || /^[A-Z][a-z]+$/.test(w)))) {
+      const max = /two/i.test(m[1]!) ? 2 : /three/i.test(m[1]!) ? 3 : 1;
+      result.effects.push({ type: "takeMilled", types: kinds.map((k) => k.toLowerCase()), ...(/battlefield/i.test(m[3]!) ? { to: "battlefield" as const } : {}), ...(m[4] ? { tapped: true } : {}), ...(max > 1 ? { max } : {}) });
+      return true;
+    }
+  }
   if ((m = new RegExp(`^you may put an? ${CARD_TYPE_LIST} card from among the milled cards into your hand$`, "i").exec(s)) &&
     result.effects.at(-1)?.type === "mill") {
     // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».

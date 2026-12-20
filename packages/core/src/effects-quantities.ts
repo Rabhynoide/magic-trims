@@ -66,6 +66,8 @@ function slots(e: Effect): Slot[] {
   }
   if (e.type === "counterSelf") {
     if (e.times === undefined && e.count > 0) out.push({ value: 1, set: (a) => ((e.times = a), true) });
+    // Siegfried : « put X +1/+1 counters on ~, where X is … » (le X lu comme `times`).
+    else if (e.times === "X" && e.count === 1) out.push({ value: "X", set: (a) => ((e.times = a), true) });
     return out;
   }
   if (e.type === "animate") {

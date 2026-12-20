@@ -191,10 +191,25 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       addRevealed(g, c, g.turnOrder);
       announceReveal(g, caster.id, [c.instanceId]);
       const name = cardName(g, c);
-      const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types) && (!effect.basic || /\bBasic\b/.test(faceTypeLine(g, c, 0)));
-      const to = fits ? effect.match : effect.otherwise;
+      const fits = typeLineMatches(faceTypeLine(g, c, 0), effect.types) && (!effect.basic || /\bBasic\b/.test(faceTypeLine(g, c, 0))) && (effect.maxMv === undefined || (g.cardData[c.cardId]?.manaValue ?? 0) <= effect.maxMv);
+      const zoneFr = (z: string) => (z === "battlefield" ? "sur le champ de bataille" : z === "hand" ? "dans ma main" : z === "graveyard" ? "dans mon cimetière" : z === "libraryBottom" ? "au-dessous de ma bibliothèque" : "en piochant");
+      // « you may put it … » : le joueur choisit (608.2d) ; refusée, la carte reste dessus ou suit l'autre branche selon le texte.
+      const may = (z: string) => askReplacementChoice(caster.id, `${sourceName} : mettre ${name} ${zoneFr(z)} ?`, [{ id: "oui", label: "Oui" }, { id: "non", label: "Non, la laisser" }], "oui") === "oui";
+      let to: typeof effect.otherwise = fits ? effect.match : effect.otherwise;
+      if (fits && effect.mayMatch && !may(effect.match)) to = effect.mayMatch === "stay" ? "libraryTop" : effect.otherwise;
+      else if (!fits && effect.mayOtherwise && to !== "libraryTop" && !may(to)) to = "libraryTop";
       if (to === "libraryTop") {
         log(g, null, `${caster.name} révèle ${name} et la laisse sur sa bibliothèque.`);
+        break;
+      }
+      if (to === "draw") {
+        log(g, null, `${caster.name} révèle ${name}.`);
+        drawCards(g, caster, 1);
+        break;
+      }
+      if (to === "libraryBottom") {
+        moveCardTo(g, id!, "library", "bottom");
+        log(g, null, `${caster.name} révèle ${name} et la met au-dessous de sa bibliothèque.`);
         break;
       }
       if (to === "battlefield") moveCardTo(g, id!, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
@@ -460,7 +475,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           names.push(cardName(g, moved));
         }
         announceReveal(g, caster.id, revealed);
-        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
+        log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : effect.to === "graveyard" ? ` va${names.length > 1 ? "nt" : ""} au cimetière` : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
         const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
         g.rngState = shuffleInPlace(rest, g.rngState);
         for (const x of rest) moveCardTo(g, x, "library", "bottom");
@@ -507,9 +522,16 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         break;
       }
       if (hit) {
-        const taken = moveCardTo(g, hit, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: effect.takeControl ? caster.id : owner.id });
-        if (effect.to === "battlefield" && taken.zone === "battlefield") state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
-        log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${effect.to === "hand" ? "va dans sa main" : effect.to === "exile" ? "est exilée" : "arrive sur le champ de bataille"}.`);
+        // Songbirds' Blessing : « You may put that card onto the battlefield. If you don't, put it into your hand. »
+        const to = effect.optional && effect.to === "battlefield" && askReplacementChoice(caster.id, `${sourceName} : mettre ${cardName(g, g.cards[hit]!)} sur le champ de bataille ?`, [{ id: "oui", label: "Sur le champ de bataille" }, { id: "non", label: "Dans ma main" }], "oui") !== "oui" ? "hand" : effect.to;
+        const taken = moveCardTo(g, hit, to === "cast" ? "hand" : to, "top", { controllerId: effect.takeControl ? caster.id : owner.id, ...(to === "battlefield" && (effect.tapped || effect.attacking) ? { tapped: true } : {}) });
+        if (to === "battlefield" && taken.zone === "battlefield") state.revealHits = [...(state.revealHits ?? []), taken.instanceId];
+        // Fireflux Squad : arrive engagée et attaquante (508.4) ; son contrôleur choisit le joueur attaqué.
+        if (effect.attacking && taken.zone === "battlefield" && g.combat) {
+          const defender = attackDefender(g, ability?.sourceId, taken.controllerId, cardName(g, taken));
+          if (defender) g.combat.attackers[taken.instanceId] = defender;
+        }
+        log(g, null, `${owner.name} révèle ${plural(revealed.length, "carte")} jusqu'à ${what}${effect.minMv !== undefined ? ` de valeur de mana ${effect.minMv} ou plus` : ""} : ${cardName(g, taken)} ${to === "hand" ? "va dans sa main" : to === "exile" ? "est exilée" : to === "graveyard" ? "va au cimetière" : `arrive sur le champ de bataille${effect.attacking ? " engagée et attaquante" : effect.tapped ? " engagée" : ""}`}.`);
         if (effect.to === "exile" && taken.zone === "exile") {
           if (ability?.sourceId) taken.exiledWith = ability.sourceId;
           if (effect.timeCounters) {
@@ -1210,6 +1232,17 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       }
       break;
     }
+    case "revealTopToHand": {
+      // Augury Adept : la carte est révélée puis mise en main ; sa valeur de mana sert aux effets suivants (`revealedDrawnMv`, 0 sans coût de mana, 202.3).
+      const top = caster.zones.library[0];
+      if (!top) break;
+      const topCard = g.cards[top]!;
+      addRevealed(g, topCard, g.turnOrder);
+      announceReveal(g, caster.id, [top]);
+      log(g, null, `${caster.name} révèle ${cardName(g, topCard)} et la met dans sa main.`);
+      state.drawnRevealed = moveCardTo(g, top, "hand", "top").instanceId;
+      break;
+    }
     case "revealTopToHandLoseLife": {
       // Dark Confidant : la carte est révélée, mise en main, puis le joueur perd autant de PV que sa valeur de mana (une carte sans coût de mana : 0, 202.3).
       const top = caster.zones.library[0];
@@ -1501,9 +1534,15 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
     }
     case "takeMilled": {
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
-      for (const id of chosen) {
+      for (const id of chosen.slice(0, effect.max ?? 1)) {
+        const name = cardName(g, g.cards[id]!);
+        if (effect.to === "battlefield") {
+          moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
+          log(g, null, `${caster.name} met ${name} sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}, parmi les cartes meulées.`);
+          continue;
+        }
         moveCardTo(g, id, "hand", "top");
-        log(g, null, `${caster.name} reprend ${cardName(g, g.cards[id]!)} parmi les cartes meulées.`);
+        log(g, null, `${caster.name} reprend ${name} parmi les cartes meulées.`);
       }
       break;
     }

@@ -465,7 +465,7 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     // The Caves of Androzani : « You may put an additional counter of that kind on that permanent » (choix par permanent, `extraCounterKindEach`).
     .replace(/\. You may put an additional counter of that kind on that permanent\.?$/i, "")
     // The Mending of Dominaria : « Mill two cards, then you may return a creature card from your graveyard to your hand » (`returnChoose.optional`).
-    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to your hand\.?$/i, "")
+    .replace(/\b(?:, then|\. Then) you may return an? [^.,]+? card from your graveyard to (?:your hand|the battlefield(?: tapped)?)\.?$/i, "")
     // Narset, Enlightened Master : une permission (« Until end of turn, you may cast … from among those cards … »), pas un choix à la résolution.
     .replace(/\buntil end of turn, you may cast [^.]*?from among (?:those cards|those exiled cards|them)[^.]*\.?$/i, "")
     .replace(/\buntil end of turn, you may cast them\.?$/i, "")
@@ -513,6 +513,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\bany opponent may sacrifice an? [^.]+? of their choice\./i, "")
     // Brique `castFree` : « … You may cast a spell with mana value 4 or less from your graveyard without paying its mana cost » au milieu du corps (choix à la résolution, 608.2g).
     .replace(/(?:\. (?:Then )?|, then )you may cast [^.]+? without paying (?:its|their) mana costs?(?:, where X is [^.]+| if [^.]+)?\./i, ".")
+    // Songbirds' Blessing : « … until you reveal an Aura card. You may put that card onto the battlefield. If you don't, put it into your hand. » (choix à la résolution, `revealUntil.optional`).
+    .replace(/\. You may put that card onto the battlefield\. If you don't, put it into your hand\./i, ".")
+    // Brique `revealTopSort` : « reveal the top card of your library. If it's a permanent card, you may put it onto the battlefield. Otherwise, you may put it on the bottom … »
+    // (Aid from the Cowl, Lurking Predators, Matter Reshaper : choix à la résolution, `mayMatch` / `mayOtherwise`).
+    .replace(/(\breveal the top card of your library\. )(?:If it's an? [a-z]+ card, you may put it onto the battlefield( tapped)?|You may put that card onto the battlefield if it's an? [a-z]+ card(?: with mana value \d+ or less)?)\.\s*/i, "$1")
+    .replace(/(\breveal the top card of your library\. (?:If it's an? [a-z]+ card, put it onto the battlefield( tapped)?\. )?)Otherwise, you may put (?:it|that card) on the bottom of your library\.?$/i, "$1")
     // Diluvian Primordial : « for each opponent, you may cast up to one target … card from that player's graveyard » (choix de lancer à la résolution, 608.2g).
     .replace(/^for each opponent, you may cast up to one target [^.]+? from that player's graveyard without paying its mana cost\./i, ""))) return null;
   return { effects: parseSpellEffects(cap(text), "~"), optional: false };

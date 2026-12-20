@@ -12,6 +12,9 @@ import type { Lecture } from "./contexte.js";
 import { RE_CHOISIR_GAUCHE_OU_DROITE } from "../motifs-phrases.js";
 
 /** Défausse, piles, mise hors phase, destructions par valeur de mana : « discard … », « if you do, draw that many », deux piles, rotation, mise hors phase, cascade, suspension, révélation répétée. */
+/** « Otherwise, [you may] put it / that card … » ou « Otherwise, draw a card » après « Reveal the top card of your library. If it's a … card, … ». */
+const RE_SINON_DESSUS = /^otherwise, (?:(you may )?put (?:it|that card) (onto the battlefield|into your hand|into your graveyard|back on top of your library|on the bottom of your library)|(draw a card))\.?$/i;
+
 export function lireDefausseDivers(c: Lecture): boolean {
   const { cardName, result, target, sentences, followUps } = c;
   const { s } = c;
@@ -259,12 +262,22 @@ export function lireDefausseDivers(c: Lecture): boolean {
   if (/^reveal the top card of your library$/i.test(s)) {
     const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
     const after = sentences[sentences.indexOf(sentence) + 2]?.trim() ?? "";
-    const zoneOf = (z: string): "battlefield" | "hand" | "graveyard" | "libraryTop" => (/battlefield/i.test(z) ? "battlefield" : /hand/i.test(z) ? "hand" : /graveyard/i.test(z) ? "graveyard" : "libraryTop");
-    const mm = /^if it's an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card, put it (onto the battlefield|into your hand|into your graveyard)\.?$/i.exec(next);
-    const mo = /^otherwise, put it (onto the battlefield|into your hand|into your graveyard|back on top of your library)\.?$/i.exec(after);
+    const zoneOf = (z: string): "battlefield" | "hand" | "graveyard" | "libraryTop" | "libraryBottom" => (/battlefield/i.test(z) ? "battlefield" : /hand/i.test(z) ? "hand" : /graveyard/i.test(z) ? "graveyard" : /bottom/i.test(z) ? "libraryBottom" : "libraryTop");
+    // Coiling Oracle : « If it's a land card, put it onto the battlefield. Otherwise, put that card into your hand. » ; Thrasios : « … tapped. Otherwise, draw a card. » ;
+    // Aid from the Cowl : « If it's a permanent card, you may put it onto the battlefield. Otherwise, you may put it on the bottom of your library. » (refusée : elle reste dessus).
+    const mm = /^if it's an? (land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent|nonland) card, (you may )?put it (onto the battlefield|into your hand|into your graveyard)( tapped)?\.?$/i.exec(next);
+    const mo = RE_SINON_DESSUS.exec(after);
     if (mm && mo) {
-      result.effects.push({ type: "revealTopSort", types: [mm[1]!.toLowerCase()], match: zoneOf(mm[2]!) as "battlefield" | "hand" | "graveyard", otherwise: zoneOf(mo[1]!) });
-      followUps.push(/^if it's an? [a-z]+ card, put it (onto the battlefield|into your hand|into your graveyard)$/i, /^otherwise, put it (onto the battlefield|into your hand|into your graveyard|back on top of your library)$/i);
+      result.effects.push({ type: "revealTopSort", types: [mm[1]!.toLowerCase()], match: zoneOf(mm[3]!) as "battlefield" | "hand" | "graveyard", otherwise: mo[3] ? "draw" : zoneOf(mo[2]!), ...(mm[2] ? { mayMatch: "stay" as const } : {}), ...(mm[4] ? { tapped: true as const } : {}), ...(mo[1] ? { mayOtherwise: true as const } : {}) });
+      followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(after.replace(/\.$/, ""))}$`, "i"));
+      return true;
+    }
+    // Matter Reshaper : « You may put that card onto the battlefield if it's a permanent card with mana value 3 or less. Otherwise, put that card into your hand. »
+    // (une carte qui convient mais que le joueur garde va aussi dans sa main).
+    const mr = /^you may put that card onto the battlefield if it's an? (land|creature|artifact|enchantment|permanent|nonland) card(?: with mana value (\d+) or less)?\.?$/i.exec(next);
+    if (mr && mo && !mo[1]) {
+      result.effects.push({ type: "revealTopSort", types: [mr[1]!.toLowerCase()], match: "battlefield", otherwise: mo[3] ? "draw" : zoneOf(mo[2]!), mayMatch: "otherwise", ...(mr[2] ? { maxMv: parseInt(mr[2], 10) } : {}) });
+      followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"), new RegExp(`^${escapeRe(after.replace(/\.$/, ""))}$`, "i"));
       return true;
     }
   }
@@ -303,6 +316,19 @@ export function lireDefausseDivers(c: Lecture): boolean {
     result.effects.push({ type: "revealTopToHandLoseLife" });
     followUps.push(/^you lose life equal to its mana value$/i);
     return true;
+  }
+  // Augury Adept : « Reveal the top card of your library and put that card into your hand. You gain life equal to its mana value. » ;
+  // Yuriko : « … Each opponent loses life equal to that card's mana value. » ; Twilight Prophet : « … where X is that card's mana value. »
+  // La phrase suivante se lit comme d'habitude, la valeur de mana étant celle de la carte révélée (`revealedDrawnMv`).
+  if (/^reveal the top card of your library and put (?:that card|it) into your hand$/i.test(s)) {
+    const next = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
+    const rewritten = next.replace(/\b(?:its|that card's) mana value\b/gi, "the revealed top card's mana value");
+    const r = rewritten !== next ? parseSpellEffects(rewritten, cardName) : undefined;
+    if (r && r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0 && r.effects.length <= 2) {
+      result.effects.push({ type: "revealTopToHand" }, ...r.effects);
+      followUps.push(new RegExp(`^${escapeRe(next.replace(/\.$/, ""))}$`, "i"));
+      return true;
+    }
   }
   // Torment of Hailfire : « Repeat the following process X times. »
   if (/^repeat the following process X times$/i.test(s) && /^each opponent loses (\d+) life unless that player sacrifices a nonland permanent of their choice or discards a card\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {

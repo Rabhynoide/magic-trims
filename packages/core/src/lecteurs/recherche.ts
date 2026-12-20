@@ -372,7 +372,8 @@ export function lireRecherche(c: Lecture): boolean {
     return true;
   }
   // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
-  if ((m = /^(.+?) if this is the first time this ability has resolved this turn$/i.exec(s))) {
+  // Nissa, Leyline Tamer : « Then if this is the first time this ability has resolved this turn, reveal cards … » (condition en tête).
+  if ((m = /^(.+?) if this is the first time this ability has resolved this turn$/i.exec(s)) || (m = /^(?:then )?if this is the first time this ability has resolved this turn, (.+)$/i.exec(s))) {
     const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
       for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: true });

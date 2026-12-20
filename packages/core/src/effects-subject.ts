@@ -243,6 +243,8 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
     for (let i = 1; i < parts.length; i++) {
       const left = parts.slice(0, i).join(" and ");
       const right = parts.slice(i).join(" and ");
+      // Twilight Prophet : « Each opponent loses X life and you gain X life, where X is … » : le X de la fin vaut pour les deux verbes (découpage de `effects-clauses.ts`).
+      if (/\bX\b/.test(left) && /,? where X is /i.test(right) && new RegExp(`^${SUBJECT} (.+)$`, "i").test(right)) continue;
       const first = parseVerb(left, who, last, subject);
       if (!first) continue;
       const own = new RegExp(`^${SUBJECT} (.+)$`, "i").exec(right);

@@ -667,8 +667,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (const id of chosen) {
         const name = cardName(g, g.cards[id]!);
         if (effect.to === "battlefield") {
-          moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
-          log(g, null, `${caster.name} remet ${name} de son cimetière sur le champ de bataille.`);
+          moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
+          log(g, null, `${caster.name} remet ${name} de son cimetière sur le champ de bataille${effect.tapped ? " engagé(e)" : ""}.`);
           continue;
         }
         moveCardTo(g, id, "hand", "top");

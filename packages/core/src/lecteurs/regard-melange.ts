@@ -44,10 +44,11 @@ export function lireRegardMelange(c: Lecture): boolean {
   if (
     (m = new RegExp(`^look at the top ${NUM} cards of your library$`, "i").exec(s)) &&
     result.effects.length === 0 &&
-    typeof amount(m[1]!) === "number" &&
     /^put them back in any order\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")
   ) {
-    result.effects.push({ type: "scry", count: amount(m[1]!) as number, topOnly: true });
+    // Soothsaying : « Look at the top X cards of your library, then put them back in any order » (le X de la capacité, `countOf`).
+    const n = amount(m[1]!);
+    result.effects.push({ type: "scry", count: typeof n === "number" ? n : 0, ...(typeof n === "number" ? {} : { countOf: n }), topOnly: true });
     followUps.push(/^put them back in any order$/i);
     return true;
   }
@@ -269,10 +270,13 @@ export function lireRegardMelange(c: Lecture): boolean {
     return true;
   }
   // Roots of Wisdom : « return a land card or Elf card from your graveyard to your hand » (au choix, sans cible).
-  if ((m = /^(you may )?return an? (.+?) card from your graveyard to your hand$/i.exec(s))) {
-    const kinds = m[2]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
-    if (kinds.every((k) => k.type || /^[A-Za-z]+$/.test(k.subtype!))) {
-      result.effects.push({ type: "returnChoose", kinds, ...(m[1] ? { optional: true } : {}) });
+  // Teval : « Then you may return a land card from your graveyard to the battlefield tapped » ; Wreck and Rebuild : « you may put a land card from your graveyard
+  // onto the battlefield tapped » ; Tayam : « return a permanent card with mana value 3 or less from your graveyard to the battlefield » (après une meule).
+  if ((m = /^(?:then )?(you may )?(return|put) an? (.+?) card( with mana value (\d+) or less)? from your graveyard (to your hand|to the battlefield|onto the battlefield)( tapped)?$/i.exec(s)) && !/^(?:then )?return a creature card from your graveyard to the battlefield( tapped)?$/i.test(s) && (m[2]!.toLowerCase() === "return" ? m[6]!.toLowerCase() !== "onto the battlefield" : m[6]!.toLowerCase() === "onto the battlefield")) {
+    const hand = /hand/i.test(m[6]!);
+    const kinds = m[3]!.split(/ card or (?:an? )?| or /i).map((w) => (CARD_TYPES.includes(w.toLowerCase()) || w.toLowerCase() === "permanent" ? { type: w.toLowerCase() } : { subtype: w.charAt(0).toUpperCase() + w.slice(1) }));
+    if (kinds.every((k) => k.type || /^[A-Za-z]+$/.test(k.subtype!)) && (hand ? !m[7] : true)) {
+      result.effects.push({ type: "returnChoose", kinds, ...(hand ? {} : { to: "battlefield" as const }), ...(m[5] ? { maxMv: parseInt(m[5], 10) } : {}), ...(m[7] ? { tapped: true } : {}), ...(m[1] ? { optional: true } : {}) });
       return true;
     }
   }
