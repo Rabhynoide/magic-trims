@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Outil du moteur** : script qui classe les cartes restantes des grosses familles par morceau manquant, pour choisir les prochains lots (PR 878).
 - Liste des decks : taux de victoire mis à jour d'après la seconde campagne de bots du 2026-12-20 (55 decks, 2200 parties, moteur 165) (PR 873).
 - Regarder le dessus de la bibliothèque : prises par sous-type (« une carte de créature Dragon »), de force minimale, incolores ou mises en jeu attaquantes ; 9 cartes Commander de plus entièrement gérées (PR 872).
 - Quantités « égal à » : force et endurance définies par le total de points de vie ou un décompte (Serra Avatar, Lhurgoyf…), rétrospective donnée aux éphémères et rituels du cimetière (Lier, Past in Flames), blessures égales à la force (Chandra's Ignition, Mage Slayer) ; 33 cartes Commander de plus entièrement gérées (PR 871).
