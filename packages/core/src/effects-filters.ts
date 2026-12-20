@@ -99,30 +99,48 @@ export function parseDigPicks(next: string[], oneOfAny = false): { picks: DigPic
       continue;
     }
     // Deploy the Gatewatch : « Put up to two planeswalker cards from among them onto the battlefield. » (autant de prises « up to one »).
-    const several = new RegExp(`^(?:you may )?put up to (two|three) ${LIST} cards from among them (into your hand|onto the battlefield( tapped)?)$`, "i").exec(s);
+    // Kruphix's Insight : « Put up to three enchantment cards from among them into your hand and the rest of the revealed cards into your graveyard. »
+    const several = new RegExp(`^(?:you may )?put up to (two|three) ${LIST} cards from among them (into your hand|onto the battlefield( tapped)?)(?: and the rest(?: of the revealed cards)? (into your graveyard|on the bottom of your library in (?:a random|any) order))?$`, "i").exec(s);
     if (several) {
       const n = several[1]!.toLowerCase() === "two" ? 2 : 3;
       for (let k = 0; k < n; k++) picks.push({ types: cardTypeList(several[2]!), to: /hand/i.test(several[3]!) ? "hand" : "battlefield", ...(several[4] ? { tapped: true } : {}) });
+      if (several[5]) return { picks, rest: /graveyard/i.test(several[5]) ? "graveyard" : "bottom", used: i + 1, ...(/random/i.test(several[5]) ? { randomOrder: true } : {}) };
       continue;
     }
     // « You may put up to one land card from among them onto the battlefield tapped and up to one Elf card from among them into your hand » (Bounty of Skemfar)
     const clauses = s.split(/ and (?=up to one )/i);
     const found: DigPick[] = [];
     for (const [c, clause] of clauses.entries()) {
-      const m = new RegExp(
-        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) ${LIST} card(?: with mana value (\\d+) or less)? from among them (?:and put (?:it|that card) )?(into your hand|onto the battlefield( tapped)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
+      // Ureni : « a Dragon creature card » ; The Sword of Kahless : « a Klingon or Warrior creature card » (sous-types, l'un ou l'autre) ;
+      // Mayael the Anima : « with power 5 or greater » ; Arthur, Marigold Knight : « onto the battlefield tapped and attacking ».
+      const clauseRe = (sub: string) => new RegExp(
+        `^${c === 0 ? "you may (?:reveal|put) " : ""}(?:an?|up to one) (${sub})${LIST} card(?: with mana value (\\d+) or less| with power (\\d+) or greater)? from among them (?:and put (?:it|that card) )?(into your hand|onto the battlefield( tapped)?( and attacking)?)(?: with an? ([a-z+/0-9-]+) counter on it)?$`,
         "i",
-      ).exec(clause);
-      if (!m) {
+      );
+      // D'abord sans sous-type (« a nonland permanent card »), puis avec (« a Dragon creature card »).
+      const m = clauseRe("").exec(clause) ?? clauseRe("(?:[A-Z][a-z]+)(?: or [A-Z][a-z]+)* ").exec(clause);
+      const subs = m?.[1] ? m[1].trim().split(" or ") : undefined;
+      if (!m || (subs && subs.some((w) => !/^[A-Z]/.test(w) || CARD_TYPES.includes(w.toLowerCase()) || /^(?:Legendary|Basic|Nonland|Noncreature)$/.test(w))) || (m[7] && !m[6])) {
         found.length = 0;
         break;
       }
-      found.push({ types: cardTypeList(m[1]!), to: /hand/i.test(m[3]!) ? "hand" : "battlefield", ...(m[4] ? { tapped: true } : {}), ...(m[5] ? { counter: m[5].toLowerCase() } : {}), ...(m[2] ? { maxMv: parseInt(m[2], 10) } : {}) });
+      found.push({
+        // Ancient Stirrings : « a colorless card » (une couleur, pas un type de carte).
+        ...(/^colorless$/i.test(m[2]!) ? { types: [], colorless: true } : { types: cardTypeList(m[2]!) }),
+        to: /hand/i.test(m[5]!) ? "hand" : "battlefield",
+        ...(m[6] ? { tapped: true } : {}),
+        ...(m[7] ? { attacking: true } : {}),
+        ...(m[8] ? { counter: m[8].toLowerCase() } : {}),
+        ...(m[3] ? { maxMv: parseInt(m[3], 10) } : {}),
+        ...(m[4] ? { minPower: parseInt(m[4], 10) } : {}),
+        ...(subs ? (subs.length === 1 ? { subtype: subs[0]! } : { subtypes: subs }) : {}),
+      });
     }
     if (found.length === 0) break;
     picks.push(...found);
   }
-  const rest = /^put the rest (on the bottom of your library in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
+  // Ancient Stirrings : « Then put the rest … » ; Loot, Exuberant Explorer : « Put the rest on the bottom in a random order ».
+  const rest = /^(?:then )?put the rest (on the bottom(?: of your library)? in (?:a random|any) order|into your graveyard)\.?$/i.exec(next[i] ?? "");
   if (picks.length === 0 || !rest) return null;
   return { picks, rest: /graveyard/i.test(rest[1]!) ? "graveyard" : "bottom", used: i + 1, ...(/random/i.test(rest[1]!) ? { randomOrder: true } : {}) };
 }

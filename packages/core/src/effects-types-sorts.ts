@@ -163,6 +163,14 @@ export interface DigPick {
   maxMv?: number;
   /** Gishath : « any number of Dinosaur creature cards from among them » (un sous-type de créature, autant de cartes que l'on veut). */
   subtype?: string;
+  /** The Sword of Kahless : « a Klingon or Warrior creature card » (l'un de ces sous-types). */
+  subtypes?: string[];
+  /** Ancient Stirrings : « a colorless card ». */
+  colorless?: boolean;
+  /** Mayael the Anima : « a creature card with power 5 or greater ». */
+  minPower?: number;
+  /** Arthur, Marigold Knight : « onto the battlefield tapped and attacking » (508.4 : attaque sans avoir été déclarée). */
+  attacking?: boolean;
   any?: boolean;
 }
 
