@@ -21,6 +21,12 @@ Carte des fichiers du moteur et des aides de test : [`reference.md`](reference.m
 - Variante d'une tournure déjà lue (un mot diffère) : un synonyme dans `LINE_SYNONYMS` / `SENTENCE_SYNONYMS` + un test dans `synonyms.test.ts`. Candidats : `npx tsx scripts/photo-moteur/candidats-synonymes.mts`.
 - Déclencheur → `parseTriggerSentence` (`effects-trigger.ts`) et `triggers-*.ts` (`TriggerEvent`, `parseTriggerCondition`) ; quantité « égal à / pour chaque / X » → `parseVariableSentence` (`effects-variable.ts`) ; coût / activée → `activated.ts` ; statique → `statics.ts`.
 - Réutiliser les briques : `parsePermanentFilter` (`effects-filters.ts`), `quantityOf` / `countOf` (`effects-variable.ts`), conditions de `triggers-*.ts`. Chercher d'abord (`grep -n "<mot>" packages/core/src/effects-filters.ts`).
+- **Briques communes à tous les effets (#846), jamais une option par carte** : quand la phrase ne diffère d'un effet existant que par sa durée, le joueur touché, un « instead » ou un « unless … pays », ne pas ajouter de champ du genre `hasteEOT`, `forOpponents`, `ifNotKicked`, `unlessPay` au type d'effet :
+  - durée → `Effect.duration` (`Duration`, `effects-types-condition.ts` ; absente = fin du tour ; nouvelle durée = nouvelle valeur de `Duration`, lue au même endroit pour tous les effets) ;
+  - joueur(s) touché(s) → un champ `Who` (`effects-types-quantites.ts`, résolu par `whoOf` dans `spell-exec/`) ; nouveau sujet = nouvelle valeur de `Who` ;
+  - « …, instead » / « if not … » → la condition existante niée (`ifKicked: false`, `ifCastAlt: { not }`, `ifControls: { …, not: true }`), pas un `ifNotX` ;
+  - « unless [quelqu'un] pays / sacrifices / discards … » → `Unless` (payeur, coût), commun aux déclenchées (`TriggeredAbility.unless`) et aux effets (`counter.unless`, `delayedAtEnd.unless`) ; nouveau coût = nouveau champ de `Unless`.
+  Seule exception connue : une condition vérifiée pendant un choix (`discardChoose.unlessCond`, `castFromHandFree.ifX`) reste sur l'effet.
 
 ## 2. Les étapes
 
