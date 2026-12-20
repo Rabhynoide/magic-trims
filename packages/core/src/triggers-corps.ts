@@ -48,12 +48,15 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
   // Kederekt Parasite : « if you control a red permanent, you may have ~ deal 1 damage to that player » : la condition est revérifiée à la résolution (603.4), portée par chaque effet ; le choix reste facultatif.
-  const ifMay = /^if (you control an? [^,]+?), (you may .+)$/i.exec(text);
+  // Emeria, the Sky Ruin : « if you control seven or more Plains, you may return … » ; Oversold Cemetery : « if you have four or more creature cards in your graveyard, you may … ».
+  const ifMay = /^if ((?:you control|you have|there are) [^,]+?), (you may .+)$/i.exec(text);
   if (ifMay) {
     const inner = parseTriggerBody(ifMay[2]!);
-    const cond = parseSpellEffects(`If ${ifMay[1]!}, draw a card.`, "~").effects[0]?.ifControls;
-    if (inner && cond) {
-      for (const e of inner.effects.effects) e.ifControls = cond;
+    const probe = parseSpellEffects(`If ${ifMay[1]!}, draw a card.`, "~");
+    const e0 = probe.effects.length === 1 && probe.unknown.length === 0 ? probe.effects[0]! : undefined;
+    const cond = e0?.ifControls ? { ifControls: e0.ifControls } : e0?.ifGraveyard ? { ifGraveyard: e0.ifGraveyard } : null;
+    if (inner && cond && inner.effects.effects.every((e) => !e.ifControls && !e.ifGraveyard)) {
+      for (const e of inner.effects.effects) Object.assign(e, cond);
       return inner;
     }
   }

@@ -466,6 +466,14 @@ function isLegalTargetIn(g: GameState, spec: TargetSpec, target: Target, casterI
     if (f.legendary && !/\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.notLegendary && /\bLegendary\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
     if (f.snow && !/\bSnow\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.basic && !/\bBasic\b/.test(data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "")) return false;
+    if (f.colors && !f.colors.some((c) => (data?.colors ?? []).includes(c))) return false;
+    if (f.withKeyword || f.noAbilities) {
+      // Texte de règles imprimé, sans le texte de rappel (113.1 : une carte sans capacité n'a aucun texte de règles).
+      const rules = (data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "").replace(/\([^)]*\)/g, "").trim();
+      if (f.noAbilities && rules !== "") return false;
+      if (f.withKeyword && !new RegExp(`(?:^|\\n)(?:[\\w -]*${f.withKeyword}|${f.withKeyword})\\b`, "i").test(rules)) return false;
+    }
     const colorCount = (data?.colors ?? []).length;
     if (f.multicolored && colorCount < 2) return false;
     if (f.monocolored && colorCount !== 1) return false;
