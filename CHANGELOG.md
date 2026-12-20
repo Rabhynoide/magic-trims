@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Regarder le dessus de la bibliothèque : prises par sous-type (« une carte de créature Dragon »), de force minimale, incolores ou mises en jeu attaquantes ; 9 cartes Commander de plus entièrement gérées (PR 872).
 - Quantités « égal à » : force et endurance définies par le total de points de vie ou un décompte (Serra Avatar, Lhurgoyf…), rétrospective donnée aux éphémères et rituels du cimetière (Lier, Past in Flames), blessures égales à la force (Chandra's Ignition, Mage Slayer) ; 33 cartes Commander de plus entièrement gérées (PR 871).
 - Réductions de coût : « coûte {1} de moins pour chaque … » sur les sorts d'un type, sorts qui ciblent une créature, conditions (moitié de la vie de départ, créature qui t'attaque), réductions variables des capacités, sort gratuit d'un type ; 41 cartes Commander de plus entièrement gérées (PR 870).
 - Retour depuis le cimetière : nouveaux filtres de carte (couleur, terrain de base, hors-la-loi, « avec mutation / présage / cyclage », « sans capacité ») et conditions « si tu as N cartes … dans ton cimetière » ; 13 cartes Commander de plus entièrement gérées (PR 869).
