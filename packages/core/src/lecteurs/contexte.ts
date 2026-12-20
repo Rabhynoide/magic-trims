@@ -407,7 +407,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
         added.length > 0 &&
         added.every((e) => {
           if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill") && scale(e.count)) return (e.count = scale(e.count)!), true;
-          if ((e.type === "life" || e.type === "damageEach") && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
+          if ((e.type === "life" || (e.type === "damageGroup" && e.permanents.length === 0)) && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
           if (e.type === "counterSelf" && e.times === undefined) return (e.times = { q }), true;
           return false;
         });

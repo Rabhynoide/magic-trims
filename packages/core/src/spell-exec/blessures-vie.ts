@@ -321,7 +321,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       for (const filter of effect.permanents) {
         for (const c of allMatching(filter)) if (!(effect.other && c.instanceId === sourceId)) hit.set(c.instanceId, c);
       }
-      const players = effect.players === "all" ? g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded) : effect.players === "opponents" ? opponentsOf(g, caster.id) : [];
+      // Brique « sujet » : les joueurs blessés, dans l'ordre des sièges (blessures simultanées, 120.2).
+      const players = effect.players ? whoOf(effect.players, "seat") : [];
       for (const c of hit.values()) {
         const dealt = dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
         state.dealt += dealt;
@@ -329,24 +330,10 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (effect.exileIfDies && dealt > 0 && g.cards[c.instanceId]?.zone === "battlefield") editCard(g, c.instanceId).exileIfDiesTurn = g.turn.number;
       }
       for (const p of players) {
-        const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, n, damageFrom);
+        // « equal to the number of lands that player controls » (`perPlayer`) : évalué pour chaque joueur.
+        const dealt = dealDamage(g, sourceName, { kind: "player", id: p.id }, typeof effect.amount === "object" && "perPlayer" in effect.amount ? amountOf(effect.amount, p) : n, damageFrom);
         state.dealt += dealt;
         if (dealt > 0) (state.playersDealt ??= []).push(p.id);
-      }
-      break;
-    }
-    case "damageEach": {
-      const n = amountOf(effect.amount);
-      if (effect.who === "creatures" || effect.who === "yourOtherCreatures") {
-        const others = effect.who === "yourOtherCreatures";
-        for (const c of allMatching({ types: ["creature"], notTypes: [] })) {
-          if (others && (c.controllerId !== caster.id || c.instanceId === ability?.sourceId)) continue;
-          state.dealt += dealDamage(g, sourceName, { kind: "card", id: c.instanceId }, n, damageFrom);
-        }
-      } else {
-        const players = effect.who === "otherOpponents" ? opponentsOf(g, caster.id).filter((p) => p.id !== ability?.eventPlayerId) : effect.who === "opponents" ? opponentsOf(g, caster.id) : g.turnOrder.map((id) => g.players[id]!).filter((p) => !p.hasConceded);
-        // « equal to the number of lands that player controls » (`perPlayer`) : évalué pour chaque joueur.
-        for (const p of players) state.dealt += dealDamage(g, sourceName, { kind: "player", id: p.id }, typeof effect.amount === "object" && "perPlayer" in effect.amount ? amountOf(effect.amount, p) : n, damageFrom);
       }
       break;
     }

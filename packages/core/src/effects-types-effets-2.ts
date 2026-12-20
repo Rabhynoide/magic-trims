@@ -35,7 +35,6 @@ export type EffectPart2 =
   | { type: "removeCountersAmong"; kind: string; count: number; optional?: boolean }
   | { type: "graveyardCards"; first: number; to: "exile" | "library" | "libraryTop" | "libraryBottom" | "hand" | /** Marshal's Anthem : sous le contrôle du lanceur. */ "battlefield" }
   /** Cavalier of Dawn : le contrôleur de la cible (détruite) crée un jeton. */
-  | { type: "tokenForController"; target: number; token: TokenSpec }
   /** Cavalier of Thorns : révéler N cartes, un terrain sur le champ de bataille, le reste au cimetière. */
   | { type: "revealLandRestGraveyard"; count: number }
   /** Tyrant of Discord : l'adversaire sacrifie un permanent au hasard, et recommence tant que c'est un non-terrain. */
@@ -158,20 +157,18 @@ export type EffectPart2 =
   /** Rakdos Charm : « Each creature deals 1 damage to its controller » (chaque créature est la source de ses propres blessures, 120.3). */
   | { type: "damageEachCreatureToController"; amount: Amount }
   | { type: "damageEventController"; amount: Amount; /** Vengeful Ancestor : « it deals 1 damage to its controller » : la créature de l'événement est la source. */ fromEvent?: boolean }
-  /** `otherOpponents` : les adversaires sauf le joueur de l'événement (Human Torch : « each other opponent »). */
-  /**
-   * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,
-   * « … to each opponent and each creature and planeswalker they control » : les blessures sont infligées en même temps (120.2)
-   * à chaque permanent qui correspond à l'un des `permanents` et à chaque joueur de `players`. `other` : pas la source.
-   */
   /** Âme liée (702.95) : apparier la source avec une autre créature non appariée qu'on contrôle (`event` : celle qui vient d'arriver). */
   | { type: "soulbondPair"; event?: boolean }
   /** Killer : « ~ deals 3 damage to target creature and each other creature that shares a creature type with it » (en même temps, 120.2). */
   | { type: "damageSharedType"; target: number; amount: Amount }
   /** Balefire Dragon : « it deals that much damage to each creature that player controls » (les créatures du joueur de l'événement, une blessure chacune). */
   | { type: "damageEventPlayerCreatures"; amount: Amount }
-  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; players?: "all" | "opponents"; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
-  | { type: "damageEach"; who: "opponents" | "otherOpponents" | "players" | "creatures" | "yourOtherCreatures"; amount: Amount }
+  /**
+   * « ~ deals 3 damage to each creature without flying and each player », « … to each other creature »,
+   * « … to each opponent and each creature and planeswalker they control » : les blessures sont infligées en même temps (120.2)
+   * à chaque permanent qui correspond à l'un des `permanents` et à chaque joueur de `players`. `other` : pas la source.
+   */
+  | { type: "damageGroup"; amount: Amount; permanents: PermanentFilter[]; /** Brique « sujet » (#846) : les joueurs blessés (« each opponent », « each player », « each other opponent »), pris dans l'ordre des sièges (blessures simultanées, 120.2) ; une quantité `perPlayer` est évaluée pour chacun. */ players?: Who; other?: boolean; /** Anger of the Gods : « If a creature dealt damage this way would die this turn, exile it instead » (614.1a). */ exileIfDies?: boolean }
   | { type: "life"; who: Who; amount: Amount }
   /** Reality Shift : « its controller manifests the top card of their library » (face cachée, 2/2). */
   | { type: "manifest"; who: Who; /** Orochi Soul-Reaver, Thieving Amalgam : « manifest the top card of that player's library » (bibliothèque de ce joueur ; la créature reste sous le contrôle de `who`). */ libraryOf?: Who; /** Masquer (701.58) : comme manifester, avec la garde {2}. */ cloak?: boolean; /** Scroll of Fate : « a card from your hand » (au lieu du dessus de la bibliothèque). */ fromHand?: boolean }

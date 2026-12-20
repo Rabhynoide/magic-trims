@@ -89,7 +89,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         collectorNumber: "0",
       };
       if (effect.duration === "untilYourNextTurn") g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
-      for (const owner of effect.who === "opponents" ? opponentsOf(g, caster.id) : effect.who === "dealtThisWay" ? (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : [caster]) {
+      for (const owner of effect.who ? whoOf(effect.who, "seat") : [caster]) {
         const emblem = newInstance(g, dataId, owner.id, "command");
         owner.zones.command.push(emblem.instanceId);
         emblem.revealedTo = [...g.turnOrder];
@@ -783,11 +783,6 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         const servo = parseToken("1/1 colorless Servo artifact creature tokens");
         if (servo) makeTokens(servo, [caster], effect.count, false);
       }
-      break;
-    }
-    case "tokenForController": {
-      const owner = legal[effect.target] ? controllers[effect.target] : undefined;
-      if (owner && !g.players[owner]!.hasConceded) makeTokens(effect.token, [g.players[owner]!], 1, false);
       break;
     }
     case "counter": {

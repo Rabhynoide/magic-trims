@@ -2,7 +2,7 @@
  * Blessures
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
- * Effets produits : `damageCreaturesOf`, `damageGroup`, `damageEach`, `damage`, `damageSelf`, `damageEventController`, `damageControllerOf`, `countersDivided`, `damageDivided`, `life`.
+ * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `damageEventController`, `damageControllerOf`, `countersDivided`, `damageDivided`, `life`.
  */
 import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
@@ -28,10 +28,8 @@ export function lireDegats(c: Lecture): boolean {
     return true;
   }
   if ((m = new RegExp(`^~ deals ${NUM} damage to each (opponent|player|creature)$`, "i").exec(s))) {
-    const who = ({ opponent: "opponents", player: "players", creature: "creatures" } as const)[
-      m[2]!.toLowerCase() as "opponent" | "player" | "creature"
-    ];
-    result.effects.push({ type: "damageEach", who, amount: amount(m[1]!) });
+    const w = m[2]!.toLowerCase();
+    result.effects.push({ type: "damageGroup", amount: amount(m[1]!), permanents: w === "creature" ? [{ types: ["creature"], notTypes: [] }] : [], ...(w === "creature" ? {} : { players: w === "opponent" ? "opponents" : "all" }) });
     return true;
   }
   if ((m = /^(?:~|it) deals that much damage to target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {

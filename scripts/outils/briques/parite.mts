@@ -1,5 +1,5 @@
 // Parité de lecture d'un lot de briques combinables (#846) : la lecture d'une référence (worktree), normalisée vers la nouvelle forme,
-// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée ».
+// doit être identique à la lecture actuelle, face par face, sur tout le bulk. Lots 1 à 3 : brique « durée » ; lot 4 : brique « sujet ».
 //   git worktree add /tmp/ref origin/main && ln -s $PWD/node_modules /tmp/ref/node_modules
 //   REF=/tmp/ref npx tsx scripts/outils/briques/parite.mts <oracle-cards.jsonl>
 // Pour un lot suivant : adapter `norm` (ancienne forme → nouvelle).
@@ -7,22 +7,20 @@ import { readFileSync } from "node:fs";
 const A = `${process.env.REF ?? "/tmp/ref"}/packages/core/src`, B = `${process.cwd()}/packages/core/src`;
 const ea = await import(A + "/effects.ts"), ta = await import(A + "/triggers.ts");
 const eb = await import(B + "/effects.ts"), tb = await import(B + "/triggers.ts");
-const TYPES = new Set(["pumpTarget", "grantAll", "animate", "setBasePT", "loseAllAbilities", "delayedTrigger", "grantTriggerSelf", "becomeCopy", "othersBecomeCopy", "addCardTypes", "preventDamage"]);
+// Lots 1 à 3 (brique « durée ») : voir l'historique git de ce fichier. Lot 4 (brique « sujet », lot 1) : `damageEach` et
+// `tokenForController` deviennent `damageGroup.players` et `token.who` (joueurs désignés par `Who`).
 function norm(o: any): any {
   if (Array.isArray(o)) return o.map(norm);
   if (o && typeof o === "object") {
     const r: any = {};
     for (const [k, v] of Object.entries(o)) r[k] = norm(v);
-    if (TYPES.has(r.type)) {
-      const d = r.forever ? "forever" : r.untilNextTurn ? "untilYourNextTurn" : r.whileControlSource ? "whileControlSource" : undefined;
-      delete r.forever; delete r.untilNextTurn; delete r.whileControlSource;
-      if (d) r.duration = d;
+    if (r.type === "damageEach") {
+      const w = r.who; delete r.who; r.type = "damageGroup";
+      if (w === "creatures") r.permanents = [{ types: ["creature"], notTypes: [] }];
+      else if (w === "yourOtherCreatures") { r.permanents = [{ types: ["creature"], notTypes: [], controller: "you" }]; r.other = true; }
+      else { r.permanents = []; r.players = w === "players" ? "all" : w; }
     }
-    // (lot 2, takeControl : l'absence de champ voulait dire « pour toujours » ; règle retirée, la référence est maintenant main après le lot 2.)
-    if (r.type === "emblem" && !r.duration) { r.duration = r.untilYourNextTurn ? "untilYourNextTurn" : "forever"; delete r.untilYourNextTurn; }
-    if (r.type === "playExiledThisTurn" && (r.untilNextTurnEnd || r.untilNextEndStep)) { r.duration = r.untilNextTurnEnd ? "untilEndOfYourNextTurn" : "untilYourNextEndStep"; delete r.untilNextTurnEnd; delete r.untilNextEndStep; }
-    if (r.type === "token" && (r.hasteEOT || r.hasteForever)) { r.gainsHaste = r.hasteForever ? { duration: "forever" } : {}; delete r.hasteEOT; delete r.hasteForever; }
-    if (r.type === "noMaxHandSize" && (r.duration === "game" || r.duration === "nextTurn")) r.duration = r.duration === "game" ? "forever" : "untilYourNextTurn";
+    if (r.type === "tokenForController") { r.type = "token"; r.count = 1; r.tapped = false; r.who = { controllerOf: r.target }; delete r.target; }
     return r;
   }
   return o;
