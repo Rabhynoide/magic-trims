@@ -148,6 +148,7 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
     }
     const evoked = card.evoked;
     const castAlt = card.castAlt;
+    const gains = card.enterGains;
     // Imminence (702.176a) : il arrive avec N marqueurs de temps (remplacement, avant toute capacité d'arrivée).
     const impending = castAlt === "impending" ? impendingInfo(g.cardData[card.cardId], card.faceIndex) : null;
     if (impending) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "time", n: impending.count }];
@@ -168,6 +169,12 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
       entered.warped = g.turn.number;
       addDelayedAction(g, { action: "exile", cardIds: [entered.instanceId], controllerId: entered.controllerId, player: "any" });
     } else delete entered.warped;
+    // 400.7a : ce qu'un effet a donné au sort de permanent sur la pile (Nalfeshnee : « the copy gains haste and "…" ») reste au permanent.
+    if (gains && entered.zone === "battlefield") {
+      if (gains.keywords.length > 0) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: gains.keywords } });
+      for (const text of gains.abilities ?? []) grantAbilityText(g, entered, text, { type: "forever" });
+    }
+    if (gains) delete editCardOf(g, entered).enterGains;
     if ((castAlt === "dash" || castAlt === "blitz") && entered.zone === "battlefield") {
       addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [entered.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
       addDelayedAction(g, { action: castAlt === "dash" ? "returnHand" : "sacrifice", cardIds: [entered.instanceId], controllerId: entered.controllerId, player: "any" });

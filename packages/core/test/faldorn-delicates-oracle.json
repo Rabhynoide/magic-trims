@@ -1,0 +1,22 @@
+[
+ {
+  "name": "River Song's Diary",
+  "typeLine": "Artifact — Book",
+  "oracleText": "Imprint — Whenever a player casts an instant or sorcery spell from their hand, exile it instead of putting it into a graveyard as it resolves.\nAt the beginning of your upkeep, if there are four or more cards exiled with this artifact, choose one of them at random. You may cast it without paying its mana cost.",
+  "manaCost": "{3}"
+ },
+ {
+  "name": "Nalfeshnee",
+  "typeLine": "Creature — Beast Demon",
+  "oracleText": "Flying\nWhenever you cast a spell from exile, copy it. You may choose new targets for the copy. If it's a permanent spell, the copy gains haste and \"At the beginning of the end step, sacrifice this permanent.\" (A copy of a permanent spell becomes a token.)",
+  "manaCost": "{5}{R}",
+  "power": "4",
+  "toughness": "6"
+ },
+ {
+  "name": "Delayed Blast Fireball",
+  "typeLine": "Instant",
+  "oracleText": "Delayed Blast Fireball deals 2 damage to each opponent and each creature they control. If this spell was cast from exile, it deals 5 damage to each opponent and each creature they control instead.\nForetell {4}{R}{R} (During your turn, you may pay {2} and exile this card from your hand face down. Cast it on a later turn for its foretell cost.)",
+  "manaCost": "{1}{R}{R}"
+ }
+]

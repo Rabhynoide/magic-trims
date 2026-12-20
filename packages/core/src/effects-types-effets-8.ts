@@ -130,7 +130,7 @@ export type EffectPart8 =
    */
   /** `once` : « Do this only once each turn » (Cosmic Crucible : une seule copie par tour). */
   /** `perSpellCast` : Tempête (702.40), une copie par sort lancé avant celui-ci ce tour-ci. */
- | { type: "copySpell"; /** Repeated Reverberation : « copy that spell twice ». */ times?: number; /** Démonstration (702.144a) : « choose an opponent to also copy it » : la copie de cet adversaire (choisi, numéro de la cible). */ forPlayer?: number; /** Démonstration (702.144a) : « If you do, choose an opponent to also copy it » : l'adversaire est choisi à la résolution, après la première copie. */ chooseOpponent?: boolean; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept }
+ | { type: "copySpell"; /** Repeated Reverberation : « copy that spell twice ». */ times?: number; /** Démonstration (702.144a) : « choose an opponent to also copy it » : la copie de cet adversaire (choisi, numéro de la cible). */ forPlayer?: number; /** Démonstration (702.144a) : « If you do, choose an opponent to also copy it » : l'adversaire est choisi à la résolution, après la première copie. */ chooseOpponent?: boolean; perCommanderCast?: boolean; perSpellCast?: boolean; /** Réplique (702.56a) : une copie par paiement du coût de réplique. */ perReplicate?: boolean; newTargets?: boolean; once?: boolean; /** Storm of Saruman : « copy it, except the copy isn't legendary » (707.9). */ except?: CopyExcept; /** Nalfeshnee : « If it's a permanent spell, the copy gains haste and "…" » : mots-clés et capacités gardés par le permanent que la copie devient (400.7a). */ permanentGains?: { keywords: string[]; abilities?: string[] } }
   /** Feather : une copie du sort de l'événement pour chacune des X créatures choisies (X payé), chaque copie ciblant l'une d'elles. */
   | { type: "copyEventSpellPerCreature" }
   /** Sevinne's Reclamation : « If this spell was cast from a graveyard, you may copy this spell and may choose a new target for the copy. » (pendant sa résolution, 707.10). */
@@ -232,6 +232,8 @@ export type EffectPart8 =
       any?: boolean;
       /** « If that spell would be put into a graveyard, exile it instead » (614.1a). */
       exileInstead?: boolean;
+      /** River Song's Diary : « choose one of them at random. You may cast it … » : une carte tirée au hasard parmi celles de `from`, proposée seule. */
+      random?: boolean;
       /** Les autres cartes (et celle qui n'est pas lancée) : « Put the rest on the bottom of your library in a random order », « … into your hand ». */
       rest?: "bottom" | "hand" | "graveyard";
       /** « If you don't [cast it], put that card into your hand / draw a card » : effets appliqués si aucun sort n'est lancé ainsi. */
