@@ -8,10 +8,11 @@ import { type ThisWay } from "./effects-types-quantites.js";
  * Brique « durée » (#846), commune à tous les effets qui modifient des objets (couches 613) : absente = jusqu'à la fin du tour (514.2).
  * - `forever` : sans durée écrite (611.2a : « It has base power and toughness 4/4 », « becomes a … » sans « until ») ;
  * - `untilYourNextTurn` : « until your next turn » (611.2b, jusqu'au début du prochain tour du lanceur) ;
- * - `whileControlSource` : « for as long as you control ~ » (611.2b).
- * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities` (les autres gardent leurs champs, lots suivants).
+ * - `whileControlSource` : « for as long as you control ~ » (611.2b) ;
+ * - `untilEndOfYourNextTurn` : « until the end of your next turn » ; `untilYourNextEndStep` : « until your next end step » (permissions de jouer des cartes exilées seulement).
+ * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities`, `noMaxHandSize`, `takeControl`, `delayedTrigger`, `grantTriggerSelf`, `becomeCopy`, `othersBecomeCopy`, `addCardTypes`, `preventDamage`, `emblem`, `playExiledThisTurn` ; `token.gainsHaste` la reprend pour la célérité des jetons créés.
  */
-export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource";
+export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep";
 
 export type Effect = EffectBase & {
   duration?: Duration;

@@ -457,11 +457,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^until end of turn, you may play (?:it|that card) without paying its mana cost$/i.test(s)) return [{ type: "playExiledThisTurn", free: true }];
   // Breeches, Brazen Plunderer : « You may play those cards this turn, and you may spend mana as though it were mana of any color to cast those spells. »
   if (/^you may play (?:them|that card|those cards) (?:this turn|until end of turn),? and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells)$/i.test(s)) return [{ type: "playExiledThisTurn", anyColor: true }];
-  if (/^until the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", untilNextTurnEnd: true }];
+  if (/^until the end of your next turn, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn" }];
   // Ob Nixilis, Captive Kingpin : « Until your next end step, you may play that card. » (la permission finit quand cette étape commence).
-  if (/^until your next end step, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", untilNextEndStep: true }];
+  if (/^until your next end step, you may play (?:them|the exiled cards?|that card|those cards)$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilYourNextEndStep" }];
   // Chandra, Hope's Beacon : « Until the end of your next turn, you may cast an instant or sorcery spell from among those exiled cards. »
-  if (/^until the end of your next turn, you may cast an instant or sorcery spell from among (?:those|the) exiled cards$/i.test(s)) return [{ type: "playExiledThisTurn", untilNextTurnEnd: true, castOnly: true, onlyTypes: ["instant", "sorcery"] }];
+  if (/^until the end of your next turn, you may cast an instant or sorcery spell from among (?:those|the) exiled cards$/i.test(s)) return [{ type: "playExiledThisTurn", duration: "untilEndOfYourNextTurn", castOnly: true, onlyTypes: ["instant", "sorcery"] }];
   // Ragavan, Nimble Pilferer : « Until end of turn, you may cast that card » (sorts seulement : pas de terrain).
   // Grenzo, Havoc Raiser : « … and you may spend mana as though it were mana of any color to cast that spell ».
   if ((m = /^(?:until end of turn, you may|you may) cast (?:them|the exiled cards?|that card|spells from among (?:those exiled cards|those cards|them))(?: this turn| until end of turn)?(,? and you may spend mana as though it were mana of any color to cast (?:that spell|it|them|those spells))?$/i.exec(s))) return [{ type: "playExiledThisTurn", castOnly: true, ...(m[1] ? { anyColor: true } : {}) }];
@@ -704,13 +704,13 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     if (token) return [{ type: "token", count: amount(m[1]!), token, tapped: !!m[2], forOpponents: true }];
   }
   if (/^you gain 1 life for each card in your hand$/i.test(s)) return [{ type: "life", who: "you", amount: "hand" }];
-  if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.` }];
-  if ((m = /^each player dealt damage this way gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "dealtThisWay" }];
-  if ((m = /^each opponent gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "opponents" }];
+  if ((m = /^you get an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, duration: "forever" }];
+  if ((m = /^each player dealt damage this way gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "dealtThisWay", duration: "forever" }];
+  if ((m = /^each opponent gets an emblem with "(.+?)\.?"$/i.exec(s))) return [{ type: "emblem", text: m[1]!.endsWith(".") ? m[1]! : `${m[1]!}.`, who: "opponents", duration: "forever" }];
   // Jace, Architect of Thought : « Until your next turn, whenever a creature an opponent controls attacks, it gets -1/-0 until end of turn. »
   if ((m = /^until your next turn, (whenever .+)$/i.exec(s))) {
     const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`;
-    if (triggerTextReadable?.(text)) return [{ type: "emblem", text, untilYourNextTurn: true }];
+    if (triggerTextReadable?.(text)) return [{ type: "emblem", text, duration: "untilYourNextTurn" }];
   }
   // Arlinn, the Pack's Hope : « Until your next turn, you may cast creature spells as though they had flash, and each creature you control enters with
   // an additional +1/+1 counter on it. » : des effets statiques jusqu'au prochain tour, portés par un emblème temporaire (611.2a).
@@ -719,7 +719,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const parts = m[1]!.split(/,? and (?=each |you |creatures |other )/i).map((p) => p.replace(/^((?:other )?creatures you control) gain (?=")/i, "$1 have ")).map((p) => `${p.charAt(0).toUpperCase()}${p.slice(1)}.`);
     // Une capacité par ligne (comme le texte d'une carte).
     const text = parts.join("\n");
-    if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, untilYourNextTurn: true }];
+    if (parts.every((p) => staticTextReadable?.(p))) return [{ type: "emblem", text, duration: "untilYourNextTurn" }];
   }
   // Reality Shift : manifester le dessus de sa bibliothèque.
   if ((m = /^(?:then )?manifest dread( twice)?$/i.exec(s))) return m[1] ? [{ type: "manifestDread" }, { type: "manifestDread" }] : [{ type: "manifestDread" }];

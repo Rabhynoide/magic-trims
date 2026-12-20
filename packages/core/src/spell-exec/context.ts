@@ -4,6 +4,7 @@ import { playerCounterAmount } from "../counters.js";
 // Contexte partagé par les familles d'effets : tout ce que `applySpellEffects` calcule avant de parcourir les effets.
 import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches } from "../effects.js";
+import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
 import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
@@ -457,7 +458,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; hasteEOT?: boolean; hasteForever?: boolean; sizeX?: number; goadWhileSource?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -492,8 +493,8 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
         const defender = combat.attacking ? (combat.defender ?? attackDefender(g, self?.instanceId, owner.id, cardName(g, instance))) : undefined;
         if (defender && g.combat) g.combat.attackers[instance.instanceId] = defender;
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
-        if (combat.hasteEOT) grantKeywords(g, instance, ["haste"]);
-        if (combat.hasteForever) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [instance.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
+        if (combat.gainsHaste && combat.gainsHaste.duration !== "forever") grantKeywords(g, instance, ["haste"]);
+        if (combat.gainsHaste?.duration === "forever") addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [instance.instanceId], mod: { kind: "keywords", keywords: ["haste"] } });
         // The War Games : « The tokens are goaded for as long as this Saga remains on the battlefield » (provoqués par le contrôleur de la source).
         if (combat.goadWhileSource) {
           const holder = ability?.sourceId ?? source.instanceId;

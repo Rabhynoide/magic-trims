@@ -88,13 +88,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         set: "emb",
         collectorNumber: "0",
       };
-      if (effect.untilYourNextTurn) g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
+      if (effect.duration === "untilYourNextTurn") g.cardData[dataId] = { ...g.cardData[dataId]!, name: `Effet de ${sourceName}` };
       for (const owner of effect.who === "opponents" ? opponentsOf(g, caster.id) : effect.who === "dealtThisWay" ? (state.playersDealt ?? []).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : [caster]) {
         const emblem = newInstance(g, dataId, owner.id, "command");
         owner.zones.command.push(emblem.instanceId);
         emblem.revealedTo = [...g.turnOrder];
         // Capacité retardée à durée (603.7) : elle disparaît au début du prochain tour du lanceur.
-        if (effect.untilYourNextTurn) {
+        if (effect.duration === "untilYourNextTurn") {
           emblem.expiresTurnOf = caster.id;
           log(g, null, `Jusqu'au prochain tour de ${caster.name} : « ${effect.text} » (${sourceName}).`);
         } else log(g, null, `${owner.name} obtient un emblème : « ${effect.text} »`);
@@ -578,8 +578,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         makeTokens(effect.token, [owner], n, effect.tapped, {
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
-          ...(effect.hasteEOT ? { hasteEOT: true } : {}),
-          ...(effect.hasteForever ? { hasteForever: true } : {}),
+          ...(effect.gainsHaste ? { gainsHaste: effect.gainsHaste } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),
           ...(effect.goadWhileSource ? { goadWhileSource: true } : {}),
         });
