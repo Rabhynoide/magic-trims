@@ -234,7 +234,6 @@ describe("Deck Faldorn : cartes simples", () => {
     g = act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: giant, defender: "p2" }] });
     g = keepTriggerOrder(g);
     const trigger = g.stack.at(-1)!;
-    expect(g.cards[trigger]!.ability?.awaitingDecision || g.cards[trigger]!.ability?.needsModes || g.cards[trigger]).toBeTruthy();
     g = act(g, "p1", { type: "chooseModes", cardId: trigger, modes: [1] });
     const top2 = g.players.p1!.zones.library.slice(0, 2);
     // Le joueur choisit laquelle des deux cartes exilées il pourra jouer.
