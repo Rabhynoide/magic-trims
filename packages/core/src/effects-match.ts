@@ -556,7 +556,7 @@ function dropEffects(effects: SpellEffects, keepIt: (e: SpellEffects["effects"][
  */
 export function giftEffects(effects: SpellEffects, promised: boolean): SpellEffects {
   if (!effects.gift) return effects;
-  return dropEffects(effects, (e) => !(promised ? e.ifNotGift : e.ifGift));
+  return dropEffects(effects, (e) => !(promised ? e.ifGift === false : e.ifGift === true));
 }
 
 /** Le kicker payé d'un sort (702.33d) : s'il l'a été, combien de fois, et avec quels coûts (702.33b). */
@@ -568,9 +568,9 @@ export type KickState = Pick<CardInstance, "kicked" | "kickCount" | "kickedWith"
  * par « If ~ was kicked, … instead » que s'il ne l'a pas été (Tear Asunder). Les effets et les cibles qui n'auront pas lieu sont retirés.
  */
 export function kickerEffects(effects: SpellEffects, kick: KickState): SpellEffects {
-  if (!effects.effects.some((e) => e.ifKicked || e.ifKickedWith || e.ifNotKicked)) return effects;
+  if (!effects.effects.some((e) => e.ifKicked !== undefined || e.ifKickedWith)) return effects;
   const holds = (e: SpellEffects["effects"][number]) => {
-    if (e.ifNotKicked && kick.kicked) return false;
+    if (e.ifKicked === false && kick.kicked) return false;
     if (!e.ifKicked && !e.ifKickedWith) return true;
     if (!kick.kicked) return false;
     if (e.ifKickedWith && !(kick.kickedWith ?? []).some((k) => k.toUpperCase() === e.ifKickedWith!.toUpperCase())) return false;

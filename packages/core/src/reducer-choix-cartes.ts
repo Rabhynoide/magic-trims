@@ -44,7 +44,7 @@ export function startCardChoice(g: GameState, card: CardInstance, effects: Effec
   const c: ContexteChoix = { g, card, effects, targets, legal, controller };
   for (const [index, effect] of effects.entries()) {
     // Kicker (702.33) : un effet réservé au sort avec ou sans kicker ne demande rien s'il n'aura pas lieu (Grow from the Ashes).
-    if (!card.ability && (!kickConditionHolds(card, effect) || (effect.ifNotKicked && card.kicked))) continue;
+    if (!card.ability && (!kickConditionHolds(card, effect) || (effect.ifKicked === false && card.kicked))) continue;
     // Monarque, initiative, donjon terminé (« If you've completed a dungeon, untap all creatures you control instead ») : un effet qui n'aura pas lieu ne demande rien.
     if (effect.ifDesignation) {
       const d = effect.ifDesignation;

@@ -183,7 +183,7 @@ export function lireConditions(c: Lecture): boolean {
     const instead = /^instead (.+)$/i.exec(s) ?? /^(.+) instead$/i.exec(s);
     if (instead) {
       s = c.s = instead[1]!;
-      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifNotCastAlt = kind;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifCastAlt = { not: kind };
     }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
@@ -286,7 +286,7 @@ export function lireConditions(c: Lecture): boolean {
   if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost") && result.effects.at(-1)?.ifPaid) {
     const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
     if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
-      result.effects.push(...inner.effects.map((e) => ({ ...e, ifNotPaid: true })));
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifPaid: false })));
       return true;
     }
   }
@@ -321,7 +321,7 @@ export function lireConditions(c: Lecture): boolean {
     const instead = /^instead,? (.+)$/i.exec(s) ?? /^(.+?),? instead$/i.exec(s);
     if (instead && !not) {
       s = c.s = instead[1]!;
-      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifNotGift = true;
+      for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) e.ifGift = false;
     }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
@@ -337,7 +337,7 @@ export function lireConditions(c: Lecture): boolean {
       s = c.s = instead[1]!;
       // « …, then shuffle. » forme sa propre phrase : remonter à la phrase d'avant (Grow from the Ashes).
       const from = result.effects.slice(c.previousStart, c.sentenceStart).every((e) => e.type === "shuffle") ? c.beforePreviousStart : c.previousStart;
-      for (const e of result.effects.slice(from, c.sentenceStart)) e.ifNotKicked = true;
+      for (const e of result.effects.slice(from, c.sentenceStart)) e.ifKicked = false;
     }
     s = c.s = s.charAt(0).toUpperCase() + s.slice(1);
   }
