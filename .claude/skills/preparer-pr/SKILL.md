@@ -11,7 +11,7 @@ description: Préparer, pousser et ouvrir une PR Magic Trims (en français) - v�
 - [ ] La PR précédente de la branche n'est pas déjà fusionnée (le user fusionne vite) : `gh api repos/Rabhynoide/magic-trims/pulls?head=Rabhynoide:<branche>&state=all`. Si elle l'est : repartir de `origin/main`, nouvelle PR.
 - [ ] Branche à jour : `git fetch origin main && git merge --no-edit origin/main` (pas de force-push sur une branche d'autrui).
 - [ ] Tests ciblés verts, puis une seule fois `npm run typecheck` et `npm test` (suite complète seulement ici).
-- [ ] PR du moteur : **moteur-mesure** passée, 0 baisse, gain chiffré.
+- [ ] PR du moteur : **moteur-mesure** passée, 0 baisse, gain chiffré ; tests du lot générés (`scripts/outils/tests-lot/generer.mts`, section « Générer les tests du lot » de moteur-mesure), sans carte en défaut.
 - [ ] Pas de modification de `.github/workflows/`, des versions, ni des fichiers générés (`precon-oracle.json`, `package-lock.json`) sans nécessité.
 
 ## 2. Docs à mettre à jour dans la même PR
@@ -45,7 +45,8 @@ Commander full A → B (+N), 0 baisse. Lectures changées acceptées : …
 … (ou « aucune »)
 
 ## Tests
-- `packages/core/test/<fichier>.test.ts` : …
+- `packages/core/test/lots/<lot>.json` (généré) : N cartes, support « full », lecture figée, fumée
+- `packages/core/test/<fichier>.test.ts` : … (comportements précis écrits à la main)
 
 Refs #N   (ou Closes #N si plus aucune carte des préconstruits n'est concernée)
 ```
