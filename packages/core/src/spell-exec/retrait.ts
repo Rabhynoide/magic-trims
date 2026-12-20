@@ -109,10 +109,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
           moveCardTo(g, id, "hand", "top");
           log(g, null, `${name} retourne dans la main de son propriétaire.`);
         } else if (effect.action === "toGraveyard" && c.zone === "exile" && !c.isToken) {
-          // Glimpse the Impossible : seules les cartes encore exilées vont au cimetière de leur propriétaire ; les jetons « pour chaque carte ainsi mise » les comptent.
-          const typeLine = g.cardData[c.cardId]?.faces?.[0]?.typeLine ?? g.cardData[c.cardId]?.typeLine ?? "";
+          // Glimpse the Impossible : seules les cartes encore exilées vont au cimetière de leur propriétaire ; les déplacements sont notés par le journal de la résolution (« for each card put into your graveyard this way »).
           moveCardTo(g, id, "graveyard", "top");
-          if (g.cards[id]?.zone === "graveyard") (state.moves[state.current] ??= []).push({ cardId: id, from: "exile", to: "graveyard", typeLine });
           log(g, null, `${name} est mis(e) dans le cimetière.`);
         } else if (effect.action === "phaseOut" && c.zone === "battlefield") {
           phaseOut(g, [c]);

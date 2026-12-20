@@ -173,8 +173,10 @@ describe("Réductions de coût et sorts gratuits", () => {
     expect(red("~ costs {1} less to cast for each creature on the battlefield.")).toMatchObject({ kind: "selfCost", amount: 1, per: { kind: "permanents" } });
     expect(red("This spell costs {1} less to cast for each creature your opponents control.")).toMatchObject({ kind: "selfCost" });
     expect(red("This spell costs {X} less to cast, where X is the total power of creatures you control.")).toMatchObject({ kind: "selfCost", x: { kind: "power", total: true } });
+    // Goreclaw : la force du sort de créature (4 ou plus).
+    expect(red("Creature spells you cast with power 4 or greater cost {2} less to cast.")).toMatchObject({ kind: "costReduction", amount: 2, types: ["creature"], minPower: 4 });
     // Ce qui n'est pas compris reste non géré.
-    expect(red("Creature spells you cast with power 4 or greater cost {1} less to cast.")).toBeNull();
+    expect(red("Creature spells you cast with toughness 4 or greater cost {1} less to cast.")).toBeNull();
     // Groupe (700.8) : désormais compté (décomptes partagés).
     expect(red("This spell costs {1} less to cast for each creature in your party.")).toEqual({ kind: "selfCost", amount: 1, per: { kind: "party" } });
   });
