@@ -4,6 +4,7 @@ Rapports complets dans `docs/etudes/` (à lire par section : `grep -n "^#"`). Id
 
 | Rapport | Sujet |
 |---|---|
+| `morceaux-manquants.md` | Cartes restantes des cinq grosses familles des préconstruits (« pour chaque », « égal à », cimetière, coûts, dessus de la bibliothèque) classées par morceau manquant et par gain, brique « quantité » unique chiffrée (2026-12-20, `scripts/outils/morceaux/classer.mts`) |
 | `moteurs-ouverts.md` | Forge, XMage, argentum (2026-11-30) : remplacements 616 / prévention 615, retardés 603.7, kicker, face cachée, couches 613.8, effets manquants, idées d'architecture |
 | `../archives/inventaire-effets.md` | (archivé) Motifs manquants classés par famille et par nombre de cartes Commander (relance du 2026-12-01 ; une famille = une issue `effet`) |
 | `../archives/argentum-ecarts.md` | (archivé) Effets d'argentum absents chez nous, en 9 lots (tous faits) |
