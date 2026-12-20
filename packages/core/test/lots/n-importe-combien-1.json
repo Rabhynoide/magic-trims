@@ -1,0 +1,1594 @@
+{
+ "lot": "n-importe-combien-1",
+ "titre": "« any number of », lot 1",
+ "moteur": 168,
+ "cartes": [
+  {
+   "carte": {
+    "id": "54cb25b6-049c-46dd-88a4-f3890e018db0",
+    "oracleId": "8ac493f2-9519-44d7-b6ac-8c020ad2cede",
+    "name": "Consign to Dust",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Strive — This spell costs {2}{G} more to cast for each target beyond the first.\nDestroy any number of target artifacts and/or enchantments.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Strive"
+    ],
+    "commanderLegality": "legal",
+    "set": "c18",
+    "collectorNumber": "136",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "artefact ou enchantement",
+       "permanent": {
+        "types": [
+         "artifact",
+         "enchantment"
+        ],
+        "notTypes": []
+       },
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0,
+       "fromIndex": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d411ad43-3718-4ed7-932f-fcea28705782",
+    "oracleId": "daff70a4-a990-47c9-b6ef-2c379272c8a3",
+    "name": "Dragonlord Atarka",
+    "manaCost": "{5}{R}{G}",
+    "manaValue": 7,
+    "typeLine": "Legendary Creature — Elder Dragon",
+    "oracleText": "Flying, trample\nWhen Dragonlord Atarka enters, it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [
+     "Flying",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "285",
+    "duelLegality": "legal",
+    "power": "8",
+    "toughness": "8"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Dragonlord Atarka enters, it deals 5 damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature ou planeswalker d'un adversaire",
+          "permanent": {
+           "types": [
+            "creature",
+            "planeswalker"
+           ],
+           "notTypes": [],
+           "controller": "notYou"
+          },
+          "anyNumber": true,
+          "repeatable": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damageDivided",
+          "from": 0,
+          "amount": 5
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "97fb9c9a-2278-42d0-9632-3a7e8faff74d",
+    "oracleId": "44b90948-e85a-4f69-a9e2-aba63775ba40",
+    "name": "Filigree Vector",
+    "manaCost": "{3}{W}",
+    "manaValue": 4,
+    "typeLine": "Artifact Creature — Phyrexian Construct",
+    "oracleText": "When this creature enters, put a +1/+1 counter on each of any number of target creatures and a charge counter on each of any number of target artifacts.\n{1}, {T}, Sacrifice another artifact: Proliferate. (Choose any number of permanents and/or players, then give each another counter of each kind already there.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Proliferate"
+    ],
+    "commanderLegality": "legal",
+    "set": "moc",
+    "collectorNumber": "15",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, put a +1/+1 counter on each of any number of target creatures and a charge counter on each of any number of target artifacts.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "distinct": true
+         },
+         {
+          "label": "artefact",
+          "permanent": {
+           "types": [
+            "artifact"
+           ],
+           "notTypes": []
+          },
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 1,
+          "each": true
+         },
+         {
+          "type": "counterTarget",
+          "target": 1,
+          "kind": "charge",
+          "count": 1,
+          "each": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [
+      {
+       "text": "{1}, {T}, Sacrifice another artifact: Proliferate.",
+       "costText": "{1}, {T}, Sacrifice another artifact",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "sacrifice": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "sacrificeOther": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "proliferate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "142b0860-8a82-4830-a4ff-2bbfc102437e",
+    "oracleId": "183891b0-b5ec-47f4-8d09-b9d3cfc4e7f1",
+    "name": "God-Eternal Bontu",
+    "manaCost": "{3}{B}{B}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Zombie God",
+    "oracleText": "Menace\nWhen God-Eternal Bontu enters, sacrifice any number of other permanents, then draw that many cards.\nWhen God-Eternal Bontu dies or is put into exile from the battlefield, you may put her into her owner's library third from the top.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Menace"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoc",
+    "collectorNumber": "83",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When God-Eternal Bontu enters, sacrifice any number of other permanents, then draw that many cards.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "sacrificeAny",
+          "filter": {
+           "types": [],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "another": true
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": "event"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When God-Eternal Bontu dies or is put into exile from the battlefield, you may put her into her owner's library third from the top.",
+       "condition": {
+        "on": "leaves",
+        "to": [
+         "graveyard",
+         "exile"
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "eventCardToHand",
+          "libraryTop": true,
+          "libraryPosition": 2
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "037739cd-e05c-4aae-9123-f924e420010c",
+    "oracleId": "8e04a5e0-e22c-430b-a39a-c9f38e16ea86",
+    "name": "Guardian of Faith",
+    "manaCost": "{1}{W}{W}",
+    "manaValue": 3,
+    "typeLine": "Creature — Spirit Knight",
+    "oracleText": "Flash\nVigilance\nWhen this creature enters, any number of other target creatures you control phase out. (Treat them and anything attached to them as though they don't exist until their controller's next turn.)",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "Vigilance",
+     "Flash"
+    ],
+    "commanderLegality": "legal",
+    "set": "soc",
+    "collectorNumber": "148",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, any number of other target creatures you control phase out.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature que tu contrôles",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "anyNumber": true,
+          "distinct": true,
+          "another": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "phaseOut",
+          "target": 0,
+          "fromIndex": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d9934129-11b4-4e91-b81c-9d8e5bb14523",
+    "oracleId": "a13aa603-8709-43aa-b69a-ee74de79561f",
+    "name": "Homer, the Hermit",
+    "manaCost": "{B}{G}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Crab Druid",
+    "oracleText": "Landfall — Whenever a land you control enters, any number of target players each mill X cards, where X is twice the number of Crabs, Lobsters, Nautiluses, Starfish, and/or Trilobites you control.",
+    "colors": [
+     "B",
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "U"
+    ],
+    "keywords": [
+     "Mill",
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "mbc",
+    "collectorNumber": "40",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "9"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Landfall — Whenever a land you control enters, any number of target players each mill X cards, where X is twice the number of Crabs, Lobsters, Nautiluses, Starfish, and/or Trilobites you control.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "anyOf": [
+             {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "subtype": "Crab"
+             },
+             {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "subtype": "Lobster"
+             },
+             {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "subtype": "Nautiluse"
+             },
+             {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "subtype": "Starfish"
+             },
+             {
+              "types": [
+               "creature"
+              ],
+              "notTypes": [],
+              "subtype": "Trilobite"
+             }
+            ]
+           },
+           "times": 2
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2fc0c0d2-bae4-4bec-b85c-498db713fd4a",
+    "oracleId": "df206fb3-2d98-439e-9f1a-161bdbdc47b2",
+    "name": "Hunters' Feast",
+    "manaCost": "{3}{G}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Any number of target players each gain 6 life.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "m11",
+    "collectorNumber": "182",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true,
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": {
+        "targetsFrom": 0
+       },
+       "amount": 6
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2801a4ad-5d44-4414-af62-458c7f90dad6",
+    "oracleId": "4a4dc133-541f-456b-a95f-3d707e1c95e9",
+    "name": "Jace, Memory Adept",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Legendary Planeswalker — Jace",
+    "oracleText": "+1: Draw a card. Target player mills a card.\n0: Target player mills ten cards.\n−7: Any number of target players each draw twenty cards.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "m14",
+    "collectorNumber": "60",
+    "duelLegality": "legal",
+    "loyalty": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Draw a card. Target player mills a card.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         },
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "0: Target player mills ten cards.",
+       "costText": "0",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "target": 0
+          },
+          "count": 10
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−7: Any number of target players each draw twenty cards.",
+       "costText": "−7",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -7
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "draw",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": 20
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "04b9b58f-4c01-48a5-afaf-b8a37165a83f",
+    "oracleId": "66bef5a7-79b7-4a9c-98dc-8670f867f04c",
+    "name": "Nethroi, Apex of Death",
+    "manaCost": "{2}{W}{B}{G}",
+    "manaValue": 5,
+    "typeLine": "Legendary Creature — Cat Nightmare Beast",
+    "oracleText": "Mutate {4}{G/W}{B}{B} (If you cast this spell for its mutate cost, put it over or under target non-Human creature you own. They mutate into the creature on top plus all abilities from under it.)\nDeathtouch, lifelink\nWhenever this creature mutates, return any number of target creature cards with total power 10 or less from your graveyard to the battlefield.",
+    "colors": [
+     "B",
+     "G",
+     "W"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "W"
+    ],
+    "keywords": [
+     "Lifelink",
+     "Mutate",
+     "Deathtouch"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "163",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever this creature mutates, return any number of target creature cards with total power 10 or less from your graveyard to the battlefield.",
+       "condition": {
+        "on": "mutated"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          },
+          "anyNumber": true,
+          "distinct": true,
+          "maxTotalPower": 10
+         }
+        ],
+        "effects": [
+         {
+          "type": "graveyardCards",
+          "first": 0,
+          "to": "battlefield"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "71e4a360-89dd-4f25-9b85-75d0b131e208",
+    "oracleId": "ad5ff61f-79d6-4dd9-b4fe-17f7a0055c44",
+    "name": "Reunion of the House",
+    "manaCost": "{5}{W}{W}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Return any number of target creature cards with total power 10 or less from your graveyard to the battlefield. Exile Reunion of the House.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "15",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte de créature de ton cimetière",
+       "graveyard": {
+        "types": [
+         "creature"
+        ],
+        "whose": "you"
+       },
+       "anyNumber": true,
+       "distinct": true,
+       "maxTotalPower": 10
+      }
+     ],
+     "effects": [
+      {
+       "type": "graveyardCards",
+       "first": 0,
+       "to": "battlefield"
+      }
+     ],
+     "unknown": [],
+     "exileSelf": true
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "df6e8844-3736-4fb1-bedb-6a6bfa6ccdc8",
+    "oracleId": "7fb7c848-377c-4476-9b3f-d95d145137f1",
+    "name": "Reward the Faithful",
+    "manaCost": "{W}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Any number of target players each gain life equal to the greatest mana value among permanents you control.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "scg",
+    "collectorNumber": "22",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur",
+       "player": true,
+       "anyNumber": true,
+       "distinct": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "life",
+       "who": {
+        "targetsFrom": 0
+       },
+       "amount": {
+        "q": {
+         "greatest": "manaValue",
+         "filter": {
+          "types": [],
+          "notTypes": [],
+          "controller": "you"
+         }
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e66ff696-fd39-49ad-9ee5-c0868167df37",
+    "oracleId": "71c714a2-baa9-4082-bc8e-ceadbea231e0",
+    "name": "Riverchurn Monument",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Artifact",
+    "oracleText": "{1}, {T}: Any number of target players each mill two cards. (Each of them puts the top two cards of their library into their graveyard.)\nExhaust — {2}{U}{U}, {T}: Any number of target players each mill cards equal to the number of cards in their graveyard. (Activate each exhaust ability only once.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Exhaust",
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "dft",
+    "collectorNumber": "57",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}, {T}: Any number of target players each mill two cards.",
+       "costText": "{1}, {T}",
+       "cost": {
+        "mana": "{1}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": 2
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "Exhaust — {2}{U}{U}, {T}: Any number of target players each mill cards equal to the number of cards in their graveyard.",
+       "costText": "{2}{U}{U}, {T}",
+       "cost": {
+        "mana": "{2}{U}{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": {
+           "perPlayer": {
+            "cards": "graveyard"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "exhaust": true
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "8c99e6e1-3b88-4d2f-bc5d-70439585a063",
+    "oracleId": "a494fcee-6885-434c-aad5-6f83640c4472",
+    "name": "Stonespeaker Crystal",
+    "manaCost": "{4}",
+    "manaValue": 4,
+    "typeLine": "Artifact",
+    "oracleText": "{T}: Add {C}{C}.\n{2}, {T}, Sacrifice this artifact: Exile any number of target players' graveyards. Draw a card.",
+    "colors": [],
+    "colorIdentity": [],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "338",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}, {T}, Sacrifice this artifact: Exile any number of target players' graveyards. Draw a card.",
+       "costText": "{2}, {T}, Sacrifice ~",
+       "cost": {
+        "mana": "{2}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "exileGraveyard",
+          "who": {
+           "targetsFrom": 0
+          }
+         },
+         {
+          "type": "draw",
+          "who": "you",
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "2d3c6325-450d-47f3-a69b-cdfc25ae65e6",
+    "oracleId": "8ea10a5a-b698-4f7d-a9c8-520f8d835f34",
+    "name": "Sweet-Gum Recluse",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Spider",
+    "oracleText": "Flash\nCascade\nReach\nWhen this creature enters, put three +1/+1 counters on each of any number of target creatures that entered this turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach",
+     "Flash",
+     "Cascade"
+    ],
+    "commanderLegality": "legal",
+    "set": "clb",
+    "collectorNumber": "835",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Cascade",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "self": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "cascade"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When this creature enters, put three +1/+1 counters on each of any number of target creatures that entered this turn.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature arrivé(e) ce tour",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "enteredThisTurn": true
+          },
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "counterTarget",
+          "target": 0,
+          "kind": "+1/+1",
+          "count": 3,
+          "each": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "dd28a646-f38f-4cdf-948c-969cd979e5e6",
+    "oracleId": "7eccd10d-f224-4467-af25-f2b768993f9f",
+    "name": "Thraben Charm",
+    "manaCost": "{1}{W}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Choose one —\n• Thraben Charm deals damage equal to twice the number of creatures you control to target creature.\n• Destroy target enchantment.\n• Exile any number of target players' graveyards.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "45",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Thraben Charm deals damage equal to twice the number of creatures you control to target creature.",
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           },
+           "times": 2
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Destroy target enchantment.",
+        "effects": [
+         {
+          "type": "destroy",
+          "target": 0
+         }
+        ],
+        "targets": [
+         {
+          "label": "enchantement",
+          "permanent": {
+           "types": [
+            "enchantment"
+           ],
+           "notTypes": []
+          }
+         }
+        ]
+       },
+       {
+        "label": "Exile any number of target players' graveyards.",
+        "effects": [
+         {
+          "type": "exileGraveyard",
+          "who": {
+           "targetsFrom": 0
+          }
+         }
+        ],
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5724a15f-0ba0-421a-9cd4-a2b701e6141f",
+    "oracleId": "3d2bd4f6-174d-411a-b930-9161aeefd33a",
+    "name": "Tinybones Joins Up",
+    "manaCost": "{B}",
+    "manaValue": 1,
+    "typeLine": "Legendary Enchantment",
+    "oracleText": "When Tinybones Joins Up enters, any number of target players each discard a card.\nWhenever a legendary creature you control enters, any number of target players each mill a card and lose 1 life.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Mill"
+    ],
+    "commanderLegality": "legal",
+    "set": "otj",
+    "collectorNumber": "108",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When Tinybones Joins Up enters, any number of target players each discard a card.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "discardPlayers",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": 1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "Whenever a legendary creature you control enters, any number of target players each mill a card and lose 1 life.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": true,
+        "legendary": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "mill",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": 1
+         },
+         {
+          "type": "life",
+          "who": {
+           "targetsFrom": 0
+          },
+          "amount": -1
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e7e92b6b-ec63-477b-8a83-18c0e52615cc",
+    "oracleId": "1ae29791-aa7c-4050-bf72-dd0f739b11b8",
+    "name": "Will of the Abzan",
+    "manaCost": "{3}{B}",
+    "manaValue": 4,
+    "typeLine": "Sorcery",
+    "oracleText": "Choose one. If you control a commander as you cast this spell, you may choose both instead.\n• Any number of target opponents each sacrifice a creature with the greatest power among creatures that player controls and lose 3 life.\n• Return target creature card from your graveyard to the battlefield.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tdc",
+    "collectorNumber": "31",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [],
+     "unknown": [],
+     "modes": {
+      "min": 1,
+      "max": 1,
+      "list": [
+       {
+        "label": "Any number of target opponents each sacrifice a creature with the greatest power among creatures that player controls and lose 3 life.",
+        "effects": [
+         {
+          "type": "sacrificeMany",
+          "who": {
+           "targetsFrom": 0
+          },
+          "count": 1,
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "greatestPower": true
+         },
+         {
+          "type": "life",
+          "who": {
+           "targetsFrom": 0
+          },
+          "amount": -3
+         }
+        ],
+        "targets": [
+         {
+          "label": "adversaire",
+          "player": true,
+          "opponent": true,
+          "anyNumber": true,
+          "distinct": true
+         }
+        ]
+       },
+       {
+        "label": "Return target creature card from your graveyard to the battlefield.",
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "battlefield"
+         }
+        ],
+        "targets": [
+         {
+          "label": "carte de créature de ton cimetière",
+          "graveyard": {
+           "types": [
+            "creature"
+           ],
+           "whose": "you"
+          }
+         }
+        ]
+       }
+      ],
+      "maxWithCommander": 2
+     }
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f1f6efcf-6ac3-4bf9-9bd2-d5c78a5defb3",
+    "oracleId": "de1ca6ed-b275-4f62-ba05-f31b3659b352",
+    "name": "Windgrace's Judgment",
+    "manaCost": "{3}{B}{G}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "For any number of opponents, destroy target nonland permanent that player controls.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "eoc",
+    "collectorNumber": "129",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "permanent non-terrain d'un adversaire",
+       "permanent": {
+        "types": [],
+        "notTypes": [
+         "land"
+        ],
+        "controller": "notYou"
+       },
+       "upTo": true,
+       "perOpponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "destroy",
+       "target": 0,
+       "fromIndex": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

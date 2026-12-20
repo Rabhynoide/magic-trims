@@ -312,14 +312,15 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: "phaseOutAll", filter });
     return true;
   }
-  if ((m = /^any number of target (.+?) phase out$/i.exec(s))) {
+  // Guardian of Faith : « any number of other target creatures you control phase out » (pas la source).
+  if ((m = /^any number of (?:other )?target (.+?) phase out$/i.exec(s))) {
     // Clever Concealment : « Any number of target nonland permanents you control phase out. » (choisies en lançant le sort, 601.2c).
     const filter = parsePermanentFilter(m[1]!.replace(/^(permanent|creature|artifact|enchantment)s\b/i, "$1").replace(/^(nonland permanent)s\b/i, "$1"));
     if (!filter) {
       result.unknown.push(sentence);
       return true;
     }
-    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true }), fromIndex: true });
+    result.effects.push({ type: "phaseOut", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, ...(/^any number of other /i.test(s) ? { another: true } : {}) }), fromIndex: true });
     return true;
   }
   // U.S.S. Defiant, Mirror Migrant : « it and up to one target creature you control phase out » (702.26 : la source puis la cible, dans le même effet).

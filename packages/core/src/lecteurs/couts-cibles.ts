@@ -8,7 +8,7 @@ import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from 
 import { parseAdditionalCost } from "../effects-helpers.js";
 import { KEYWORD_HELP } from "../effects-support.js";
 import { parseTriggerSentence } from "../effects-trigger.js";
-import type { Amount, Effect, TargetSpec, Who } from "../effects-types.js";
+import type { Amount, Effect, PermanentFilter, TargetSpec, Who } from "../effects-types.js";
 import { parseVariableSentence, quantityOf } from "../effects-variable.js";
 import { CANT_BE_BLOCKED, keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -73,6 +73,18 @@ export function lireCoutsCibles(c: Lecture): boolean {
   if ((m = /^destroy any number of target (.+?) with total mana value X or less$/i.exec(s)) && parsePermanentFilter(m[1]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))) {
     const filter = parsePermanentFilter(m[1]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))!;
     result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, totalMvAtMostX: true }), fromIndex: true });
+    return true;
+  }
+  // Windgrace's Judgment : « For any number of opponents, destroy target nonland permanent that player controls. » (au plus une cible par adversaire, chacune facultative).
+  if ((m = /^for any number of opponents, destroy target (.+?) that player controls$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
+    const filter: PermanentFilter = { ...parsePermanentFilter(m[1]!)!, controller: "notYou" };
+    result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter, upTo: true, perOpponent: true }), fromIndex: true });
+    return true;
+  }
+  // Consign to Dust : « Destroy any number of target artifacts and/or enchantments. » (115.1 : de zéro à autant de cibles qu'on veut, 601.2c).
+  if ((m = /^destroy any number of (other )?target (.+)$/i.exec(s)) && parsePermanentFilter(m[2]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))) {
+    const filter = parsePermanentFilter(m[2]!.replace(/ and\/or /g, " or ").replace(/s\b/g, ""))!;
+    result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter, anyNumber: true, distinct: true, ...(m[1] ? { another: true } : {}) }), fromIndex: true });
     return true;
   }
   // Pest Infestation : « Destroy up to X target artifacts and/or enchantments » (de 0 à X cibles) ; Immoral Bargain : « Destroy X target nonland permanents » (exactement X cibles).

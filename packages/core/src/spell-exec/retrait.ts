@@ -1081,7 +1081,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       for (;;) {
         if (effect.max !== undefined && chosen.length >= effect.max) break;
         if (effect.count !== undefined && chosen.length >= Math.max(0, amountOf(effect.count))) break;
-        const left = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !chosen.includes(c) && matchesPermanent(g, c, effect.filter, caster.id));
+        const left = caster.zones.battlefield.map((id) => g.cards[id]!).filter((c) => !chosen.includes(c) && matchesPermanent(g, c, effect.filter, caster.id) && !(effect.another && c.instanceId === (ability?.sourceId ?? source.instanceId)));
         if (left.length === 0) break;
         const pick = askReplacementChoice(
           caster.id,

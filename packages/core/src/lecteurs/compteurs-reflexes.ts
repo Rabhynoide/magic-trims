@@ -103,8 +103,9 @@ export function lireCompteursReflexes(c: Lecture): boolean {
     }
   }
   // Nyssa of Traken : « sacrifice any number of artifacts. When you sacrifice one or more artifacts this way, tap up to that many target creatures and draw that many cards. »
-  if ((m = /^sacrifice any number of (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
-    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[1]!)!, controller: "you" } });
+  // God-Eternal Bontu : « sacrifice any number of other permanents, then draw that many cards » (pas la source ; « that many » : le nombre sacrifié).
+  if ((m = /^sacrifice any number of (other )?(.+)$/i.exec(s)) && parsePermanentFilter(m[2]!)) {
+    result.effects.push({ type: "sacrificeAny", filter: { ...parsePermanentFilter(m[2]!)!, controller: "you" }, ...(m[1] ? { another: true as const } : {}) });
     return true;
   }
   // Lotus Field : « sacrifice two lands » (exactement ce nombre, au plus ce que le joueur contrôle : 701.21).

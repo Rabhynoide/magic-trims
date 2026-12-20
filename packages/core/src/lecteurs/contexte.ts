@@ -273,7 +273,8 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   };
   // « divided as you choose among any number of target creatures » (X ou N blessures), « among one, two, or three targets » (N = le maximum de cibles).
   const dividedTargets = (total: Amount, what: string): { spec: TargetSpec; slots: number; anyNumber: boolean } | null => {
-    const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b/g, "$1");
+    // Dragonlord Atarka : « target creatures and/or planeswalkers your opponents control » (« your opponents control » reste au pluriel).
+    const plural = (t: string) => t.replace(/\b(creature|planeswalker|player|artifact|enchantment|permanent|battle|opponent)s\b(?! control)/g, "$1");
     const spec = (rest: string) => (/^targets$/i.test(rest) ? damageTarget("any target") : /^target /i.test(rest) ? damageTarget(plural(rest).replace(/ and\/or /g, " or ")) : null);
     let m: RegExpExecArray | null;
     if ((m = /^any number of (other )?(targets|target .+)$/i.exec(what))) {
