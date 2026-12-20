@@ -151,7 +151,7 @@ export function lireRegardMelange(c: Lecture): boolean {
   }
   // Praetor's Counsel, Enter the Infinite.
   if ((m = /^you have no maximum hand size (for the rest of the game|until your next turn)$/i.exec(s))) {
-    result.effects.push({ type: "noMaxHandSize", duration: /game/i.test(m[1]!) ? "game" : "nextTurn" });
+    result.effects.push({ type: "noMaxHandSize", duration: /game/i.test(m[1]!) ? "forever" : "untilYourNextTurn" });
     return true;
   }
   // Surge of Salvation : « You and permanents you control gain hexproof until end of turn. » (le joueur, puis ses permanents du moment, 611.2c).

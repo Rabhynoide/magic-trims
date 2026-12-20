@@ -260,7 +260,7 @@ export function lireManaSuites(c: Lecture): boolean {
       result.effects.push({ type: "pumpTarget", target: last.target, power: 0, toughness: 0, keywords: kws, each: true });
       return true;
     }
-    if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && !last.untilNextTurn) || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
+    if (last && kws.length > 0 && kws.every((k) => KEYWORD_HELP[k]) && ((plural && last.type === "grantAll" && last.duration !== "untilYourNextTurn") || (!plural && (last.type === "pumpTarget" || last.type === "pumpSelf") && !("untilNextTurn" in last && last.untilNextTurn) && !("each" in last && last.each)))) {
       last.keywords = [...(last.keywords ?? []), ...kws];
       return true;
     }

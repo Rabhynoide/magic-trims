@@ -411,7 +411,7 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Linvala, Shield of Sea Gate : « Choose target nonland permanent … . Until your next turn, it can't attack or block, and its activated abilities can't be activated. »
   if ((m = /^until your next turn, (?:it|that (?:creature|permanent)) can't attack or block(, and its activated abilities can't be activated)?$/i.exec(s)) && result.targets.length > 0 && result.effects.length === 0) {
-    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: m[1] ? [CANT_ATTACK, CANT_BLOCK, CANT_ACTIVATE] : [CANT_ATTACK, CANT_BLOCK], untilNextTurn: true });
+    result.effects.push({ type: "pumpTarget", target: result.targets.length - 1, power: 0, toughness: 0, keywords: m[1] ? [CANT_ATTACK, CANT_BLOCK, CANT_ACTIVATE] : [CANT_ATTACK, CANT_BLOCK], duration: "untilYourNextTurn" });
     return true;
   }
   // Cartes « Enduring » : « … return it to the battlefield under its owner's control. It's an enchantment. » (elle n'est plus une créature).

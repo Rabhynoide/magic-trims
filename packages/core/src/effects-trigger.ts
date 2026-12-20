@@ -827,7 +827,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
           keywords,
           ...(m[3] ? { power: pt(m[3]), toughness: pt(m[4]!) } : {}),
           ...(m[1] ? { others: true } : {}),
-          ...(/next turn/i.test(m[7]!) ? { untilNextTurn: true } : {}),
+          ...(/next turn/i.test(m[7]!) ? { duration: "untilYourNextTurn" as const } : {}),
         },
       ];
     }

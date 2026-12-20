@@ -81,7 +81,7 @@ describe("Lecture (texte Oracle exact)", () => {
     expect(m.unknown).toEqual([]);
     expect(m.effects[1]).toMatchObject({ type: "pumpTarget", target: 0, keywords: ["can't block"] });
     const p = parseSpellEffects("Target creature an opponent controls can't attack or block until your next turn.", "Test");
-    expect(p.effects[0]).toMatchObject({ type: "pumpTarget", keywords: ["can't attack", "can't block"], untilNextTurn: true });
+    expect(p.effects[0]).toMatchObject({ type: "pumpTarget", keywords: ["can't attack", "can't block"], duration: "untilYourNextTurn" });
     const s = parseSpellEffects("Target creature can't block ~ this turn.", "Spin Engine");
     expect(s.effects[0]).toMatchObject({ type: "pumpTarget", keywords: ["can't block this creature"] });
     expect(parseSpellEffects("~ can't be blocked this turn except by creatures with haste.", "Gingerbrute").effects[0]).toMatchObject({ type: "pumpSelf", keywords: ["can't be blocked except by creatures with haste"] });

@@ -206,7 +206,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         toughness: b.toughness,
         keywords,
         ...loseField,
-        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(nextTurn ? { duration: "untilYourNextTurn" as const } : {}),
         ...(b.x ? { x: b.x } : {}),
       },
     ];
@@ -234,7 +234,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         toughness: b.toughness,
         keywords,
         ...loseField,
-        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(nextTurn ? { duration: "untilYourNextTurn" as const } : {}),
         ...(b.x ? { x: b.x } : {}),
       });
     }
@@ -261,7 +261,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         toughness: b.toughness,
         keywords,
         each: true,
-        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(nextTurn ? { duration: "untilYourNextTurn" as const } : {}),
         ...(b.x ? { x: b.x } : {}),
       },
     ];
@@ -303,7 +303,7 @@ export function parsePumpSentence(sentence: string, target: (spec: TargetSpec) =
         toughness: b.x?.toughness ? xs : b.toughness,
         ...(xFrom !== undefined ? { xFrom } : {}),
         ...(others ? { others: true } : {}),
-        ...(nextTurn ? { untilNextTurn: true } : {}),
+        ...(nextTurn ? { duration: "untilYourNextTurn" as const } : {}),
         ...(ofTarget !== undefined ? { ofTarget } : {}),
       },
     ];

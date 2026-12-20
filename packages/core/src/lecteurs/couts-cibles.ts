@@ -301,9 +301,9 @@ export function lireCoutsCibles(c: Lecture): boolean {
       power: m[3] ? parseInt(m[3], 10) : 0,
       toughness: m[4] ? parseInt(m[4], 10) : 0,
       keywords: m[5] ?? m[6] ? keywordList(m[5] ?? m[6]!) : [],
-      ...(/next turn/i.test(m[7]!) ? { untilNextTurn: true } : {}),
+      ...(/next turn/i.test(m[7]!) ? { duration: "untilYourNextTurn" as const } : {}),
       // Thancred Waters : « … gains indestructible for as long as you control ~ » (611.2b) : tant que la source reste sous le contrôle du lanceur.
-      ...(/^for as long/i.test(m[7]!) ? { whileControlSource: true } : {}),
+      ...(/^for as long/i.test(m[7]!) ? { duration: "whileControlSource" as const } : {}),
       ...(c.pumpX ? { x: c.pumpX } : {}),
     });
     return true;
