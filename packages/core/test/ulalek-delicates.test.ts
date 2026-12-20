@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "./preparation.js";
 import { creatureStats, hasKeyword } from "../src/combat.js";
 import { cardSupport } from "../src/effects.js";
+import { chooseBotAction, stackDecision } from "../src/bot.js";
+import { legalActions } from "../src/ia/coups.js";
+import { PILE_MAX_COPIES } from "../src/ia/garde-copies.js";
 import type { ManaType } from "../src/mana.js";
 import { applyAction } from "./preparation.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -245,6 +248,87 @@ describe("Ulalek, Fused Atrocity : payer {C}{C} pour copier tous ses sorts puis 
     // Deux Taskmaster : l'original et le jeton (copie d'un sort de permanent, 707.10f).
     expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken && /Hideous/.test(g.cardData[g.cards[id]!.cardId]!.name)).length).toBe(1);
     expect(g.cards[b2]!.controllerId).toBe("p1");
+  });
+});
+
+describe("Ulalek et Echoes of Eternity : copies en chaîne (#864)", () => {
+  const colorlessBolt = () => fakeCard("Éclair incolore", { typeLine: "Kindred Instant — Eldrazi", oracleText: "Éclair incolore deals 3 damage to any target.", manaCost: "{1}", manaValue: 1, colors: [] });
+  /** Lance l'éclair incolore avec Ulalek et Echoes : deux capacités d'Ulalek (doublées, 603.2d) et celle d'Echoes sur la pile. */
+  function chain(extraMana: string): GameState {
+    let g = toMain(newTestGame(2));
+    let bolt: string;
+    [g] = put(g, "p1", real("Ulalek, Fused Atrocity"));
+    [g] = put(g, "p1", real("Echoes of Eternity"), 1);
+    [g, bolt] = inHand(g, "p1", colorlessBolt(), 2);
+    g = mana(g, "p1", "C" + extraMana);
+    g = act(g, "p1", { type: "castSpell", cardId: bolt, targets: [{ kind: "player", id: "p2" }] });
+    // Les capacités d'Ulalek se résolvent d'abord, celle d'Echoes en dernier.
+    while (g.triggerOrder?.length) {
+      const ids = g.triggerOrder[0]!.ids;
+      const echoes = ids.filter((id) => /Echoes/.test(g.cards[id]!.ability?.sourceName ?? ""));
+      g = act(g, "p1", { type: "orderTriggers", ids: [...ids.filter((id) => !echoes.includes(id)), ...echoes] });
+    }
+    return g;
+  }
+  const top = (g: GameState) => g.cards[g.stack[g.stack.length - 1]!]!;
+  /** Garde les cibles des copies (707.10c), sinon passe la priorité. */
+  const step = (g: GameState): GameState => {
+    const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+    if (copying) return act(g, "p1", { type: "chooseTargets", cardId: copying.instanceId, targets: copying.targets ?? [] });
+    return act(g, g.priority!.playerId, { type: "passPriority" });
+  };
+  const untilAsked = (g: GameState): GameState => {
+    for (let i = 0; i < 20 && !top(g).ability?.awaitingDecision; i++) g = step(g);
+    return g;
+  };
+  it("deux capacités d'Ulalek et une d'Echoes se déclenchent ; les copies ne sont pas lancées et ne redéclenchent rien (707.10)", () => {
+    let g = chain("CC");
+    const ulalek = g.stack.filter((id) => g.cards[id]!.ability?.sourceName === "Ulalek, Fused Atrocity");
+    expect(ulalek.length).toBe(2);
+    expect(g.stack.filter((id) => g.cards[id]!.ability?.sourceName === "Echoes of Eternity").length).toBe(1);
+    const before = g.stack.length;
+    // La capacité du dessus se résout : on paie {C}{C}, elle copie les sorts et toutes les AUTRES capacités, pas elle-même.
+    g = untilAsked(g);
+    g = act(g, "p1", { type: "decideOptional", cardId: top(g).instanceId, accept: true });
+    for (let i = 0; i < 20; i++) {
+      const copying = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+      if (!copying) break;
+      g = act(g, "p1", { type: "chooseTargets", cardId: copying.instanceId, targets: copying.targets ?? [] });
+    }
+    expect(g.stack.length).toBe(2 * (before - 1));
+    expect(g.triggerOrder?.length ?? 0).toBe(0);
+  });
+  it("avec beaucoup de mana, le bot laisse la chaîne s'éteindre en un nombre borné d'actions", () => {
+    let g = chain("C".repeat(60));
+    g.players.p2!.life = 100000;
+    let peak = 0, n = 0;
+    for (; n < 3000 && (g.stack.length > 0 || g.triggerOrder?.length); n++) {
+      peak = Math.max(peak, g.stack.length);
+      const actor = g.triggerOrder?.[0]?.playerId ?? g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets || c.ability?.awaitingDecision)?.controllerId ?? g.priority!.playerId;
+      const a = chooseBotAction(g, actor);
+      if (!a) throw new Error(`aucune action pour ${actor}`);
+      g = act(g, actor, a);
+    }
+    expect(g.stack.length).toBe(0);
+    expect(peak).toBeLessThan(2 * PILE_MAX_COPIES);
+    expect(n).toBeLessThan(1000);
+  });
+  it("le bot paie {C}{C} quand la pile est petite, et s'arrête quand elle est déjà grande", () => {
+    const g = untilAsked(chain("CCCC"));
+    const asking = top(g);
+    expect(asking.ability?.sourceName).toBe("Ulalek, Fused Atrocity");
+    expect(stackDecision(g, "p1")).toMatchObject({ type: "decideOptional", accept: true });
+    // Pile artificiellement grande : des copies du sort sous la capacité qui demande.
+    const big = structuredClone(g);
+    const boltId = big.stack[0]!;
+    for (let k = big.stack.length; k < PILE_MAX_COPIES; k++) {
+      const id = `pile-${k}`;
+      big.cards[id] = { ...structuredClone(big.cards[boltId]!), instanceId: id, isToken: true };
+      big.stack.splice(1, 0, id);
+    }
+    expect(stackDecision(big, "p1")).toMatchObject({ type: "decideOptional", accept: false });
+    const offered = legalActions(big, "p1", { limit: 50 }).actions.filter((a) => a.type === "decideOptional");
+    expect(offered.every((a) => a.type === "decideOptional" && !a.accept)).toBe(true);
   });
 });
 

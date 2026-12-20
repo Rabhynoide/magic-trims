@@ -22,6 +22,7 @@ import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
 import { legalActions } from "./ia/coups.js";
+import { copieDePileExcessive } from "./ia/garde-copies.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "./motifs-types.js";
 
 function cardPower(g: GameState, id: string): number {
@@ -258,14 +259,15 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
     return { type: "chooseTargets", cardId: copy.instanceId, targets: kept };
   }
 
-  // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir).
+  // Ses capacités facultatives : oui, sauf s'il faut sacrifier (ou payer sans le pouvoir), ou copier une pile déjà grande.
   const deciding = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision && (c.ability.decider ?? c.controllerId) === botId);
   if (deciding) {
     const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
     const sacrifice = trigger?.effects.effects.some((e) => e.type === "sacrifice");
     const x = trigger?.payMana && /\{X\}/i.test(trigger.payMana) ? (deciding.ability!.eventAmount ?? 0) : undefined;
     const yes: GameAction = { type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(x !== undefined ? { x } : {}) };
-    if (!sacrifice && accepted(g, botId, yes)) return yes;
+    // #864 : pas de copie facultative de la pile quand elle est déjà grande (Ulalek, la pile double à chaque paiement).
+    if (!sacrifice && !copieDePileExcessive(g, trigger?.effects.effects) && accepted(g, botId, yes)) return yes;
     return { type: "decideOptional", cardId: deciding.instanceId, accept: false };
   }
 

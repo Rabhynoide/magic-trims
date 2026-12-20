@@ -33,6 +33,7 @@ import { abilitiesOfCard, stackAbilityEffects, stackTrigger } from "../triggers.
 import { defaultNameType, mustDeclareBlockers, waitingForBlockers } from "../bot.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "../motifs-types.js";
+import { copieDePileExcessive } from "./garde-copies.js";
 
 interface LegalActionsOptions {
   /** Nombre maximal de variantes par famille de choix (cibles d'un sort, attaques, ordres…). Défaut : 64. */
@@ -394,9 +395,11 @@ function stackChoices(ctx: Ctx): boolean {
   if (deciding) {
     const id = deciding.instanceId;
     offer(ctx, { type: "decideOptional", cardId: id, accept: false });
+    const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
+    // #864 : une copie facultative d'une pile déjà grande n'est pas proposée aux bots (Ulalek : la pile double à chaque paiement).
+    if (copieDePileExcessive(g, trigger?.effects.effects)) return true;
     const before = ctx.out.length;
     offer(ctx, { type: "decideOptional", cardId: id, accept: true });
-    const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
     // Un permanent à choisir (sacrifice…) : chacun des siens, puis tous les permanents.
     if (ctx.out.length === before) {
       const mine = g.players[playerId]!.zones.battlefield;
