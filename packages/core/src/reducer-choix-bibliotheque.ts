@@ -178,7 +178,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       const key = digPickKey(index, k);
       if (card.choices?.[key]) continue;
       const taken = effect.picks.slice(0, k).flatMap((_, j) => card.choices?.[digPickKey(index, j)] ?? []);
-      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)));
+      const options = looked.filter((id) => !taken.includes(id) && (pick.to === "cast" ? !/\bLand\b/.test(currentTypeLine(g, g.cards[id]!)) : typeLineMatches(currentTypeLine(g, g.cards[id]!), pick.types)) && (pick.maxMv === undefined || (g.cardData[g.cards[id]!.cardId]?.manaValue ?? 0) <= pick.maxMv) && (!pick.subtype || typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", pick.subtype)) && (!pick.subtypes || pick.subtypes.some((sub) => typeLineHasCreatureType(currentTypeLine(g, g.cards[id]!), g.cardData[g.cards[id]!.cardId]?.oracleText ?? "", sub))) && (!pick.colorless || (g.cardData[g.cards[id]!.cardId]?.colors ?? []).length === 0) && (pick.minPower === undefined || parseInt(g.cardData[g.cards[id]!.cardId]?.power ?? "0", 10) >= pick.minPower));
       if (options.length === 0 || pick.all) {
         card.choices = { ...(card.choices ?? {}), [key]: pick.all ? options : [] };
         continue;

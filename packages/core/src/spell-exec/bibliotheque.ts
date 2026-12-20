@@ -1469,6 +1469,11 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           } else {
             const c = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id, tapped: !!pick.tapped });
             if (c.zone === "battlefield") noteObject(c.instanceId);
+            // Arthur : arrive engagée et attaquante (508.4) ; son contrôleur choisit le joueur attaqué.
+            if (pick.attacking && c.zone === "battlefield" && g.combat) {
+              const defender = attackDefender(g, ability?.sourceId, caster.id, name);
+              if (defender) g.combat.attackers[c.instanceId] = defender;
+            }
             if (pick.counter) addCounters(g, c, pick.counter, 1);
             log(g, null, `${caster.name} met ${name} sur le champ de bataille${pick.tapped ? " engagé(e)" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}.`);
           }
