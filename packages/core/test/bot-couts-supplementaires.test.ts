@@ -21,7 +21,7 @@ function partie(card: CardData): [GameState, string] {
     g.cardData[g.cards[land]!.cardId] = { ...forest, id: g.cards[land]!.cardId };
     g = act(g, "p1", { type: "moveCard", cardId: land, to: "battlefield", force: true });
   });
-  const ours = fakeCard("Ours", { typeLine: "Creature — Bear", oracleText: "", manaCost: "{1}{G}", power: 2, toughness: 2 });
+  const ours = fakeCard("Ours", { typeLine: "Creature — Bear", oracleText: "", manaCost: "{1}{G}", power: "2", toughness: "2" });
   const bear = autres[4]!;
   g.cardData[g.cards[bear]!.cardId] = { ...ours, id: g.cards[bear]!.cardId };
   g = act(g, "p1", { type: "moveCard", cardId: bear, to: "battlefield", force: true });
@@ -36,7 +36,7 @@ describe("Le bot de test propose les coûts supplémentaires de sorts (#863)", (
   });
 
   it("Goremand : sacrifice d'une créature pour un sort de créature", () => {
-    const [g, id] = partie(fakeCard("Goremand", { typeLine: "Creature — Demon", manaCost: "{3}{G}", power: 5, toughness: 5, oracleText: "As an additional cost to cast this spell, sacrifice a creature." }));
+    const [g, id] = partie(fakeCard("Goremand", { typeLine: "Creature — Demon", manaCost: "{3}{G}", power: "5", toughness: "5", oracleText: "As an additional cost to cast this spell, sacrifice a creature." }));
     const lancers = testBotExtras(g, "p1").spells.filter((a) => a.type === "castSpell" && a.cardId === id);
     expect(lancers.some((a) => a.type === "castSpell" && !!a.sacrifice)).toBe(true);
   });
