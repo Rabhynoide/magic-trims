@@ -94,7 +94,7 @@ describe("Décomptes « pour chaque » : lecture", () => {
     expect(parseSpellEffects("For each spell you've cast this turn, create a 1/2 blue Bird creature token with flying named Storm Crow.", "Murmuration").effects).toMatchObject([
       { type: "token", count: { q: { count: { kind: "spellsCastThisTurn" } } }, token: { keywords: ["Flying"], name: "Storm Crow" } },
     ]);
-    expect(parseSpellEffects("For each opponent, create a 1/1 black Ninja creature token that's tapped and attacking that player.", "Exemple").unknown).toHaveLength(1);
+    expect(parseSpellEffects("For each opponent, create two 3/3 blue and red Elemental creature tokens with flying that attack that opponent this turn if able.", "Exemple").unknown).toHaveLength(1);
   });
 
   it("« with flying for each … » n'est pas un mot-clé du jeton", () => {

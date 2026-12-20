@@ -252,6 +252,13 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     (result.effects.at(-1) as Extract<Effect, { type: "token" }>).exileEndOfCombat = true;
     return true;
   }
+  // Adeline, Resplendent Cathar : « for each opponent, create a 1/1 … token that's tapped and attacking that player or a planeswalker they control ».
+  if ((m = new RegExp(`^for each opponent, (?:you )?create ${NUM} (.+?) that(?:'s| are) tapped and attacking that player( or a planeswalker they control)?$`, "i").exec(s))) {
+    const token = parseToken(m[2]!);
+    if (!token) return false;
+    result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: true, attacking: true, attackingEachOpponent: m[3] ? { orPlaneswalker: true } : {} });
+    return true;
+  }
   if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking( that player)?)?$`, "i").exec(s))) {
     const token = parseToken(m[3]!);
     if (!token) {

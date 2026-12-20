@@ -193,7 +193,8 @@ export function parseCount(text: string): CountSpec | null {
   if (RE_CARTES_EN_MAIN.test(t)) return { kind: "hand" };
   if (/^cards? exiled with (?:~|it)$/i.test(t)) return { kind: "exiledWith" };
   if (/^(?:the )?greatest mana value among cards in exile$/i.test(t)) return { kind: "greatestExileMv" };
-  if (/^times? you've cast your commander from the command zone this game$/i.test(t)) return { kind: "commanderCasts" };
+  // Jirina Kudro : « time you've cast a commander from the command zone this game ».
+  if (/^times? you've cast (?:your|a) commander from the command zone this game$/i.test(t)) return { kind: "commanderCasts" };
   if (/^suspended cards? you own$/i.test(t)) return { kind: "suspended" };
   if (/^counters? among players and permanents$/i.test(t)) return { kind: "countersEverywhere" };
   // Maester Seymour : « the number of counters among creatures you control » (tous les genres de marqueurs : `*`).

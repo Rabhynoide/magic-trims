@@ -69,7 +69,7 @@ export interface TargetSpec {
   perOpponent?: boolean;
   /** « For each player, choose target … that player controls » (Guff Rewrites History) : un exemplaire par joueur, vous compris (une cible au plus par joueur). */
   perPlayer?: boolean;
-  /** Avec `perPlayer` sans « up to one » : chaque joueur qui contrôle un permanent valide doit en avoir un ciblé (601.2c). */
+  /** Avec `perPlayer` (ou `perOpponent`, Blatant Thievery) sans « up to one » : chaque joueur qui contrôle un permanent valide doit en avoir un ciblé (601.2c). */
   eachRequired?: boolean;
   /** « any number of target … » (115.1, 601.2c) : de zéro à autant de cibles qu'il y a d'objets légaux, choisies en mettant sur la pile ; la dernière spécification de la liste (les cibles de l'effet sont celles à partir de son indice). */
   anyNumber?: boolean;

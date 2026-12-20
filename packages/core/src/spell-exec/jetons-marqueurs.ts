@@ -573,6 +573,13 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         }
         break;
       }
+      // Adeline : pour chaque adversaire (encore dans la partie), des jetons qui l'attaquent (sans combat, ils sont seulement créés engagés).
+      if (effect.attackingEachOpponent) {
+        for (const foe of opponentsOf(g, caster.id)) {
+          makeTokens(effect.token, [caster], amountOf(effect.count, caster), effect.tapped, { attacking: true, defender: foe.id, ...(effect.attackingEachOpponent.orPlaneswalker ? { orPlaneswalker: true } : {}) });
+        }
+        break;
+      }
       // Quantité propre à chaque joueur (Waiting in the Weeds) : un jeton par joueur, autant de fois que lui-même en compte.
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {
