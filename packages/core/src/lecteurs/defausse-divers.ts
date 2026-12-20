@@ -197,8 +197,8 @@ export function lireDefausseDivers(c: Lecture): boolean {
     const last = [...result.effects].reverse().find((e) => e.type === "token") as Extract<Effect, { type: "token" }> | undefined;
     const count = m[2] ? (parseSpellEffects(`Create X 1/1 white Spirit creature tokens, where X is ${m[2]}.`, cardName).effects[0] as Extract<Effect, { type: "token" }> | undefined)?.count : amount(m[1]!);
     if (last && count !== undefined && (typeof count !== "number" || !Number.isNaN(count)) && (m[2] ? /^x$/i.test(m[1]!) : true)) {
-      result.effects.push({ ...last, count, ifNotCastAlt: undefined } as Effect);
-      delete (result.effects.at(-1) as { ifNotCastAlt?: string }).ifNotCastAlt;
+      result.effects.push({ ...last, count } as Effect);
+      if (typeof last.ifCastAlt === "object") delete result.effects.at(-1)!.ifCastAlt;
       return true;
     }
   }

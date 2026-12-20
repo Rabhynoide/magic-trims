@@ -362,7 +362,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     c.pendingGraveyard = null;
     if (c.pendingMainPhase !== null) for (const e of result.effects.slice(c.pendingMainPhase)) e.ifMainPhase = true;
     if (c.pendingMainPhaseInstead && c.pendingMainPhase !== null && result.effects.length > c.pendingMainPhase) {
-      for (const e of result.effects.slice(c.pendingMainPhaseInstead.from, c.pendingMainPhaseInstead.to)) e.ifNotMainPhase = true;
+      for (const e of result.effects.slice(c.pendingMainPhaseInstead.from, c.pendingMainPhaseInstead.to)) e.ifMainPhase = false;
     }
     c.pendingMainPhaseInstead = null;
     if (c.pendingNoCounters) for (const e of result.effects.slice(c.pendingNoCounters.from)) e.ifSelfNoCounters = c.pendingNoCounters.kind;
@@ -385,7 +385,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       }
     c.pendingKicked = null;
     c.pendingKickedWith = {};
-    if (c.pendingGift) for (const e of result.effects.slice(c.pendingGift.from)) e[c.pendingGift.not ? "ifNotGift" : "ifGift"] = true;
+    if (c.pendingGift) for (const e of result.effects.slice(c.pendingGift.from)) e.ifGift = !c.pendingGift.not;
     c.pendingGift = null;
     if (c.pendingPaid !== null) for (const e of result.effects.slice(c.pendingPaid)) e.ifPaid = true;
     c.pendingPaid = null;

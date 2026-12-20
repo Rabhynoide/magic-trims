@@ -12,8 +12,16 @@ import { type ThisWay } from "./effects-types-quantites.js";
  * - `untilEndOfYourNextTurn` : « until the end of your next turn » ; `untilYourNextEndStep` : « until your next end step » (permissions de jouer des cartes exilées seulement).
  * Effets qui la lisent : `pumpTarget`, `grantAll`, `animate`, `setBasePT`, `loseAllAbilities`, `noMaxHandSize`, `takeControl`, `delayedTrigger`, `grantTriggerSelf`, `becomeCopy`, `othersBecomeCopy`, `addCardTypes`, `preventDamage`, `emblem`, `playExiledThisTurn` ; `token.gainsHaste` la reprend pour la célérité des jetons créés.
  */
+/** Coûts alternatifs qu'une condition « if ~'s … cost was paid » peut nommer. */
+export type CastAltKind = "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+
 export type Duration = "forever" | "untilYourNextTurn" | "whileControlSource" | "untilEndOfYourNextTurn" | "untilYourNextEndStep";
 
+/**
+ * Brique « instead » (#846) : la phrase remplacée par « If <condition>, … instead » porte la même condition, niée : `false` pour une
+ * condition booléenne (`ifKicked`, `ifGift`, `ifPaid`, `ifMainPhase`, `ifFirstResolution`), `not` pour une condition objet
+ * (`ifControls`, `ifGraveyard`, `ifDesignation`, `ifEventHasCounter`, `ifEventLegendary`, `ifCastAlt`).
+ */
 export type Effect = EffectBase & {
   duration?: Duration;
   /** `another` : « if you control another Elf » (Dwynen's Elite), sans compter la source. */
@@ -35,11 +43,9 @@ export type Effect = EffectBase & {
   ifThisWay?: ThisWay;
   /** Daredevil : « If that card is a Hero card, … » : l'une des cartes exilées par l'effet précédent a ce sous-type. */
   ifExiledSubtype?: string;
-  /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur. */
+  /** Addendum : seulement si le sort a été lancé pendant une phase principale de son contrôleur ; `false` : la phrase remplacée par « If you cast this spell during your main phase, … instead » (Might of Old Krosa). */
   ifMainPhase?: boolean;
-  /** Might of Old Krosa : la phrase remplacée par « If you cast this spell during your main phase, … instead » : seulement hors de sa phase principale. */
-  ifNotMainPhase?: boolean;
-  /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker). */
+  /** Vines of Vastwood : « If ~ was kicked, … » (le sort a été lancé avec son kicker) ; `false` : la phrase remplacée par « If ~ was kicked, … instead » (Tear Asunder). */
   ifKicked?: boolean;
   /** Plusieurs kickers (702.33b) : « If ~ was kicked with its {2}{R} kicker, … » : ce coût-là a été payé. */
   ifKickedWith?: string;
@@ -63,26 +69,18 @@ export type Effect = EffectBase & {
   ifVote?: { option: string; tie?: boolean };
   /** Choix scélérat (701.55a) : l'effet fait partie de l'option `option` du choix d'indice `index` ; il a lieu une fois pour chaque joueur qui l'a prise (« that player » = ce joueur). */
   villain?: { index: number; option: number };
-  /** « If ~ was kicked, … instead » : l'effet remplacé ne se produit que si le sort n'a pas été lancé avec son kicker. */
-  ifNotKicked?: boolean;
-  /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi. */
+  /** Cadeau (702.174k) : « If the gift was promised, … » (Wear Down) ; le don lui-même (« Gift a card ») le porte aussi ; `false` : « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
   ifGift?: boolean;
-  /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé. */
+  /** « If you do, … » / « If you pay, … » après « you may pay … {E} » (effet `payEnergy`) : seulement s'il a payé ; `false` : seulement s'il n'a pas payé (Satya : « sacrifice that token unless you pay … {E} »). */
   ifPaid?: boolean;
   /** Tevesh Szat, Doom of Fools : « then draw another card if the sacrificed permanent was a commander » (le permanent sacrifié par le coût facultatif). */
   ifSacrificedCommander?: boolean;
   /** Zimone, Mystery Unraveler : « if this is the first time this ability has resolved this turn » (`true`) ; « Otherwise, … » (`false`). */
   ifFirstResolution?: boolean;
-  /** Satya : « sacrifice that token unless you pay … {E} » : seulement s'il n'a pas payé (`payEnergy` qui précède). */
-  ifNotPaid?: boolean;
   /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
   ifCastFromHand?: boolean;
-  /** « If the gift wasn't promised, … », ou la phrase remplacée par « If the gift was promised, instead … » (Into the Flood Maw). */
-  ifNotGift?: boolean;
-  /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût. */
-  ifCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
-  /** « … instead » après une phrase précédente : celle-ci n'a lieu que sans ce coût (Rix Maadi Reveler). */
-  ifNotCastAlt?: "dash" | "blitz" | "spectacle" | "surge" | "prowl" | "emerge";
+  /** « If ~'s surge cost was paid, … » (Crush of Tentacles) : le sort (ou le permanent source) a été lancé pour ce coût ; `{ not }` : la phrase précédente remplacée par « … instead » n'a lieu que sans ce coût (Rix Maadi Reveler). */
+  ifCastAlt?: CastAltKind | { not: CastAltKind };
   /** « If X is 5 or more, … » (Martial Coup). */
   ifXAtLeast?: number;
   /** Veil of Summer : « Draw a card if an opponent has cast a blue or black spell this turn » (couleurs en lettres). */

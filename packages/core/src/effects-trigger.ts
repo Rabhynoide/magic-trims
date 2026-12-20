@@ -511,7 +511,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if ((m = /^it becomes (day|night)$/i.exec(s))) return [{ type: "setDayNight", to: m[1]!.toLowerCase() as "day" | "night" }];
   // Satya : « sacrifice those objects unless you pay an amount of {E} equal to its mana value » (texte de la capacité retardée).
   if (/^sacrifice those objects unless you pay an amount of \{E\} equal to (?:its|their) mana value$/i.test(s)) {
-    return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifNotPaid: true }];
+    return [{ type: "payEnergy", amount: { q: { eventManaValue: true } } }, { type: "delayedBatch", action: "sacrifice", ifPaid: false }];
   }
   if ((m = /^(exile|sacrifice|return to hand|return to the battlefield( tapped)?|phase out) those objects( and discard cards equal to their toughness)?(, each with an additional \+1\/\+1 counter if it's a creature and an additional loyalty counter if it's a planeswalker)?$/i.exec(s))) {
     const w = m[1]!.toLowerCase();

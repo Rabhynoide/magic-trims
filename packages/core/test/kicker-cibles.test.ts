@@ -58,6 +58,13 @@ const jilt = fakeCard("Jilt", {
 const bear = fakeCard("Grizzly Bears", { typeLine: "Creature — Bear", manaCost: "{1}{G}", manaValue: 2, power: "2", toughness: "2" });
 const relic = fakeCard("Relic", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 });
 
+const saprolingMigration = fakeCard("Saproling Migration", {
+  typeLine: "Sorcery",
+  manaCost: "{1}{G}",
+  colors: ["G"],
+  oracleText: "Kicker {4} (You may pay an additional {4} as you cast this spell.)\nCreate two 1/1 green Saproling creature tokens. If this spell was kicked, create four of those tokens instead.",
+});
+
 describe("Kicker : cibles qui dépendent du kicker (702.33g)", () => {
   it("Tear Asunder sans kicker : seule la cible « artefact ou enchantement » est demandée", () => {
     let g = toMain(newTestGame(2));
@@ -87,6 +94,18 @@ describe("Kicker : cibles qui dépendent du kicker (702.33g)", () => {
     g = resolveAll(g);
     expect(g.cards[creature]!.zone).toBe("exile");
     expect(g.cards[art]!.zone).toBe("battlefield");
+  });
+
+  it("Saproling Migration : deux jetons sans kicker, quatre (et pas zéro) avec (brique « instead », #846)", () => {
+    for (const kicked of [false, true]) {
+      let g = toMain(newTestGame(2));
+      let spell: string;
+      [g, spell] = inHand(g, "p1", saprolingMigration);
+      g = mana(g, "p1", "GGGGGG");
+      const before = g.players.p1!.zones.battlefield.length;
+      g = resolveAll(act(g, "p1", { type: "castSpell", cardId: spell, kicked, targets: [] }));
+      expect(g.players.p1!.zones.battlefield.length - before).toBe(kicked ? 4 : 2);
+    }
   });
 
   it("Jilt sans kicker : une seule cible ; kické : la seconde cible subit 2 blessures", () => {

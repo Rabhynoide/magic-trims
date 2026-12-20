@@ -143,8 +143,7 @@ export function lireRecherche(c: Lecture): boolean {
     result.effects.push({
       type: "shuffle",
       who: { target: (search as { libraryOf: number }).libraryOf },
-      ...(search.ifKicked ? { ifKicked: true } : {}),
-      ...(search.ifNotKicked ? { ifNotKicked: true } : {}),
+      ...(search.ifKicked !== undefined ? { ifKicked: search.ifKicked } : {}),
     });
     return true;
   }

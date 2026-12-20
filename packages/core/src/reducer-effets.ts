@@ -170,13 +170,13 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (c.state.noEffect) continue;
     if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) continue;
-    if (effect.ifPaid && !c.state.optionalDone) continue;
+    if (effect.ifPaid === true && !c.state.optionalDone) continue;
     if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
     if (effect.ifFirstResolution !== undefined) {
       c.state.firstResolution ??= noteAbilityResolution(g, c.ability);
       if (c.state.firstResolution !== effect.ifFirstResolution) continue;
     }
-    if (effect.ifNotPaid && c.state.optionalDone) continue;
+    if (effect.ifPaid === false && c.state.optionalDone) continue;
     // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).
     if (effect.ifCastFromHand && !(c.ability ? caster.castHistory?.turn === g.turn.number && caster.castHistory.spells.some((r) => r.cardId === c.ability!.sourceId && r.fromHand) : source.castFromHand)) continue;
     if (effect.ifVote) {
@@ -206,19 +206,19 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifEventAmount && (source.ability?.eventAmount ?? 0) < effect.ifEventAmount.min) continue;
     if (effect.ifEventToken && !source.ability?.eventWasToken) continue;
-    if (effect.ifNotKicked && source.kicked) continue;
+    if (effect.ifKicked === false && source.kicked) continue;
     // Cadeau (702.174k) : promis en lançant le sort (ou le permanent source de la capacité).
     const giftTo = source.ability ? g.cards[source.ability.sourceId]?.giftTo : source.giftTo;
-    if (effect.ifGift && !giftTo) continue;
-    if (effect.ifNotGift && giftTo) continue;
+    if (effect.ifGift === true && !giftTo) continue;
+    if (effect.ifGift === false && giftTo) continue;
     // Le sort lui-même, ou le permanent source d'une capacité (« if this creature's spectacle cost was paid »).
     const castAltOf = source.ability ? g.cards[source.ability.sourceId]?.castAlt : source.castAlt;
-    if (effect.ifCastAlt && castAltOf !== effect.ifCastAlt) continue;
-    if (effect.ifNotCastAlt && castAltOf === effect.ifNotCastAlt) continue;
+    if (typeof effect.ifCastAlt === "string" && castAltOf !== effect.ifCastAlt) continue;
+    if (typeof effect.ifCastAlt === "object" && castAltOf === effect.ifCastAlt.not) continue;
     // Addendum (« if you cast this spell during your main phase ») : la pile ne change pas d'étape, l'étape de la résolution est celle du lancement.
     const mainPhase = isActivePlayer(g, caster.id) && (g.turn.step === "main1" || g.turn.step === "main2");
-    if (effect.ifMainPhase && !mainPhase) continue;
-    if (effect.ifNotMainPhase && mainPhase) continue;
+    if (effect.ifMainPhase === true && !mainPhase) continue;
+    if (effect.ifMainPhase === false && mainPhase) continue;
     c.state.current = effects.indexOf(effect);
     if (effect.type === "villainousChoice") continue;
     // 706.3c : « You may roll again » : le même dé (mêmes modificateurs), puis la table est relue.

@@ -68,7 +68,7 @@ describe("Might of Old Krosa (Addendum « … instead »)", () => {
     expect(cardSupport(MIGHT)).toEqual({ level: "full", unknown: [] });
     const fx = parseSpellEffects(MIGHT.oracleText, MIGHT.name).effects;
     expect(fx).toMatchObject([
-      { type: "pumpTarget", power: 2, toughness: 2, ifNotMainPhase: true },
+      { type: "pumpTarget", power: 2, toughness: 2, ifMainPhase: false },
       { type: "pumpTarget", power: 4, toughness: 4, ifMainPhase: true },
     ]);
   });
