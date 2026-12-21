@@ -39,3 +39,4 @@ Une ligne par deck traité (compétence `ajout-deck`), sans plus : pour estimer 
 | 2026-12-19 | Kaalia of the Vast, cartes simples (12) | Sonnet | 1 | ≈ 2 h | 12 / 12 (+20 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-19 | Atraxa, Praetors' Voice, 11 cartes (8 simples + 3 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 30 min | 11 / 11 (+12 et +11 Commander full) | oui (avec `prompt-moteur`) |
 | 2026-12-20 | Faldorn, Dread Wolf Herald, 21 cartes (18 simples + 3 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 1 h | 21 / 21 (+34 et +5 Commander full) | oui (avec `prompt-moteur`) |
+| 2026-12-21 | Azusa, Lost but Seeking, 19 cartes (12 simples + 7 délicates, deux fils) | Sonnet + Opus | 2 | ≈ 1 h | 19 / 19 (+37 et +? Commander full) | oui (avec `prompt-moteur`) |

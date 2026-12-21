@@ -565,7 +565,8 @@ export function triggerIdentity(card: CardInstance): string {
 
 /** Nombre d'emplacements de cibles pour « any number of target » : autant que d'objets qui pourraient être visés. */
 export function anyNumberSlots(g: GameState): number {
-  return Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack").length + g.turnOrder.length;
+  // Les cartes de cimetière comptent aussi (Turn the Earth : « up to three target cards in graveyards », Kozilek's Command).
+  return Object.values(g.cards).filter((c) => c.zone === "battlefield" || c.zone === "stack" || c.zone === "graveyard").length + g.turnOrder.length;
 }
 
 

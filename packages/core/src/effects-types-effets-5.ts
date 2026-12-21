@@ -40,6 +40,11 @@ export type EffectPart5 =
    * la résolution ; le joueur choisit alors s'il le paie et les objets qui le paient. La capacité réflexe qui suit (`afterCost`) n'existe que s'il l'a été.
    */
   | { type: "mayPayCost"; cost: ResolutionCost }
+  /**
+   * 608.2d : « you may pay {1}{G} » pendant la résolution (Springheart Nantuko) : le contrôleur répond (et paie) avant les effets ; « If you do, … » (`ifPaid`).
+   * `ifAttached` : « … if ~ is attached to a creature you control » : le paiement n'est proposé que si la source est attachée à un permanent de ce genre.
+   */
+  | { type: "mayPayMana"; cost: string; ifAttached?: PermanentFilter }
   /** Capacité réflexe (603.12) : « When you do, … » met une nouvelle capacité sur la pile ; ses cibles sont choisies à ce moment-là. */
   | { type: "reflexive"; effects: SpellEffects; afterCost?: boolean; /** Vraska, Golgari Queen : « You may sacrifice another permanent. If you do, you gain 1 life and draw a card. » : pas de capacité réflexe (603.12), la suite s'applique tout de suite si le coût a été payé. */ inline?: boolean; /** Dream Eater : « When you do, you may … » (le contrôleur choisit à la résolution). */ optional?: true; /** Nyssa of Traken : « When you sacrifice one or more artifacts this way, … that many … » : seulement si l'effet précédent en a sacrifié ; leur nombre devient celui de l'événement. */ sacrificedThisWay?: boolean; /** Narset of the Ancient Way : « When you discard a nonland card this way, … » : seulement si une carte défaussée par l'effet précédent n'a aucun de ces types ; elle devient la carte de l'événement (« that card »). */ ifDiscarded?: { notTypes: string[] } }
   /** « Target creature gets +2/+2 and gains haste until end of turn. » */

@@ -151,7 +151,7 @@ export type StaticAbility =
   /** Sunspine Lynx : « Players can't gain life. » (tous les joueurs, dont son contrôleur). */
   | { kind: "playersCantGainLife" }
   /** Sunspine Lynx : « Damage can't be prevented. » (615.12, toute blessure). */
-  | { kind: "allDamageUnpreventable" }
+  | { kind: "allDamageUnpreventable"; /** Frenzied Baloth : « Combat damage can't be prevented. » (seulement les blessures de combat, de toutes les créatures). */ combat?: boolean }
   /** Narset, Parter of Veils : « Each opponent can't draw more than one card each turn. » */
   | { kind: "opponentsDrawOne" }
   /** Transcendence : « You don't lose the game for having 0 or less life. » (704.5a ne s'applique plus à vous). */
@@ -554,6 +554,12 @@ export type StaticAbility =
   | { kind: "preventDamageAttached"; when?: StaticCondition; to?: boolean; by?: boolean; combat?: boolean }
   /** Questing Beast : « Combat damage that would be dealt by creatures you control can't be prevented. » (615.12) */
   | { kind: "combatDamageUnpreventable" }
+  /**
+   * Thorn Elemental : « You may have ~ assign its combat damage as though it weren't blocked » (sans `filter` : la source elle-même) ;
+   * Zilortha, Apex of Ikoria : « For each non-Human creature you control, you may have that creature assign … » (`filter`). Le joueur attaquant
+   * choisit à la répartition des blessures (510.1) : toutes les blessures au joueur ou permanent attaqué, comme sans blocage.
+   */
+  | { kind: "assignAsUnblocked"; filter?: PermanentFilter }
   /** 615.12 Excruciator : « Damage that would be dealt by this creature can't be prevented. » */
   | { kind: "selfDamageUnpreventable" }
   /** « If an instant or sorcery source you control would deal damage…, it deals that much damage plus 2… » */
@@ -625,7 +631,7 @@ export type StaticAbility =
    */
   /** « The "legend rule" doesn't apply to permanents (tokens) you control » (Sakashima, Cadric). */
   /** Benevolent Geist : « Noncreature spells you control can't be countered. » */
-  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string; /** Lier, Disciple of the Drowned : « Spells can't be countered » (les sorts de tous les joueurs). */ all?: boolean }
+  | { kind: "uncounterable"; noncreature: boolean; /** Rhythm of the Wild : « Creature spells you control can't be countered ». */ creature?: boolean; /** Allosaurus Shepherd : « Green spells you control can't be countered ». */ color?: string; /** Lier, Disciple of the Drowned : « Spells can't be countered » (les sorts de tous les joueurs). */ all?: boolean; /** Destiny Spinner : « Creature and enchantment spells you control … » (le sort a au moins un de ces types). */ types?: string[] }
 /** Thousand-Year Elixir, Tyvar : « You may activate abilities of creatures you control as though those creatures had haste. » (302.6 : ne vaut pas pour attaquer) */
   | { kind: "abilitiesAsHaste" }
   /** Realmwalker, Bolas's Citadel : « You may look at the top card of your library any time. » (601.? / 400.? : la carte du dessus est visible de son propriétaire) */

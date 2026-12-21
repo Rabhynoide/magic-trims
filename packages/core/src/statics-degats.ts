@@ -187,6 +187,16 @@ interface ModifyDamageOptions {
   dryRun?: boolean;
 }
 
+/**
+ * Thorn Elemental, Zilortha : le contrôleur de cet attaquant peut lui faire assigner ses blessures de combat comme s'il n'était pas bloqué
+ * (un permanent de ce joueur le permet : la créature elle-même, ou un effet « for each … you control »).
+ */
+export function mayAssignAsUnblocked(g: GameState, attacker: CardInstance): boolean {
+  return battlefield(g).some((c) =>
+    staticsOfKind(g, c, "assignAsUnblocked").some((s) => s.kind === "assignAsUnblocked" && (s.filter ? c.controllerId === attacker.controllerId && matchesPermanent(g, attacker, s.filter, c.controllerId) : c.instanceId === attacker.instanceId)),
+  );
+}
+
 export function modifyDamage(g: GameState, source: DamageSource, target: { player?: PlayerId; card?: CardInstance }, amount: number, opts: ModifyDamageOptions = {}): number {
   if (amount <= 0) return 0;
   // Questing Beast : les blessures de combat des créatures de ce joueur ne peuvent pas être prévenues (615.12 : les effets de
@@ -197,7 +207,7 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const perm = c?.ability ? g.cards[c.ability.sourceId] : c;
     return !!perm && perm.zone === "battlefield" && !source.spell && staticsOfKind(g, perm, "selfDamageUnpreventable").some((s) => s.kind === "selfDamageUnpreventable");
   })();
-  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || g.turnOrder.some((id) => controls(g, id, "allDamageUnpreventable"));
+  const unpreventable = (!!source.combat && !!source.creature && controls(g, source.creature.controllerId, "combatDamageUnpreventable")) || !!g.damageUnpreventableTurn || !!source.unpreventable || unpreventableBy || battlefield(g).some((c) => staticsOfKind(g, c, "allDamageUnpreventable").some((s) => s.kind === "allDamageUnpreventable" && (!s.combat || !!source.combat)));
   // Protection contre une couleur : les blessures de cette couleur sont prévenues (prévention complète : l'ordre ne change rien).
   if (target.card && !unpreventable) {
     const srcCard = source.creature ?? (source.sourceId ? g.cards[source.sourceId] : undefined);

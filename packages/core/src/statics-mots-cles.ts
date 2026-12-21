@@ -135,6 +135,7 @@ export function cantBeCountered(g: GameState, spell: CardInstance): boolean {
     for (const s of staticsOfKind(g, g.cards[id]!, "uncounterable")) {
       if (s.kind !== "uncounterable" || (s.noncreature && creature) || (s.creature && !creature)) continue;
       if (s.color && !(data?.colors ?? []).includes(s.color)) continue;
+      if (s.types && !s.types.some((ty) => new RegExp(`\\b${ty}\\b`).test(data?.faces?.[spell.faceIndex]?.typeLine ?? data?.typeLine ?? ""))) continue;
       return true;
     }
   }

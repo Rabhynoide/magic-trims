@@ -1,5 +1,5 @@
 import { matchesCardInHand, resolveAmount, type Effect, type Target, typeLineMatches } from "./effects.js";
-import { looksAtTop, playsTopRevealed, searchHijacker } from "./statics.js";
+import { looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
 import { creatureStats } from "./combat.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
@@ -116,7 +116,12 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
       const v = parseInt(String(printed ?? "0"), 10) || 0;
       return effect.stat.cmp === "le" ? v <= effect.stat.n : v >= effect.stat.n;
     };
-    const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.nonlegendary || !isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
+    const subtypeOk = (id: CardInstanceId) => {
+      if (!effect.notSubtype) return true;
+      const d = g.cardData[g.cards[id]!.cardId];
+      return !typeLineHasCreatureType(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "", effect.notSubtype);
+    };
+    const fits = (id: CardInstanceId) => subtypeOk(id) && ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.nonlegendary || !isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
     // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
     const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
     if (!zones) {
@@ -126,7 +131,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
     if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
     const what = [
-      effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.nonlegendary ? "non légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+      effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.nonlegendary ? "non légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.notSubtype ? `non-${effect.notSubtype}` : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
       effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
       mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : mv.cmp === "ge" ? "au moins" : "au plus"} ${bound}` : "",
     ]

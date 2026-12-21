@@ -898,6 +898,8 @@ export interface PlayerState {
   equipActivations?: { turn: number; count: number };
   /** Veil of Summer : « Spells you control can't be countered this turn » (numéro du tour). */
   uncounterableTurn?: number;
+  /** Forgotten Cellar, Yawgmoth's Will : « you may [play lands and] cast spells from your graveyard this turn » (numéro du tour, terrains compris ou non). */
+  graveyardCastTurn?: { turn: number; lands: boolean; sourceName: string };
   /** Paradigme : les noms de sorts dont ce joueur a déjà mis la capacité en place (« After you first resolve a spell with this name »). */
   paradigms?: string[];
   /** Veil of Summer : le joueur a la défense talismanique contre ces couleurs (lettres) jusqu'à la fin de ce tour. */

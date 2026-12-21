@@ -281,12 +281,13 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
   }
   // Likeness Looter : « This creature becomes a copy of target creature card in your graveyard with mana value X, except it has flying and this ability. »
   // (707.2 : les valeurs copiables de la carte, prises dans le cimetière ; la copie dure tant que la source reste sur le champ de bataille.)
-  if ((m = /^~ becomes a copy of (target .+? card)( with mana value X)? (?:in|from) your graveyard( with mana value X)?(?:, except (.+))?$/i.exec(s))) {
-    const filter = parseGraveyardTarget(`${m[1]!}${m[2] ?? m[3] ?? ""} in your graveyard`);
-    const except = m[4] ? parseCopyExcept(m[4]) : undefined;
+  // Shifting Woodland : « This land becomes a copy of target permanent card in your graveyard until end of turn. » (la copie cesse au nettoyage, 514.2).
+  if ((m = /^(until end of turn, )?~ becomes a copy of (target .+? card)( with mana value X)? (?:in|from) your graveyard( with mana value X)?( until end of turn)?(?:, except (.+))?$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`${m[2]!}${m[3] ?? m[4] ?? ""} in your graveyard`);
+    const except = m[6] ? parseCopyExcept(m[6]) : undefined;
     if (filter && except !== null) {
       const t = target({ label: graveyardLabel(filter), graveyard: filter });
-      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), duration: "forever" });
+      result.effects.push({ type: "becomeCopy", target: t, ...(except ? { except } : {}), ...(!m[1] && !m[5] ? { duration: "forever" as const } : {}) });
       return true;
     }
   }
