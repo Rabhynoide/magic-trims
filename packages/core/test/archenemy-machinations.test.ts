@@ -67,7 +67,7 @@ function setInMotion(g: GameState, targets: { kind: "card" | "player"; id: strin
 
 function settle(g: GameState, targets: { kind: "card" | "player"; id: string }[] = [], option?: 1 | 2): GameState {
   for (let i = 0; i < 80; i++) {
-    if (g.replacementChoice) return g;
+    if (g.replacementChoice || g.stack.some((id) => g.cards[id]?.ability?.awaitingDecision)) return g;
     if (g.triggerOrder?.length) {
       g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: [...g.triggerOrder[0]!.ids] });
       continue;
@@ -484,5 +484,57 @@ describe("Archenemy, lot 6 : machinations à effet unique", () => {
     expect(g.pendingCast?.cardId).toBe(picks[0]);
     expect(g.pendingCast?.queue).toEqual([picks[1]]);
     expect(g.players.p1!.untilNextTurn?.noMaxHandSize).toBe(true);
+  });
+});
+
+describe("Archenemy, lot 7 : « unless you discard a card or pay 3 life »", () => {
+  /** Met Fear My Authority en marche, puis va jusqu'à l'entretien suivant de l'archenemy (déclencheur en attente de réponse). */
+  function toNextUpkeep(): { g: GameState; trigger: string } {
+    let g = archenemyGame(["Fear My Authority"]);
+    g = setInMotion(g);
+    g = passTurn(g);
+    for (let i = 0; i < 6 && g.turn.activePlayerId !== "p1"; i++) g = passTurn(g);
+    for (let i = 0; i < 20; i++) {
+      const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision);
+      if (waiting) return { g, trigger: waiting.instanceId };
+      if (g.triggerOrder?.length) {
+        g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: [...g.triggerOrder[0]!.ids] });
+        continue;
+      }
+      if (!g.priority) break;
+      g = act(g, g.priority.playerId, g.stack.length > 0 ? { type: "passPriority" } : { type: "nextStep" });
+    }
+    throw new Error("Pas de déclencheur d'entretien en attente");
+  }
+
+  it("Fear My Authority est entièrement gérée", () => {
+    expect(cardSupport(real("Fear My Authority")).level).toBe("full");
+  });
+
+  it("payer 3 PV garde la machination", () => {
+    let { g, trigger } = toNextUpkeep();
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true });
+    g = settle(g);
+    expect(g.players.p1!.life).toBe(life - 3);
+    expect(faceUp(g)).toContain("Fear My Authority");
+  });
+
+  it("défausser une carte garde la machination", () => {
+    let { g, trigger } = toNextUpkeep();
+    const hand = g.players.p1!.zones.hand.length;
+    const life = g.players.p1!.life;
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: true, choice: g.players.p1!.zones.hand[0]! });
+    g = settle(g);
+    expect(g.players.p1!.zones.hand.length).toBe(hand - 1);
+    expect(g.players.p1!.life).toBe(life);
+    expect(faceUp(g)).toContain("Fear My Authority");
+  });
+
+  it("ne rien payer abandonne la machination", () => {
+    let { g, trigger } = toNextUpkeep();
+    g = act(g, "p1", { type: "decideOptional", cardId: trigger, accept: false });
+    g = settle(g);
+    expect(abandoned(g, "Fear My Authority")).toBe(true);
   });
 });

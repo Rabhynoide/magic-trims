@@ -148,6 +148,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   // Dance of the Dead : « that player may pay {1}{B}. If the player does, untap that creature. » (l'effet suit le paiement).
   const danceOfTheDead = /^that player may pay ((?:\{[^}]+\})+)\. If (?:the player|they) (?:does|do), (.+)$/i.exec(bare);
   if (danceOfTheDead) return { effects: parseSpellEffects(cap(danceOfTheDead[2]!), "~"), optional: false, unless: { payer: "event", mana: danceOfTheDead[1]!, ifPaid: true } };
+  // Fear My Authority : « abandon this scheme unless you discard a card or pay 3 life » (au choix du payeur).
+  const discardOrLife = /^(.+) unless you discard a card or pay (\d+) life$/i.exec(bare);
+  if (discardOrLife && !/\bmay\b/i.test(discardOrLife[1]!)) {
+    const eff = parseSpellEffects(cap(discardOrLife[1]!), "~");
+    if (eff.unknown.length === 0) return { effects: eff, optional: false, unless: { payer: "you", discard: 1, orLife: parseInt(discardOrLife[2]!, 10) } };
+  }
   // Solitary Confinement : « sacrifice ~ unless you discard a card ».
   const discard = /^(.+) unless you discard a card$/i.exec(bare);
   if (discard) return { effects: parseSpellEffects(cap(discard[1]!), "~"), optional: false, unless: { payer: "you", discard: 1 } };
