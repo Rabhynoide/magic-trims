@@ -398,6 +398,7 @@ export function drawCards(g: GameState, player: PlayerState, count: number, stol
     moveCardTo(g, drawnId, "hand", "top");
     const before = player.drawsThisTurn?.turn === g.turn.number ? player.drawsThisTurn.count : 0;
     player.drawsThisTurn = { turn: g.turn.number, count: before + 1 };
+    if (!player.drawTurns?.includes(g.turn.number)) player.drawTurns = [...(player.drawTurns ?? []), g.turn.number].slice(-2);
     player.drawnThisTurn = { turn: g.turn.number, ids: [...(player.drawnThisTurn?.turn === g.turn.number ? player.drawnThisTurn.ids : []), drawnId] };
     // Orcish Bowmasters : combientième carte piochée pendant l'étape de pioche de ce tour.
     const inStep = g.turn.step === "draw" ? (player.drawStepDraws?.turn === g.turn.number ? player.drawStepDraws.count : 0) + 1 : 0;

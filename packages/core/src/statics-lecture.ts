@@ -414,10 +414,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   }
   // Bender's Waterskin, Victory Chimes, Endbringer, Thousand Moons Infantry : « Untap this artifact / creature during each other player's untap step. »
   if (/^untap (?:this (?:artifact|creature|land|permanent)|~) during each other player's untap step$/i.test(l)) return { kind: "untapEachOtherTurn", filter: { types: [], whose: "you", self: true } };
-  if ((m = /^untap (?:all|each) (.+?) during each other player's untap step$/i.exec(l))) {
-    // Dazzling Theater : « Untap each creature you control during each other player's untap step. »
+  if ((m = /^untap (?:all|each) (.+?) during each (other player|opponent)'s untap step$/i.exec(l))) {
+    // Dazzling Theater : « Untap each creature you control during each other player's untap step. » ; I Know All, I See All : « … during each opponent's untap step ».
     const filter = parsePermanentSubject(m[1]!);
-    if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter };
+    if (filter && filter.whose === "you") return { kind: "untapEachOtherTurn", filter, ...(m[2]!.toLowerCase() === "opponent" ? { opponentsOnly: true } : {}) };
   }
   // Winter Orb, Static Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps. »
   if ((m = /^(as long as ~ is untapped, )?players can't untap more than one (land|permanent) during their untap steps$/i.exec(l))) return { kind: "untapOnlyOne", what: m[2]!.toLowerCase() as "land" | "permanent", ...(m[1] ? { sourceUntapped: true } : {}) };

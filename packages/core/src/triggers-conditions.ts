@@ -474,6 +474,7 @@ export function conditionMatches(
       if (c.to && !c.to.includes(event.to)) return false;
       if (c.enchanted) return Boolean(event.auras?.some((a) => a.cardId === source.instanceId));
       if (c.counter) return !!event.creature && (event.counters?.[c.counter] ?? 0) > 0;
+      if (c.commander) return !!g.cards[event.cardId]?.isCommander && g.cards[event.cardId]!.ownerId === source.controllerId;
       if (c.others) return event.cardId !== source.instanceId && !!event.creature;
       return event.cardId === source.instanceId;
     case "playerDamaged":

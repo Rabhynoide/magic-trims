@@ -1036,6 +1036,10 @@ export function moveCardTo(
       owner.descendedThisTurn = { turn: g.turn.number, count: n + 1 };
     }
   }
+  if (to === "graveyard" && from !== "graveyard" && !card.isToken) {
+    const owner = g.players[card.ownerId];
+    if (owner) owner.cardsToGraveyardThisTurn = { turn: g.turn.number, count: (owner.cardsToGraveyardThisTurn?.turn === g.turn.number ? owner.cardsToGraveyardThisTurn.count : 0) + 1 };
+  }
   if (to === "graveyard" && from !== "graveyard" && !card.isToken && /\bCreature\b/.test(g.cardData[card.cardId]?.faces?.[card.faceIndex]?.typeLine ?? g.cardData[card.cardId]?.typeLine ?? "")) {
     const owner = g.players[card.ownerId];
     if (owner) {

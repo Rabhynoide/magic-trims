@@ -148,6 +148,8 @@ export function parsePermanentSubject(text: string): PermFilter | null {
   }
   // Folk Hero : « Commander creatures you own ».
   if (/^commander creatures you own$/i.test(t)) return { types: ["creature"], commander: true, owned: true, whose: "all" };
+  // My Champion Stands Supreme : « Your commander has ward {2} » (903.3 : le commandant dont on est le propriétaire, quel que soit son contrôleur).
+  if (/^(?:your commanders?|commanders you own)$/i.test(t)) return { types: [], commander: true, owned: true, whose: "all" };
   // Don Andres, the Renegade : « Each creature you control but don't own » (contrôlée, mais d'un autre propriétaire, 108.3).
   if ((m = /^(.+?) you control but don't own$/i.exec(t))) {
     const f = parsePermanentGroup(m[1]!, "you");
@@ -522,6 +524,8 @@ export function parseAnthem(line: string, noQuoted = false): StaticAbility | nul
   // Prava of the Steel Legion : « During your turn, creature tokens you control get +1/+4 » (condition « c'est ton tour »).
   const duringTurn = /^During your turn, (.+)$/i.exec(line);
   if (duringTurn) return parseAnthem(`${duringTurn[1]!.replace(/\.$/, "")} as long as it's your turn`, noQuoted);
+  // My Champion Stands Supreme : « Your commander has ward {2} » (verbe au pluriel pour la lecture commune ; sujet lu par `parsePermanentSubject`).
+  line = line.replace(/^Your commander gets /, "Commanders you own get ").replace(/^Your commander has /, "Commanders you own have ");
   // Toxrill : « Creatures you don't control » (sans équipes : les permanents des adversaires).
   line = line.replace(/\b(creatures|permanents|artifacts|enchantments|lands) you don't control\b/i, "$1 your opponents control");
   // Gravitational Shift, Crovax : « Creatures with flying get +1/+1 », « Other white creatures get +1/+1 » (tous les permanents du champ de bataille).

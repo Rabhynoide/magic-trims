@@ -10,7 +10,8 @@ import { RE_LA_TENTATION_DE_LANNEAU, RE_SORTIE_DU_CHAMP_DE_BATAILLE } from "./mo
 export function whose(text: string): Whose | null {
   const t = text.toLowerCase();
   if (t === "you" || t === "your") return "you";
-  if (t === "an opponent" || t === "each opponent's") return "opponent";
+  // Archenemy : « At the beginning of your opponents' end step » = le tour (partagé) de l'équipe adverse (904.6).
+  if (t === "an opponent" || t === "each opponent's" || t === "your opponents'") return "opponent";
   if (t === "a player" || t === "each" || t === "each player's") return "any";
   return null;
 }
@@ -489,6 +490,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Rikku, Resourceful Guardian : « you put one or more counters on a creature » (n'importe quelle créature, la source comprise).
   if (/^you put one or more counters on a creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnAny: true };
   if (/^you put one or more counters on another creature$/i.test(t)) return { on: "countersPut", kind: "*", byYouOnOther: true };
+  // I Am Untouchable : « When combat damage is dealt to you » : une fois par étape de blessures de combat (510.2), quelles que soient les créatures.
+  if (/^combat damage is dealt to you$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "you", batched: true };
   // Tamiyo, Upriser Crowned : « one or more creatures deal combat damage to you while you're the monarch » (monarque au moment des blessures, avant qu'il ne change, 724.2).
   if (/^one or more creatures deal combat damage to you while you're the monarch$/i.test(t)) return { on: "combatDamage", self: false, creature: "any", player: "you", batched: true, whileMonarch: true };
   // Nelly Borca : « one or more creatures an opponent controls deal combat damage to one or more of your opponents » : une fois par contrôleur (603.2c).
@@ -608,6 +611,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   }
   if ((m = /^you expend (\d+)$/i.exec(t))) return { on: "expend", n: parseInt(m[1]!, 10) };
   if (RE_SORTIE_DU_CHAMP_DE_BATAILLE.test(t)) return { on: "leaves" };
+  if (/^your commander leaves the battlefield$/i.test(t)) return { on: "leaves", commander: true };
   if (/^a creature other than ~ is exiled from the battlefield$/i.test(t)) return { on: "leaves", to: ["exile"], others: true };
   if ((m = /^a creature with an? ([a-z+\/0-9-]+) counter on it (dies|is put into exile|dies or is put into exile)$/i.exec(t))) {
     const what = m[2]!.toLowerCase();
@@ -651,7 +655,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the beginning of the monarch's end step$/i.test(t)) return { on: "step", step: "end", whose: "any", monarch: true };
   // Putrefax : « At the beginning of the end step » (celui de chaque tour).
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
-  if ((m = /^the beginning of (your|each|each player's|each opponent's) (upkeep|draw step|end step)$/i.exec(t))) {
+  if ((m = /^the beginning of (your|each|each player's|each opponent's|your opponents') (upkeep|draw step|end step)$/i.exec(t))) {
     const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";
     return { on: "step", step, whose: whose(m[1]!)! };
   }

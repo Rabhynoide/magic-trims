@@ -486,7 +486,7 @@ type TriggerConditionBase =
   | { on: "countersRemoved"; kind: string; perCounter?: boolean; exiled?: boolean }
   /** The War Doctor : « one or more other permanents phase out », « one or more other cards are put into exile from anywhere » (une fois par action). */
   | { on: "massZone"; what: "phasedOut" | "exiled"; others: boolean; /** Laelia, the Blade Reforged : seulement des cartes venues de ces zones de leur propriétaire, le contrôleur de la source. */ fromZones?: Zone[]; ownedByYou?: boolean }
-  | { on: "leaves"; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string; /** Sally Sparrow : « one or more other creatures you control leave the battlefield » (une fois par action). */ batched?: boolean };
+  | { on: "leaves"; /** My Champion Stands Supreme : « When your commander leaves the battlefield » (un commandant dont le contrôleur de la source est le propriétaire, 903.3). */ commander?: boolean; enchanted?: boolean; to?: Zone[]; others?: boolean; counter?: string; /** Sally Sparrow : « one or more other creatures you control leave the battlefield » (une fois par action). */ batched?: boolean };
 
 
 /**
