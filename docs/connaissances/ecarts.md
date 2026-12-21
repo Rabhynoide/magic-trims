@@ -87,6 +87,8 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - 509.1 Tide of War (« whenever one or more creatures block ») : en multijoueur, chaque défenseur déclare ses bloqueurs séparément ; le déclencheur se produit une fois par défenseur, au lieu d'une fois pour tous les bloqueurs (cette PR).
 - 608.2d Desecration Demon (« any opponent may sacrifice a creature… if a player does ») : chaque adversaire qui sacrifie tape le Démon et lui ajoute un marqueur ; les adversaires répondent dans l'ordre du tour à partir du joueur actif (cette PR).
 
+- 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
+
 ## 6. Mécaniques à moitié lues (d, M)
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).
 - 701.38 vote : seulement des options en mots (pas de vote d'objet ou de joueur, secret ou supplémentaire) (PR 263).

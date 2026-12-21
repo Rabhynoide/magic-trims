@@ -149,9 +149,24 @@ export function battlefield(g: GameState): CardInstance[] {
 }
 
 
-/** Les emblèmes (zone de commandement) : Arlinn, « jusqu'à ton prochain tour » (statiques lus comme ceux d'un permanent). */
+/**
+ * Objet de la zone de commandement dont les capacités fonctionnent depuis cette zone : un emblème (114.4), ou une machination face
+ * visible (Archenemy, 314.4, 904.8 : la pioche de machinations est une zone à part, `schemes`).
+ */
+export function isCommandObject(typeLine: string | undefined): boolean {
+  return typeLine === "Emblem" || (!!typeLine && /\bScheme\b/.test(typeLine));
+}
+
+
+/** Les emblèmes et machinations face visible de ce joueur (zone de commandement, 114.4, 904.8). */
+export function commandObjectsOf(g: GameState, playerId: PlayerId): CardInstance[] {
+  return g.players[playerId]!.zones.command.map((id) => g.cards[id]!).filter((c) => !!c && isCommandObject(g.cardData[c.cardId]?.typeLine));
+}
+
+
+/** Les emblèmes (zone de commandement) : Arlinn, « jusqu'à ton prochain tour » (statiques lus comme ceux d'un permanent) ; les machinations face visible aussi (904.8). */
 export function emblems(g: GameState): CardInstance[] {
-  return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && g.cardData[c.cardId]?.typeLine === "Emblem");
+  return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && isCommandObject(g.cardData[c.cardId]?.typeLine));
 }
 
 
@@ -162,7 +177,7 @@ export function emblems(g: GameState): CardInstance[] {
 const emblemAnthems = new WeakMap<StaticAbility[], StaticAbility[]>();
 function emblemLayerStatics(g: GameState, card: CardInstance): StaticAbility[] {
   const data = g.cardData[card.cardId];
-  if (data?.typeLine !== "Emblem") return [];
+  if (!isCommandObject(data?.typeLine)) return [];
   const all = staticsOfData(data);
   let v = emblemAnthems.get(all);
   if (!v) emblemAnthems.set(all, (v = all.filter((s) => s.kind === "anthem")));

@@ -1,6 +1,6 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
 import { emptyPool } from "./mana.js";
-import { GAME_MODES } from "./modes.js";
+import { GAME_MODES, schemeDeckProblem } from "./modes.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
 import { cleanSleeve, defaultSleeve } from "./sleeve.js";
@@ -9,7 +9,7 @@ import type { CardData, GameModeType, GameSettings, GameState, PlayerId, PlayerS
 const DEFAULT_SETTINGS: GameSettings = {
   mode: "freeForAll",
   startingLife: 40,
-  archenemyLife: 80,
+  archenemyLife: 60,
   commanderDamageLimit: 21,
   poisonLimit: 10,
   freeFirstMulligan: true,
@@ -173,7 +173,9 @@ export function createGame(options: NewGameOptions): GameState {
         player.zones.library.push(newInstance(g, card.id, p.id, "library").instanceId);
       }
     }
-    if (p.schemes && p.id === archenemyId) {
+    if (p.schemes?.length && p.id === archenemyId) {
+      const problem = schemeDeckProblem(p.schemes);
+      if (problem) throw new Error(problem);
       for (const scheme of p.schemes) {
         g.cardData[scheme.id] ??= scheme;
         player.zones.schemes.push(newInstance(g, scheme.id, p.id, "schemes").instanceId);

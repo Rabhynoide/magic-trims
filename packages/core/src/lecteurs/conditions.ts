@@ -503,8 +503,8 @@ export function lireConditions(c: Lecture): boolean {
   // Ingenious Prodigy : « you may remove a +1/+1 counter from it. If you do, draw a card. » (la condition « if ~ has one or more +1/+1 counters »
   // du déclencheur, revérifiée à la résolution, garantit le retrait).
   const prevEffect = result.effects.at(-1);
-  // Marit Lage's Slumber : « sacrifice ~. If you do, create … » : la suite n'a lieu que si ~ a bien été sacrifiée (`ifPaid`, posé par `sacrificeSelf`).
-  if ((m = /^if you do, (.+)$/i.exec(s)) && prevEffect?.type === "sacrificeSelf") {
+  // Marit Lage's Slumber : « sacrifice ~. If you do, create … » (« abandon this scheme. If you do, … » de même, 701.33) : la suite n'a lieu que si ~ a bien été sacrifiée (`ifPaid`, posé par `sacrificeSelf`).
+  if ((m = /^if you do, (.+)$/i.exec(s)) && (prevEffect?.type === "sacrificeSelf" || prevEffect?.type === "abandonScheme")) {
     const rest = c.readAlone(m[1]!);
     if (rest && rest.targets.length === 0) {
       for (const e of rest.effects) result.effects.push({ ...e, ifPaid: true });

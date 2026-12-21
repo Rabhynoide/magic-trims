@@ -31,6 +31,7 @@ import {
   SPECTATOR_ID,
   upgradeGame,
   validateCommanderDeck,
+  schemeDeckProblem,
   viewFor,
   withLayerScope,
   type AppVersion,
@@ -574,6 +575,8 @@ export class GameHost {
     if (schemes !== undefined && (!Array.isArray(schemes) || schemes.length > 100)) {
       throw new HostError("Pioche de machinations invalide.");
     }
+    const schemeProblem = schemes?.length ? schemeDeckProblem(schemes) : null;
+    if (schemeProblem) throw new HostError(schemeProblem);
     assertPlayable(deck);
     this.assertBracket(deck);
     const verifier = this.options.cardVerifier;

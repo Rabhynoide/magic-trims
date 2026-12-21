@@ -189,5 +189,7 @@ export type EffectPart7 =
   | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
+  /** Archenemy (701.33) : « abandon this scheme » : la machination « Ongoing » source retourne face cachée sous la pioche de machinations (Mine Is the Only Truth). */
+  | { type: "abandonScheme" }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
   | { type: "siegeDefeated" };

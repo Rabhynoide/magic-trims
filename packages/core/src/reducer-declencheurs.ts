@@ -3,7 +3,7 @@ import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
 import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
-import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities } from "./statics.js";
+import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type Zone } from "./types.js";
@@ -53,7 +53,7 @@ export function flushTriggers(g: GameState): boolean {
   const permanents = g.turnOrder
     .flatMap((id) => [
       ...g.players[id]!.zones.battlefield,
-      ...g.players[id]!.zones.command.filter((c) => g.cardData[g.cards[c]!.cardId]?.typeLine === "Emblem"),
+      ...g.players[id]!.zones.command.filter((c) => isCommandObject(g.cardData[g.cards[c]!.cardId]?.typeLine)),
       ...g.players[id]!.zones.exile.filter((c) => g.cards[c]!.voyage !== undefined),
     ])
     .map((id) => g.cards[id]!)

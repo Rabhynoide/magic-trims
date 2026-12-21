@@ -147,14 +147,14 @@ describe("Archenemy", () => {
     })) });
     expect(g.turnOrder[0]).toBe("p3");
     expect(g.teams).toEqual([["p3"], ["p1", "p2", "p4"]]);
-    expect(g.players.p3!.life).toBe(80);
-    expect(g.players.p1!.life).toBe(40);
+    // Archenemy Commander (904.13b) : 60 PV contre 60 PV partagés.
+    expect(g.players.p3!.life).toBe(60);
+    expect(g.players.p1!.life).toBe(60);
     expect(g.players.p3!.zones.schemes).toHaveLength(20);
 
-    g = act(g, "p3", { type: "setSchemeInMotion" });
-    expect(g.players.p3!.zones.command).toHaveLength(2);
-    expect(g.log.at(-1)!.message).toMatch(/met en marche la machination Scheme \d+/);
-    expect(refuse(g, "p1", { type: "setSchemeInMotion" })).toMatch(/archenemy/);
+    // 904.9 : la machination du dessus se met en marche d'elle-même au début de la première phase principale (sans capacité, elle repart dessous).
+    g = act(g, "p3", { type: "nextStep", to: "main1" });
+    expect(g.log.some((l) => /met en marche la machination Scheme \d+/.test(l.message))).toBe(true);
 
     g = endTurn(g, "p3");
     expect(g.turn.activePlayerId).toBe("p1");

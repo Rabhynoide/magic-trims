@@ -16,6 +16,7 @@ import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, announceReveal, emit } from "./reducer-instances.js";
 import { offerRebound } from "./reducer-joueurs.js";
 import { addCounters } from "./reducer-marqueurs.js";
+import { setSchemeInMotion } from "./reducer-machinations.js";
 import { replaceDestruction } from "./reducer-degats.js";
 import { dealCombatDamage, defendingSide, markBlocksDeclared, newCombat, pendingBlockers } from "./reducer-combat.js";
 import { syncControl } from "./reducer-pile.js";
@@ -225,6 +226,12 @@ export function enterStep(g: GameState, step: TurnStep): void {
         }
       }
     }
+  }
+  // Archenemy (904.9) : juste après le début de sa première phase principale, l'archenemy met en marche la machination du dessus
+  // de sa pioche (action liée au tour, sans la pile ; « When you set this scheme in motion » se déclenche).
+  if (step === "main1" && g.archenemyId) {
+    const archenemy = activePlayers(g).find((p) => p.id === g.archenemyId);
+    if (archenemy) setSchemeInMotion(g, archenemy);
   }
   // Au début de la première phase principale, un marqueur de savoir sur chaque saga (règle 714.3b).
   if (step === "main1") {

@@ -253,8 +253,6 @@ export type GameAction =
   | { type: "passTurn" }
   | { type: "rollDie"; sides: number }
   // Variantes
-  /** Archenemy : met en marche la machination du dessus. */
-  | { type: "setSchemeInMotion" }
   /** Planechase : change de plan. */
   | { type: "planeswalk" }
   /** Planechase : lance le dé planaire (planeswalk, chaos ou rien). */

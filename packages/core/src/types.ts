@@ -1068,6 +1068,11 @@ export interface GameSettings {
   freeFirstMulligan: boolean;
   /** Les coéquipiers partagent points de vie, poison et blessures de commandant (Géant à deux têtes). */
   sharedTeamLife: boolean;
+  /**
+   * Avec `sharedTeamLife` : le poison et les blessures de commandant restent comptés par joueur (`false`, Archenemy Commander, 904.13c) ;
+   * absent, ils sont partagés comme les points de vie (Géant à deux têtes).
+   */
+  sharedTeamPoison?: boolean;
   /** Les coéquipiers jouent leur tour en même temps (Géant à deux têtes, Archenemy). */
   sharedTurns: boolean;
   /** Les coéquipiers voient la main les uns des autres. */

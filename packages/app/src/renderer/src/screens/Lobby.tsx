@@ -5,6 +5,8 @@ import {
   type BotLevel,
   formatAppVersion,
   GAME_MODES,
+  drawSchemeDeck,
+  MIN_SCHEME_DECK,
   sameAppVersion,
   type CardData,
   type GameModeType,
@@ -144,7 +146,10 @@ export function Lobby() {
     if (!window.magic || !deck) return session.toast("Choisis d'abord ton deck.");
     setLoadingExtras(true);
     try {
-      const schemes = await window.magic.searchCards("t:scheme -is:digital");
+      // Archenemy Commander (904.13d) : au moins 10 machinations, toutes différentes ; tirées au hasard, celles que le moteur gère d'abord.
+      const all = await window.magic.searchCards("t:scheme -is:digital");
+      const schemes = drawSchemeDeck(all, (c) => supportOf(c).level === "full");
+      if (schemes.length < MIN_SCHEME_DECK) return session.toast("Pas assez de machinations trouvées sur Scryfall.");
       session.client?.setDeck(deck.deck, schemes);
     } catch (err) {
       session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
@@ -365,7 +370,7 @@ export function Lobby() {
           {amArchenemy && (
             <div className="row">
               <button disabled={loadingExtras} onClick={loadSchemes}>
-                {me?.schemeCount ? "Recharger les machinations" : "Charger les machinations (Scryfall)"}
+                {me?.schemeCount ? "Tirer une autre pioche de machinations" : "Tirer une pioche de machinations (Scryfall)"}
               </button>
             </div>
           )}

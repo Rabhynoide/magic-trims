@@ -425,6 +425,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   // Azor's Gateway : « Draw a card, then exile a card from your hand. » (la carte est exilée « avec » la source, 607.2a).
   if (/^exile a card from your hand$/i.test(s)) return [{ type: "discardChoose", count: 1, exileLinked: true }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
+  if (/^abandon ~$/i.test(s)) return [{ type: "abandonScheme" }];
   // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
   if (/^sacrifice ~ at end of combat$/i.test(s)) return [{ type: "sacrificeSelfAtEndOfCombat" }];
   if (/^sacrifice (?:~|it) unless it escaped$/i.test(s)) return [{ type: "sacrificeSelf", ifEscaped: false }];
