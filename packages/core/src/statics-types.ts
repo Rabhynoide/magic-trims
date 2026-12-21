@@ -822,6 +822,8 @@ export type CountSpec =
   | { kind: "energySpentThisTurn" }
   /** « your life total ». */
   | { kind: "lifeTotal" }
+  /** Mortal Flesh Is Weak : « the lowest life total among your opponents » (`highest` : « the highest … »). */
+  | { kind: "opponentLife"; which: "lowest" | "highest" }
   /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */
   | { kind: "devotion"; colors: string[] }
   /** « differently named lands you control » (Field of the Dead, Myriad Landscape). */

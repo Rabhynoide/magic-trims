@@ -1081,6 +1081,10 @@ export function endEffectsUntilTurnOf(g: GameState, playerId: string): void {
   // Wrenn and Realmbreaker : les animations « until your next turn » (champ `animated`) prennent fin aussi.
   for (const card of Object.values(g.cards)) if (card.animated?.untilTurnOf === playerId && !card.animated.forever) delete editCardOf(g, card).animated;
   // Dovin, Hand of Control : les préventions « until your next turn » de ce joueur.
+  if (g.damageModifiers?.some((d) => d.untilTurnOf === playerId)) {
+    g.damageModifiers = g.damageModifiers.filter((d) => d.untilTurnOf !== playerId);
+    if (g.damageModifiers.length === 0) delete g.damageModifiers;
+  }
   if (g.damagePreventions?.some((p) => p.untilTurnOf === playerId)) {
     g.damagePreventions = g.damagePreventions.filter((p) => p.untilTurnOf !== playerId);
     if (g.damagePreventions.length === 0) delete g.damagePreventions;

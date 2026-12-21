@@ -1,5 +1,6 @@
 /** Lecture des phrases d'un déclencheur (« they lose 2 life », « you gain that much life »…). */
 import { parseStaticCondition } from "./statics-conditions.js";
+import { parseCount } from "./statics-filtres.js";
 import { COUNTER_KIND_WORDS, NUM, amount, neg, parsePermanentFilter, permanentLabel, playerTarget } from "./effects-filters.js";
 import { parseGraveyardReturn } from "./effects-graveyard.js";
 import { counterKind, parseToken } from "./effects-helpers.js";
@@ -167,6 +168,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const w = m[1]!.toLowerCase();
     const who: Who = w === "your" ? "you" : w.startsWith("each") ? "all" : w === "that player's" ? "event" : w === "defending player's" ? "defending" : { target: target(playerTarget(w.replace(/'s$/, ""))) };
     return [{ type: "setLife", who, value: amount(m[2]!) }];
+  }
+  // Mortal Flesh Is Weak : « each opponent's life total becomes the lowest life total among your opponents » (valeur relevée une fois, 119.5).
+  if ((m = /^each opponent's life total becomes (the (?:lowest|highest) life total among your opponents)$/i.exec(s))) {
+    const count = parseCount(m[1]!);
+    if (count) return [{ type: "setLife", who: "opponents", value: { q: { count } } }];
   }
   // Fynn : « that player gets two poison counters » (le joueur de l'événement) ; Pistus Strike : « its controller gets a poison counter ».
   if ((m = new RegExp(`^(that player|that opponent|they|its controller|you) gets? ${NUM} poison counters?$`, "i").exec(s))) {

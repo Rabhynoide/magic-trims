@@ -277,6 +277,10 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
     case "lifeTotal":
       return me.life;
+    case "opponentLife": {
+      const lives = g.turnOrder.filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id)).map((id) => g.players[id]!.life);
+      return lives.length === 0 ? 0 : spec.which === "lowest" ? Math.min(...lives) : Math.max(...lives);
+    }
     case "devotion":
       // 700.5 : chaque symbole de mana qui contient l'une des couleurs compte une fois (hybrides compris).
       return battlefield(g)

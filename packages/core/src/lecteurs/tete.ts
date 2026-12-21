@@ -4,7 +4,7 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : réécritures de la phrase (Jolrael, Lisette), choix du méchant, pile ou face, clash, votes, lignes de table de dé et phrases de suite attendues.
  * Effets produits : `token`, `discardChoose`, `copySelfOrLandType`, `villainousChoice`, `exileTop`, `takeControlChosen`, `shuffleOwnCreature`, `faceDownBattlefield`, `turnFaceDown`, `exileGraveyard`, `mill`, `goadChosenName`, `chaosEnsues`, `preventDamage`, `counterTarget`, `reflectPrevented`, `damage`.
  */
-import { amount, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { amount, escapeRe, HARMLESS, NUM, parseDigPicks, parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseToken } from "../effects-helpers.js";
 import { parsePumpSentence } from "../effects-pump.js";
 import type { Effect, TargetSpec, VillainFacing } from "../effects-types.js";
@@ -195,7 +195,18 @@ export function lireTete(c: Lecture): boolean {
       return true;
     }
     // The Master, Gallifrey's End : « choose an opponent with the most life among your opponents. That player faces a villainous choice … ».
-    if (/^choose an opponent with the most life among your opponents$/i.test(s)) {
+    if (/^choose an opponent with the (?:most life|highest life total) among your opponents$/i.test(s)) {
+      // The Mighty Will Fall : « … That player loses 7 life. » : la phrase suivante, lue avec ce joueur pour sujet (`mostLifeOpponent`).
+      const next = sentences[sentences.indexOf(sentence) + 1]?.trim().replace(/\.$/, "") ?? "";
+      const rest = /^that (?:player|opponent) (?!faces? )(.+)$/i.exec(next);
+      if (rest) {
+        const sub = parseSpellEffects(`The opponent with the most life among your opponents ${rest[1]!}.`, cardName);
+        if (sub.unknown.length === 0 && sub.targets.length === 0 && sub.effects.length > 0) {
+          result.effects.push(...sub.effects);
+          followUps.push(new RegExp(`^${escapeRe(next)}$`, "i"));
+          return true;
+        }
+      }
       c.pendingMostLife = true;
       return true;
     }

@@ -675,6 +675,9 @@ export function permanentLabel(f: PermanentFilter): string {
     planeswalker: "planeswalker",
     legendary: "légendaire",
     vehicle: "Véhicule",
+    basic: "de base",
+    snow: "neige",
+    token: "jeton",
   };
   const colorNames: Record<string, string> = { W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" };
   let label = f.subtype ? (f.types.includes("creature") ? `créature ${f.subtype}` : f.subtype) : f.types.length > 0 ? f.types.map((t) => labels[t]).join(" ou ") : "permanent";
@@ -685,7 +688,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.notHistoric) label += " non historique";
   if (f.notSubtype) label += ` non-${f.notSubtype}`;
   if (f.named) label += ` nommé(e) ${f.named}`;
-  if (f.notTypes.length > 0) label += ` non-${f.notTypes.map((t) => labels[t]).join(", non-")}`;
+  if (f.notTypes.length > 0) label += ` ${f.notTypes.map((t) => (t === "basic" ? "non de base" : `non-${labels[t] ?? t}`)).join(", ")}`;
   if (f.notColors?.length) label += ` non-${f.notColors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(", non-")}`;
   if (f.state) label += { attacking: " attaquant(e)", blocking: " bloqueur(se)", attackingOrBlocking: " attaquant(e) ou bloqueur(se)", tapped: " engagé(e)", untapped: " dégagé(e)", unblocked: " attaquant(e) non bloqué(e)" }[f.state];
   if (f.damagedThisTurn) label += " blessé(e) ce tour";

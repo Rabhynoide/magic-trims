@@ -1169,7 +1169,7 @@ export interface GameState {
    * at the beginning of the next end step ». Une seule structure pour toutes ces capacités (Flickerwisp, Chandra, The Eternal Wanderer…).
    */
   /** 614.1a modifications de blessures jusqu'à la fin du tour (Insult, Goblin Goliath, The Flame of Keld III), appliquées par `modifyDamage`, effacées au nettoyage. */
-  damageModifiers?: { controllerId: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
+  damageModifiers?: { controllerId: PlayerId; /** Approach My Molten Realm : « until your next turn » (611.2b) : dure jusqu'au début du prochain tour de ce joueur. */ untilTurnOf?: PlayerId; sourceName: string; sourceCardId?: CardInstanceId; mod: DamageModify; /** Seulement les blessures de ces permanents. */ byCardIds?: CardInstanceId[]; /** La prochaine fois seulement (`used` une fois appliqué, `usedIn` : l'événement de blessures où il l'a été). */ once?: boolean; used?: boolean; usedIn?: number }[];
   /** 614.1a remplacements de mise au cimetière jusqu'à la fin du tour (Malicious Eclipse), appliqués par `moveCardTo`, effacés au nettoyage. */
   graveyardReplaces?: { controllerId: PlayerId; sourceName: string; rep: GraveyardReplace }[];
   /** Gather Specimens : jusqu'à la fin du tour, les créatures qui arriveraient sous le contrôle d'un adversaire de `controllerId` arrivent sous le sien (616.1b). */
@@ -1304,7 +1304,13 @@ export interface GameState {
    * prochain tour de `playerId` (`turn`, fixé quand ce tour commence), ses créatures qui le peuvent attaquent `permanentId`.
    */
   /** Ravener : « target creature attacks target opponent this turn if able » (508.1d : attaquer ce joueur, ce tour). */
-  forcedPlayerAttacks?: { creatureId: CardInstanceId; defender: PlayerId; turn: number }[];
+  forcedPlayerAttacks?: {
+    creatureId: CardInstanceId;
+    defender: PlayerId;
+    turn: number;
+    /** Rotted Ones, Lay Siege : « attacks that player each combat if able » : l'obligation dure tant que ce jeton reste sur le champ de bataille. */
+    eachCombat?: boolean;
+  }[];
   forcedAttacks?: { playerId: PlayerId; permanentId: CardInstanceId; created: number; turn?: number; /** Gideon, Battle-Forged : seulement cette créature. */ creatureId?: CardInstanceId }[];
   /** 103.6 : les actions de la main de départ (Leylines : « begin the game with it on the battlefield ») ont été proposées. */
   openingHandActionsDone?: boolean;

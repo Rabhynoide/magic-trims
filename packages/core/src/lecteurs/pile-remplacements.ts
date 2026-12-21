@@ -148,6 +148,15 @@ export function lirePileRemplacements(c: Lecture): boolean {
       return true;
     }
   }
+  // Approach My Molten Realm : « Until your next turn, if a source would deal damage, it deals double that damage instead » (611.2b, 614.1a).
+  {
+    const until = /^until your next turn, (if .+)$/i.exec(s);
+    const dm = until ? parseDamageModify(until[1]!) : null;
+    if (dm && !dm.turn && !dm.mod.source.self && !dm.mod.source.attached && !dm.mod.to?.card?.self && !dm.mod.to?.card?.attached && dm.mod.to?.player !== "enchanted") {
+      result.effects.push({ type: "damageModifyTurn", mod: dm.mod, duration: "untilYourNextTurn" });
+      return true;
+    }
+  }
   // 614.1a jusqu'à la fin du tour : « If a source you control would deal damage this turn, it deals double that damage instead » (Insult, Goblin Goliath, The Flame of Keld III).
   {
     const dm = /^if /i.test(s) ? parseDamageModify(s) : null;

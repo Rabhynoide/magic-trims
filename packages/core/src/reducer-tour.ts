@@ -77,7 +77,7 @@ export function forcedAttackFor(g: GameState, playerId: PlayerId, creatureId?: C
 export function forcedPlayerAttackFor(g: GameState, creatureId: CardInstanceId): PlayerId | undefined {
   const c = g.cards[creatureId];
   if (!c || !isActivePlayer(g, c.controllerId)) return undefined;
-  const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && x.turn === g.turn.number);
+  const f = (g.forcedPlayerAttacks ?? []).find((x) => x.creatureId === creatureId && (x.turn === g.turn.number || (x.eachCombat && c.zone === "battlefield")));
   return f && !g.players[f.defender]?.hasConceded && f.defender !== c.controllerId ? f.defender : undefined;
 }
 

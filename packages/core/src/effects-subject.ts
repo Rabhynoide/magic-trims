@@ -21,7 +21,7 @@ function plainToken(text: string): boolean {
 }
 
 /** Les sujets joueur reconnus. */
-const SUBJECT = "(you|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
+const SUBJECT = "(you|the opponent with the most life among your opponents|any number of target (?:players|opponents) each|each opponent who has \\w+ or more (?:poison|rad|experience) counters|each opponent|each other player|your opponents|each player|all players|target player|target opponent|that player|the defending player|defending player|the attacking player|attacking player|enchanted player|its controller|its owner|they)";
 
 /** Une quantité qui dépend de chaque joueur (« for each creature they control ») ne se lit pas avec un décompte du lanceur. */
 export const PER_PLAYER = /\b(?:they|their|that player|its controller|he|she)\b/i;
@@ -60,6 +60,9 @@ function resolveSubject(word: string, target: (spec: TargetSpec) => number, last
   switch (word.toLowerCase()) {
     case "you":
       return "you";
+    // The Mighty Will Fall : l'adversaire au plus de points de vie (à égalité, le contrôleur choisit, une fois par résolution).
+    case "the opponent with the most life among your opponents":
+      return "mostLifeOpponent";
     case "each opponent":
     case "each other player":
     case "your opponents":
@@ -232,7 +235,7 @@ export function parsePlayerSentence(s: string, target: (spec: TargetSpec) => num
   const subject = split[1]!;
   const rest = split[2]!;
   // « each opponent who has … counters » : seulement pour les effets qui comptent leurs joueurs à la résolution (`whoOf`).
-  const counted = /^each opponent who has /i.test(subject);
+  const counted = /^(?:each opponent who has |the opponent with the most life among)/i.test(subject);
   // « its controller » sans cible précédente : on ne devine pas (la phrase reste « non reconnue »).
   if (/^its controller$/i.test(subject) && lastTarget() < 0) return null;
   // Deux passes : la première (à blanc) vérifie que toute la phrase se lit, sans créer de cible ; la seconde produit les effets.

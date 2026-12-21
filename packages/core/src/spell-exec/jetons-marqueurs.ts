@@ -580,6 +580,11 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
         }
         break;
       }
+      // Rotted Ones, Lay Siege : pour chaque adversaire, des jetons obligés de l'attaquer à chaque combat (508.1d).
+      if (effect.mustAttackEachOpponent) {
+        for (const foe of opponentsOf(g, caster.id)) makeTokens(effect.token, [caster], amountOf(effect.count, caster), effect.tapped, { mustAttack: foe.id });
+        break;
+      }
       // Quantité propre à chaque joueur (Waiting in the Weeds) : un jeton par joueur, autant de fois que lui-même en compte.
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {

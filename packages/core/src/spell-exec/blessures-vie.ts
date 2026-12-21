@@ -20,8 +20,8 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       // 614.1a : jusqu'à la fin du tour, appliqué par `modifyDamage` comme les statiques `damageModify`.
       const by = effect.byEvent ? (ability?.eventCardId && g.cards[ability.eventCardId]?.zone === "battlefield" ? ability.eventCardId : undefined) : undefined;
       if (effect.byEvent && !by) break;
-      (g.damageModifiers ??= []).push({ controllerId: caster.id, sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by ? { byCardIds: [by] } : {}), ...(effect.once ? { once: true } : {}) });
-      log(g, null, by ? `${sourceName} : la prochaine fois que ${cardName(g, g.cards[by]!)} infligerait des blessures${effect.mod.combat ? " de combat" : ""} ce tour, ${damageOpLabel(effect.mod.op)}.` : `${sourceName} : jusqu'à la fin du tour, ${damageOpLabel(effect.mod.op)}.`);
+      (g.damageModifiers ??= []).push({ controllerId: caster.id, ...(effect.duration === "untilYourNextTurn" ? { untilTurnOf: caster.id } : {}), sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by ? { byCardIds: [by] } : {}), ...(effect.once ? { once: true } : {}) });
+      log(g, null, by ? `${sourceName} : la prochaine fois que ${cardName(g, g.cards[by]!)} infligerait des blessures${effect.mod.combat ? " de combat" : ""} ce tour, ${damageOpLabel(effect.mod.op)}.` : `${sourceName} : ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}, ${damageOpLabel(effect.mod.op)}.`);
       break;
     }
     case "drawShield": {
