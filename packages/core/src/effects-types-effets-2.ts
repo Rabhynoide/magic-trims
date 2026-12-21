@@ -25,6 +25,9 @@ export type EffectPart2 =
    * Les cartes du filtre présentes au cimetière à la résolution peuvent être jouées (`lands`) ou lancées depuis le cimetière ce tour-ci.
    */
   | { type: "graveyardPlayable"; filter: GraveyardFilter; lands: boolean }
+  /** Forgotten Cellar, Yawgmoth's Will : « you may [play lands and] cast spells from your graveyard this turn » : permission du joueur pour tout le tour,
+   * qui vaut aussi pour les cartes mises au cimetière après la résolution (règle de jeu modifiée, pas une caractéristique : 611.2c ne s'applique pas). */
+  | { type: "graveyardCastTurn"; lands: boolean }
   /** Living Death. */
   | { type: "livingDeath" }
   /** Endurance : le joueur met son cimetière au-dessous de sa bibliothèque, dans un ordre aléatoire. */

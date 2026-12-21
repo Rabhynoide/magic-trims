@@ -326,10 +326,11 @@ export function lireRecherche(c: Lecture): boolean {
     }
   }
   // Finale of Devastation : « Search your library and/or graveyard for a creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle. »
-  if ((m = /^search your library and\/or graveyard for an? (creature|artifact|enchantment|permanent) card with mana value (\w+) or less and put it (onto the battlefield|into your hand)$/i.exec(s))) {
-    const q = amount(m[2]!);
+  // Invasion of Ikoria : « … for a non-Human creature card with mana value X or less … » (sous-type exclu, `notSubtype`).
+  if ((m = /^search your library and\/or graveyard for an? (?:non-([A-Z][a-z]+) )?(creature|artifact|enchantment|permanent) card with mana value (\w+) or less and put it (onto the battlefield|into your hand)$/i.exec(s))) {
+    const q = amount(m[3]!);
     if (!(typeof q === "number" && Number.isNaN(q))) {
-      result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: true, alsoGraveyard: true, mv: { cmp: "le", amount: q } });
+      result.effects.push({ type: "search", types: [m[2]!.toLowerCase()], ...(m[1] ? { notSubtype: m[1] } : {}), to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: true, alsoGraveyard: true, mv: { cmp: "le", amount: q } });
       return true;
     }
   }

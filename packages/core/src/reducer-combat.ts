@@ -2,7 +2,7 @@ import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { lifeSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
-import { cantGainLife, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
+import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { attachmentsOf, emit } from "./reducer-instances.js";
@@ -101,13 +101,15 @@ function blockersOfAttacker(g: GameState, attackerId: CardInstanceId): CardInsta
 
 
 /** Répartition proposée : le létal à chaque bloqueur dans l'ordre de déclaration, le reste au dernier (ou au joueur attaqué avec le piétinement). */
-function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number } {
+function defaultDamageSplit(g: GameState, attackerId: CardInstanceId): { blockers: Record<CardInstanceId, number>; defender: number; asUnblocked?: true } {
   const attacker = g.cards[attackerId]!;
   const power = Math.max(0, combatDamagePower(g, attacker));
   const trample = hasKeyword(g, attacker, "Trample");
   const deathtouch = hasKeyword(g, attacker, "Deathtouch");
   const blockers = blockersOfAttacker(g, attackerId);
   const split: Record<CardInstanceId, number> = {};
+  // Thorn Elemental, Zilortha : la proposition par défaut est « comme si elle n'était pas bloquée » (le joueur peut répartir autrement).
+  if (mayAssignAsUnblocked(g, attacker)) return { blockers: Object.fromEntries(blockers.map((b) => [b, 0])), defender: power, asUnblocked: true };
   let left = power;
   blockers.forEach((b, i) => {
     const last = i === blockers.length - 1;
@@ -129,7 +131,11 @@ export function damageSplitError(g: GameState, attackerId: CardInstanceId, split
     return "Répartition invalide : seuls les bloqueurs de cet attaquant reçoivent des nombres entiers positifs.";
   }
   const total = entries.reduce((sum, [, n]) => sum + n, 0) + split.defender;
+  // 510.1c : plus aucun bloqueur, rien à assigner (sauf « as though it weren't blocked », ci-dessous).
+  if (live.length === 0 && total === 0) return null;
   if (total !== power) return `Il faut répartir exactement ${power} blessure${power > 1 ? "s" : ""} (${total} réparties).`;
+  // Thorn Elemental, Zilortha : « as though it weren't blocked » : toutes les blessures au joueur ou permanent attaqué (510.1b), sans partage.
+  if (split.defender > 0 && split.defender === power && entries.every(([, n]) => n === 0) && mayAssignAsUnblocked(g, attacker)) return null;
   if (split.defender > 0) {
     if (!hasKeyword(g, attacker, "Trample")) return `${cardName(g, attacker)} n'a pas le piétinement : tout va aux bloqueurs.`;
     const deathtouch = hasKeyword(g, attacker, "Deathtouch");
@@ -177,6 +183,8 @@ function needsDamageAssignment(g: GameState, attackerId: CardInstanceId, pass: "
   if (!combat.blocked.includes(attackerId) || !strikesInPass(g, attackerId, pass, total)) return false;
   if (combatDamagePower(g, g.cards[attackerId]!) <= 0) return false;
   const live = blockersOfAttacker(g, attackerId).length;
+  // Thorn Elemental, Zilortha : le joueur choisit s'il assigne ses blessures comme si l'attaquant n'était pas bloqué (même sans bloqueur restant).
+  if (mayAssignAsUnblocked(g, g.cards[attackerId]!) && (combat.attackTargets?.[attackerId] ? onBattlefield(g, combat.attackTargets[attackerId]!) : true)) return true;
   return live > 1 || (live > 0 && hasKeyword(g, g.cards[attackerId]!, "Trample"));
 }
 

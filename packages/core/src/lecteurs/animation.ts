@@ -223,7 +223,7 @@ export function lireAnimation(c: Lecture): boolean {
   // creature with vigilance and haste that's still a land. » (« it » : la cible précédente, un terrain ; sans durée : pour toujours, 611.2a).
   const sl = s.replace(/ that's still a land$/, "");
   if (
-    (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|It|(?:[Uu]p to one |[Aa]nother )?target (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn| until your next turn)?$/.exec(sl)) &&
+    (m = /^(?:[Uu]ntil end of turn, )?(?:[Hh]ave )?(~|[Tt]hat land|It|(?:[Uu]p to one |[Aa]nother )?[Tt]arget (.+?)) becom(?:es|e) an? (\d+|X)\/(\d+|X) ((?:(?:white|blue|black|red|green)(?:,? and (?:white|blue|black|red|green))* )?)((?:[A-Z][a-z]+ )*)(artifact )?creature(?: with ([a-z ,]+?))?( until end of turn| until your next turn)?$/.exec(sl)) &&
     keywordList(m[8] ?? "").every((k) => KEYWORD_HELP[k]) &&
     (m[3] === m[4] || (m[3] !== "X" && m[4] !== "X")) &&
     (sl === s || m[1] !== "~")

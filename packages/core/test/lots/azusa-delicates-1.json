@@ -1,0 +1,2689 @@
+{
+ "lot": "azusa-delicates-1",
+ "titre": "Deck Azusa, cartes délicates (#50, #64, #66, #69, #84)",
+ "moteur": 172,
+ "cartes": [
+  {
+   "carte": {
+    "id": "32158458-42eb-41bc-a15a-11af28463eb0",
+    "oracleId": "db6fbdc9-1c45-416f-a08e-2082f65adb65",
+    "name": "Animating Faerie // Bring to Life",
+    "manaCost": "{2}{U} // {2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Faerie // Sorcery — Adventure",
+    "oracleText": "Flying\n//\nTarget noncreature artifact you control becomes a 0/0 artifact creature. Put four +1/+1 counters on it.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "commanderLegality": "legal",
+    "set": "eld",
+    "collectorNumber": "38",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2",
+    "faces": [
+     {
+      "name": "Animating Faerie",
+      "manaCost": "{2}{U}",
+      "typeLine": "Creature — Faerie",
+      "oracleText": "Flying",
+      "power": "2",
+      "toughness": "2",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "normal": "https://cards.scryfall.io/normal/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "large": "https://cards.scryfall.io/large/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662"
+      }
+     },
+     {
+      "name": "Bring to Life",
+      "manaCost": "{2}{U}",
+      "typeLine": "Sorcery — Adventure",
+      "oracleText": "Target noncreature artifact you control becomes a 0/0 artifact creature. Put four +1/+1 counters on it.",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "normal": "https://cards.scryfall.io/normal/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "large": "https://cards.scryfall.io/large/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/3/2/32158458-42eb-41bc-a15a-11af28463eb0.jpg?1783932662"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "targets": [
+      {
+       "label": "artefact non-créature que tu contrôles",
+       "permanent": {
+        "types": [
+         "artifact"
+        ],
+        "notTypes": [
+         "creature"
+        ],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "power": 0,
+       "toughness": 0,
+       "keywords": [],
+       "types": [
+        "Artifact"
+       ],
+       "duration": "forever"
+      },
+      {
+       "type": "counterTarget",
+       "target": 0,
+       "kind": "+1/+1",
+       "count": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "89cef049-6a47-4264-b2bc-b9d291a09c4c",
+    "oracleId": "c66dc0d3-b98c-40a2-be35-e455b4658828",
+    "name": "Avalanche Caller",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Snow Creature — Human Wizard",
+    "oracleText": "{2}: Target snow land you control becomes a 4/4 Elemental creature with hexproof and haste until end of turn. It's still a land. (A creature with hexproof can't be the target of spells or abilities your opponents control.)",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "khm",
+    "collectorNumber": "45",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}: Target snow land you control becomes a 4/4 Elemental creature with hexproof and haste until end of turn. It's still a land.",
+       "costText": "{2}",
+       "cost": {
+        "mana": "{2}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you",
+           "snow": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 4,
+          "toughness": 4,
+          "keywords": [
+           "hexproof",
+           "haste"
+          ],
+          "subtypes": [
+           "Elemental"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "bd2f6eb8-eb90-4cee-b409-fb365149031d",
+    "oracleId": "3eb21641-90e1-4865-b7be-a21d52b7b56b",
+    "name": "Balduvian Conjurer",
+    "manaCost": "{1}{U}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{T}: Target snow land becomes a 2/2 creature until end of turn. It's still a land.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "40",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target snow land becomes a 2/2 creature until end of turn. It's still a land.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "snow": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 2,
+          "toughness": 2,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "18096cdb-0ba9-41e0-b597-c5ed819e7497",
+    "oracleId": "2cff1f9e-11a6-460c-8f5f-4c02424357e3",
+    "name": "Balduvian Frostwaker",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{U}, {T}: Target snow land becomes a 2/2 blue Elemental creature with flying. It's still a land.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "csp",
+    "collectorNumber": "28",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{U}, {T}: Target snow land becomes a 2/2 blue Elemental creature with flying. It's still a land.",
+       "costText": "{U}, {T}",
+       "cost": {
+        "mana": "{U}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "snow": true
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 2,
+          "toughness": 2,
+          "keywords": [
+           "flying"
+          ],
+          "subtypes": [
+           "Elemental"
+          ],
+          "colors": [
+           "U"
+          ],
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34a18415-015c-4d3f-8042-b156a673e125",
+    "oracleId": "838eeca8-02f9-44fa-8170-1426622adf30",
+    "name": "Clan Guildmage",
+    "manaCost": "{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Shaman",
+    "oracleText": "{1}{R}, {T}: Target creature can't block this turn.\n{2}{G}, {T}: Target land you control becomes a 4/4 Elemental creature with haste until end of turn. It's still a land.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rna",
+    "collectorNumber": "162",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{R}, {T}: Target creature can't block this turn.",
+       "costText": "{1}{R}, {T}",
+       "cost": {
+        "mana": "{1}{R}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "pumpTarget",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "keywords": [
+           "can't block"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}{G}, {T}: Target land you control becomes a 4/4 Elemental creature with haste until end of turn. It's still a land.",
+       "costText": "{2}{G}, {T}",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 4,
+          "toughness": 4,
+          "keywords": [
+           "haste"
+          ],
+          "subtypes": [
+           "Elemental"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "97cafdf4-e912-4855-8ff5-c3270eb876d8",
+    "oracleId": "48408f60-56bc-402f-ba19-c9dc53836765",
+    "name": "Deathcoil Wurm",
+    "manaCost": "{6}{G}{G}",
+    "manaValue": 8,
+    "typeLine": "Creature — Wurm",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me4",
+    "collectorNumber": "149",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2cc3804b-3304-4add-81b4-0482bfed8074",
+    "oracleId": "7dd189f8-a23f-4b43-b0ef-fb174a9664ba",
+    "name": "Destiny Spinner",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment Creature — Human",
+    "oracleText": "Creature and enchantment spells you control can't be countered.\n{3}{G}: Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cmm",
+    "collectorNumber": "890",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{3}{G}: Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.",
+       "costText": "{3}{G}",
+       "cost": {
+        "mana": "{3}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "ptX": true,
+          "keywords": [
+           "trample",
+           "haste"
+          ],
+          "subtypes": [
+           "Elemental"
+          ],
+          "ptFrom": {
+           "perPermanent": {
+            "types": [
+             "enchantment"
+            ],
+            "notTypes": [],
+            "controller": "you"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "uncounterable",
+       "noncreature": false,
+       "types": [
+        "Creature",
+        "Enchantment"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "57b819f4-cabf-4a31-86f4-3213deb6b719",
+    "oracleId": "d9d3f6fc-5087-451a-94b1-ffe1a5d30f5e",
+    "name": "Elemental Uprising",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Target land you control becomes a 4/4 Elemental creature with haste until end of turn. It's still a land. It must be blocked this turn if able.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jmp",
+    "collectorNumber": "390",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain que tu contrôles",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "controller": "you"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "power": 4,
+       "toughness": 4,
+       "keywords": [
+        "haste"
+       ],
+       "subtypes": [
+        "Elemental"
+       ]
+      },
+      {
+       "type": "pumpSelf",
+       "power": 0,
+       "toughness": 0,
+       "keywords": [
+        "must be blocked if able"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c72d85e9-a0bc-4f73-8d73-c58843577f4e",
+    "oracleId": "6a4ef075-9254-4d36-9572-622833fae54e",
+    "name": "Frenzied Baloth",
+    "manaCost": "{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Beast",
+    "oracleText": "This spell can't be countered.\nTrample, haste\nCreature spells you control can't be countered.\nCombat damage can't be prevented.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Haste",
+     "Trample"
+    ],
+    "commanderLegality": "legal",
+    "set": "eoe",
+    "collectorNumber": "183",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "uncounterable",
+       "noncreature": false,
+       "creature": true
+      },
+      {
+       "kind": "allDamageUnpreventable",
+       "combat": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "488996b2-06c8-4866-bf0d-4664640c2be1",
+    "oracleId": "87efff06-b6cb-4a8f-937b-e50e367fd896",
+    "name": "Gaea's Will",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Sorcery",
+    "oracleText": "Suspend 4—{G}\nUntil end of turn, you may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Suspend"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh2",
+    "collectorNumber": "162",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardCastTurn",
+       "lands": true
+      },
+      {
+       "type": "graveyardReplaceTurn",
+       "rep": {
+        "cards": {
+         "owner": "you"
+        },
+        "anywhere": true,
+        "to": "exile"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "2c4e1f41-4aed-451b-bbaa-6cc6780cd6c9",
+    "oracleId": "d8b6ea82-da4e-4763-84b1-4caa214ed945",
+    "name": "Hydroform",
+    "manaCost": "{G}{U}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Target land becomes a 3/3 Elemental creature with flying until end of turn. It's still a land.",
+    "colors": [
+     "G",
+     "U"
+    ],
+    "colorIdentity": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gtc",
+    "collectorNumber": "172",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "power": 3,
+       "toughness": 3,
+       "keywords": [
+        "flying"
+       ],
+       "subtypes": [
+        "Elemental"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9dc89eb3-4497-4f05-8fed-d378b6e425ca",
+    "oracleId": "9edaadc9-6bbd-4727-9884-1c6b13c778bb",
+    "name": "Ignition Team",
+    "manaCost": "{5}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Creature — Goblin Warrior",
+    "oracleText": "This creature enters with X +1/+1 counters on it, where X is the number of tapped lands on the battlefield.\n{2}{R}, Remove a +1/+1 counter from this creature: Target land becomes a 4/4 red Elemental creature until end of turn. It's still a land.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cns",
+    "collectorNumber": "34",
+    "duelLegality": "legal",
+    "power": "0",
+    "toughness": "0"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{R}, Remove a +1/+1 counter from this creature: Target land becomes a 4/4 red Elemental creature until end of turn. It's still a land.",
+       "costText": "{2}{R}, Remove a +1/+1 counter from ~",
+       "cost": {
+        "mana": "{2}{R}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "removeCounter": {
+         "kind": "+1/+1",
+         "count": 1
+        }
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 4,
+          "toughness": 4,
+          "keywords": [],
+          "subtypes": [
+           "Elemental"
+          ],
+          "colors": [
+           "R"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersWithCounters",
+       "counter": "+1/+1",
+       "count": 1,
+       "per": {
+        "kind": "permanents",
+        "filter": {
+         "types": [
+          "land"
+         ],
+         "whose": "all",
+         "tapped": true
+        }
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c2c3e33c-8893-436e-ab3a-f8c2ae8b2527",
+    "oracleId": "ef6eb92f-93e6-40e4-a7a6-8e826bb6a5e0",
+    "name": "Imaryll, Elfhame Elite",
+    "manaCost": "{2}{G}{G}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Elf Warrior",
+    "oracleText": "Whenever Imaryll attacks, it gets +X/+X until end of turn, where X is the number of other Elves you control.\nYou may have Imaryll assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gn3",
+    "collectorNumber": "5",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever Imaryll attacks, it gets +X/+X until end of turn, where X is the number of other Elves you control.",
+       "condition": {
+        "on": "combat",
+        "attacks": true,
+        "blocks": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "pumpSelf",
+          "power": 0,
+          "toughness": 0,
+          "x": {
+           "amount": {
+            "q": {
+             "count": {
+              "kind": "permanents",
+              "filter": {
+               "types": [],
+               "whose": "you",
+               "others": true,
+               "subtype": "Elf"
+              }
+             }
+            }
+           },
+           "power": true,
+           "toughness": true
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce",
+    "oracleId": "21d90735-5e04-4a8c-a546-ff26d4d5998d",
+    "name": "Invasion of Ikoria // Zilortha, Apex of Ikoria",
+    "manaCost": "{X}{G}{G}",
+    "manaValue": 2,
+    "typeLine": "Battle — Siege // Legendary Creature — Dinosaur",
+    "oracleText": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.\n//\nReach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Reach",
+     "Transform"
+    ],
+    "commanderLegality": "legal",
+    "set": "mom",
+    "collectorNumber": "190",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Invasion of Ikoria",
+      "manaCost": "{X}{G}{G}",
+      "typeLine": "Battle — Siege",
+      "oracleText": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.",
+      "defense": "6",
+      "colors": [
+       "G"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "normal": "https://cards.scryfall.io/normal/front/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "large": "https://cards.scryfall.io/large/front/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974"
+      }
+     },
+     {
+      "name": "Zilortha, Apex of Ikoria",
+      "manaCost": "",
+      "typeLine": "Legendary Creature — Dinosaur",
+      "oracleText": "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+      "power": "8",
+      "toughness": "8",
+      "colors": [
+       "G"
+      ],
+      "image": {
+       "small": "https://cards.scryfall.io/small/back/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "normal": "https://cards.scryfall.io/normal/back/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "large": "https://cards.scryfall.io/large/back/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974",
+       "artCrop": "https://cards.scryfall.io/art_crop/back/5/d/5d59c8f2-f6af-40a6-8dfe-8cc45bf231ce.jpg?1783916974"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "search",
+          "types": [
+           "creature"
+          ],
+          "notSubtype": "Human",
+          "to": "battlefield",
+          "reveal": true,
+          "alsoGraveyard": true,
+          "mv": {
+           "cmp": "le",
+           "amount": "X"
+          }
+         },
+         {
+          "type": "shuffle",
+          "ifLibrarySearched": true
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "When the last defense counter is removed from this permanent, exile it. If you do, you may cast it transformed without paying its mana cost.",
+       "condition": {
+        "on": "defeated"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "siegeDefeated"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    },
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked",
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [],
+        "controller": "you",
+        "notSubtype": "Human"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "c960672d-06ad-4d41-8904-9c007f824756",
+    "oracleId": "8b21146d-3e92-46e7-b5d9-8240fba5088e",
+    "name": "Kamahl, Fist of Krosa",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Human Druid",
+    "oracleText": "{G}: Target land becomes a 1/1 creature until end of turn. It's still a land.\n{2}{G}{G}{G}: Creatures you control get +3/+3 and gain trample until end of turn.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmr",
+    "collectorNumber": "166",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{G}: Target land becomes a 1/1 creature until end of turn. It's still a land.",
+       "costText": "{G}",
+       "cost": {
+        "mana": "{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 1,
+          "toughness": 1,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{2}{G}{G}{G}: Creatures you control get +3/+3 and gain trample until end of turn.",
+       "costText": "{2}{G}{G}{G}",
+       "cost": {
+        "mana": "{2}{G}{G}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "trample"
+          ],
+          "power": 3,
+          "toughness": 3
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "bd5611db-82dd-464d-8b03-70d7619dcefe",
+    "oracleId": "08377424-619e-48ae-bc3c-fb199cd77cf9",
+    "name": "Llanowar Loamspeaker",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Elf Druid",
+    "oracleText": "{T}: Add one mana of any color.\n{T}: Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It's still a land. Activate only as a sorcery.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "170",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target land you control becomes a 3/3 Elemental creature with haste until end of turn. It's still a land. Activate only as a sorcery.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 3,
+          "toughness": 3,
+          "keywords": [
+           "haste"
+          ],
+          "subtypes": [
+           "Elemental"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "309d32e9-c9b0-46bb-8d99-1ddd2e34a60b",
+    "oracleId": "f77dfcb6-72b0-4d50-8177-6f6c57a034b9",
+    "name": "Lone Wolf",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "8ed",
+    "collectorNumber": "262",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "24c41068-59d8-4ef4-aae4-a93b0a9ee19e",
+    "oracleId": "f32c5530-6692-4d47-8789-c73da23fd5b7",
+    "name": "Magus of the Will",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Creature — Human Wizard",
+    "oracleText": "{2}{B}, {T}, Exile this creature: Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "2xm",
+    "collectorNumber": "98",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{B}, {T}, Exile this creature: Until end of turn, you may play lands and cast spells from your graveyard. If a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+       "costText": "{2}{B}, {T}, Exile ~",
+       "cost": {
+        "mana": "{2}{B}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false,
+        "exileSelf": true
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardCastTurn",
+          "lands": true
+         },
+         {
+          "type": "graveyardReplaceTurn",
+          "rep": {
+           "cards": {
+            "owner": "you"
+           },
+           "anywhere": true,
+           "to": "exile"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "b521602b-d44b-4c7a-8b28-de0a7cda434b",
+    "oracleId": "5b5e0df8-f8f0-40a1-9814-89d73a026ad0",
+    "name": "Pride of Lions",
+    "manaCost": "{3}{G}{G}",
+    "manaValue": 5,
+    "typeLine": "Creature — Cat",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddh",
+    "collectorNumber": "19",
+    "duelLegality": "legal",
+    "power": "4",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6aa50126-f6ec-4917-ac45-4b1f8f23ca09",
+    "oracleId": "f6f4c684-2915-4a58-9c4b-487387f7cf73",
+    "name": "Rhox",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Rhino Beast",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.\n{2}{G}: Regenerate this creature. (The next time this creature would be destroyed this turn, instead tap it, remove it from combat, and heal all damage on it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Heal",
+     "Regenerate"
+    ],
+    "commanderLegality": "legal",
+    "set": "10e",
+    "collectorNumber": "291",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{2}{G}: Regenerate this creature.",
+       "costText": "{2}{G}",
+       "cost": {
+        "mana": "{2}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "regenerate"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "059164e1-894d-4586-9800-e60d6fbd6eb6",
+    "oracleId": "7c2a4fe5-43e8-4e20-bef2-0278d18afc4b",
+    "name": "Shifting Woodland",
+    "manaCost": "",
+    "manaValue": 0,
+    "typeLine": "Land",
+    "oracleText": "This land enters tapped unless you control a Forest.\n{T}: Add {G}.\nDelirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.",
+    "colors": [],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Delirium"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "228",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "Delirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard.",
+       "costText": "{2}{G}{G}",
+       "cost": {
+        "mana": "{2}{G}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de permanent de ton cimetière",
+          "graveyard": {
+           "types": [
+            "artifact",
+            "creature",
+            "enchantment",
+            "land",
+            "planeswalker",
+            "battle"
+           ],
+           "whose": "you",
+           "permanent": "any"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "becomeCopy",
+          "target": 0
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false,
+       "activateIf": {
+        "kind": "count",
+        "count": {
+         "kind": "graveyardTypes"
+        },
+        "min": 4
+       }
+      }
+     ],
+     "statics": [
+      {
+       "kind": "entersTapped",
+       "unlessControl": [
+        "Forest"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "13bf0a97-2dcf-4d18-bb3f-92d0406c7b4b",
+    "oracleId": "d8eb0897-0d2f-4f2d-a09b-87d57d5a0fa9",
+    "name": "Siege of Towers",
+    "manaCost": "{1}{R}",
+    "manaValue": 2,
+    "typeLine": "Sorcery",
+    "oracleText": "Replicate {1}{R} (When you cast this spell, copy it for each time you paid its replicate cost. You may choose new targets for the copies.)\nTarget Mountain becomes a 3/1 creature. It's still a land.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Replicate"
+    ],
+    "commanderLegality": "legal",
+    "set": "rvr",
+    "collectorNumber": "123",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "Mountain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": [],
+        "subtype": "Mountain"
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "power": 3,
+       "toughness": 1,
+       "keywords": [],
+       "duration": "forever"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "00f206c0-a8a7-4ca0-b88f-4736c3dac588",
+    "oracleId": "7a49f3a1-abdb-4bf3-b5ed-f54349ab40fd",
+    "name": "Skarrg Guildmage",
+    "manaCost": "{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Human Shaman",
+    "oracleText": "{R}{G}: Creatures you control gain trample until end of turn.\n{1}{R}{G}: Target land you control becomes a 4/4 Elemental creature until end of turn. It's still a land.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "gtc",
+    "collectorNumber": "196",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "2"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{R}{G}: Creatures you control gain trample until end of turn.",
+       "costText": "{R}{G}",
+       "cost": {
+        "mana": "{R}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "grantAll",
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          },
+          "keywords": [
+           "trample"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "{1}{R}{G}: Target land you control becomes a 4/4 Elemental creature until end of turn. It's still a land.",
+       "costText": "{1}{R}{G}",
+       "cost": {
+        "mana": "{1}{R}{G}",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 4,
+          "toughness": 4,
+          "keywords": [],
+          "subtypes": [
+           "Elemental"
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "ae4066c3-bcb0-41c4-a4d3-a22bd186fd13",
+    "oracleId": "8c166a06-b056-4a05-ae23-715289e12e36",
+    "name": "Soilshaper",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Creature — Spirit",
+    "oracleText": "Whenever you cast a Spirit or Arcane spell, target land becomes a 3/3 creature until end of turn. It's still a land.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "chk",
+    "collectorNumber": "243",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Whenever you cast a Spirit or Arcane spell, target land becomes a 3/3 creature until end of turn. It's still a land.",
+       "condition": {
+        "on": "cast",
+        "whose": "you",
+        "types": [],
+        "notTypes": [],
+        "subtypes": [
+         "Spirit",
+         "Arcane"
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 3,
+          "toughness": 3,
+          "keywords": []
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "6071239e-0b85-4c54-bef8-d9456eb8d8fc",
+    "oracleId": "d4246e4d-390d-4925-a5a8-89cd096a237c",
+    "name": "Sphinx of the Final Word",
+    "manaCost": "{5}{U}{U}",
+    "manaValue": 7,
+    "typeLine": "Creature — Sphinx",
+    "oracleText": "This spell can't be countered.\nFlying\nHexproof (This creature can't be the target of spells or abilities your opponents control.)\nInstant and sorcery spells you control can't be countered.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [
+     "Flying",
+     "Hexproof"
+    ],
+    "commanderLegality": "legal",
+    "set": "fdn",
+    "collectorNumber": "747",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "uncounterable",
+       "noncreature": false,
+       "types": [
+        "Instant",
+        "Sorcery"
+       ]
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "cfc79ac6-ffc6-4506-9dea-e20176f960ea",
+    "oracleId": "9b844a0c-590f-46c7-b53e-c99398e0d8c0",
+    "name": "Spinebiter",
+    "manaCost": "{4}{G}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Phyrexian Beast",
+    "oracleText": "Infect (This creature deals damage to creatures in the form of -1/-1 counters and to players in the form of poison counters.)\nYou may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Infect"
+    ],
+    "commanderLegality": "legal",
+    "set": "nph",
+    "collectorNumber": "121",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "4"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "54a3ea87-005e-4985-b2a5-21711d0b71c0",
+    "oracleId": "8a3ad2ef-8bcb-40c0-85de-f03328c2b644",
+    "name": "Springheart Nantuko",
+    "manaCost": "{1}{G}",
+    "manaValue": 2,
+    "typeLine": "Enchantment Creature — Insect Monk",
+    "oracleText": "Bestow {1}{G}\nEnchanted creature gets +1/+1.\nLandfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Bestow",
+     "Landfall"
+    ],
+    "commanderLegality": "legal",
+    "set": "mh3",
+    "collectorNumber": "171",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Landfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token.",
+       "condition": {
+        "on": "enters",
+        "self": false,
+        "another": false,
+        "creature": false,
+        "land": true,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "mayPayMana",
+          "cost": "{1}{G}",
+          "ifAttached": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         },
+         {
+          "type": "copyEquipped",
+          "nonLegendary": false,
+          "ifPaid": true
+         },
+         {
+          "type": "token",
+          "count": 1,
+          "token": {
+           "power": "1",
+           "toughness": "1",
+           "colors": [
+            "G"
+           ],
+           "subtypes": [
+            "Insect"
+           ],
+           "keywords": [],
+           "artifact": false
+          },
+          "tapped": false,
+          "ifPaid": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "attached",
+       "keywords": [],
+       "power": 1,
+       "toughness": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "da901037-20e6-4445-8e7e-1ccd2e8b13ae",
+    "oracleId": "9cdf840d-314e-46ef-9c04-74f145d9e65b",
+    "name": "Thorn Elemental",
+    "manaCost": "{5}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "185",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "7"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "9859d07b-d7df-4fc3-895a-6b2749c562ad",
+    "oracleId": "822cecd9-f93e-4fd4-a496-9bec653b4099",
+    "name": "Tornado Elemental",
+    "manaCost": "{5}{G}{G}",
+    "manaValue": 7,
+    "typeLine": "Creature — Elemental",
+    "oracleText": "When this creature enters, it deals 6 damage to each creature with flying.\nYou may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "cma",
+    "collectorNumber": "159",
+    "duelLegality": "legal",
+    "power": "6",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "When this creature enters, it deals 6 damage to each creature with flying.",
+       "condition": {
+        "on": "enters",
+        "self": true,
+        "another": false,
+        "creature": false,
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 6,
+          "permanents": [
+           {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "withKeyword": "flying"
+           }
+          ]
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "34076a93-9e8f-45d4-a1d7-31f40210a5b6",
+    "oracleId": "ebb445f7-75da-4af4-9153-93d419c838e0",
+    "name": "Turn the Earth",
+    "manaCost": "{G}",
+    "manaValue": 1,
+    "typeLine": "Instant",
+    "oracleText": "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries. You gain 2 life.\nFlashback {1}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [
+     "Flashback"
+    ],
+    "commanderLegality": "legal",
+    "set": "mid",
+    "collectorNumber": "205",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "carte d'un cimetière",
+       "graveyard": {
+        "types": [],
+        "whose": "any"
+       },
+       "anyNumber": true,
+       "max": 3
+      }
+     ],
+     "effects": [
+      {
+       "type": "graveyardCards",
+       "first": 0,
+       "to": "library"
+      },
+      {
+       "type": "life",
+       "who": "you",
+       "amount": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d5cc40e7-fb31-4540-81a1-d0c0f514c8a8",
+    "oracleId": "0b331f27-0d78-4d22-b546-36c5dec37606",
+    "name": "Vastwood Animist",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Creature — Elf Shaman Ally",
+    "oracleText": "{T}: Target land you control becomes an X/X Elemental creature until end of turn, where X is the number of Allies you control. It's still a land.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "wwk",
+    "collectorNumber": "116",
+    "duelLegality": "legal",
+    "power": "1",
+    "toughness": "1"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Target land you control becomes an X/X Elemental creature until end of turn, where X is the number of Allies you control. It's still a land.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "terrain que tu contrôles",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "controller": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 0,
+          "toughness": 0,
+          "ptX": true,
+          "keywords": [],
+          "subtypes": [
+           "Elemental"
+          ],
+          "ptFrom": {
+           "perPermanent": {
+            "types": [
+             "creature"
+            ],
+            "notTypes": [],
+            "controller": "you",
+            "subtype": "Allie"
+           }
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f8b5e7ed-a0ab-48f6-8f69-56a8bd115007",
+    "oracleId": "7b58e277-a969-4c7f-8143-ee4f6bd1e3ed",
+    "name": "Vivify",
+    "manaCost": "{2}{G}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Target land becomes a 3/3 creature until end of turn. It's still a land.\nDraw a card.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ody",
+    "collectorNumber": "281",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "terrain",
+       "permanent": {
+        "types": [
+         "land"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "animate",
+       "target": 0,
+       "power": 3,
+       "toughness": 3,
+       "keywords": []
+      },
+      {
+       "type": "draw",
+       "who": "you",
+       "count": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": false,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0adcd4e5-d542-4293-8774-ace2305ef820",
+    "oracleId": "52e77cc3-f8e9-4a20-811b-fe1e46a96ad7",
+    "name": "Walk-In Closet // Forgotten Cellar",
+    "manaCost": "{2}{G} // {3}{G}{G}",
+    "manaValue": 8,
+    "typeLine": "Enchantment — Room // Enchantment — Room",
+    "oracleText": "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nWhen you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dsk",
+    "collectorNumber": "205",
+    "duelLegality": "legal",
+    "faces": [
+     {
+      "name": "Walk-In Closet",
+      "manaCost": "{2}{G}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "normal": "https://cards.scryfall.io/normal/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "large": "https://cards.scryfall.io/large/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446"
+      }
+     },
+     {
+      "name": "Forgotten Cellar",
+      "manaCost": "{3}{G}{G}",
+      "typeLine": "Enchantment — Room",
+      "oracleText": "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+      "image": {
+       "small": "https://cards.scryfall.io/small/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "normal": "https://cards.scryfall.io/normal/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "large": "https://cards.scryfall.io/large/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446",
+       "artCrop": "https://cards.scryfall.io/art_crop/front/0/a/0adcd4e5-d542-4293-8774-ace2305ef820.jpg?1783909446"
+      }
+     }
+    ]
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "landsFromGraveyard"
+      }
+     ],
+     "unknown": []
+    },
+    {
+     "triggers": [
+      {
+       "text": "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.",
+       "condition": {
+        "on": "unlockDoor"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "graveyardCastTurn",
+          "lands": false
+         },
+         {
+          "type": "graveyardReplaceTurn",
+          "rep": {
+           "cards": {
+            "owner": "you"
+           },
+           "anywhere": true,
+           "to": "exile"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "33018e52-1de5-4185-bceb-882163cce577",
+    "oracleId": "ec58a82f-8c78-4f88-90d5-e32d83be7a48",
+    "name": "Wolf Pack",
+    "manaCost": "{6}{G}{G}",
+    "manaValue": 8,
+    "typeLine": "Creature — Wolf",
+    "oracleText": "You may have this creature assign its combat damage as though it weren't blocked.",
+    "colors": [
+     "G"
+    ],
+    "colorIdentity": [
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "me2",
+    "collectorNumber": "187",
+    "duelLegality": "legal",
+    "power": "7",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [],
+     "statics": [
+      {
+       "kind": "assignAsUnblocked"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "d1ee1ceb-61dd-4c98-bc48-a0763315a14f",
+    "oracleId": "faddaa9d-3f70-49a2-81e6-22b16cf8e9fe",
+    "name": "Woodwraith Corrupter",
+    "manaCost": "{3}{B}{B}{G}",
+    "manaValue": 6,
+    "typeLine": "Creature — Elemental Horror",
+    "oracleText": "{1}{B}{G}, {T}: Target Forest becomes a 4/4 black and green Elemental Horror creature. It's still a land.",
+    "colors": [
+     "B",
+     "G"
+    ],
+    "colorIdentity": [
+     "B",
+     "G"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "rav",
+    "collectorNumber": "240",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{1}{B}{G}, {T}: Target Forest becomes a 4/4 black and green Elemental Horror creature. It's still a land.",
+       "costText": "{1}{B}{G}, {T}",
+       "cost": {
+        "mana": "{1}{B}{G}",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "Forest",
+          "permanent": {
+           "types": [
+            "land"
+           ],
+           "notTypes": [],
+           "subtype": "Forest"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "animate",
+          "target": 0,
+          "power": 4,
+          "toughness": 4,
+          "keywords": [],
+          "subtypes": [
+           "Elemental",
+           "Horror"
+          ],
+          "colors": [
+           "B",
+           "G"
+          ],
+          "duration": "forever"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "337239c7-73c4-4e2d-9160-ed26927dea1d",
+    "oracleId": "322f0459-f394-44f0-977b-55fd0cbe0712",
+    "name": "Yawgmoth's Will",
+    "manaCost": "{2}{B}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Until end of turn, you may play lands and cast spells from your graveyard.\nIf a card would be put into your graveyard from anywhere this turn, exile that card instead.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "vma",
+    "collectorNumber": "148",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "graveyardCastTurn",
+       "lands": true
+      },
+      {
+       "type": "graveyardReplaceTurn",
+       "rep": {
+        "cards": {
+         "owner": "you"
+        },
+        "anywhere": true,
+        "to": "exile"
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

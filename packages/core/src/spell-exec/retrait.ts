@@ -1150,6 +1150,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     case "mayPayCost":
       applyMayPayCost(c, effect);
       break;
+    case "mayPayMana":
+      // Le paiement a eu lieu au moment du choix (`choixPermanents`) : « If you do, … » (`ifPaid`).
+      state.optionalDone = (source.choices?.[state.current] ?? []).length > 0;
+      if (!state.optionalDone) log(g, null, `${caster.name} ne paie pas ${effect.cost} (${sourceName}).`);
+      break;
     case "sacrifice": {
       const picked = source.choices?.[effects.indexOf(effect)]?.[0];
       const chosenId = ability?.choice ?? picked;

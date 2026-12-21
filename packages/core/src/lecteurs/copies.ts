@@ -230,6 +230,11 @@ export function lireCopies(c: Lecture): boolean {
       return true;
     }
   }
+  // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to a creature you control. If you do, create a token that's a copy of that creature » (la créature à laquelle la source est attachée).
+  if (/^create a token that's a copy of that creature$/i.test(s) && result.effects.some((e) => e.type === "mayPayMana" && !!e.ifAttached)) {
+    result.effects.push({ type: "copyEquipped", nonLegendary: false });
+    return true;
+  }
   if (/^create a token that's a copy of it$/i.test(s)) {
     result.effects.push({ type: "copyEventCard", ...(exiled !== undefined ? { target: exiled } : {}) });
     return true;

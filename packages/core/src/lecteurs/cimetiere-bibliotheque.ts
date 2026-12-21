@@ -2,13 +2,13 @@
  * Cimetière et dessus de la bibliothèque
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : lancer ou jouer depuis le cimetière, retour de cartes, Living Death, regarder les N cartes du dessus et en garder.
- * Effets produits : `reanimateEachPlayer`, `returnRandomFromGraveyard`, `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `token`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`.
+ * Effets produits : `reanimateEachPlayer`, `returnRandomFromGraveyard`, `castFromGraveyardAlone`, `fromGraveyard`, `castFromGraveyardTurn`, `playFromGraveyard`, `graveyardPlayable`, `destroyAll`, `sacrificeReturn`, `searchSharingType`, `returnCards`, `draw`, `life`, `flashGrant`, `delayedDestroyTarget`, `pumpTarget`, `livingDeath`, `graveyardToBottom`, `token`, `digPicks`, `takeMilled`, `digTop`, `lookSplit`, `revealLandRestGraveyard`, `randomSacrificeLoop`, `graveyardCastTurn`.
  */
 import { quantityOf } from "../effects-variable.js";
 import { amount, CARD_TYPE_LIST, cardTypeList, escapeRe, NUM, parseDigPicks, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import { parseCopyExcept, parseToken } from "../effects-helpers.js";
 import { type Effect, type GraveyardFilter, graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
-import { parseFlashClasses } from "../statics.js";
+import { parseFlashClasses, parseGraveyardReplace } from "../statics.js";
 import { OPPONENT_UNTARGETABLE } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { RE_METTRE_CETTE_CARTE_SUR_LE_CHAMP } from "../motifs-phrases.js";
@@ -71,6 +71,28 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
     if (filter && typeof n === "number") {
       result.effects.push({ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, max: n }), to: "battlefield" });
       followUps.push(/^return (?:them|those cards|that card|it) to the battlefield$/i);
+      return true;
+    }
+  }
+  // Forgotten Cellar : « you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn,
+  // exile it instead » ; Yawgmoth's Will : « Until end of turn, you may play lands and cast spells from your graveyard. » (permission du joueur, tout le tour).
+  if ((m = /^(until end of turn, )?you may (play lands and )?cast spells from your graveyard( this turn)?(?:, and (if .+))?$/i.exec(s)) && !!m[1] !== !!m[3]) {
+    const gr = m[4] ? parseGraveyardReplace(m[4]) : null;
+    if (!m[4] || (gr?.turn && !gr.rep.self && !gr.rep.damagedBy)) {
+      result.effects.push({ type: "graveyardCastTurn", lands: !!m[2] });
+      if (gr) result.effects.push({ type: "graveyardReplaceTurn", rep: gr.rep });
+      return true;
+    }
+  }
+  // Turn the Earth : « Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries. »
+  // (cartes de n'importe quels cimetières ; chaque propriétaire mélange les siennes dans sa bibliothèque, 608.2b pour les cibles devenues illégales).
+  if ((m = /^choose (?:up to (one|two|three|four|five|six|seven)|any number of) target ((?:.+? )?cards?) in graveyards$/i.exec(s)) &&
+    /^(?:the owners of (?:those cards|them)|their owners) shuffle them into their libraries\.?$/i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const filter = parseGraveyardTarget(`target ${m[2]!.replace(/cards\b/i, "card")} from a graveyard`);
+    const n = m[1] ? amount(m[1]) : undefined;
+    if (filter && (n === undefined || typeof n === "number")) {
+      result.effects.push({ type: "graveyardCards", first: target({ label: graveyardLabel(filter), graveyard: filter, anyNumber: true, ...(typeof n === "number" ? { max: n } : {}) }), to: "library" });
+      followUps.push(/^(?:the owners of (?:those cards|them)|their owners) shuffle them into their libraries$/i);
       return true;
     }
   }

@@ -324,7 +324,7 @@ export function DamageSplitPanel(props: { view: GameView }) {
         const cur = edits[attackerId] ?? proposed;
         const total = Object.values(cur.blockers).reduce((a, b) => a + b, 0) + cur.defender;
         const attackerCard = findCard(view, attackerId) as VisibleCardView | undefined;
-        const trample = cur.defender > 0 || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample"));
+        const trample = cur.defender > 0 || Boolean(proposed.asUnblocked) || Boolean(attackerCard && view.cardData[attackerCard.cardId]?.keywords.includes("Trample"));
         const set = (next: { blockers: Record<string, number>; defender: number }) => setEdits((e) => ({ ...e, [attackerId]: next }));
         return (
           <span key={attackerId} className="assignment">
@@ -341,6 +341,9 @@ export function DamageSplitPanel(props: { view: GameView }) {
                 <input type="number" min={0} value={cur.defender} style={{ width: 48 }} onChange={(e) => set({ ...cur, defender: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} />{" "}
               </label>
             )}
+            {proposed.asUnblocked && (
+              <button onClick={() => set({ blockers: Object.fromEntries(Object.keys(cur.blockers).map((b) => [b, 0])), defender: total })}>Comme si elle n'était pas bloquée</button>
+            )}{" "}
             <button data-raccourci="ok" onClick={() => void act({ type: "assignCombatDamage", attackerId, blockers: cur.blockers, defender: cur.defender })}>Valider ({total})</button>
           </span>
         );
