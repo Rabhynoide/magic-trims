@@ -551,6 +551,8 @@ export function conditionMatches(
       if (c.self) return event.cardId === source.instanceId;
       if (c.notSelf && event.cardId === source.instanceId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
+    case "schemeSetInMotion":
+      return c.on === "schemeSetInMotion" && event.cardId === source.instanceId;
     case "renowned":
       return c.on === "renowned" && event.cardId === source.instanceId;
     case "monstrous":

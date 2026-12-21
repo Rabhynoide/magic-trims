@@ -8,7 +8,7 @@ import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
  */
 export function selfToTilde(oracleText: string, cardName: string): string {
   const text = namesToTilde(oracleText.replace(/\([^)]*\)/g, ""), cardName);
-  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem)\b/gi, "~");
+  return text.replace(/\bthis (creature|artifact|enchantment|permanent|land|card|planeswalker|spell|Equipment|Aura|Saga|Vehicle|Case|Spacecraft|Mount|Class|Siege|battle|emblem|scheme)\b/gi, "~");
 }
 
 /**

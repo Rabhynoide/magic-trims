@@ -10,7 +10,7 @@ import { CANT_BE_BLOCKED } from "./text.js";
 export { CANT_ATTACK_YOU_ANY, installFilterHooks, type GraveyardReplace, parseGraveyardReplace, type StaticAbility, type BlockerMatch, type PermFilter, type CountSpec, type StaticCondition } from "./statics-types.js";
 export { parseXValue, parseCount, quotedGrants, type SpellClass, parseFlashClasses, spellClassMatches } from "./statics-filtres.js";
 export { parseStaticPair, parseStaticLine, parseStatics } from "./statics-lecture.js";
-export { staticsOfData, graveyardStaticsOf, rawStaticsOf, lostPrintedAbilities, devotionBonus, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
+export { staticsOfData, graveyardStaticsOf, rawStaticsOf, lostPrintedAbilities, devotionBonus, staticsOf, staticsOfKind, staticsOfOrEmblem, isCommandObject, commandObjectsOf } from "./statics-acces.js";
 export { cardTypeLine, stateOf, isModified, matchesFilter, matchesFilterState, stateHasCreatureType, countAtLeast, countValue } from "./statics-comptage.js";
 export { parseStaticCondition, isRingBearer, startingLifeOf, staticConditionHolds } from "./statics-conditions.js";
 export { devourCount, grantedTo, combatDuties, crewCost, abilityCostReduction, abilityCostReductionEach, equipCostRules, crewPower, playerKeywords, cantBeCountered, controls, legendRuleApplies, enterAsCopyOf, hasNoMaxHandSize, maxHandSizeOf, entersWithCounters, type MorphCost, morphInfo, faceUpCost, suspendInfo, hasSuspend, isSuspended, type KickerInfo, grantedSpellKeywords, hasReadAhead, handGrantedAbilities, graveyardGrantedAbilities, grantedFlashbackCost, grantedRetrace, mayExert, hasEnlist, casualtyPower } from "./statics-mots-cles.js";

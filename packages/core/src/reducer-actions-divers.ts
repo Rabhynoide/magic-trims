@@ -1,7 +1,7 @@
 import { editCardOf, editCard, liveCard } from "./etat-copie.js";
 import { counterKey, counterLabel } from "./counters.js";
 import { nextRandom, shuffleInPlace } from "./rng.js";
-import { lifeSharers, turnDriverId } from "./modes.js";
+import { lifeSharers, poisonSharers, turnDriverId } from "./modes.js";
 import { MANA_LABELS, emptyPool, formatMana, isManaType } from "./mana.js";
 import { isLegalTarget, targetSetError, expandTargetSpecs, specAt, matchesPermanent, spellEffectsOf, modesTargeted, permanentLabel } from "./effects.js";
 import { stackTrigger } from "./triggers.js";
@@ -27,7 +27,7 @@ import { applySpellEffects, copyPerCreatureOptions, noteScry, noteSurveil } from
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
-export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "setSchemeInMotion" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
+export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "nextStep" | "passTurn" | "chooseNameType" | "stayTapped" | "setPriorityStops" | "setAutoPass" | "chooseTargets" | "activateAbility" | "decideOptional" | "chooseCards" | "declineCast" | "commanderZone" | "orderTriggers" | "chooseReplacement" | "chooseMana" | "keepLegend" | "chooseModes" | "scry" | "passPriority" | "planeswalk" | "rollPlanarDie" | "rollDie" | "concede"]: Handler<T> } = {
 
 
   revealCards(g, actor, { cardIds, to }) {
@@ -52,9 +52,10 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     const commander = getCard(g, commanderId);
     if (!commander.isCommander) throw new ActionError("Cette carte n'est pas un commandant.");
     const sharers = lifeSharers(g, playerId);
-    const total = Math.max(0, (sharers[0]!.commanderDamage[commanderId] ?? 0) + delta);
+    const total = Math.max(0, (g.players[playerId]!.commanderDamage[commanderId] ?? 0) + delta);
+    const counted = new Set(poisonSharers(g, playerId).map((p) => p.id));
     for (const p of sharers) {
-      p.commanderDamage[commanderId] = total;
+      if (counted.has(p.id)) p.commanderDamage[commanderId] = total;
       if (affectLife ?? true) p.life -= delta;
     }
     const verb = sharers.length > 1 ? (delta >= 0 ? "subissent" : "retirent") : delta >= 0 ? "subit" : "retire";
@@ -577,14 +578,6 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
     }
     const next = units[(units.indexOf(unit) + 1) % units.length]!;
     priority.playerId = next[0]!;
-  },
-
-  setSchemeInMotion(g, actor) {
-    if (g.archenemyId !== actor.id) throw new ActionError("Seul l'archenemy met des machinations en marche.");
-    const top = actor.zones.schemes[0];
-    if (!top) throw new ActionError("Ta pioche de machinations est vide.");
-    const scheme = moveCardTo(g, top, "command", "top");
-    log(g, actor.id, `${actor.name} met en marche la machination ${cardName(g, scheme)}.`);
   },
 
   planeswalk(g, actor) {

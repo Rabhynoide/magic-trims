@@ -8,6 +8,7 @@ import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
 import { type CardData, type CardInstance, type CardInstanceId, type GameState, type PlayerId, type PlayerState } from "./types.js";
+import { returnFinishedSchemes } from "./reducer-machinations.js";
 import { emblemExilePermissions, exileCounterPermissions, runPreventionFollowUps, startEngines } from "./reducer-joueurs.js";
 import { atBottomRoom, cardName, completeDungeon, log } from "./reducer-divers.js";
 import { createExtraTokens, opponentsOf } from "./reducer-degats.js";
@@ -30,6 +31,8 @@ export function checkStateBasedActionsInner(g: GameState): void {
     const pending = (g.events ?? []).some((e) => e.type === "roomEntered" && e.cardId === d.cardId) || g.stack.some((id) => g.cards[id]?.ability?.sourceId === d.cardId);
     if (!pending) completeDungeon(g, p);
   }
+  // 704.6e (Archenemy) : une machination non « Ongoing » face visible retourne sous la pioche de machinations.
+  returnFinishedSchemes(g);
   for (let guard = 0; guard < 20; guard++) {
     const before = g.log.length;
     // 704.3 : les actions d'état d'un même passage ont lieu en même temps (603.10a : départs simultanés).

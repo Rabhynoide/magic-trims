@@ -7,7 +7,7 @@ import type { CardInstance, DamagePrevention, DamageRedirect, GameState, LastKno
 import { typeLineOf } from "./statics-restrictions.js";
 import { matchesPermanent } from "./statics-types.js";
 import { hasCreatureType } from "./statics-couts.js";
-import { battlefield, staticsOf, staticsOfKind } from "./statics-acces.js";
+import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { controls } from "./statics-mots-cles.js";
 
@@ -420,8 +420,9 @@ export function modifyDamage(g: GameState, source: DamageSource, target: { playe
     const owner = g.players[target.player]!;
     // Protection contre tout (Teferi's Protection) : toutes les blessures sont prévenues.
     if (playerProtectedFrom(g, target.player, source.controllerId)) prevent(`protection:${target.player}`, "Protection du joueur", () => 0);
-    for (let c of owner.zones.battlefield.map((id) => g.cards[id]!)) {
-      staticsOf(g, c).forEach((s, i) => {
+    // Nothing Can Stop Me Now : les statiques d'une machination face visible protègent aussi son propriétaire (904.8).
+    for (let c of [...owner.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, owner.id)]) {
+      (c.zone === "command" ? staticsOfOrEmblem(g, c) : staticsOf(g, c)).forEach((s, i) => {
         if (s.kind === "preventToYou" && (!s.when || staticConditionHolds(g, s.when, c))) {
           c = editCardOf(g, c);
           prevent(`preventToYou:${c.instanceId}:${i}`, `${nm(g, c)} : prévient les blessures`, () => 0, s.counter ? () => void (c.counters[s.counter!] = (c.counters[s.counter!] ?? 0) + 1) : undefined);

@@ -1,0 +1,76 @@
+/**
+ * Archenemy (904) : la pioche de machinations de l'archenemy (zone `schemes`, cachée et ordonnée) et ses machinations face visible
+ * dans la zone de commandement. Une machination ne quitte jamais la zone de commandement (314.2) : on la déplace sans passer par
+ * `moveCardTo` (aucun départ, aucune arrivée, aucun remplacement).
+ */
+import { editCard } from "./etat-copie.js";
+import { cardName, log } from "./reducer-divers.js";
+import { emit } from "./reducer-instances.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerState } from "./types.js";
+
+/** Une machination « Ongoing » reste face visible jusqu'à ce qu'on l'abandonne (904.11). */
+export function isOngoingScheme(g: GameState, card: CardInstance): boolean {
+  return /\bOngoing\b/.test(g.cardData[card.cardId]?.typeLine ?? "");
+}
+
+/** Les machinations face visible (zone de commandement) de tous les joueurs. */
+export function faceUpSchemes(g: GameState): CardInstance[] {
+  return g.turnOrder.flatMap((id) => g.players[id]!.zones.command).map((id) => g.cards[id]!).filter((c) => !!c && /\bScheme\b/.test(g.cardData[c.cardId]?.typeLine ?? ""));
+}
+
+/**
+ * 701.32b : met en marche la machination du dessus de la pioche de `player` : elle est retournée face visible dans la zone de
+ * commandement, et « When you set this scheme in motion » se déclenche (904.9). Rien si la pioche est vide.
+ */
+export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstance | undefined {
+  const top = player.zones.schemes[0];
+  if (top === undefined) return undefined;
+  player.zones.schemes = player.zones.schemes.slice(1);
+  player.zones.command = [...player.zones.command, top];
+  const scheme = editCard(g, top);
+  scheme.zone = "command";
+  scheme.controllerId = scheme.ownerId;
+  scheme.revealedTo = [...g.turnOrder];
+  log(g, player.id, `${player.name} met en marche la machination ${cardName(g, scheme)}.`);
+  emit(g, { type: "schemeSetInMotion", playerId: player.id, cardId: top });
+  return scheme;
+}
+
+/** Retourne une machination face cachée sous la pioche de son propriétaire (701.33b, 904.10). */
+function schemeToBottom(g: GameState, id: CardInstanceId): void {
+  const card = g.cards[id];
+  if (!card || card.zone !== "command") return;
+  const owner = g.players[card.ownerId]!;
+  owner.zones.command = owner.zones.command.filter((x) => x !== id);
+  owner.zones.schemes = [...owner.zones.schemes, id];
+  const scheme = editCard(g, id);
+  scheme.zone = "schemes";
+  scheme.revealedTo = [];
+}
+
+/** 701.33 : abandonne une machination « Ongoing » face visible (seule une machination de ce genre peut être abandonnée, 701.33a). */
+export function abandonScheme(g: GameState, id: CardInstanceId): boolean {
+  const card = g.cards[id];
+  if (!card || card.zone !== "command" || !isOngoingScheme(g, card)) return false;
+  log(g, card.ownerId, `${g.players[card.ownerId]?.name ?? ""} abandonne la machination ${cardName(g, card)}.`);
+  schemeToBottom(g, id);
+  return true;
+}
+
+/**
+ * Action d'état 704.6e (314.6, 904.10) : une machination non « Ongoing » face visible retourne sous la pioche de son propriétaire,
+ * dès qu'aucune capacité déclenchée d'une machination n'est sur la pile ou en attente d'y être mise.
+ */
+export function returnFinishedSchemes(g: GameState): void {
+  const schemes = faceUpSchemes(g);
+  if (schemes.length === 0) return;
+  const ids = new Set(schemes.map((c) => c.instanceId));
+  // En attente : « When you set this scheme in motion » pas encore mis sur la pile (seul déclencheur d'une machination guetté ici).
+  if ((g.events ?? []).some((e) => e.type === "schemeSetInMotion")) return;
+  if (g.stack.some((id) => { const a = g.cards[id]?.ability; return !!a && ids.has(a.sourceId); })) return;
+  for (const card of schemes) {
+    if (isOngoingScheme(g, card)) continue;
+    log(g, null, `La machination ${cardName(g, card)} retourne sous la pioche de machinations.`);
+    schemeToBottom(g, card.instanceId);
+  }
+}

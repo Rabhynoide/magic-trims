@@ -5,7 +5,7 @@ import { overloadCost, overloadedText, parseAdditionalCost } from "./effects-hel
 import { type AdditionalCost, type TargetSpec, graveyardLabel, parseGraveyardTarget } from "./effects-types.js";
 import { AWAKEN_RE, parseSpellEffects } from "./effects.js";
 import { grantedManaAbility, manaOptions, manaTapEffect } from "./mana.js";
-import { escapeCost, foretellCost, kickerInfo, morphInfo, printedEvoke, squadCost, offspringCost } from "./statics.js";
+import { escapeCost, foretellCost, kickerInfo, morphInfo, parseStatics, printedEvoke, squadCost, offspringCost, type StaticAbility } from "./statics.js";
 import { CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, ASSIGNS_NO_DAMAGE, ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, CANT_ATTACK, CANT_BE_BLOCKED, CANT_BE_REGENERATED, CAN_ATTACK_DESPITE_DEFENDER, CANT_BLOCK, CANT_BLOCK_THIS, CANT_BE_BLOCKED_POWER_LE_2, CANT_BE_BLOCKED_EXCEPT_HASTE, CANT_BE_BLOCKED_EXCEPT_DEFENDER, CANT_BE_BLOCKED_EXCEPT_FLYING_REACH, MUST_BE_BLOCKED, PROTECTION_COLOR_OF_CHOICE, joinModes, selfToTilde } from "./text.js";
 import { keywordReminderLines, parsePermanentAbilities, parseWard } from "./triggers.js";
 import type { CardData, CardFace } from "./types.js";
@@ -189,6 +189,9 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   return { title, status: "manual" };
 }
 
+/** Statiques que le moteur applique depuis la zone de commandement (emblème, machination face visible : `commandObjectsOf`, `emblems`). */
+const COMMAND_ZONE_STATICS = new Set<StaticAbility["kind"]>(["anthem", "costReduction", "extraLandPlays", "preventSome", "preventToYou", "doubleDamage", "othersEnterWithCounters", "loyaltyAtInstant", "groupDuty", "attackTax", "flashFor"]);
+
 function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {
     // Decree of Pain : « When you cycle this card, … » est une capacité déclenchée (702.29d) qui fonctionne depuis le cimetière, pas un effet du sort : lue comme celle d'un permanent.
@@ -227,6 +230,12 @@ function faceSupport(typeLine: string, oracleText: string, name: string): { know
       continue;
     }
     const st = permanentLineStatus(line, typeLine, name);
+    // Machination (904.8) : un statique ne compte que si le moteur le lit depuis la zone de commandement.
+    if (st.status === "auto" && /\bScheme\b/.test(typeLine) && parseStatics(selfToTilde(line, name), name).some((x) => !COMMAND_ZONE_STATICS.has(x.kind))) {
+      known++;
+      unknown.push(line);
+      continue;
+    }
     if (st.status === "auto") known++;
     else if (st.status === "partial") {
       known++;

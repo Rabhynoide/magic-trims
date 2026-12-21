@@ -71,10 +71,11 @@ export const GAME_MODES: Record<GameModeType, GameModeInfo> = {
     type: "archenemy",
     label: "Archenemy",
     description:
-      "Un joueur seul contre tous, avec une pioche de machinations. Il joue en premier ; ses adversaires jouent leur tour ensemble. Points de vie de l'archenemy réglables (80 par défaut).",
+      "Un joueur seul contre tous, avec une pioche de machinations (10 cartes différentes au moins) : une machination se met en marche au début de chacune de ses premières phases principales. Il joue en premier avec 60 points de vie ; ses adversaires jouent leur tour ensemble et partagent 60 points de vie (poison compté par joueur).",
     minPlayers: 3,
     maxPlayers: 5,
-    defaults: { sharedTurns: true },
+    // Option Archenemy Commander (904.13b-c) : 60 PV pour l'archenemy, 60 PV partagés par l'équipe adverse, poison par joueur.
+    defaults: { sharedTurns: true, startingLife: 60, archenemyLife: 60, sharedTeamLife: true, sharedTeamPoison: false },
   },
 };
 
@@ -84,6 +85,48 @@ export function teamOf(g: GameState, playerId: PlayerId): PlayerId[] {
 
 export function areTeammates(g: GameState, a: PlayerId, b: PlayerId): boolean {
   return teamOf(g, a).includes(b);
+}
+
+/** Taille minimale d'une pioche de machinations en Archenemy Commander (904.13d). */
+export const MIN_SCHEME_DECK = 10;
+
+/**
+ * Pioche de machinations d'Archenemy Commander (904.13d, 314) : au moins dix cartes de machination, toutes de noms anglais différents.
+ * Rend le problème en français, ou `null` si la pioche est valable.
+ */
+export function schemeDeckProblem(schemes: readonly { name: string; typeLine: string }[]): string | null {
+  const notScheme = schemes.find((c) => !/\bScheme\b/.test(c.typeLine));
+  if (notScheme) return `${notScheme.name} n'est pas une carte de machination.`;
+  if (schemes.length < MIN_SCHEME_DECK) return `La pioche de machinations doit compter au moins ${MIN_SCHEME_DECK} cartes (elle en a ${schemes.length}).`;
+  const seen = new Set<string>();
+  for (const c of schemes) {
+    if (seen.has(c.name)) return `La pioche de machinations contient ${c.name} en double : toutes ses cartes doivent avoir des noms différents.`;
+    seen.add(c.name);
+  }
+  return null;
+}
+
+/**
+ * Tire une pioche de machinations légale (904.13d) : `size` noms différents au hasard, d'abord parmi les cartes `preferred`
+ * (celles que le moteur gère entièrement), complétées par les autres.
+ */
+export function drawSchemeDeck<C extends { name: string; typeLine: string }>(all: readonly C[], preferred: (c: C) => boolean, size = 20, random: () => number = Math.random): C[] {
+  const byName = new Map<string, C>();
+  for (const c of all) if (/\bScheme\b/.test(c.typeLine) && !byName.has(c.name)) byName.set(c.name, c);
+  const shuffled = (list: C[]) => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [list[i], list[j]] = [list[j]!, list[i]!];
+    }
+    return list;
+  };
+  const cards = [...byName.values()];
+  return [...shuffled(cards.filter(preferred)), ...shuffled(cards.filter((c) => !preferred(c)))].slice(0, size);
+}
+
+/** Joueurs dont le poison et les blessures de commandant bougent ensemble avec ceux de `playerId` (904.13c : par joueur en Archenemy). */
+export function poisonSharers(g: GameState, playerId: PlayerId): PlayerState[] {
+  return g.settings.sharedTeamPoison === false ? [g.players[playerId]!] : lifeSharers(g, playerId);
 }
 
 /** Joueurs dont les points de vie bougent ensemble avec ceux de `playerId`. */

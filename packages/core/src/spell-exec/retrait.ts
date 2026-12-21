@@ -1,4 +1,5 @@
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
+import { abandonScheme } from "../reducer-machinations.js";
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
@@ -571,6 +572,14 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.counters && returned.zone === "battlefield") {
         const n = addCounters(g, returned, effect.counters.kind, effect.counters.count);
         if (n > 0) log(g, null, `${cardName(g, returned)} reçoit ${plural(n, `marqueur ${counterLabel(effect.counters.kind)}`, `marqueurs ${counterLabel(effect.counters.kind)}`)}.`);
+      }
+      break;
+    }
+    case "abandonScheme": {
+      // 701.33 : seule une machination « Ongoing » face visible peut être abandonnée ; « If you do » (`ifPaid`) suit.
+      if (ability && abandonScheme(g, ability.sourceId)) {
+        state.paid = true;
+        state.optionalDone = true;
       }
       break;
     }

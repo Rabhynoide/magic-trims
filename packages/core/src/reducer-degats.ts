@@ -1,7 +1,7 @@
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
 import { CANT_BE_REGENERATED } from "./text.js";
-import { lifeSharers, areTeammates } from "./modes.js";
+import { lifeSharers, poisonSharers, areTeammates } from "./modes.js";
 import { parseToken, type Effect, type Target } from "./effects.js";
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
@@ -167,7 +167,7 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   const wither = infect || (onBattlefield && hasKeyword(g, dealer!, "Wither"));
   if (t.kind === "player") {
     if (infect) {
-      const sharers = lifeSharers(g, t.id).filter((p) => !p.hasConceded);
+      const sharers = poisonSharers(g, t.id).filter((p) => !p.hasConceded);
       withCountersActor(dealer?.controllerId, () => addPoison(g, sharers, amount));
       if (onBattlefield && sharers.length > 0 && isCreature(g, dealer!)) emit(g, { type: "playerDamage", cardId: dealer!.instanceId, controllerId: dealer!.controllerId, playerId: t.id, amount });
       log(g, null, `${sourceName} inflige ${plural(amount, "marqueur poison", "marqueurs poison")} à ${names(sharers)}.`);
@@ -238,7 +238,7 @@ export function lifelinkGain(g: GameState, from: CardInstance, dealt: number): v
 
 /** Donne des marqueurs poison à un joueur (et à son équipe quand les coéquipiers partagent le poison). */
 export function givePoison(g: GameState, playerId: PlayerId, count: number): void {
-  const sharers = lifeSharers(g, playerId).filter((p) => !p.hasConceded);
+  const sharers = poisonSharers(g, playerId).filter((p) => !p.hasConceded);
   if (count <= 0 || sharers.length === 0) return;
   if (playersCantGetCounters(g)) return;
   addPoison(g, sharers, count);

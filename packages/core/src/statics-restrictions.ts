@@ -1,6 +1,6 @@
 import { areTeammates, setCannotLoseHook } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
-import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { controls } from "./statics-mots-cles.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { spellClassMatches } from "./statics-filtres.js";
@@ -98,6 +98,8 @@ export function landPlaysAllowed(g: GameState, playerId: PlayerId): number {
   for (const id of player.zones.battlefield) {
     for (const s of staticsOf(g, g.cards[id]!)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
   }
+  // My Tendrils Run Deep : une machination face visible (904.8).
+  for (const c of commandObjectsOf(g, playerId)) for (const s of staticsOfOrEmblem(g, c)) if (s.kind === "extraLandPlays" && !s.everyone) n += s.count;
   // Rites of Flourishing : chaque joueur, quel que soit le contrôleur.
   for (const c of Object.values(g.cards)) {
     if (c.zone !== "battlefield") continue;

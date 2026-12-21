@@ -163,6 +163,8 @@ export type TriggerEvent =
   | { type: "playerDamage"; cardId: CardInstanceId; controllerId: PlayerId; playerId: PlayerId; amount: number }
   /** Des marqueurs de savoir arrivent sur une saga : de `from` à `to`. */
   | { type: "lore"; cardId: CardInstanceId; from: number; to: number }
+  /** Archenemy (701.32) : `playerId` a mis en marche la machination `cardId` (face visible dans la zone de commandement). */
+  | { type: "schemeSetInMotion"; playerId: PlayerId; cardId: CardInstanceId }
   /** Le dernier marqueur de défense d'un Siège a été retiré (310.12b). */
   | { type: "defeated"; cardId: CardInstanceId }
   /** Déclencheur d'état (603.8) : le contrôleur de la source a assez de points de vie (Transcendence). */
@@ -267,6 +269,8 @@ type TriggerConditionBase =
   | { on: "draw" | "lifeGain" | "lifeLoss" | "landPlayed" | "discarded" | "toGraveyard"; whose: Whose; nth?: number; /** Ob Nixilis, Captive Kingpin : « lose exactly 1 life » (la quantité de l'événement est exactement celle-ci). */ exactAmount?: number; cardType?: string; notSelf?: boolean; controlsSameName?: boolean; theirTurn?: boolean; /** Tataru Taru : « if it isn't that player's turn » (le joueur de l'événement n'est pas le joueur actif). */ notTheirTurn?: boolean; legendary?: boolean; /** Dennick : « one or more … cards are put into graveyards » (une fois par action). */ batched?: boolean; /** Undead Alchemist : « a creature card is put into an opponent's graveyard from their library » (seulement depuis la bibliothèque). */ fromLibrary?: boolean; /** Orcish Bowmasters : « except the first one they draw in each of their draw steps ». */ exceptFirstInDrawStep?: boolean; /** Worldspine Wurm : « When ~ is put into a graveyard from anywhere » (la carte elle-même, capacité qui fonctionne depuis le cimetière). */ selfOnly?: boolean; /** Yuma, Proud Protector : « a Desert card » (sous-type de la carte). */ cardSubtype?: string; /** Disa the Restless : « … from anywhere other than the battlefield ». */ notFromBattlefield?: boolean; /** Prosper, Tome-Bound : « you play a land from exile ». */ fromExile?: boolean; /** Desert Warfare : « … from your hand or library ». */ fromHandOrLibrary?: boolean }
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
+  /** Archenemy (701.32, 904.9) : « When you set this scheme in motion » (la machination elle-même). */
+  | { on: "schemeSetInMotion" }
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
   | { on: "renowned" }

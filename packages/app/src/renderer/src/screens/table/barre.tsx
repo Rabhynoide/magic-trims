@@ -321,7 +321,9 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
         </>
       )}
       {view.archenemyId === view.viewerId && (
-        <button onClick={() => void act({ type: "setSchemeInMotion" })}>Machination ({me.zones.schemes.length})</button>
+        <span className="hint" title="Une machination est mise en marche automatiquement au début de ta première phase principale (règle 904.9).">
+          Machinations : {me.zones.schemes.length}
+        </span>
       )}
       <span className="spacer" />
       <BugReportButton className="" />

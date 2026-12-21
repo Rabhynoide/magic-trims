@@ -1,6 +1,6 @@
 import { editCard, editCardOf } from "./etat-copie.js";
 import { noteDamageStat } from "./recap.js";
-import { lifeSharers, teamOf } from "./modes.js";
+import { lifeSharers, poisonSharers, teamOf } from "./modes.js";
 import { type Target } from "./effects.js";
 import { cantGainLife, lifeLossMultiplier, mayAssignAsUnblocked, modifyDamage, staticsOf, type DamageSource, isChangeling } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword, totalToxic, isCreature, lethalDamage, type CombatState } from "./combat.js";
@@ -354,19 +354,23 @@ function applyRoutedCombatHit(g: GameState, hit: { source: CardInstanceId; card?
     const sharers = lifeSharers(g, hit.player).filter((p) => !p.hasConceded);
     const locked = lifeLocked(g, hit.player);
     const loss = hit.amount * lifeLossMultiplier(g, hit.player);
+    // 904.13c (Archenemy) : poison et blessures de commandant restent au joueur blessé quand l'équipe ne partage que ses points de vie.
+    const counted = new Set(poisonSharers(g, hit.player).map((p) => p.id));
     for (const p of sharers) {
-      if (infect) addPoison(g, [p], hit.amount);
-      else if (!locked) p.life -= loss;
-      if (source.isCommander) {
+      if (infect) {
+        if (counted.has(p.id)) addPoison(g, [p], hit.amount);
+      } else if (!locked) p.life -= loss;
+      if (source.isCommander && counted.has(p.id)) {
         p.commanderDamage[source.instanceId] = (p.commanderDamage[source.instanceId] ?? 0) + hit.amount;
       }
     }
     if (!infect && !locked && sharers.length > 0) emit(g, { type: "lifeLoss", playerId: hit.player, amount: loss });
     // Toxique N (702.164) : le joueur blessé par cette créature au combat reçoit aussi N marqueurs poison (cumulatif).
     const toxic = totalToxic(g, source);
-    if (toxic > 0 && hit.amount > 0 && sharers.length > 0) {
-      addPoison(g, sharers, toxic);
-      log(g, null, `${sourceName} (toxique ${toxic}) : ${names(sharers)} ${sharers.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);
+    const poisoned = sharers.filter((p) => counted.has(p.id));
+    if (toxic > 0 && hit.amount > 0 && poisoned.length > 0) {
+      addPoison(g, poisoned, toxic);
+      log(g, null, `${sourceName} (toxique ${toxic}) : ${names(poisoned)} ${poisoned.length > 1 ? "reçoivent" : "reçoit"} ${plural(toxic, "marqueur poison", "marqueurs poison")}.`);
     }
     if (sharers.length > 0) emit(g, { type: "combatDamage", cardId: source.instanceId, controllerId: source.controllerId, playerId: hit.player, amount: hit.amount, ...(monarchAtDamage && monarchAtDamage === hit.player ? { wasMonarch: true } : {}) });
     // Rôder (702.76a) : les types de créature des sources qui ont infligé des blessures de combat à un joueur ce tour.

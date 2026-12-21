@@ -1,7 +1,7 @@
 import { areTeammates } from "./modes.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
 import type { Target } from "./effects-types.js";
-import { battlefield, staticsOf, staticsOfKind, staticsOfData } from "./statics-acces.js";
+import { battlefield, commandObjectsOf, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { staticConditionHolds } from "./statics-conditions.js";
 import { cardTypeLine, countValue, stateHasCreatureType, stateOf } from "./statics-comptage.js";
 import { RE_CREATURE_KINDRED } from "./motifs-types.js";
@@ -45,9 +45,9 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
   const type = spell.typeLine.toLowerCase();
   const has = (t: string) => new RegExp(`\\b${t}\\b`).test(type);
   for (const pid of g.turnOrder) {
-    for (const id of g.players[pid]!.zones.battlefield) {
-      const source = g.cards[id]!;
-      for (const s of staticsOfKind(g, source, "costReduction")) {
+    // Because I Have Willed It : une machination face visible réduit aussi les coûts (904.8).
+    for (const source of [...g.players[pid]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, pid)]) {
+      for (const s of source.zone === "command" ? staticsOfOrEmblem(g, source).filter((x) => x.kind === "costReduction") : staticsOfKind(g, source, "costReduction")) {
         if (s.kind !== "costReduction") continue;
         if (pid !== playerId && !s.everyone) continue;
         if (s.nthEachTurn) {
