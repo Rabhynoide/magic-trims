@@ -5,6 +5,7 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Archenemy : My Forces Are Innumerable et My Followers Ascend sont gérées (66 machinations sur 102). « Mets des marqueurs sur une créature que tu contrôles et elle gagne … » donne bien les capacités à la créature choisie. 3 cartes Commander de plus gérées entièrement (Sarkhan's Rage…) (PR 900)
 - Archenemy : Fear My Authority est gérée (64 machinations sur 102) ; à ton entretien, tu choisis de défausser une carte ou de payer 3 PV pour la garder (deux boutons dans le bandeau) (PR 899)
 - Archenemy : trois machinations de plus sont gérées (You Will Know True Suffering, My Wealth Will Bury You, Power Without Equal), soit 63 sur 102. On peut lancer plusieurs sorts gratuits de sa main l'un après l'autre (PR 898)
 - Archenemy : cinq machinations de plus sont gérées (Only Blood Ends Your Nightmares, Your Fate Is Thrice Sealed, Every Hope Shall Vanish, The Pieces Are Coming Together, Your Mistake Is My Triumph), soit 60 sur 102. « Révèle sa main, tu choisis une carte non-terrain » fonctionne aussi quand chaque adversaire révèle sa main (un choix par adversaire). 2 cartes Commander de plus gérées entièrement (PR 897)
