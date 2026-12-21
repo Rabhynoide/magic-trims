@@ -4,6 +4,14 @@ import { type Amount, type FaceDownAs, type VillainFacing, type Who } from "./ef
 import { type TokenSpec } from "./effects-types-sorts.js";
 import { type Duration } from "./effects-types-condition.js";
 
+/** Une réduction de coût temporaire du lanceur : sorts de ces types (`types` vide : tous), sans ces types, de l'une de ces couleurs. */
+export interface TurnCostReduction {
+  amount: number;
+  types: string[];
+  notTypes: string[];
+  colors: string[];
+}
+
 export type EffectPart3 =
   /** Cosima : s'exiler pour voyager (`voyage` à 0). */
   | { type: "voyageStart" }
@@ -173,4 +181,9 @@ export type EffectPart3 =
    */
   | { type: "copyForEachOtherTarget"; target: number }
   /** Peupler (701.30) : créer un jeton copie d'un jeton de créature que l'on contrôle, choisi à la résolution (Rootborn Defenses). */
-  | { type: "populate" };
+  | { type: "populate" }
+  /**
+   * The Pieces Are Coming Together : « Artifact spells you cast this turn cost {2} less to cast » : une réduction de coût du lanceur,
+   * jusqu'à la fin du tour (effet continu d'un sort ou d'une capacité résolus, 611.2).
+   */
+  | { type: "costReductionTurn"; reduction: TurnCostReduction };

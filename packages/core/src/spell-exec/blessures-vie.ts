@@ -10,6 +10,7 @@ import { flipCoin } from "../pile-ou-face.js";
 import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
 import { damageOpLabel } from "../damage-modify.js";
+import { typeFr } from "../reducer-effets.js";
 import type { CardInstance, DamagePrevention, DamageRedirect } from "../types.js";
 
 /** Blessures, points de vie, combats singuliers, victoire et défaite. Retourne faux si l'effet n'est pas de cette famille. */
@@ -22,6 +23,14 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       if (effect.byEvent && !by) break;
       (g.damageModifiers ??= []).push({ controllerId: caster.id, ...(effect.duration === "untilYourNextTurn" ? { untilTurnOf: caster.id } : {}), sourceName, ...(ability?.sourceId ? { sourceCardId: ability.sourceId } : {}), mod: effect.mod, ...(by ? { byCardIds: [by] } : {}), ...(effect.once ? { once: true } : {}) });
       log(g, null, by ? `${sourceName} : la prochaine fois que ${cardName(g, g.cards[by]!)} infligerait des blessures${effect.mod.combat ? " de combat" : ""} ce tour, ${damageOpLabel(effect.mod.op)}.` : `${sourceName} : ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}, ${damageOpLabel(effect.mod.op)}.`);
+      break;
+    }
+    case "costReductionTurn": {
+      const p = g.players[caster.id]!;
+      const list = p.costReductionsTurn?.turn === g.turn.number ? p.costReductionsTurn.list : [];
+      p.costReductionsTurn = { turn: g.turn.number, list: [...list, effect.reduction] };
+      const r = effect.reduction;
+      log(g, null, `${sourceName} : ce tour, les sorts${r.types.length ? ` (${r.types.map(typeFr).join(", ")})` : ""} de ${caster.name} coûtent {${r.amount}} de moins à lancer.`);
       break;
     }
     case "drawShield": {

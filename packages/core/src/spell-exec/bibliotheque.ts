@@ -1555,10 +1555,12 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       if (effect.rest === "bottom") {
         for (const id of bottomOrder(g, source, effects.indexOf(effect), !!effect.randomOrder, rest)) moveCardTo(g, id, "library", "bottom");
         if (effect.randomOrder && g.pendingCast && taken.includes(g.pendingCast.cardId)) g.pendingCast.randomBottom = rest;
+      } else if (effect.rest === "hand") {
+        for (const id of rest) moveCardTo(g, id, "hand", "top");
       } else {
         for (const id of rest) moveCardTo(g, id, "graveyard", "top");
       }
-      const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : "au cimetière";
+      const where = effect.rest === "bottom" ? "au-dessous de sa bibliothèque" : effect.rest === "hand" ? "dans sa main" : "au cimetière";
       log(g, null, `${caster.name} ${effect.reveal ? "révèle" : "regarde"} ${plural(looked.length, "carte")} du dessus de sa bibliothèque, en prend ${taken.length} et met le reste ${where}.`);
       break;
     }
@@ -1571,7 +1573,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "takeMilled": {
-      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && g.cards[id]!.ownerId === caster.id);
+      const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => g.cards[id]?.zone === "graveyard" && (effect.fromAll || g.cards[id]!.ownerId === caster.id));
       for (const id of chosen.slice(0, effect.max ?? 1)) {
         const name = cardName(g, g.cards[id]!);
         if (effect.to === "battlefield") {

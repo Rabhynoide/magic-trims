@@ -462,6 +462,9 @@ export const voteKey = (index: number, seat: number) => -(25000 + index * 10 + s
 /** Défausse imposée (« Each opponent discards a card ») : la clé du choix de chaque joueur concerné. */
 export const discardPlayerKey = (index: number, seat: number) => -(29000 + index * 10 + seat);
 
+/** Every Hope Shall Vanish : la carte choisie dans la main de chaque adversaire (`chooseDiscard` sur plusieurs joueurs), par place. */
+export const chooseDiscardSeatKey = (index: number, seat: number) => -(64000 + index * 10 + seat);
+
 /** Préfixe des options de choix qui sont des mots (options d'un vote). */
 export const WORD_OPTION = "choix:";
 
@@ -781,14 +784,14 @@ export const digSeenKey = (index: number) => -(3000 + index);
 
 
 /** Le texte de la fenêtre qui montre les cartes regardées quand aucune ne peut être prise. */
-export function viewLabel(_what: string, rest: "bottom" | "graveyard" | "top"): string {
+export function viewLabel(_what: string, rest: "bottom" | "graveyard" | "top" | "hand"): string {
   return `Aucune carte à prendre parmi celles-ci (le reste va ${restWhere(rest)})`;
 }
 
 
 /** Où va le reste des cartes regardées, pour les fenêtres de choix. */
-export function restWhere(rest: "bottom" | "graveyard" | "top"): string {
-  return rest === "bottom" ? "au-dessous de ta bibliothèque" : rest === "top" ? "sur ta bibliothèque, dans l'ordre de ton choix" : "au cimetière";
+export function restWhere(rest: "bottom" | "graveyard" | "top" | "hand"): string {
+  return rest === "bottom" ? "au-dessous de ta bibliothèque" : rest === "top" ? "sur ta bibliothèque, dans l'ordre de ton choix" : rest === "hand" ? "dans ta main" : "au cimetière";
 }
 
 
@@ -811,9 +814,9 @@ export const TYPE_FR: Record<string, string> = {
 export const typeFr = (t: string) => t.split(" ").map((w) => TYPE_FR[w] ?? w).join(" ");
 
 
-export function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard"): string {
-  if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
-  if (pick.any) return `Choisis les cartes (${pick.subtype ? `${pick.types.map(typeFr).join(" ou ")} ${pick.subtype}` : pick.types.map(typeFr).join(" ou ")}) à mettre sur le champ de bataille, autant que tu veux (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+export function digPickLabel(pick: DigPick, rest: "bottom" | "graveyard" | "hand"): string {
+  if (pick.to === "cast") return `Tu peux choisir un sort à lancer sans payer son coût de mana (le reste ira ${restWhere(rest)})`;
+  if (pick.any) return `Choisis les cartes (${pick.subtype ? `${pick.types.map(typeFr).join(" ou ")} ${pick.subtype}` : pick.types.map(typeFr).join(" ou ")}) à mettre sur le champ de bataille, autant que tu veux (le reste ira ${restWhere(rest)})`;
   const where = pick.to === "hand" ? "dans ta main" : `sur le champ de bataille${pick.tapped ? " engagée" : ""}${pick.counter ? ` avec un marqueur ${counterLabel(pick.counter)}` : ""}`;
-  return `Tu peux choisir une carte (${[...(pick.types.length ? [pick.types.map(typeFr).join(" ou ")] : []), ...(pick.subtype ? [pick.subtype] : []), ...(pick.subtypes ? [pick.subtypes.join(" ou ")] : []), ...(pick.anyOf ? [pick.anyOf.map((e) => (/^[A-Z]/.test(e) ? e : e.split(" ").map(typeFr).join(" "))).join(" ou ")] : []), ...(pick.colorless ? ["incolore"] : []), ...(pick.minPower !== undefined ? [`de force ${pick.minPower} ou plus`] : [])].join(" ")}) à mettre ${where} (le reste ira ${rest === "bottom" ? "au-dessous de ta bibliothèque" : "au cimetière"})`;
+  return `Tu peux choisir une carte (${[...(pick.types.length ? [pick.types.map(typeFr).join(" ou ")] : []), ...(pick.subtype ? [pick.subtype] : []), ...(pick.subtypes ? [pick.subtypes.join(" ou ")] : []), ...(pick.anyOf ? [pick.anyOf.map((e) => (/^[A-Z]/.test(e) ? e : e.split(" ").map(typeFr).join(" "))).join(" ou ")] : []), ...(pick.colorless ? ["incolore"] : []), ...(pick.minPower !== undefined ? [`de force ${pick.minPower} ou plus`] : [])].join(" ")}) à mettre ${where} (le reste ira ${restWhere(rest)})`;
 }

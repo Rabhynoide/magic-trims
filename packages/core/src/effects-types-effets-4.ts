@@ -141,7 +141,7 @@ export type EffectPart4 =
    * prise (facultative, une carte au plus) en mettre une du type demandé en main ou sur le champ de
    * bataille (avec un marqueur éventuel), le reste dessous ou au cimetière.
    */
-  | { type: "digPicks"; count: number; /** Gishath : « reveal that many cards » (le nombre de l'événement, ici les blessures de combat infligées). */ countEvent?: boolean; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; /** Fomori Vault : « where X is the number of artifacts you control » : le nombre de permanents du filtre que son contrôleur contrôle, à la résolution. */ countPermanents?: PermanentFilter; reveal: boolean; picks: DigPick[]; rest: "bottom" | "graveyard"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
+  | { type: "digPicks"; count: number; /** Gishath : « reveal that many cards » (le nombre de l'événement, ici les blessures de combat infligées). */ countEvent?: boolean; /** Animist's Awakening : « Reveal the top X cards » (le X du sort). */ countX?: boolean; /** Wilfred Mott : le nombre de cartes est celui des marqueurs de ce genre sur la source, à la résolution. */ countersOnSelf?: string; /** Fomori Vault : « where X is the number of artifacts you control » : le nombre de permanents du filtre que son contrôleur contrôle, à la résolution. */ countPermanents?: PermanentFilter; reveal: boolean; picks: DigPick[]; /** `hand` : Your Fate Is Thrice Sealed, « and the rest into your hand ». */ rest: "bottom" | "graveyard" | "hand"; /** « in a random order » (sinon le propriétaire range les cartes, 401.4). */ randomOrder?: boolean }
   /**
    * Roots of Wisdom : rendre en main une carte de son cimetière (cartes meulées juste avant comprises) d'un des
    * types ou sous-types donnés ; `orDraw` : « If you can't, draw a card. »
@@ -150,7 +150,7 @@ export type EffectPart4 =
   | { type: "returnChoose"; kinds: { type?: string; subtype?: string }[]; orDraw?: boolean; to?: "hand" | "battlefield"; maxMv?: number; optional?: boolean; /** Teval : « to the battlefield tapped ». */ tapped?: boolean }
   /** T'Chaka : après une meule, une carte du type demandé parmi les cartes meulées peut aller en main. */
   /** Mole Module : « onto the battlefield » (`to`, `tapped`) ; Transwarp Hub : « up to two artifact cards » (`max`). */
-  | { type: "takeMilled"; types: string[]; to?: "battlefield"; tapped?: boolean; max?: number }
+  | { type: "takeMilled"; types: string[]; to?: "battlefield"; tapped?: boolean; max?: number; /** Your Mistake Is My Triumph : « Each player mills three cards. Then you put a permanent card from among the milled cards onto the battlefield under your control » (parmi les cartes de tous les joueurs, prise obligatoire). */ fromAll?: boolean }
   /**
    * Risen Reef : la carte du dessus, sur le champ de bataille engagée si c'est un terrain (au choix), sinon en main ;
    * `permanent` (N'Yami-Class Mother Ship) : n'importe quelle carte de permanent, sur le champ de bataille dégagée.

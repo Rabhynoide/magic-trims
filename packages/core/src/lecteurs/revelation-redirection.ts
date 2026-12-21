@@ -76,9 +76,10 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     result.effects.push({ type: "castFromHandFree", revealedOf: reveal.who, types: m[1]!.toLowerCase().split(/,? or |, /) });
     return true;
   }
-  if ((m = /^you choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from it$/i.exec(s))) {
+  // Every Hope Shall Vanish : « Choose a nonland card from each of those hands. Those players discard those cards. » (après « each opponent reveals their hand »).
+  if ((m = /^(?:you )?choose an? ((?:nonland|creature|planeswalker|artifact|enchantment|instant|sorcery|land)(?: or (?:creature|planeswalker|artifact|enchantment|instant|sorcery|land))* )?card from (?:it|each of those hands)$/i.exec(s))) {
     const reveal = [...result.effects].reverse().find((e) => e.type === "revealHand");
-    if (reveal && reveal.type === "revealHand") {
+    if (reveal && reveal.type === "revealHand" && (/^you /i.test(s) || /each of those hands$/i.test(s))) {
       result.effects.push({ type: "chooseDiscard", who: reveal.who, types: (m[1] ?? "").trim().toLowerCase().split(/ or /).filter(Boolean) });
       return true;
     }
@@ -94,7 +95,7 @@ export function lireRevelationRedirection(c: Lecture): boolean {
       return true;
     }
   }
-  if (/^that player discards that card$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
+  if (/^(?:that player discards that card|those players discard those cards)$/i.test(s) && result.effects.at(-1)?.type === "chooseDiscard") return true;
   // Exchange of Words : deux créatures choisies, puis leurs zones de texte échangées tant que la source reste sur le champ de bataille.
   if ((m = /^choose two target (.+)$/i.exec(s))) {
     const filter = parsePermanentFilter(m[1]!);

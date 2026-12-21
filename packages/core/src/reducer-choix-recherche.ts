@@ -2,9 +2,10 @@ import { matchesCardInHand, resolveAmount, type Effect, type Target, typeLineMat
 import { looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
 import { creatureStats } from "./combat.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
-import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
+import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, apnapRank, chooseDiscardSeatKey, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
 import { manaOptions } from "./mana.js";
 import { cardName, drawFirstCount, log } from "./reducer-divers.js";
+import { opponentsOf } from "./reducer-degats.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
@@ -141,6 +142,24 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes${effect.type === "search" && effect.differentNames ? " de noms différents" : ""}` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
     for (const id of options) addRevealed(g, g.cards[id]!, [chooser.id]);
     if (hijacker) card.searchedBy = searcher.id;
+  } else if (effect.who === "opponents") {
+    // Every Hope Shall Vanish : « Choose a nonland card from each of those hands » : un choix par adversaire (ordre APNAP), puis toutes les cartes ensemble.
+    const victims = opponentsOf(g, controller.id).sort((a, b) => apnapRank(g, a.id) - apnapRank(g, b.id));
+    for (const [seat, victim] of victims.entries()) {
+      const key = chooseDiscardSeatKey(index, seat);
+      if (card.choices?.[key]) continue;
+      for (const id of victim.zones.hand) addRevealed(g, g.cards[id]!, g.turnOrder);
+      announceReveal(g, victim.id, victim.zones.hand, g.turnOrder, `Main de ${victim.name}`);
+      const choices = victim.zones.hand.filter((id) => (effect.filter ? matchesCardInHand(g, g.cards[id]!, effect.filter, controller.id) : typeOk(id, effect.types)));
+      if (choices.length === 0) {
+        card.choices = { ...(card.choices ?? {}), [key]: [] };
+        continue;
+      }
+      card.cardChoice = { index: key, options: choices, min: 1, max: 1, label: `Choisis la carte que ${victim.name} défausse` };
+      return true;
+    }
+    card.choices = { ...(card.choices ?? {}), [index]: victims.flatMap((_, seat) => card.choices?.[chooseDiscardSeatKey(index, seat)] ?? []) };
+    return false;
   } else {
     const who = effect.who;
     const playerId = typeof who === "object" && "target" in who && legal[who.target] && targets[who.target]?.kind === "player" ? targets[who.target]!.id : undefined;
