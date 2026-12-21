@@ -97,6 +97,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   // Rétrospective, perturbation : lancées depuis le cimetière par `castSpell` (`graveyardCast`).
   if (/^Flashback (?:\{[^}]+\})+$/i.test(line)) return { title: "Rétrospective", status: "auto" };
   if (/^Disturb (?:\{[^}]+\})+$/i.test(line)) return { title: "Perturbation", status: "auto" };
+  if (/^Harmonize (?:\{[^}]+\})+$/i.test(line)) return { title: "Harmonie", status: "auto" };
   if (/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en défaussant une carte", status: "auto" };
   if (/^You may cast this card from your graveyard by removing (?:two|three|four|five|six|seven|eight|nine|ten|\d+) counters from among creatures you control in addition to paying its other costs\.?$/i.test(line)) return { title: "Lancer depuis le cimetière en retirant des marqueurs", status: "auto" };
   if (/^You may cast this card from your graveyard as long as you control an? [A-Z][a-z]+\.?$/.test(line)) return { title: "Lancer depuis le cimetière si tu contrôles un permanent de ce type", status: "auto" };
@@ -162,7 +163,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
   if (/^Max speed\s*[—–-]\s*\{T\}: Add /i.test(line) && manaOptions(typeLine, line).length > 0) return { title: "Capacité de mana (vitesse maximale)", status: "auto" };
   if (/^(?:\w+ — )?\{T\}: For each color among permanents you control, add one mana of that color\.?$/.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Reflecting Pool : le mana dépend de ce que les terrains du joueur pourraient produire.
-  if (/^\{T\}: Add one mana of any (?:type|color) that a (?:land|Gate) (?:you control|an opponent controls) could produce\.?(?: If (?:this creature|~) has an? \S+ counter on it, add (?:two|three) mana of that (?:type|color) instead\.)?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
+  if (/^\{T\}(?:, Pay \d+ life)?: Add one mana of any (?:type|color) that a (?:land|Gate) (?:you control|an opponent controls) could produce\.?(?: If (?:this creature|~) has an? \S+ counter on it, add (?:two|three) mana of that (?:type|color) instead\.)?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Plaza of Heroes, Mox Amber, The Grey Havens : le mana dépend des objets légendaires du joueur.
   if (/^\{T\}: Add one mana of any color among legendary (?:permanents|creatures and planeswalkers) you control\.?$|^\{T\}: Add one mana of any color among legendary creature cards in your graveyard\.?$/i.test(line)) return { title: "Capacité de mana", status: "auto" };
   // Coldsteel Heart, Mirage Mesa : la couleur choisie en arrivant (`chosenType`, lue par `cardManaDetailed`).
@@ -468,7 +469,7 @@ function rawAbilityReport(typeLine: string, oracleText: string, name: string): A
         items.push({ title: keywordHelp.name, text: keywordHelp.help, status: "auto" });
         continue;
       }
-      const keywordLine = /^(?:Flashback|Disturb|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp|Prototype|Plot|Casualty|Replicate|Conspire)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
+      const keywordLine = /^(?:Flashback|Disturb|Harmonize|Kicker|Multikicker|Suspend|Foretell|Evoke|Madness|Escape|Dash|Blitz|Spectacle|Surge|Mutate|Emerge|Prowl|Bestow|Warp|Prototype|Plot|Casualty|Replicate|Conspire)\b/i.test(line) ? permanentLineStatus(line, typeLine, name) : null;
       if (keywordLine && keywordLine.status !== "manual") {
         items.push({ title: keywordLine.title, text: line, status: keywordLine.status });
         continue;

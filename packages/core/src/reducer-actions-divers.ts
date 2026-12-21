@@ -323,6 +323,10 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
       const types = (id: CardInstanceId) => ["Plains", "Island", "Swamp", "Mountain", "Forest"].filter((t) => new RegExp(`\\b${t}\\b`).test(g.cardData[g.cards[id]!.cardId]?.typeLine.split("—")[1] ?? ""));
       if (!types(chosen[0]!).some((t) => chosen.every((id) => types(id).includes(t)))) throw new ActionError("Les terrains choisis doivent partager un type de terrain.");
     }
+    // Shared Summons : « with different names » (nom de chaque carte distinct).
+    if (pending.differentNames && new Set(chosen.map((id) => g.cardData[g.cards[id]!.cardId]?.name)).size !== chosen.length) {
+      throw new ActionError("Les cartes choisies doivent avoir des noms différents.");
+    }
     if (pending.perPlayer && new Set(chosen.map((id) => g.cards[id]!.controllerId)).size !== chosen.length) {
       throw new ActionError("Choisis une seule créature (ou un seul permanent) par joueur.");
     }

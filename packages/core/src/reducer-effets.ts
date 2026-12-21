@@ -157,7 +157,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     }
     if (effect.ifThisWay) {
       c.state.current = effects.indexOf(effect);
-      if (countThisWay(c.state, effect.ifThisWay) === 0) continue;
+      if (countThisWay(c.state, effect.ifThisWay, c.ability?.sourceId ?? source.instanceId) === 0) continue;
     }
     if (effect.ifExiledSubtype && !(c.state.exiledThisWay ?? []).some((id) => g.cards[id] && hasCreatureType(g, g.cards[id]!, effect.ifExiledSubtype!))) continue;
     // Addendum : le sort se résout dans l'étape où il a été lancé ; une phase principale de son lanceur.
@@ -172,9 +172,11 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) continue;
     if (effect.ifPaid === true && !c.state.optionalDone) continue;
     if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
-    if (effect.ifFirstResolution !== undefined) {
-      c.state.firstResolution ??= noteAbilityResolution(g, c.ability);
-      if (c.state.firstResolution !== effect.ifFirstResolution) continue;
+    if (effect.ifFirstResolution !== undefined || effect.ifNthResolution !== undefined) {
+      c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
+      if (effect.ifFirstResolution !== undefined && (c.state.resolutionNumber === 1) !== effect.ifFirstResolution) continue;
+      // Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn ».
+      if (effect.ifNthResolution !== undefined && c.state.resolutionNumber !== effect.ifNthResolution) continue;
     }
     if (effect.ifPaid === false && c.state.optionalDone) continue;
     // Amped Raptor : le sort qui est devenu ce permanent a été lancé depuis la main (noté ce tour dans l'historique des sorts lancés).

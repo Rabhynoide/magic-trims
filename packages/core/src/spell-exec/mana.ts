@@ -1,8 +1,17 @@
 import { creatureStats, isCreature } from "../combat.js";
+import { editCardOf } from "../etat-copie.js";
 import type { Effect } from "../effects.js";
 import { type ManaType, emptyPool, formatMana } from "../mana.js";
 import { log } from "../reducer.js";
 import type { EffectContext } from "./context.js";
+
+const ANY_COLORS: ManaType[] = ["W", "U", "B", "R", "G"];
+
+/** Carpet of Flowers : « if you haven't added mana with this ability this turn » : la source note le tour où une de ses capacités a ajouté du mana. */
+function markManaAdded(g: EffectContext["g"], ability: EffectContext["ability"], count: number): void {
+  const src = ability ? g.cards[ability.sourceId] : undefined;
+  if (src && count > 0) editCardOf(g, src).manaAddedTurn = g.turn.number;
+}
 
 /** Production de mana. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
@@ -28,6 +37,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       log(g, null, `${caster.name} ajoute ${formatMana(effect.mana as ManaType[])}${effect.persist ? " (il reste jusqu'à la fin du tour)" : ""}.`);
       break;
     case "manaAny": {
+      // Capacité déclenchée ou sort (Nissa, Resurgent Animist) : aucune couleur choisie à l'activation, le joueur la choisit maintenant (605.3b ne s'applique pas).
+      if (!ability?.color && !effect.identity && effect.count !== "greatestPower") {
+        if (effect.count > 0) g.pendingMana = { playerId: caster.id, count: effect.count, allowed: [...ANY_COLORS], sourceName, sameColor: true };
+        markManaAdded(g, ability, effect.count);
+        break;
+      }
       const color = ability?.color ?? "B";
       const count =
         effect.count === "greatestPower"
@@ -64,6 +79,12 @@ export function applyManaEffect(c: EffectContext, effect: Effect): boolean {
       if (effect.restrict) {
         for (let i = 0; i < count; i++) (recipient.restrictedMana ??= []).push({ mana: color, subtype: effect.restrict, abilities: false });
         log(g, null, `${recipient.name} ajoute ${formatMana(Array(count).fill(color))} (réservé aux sorts : ${effect.restrict.toLowerCase()}).`);
+        break;
+      }
+      // « X mana of any one color » d'une capacité déclenchée (Carpet of Flowers) : la couleur est choisie à la résolution.
+      if (effect.mana === "any" && !ability?.color) {
+        if (count > 0) g.pendingMana = { playerId: recipient.id, count, allowed: [...ANY_COLORS], sourceName, sameColor: true, ...(effect.persist ? { persist: true } : {}) };
+        markManaAdded(g, ability, count);
         break;
       }
       recipient.manaPool[color] += count;

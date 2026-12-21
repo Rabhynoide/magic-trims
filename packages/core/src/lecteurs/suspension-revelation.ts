@@ -133,6 +133,11 @@ export function lireSuspensionRevelation(c: Lecture): boolean {
     result.effects.push({ type: "revealUntil", types: m[5]!.toLowerCase().split(" or "), ...(m[4] ? { not: true } : {}), to: exile ? "exile" : "hand", ...(exile ? { restExile: true } : {}), ...(m[6] ? { minMv: parseInt(m[6], 10) } : {}), ...(m[1] ? { libraryOf: "event" as const } : {}) });
     return true;
   }
+  // Nissa, Resurgent Animist : « reveal cards from the top of your library until you reveal an Elf or Elemental card » (l'un ou l'autre sous-type).
+  if ((m = /^reveal cards from the top of your library until you reveal an? ([A-Z][a-z]+(?: or [A-Z][a-z]+)+) card$/.exec(s.charAt(0).toLowerCase() + s.slice(1))) && !/^(?:Artifact|Creature|Land|Enchantment|Planeswalker|Instant|Sorcery|Legendary|Battle)\b/.test(m[1]!)) {
+    result.effects.push({ type: "revealUntil", types: [], anyOf: { subtypes: m[1]!.split(" or ") }, to: "hand" });
+    return true;
+  }
   // Time Lord Regeneration : « … until you reveal a Time Lord creature card » ; Gallifrey Council… : « a Doctor card » ;
   // An Unearthly Child : « … until you reveal a Doctor card, a card with doctor's companion, or a Vehicle card ».
   if ((m = /^reveal cards from the top of your library until you reveal (an? (?:Time Lord|[A-Z][a-z]+)(?: (?:creature|artifact|enchantment))? card(?:(?:,| or|, or) an? (?:card with [a-z' ]+?|(?:Time Lord|[A-Z][a-z]+) card))*)$/.exec(s.charAt(0).toLowerCase() + s.slice(1)))) {

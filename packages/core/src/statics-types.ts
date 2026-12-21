@@ -210,7 +210,7 @@ export type StaticAbility =
   /** 722.3a : « This creature enters prepared. » (Adventurous Eater) : il arrive avec la désignation « préparé » (copie du sort préparé en exil, 722.3c). */
   | { kind: "entersPrepared" }
   /** 103.6a, Leyline of Sanctity : « If this card is in your opening hand, you may begin the game with it on the battlefield. » */
-  | { kind: "openingHandBattlefield" }
+  | { kind: "openingHandBattlefield"; /** Gemstone Caverns : « and you're not the starting player ». */ notStarting?: boolean; /** « with a luck counter on it ». */ counter?: string; /** « If you do, exile a card from your hand. » */ exileFromHand?: boolean }
   /**
    * « ~ can't be blocked. » ; `by` : seulement par certaines créatures (« can't be blocked by creatures with power 2
    * or less »).
@@ -407,6 +407,8 @@ export type StaticAbility =
   /** Lier, Disciple of the Drowned : « Each instant and sorcery card in your graveyard has flashback. The flashback cost is equal to that card's mana cost. » ;
    *  Return the Past : « During your turn, … » (`yourTurn`). Rétrospective (702.34a) donnée aux cartes du cimetière du contrôleur (`grantedFlashbackCost`). */
   | { kind: "graveyardFlashback"; types: string[]; yourTurn?: boolean }
+  /** Six : « During your turn, nonland permanent cards in your graveyard have retrace » (702.81). */
+  | { kind: "graveyardRetrace"; what: "nonland permanent" | "permanent" | "nonland"; yourTurn?: boolean }
   /** Aminatou, Veil Piercer : « Each enchantment card in your hand has miracle. Its miracle cost is equal to its mana cost reduced by {4}. » */
   | { kind: "grantMiracle"; type: string; reduce: number }
   /** Ashad, Rassilon : « The first nonlegendary artifact spell you cast each turn has casualty 2 », « Each noncreature spell you cast from exile has conspire » (lu par `grantedSpellKeywords`). */

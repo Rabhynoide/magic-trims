@@ -165,10 +165,18 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
       read.targets.push(tg[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
       qText = `${tg[1]!}your graveyard`;
     }
-    const q = quantityOf(qText, read.targets.length - 1);
+    // Carpet of Flowers : « where X is the number of Islands target opponent controls » : la cible joueur est ajoutée à la lecture, le compte porte sur ses permanents.
+    const owned = !tg && read.targets.length === 0 ? /^the number of (.+?) target (player|opponent) controls$/i.exec(qText) : null;
+    // Le nom au pluriel (« Islands ») se lit au singulier pour `countOf` (« Island you control » : `perPermanent`).
+    const per = owned ? countOf(`${owned[1]!.replace(/s$/i, "")} you control`) : null;
+    let q: Amount | null;
+    if (owned && per && typeof per === "object" && "perPermanent" in per && !per.all) {
+      read.targets.push(owned[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
+      q = { ...per, ofPlayer: 0 };
+    } else q = quantityOf(qText, read.targets.length - 1);
     if (q && typeof q === "object" && "q" in q && "graveyard" in q.q && ofTarget !== undefined) q.q.graveyard.of = ofTarget;
     else if (ofTarget !== undefined) return null;
-    if (!q || (typeof q === "object" && "perPermanent" in q && OTHER_PLAYER.test(m[2]!))) return null;
+    if (!q || (typeof q === "object" && "perPermanent" in q && q.ofPlayer === undefined && OTHER_PLAYER.test(m[2]!))) return null;
     let n = 0;
     for (const e of read.effects) {
       for (const slot of slots(e)) {

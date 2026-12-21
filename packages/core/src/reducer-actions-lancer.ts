@@ -466,8 +466,21 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (effects?.payLifeX && x === undefined) throw new ActionError(`Choisis X, les PV à payer pour lancer ${name}.`);
     if (lifeX > actor.life) throw new ActionError(`Tu n'as que ${actor.life} PV : X ne peut pas dépasser ${actor.life}.`);
     // Improvise : chaque artefact engagé paie {1} du coût générique.
+    // Harmonie (702.180a-b) : on peut engager une créature dégagée ; le coût total baisse d'autant de mana générique que sa force.
+    let harmonizeTapped: CardInstance | undefined;
+    if (gyCast?.harmonize && tapCost) {
+      harmonizeTapped = getCard(g, tapCost);
+      if (harmonizeTapped.zone !== "battlefield" || harmonizeTapped.controllerId !== actor.id || harmonizeTapped.tapped || !isCreature(g, harmonizeTapped)) {
+        throw new ActionError("Harmonie : il faut engager une créature dégagée que tu contrôles.");
+      }
+      reduction += Math.max(0, creatureStats(g, harmonizeTapped).power);
+    }
     const improvised = improviseCards(g, actor, card, (faceData?.oracleText ?? data.oracleText) + (spellGrants.includes("Improvise") ? "\nImprovise" : ""), improvise ?? [], paidCost, xValue);
     for (const c of improvised) tapCard(g, c);
+    if (harmonizeTapped) {
+      tapCard(g, harmonizeTapped);
+      log(g, actor.id, `${actor.name} engage ${cardName(g, harmonizeTapped)} (harmonie : coût réduit de {${Math.max(0, creatureStats(g, harmonizeTapped).power)}}).`);
+    }
     if (improvised.length > 0) log(g, actor.id, `${actor.name} engage ${improvised.map((c) => cardName(g, c)).join(", ")} (amélioration).`);
     // Fouille (702.66a) : chaque carte exilée de son cimetière paie {1} du coût générique.
     const delved = delveCards(g, actor, card, faceData?.oracleText ?? data.oracleText, delve ?? [], paidCost, xValue, tax - reduction - improvised.length);

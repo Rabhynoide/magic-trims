@@ -280,6 +280,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if ((m = /^(during your turn, )?each (instant and sorcery|instant|sorcery) card in your graveyard has flashback\. (?:the|its) flashback cost is equal to (?:its|that card's) mana cost$/i.exec(l))) {
     return { kind: "graveyardFlashback", types: m[2]!.toLowerCase().split(" and "), ...(m[1] ? { yourTurn: true } : {}) };
   }
+  // Six : « During your turn, nonland permanent cards in your graveyard have retrace. » (cast depuis le cimetière en défaussant un terrain, 702.81a).
+  if ((m = /^(during your turn, )?(nonland permanent|permanent|nonland) cards in your graveyard have retrace$/i.exec(l))) {
+    return { kind: "graveyardRetrace", what: m[2]!.toLowerCase() as "nonland permanent" | "permanent" | "nonland", ...(m[1] ? { yourTurn: true } : {}) };
+  }
   // Young Deathclaws : « Each creature card in your graveyard has scavenge. The scavenge cost is equal to its mana cost. »
   if ((m = /^each (creature|artifact|enchantment) card in your graveyard has scavenge\. the scavenge cost is equal to its mana cost$/i.exec(l))) return { kind: "graveyardScavenge", types: [m[1]!.toLowerCase()] };
   if ((m = /^each (nonland|artifact|creature|enchantment|instant|sorcery|instant and sorcery|permanent) card in your graveyard has escape\. the escape cost is equal to the card's mana cost plus exile (\w+) other cards from your graveyard$/i.exec(l)) && NUMBER_WORDS[m[2]!.toLowerCase()]) {
@@ -491,7 +495,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   // Abandoned Campground : « This land enters tapped unless a player has 13 or less life. »
   if ((m = /^~ enters tapped unless a player has (\d+) or less life$/i.exec(l))) return { kind: "entersTapped", unlessAnyLifeAtMost: parseInt(m[1]!, 10) };
   // 103.6a : Leylines.
-  if (/^if (?:~|this card) is in your opening hand, you may begin the game with (?:it|~) on the battlefield$/i.test(l)) return { kind: "openingHandBattlefield" };
+  // Gemstone Caverns : « … and you're not the starting player, you may begin the game with ~ on the battlefield with a luck counter on it. If you do, exile a card from your hand. »
+  if ((m = /^if (?:~|this card) is in your opening hand( and you're not the starting player)?, you may begin the game with (?:it|~) on the battlefield(?: with an? ([a-z]+) counter on it)?(?:\. if you do, (exile a card from your hand))?$/i.exec(l))) {
+    return { kind: "openingHandBattlefield", ...(m[1] ? { notStarting: true } : {}), ...(m[2] ? { counter: m[2].toLowerCase() } : {}), ...(m[3] ? { exileFromHand: true } : {}) };
+  }
   // 722.3a : « This creature enters prepared. »
   if (/^~ enters prepared$/i.test(l)) return { kind: "entersPrepared" };
   if ((m = /^~ enters tapped unless your opponents control (\w+) or more lands$/i.exec(l))) {

@@ -95,6 +95,13 @@ export function flashbackCost(data: CardData | undefined, faceIndex = 0): string
 }
 
 
+/** « Harmonize {X}{G}{G}{G}{G} » (702.180) : le coût pour lancer la carte depuis le cimetière, ou `null`. */
+export function harmonizeCost(data: CardData | undefined, faceIndex = 0): string | null {
+  const text = data?.faces?.[faceIndex]?.oracleText ?? data?.oracleText ?? "";
+  return /^Harmonize ((?:\{[^}]+\})+)/m.exec(text)?.[1] ?? null;
+}
+
+
 /** « Disturb {2}{U} » (702.146) : le coût pour lancer la face arrière depuis le cimetière, ou `null`. */
 export function disturbCost(data: CardData | undefined): string | null {
   const text = data?.faces?.[0]?.oracleText ?? data?.oracleText ?? "";

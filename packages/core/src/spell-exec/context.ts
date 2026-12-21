@@ -87,7 +87,7 @@ interface EffectState {
   /** Un coût facultatif (« you may pay … {E} », « you may tap X … ») a été payé : « If you do, … » (`ifPaid`). */
   optionalDone?: boolean;
   /** Zimone : « the first time this ability has resolved this turn » (calculé une fois par résolution). */
-  firstResolution?: boolean;
+  resolutionNumber?: number;
   /** Treasure Map : « Then if there are three or more landmark counters on it, remove those counters, … » (condition vérifiée une fois). */
   selfCountersHeld?: boolean;
   /** L'indice de l'effet en cours de résolution. */
@@ -242,7 +242,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           return opponentsOf(g, caster.id).filter((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!)).length < mine).length;
         }
         if ("eventAmount" in q) return eventAmount;
-        if ("thisWay" in q) return countThisWay(state, q.thisWay);
+        if ("thisWay" in q) return countThisWay(state, q.thisWay, ability?.sourceId ?? source.instanceId);
         if ("count" in q) return countValue(g, q.count, self ?? source);
         if ("blockingSelf" in q) {
           // Les bloqueurs encore sur le champ de bataille au moment de la résolution (608.2h).
@@ -554,8 +554,9 @@ export type EffectContext = ReturnType<typeof makeEffectContext>;
  * « … this way » : le nombre de cartes de ce genre déplacées par l'effet précédent le plus récent qui en a déplacé
  * (« Destroy all creatures. You gain 1 life for each creature destroyed this way. »).
  */
-export function countThisWay(state: EffectState, w: ThisWay): number {
+export function countThisWay(state: EffectState, w: ThisWay, sourceId?: string): number {
   const fits = (m: MoveRecord) =>
+    !(w.other && m.cardId === sourceId) &&
     (!w.from || m.from === w.from) &&
     (!w.to || m.to === w.to) &&
     (w.types ?? []).every((t) => new RegExp(`\\b${t}\\b`, "i").test(m.typeLine)) &&

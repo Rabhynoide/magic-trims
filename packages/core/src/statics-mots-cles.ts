@@ -2,6 +2,7 @@ import { characteristicsBeforePT } from "./layers.js";
 import { MAX_HAND_SIZE } from "./turn.js";
 import { ALL_MUST_BLOCK, ATTACKS_EACH_COMBAT, BLOCKS_EACH_COMBAT, MUST_BE_BLOCKED, mustBeBlockedBySubtype, selfToTilde } from "./text.js";
 import { isCreature } from "./combat.js";
+import { RE_TYPE_PERMANENT } from "./motifs-types.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { battlefield, emblems, staticsOf, staticsOfData, staticsOfKind, staticsOfOrEmblem } from "./statics-acces.js";
 import { matchesFilter } from "./statics-comptage.js";
@@ -437,4 +438,23 @@ export function grantedFlashbackCost(g: GameState, card: CardInstance): string |
     }
   }
   return null;
+}
+
+
+/** Retracer donné (702.81) à une carte du cimetière par un permanent de son propriétaire (Six : « During your turn, nonland permanent cards in your graveyard have retrace »). */
+export function grantedRetrace(g: GameState, card: CardInstance): boolean {
+  if (card.zone !== "graveyard") return false;
+  const data = g.cardData[card.cardId];
+  const typeLine = data?.faces?.[0]?.typeLine ?? data?.typeLine ?? "";
+  for (const src of battlefield(g)) {
+    if (src.controllerId !== card.ownerId) continue;
+    for (const st of staticsOf(g, src)) {
+      if (st.kind !== "graveyardRetrace") continue;
+      if (st.yourTurn && g.turn.activePlayerId !== card.ownerId) continue;
+      const land = /\bLand\b/.test(typeLine);
+      const permanent = RE_TYPE_PERMANENT.test(typeLine);
+      if (st.what === "permanent" ? permanent : st.what === "nonland" ? !land : permanent && !land) return true;
+    }
+  }
+  return false;
 }

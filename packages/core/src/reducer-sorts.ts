@@ -69,16 +69,16 @@ export function controlsCommander(g: GameState, playerId: PlayerId): boolean {
  * Zimone, Mystery Unraveler : note qu'une capacité de ce permanent se résout ; `true` si c'est la première fois ce tour
  * (le même objet : un permanent revenu sur le champ de bataille est un nouvel objet, 400.7).
  */
-export function noteAbilityResolution(g: GameState, ability: CardInstance["ability"]): boolean {
+export function noteAbilityResolution(g: GameState, ability: CardInstance["ability"]): number {
   let src = ability ? g.cards[ability.sourceId] : undefined;
-  if (!ability || !src) return true;
+  if (!ability || !src) return 1;
   const moves = ability.sourceMoves ?? src.moves ?? 0;
   const rec: { turn: number; moves: number; indices: number[] } = src.resolvedAbilities?.turn === g.turn.number && src.resolvedAbilities.moves === moves ? src.resolvedAbilities : { turn: g.turn.number, moves, indices: [] };
-  const first = !rec.indices.includes(ability.index);
-  if (first) rec.indices.push(ability.index);
+  // Une entrée par résolution : le rang de cette résolution ce tour (« the first / second time this ability has resolved this turn »).
+  rec.indices.push(ability.index);
   src = editCardOf(g, src);
   src.resolvedAbilities = rec;
-  return first;
+  return rec.indices.filter((i) => i === ability.index).length;
 }
 
 

@@ -3,7 +3,7 @@ import { playerCounterCount } from "./reducer-permanents.js";
 import { classLevelText, renameSelf } from "./text.js";
 import { parseToken, type CopyExcept } from "./effects.js";
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
-import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
+import { graveyardCounterCost, staticConditionHolds, countersForbiddenOn, playersCantGetCounters, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, disturbCost, escapeGranted, escapeCost, staticsOf, staticsOfKind, aftermathFace } from "./statics.js";
 import { withLayerScope } from "./layers.js";
 import { resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, isCreature } from "./combat.js";
@@ -360,9 +360,9 @@ export function graveyardCastOption(
   g: GameState,
   card: CardInstance,
   actor: PlayerState,
-  kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | undefined,
+  kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize" | undefined,
   permission: CardInstance["castPermission"],
-): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number } | undefined {
+): { mana: string; reason: string; face?: number; exile: boolean; escapeN?: number; discard?: boolean; discardLand?: boolean; removeCounters?: number; harmonize?: boolean } | undefined {
   if (!kind || permission) return undefined;
   if (card.zone !== "graveyard" || card.ownerId !== actor.id) throw new ActionError("Cette carte n'est pas dans ton cimetière.");
   const data = g.cardData[card.cardId]!;
@@ -378,6 +378,12 @@ export function graveyardCastOption(
     const face = aftermathFace(data);
     if (face === null) throw new ActionError(`${name} n'a pas d'après-coup (aftermath).`);
     return { mana: data.faces![face]!.manaCost ?? "", reason: "après-coup (aftermath)", face, exile: true };
+  }
+  // Harmonie (harmonize, 702.180a) : depuis le cimetière pour son coût d'harmonie ; la carte est exilée si elle quitte la pile.
+  if (kind === "harmonize") {
+    const cost = harmonizeCost(data, 0);
+    if (!cost) throw new ActionError(`${name} n'a pas d'harmonie (harmonize).`);
+    return { mana: cost, reason: "harmonie (harmonize)", exile: true, harmonize: true };
   }
   if (kind === "disturb") {
     const cost = disturbCost(data);
@@ -397,7 +403,7 @@ export function graveyardCastOption(
     // Saut (jump-start, 702.133a) : défausser une carte en plus ; exilée ensuite si elle devait quitter la pile.
     if (/^Jump-start\b/m.test(text) || card.jumpStartTurn === g.turn.number) return { mana, reason: "saut (jump-start)", exile: true, discard: true };
     // Retracer (retrace, 702.81a) : défausser une carte de terrain en plus.
-    if (/^Retrace\b/m.test(text)) return { mana, reason: "retracer (retrace)", exile: false, discard: true, discardLand: true };
+    if (/^Retrace\b/m.test(text) || grantedRetrace(g, card)) return { mana, reason: "retracer (retrace)", exile: false, discard: true, discardLand: true };
     if (!/^You may cast this card from your graveyard by discarding a card in addition to paying its other costs\.?$/im.test(data.faces?.[0]?.oracleText ?? data.oracleText)) {
       throw new ActionError(`${name} ne se lance pas depuis le cimetière en défaussant une carte.`);
     }

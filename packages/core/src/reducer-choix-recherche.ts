@@ -116,7 +116,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
       const v = parseInt(String(printed ?? "0"), 10) || 0;
       return effect.stat.cmp === "le" ? v <= effect.stat.n : v >= effect.stat.n;
     };
-    const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
+    const fits = (id: CardInstanceId) => ((typeOk(id, effect.types) && (!effect.basic || isBasic(id)) && manaOk(id)) || (!!effect.orTypes && typeOk(id, effect.orTypes)) || (!!effect.orBasicLand && typeOk(id, ["land"]) && isBasic(id))) && nameOk(id) && (!effect.legendary || isLegendary(id)) && (!effect.nonlegendary || !isLegendary(id)) && (!effect.snow || isSnow(id)) && mvOk(id) && colorOk(id) && statOk(id);
     // Finale of Devastation : « Search your library and/or graveyard » : le joueur dit d'abord où il cherche (701.19 : seule une bibliothèque fouillée est mélangée).
     const zones = effect.alsoGraveyard && !libraryOwner ? searchZones(card, index) : "library";
     if (!zones) {
@@ -126,14 +126,14 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     options = zones === "graveyard" ? [] : (libraryOwner ?? searcher).zones.library.filter(fits);
     if (zones !== "library") options.push(...searcher.zones.graveyard.filter(fits));
     const what = [
-      effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
+      effect.basic ? `terrain de base${effect.orTypes ? ` ou ${effect.orTypes.join(", ")}` : ""}` : [effect.legendary ? "légendaire" : "", effect.nonlegendary ? "non légendaire" : "", effect.snow ? "de neige" : "", effect.colorless ? "incolore" : "", effect.types.join(", "), effect.colors ? effect.colors.map((c) => ({ W: "blanche", U: "bleue", B: "noire", R: "rouge", G: "verte" })[c] ?? c).join(" ou ") : ""].filter(Boolean).join(" "),
       effect.stat ? `${effect.stat.stat === "power" ? "force" : "endurance"} ${effect.stat.n} ou ${effect.stat.cmp === "le" ? "moins" : "plus"}` : "",
       mv ? `valeur de mana ${mv.cmp === "lt" ? "inférieure à" : mv.cmp === "eq" ? "égale à" : mv.cmp === "ge" ? "au moins" : "au plus"} ${bound}` : "",
     ]
       .filter(Boolean)
       .join(", ");
     const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card.xValue ?? 0)) : (effect.count ?? 1);
-    label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
+    label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes${effect.type === "search" && effect.differentNames ? " de noms différents" : ""}` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
     for (const id of options) addRevealed(g, g.cards[id]!, [chooser.id]);
     if (hijacker) card.searchedBy = searcher.id;
   } else {
@@ -157,7 +157,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     card.choices = { ...(card.choices ?? {}), [index]: [] };
     return false;
   }
-  card.cardChoice = { index, options, min, max: maxPick, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
+  card.cardChoice = { index, options, min, max: maxPick, label, ...(effect.type === "search" && effect.sameLandType ? { sameLandType: true } : {}), ...(effect.type === "search" && effect.differentNames ? { differentNames: true } : {}), ...(chooser.id !== controller.id ? { playerId: chooser.id } : {}) };
   // Le choix se fait pendant la résolution (608.2) : la résolution est annoncée d'abord, une seule fois.
   if (!card.resolveAnnounced) {
     log(g, null, card.ability ? `La capacité de ${card.ability.sourceName} se résout.` : `${cardName(g, card)} se résout.`);

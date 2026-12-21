@@ -458,7 +458,7 @@ export function thisWayOf(text: string): ThisWay | null {
     const rest = thisWayOf(sub[2]!);
     return rest ? { ...rest, types: [...(rest.types ?? []), sub[1]!] } : null;
   }
-  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
+  const m = /^((?:(?:non)?(?:creature|artifact|enchantment|land|planeswalker|instant|sorcery|legendary|token) )*)(cards?|creatures?|permanents?|lands?|artifacts?|enchantments?)(?: that)? (exiled|destroyed|sacrificed|discarded|milled|died|returned|put into (?:a|your) graveyard)(?: from (?:their|your|its owner's|his or her) (hand|graveyard|library))? this way$/i.exec(text.trim());
   if (!m) return null;
   const types: string[] = [];
   const notTypes: string[] = [];
@@ -471,6 +471,7 @@ export function thisWayOf(text: string): ThisWay | null {
     verb === "exiled" ? { to: "exile", ...(zone ? { from: zone } : {}) }
     : verb === "discarded" ? { from: "hand", to: "graveyard" }
     : verb === "milled" ? { from: "library", to: "graveyard" }
+    : verb === "returned" ? { from: "battlefield", to: "hand" } // Arid Archway : « returned this way » (renvoyé du champ de bataille dans la main).
     : /^put into (?:a|your) graveyard$/.test(verb) ? { to: "graveyard" } // Dread Summons : d'où qu'elle vienne.
     : { from: "battlefield", to: "graveyard" };
   if (verb === "died" && !types.includes("creature")) types.push("creature");

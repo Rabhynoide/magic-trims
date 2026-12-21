@@ -121,7 +121,7 @@ export type GameAction =
       /** Convoke (702.51) : les créatures engagées ; chacune paie {1} ou un mana de sa couleur. */
       convoke?: CardInstanceId[];
       /** Lancer depuis son cimetière : rétrospective (flashback), perturbation (disturb, face arrière) ou échappée (escape, Underworld Breach). */
-      graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters";
+      graveyardCast?: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize";
       /** Raccord (splice onto Arcane, 702.47) : les cartes de la main dont le texte s'ajoute au sort Arcane (elles restent en main). */
       splice?: CardInstanceId[];
       /** Fusion (702.102) : lancer les deux moitiés d'une carte scindée avec « Fuse », depuis la main. */
