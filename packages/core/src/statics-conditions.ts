@@ -33,6 +33,19 @@ export function parseStaticCondition(text: string): StaticCondition | null {
     const sub = m[1] === "creature" ? undefined : m[1]!;
     return { kind: "count", count: { kind: "diedThisTurn", whose: m[2] === "your" ? "you" : "opponents", ...(sub ? { subtype: sub } : {}) }, min: 1 };
   }
+  // Dark Wings Bring Your Downfall : « two or more creatures died under your control this turn ».
+  if ((m = /^(\w+) or more creatures died under (your|an opponent's) control this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) {
+    return { kind: "count", count: { kind: "diedThisTurn", whose: m[2]!.toLowerCase() === "your" ? "you" : "opponents" }, min: numberOf(m[1]!)! };
+  }
+  // Nothing Can Stop Me Now : « you've been dealt 5 or more damage this turn ».
+  if ((m = /^you(?:'ve| have) been dealt (\w+) or more damage this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "damageTakenThisTurn", min: numberOf(m[1]!)! };
+  // Mine Is the Only Truth : « you drew a card last turn » (le tour précédent, quel qu'en soit le joueur actif).
+  if (/^you drew a card last turn$/i.test(t)) return { kind: "player", whose: "you", stat: "drewLastTurn", min: 1 };
+  // I Know All, I See All : « three or more cards were put into your graveyard this turn from anywhere ».
+  if ((m = /^(\w+) or more cards were put into your graveyard (?:from anywhere this turn|this turn from anywhere)$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "cardsToGraveyardThisTurn", min: numberOf(m[1]!)! };
+  // Archenemy, au tour de l'équipe adverse : « they cast four or more spells this turn » (les adversaires ensemble) ; « that player has less than half their starting life total » (le joueur actif).
+  if ((m = /^they cast (\w+) or more spells this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "opponentsTotal", stat: "castThisTurn", min: numberOf(m[1]!)! };
+  if (/^that player has less than half their starting life total$/i.test(t)) return { kind: "player", whose: "active", stat: "belowHalfStartingLife", min: 1 };
   // ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ».
   if ((m = /^the number of (.+?) is greater than the number of (.+)$/i.exec(t))) {
     const a = parseCount(m[1]!);
@@ -323,6 +336,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         if (cond.stat === "energySpentThisTurn") return p.energySpent?.turn === g.turn.number ? p.energySpent.amount : 0;
         if (cond.stat === "colorNoncombatDamageThisTurn") return p.noncombatDamageByColor?.turn === g.turn.number ? (p.noncombatDamageByColor.byColor[cond.color ?? ""] ?? 0) : 0;
         if (cond.stat === "damageTakenThisTurn") return p.damageTakenThisTurn?.turn === g.turn.number ? p.damageTakenThisTurn.total : 0;
+        if (cond.stat === "drewLastTurn") return (p.drawTurns ?? []).includes(g.turn.number - 1) ? 1 : 0;
+        if (cond.stat === "cardsToGraveyardThisTurn") return p.cardsToGraveyardThisTurn?.turn === g.turn.number ? p.cardsToGraveyardThisTurn.count : 0;
         if (cond.stat === "creatureCardsToGraveyardThisTurn") return p.creatureCardsToGraveyardThisTurn?.turn === g.turn.number ? p.creatureCardsToGraveyardThisTurn.count : 0;
         if (cond.stat === "descendedThisTurn") return p.descendedThisTurn?.turn === g.turn.number ? p.descendedThisTurn.count : 0;
         if (cond.stat === "creaturesEnteredThisTurn") return p.creaturesEnteredThisTurn?.turn === g.turn.number ? p.creaturesEnteredThisTurn.count : 0;
@@ -331,6 +346,9 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
         return cond.stat === "life" ? p.life : cond.stat === "hand" ? p.zones.hand.length : p.zones.graveyard.length;
       };
       if (cond.whose === "you") return within(value(source.controllerId));
+      if (cond.whose === "active") return within(value(g.turn.activePlayerId));
+      const opponents = g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId));
+      if (cond.whose === "opponentsTotal") return within(opponents.reduce((s, id) => s + value(id), 0));
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && within(value(id)));
     }
     case "creatureDied":

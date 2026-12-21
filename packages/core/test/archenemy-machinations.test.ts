@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { createGame } from "../src/setup.js";
 import { landPlaysAllowed } from "../src/statics-restrictions.js";
+import { grantedAbilityTexts } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
 import { applyAction, type GameAction } from "./preparation.js";
 import { endTurn, fakeCard, fakeDeck, keepAllHands } from "./helpers.js";
@@ -194,5 +195,88 @@ describe("Archenemy : autres phrases", () => {
     expect(g.turn.activePlayerId).toBe("p2");
     expect(g.players.p1!.skipUntapSteps).toBeUndefined();
     expect(g.extraTurnRules).toBeUndefined();
+  });
+});
+
+/** Machination face visible de p1, mise en marche en tête de pioche puis résolue. */
+const faceUp = (g: GameState) => g.players.p1!.zones.command.map((c) => g.cardData[g.cards[c]!.cardId]!.name).filter((n) => !/Commander$/.test(n));
+const abandoned = (g: GameState, name: string) => g.log.some((l) => l.message.includes(`abandonne la machination ${name}`));
+/** Termine le tour du joueur actif, en résolvant ce qui se déclenche en chemin. */
+function passTurn(g: GameState): GameState {
+  const active = g.turn.activePlayerId;
+  for (let i = 0; i < 8 && g.turn.activePlayerId === active; i++) g = settle(endTurn(g, active));
+  return g;
+}
+/** Va jusqu'à l'étape de fin du tour en cours, et résout ce qui s'y déclenche. */
+function toEndStep(g: GameState): GameState {
+  for (let i = 0; i < 12 && g.turn.step !== "end"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+  return settle(g);
+}
+
+describe("Archenemy : conditions d'abandon des machinations « Ongoing »", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["Because I Have Willed It", "Dark Wings Bring Your Downfall", "Mine Is the Only Truth", "Nothing Can Stop Me Now", "You Cannot Hide from Me", "I Know All, I See All", "I Am Untouchable", "My Champion Stands Supreme"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  it("Nothing Can Stop Me Now : abandonnée à l'étape de fin si l'archenemy a subi 5 blessures ce tour, pas avant", () => {
+    let g = setInMotion(archenemyGame(["Nothing Can Stop Me Now"]));
+    expect(faceUp(g)).toEqual(["Nothing Can Stop Me Now"]);
+    g = structuredClone(g);
+    g.players.p1!.damageTakenThisTurn = { turn: g.turn.number, total: 4 };
+    g = toEndStep(g);
+    expect(abandoned(g, "Nothing Can Stop Me Now")).toBe(false);
+    g = endTurn(g, "p1");
+    g = structuredClone(g);
+    g.players.p1!.damageTakenThisTurn = { turn: g.turn.number, total: 5 };
+    g = toEndStep(g);
+    expect(abandoned(g, "Nothing Can Stop Me Now")).toBe(true);
+    expect(faceUp(g)).toEqual([]);
+  });
+
+  it("Dark Wings Bring Your Downfall : abandonnée quand deux créatures de l'archenemy sont mortes ce tour", () => {
+    let g = archenemyGame(["Dark Wings Bring Your Downfall"]);
+    g = put(g, "p1", creature("Ours A"), 0);
+    g = put(g, "p1", creature("Ours B"), 0);
+    g = setInMotion(g);
+    for (const id of creaturesOf(g, "p1")) g = act(g, "p1", { type: "moveCard", cardId: id, to: "graveyard" });
+    g = toEndStep(g);
+    expect(abandoned(g, "Dark Wings Bring Your Downfall")).toBe(true);
+  });
+
+  it("You Cannot Hide from Me : abandonnée à l'étape de fin d'un adversaire sous la moitié de ses PV de départ", () => {
+    let g = setInMotion(archenemyGame(["You Cannot Hide from Me"]));
+    g = passTurn(g);
+    expect(g.turn.activePlayerId).not.toBe("p1");
+    g = toEndStep(g);
+    expect(abandoned(g, "You Cannot Hide from Me")).toBe(false);
+    g = passTurn(g);
+    g = passTurn(setInMotion(g));
+    g = act(g, "p1", { type: "adjustLife", playerId: g.turn.activePlayerId, delta: -31 });
+    g = toEndStep(g);
+    expect(abandoned(g, "You Cannot Hide from Me")).toBe(true);
+  });
+
+  it("I Know All, I See All : l'archenemy dégage ses permanents pendant l'étape de dégagement adverse", () => {
+    let g = archenemyGame(["I Know All, I See All"]);
+    g = put(g, "p1", land("Forêt"), 0);
+    g = setInMotion(g);
+    const forest = g.players.p1!.zones.battlefield.find((id) => g.cardData[g.cards[id]!.cardId]!.name === "Forêt")!;
+    g = act(g, "p1", { type: "setTapped", cardIds: [forest], tapped: true });
+    g = endTurn(g, "p1");
+    expect(g.turn.activePlayerId).not.toBe("p1");
+    expect(g.cards[forest]!.tapped).toBeFalsy();
+  });
+
+  it("My Champion Stands Supreme : le commandant a la garde {2} ; abandonnée quand il quitte le champ de bataille", () => {
+    let g = archenemyGame(["My Champion Stands Supreme"]);
+    const cmd = g.players.p1!.zones.command.find((id) => g.cards[id]!.isCommander)!;
+    g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "battlefield", force: true });
+    g = setInMotion(g);
+    expect(grantedAbilityTexts(g, g.cards[cmd]!)).toContain("Ward {2}");
+    g = act(g, "p1", { type: "moveCard", cardId: cmd, to: "exile" });
+    g = act(g, "p1", { type: "commanderZone", cardId: cmd, accept: false });
+    g = settle(g);
+    expect(abandoned(g, "My Champion Stands Supreme")).toBe(true);
   });
 });

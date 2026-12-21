@@ -1,7 +1,7 @@
 import { NUMBER_WORDS } from "./text.js";
 import type { CardData, CardInstance, GameState, PlayerId } from "./types.js";
 import { type KickerInfo } from "./statics-mots-cles.js";
-import { battlefield, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
+import { battlefield, commandObjectsOf, emblems, staticsOf, staticsOfKind, staticsOfData, staticsOfOrEmblem } from "./statics-acces.js";
 import { type StaticAbility } from "./statics-types.js";
 import { cardTypeLine, countValue, matchesFilter } from "./statics-comptage.js";
 import { areTeammates } from "./modes.js";
@@ -155,10 +155,11 @@ export function entersPrepared(data: CardData | undefined, faceIndex: number): b
 /** Les permanents que ce joueur dégage pendant l'étape de dégagement des autres (Drumbellower). */
 export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstance[] {
   const out = new Set<CardInstance>();
-  for (const id of g.players[playerId]!.zones.battlefield) {
-    const src = g.cards[id]!;
-    for (const st of staticsOf(g, src)) {
+  // Machination face visible (904.8) : ses statiques jouent depuis la zone de commandement.
+  for (const src of [...g.players[playerId]!.zones.battlefield.map((id) => g.cards[id]!), ...commandObjectsOf(g, playerId)]) {
+    for (const st of src.zone === "command" ? staticsOfOrEmblem(g, src) : staticsOf(g, src)) {
       if (st.kind !== "untapEachOtherTurn") continue;
+      if (st.opponentsOnly && areTeammates(g, playerId, g.turn.activePlayerId)) continue;
       for (const cid of g.players[playerId]!.zones.battlefield) {
         const c = g.cards[cid]!;
         if (c.tapped && matchesFilter(g, c, st.filter, src)) out.add(c);
