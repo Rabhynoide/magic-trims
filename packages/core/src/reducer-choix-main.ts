@@ -246,6 +246,10 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
       card.cardChoice = { index, options, min: 0, max: 1, label: "Tu peux choisir un sort avec la suspension de ta main à lancer en payant son coût de suspension" };
       return true;
     }
+    if ((effect.count ?? 1) > 1) {
+      card.cardChoice = { index, options, min: 0, max: Math.min(effect.count!, options.length), label: `Tu peux choisir jusqu'à ${effect.count} sorts de ta main à lancer sans payer leur coût de mana, l'un après l'autre` };
+      return true;
+    }
     card.cardChoice = { index, options, min: 0, max: 1, label: `Tu peux choisir un sort${effect.types ? ` (${effect.types.map((ty) => TYPE_FR[ty] ?? ty).join(" ou ")})` : ""}${effect.subtype ? ` ${effect.subtype}` : ""}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""} de ta main à lancer sans payer son coût de mana` };
     return true;
   }

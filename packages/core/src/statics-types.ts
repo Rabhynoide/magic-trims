@@ -822,6 +822,8 @@ export type CountSpec =
   | { kind: "energySpentThisTurn" }
   /** « your life total ». */
   | { kind: "lifeTotal" }
+  /** You Will Know True Suffering : « your commander's mana value » (903.3e : où qu'il soit ; avec deux commandants, la plus grande). */
+  | { kind: "commanderManaValue" }
   /** Mortal Flesh Is Weak : « the lowest life total among your opponents » (`highest` : « the highest … »). */
   | { kind: "opponentLife"; which: "lowest" | "highest" }
   /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */

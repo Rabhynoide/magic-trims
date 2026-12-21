@@ -507,6 +507,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\byou may transform (?:~|it)\.?$/i, "")
     // Delina : « … You may roll again » (706.3c) : choix fait à la résolution par l'effet `rollAgain`.
     .replace(/\byou may roll again\.?$/i, "")
+    // Power Without Equal : « If you control six or more lands, you may cast up to three spells from your hand without paying their mana costs » (choix à la résolution, `castFromHandFree.count`).
+    .replace(/\. If you control \w+ or more lands, you may cast up to \w+ spells from your hand without paying their mana costs\.?$/i, ".")
     // This World Belongs to Me : « draw two cards. You may play an additional land this turn » : une permission (`extraLandPlay`), pas un choix à la résolution.
     .replace(/\. You may play an additional land this turn\.?$/i, ".")
     // The Seventh Doctor : « If they guessed wrong, you may cast it without paying its mana cost » (choix à la résolution, `guessHandCard`).

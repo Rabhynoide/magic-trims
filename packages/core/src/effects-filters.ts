@@ -507,6 +507,12 @@ export function parsePermanentFilter(text: string): PermanentFilter | null {
     const f = parsePermanentFilter(`${thatHas[1]!} with ${thatHas[2]!}`);
     if (f) return f;
   }
+  // You Will Know True Suffering : « each noncommander creature your opponents control » (`commander: false`).
+  const noncommander = /^noncommander (.+)$/i.exec(t);
+  if (noncommander) {
+    const inner = parsePermanentFilter(noncommander[1]!);
+    if (inner && inner.commander === undefined) return { ...inner, commander: false };
+  }
   // Tevesh Szat, Doom of Fools : « Gain control of all commanders » (903.3 : les commandants de tous les joueurs).
   if (/^commanders?$/i.test(t)) return { types: [], notTypes: [], commander: true };
   // Forge of Heroes : « commander that entered this turn ».
@@ -696,6 +702,7 @@ export function permanentLabel(f: PermanentFilter): string {
   if (f.controllerCombatDamagedBy) label += ` d'un joueur blessé au combat par ${f.controllerCombatDamagedBy.min} ${f.controllerCombatDamagedBy.subtype} ou plus ce tour`;
   if (f.commander) label = `commandant${f.enteredThisTurn ? " arrivé ce tour" : ""}`;
   else if (f.enteredThisTurn) label += " arrivé(e) ce tour";
+  if (f.commander === false) label += " non commandant";
   if (f.status) label += { goaded: " provoqué(e)", suspected: " suspecté(e)", goadedOrSuspected: " provoqué(e) ou suspecté(e)" }[f.status];
   if (f.enchanted === false) label += " non enchanté(e)";
   if (f.attackingYou) label += f.attackingYou === "opponent" ? " qui attaque un adversaire" : " qui t'attaque";

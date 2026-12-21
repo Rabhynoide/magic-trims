@@ -97,6 +97,19 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       break;
     }
     case "castFromHandFree": {
+      // Power Without Equal : plusieurs sorts, proposés l'un après l'autre (file de `pendingCast`).
+      if ((effect.count ?? 1) > 1) {
+        const picked = (source.choices?.[effects.indexOf(effect)] ?? []).slice(0, effect.count).map((id) => g.cards[id]).filter((c): c is NonNullable<typeof c> => !!c && c.zone === "hand" && c.ownerId === caster.id);
+        if (picked.length === 0) {
+          log(g, null, `${caster.name} ne lance aucun sort de sa main (${sourceName}).`);
+          break;
+        }
+        for (const c of picked) editCard(g, c.instanceId).castPermission = { free: true, turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
+        const [first, ...queue] = picked;
+        g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: first!.instanceId, playerId: caster.id, declined: "stay", ...(queue.length > 0 ? { queue: queue.map((c) => c.instanceId) } : {}) };
+        log(g, null, `${caster.name} peut lancer ${plural(picked.length, "sort")} de sa main sans payer leur coût de mana (${sourceName}).`);
+        break;
+      }
       const chosenId = (source.choices?.[effects.indexOf(effect)] ?? [])[0] ?? "";
       const c = g.cards[chosenId] && editCard(g, chosenId);
       if (!c || c.zone !== "hand" || (c.ownerId !== caster.id && !effect.revealedOf)) {

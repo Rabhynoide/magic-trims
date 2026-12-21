@@ -108,6 +108,7 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
+  if (filter.commander === false && card.isCommander) return false;
   if (filter.owned && card.ownerId !== source.controllerId) return false;
   if (filter.notOwned && card.ownerId === source.controllerId) return false;
   if (filter.attacking && !g.combat?.attackers[card.instanceId]) return false;
@@ -277,6 +278,10 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
       return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
     case "lifeTotal":
       return me.life;
+    case "commanderManaValue": {
+      const values = Object.values(g.cards).filter((c) => c.isCommander && c.ownerId === me.id).map((c) => g.cardData[c.cardId]?.manaValue ?? 0);
+      return values.length === 0 ? 0 : Math.max(...values);
+    }
     case "opponentLife": {
       const lives = g.turnOrder.filter((id) => id !== me.id && !g.players[id]!.hasConceded && !areTeammates(g, id, me.id)).map((id) => g.players[id]!.life);
       return lives.length === 0 ? 0 : spec.which === "lowest" ? Math.min(...lives) : Math.max(...lives);
