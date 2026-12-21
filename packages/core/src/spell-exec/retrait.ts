@@ -811,6 +811,8 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       const chosen = options.find((c) => c.instanceId === pick);
       if (chosen && addCounters(g, chosen, effect.kind, effect.count) > 0) {
         (state.counteredThisWay ??= []).push({ id: chosen.instanceId, kind: effect.kind });
+        // My Followers Ascend : « … on a creature you control and it gains flying … » : « it » est la créature choisie (`pumpEvent` suivant).
+        noteObject(chosen.instanceId);
         log(g, null, `${cardName(g, chosen)} reçoit ${plural(effect.count, `marqueur ${counterLabel(effect.kind)}`, `marqueurs ${counterLabel(effect.kind)}`)}.`);
       }
       break;

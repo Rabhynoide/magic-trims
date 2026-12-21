@@ -2,7 +2,7 @@ import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import { colorsOf, creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type Target, matchesPermanent } from "../effects.js";
-import { areTeammates, lifeSharers } from "../modes.js";
+import { areTeammates, lifeSharers, teamOf } from "../modes.js";
 import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
@@ -385,6 +385,37 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         if (p.hasConceded || p.life === value) continue;
         changeLife(g, p.id, value - p.life);
         log(g, null, `Le total de vie de ${p.name} devient ${value}.`);
+      }
+      break;
+    }
+    case "playersMaySacrifice": {
+      // Pendant un tour partagé (Archenemy, 805), « they » désigne toute l'équipe du joueur actif : chacun, dans l'ordre du tour, peut faire le sacrifice.
+      const base = whoOf(effect.who);
+      const players = g.settings.sharedTurns && effect.who === "event" && base[0] ? teamOf(g, base[0].id).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : base;
+      for (const p of players) {
+        const options = p.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.filter, p.id));
+        if (options.length < effect.count) continue;
+        const picked: string[] = [];
+        for (let k = 0; k < effect.count; k++) {
+          const left = options.filter((id) => !picked.includes(id));
+          const answer = askReplacementChoice(
+            p.id,
+            k === 0 ? `${sourceName} : sacrifier ${effect.count > 1 ? `${effect.count} permanents` : "un permanent"} ?` : `${sourceName} : permanent à sacrifier (${k + 1} sur ${effect.count})`,
+            [...(k === 0 ? [{ id: "none", label: "Ne rien sacrifier" }] : []), ...left.map((id) => ({ id, label: `Sacrifier ${cardName(g, g.cards[id]!)}` }))],
+            k === 0 ? "none" : left[0]!,
+          );
+          if (answer === "none") break;
+          picked.push(answer);
+        }
+        if (picked.length < effect.count) continue;
+        for (const id of picked) {
+          const c = g.cards[id];
+          if (!c || c.zone !== "battlefield") continue;
+          log(g, null, `${p.name} sacrifie ${cardName(g, c)}.`);
+          sacrificePermanent(g, c);
+        }
+        state.paid = state.optionalDone = true;
+        break;
       }
       break;
     }

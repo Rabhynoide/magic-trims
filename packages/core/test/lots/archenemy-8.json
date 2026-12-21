@@ -1,0 +1,176 @@
+{
+ "lot": "archenemy-8",
+ "titre": "Archenemy, lot 8 (« if you control no … », sacrifice au choix)",
+ "moteur": 182,
+ "cartes": [
+  {
+   "carte": {
+    "id": "f4e6f89d-c73b-4105-9743-95504f0fd866",
+    "oracleId": "ed10bb4c-f7ef-4046-8dde-465041b55078",
+    "name": "Artificer's Epiphany",
+    "manaCost": "{2}{U}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Draw two cards. If you control no artifacts, discard a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ddu",
+    "collectorNumber": "36",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardChoose",
+       "count": 1,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "atLeast": 1,
+        "not": true
+       },
+       "drawFirst": 2
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "457ed69d-2461-4b99-99f7-b28224a2f8e0",
+    "oracleId": "3313aa8f-6441-4daa-b8fa-e6144f60bea8",
+    "name": "Sarkhan's Rage",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Sarkhan's Rage deals 5 damage to any target. If you control no Dragons, Sarkhan's Rage deals 2 damage to you.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "j25",
+    "collectorNumber": "594",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 5
+      },
+      {
+       "type": "damage",
+       "target": "you",
+       "amount": 2,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "creature"
+         ],
+         "notTypes": [],
+         "subtype": "Dragon",
+         "controller": "you"
+        },
+        "atLeast": 1,
+        "not": true
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "0c3700b0-d6b5-4967-add8-3adc2bc8ca86",
+    "oracleId": "91486e70-94e4-431f-8899-fef019bb206e",
+    "name": "Tezzeret's Ambition",
+    "manaCost": "{3}{U}{U}",
+    "manaValue": 5,
+    "typeLine": "Sorcery",
+    "oracleText": "Draw three cards. If you control no artifacts, discard a card.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "kld",
+    "collectorNumber": "65",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "discardChoose",
+       "count": 1,
+       "ifControls": {
+        "filter": {
+         "types": [
+          "artifact"
+         ],
+         "notTypes": [],
+         "controller": "you"
+        },
+        "atLeast": 1,
+        "not": true
+       },
+       "drawFirst": 3
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

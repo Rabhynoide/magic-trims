@@ -409,7 +409,9 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "pumpEvent":
     case "pumpSelf": {
-      const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+      // My Followers Ascend : juste après `counterChoose`, « it » est la créature qui vient de recevoir les marqueurs.
+      const chosenJustBefore = effect.type === "pumpEvent" && effects[effects.indexOf(effect) - 1]?.type === "counterChoose" ? (state.lastObjectsEffect === state.current - 1 ? state.lastObjects[0] : null) : undefined;
+      const pumped = effect.type === "pumpSelf" ? (ability ? g.cards[ability.sourceId] : undefined) : chosenJustBefore !== undefined ? (chosenJustBefore ? g.cards[chosenJustBefore] : undefined) : ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
       if (!pumped || pumped.zone !== "battlefield") break;
       // « for each … », « where X is … » : la quantité est lue à la résolution.
       let xv = effect.x ? amountOf(effect.x.amount) : 0;
