@@ -178,6 +178,33 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     }
   }
   let mx2: RegExpExecArray | null;
+  // Archenemy (Feed the Machine, Surrender Your Thoughts, The Fate of the Flammable…) : « Target opponent chooses self or others. If that player
+  // chooses self, A. If the player chooses others, B. » : l'adversaire ciblé choisit une branche ; « each of your other opponents » = les adversaires
+  // sauf lui (`opponentsExcept`). Même brique que Combustible Gearhulk (choix à deux options, pas un choix scélérat).
+  {
+    const at = sentences.indexOf(sentence);
+    const selfS = /^if (?:that|the) player chooses self, (.+?)\.?$/i.exec(sentences[at + 1]?.trim() ?? "");
+    const othersS = /^if (?:that|the) player chooses others, (.+?)\.?$/i.exec(sentences[at + 2]?.trim() ?? "");
+    if (/^target opponent chooses self or others$/i.test(s) && selfS && othersS) {
+      const read = (t: string) => {
+        const r = parseSpellEffects(`${t.charAt(0).toUpperCase()}${t.slice(1)}.`, cardName);
+        return r.unknown.length === 0 ? r : null;
+      };
+      const self = read(selfS[1]!.replace(/\b(?:that|the) player\b/gi, "target opponent"));
+      const others = read(othersS[1]!.replace(/\beach of your other opponents\b/gi, "each opponent"));
+      if (self && others && self.targets.length === 1 && self.targets[0]!.player && self.targets[0]!.opponent && others.targets.length === 0) {
+        const t = target({ label: "adversaire", player: true, opponent: true });
+        const index = result.effects.length;
+        const remapSelf = (e: Effect): Effect => JSON.parse(JSON.stringify(e), (k, v) => ((k === "target" || k === "ofPlayer") && v === 0 ? t : v));
+        const remapOthers = (e: Effect): Effect => JSON.parse(JSON.stringify(e), (k, v) => ((k === "who" || k === "players") && v === "opponents" ? { opponentsExcept: t } : v));
+        result.effects.push({ type: "villainousChoice", facing: { target: t }, labels: [selfS[1]!, othersS[1]!], notVillainous: true, selfOrOthers: true });
+        for (const e of self.effects) result.effects.push({ ...remapSelf(e), villain: { index, option: 0 } });
+        for (const e of others.effects) result.effects.push({ ...remapOthers(e), villain: { index, option: 1 } });
+        followUps.push(/^if (?:that|the) player chooses self, /i, /^if (?:that|the) player chooses others, /i);
+        return true;
+      }
+    }
+  }
   // Combustible Gearhulk : « Target opponent may have you draw three cards. If the player doesn't, you mill three cards, then ~ deals damage
   // to that player equal to the total mana value of those cards. » : l'adversaire choisit l'une des deux branches (pas un choix scélérat).
   if ((m = /^(?:then )?target opponent may have you (.+)$/i.exec(s)) && (mx2 = /^if (?:the player|that player|they) (?:doesn't|don't), (.+?)\.?$/i.exec(sentences[sentences.indexOf(sentence) + 1] ?? ""))) {

@@ -726,6 +726,13 @@ export function sacrificeOrder(g: GameState, who: Who, caster: PlayerState, even
     const hit = new Set(targets.flatMap((t, i) => (i >= who.targetsFrom && legal[i] && t.kind === "player" ? [t.id] : [])));
     return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => hit.has(player.id) && !player.hasConceded);
   }
+  // Archenemy : « each of your other opponents » (les adversaires sauf le joueur ciblé), dans l'ordre du tour.
+  if (typeof who === "object" && "opponentsExcept" in who) {
+    const t = targets[who.opponentsExcept];
+    const start = Math.max(0, g.turnOrder.indexOf(g.turn.activePlayerId));
+    const ids = [...g.turnOrder.slice(start), ...g.turnOrder.slice(0, start)];
+    return ids.map((id, seat) => ({ player: g.players[id]!, seat })).filter(({ player }) => !player.hasConceded && player.id !== caster.id && !(t?.kind === "player" && player.id === t.id));
+  }
   if (typeof who === "object") {
     const t = "target" in who && legal[who.target] ? targets[who.target] : undefined;
     const p = t?.kind === "player" ? g.players[t.id] : undefined;

@@ -281,6 +281,11 @@ export function lireRecherche(c: Lecture): boolean {
     if (!m[6]) followUps.push(/^shuffle and put (?:that|the) card on top$/i);
     return true;
   }
+  // Behold My Grandeur : « search your library for a card with mana value 6 or greater, reveal it, put it into your hand ».
+  if ((m = /^search your library for a card with mana value (\d+) or (greater|less)(?:,| and) (reveal it, )?(?:and )?(?:then )?put (?:it|that card) into your hand$/i.exec(s))) {
+    result.effects.push({ type: "search", types: [], to: "hand", reveal: !!m[3], mv: { cmp: m[2]!.toLowerCase() === "greater" ? "ge" : "le", amount: parseInt(m[1]!, 10) } });
+    return true;
+  }
   // Into the North : « Search your library for a snow land card, put it onto the battlefield tapped, then shuffle. »
   if ((m = /^search your library for an? snow (land|creature|artifact|enchantment) card(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)( tapped)?$/i.exec(s))) {
     result.effects.push({ type: "search", types: [m[1]!.toLowerCase()], to: /hand/i.test(m[3]!) ? "hand" : "battlefield", reveal: !!m[2], snow: true, ...(m[4] ? { tapped: true } : {}) });

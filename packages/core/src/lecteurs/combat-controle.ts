@@ -16,6 +16,21 @@ import { parseSpellEffects } from "../effects.js";
 
 /** Combat, exil, mise hors phase, contrôle, renvoi en main : morsure et combat, blocage forcé, exil multiple, mise hors phase, prise de contrôle, destruction et renvoi de groupes ou de cibles. */
 export function lireCombatControle(c: Lecture): boolean {
+  // Time Bends to My Will : « Take an extra turn after this one. Skip the untap step of that turn. » ;
+  // All in Good Time : « … Schemes can't be set in motion that turn. » (701.32) : règles propres au tour supplémentaire créé juste avant.
+  {
+    const last = c.result.effects.at(-1);
+    if (last?.type === "extraTurn" && !last.count) {
+      if (/^skip the untap step of that turn$/i.test(c.s)) {
+        last.skipUntap = true;
+        return true;
+      }
+      if (/^schemes can't be set in motion that turn$/i.test(c.s)) {
+        last.noSchemes = true;
+        return true;
+      }
+    }
+  }
   // Tevesh Szat, Doom of Fools −10 : « Put all commanders from the command zone onto the battlefield under your control. »
   if (/^put all commanders from the command zone onto the battlefield under your control$/i.test(c.s)) {
     c.result.effects.push({ type: "commandersFromCommandZone" });

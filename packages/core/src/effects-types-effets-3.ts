@@ -134,7 +134,7 @@ export type EffectPart3 =
   | { type: "turnFaceDown"; target: number; as?: FaceDownAs }
   /** This Is How It Ends : « they shuffle another creature they own into their library » : chaque joueur concerné choisit une créature qu'il possède. */
   | { type: "shuffleOwnCreature"; who: Who }
-  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string]; /** Combustible Gearhulk : « target opponent may have you A. If the player doesn't, B » : un choix à deux options qui n'est pas un choix scélérat (pas de 701.55c). */ notVillainous?: boolean }
+  | { type: "villainousChoice"; facing: VillainFacing; labels: [string, string]; /** Combustible Gearhulk : « target opponent may have you A. If the player doesn't, B » : un choix à deux options qui n'est pas un choix scélérat (pas de 701.55c). */ notVillainous?: boolean; /** Archenemy : « target opponent chooses self or others » (option 1 : « self », option 2 : « others »). */ selfOrOthers?: boolean }
   /**
    * Deux tas (Fact or Fiction, Steam Augury) : révéler les N cartes du dessus ; `separator` les sépare en deux tas, l'autre joueur
    * choisit ; le tas choisi va dans la main, l'autre au cimetière ou au-dessous de la bibliothèque. Un adversaire choisi par le contrôleur.

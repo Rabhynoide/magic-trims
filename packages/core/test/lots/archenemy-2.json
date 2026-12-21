@@ -1,0 +1,46 @@
+{
+ "lot": "archenemy-2",
+ "titre": "Archenemy, lot 2 (machinations par familles)",
+ "moteur": 176,
+ "cartes": [
+  {
+   "carte": {
+    "id": "93a0d9ad-31bf-4561-a5b2-f44a12a2c2c2",
+    "oracleId": "d5b9b75d-4bf0-4328-9bb3-7b260a0c46af",
+    "name": "Savor the Moment",
+    "manaCost": "{1}{U}{U}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Take an extra turn after this one. Skip the untap step of that turn.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "shm",
+    "collectorNumber": "50",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [],
+     "effects": [
+      {
+       "type": "extraTurn",
+       "who": "you",
+       "skipUntap": true
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}
