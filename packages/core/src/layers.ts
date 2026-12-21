@@ -69,12 +69,23 @@ export function stateTypeLine(st: Pick<CardState, "supertypes" | "types" | "subt
   // Un état des couches n'est jamais modifié en place (chaque effet en crée un nouveau) : sa ligne de type se calcule une fois.
   const known = typeLines.get(st);
   if (known !== undefined && known.of === st.types && known.sub === st.subtypes && known.sup === st.supertypes) return known.line;
-  const left = [...st.supertypes, ...st.types].join(" ");
-  const line = st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
-  typeLines.set(st, { of: st.types, sub: st.subtypes, sup: st.supertypes, line });
+  // Un effet de la couche 7 (« +1/+1 ») recopie l'état sans toucher aux tableaux de types : la ligne se retrouve par eux
+  // (des dizaines de seigneurs appliqués à cent jetons : #848).
+  const shared = typeLinesByTypes.get(st.types);
+  let line: string;
+  if (shared !== undefined && shared.sub === st.subtypes && shared.sup === st.supertypes) line = shared.line;
+  else {
+    const left = [...st.supertypes, ...st.types].join(" ");
+    line = st.subtypes.length > 0 ? `${left} — ${st.subtypes.join(" ")}` : left;
+  }
+  const entry = { of: st.types, sub: st.subtypes, sup: st.supertypes, line };
+  typeLines.set(st, entry);
+  typeLinesByTypes.set(st.types, entry);
   return line;
 }
 const typeLines = new WeakMap<object, { of: string[]; sub: string[]; sup: string[]; line: string }>();
+/** Les mêmes lignes, par tableau de types (les tableaux ne sont jamais modifiés en place non plus). */
+const typeLinesByTypes = new WeakMap<object, { of: string[]; sub: string[]; sup: string[]; line: string }>();
 
 interface FaceInfo {
   name: string;

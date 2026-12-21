@@ -48,6 +48,7 @@ Tests d'un lot : générés après la mesure (`npx tsx scripts/outils/tests-lot/
 ## Bots et vitesse du moteur (résumé ; détail : [`archives/bots-et-vitesse.md`](archives/bots-et-vitesse.md))
 - Bots : `npm run bots` (bot contre bot, replays `.jsonl.gz`, `--ia simple|evalue|recherche|test`) ; niveaux facile / moyen / difficile / expert (`ia/niveaux.ts`, recherche `ia/recherche.ts`) ; campagne `scripts/bots/campagne.mts` (jamais complète par un Claude, voir `CLAUDE.md`).
 - Vitesse (PR 414-418, #670) : un état passé au bot (`chooseBotAction`) est gelé, rien ne le modifie en place ; une portée de couches n'enveloppe que du code qui ne modifie rien que les couches lisent ; restes chiffrés (structuredClone ≈ 13 %, essais à blanc ≈ 7 %) dans l'archive.
+- Vitesse avec beaucoup de jetons (#848, PR 891, moteur 174) : la couche 7 sans filtre qui lit la force ne teste plus les dépendances paire par paire et ne calcule que le permanent évalué ; ligne de type gardée par tableau de types. Partie gelée de la campagne 165 (`Hail, Caesar#17`, 15 seigneurs incolores, 117 permanents) : 388 s → 25 s pour 2 300 actions, replay identique ; parties ordinaires inchangées (≈ 5 ms/action). Reste : l'analyse des capacités (`parsePermanentAbilities`) et les essais à blanc du bot test dominent le nouveau profil.
 
 ## Mac (installateur .dmg non signé)
 

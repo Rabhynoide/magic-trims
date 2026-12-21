@@ -172,9 +172,10 @@ function nextEffect<S>(world: World<S>, remaining: LayerEffect<S>[], locked: Map
 }
 
 /**
- * Seul l'objet `id` compte pour l'appelant. `ptOnly()` dit, après coup, si les effets de la couche 7 ne lisent pas la
- * force ni l'endurance pour savoir ce qu'ils touchent, s'ils existent ou ce qu'ils font (vrai le plus souvent : « legendary
- * creatures you control get … »).
+ * Seul l'objet `id` compte pour l'appelant : les autres objets du monde rendu ne sont pas à jour après la couche 6.
+ * `ptOnly()` dit, après coup, si les effets de la couche 7 ne lisent pas la force ni l'endurance pour savoir ce qu'ils
+ * touchent, s'ils existent ou ce qu'ils font, ni (dans `apply`) celles d'un autre objet que celui qu'ils modifient (vrai le
+ * plus souvent : « legendary creatures you control get … »).
  */
 interface LayerFocus {
   id: string;
@@ -195,7 +196,7 @@ function untouched<S>(world: World<S>, effects: LayerEffect<S>[], locked: Map<st
     const set = e.group ? locked.get(e.group) : undefined;
     if (set) {
       if (!set.includes(focus.id)) out.add(e);
-    } else if ((e.exists && !e.exists(world)) || !e.affects(world).includes(focus.id)) out.add(e);
+    } else if ((e.exists && !e.exists(world)) || !(e.affectsOne ? e.affectsOne(world, focus.id) : e.affects(world).includes(focus.id))) out.add(e);
   }
   return focus.ptOnly() ? out : new Set();
 }
@@ -203,9 +204,26 @@ function untouched<S>(world: World<S>, effects: LayerEffect<S>[], locked: Map<st
 /** Applique les effets des couches `layers`, dans l'ordre, au monde `current` (déjà copié) ; `locked` est complété. */
 function runLayers<S>(current: Map<string, S>, effects: LayerEffect<S>[], locked: Map<string, string[]>, layers: readonly Layer[], focus?: LayerFocus): Map<string, S> {
   let skipped: Set<LayerEffect<S>> | undefined;
+  // Couche 7 sans effet qui lise la force ou l'endurance : aucune dépendance possible (voir `untouched`), l'ordre est
+  // celui de l'horodatage (613.7) et `nextEffect` n'a pas à essayer chaque paire d'effets (des dizaines de seigneurs
+  // « Other … creatures you control get +1/+1 » à évaluer pour chacun de cent jetons : #848).
+  let timestampOnly = false;
   for (const layer of layers) {
-    if (focus && !skipped && typeof layer !== "number") skipped = untouched(current, effects, locked, focus);
+    if (focus && !skipped && typeof layer !== "number") {
+      skipped = untouched(current, effects, locked, focus);
+      // Lu après `untouched`, qui a demandé à chaque effet de la couche 7 ce qu'il touche (de quoi savoir s'il lit la force).
+      timestampOnly = focus.ptOnly();
+    }
     const remaining = effects.filter((e) => e.layer === layer && !skipped?.has(e));
+    if (timestampOnly && typeof layer !== "number") {
+      // Les effets gardés touchent tous l'objet suivi, et ce qu'ils touchent ne change plus : seul cet objet est calculé.
+      const id = focus!.id;
+      for (const e of byTimestamp(remaining)) {
+        const obj = current.get(id);
+        if (obj !== undefined) current.set(id, e.apply(obj, current, id));
+      }
+      continue;
+    }
     while (remaining.length > 0) {
       const e = nextEffect(current, remaining, locked);
       remaining.splice(remaining.indexOf(e), 1);
