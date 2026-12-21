@@ -509,7 +509,7 @@ export function villainFacingPlayers(g: GameState, card: CardInstance, facing: V
   else if (facing === "defending") {
     const d = defendingPlayerOf(g, card.ability?.sourceId, controller.id);
     players = live(d ? g.players[d] : undefined);
-  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController") players = [];
+  } else if (facing === "gift" || facing === "otherOpponents" || facing === "dealtThisWay" || facing === "eventController" || facing === "mostLifeOpponent") players = [];
   else if (facing === "attacking") players = live(g.players[g.turn.activePlayerId]);
   else if (facing === "owner") players = live(g.players[(card.ability ? g.cards[card.ability.sourceId] : card)?.ownerId ?? card.ownerId]);
   else if (facing === "enchanted") {

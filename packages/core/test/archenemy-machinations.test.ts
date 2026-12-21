@@ -28,12 +28,13 @@ function act(g: GameState, actorId: string, action: GameAction): GameState {
 }
 
 /** Partie Archenemy à 4 (p1 archenemy) ; `top` : les machinations du dessus de sa pioche, dans l'ordre. */
-function archenemyGame(top: string[]): GameState {
+function archenemyGame(top: string[], settings: { sharedTeamLife?: boolean } = {}): GameState {
   const deck = [...top, ...FILLER.filter((n) => !top.includes(n))].map(real);
   const g = keepAllHands(createGame({
     id: "t",
     seed: 3,
     mode: "archenemy",
+    settings,
     archenemyId: "p1",
     randomTurnOrder: false,
     players: NAMES.map((name, i) => ({ id: `p${i + 1}`, name, deck: fakeDeck(name), priorityStops: [], ...(i === 0 ? { schemes: deck } : {}) })),
@@ -66,6 +67,7 @@ function setInMotion(g: GameState, targets: { kind: "card" | "player"; id: strin
 
 function settle(g: GameState, targets: { kind: "card" | "player"; id: string }[] = [], option?: 1 | 2): GameState {
   for (let i = 0; i < 80; i++) {
+    if (g.replacementChoice) return g;
     if (g.triggerOrder?.length) {
       g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: [...g.triggerOrder[0]!.ids] });
       continue;
@@ -278,5 +280,88 @@ describe("Archenemy : conditions d'abandon des machinations « Ongoing »", () =
     g = act(g, "p1", { type: "commanderZone", cardId: cmd, accept: false });
     g = settle(g);
     expect(abandoned(g, "My Champion Stands Supreme")).toBe(true);
+  });
+});
+
+const named = (g: GameState, playerId: string, name: string) => g.players[playerId]!.zones.battlefield.filter((id) => g.cardData[g.cards[id]!.cardId]!.name === name);
+
+describe("Archenemy, lot 4 : machinations à effet unique", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["Approach My Molten Realm", "All Shall Smolder in My Wake", "Rotted Ones, Lay Siege", "For Each of You, a Gift", "The Mighty Will Fall", "Mortal Flesh Is Weak"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  it("Approach My Molten Realm : les blessures sont doublées jusqu'au prochain tour de l'archenemy", () => {
+    let g = archenemyGame(["Approach My Molten Realm"]);
+    g = setInMotion(g);
+    // Pendant le tour de l'équipe adverse (après la fin du tour de l'archenemy) : un Éclair de p2 inflige 6 blessures à l'archenemy.
+    g = passTurn(g);
+    expect(g.turn.activePlayerId).toBe("p2");
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, "p2", { type: "nextStep" });
+    g = structuredClone(g);
+    const spell = g.players.p2!.zones.hand[0]!;
+    g.cardData[g.cards[spell]!.cardId] = { ...fakeCard("Éclair", { typeLine: "Instant", oracleText: "Éclair deals 3 damage to any target.", manaCost: "{R}", manaValue: 1, colors: ["R"] }), id: g.cards[spell]!.cardId };
+    g = act(g, "p2", { type: "adjustMana", mana: "R", delta: 1 });
+    g = act(g, "p2", { type: "castSpell", cardId: spell, targets: [{ kind: "player", id: "p1" }] });
+    const life = g.players.p1!.life;
+    g = settle(g);
+    expect(life - g.players.p1!.life).toBe(6);
+    // Au début du tour suivant de l'archenemy, l'effet prend fin.
+    for (let i = 0; i < 4 && g.turn.activePlayerId !== "p1"; i++) g = passTurn(g);
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(g.damageModifiers ?? []).toEqual([]);
+  });
+
+  it("All Shall Smolder in My Wake : détruit jusqu'à un artefact, un enchantement et un terrain non de base", () => {
+    let g = archenemyGame(["All Shall Smolder in My Wake"]);
+    g = put(g, "p2", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 0);
+    g = put(g, "p2", fakeCard("Malédiction", { typeLine: "Enchantment", manaCost: "{1}{B}", manaValue: 2 }), 0);
+    g = put(g, "p3", fakeCard("Tour", { typeLine: "Land", oracleText: "{T}: Add {C}.", manaCost: "", manaValue: 0 }), 0);
+    const ids = [named(g, "p2", "Bibelot")[0]!, named(g, "p2", "Malédiction")[0]!, named(g, "p3", "Tour")[0]!];
+    g = setInMotion(g, ids.map((id) => ({ kind: "card" as const, id })));
+    expect(ids.map((id) => g.cards[id]!.zone)).toEqual(["graveyard", "graveyard", "graveyard"]);
+  });
+
+  it("Rotted Ones, Lay Siege : un Zombie par adversaire, obligé d'attaquer ce joueur à chaque combat", async () => {
+    const { forcedPlayerAttackFor } = await import("../src/reducer-tour.js");
+    let g = archenemyGame(["Rotted Ones, Lay Siege"]);
+    g = setInMotion(g);
+    const zombies = g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken);
+    expect(zombies.length).toBe(3);
+    expect(zombies.map((id) => forcedPlayerAttackFor(g, id)).sort()).toEqual(["p2", "p3", "p4"]);
+    // Toujours vrai au tour suivant de l'archenemy.
+    for (let i = 0; i < 5 && (g.turn.activePlayerId === "p1" || i === 0); i++) g = passTurn(g);
+    for (let i = 0; i < 4 && g.turn.activePlayerId !== "p1"; i++) g = passTurn(g);
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(zombies.map((id) => forcedPlayerAttackFor(g, id)).sort()).toEqual(["p2", "p3", "p4"]);
+  });
+
+  it("The Mighty Will Fall : l'adversaire au plus de points de vie perd 7 points de vie", () => {
+    let g = archenemyGame(["The Mighty Will Fall"], { sharedTeamLife: false });
+    g = act(g, "p3", { type: "adjustLife", playerId: "p3", delta: 5 });
+    const before = ["p2", "p3", "p4"].map((p) => g.players[p]!.life);
+    g = setInMotion(g);
+    expect(["p2", "p3", "p4"].map((p) => g.players[p]!.life)).toEqual([before[0], before[1]! - 7, before[2]]);
+  });
+
+  it("The Mighty Will Fall : à égalité, l'archenemy choisit", () => {
+    let g = archenemyGame(["The Mighty Will Fall"], { sharedTeamLife: false });
+    g = act(g, "p2", { type: "adjustLife", playerId: "p2", delta: 5 });
+    g = act(g, "p4", { type: "adjustLife", playerId: "p4", delta: 5 });
+    g = setInMotion(g);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    g = act(g, "p1", { type: "chooseReplacement", optionId: "p4" });
+    g = settle(g);
+    expect(g.players.p4!.life).toBe(g.players.p2!.life - 7);
+  });
+
+  it("Mortal Flesh Is Weak : le total de vie de chaque adversaire devient le plus bas d'entre eux", () => {
+    let g = archenemyGame(["Mortal Flesh Is Weak"], { sharedTeamLife: false });
+    g = act(g, "p3", { type: "adjustLife", playerId: "p3", delta: -12 });
+    g = act(g, "p4", { type: "adjustLife", playerId: "p4", delta: 3 });
+    g = setInMotion(g);
+    const low = g.players.p3!.life;
+    expect(["p2", "p3", "p4"].map((p) => g.players[p]!.life)).toEqual([low, low, low]);
+    expect(g.players.p1!.life).not.toBe(low);
   });
 });

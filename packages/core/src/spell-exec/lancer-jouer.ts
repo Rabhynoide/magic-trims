@@ -704,7 +704,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const creature = card(effect.creature);
       const foe = player(effect.player);
       if (!creature || creature.zone !== "battlefield" || !foe || foe.hasConceded) break;
-      g.forcedPlayerAttacks = [...(g.forcedPlayerAttacks ?? []).filter((f) => f.turn === g.turn.number), { creatureId: creature.instanceId, defender: foe.id, turn: g.turn.number }];
+      g.forcedPlayerAttacks = [...(g.forcedPlayerAttacks ?? []).filter((f) => f.turn === g.turn.number || (f.eachCombat && g.cards[f.creatureId]?.zone === "battlefield")), { creatureId: creature.instanceId, defender: foe.id, turn: g.turn.number }];
       log(g, null, `${cardName(g, creature)} attaque ${foe.name} ce tour si elle le peut.`);
       break;
     }

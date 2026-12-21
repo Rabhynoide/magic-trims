@@ -236,13 +236,19 @@ export function lireCoutsCibles(c: Lecture): boolean {
     }
     return true;
   }
-  if ((m = /^destroy target (.+?) and target (.+)$/i.exec(s)) && parsePermanentFilter(m[1]!) && parsePermanentFilter(m[2]!)) {
-    // Hull Breach : « Destroy target artifact and target enchantment. » (deux cibles distinctes, toutes deux détruites).
-    for (const part of [m[1]!, m[2]!]) {
-      const filter = parsePermanentFilter(part)!;
-      result.effects.push({ type: "destroy", target: target({ label: permanentLabel(filter), permanent: filter }) });
+  // Hull Breach : « Destroy target artifact and target enchantment. » ; All Shall Smolder in My Wake : « Destroy up to one
+  // target artifact, up to one target enchantment, and up to one target nonbasic land. » (cibles distinctes, une par élément).
+  if ((m = /^(destroy|exile) ((?:up to one )?target .+?(?:,? and |, )(?:up to one )?target .+)$/i.exec(s))) {
+    const parts = m[2]!.split(/,? and (?=(?:up to one )?target )|, (?=(?:up to one )?target )/i).map((p) => /^(up to one )?target (.+)$/i.exec(p.trim()));
+    const filters = parts.map((p) => (p ? parsePermanentFilter(p[2]!) : null));
+    if (parts.length >= 2 && filters.every((f) => f)) {
+      parts.forEach((p, i) => {
+        const filter = filters[i]!;
+        const t = target({ label: permanentLabel(filter), permanent: filter, ...(p![1] ? { upTo: true } : {}) });
+        result.effects.push(m![1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t });
+      });
+      return true;
     }
-    return true;
   }
   if ((m = /^(destroy|exile) (up to one )?(other |another )?target (.+)$/i.exec(s))) {
     // Palace Jailer : « exile target creature an opponent controls until an opponent becomes the monarch ».

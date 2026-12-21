@@ -371,7 +371,8 @@ export function enterStep(g: GameState, step: TurnStep): void {
       // 514.2 : les préventions « jusqu'à la fin du tour » prennent fin ; celles « until your next turn » restent (`endEffectsUntilTurnOf`).
       if (g.damagePreventions?.some((p) => p.untilTurnOf)) g.damagePreventions = g.damagePreventions.filter((p) => p.untilTurnOf);
       else delete g.damagePreventions;
-      delete g.damageModifiers;
+      if (g.damageModifiers?.some((d) => d.untilTurnOf)) g.damageModifiers = g.damageModifiers.filter((d) => d.untilTurnOf);
+      else delete g.damageModifiers;
       delete g.graveyardReplaces;
       delete g.enterControls;
       delete g.drawShields;

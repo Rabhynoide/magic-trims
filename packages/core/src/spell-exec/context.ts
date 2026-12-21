@@ -15,6 +15,8 @@ import { RE_EPHEMERE_RITUEL } from "../motifs-types.js";
 /** Les valeurs qui changent d'un effet à l'autre pendant la résolution d'un même sort ou d'une même capacité. */
 interface EffectState {
   dealt: number;
+  /** The Mighty Will Fall : l'adversaire au plus de points de vie, choisi une fois pour toute la résolution (égalité départagée par le contrôleur). */
+  mostLifeOpponent?: PlayerId;
   /** Chandra, Roaring Flame : les joueurs qui ont reçu des blessures pendant cette résolution (« each player dealt damage this way »). */
   playersDealt?: PlayerId[];
   /** Spectacular Showdown, Agitator Ant : les permanents qui ont reçu des marqueurs pendant cette résolution (« that had counters put on it this way »), par genre. */
@@ -382,6 +384,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return p && !p.hasConceded ? [p] : [];
     }
     if (who === "event") return eventPlayer && !eventPlayer.hasConceded ? [eventPlayer] : [];
+    if (who === "mostLifeOpponent") {
+      const known = state.mostLifeOpponent ? g.players[state.mostLifeOpponent] : undefined;
+      if (known) return known.hasConceded ? [] : [known];
+      const opps = opponentsOf(g, caster.id);
+      if (opps.length === 0) return [];
+      const best = Math.max(...opps.map((p) => p.life));
+      const top = opps.filter((p) => p.life === best);
+      const pick = top.length > 1 ? askReplacementChoice(caster.id, `${sourceName} : choisis l'adversaire qui a le plus de points de vie`, top.map((p) => ({ id: p.id, label: `${p.name} (${p.life} PV)` })), top[0]!.id) : top[0]!.id;
+      state.mostLifeOpponent = pick;
+      return [g.players[pick]!];
+    }
     if (who === "owner") {
       // Thieving Amalgam : « Whenever a creature you control but don't own dies, its owner loses 2 life » : le propriétaire de la créature de l'événement (sinon, de la source : Yes Man).
       const ev = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
@@ -493,7 +506,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -542,6 +555,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
           const holder = ability?.sourceId ?? source.instanceId;
           if (g.cards[holder]?.zone === "battlefield") instance.goadedWhileSource = [{ by: caster.id, source: holder }];
         }
+        if (combat.mustAttack) g.forcedPlayerAttacks = [...(g.forcedPlayerAttacks ?? []), { creatureId: instance.instanceId, defender: combat.mustAttack, turn: g.turn.number, eachCombat: true }];
         created.add(instance.instanceId);
         noteObject(instance.instanceId);
         emitEnters(g, instance);
