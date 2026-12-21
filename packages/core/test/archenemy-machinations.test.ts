@@ -580,7 +580,7 @@ describe("Archenemy, lot 8 : « they may sacrifice … If they do » et « If yo
     g = setInMotion(g);
     const bear = g.cards[named(g, "p1", "Ours")[0]!]!;
     expect(bear.counters["+1/+1"]).toBe(5);
-    expect(hasKeyword(g, bear, "flying")).toBe(true);
+    expect(hasKeyword(g, bear, "Flying")).toBe(true);
     expect(named(g, "p1", "Scarecrow Token").length + g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken).length).toBe(0);
   });
 
