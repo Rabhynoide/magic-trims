@@ -25,7 +25,7 @@ export interface CombatState {
    * blessures pour chaque bloqueur, et pour le joueur / planeswalker / bataille attaqué (piétinement seulement).
    * Proposée par le moteur à la déclaration des bloqueurs ; l'attaquant peut la modifier avant les blessures.
    */
-  damageSplit?: Record<CardInstanceId, { blockers: Record<CardInstanceId, number>; defender: number }>;
+  damageSplit?: Record<CardInstanceId, { blockers: Record<CardInstanceId, number>; defender: number; /** Thorn Elemental, Zilortha : la répartition « comme si elle n'était pas bloquée » est permise (tout au joueur ou permanent attaqué). */ asUnblocked?: true }>;
   /** Attaquants dont le contrôleur doit encore répartir les blessures (étape des blessures de combat) : les blessures attendent. */
   damagePending?: CardInstanceId[];
   /** Attaquants dont la répartition est faite pour le passage en cours. */

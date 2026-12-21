@@ -194,6 +194,11 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis son cimetière maintenant ; ce sera son seul sort du tour.`);
       break;
     }
+    case "graveyardCastTurn": {
+      caster.graveyardCastTurn = { turn: g.turn.number, lands: effect.lands, sourceName };
+      log(g, null, `${caster.name} peut ${effect.lands ? "jouer des terrains et lancer des sorts" : "lancer des sorts"} depuis son cimetière ce tour-ci (${sourceName}).`);
+      break;
+    }
     case "graveyardPlayable": {
       // Seules les cartes déjà au cimetière à la résolution sont concernées (règle 611.2c).
       const spec = { label: graveyardLabel(effect.filter), graveyard: effect.filter };

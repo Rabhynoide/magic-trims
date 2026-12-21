@@ -578,6 +578,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^your opponents can't gain life$/i.test(l)) return { kind: "opponentsCantGainLife" };
   if (/^players can't gain life$/i.test(l)) return { kind: "playersCantGainLife" };
   if (/^damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable" };
+  if (/^combat damage can't be prevented$/i.test(l)) return { kind: "allDamageUnpreventable", combat: true };
   if (/^each opponent can't draw more than one card each turn$/i.test(l)) return { kind: "opponentsDrawOne" };
   if (/^players can't get counters$/i.test(l)) return { kind: "playersNoCounters" };
   if (/^you don't lose the game for having 0 or less life$/i.test(l)) return { kind: "noLoseAtZeroLife" };
@@ -704,6 +705,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     }
   }
   if (/^combat damage that would be dealt by creatures you control can't be prevented$/i.test(l)) return { kind: "combatDamageUnpreventable" };
+  if (/^you may have (?:~|this creature) assign its combat damage as though it weren't blocked$/i.test(l)) return { kind: "assignAsUnblocked" };
+  if ((m = /^for each (.+?), you may have that creature assign its combat damage as though it weren't blocked$/i.exec(l))) {
+    const filter = parsePermanentFilter(m[1]!);
+    if (filter?.types.includes("creature")) return { kind: "assignAsUnblocked", filter };
+  }
   if (/^damage that would be dealt by (?:~|this creature) can't be prevented$/i.test(l)) return { kind: "selfDamageUnpreventable" };
   if ((m = /^if an instant or sorcery source you control would deal damage to a permanent or player, it deals that much damage plus (\d+) to that permanent or player instead$/i.exec(l))) {
     return { kind: "spellDamageBonus", amount: parseInt(m[1]!, 10) };
@@ -753,6 +759,10 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (gr && !gr.turn) return { kind: "graveyardReplace", rep: gr.rep };
   }
   if (/^spells can't be countered$/i.test(l)) return { kind: "uncounterable", noncreature: false, all: true };
+  // Destiny Spinner : « Creature and enchantment spells you control can't be countered. »
+  if ((m = /^((?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle)(?:(?:, | and | or |, and |, or )(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle))+) spells you control can't be countered$/i.exec(l))) {
+    return { kind: "uncounterable", noncreature: false, types: m[1]!.split(/,? (?:and|or) |, /i).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()) };
+  }
   if ((m = /^(noncreature |creature |white |blue |black |red |green )?spells you control can't be countered$/i.exec(l))) {
     const color = /^(white|blue|black|red|green) $/i.test(m[1] ?? "") ? { W: "white", U: "blue", B: "black", R: "red", G: "green" } : null;
     const letter = color ? Object.entries(color).find(([, w]) => w === m![1]!.trim().toLowerCase())![0] : undefined;

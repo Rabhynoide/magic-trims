@@ -82,10 +82,12 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     case "copyEquipped": {
       const equipped = self?.attachedTo ? g.cards[self.attachedTo] : undefined;
       if (!equipped || equipped.zone !== "battlefield" || equipped.faceDown) break;
-      const data = effect.nonLegendary ? copyDataWith(g, equipped.cardId, equipped.faceIndex, { nonLegendary: true }) : equipped.cardId;
+      // 707.2 : les valeurs copiables (une créature elle-même copie d'autre chose est copiée telle quelle).
+      const values = copiable(g, equipped);
+      const data = effect.nonLegendary ? copyDataWith(g, values.dataId, values.faceIndex, { nonLegendary: true }) : values.dataId;
       for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, data)), sub = made > 0 ? copyTokenReplacement(g, caster.id, data) : undefined; k < made; k++) {
         const instance = newInstance(g, sub ?? data, caster.id, "battlefield");
-        instance.faceIndex = sub ? 0 : data === equipped.cardId ? equipped.faceIndex : 0;
+        instance.faceIndex = sub ? 0 : data === values.dataId ? values.faceIndex : 0;
         instance.isToken = true;
         instance.summoningSick = true;
         if (effect.haste) grantKeywords(g, instance, ["haste"]);

@@ -17,6 +17,20 @@ import { type ContexteChoix } from "./reducer-choix-cartes.js";
  */
 export function choixPermanents(c: ContexteChoix, effect: Effect, index: number): boolean | undefined {
   const { g, card, effects, targets, legal, controller } = c;
+  // 608.2d : « you may pay {1}{G} [if ~ is attached to a creature you control] » (Springheart Nantuko) : le contrôleur répond et paie pendant la résolution.
+  if (effect.type === "mayPayMana") {
+    if (card.choices?.[index]) return false;
+    const sourceId = card.ability?.sourceId ?? card.instanceId;
+    const self = g.cards[sourceId];
+    const host = self?.zone === "battlefield" && self.attachedTo ? g.cards[self.attachedTo] : undefined;
+    if (effect.ifAttached && !(host && host.zone === "battlefield" && matchesPermanent(g, host, effect.ifAttached, controller.id))) {
+      card.choices = { ...(card.choices ?? {}), [index]: [] };
+      return false;
+    }
+    card.cardChoice = { index, options: [card.instanceId], min: 0, max: 1, label: `Payer ${effect.cost} (${card.ability?.sourceName ?? cardName(g, card)}) ?`, playerId: controller.id, confirm: true, payMana: effect.cost };
+    log(g, null, `${controller.name} peut payer ${effect.cost} (${card.ability?.sourceName ?? cardName(g, card)}).`);
+    return true;
+  }
   // Malevolent Hermit : « counter target spell unless its controller pays {3} » : son contrôleur répond (et paie) avant la résolution.
   if (effect.type === "counter" && effect.unless) {
     const t = legal[effect.target] && targets[effect.target]?.kind === "card" ? g.cards[(targets[effect.target] as { id: string }).id] : undefined;

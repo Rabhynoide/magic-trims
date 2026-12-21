@@ -1,0 +1,78 @@
+[
+ {
+  "name": "Invasion of Ikoria // Zilortha, Apex of Ikoria",
+  "typeLine": "Battle — Siege // Legendary Creature — Dinosaur",
+  "oracleText": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.\n//\nReach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+  "manaCost": "{X}{G}{G}",
+  "faces": [
+   {
+    "name": "Invasion of Ikoria",
+    "typeLine": "Battle — Siege",
+    "oracleText": "(As a Siege enters, choose an opponent to protect it. You and others can attack it. When it's defeated, exile it, then cast it transformed.)\nWhen this Siege enters, search your library and/or graveyard for a non-Human creature card with mana value X or less and put it onto the battlefield. If you search your library this way, shuffle.",
+    "manaCost": "{X}{G}{G}"
+   },
+   {
+    "name": "Zilortha, Apex of Ikoria",
+    "typeLine": "Legendary Creature — Dinosaur",
+    "oracleText": "Reach\nFor each non-Human creature you control, you may have that creature assign its combat damage as though it weren't blocked.",
+    "power": "8",
+    "toughness": "8"
+   }
+  ]
+ },
+ {
+  "name": "Walk-In Closet // Forgotten Cellar",
+  "typeLine": "Enchantment — Room // Enchantment — Room",
+  "oracleText": "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)\n//\nWhen you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+  "manaCost": "{2}{G} // {3}{G}{G}",
+  "faces": [
+   {
+    "name": "Walk-In Closet",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "You may play lands from your graveyard.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{2}{G}"
+   },
+   {
+    "name": "Forgotten Cellar",
+    "typeLine": "Enchantment — Room",
+    "oracleText": "When you unlock this door, you may cast spells from your graveyard this turn, and if a card would be put into your graveyard from anywhere this turn, exile it instead.\n(You may cast either half. That door unlocks on the battlefield. As a sorcery, you may pay the mana cost of a locked door to unlock it.)",
+    "manaCost": "{3}{G}{G}"
+   }
+  ]
+ },
+ {
+  "name": "Frenzied Baloth",
+  "typeLine": "Creature — Beast",
+  "oracleText": "This spell can't be countered.\nTrample, haste\nCreature spells you control can't be countered.\nCombat damage can't be prevented.",
+  "manaCost": "{G}{G}",
+  "power": "3",
+  "toughness": "2"
+ },
+ {
+  "name": "Shifting Woodland",
+  "typeLine": "Land",
+  "oracleText": "This land enters tapped unless you control a Forest.\n{T}: Add {G}.\nDelirium — {2}{G}{G}: This land becomes a copy of target permanent card in your graveyard until end of turn. Activate only if there are four or more card types among cards in your graveyard."
+ },
+ {
+  "name": "Destiny Spinner",
+  "typeLine": "Enchantment Creature — Human",
+  "oracleText": "Creature and enchantment spells you control can't be countered.\n{3}{G}: Target land you control becomes an X/X Elemental creature with trample and haste until end of turn, where X is the number of enchantments you control. It's still a land.",
+  "manaCost": "{1}{G}",
+  "power": "2",
+  "toughness": "3"
+ },
+ {
+  "name": "Springheart Nantuko",
+  "typeLine": "Enchantment Creature — Insect Monk",
+  "oracleText": "Bestow {1}{G}\nEnchanted creature gets +1/+1.\nLandfall — Whenever a land you control enters, you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token that's a copy of that creature. If you didn't create a token this way, create a 1/1 green Insect creature token.",
+  "manaCost": "{1}{G}",
+  "power": "1",
+  "toughness": "1"
+ },
+ {
+  "name": "Turn the Earth",
+  "typeLine": "Instant",
+  "oracleText": "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries. You gain 2 life.\nFlashback {1}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "manaCost": "{G}"
+ }
+]

@@ -288,12 +288,21 @@ export function lireConditions(c: Lecture): boolean {
   // « If you do, … », « If you pay, … » après « you may pay … {E} » ou « you may tap X … ».
   // Cartographer's Hawk : « Return it to its owner's hand. If you do, … » (seulement si la créature est revenue en main).
   // Formidable Speaker : « you may discard a card. If you do, search your library … » (seulement si une carte a été défaussée).
-  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
+  if ((m = /^if you (?:do|pay), (.+)$/i.exec(s)) && (result.effects.some((e) => e.type === "payEnergy" || e.type === "tapUntappedX") || result.effects.at(-1)?.type === "mayPayCost" || result.effects.at(-1)?.type === "mayPayMana" || result.effects.at(-1)?.type === "eventCardToHand" || (result.effects.at(-1)?.type === "bounceOwnChoose" && !!(result.effects.at(-1) as { optional?: boolean }).optional) || (result.effects.at(-1)?.type === "discardChoose" && /^(?:search your library\b|return ~ from your graveyard to your hand$)/i.test(m[1]!)) || (result.effects.at(-1)?.type === "blinkSelf" && (result.effects.at(-1) as { transformed?: boolean }).transformed))) {
     c.pendingPaid = result.effects.length;
     s = c.s = m[1]!.charAt(0).toUpperCase() + m[1]!.slice(1);
   }
   // Giant Opportunity : « You may sacrifice two Foods. If you do, … Otherwise, create three Food tokens. » (seulement si le coût facultatif n'a pas été payé).
   if ((m = /^otherwise, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayCost") && result.effects.at(-1)?.ifPaid) {
+    const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
+    if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
+      result.effects.push(...inner.effects.map((e) => ({ ...e, ifPaid: false })));
+      return true;
+    }
+  }
+  // Springheart Nantuko : « If you do, create a token that's a copy of that creature. If you didn't create a token this way, create … » : seulement si le
+  // paiement facultatif n'a pas eu lieu (le jeton copie est créé dès que le coût est payé, même d'après la dernière information connue, 608.2h).
+  if ((m = /^if you didn't create a token this way, (.+)$/i.exec(s)) && result.effects.some((e) => e.type === "mayPayMana") && result.effects.at(-1)?.ifPaid && result.effects.at(-1)?.type === "copyEquipped") {
     const inner = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, c.cardName);
     if (inner.unknown.length === 0 && inner.targets.length === 0 && inner.effects.length > 0) {
       result.effects.push(...inner.effects.map((e) => ({ ...e, ifPaid: false })));

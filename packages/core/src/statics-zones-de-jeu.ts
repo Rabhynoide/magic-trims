@@ -104,6 +104,9 @@ export function graveyardPlayOption(g: GameState, card: CardInstance, playerId: 
     return hasCreatureType(g, c, ownKind[1]!) || new RegExp(`\\b${ownKind[1]!}\\b`).test(cardTypeLine(g, c));
   })) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   const typeLine = data?.faces?.[faceIndex]?.typeLine ?? data?.typeLine ?? "";
+  // Forgotten Cellar, Yawgmoth's Will : permission du joueur pour tout le tour (sans limite de nombre ; terrains seulement si l'effet le dit).
+  const turnWide = g.players[playerId]!.graveyardCastTurn;
+  if (turnWide?.turn === g.turn.number && (turnWide.lands || !/\bLand\b/.test(typeLine))) return { sourceId: card.instanceId, exileIfLeaves: false, self: true };
   for (const id of g.players[playerId]!.zones.battlefield) {
     const source = g.cards[id]!;
     for (const s of staticsOfKind(g, source, "playFromGraveyard")) {

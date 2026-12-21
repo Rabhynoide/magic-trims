@@ -148,6 +148,14 @@ export function lireCompteursReflexes(c: Lecture): boolean {
       return true;
     }
   }
+  // 608.2d : « You may pay {1}{G} if ~ is attached to a creature you control. If you do, … » (Springheart Nantuko) : paiement de mana pendant la résolution.
+  if ((m = /^you may pay ((?:\{(?:\d+|[WUBRGC])\})+)(?: if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to (an? .+?))?$/i.exec(s)) && /^if you do, /i.test(sentences[sentences.indexOf(sentence) + 1] ?? "")) {
+    const host = m[2] ? parsePermanentFilter(m[2].replace(/^an? /i, "")) : undefined;
+    if (!m[2] || host) {
+      result.effects.push({ type: "mayPayMana", cost: m[1]!, ...(host ? { ifAttached: host } : {}) });
+      return true;
+    }
+  }
   // Tevesh Szat, Doom of Fools : « You may sacrifice another creature or planeswalker. If you do, draw two cards, … » ; Vraska, Golgari Queen :
   // « You may sacrifice another permanent. If you do, … » : le sacrifice facultatif est fait à la résolution (`mayPayCost`), la suite seulement s'il l'a été.
   // (Pas quand la suite reprend l'objet sacrifié : Heart-Shaped Herb, « If you do, return that card … », lu ailleurs.)
