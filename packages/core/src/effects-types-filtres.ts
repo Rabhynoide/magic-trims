@@ -249,7 +249,7 @@ export interface PermanentFilter {
   damagedThisTurn?: boolean;
   /** Admiral Beckett Brass : « controlled by a player who was dealt combat damage by three or more Pirates this turn » (`PlayerState.combatDamagedBy`). */
   controllerCombatDamagedBy?: { subtype: string; min: number };
-  /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour). */
+  /** Forge of Heroes : « target commander that entered this turn » (un commandant ; arrivé sur le champ de bataille ce tour) ; `false` : « noncommander » (pas un commandant). */
   commander?: boolean;
   enteredThisTurn?: boolean;
   /** The Fifth Doctor : « creature you control that didn't attack or enter this turn » (ni déclarée attaquante, 508.1, ni arrivée ce tour). */

@@ -42,7 +42,7 @@ export type EffectPart8 =
   /** White Plume Adventurer : « Untap a creature you control. » (aucune cible : le contrôleur choisit à la résolution, 608.2d). */
   | { type: "untapChosen"; filter: PermanentFilter }
   /** Jeton prédéfini : Treasure, Food, Clue, Blood, Vibranium. */
-  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
+  | { type: "namedToken"; name: string; count: Amount; tapped: boolean; who?: Who; /** My Wealth Will Bury You : « If they control fewer than four …, create four Treasure tokens instead » : au moins ce nombre. */ atLeast?: number; /** Tireless Provisioner : « create a Food token or a Treasure token » (le joueur choisit à la résolution). */ orName?: string; /** The Third Doctor : « create your choice of a Clue token, a Food token, or a Treasure token ». */ orNames?: string[] }
   /**
    * Rôles (111.10j-r, 303.7) : « Create a Wicked Role token attached to up to one target creature you control » (Witch's Mark).
    * `host` : l'hôte du jeton Aura : une cible (indice), « it / that creature » (la créature de l'événement, sinon la source : Cursed Courtier),

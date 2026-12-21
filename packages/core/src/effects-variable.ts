@@ -168,7 +168,7 @@ export function quantityOf(text: string, lastTarget: number): Amount | null {
     return spec ? { q: { count: spec } } : null;
   }
   // Décomptes des statiques sans « the number of » : « your life total », « your devotion to black », « the amount of life you gained this turn ».
-  if (/^(?:your life total|your devotion to |the amount of life you)/i.test(t)) {
+  if (/^(?:your life total|your commander's mana value|your devotion to |the amount of life you)/i.test(t)) {
     const spec = parseCount(t);
     return spec ? { q: { count: spec } } : null;
   }

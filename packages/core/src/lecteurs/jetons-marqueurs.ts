@@ -273,6 +273,20 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: true, attacking: true, attackingEachOpponent: m[3] ? { orPlaneswalker: true } : {} });
     return true;
   }
+  // My Wealth Will Bury You : « Create a number of Treasure tokens equal to the number of artifacts and enchantments your opponents control. If they control
+  // fewer than four artifacts and enchantments, create four Treasure tokens instead. » : le même décompte, avec un minimum.
+  {
+    const prev = result.effects.at(-1);
+    const floor = /^if (?:they|your opponents) control fewer than (\w+) (.+?), create (\w+) ([A-Z][a-z]+) tokens instead$/.exec(s.charAt(0).toLowerCase() + s.slice(1));
+    const n = floor ? amount(floor[1]!) : NaN;
+    if (floor && prev?.type === "namedToken" && typeof n === "number" && amount(floor[3]!) === n && prev.name === floor[4] && typeof prev.count === "object" && "perPermanent" in prev.count && prev.count.perPermanent.controller === "notYou" && !prev.count.all) {
+      const counted = parsePermanentFilter(`${floor[2]!} your opponents control`);
+      if (counted && JSON.stringify(counted) === JSON.stringify(prev.count.perPermanent)) {
+        prev.atLeast = n;
+        return true;
+      }
+    }
+  }
   // Rotted Ones, Lay Siege : « for each opponent, create a 2/2 … token that attacks that player each combat if able ».
   if ((m = new RegExp(`^for each opponent, (?:you )?create ${NUM} (.+?) that attacks? that player each combat if able$`, "i").exec(s))) {
     const token = parseToken(m[2]!);

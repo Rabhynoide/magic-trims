@@ -432,3 +432,57 @@ describe("Archenemy, lot 5 : machinations à effet unique", () => {
     expect(g.cards[bear]!.controllerId).toBe("p1");
   });
 });
+
+describe("Archenemy, lot 6 : machinations à effet unique", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["You Will Know True Suffering", "My Wealth Will Bury You", "Power Without Equal"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  it("You Will Know True Suffering : blessures égales à la valeur de mana du commandant, sauf aux commandants", () => {
+    let g = archenemyGame(["You Will Know True Suffering"]);
+    g = structuredClone(g);
+    const mine = g.players.p1!.zones.command.find((id) => g.cards[id]!.isCommander)!;
+    g.cardData[g.cards[mine]!.cardId] = { ...g.cardData[g.cards[mine]!.cardId]!, manaValue: 2 };
+    g = put(g, "p2", creature("Ours"), 0);
+    const theirs = g.players.p2!.zones.command.find((id) => g.cards[id]!.isCommander)!;
+    g.cardData[g.cards[theirs]!.cardId] = { ...g.cardData[g.cards[theirs]!.cardId]!, typeLine: "Legendary Creature — Elf", power: "2", toughness: "2" };
+    g = act(g, "p2", { type: "moveCard", cardId: theirs, to: "battlefield", force: true });
+    g = setInMotion(g);
+    expect(named(g, "p2", "Ours")).toEqual([]);
+    expect(g.cards[theirs]!.zone).toBe("battlefield");
+    expect(g.cards[theirs]!.damage ?? 0).toBe(0);
+  });
+
+  it("My Wealth Will Bury You : au moins quatre Trésors", () => {
+    let g = archenemyGame(["My Wealth Will Bury You"]);
+    g = put(g, "p2", fakeCard("Bibelot", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 0);
+    g = setInMotion(g);
+    expect(named(g, "p1", "Treasure").length).toBe(4);
+  });
+
+  it("My Wealth Will Bury You : un Trésor par artefact et enchantement adverse au-delà de quatre", () => {
+    let g = archenemyGame(["My Wealth Will Bury You"]);
+    for (const p of ["p2", "p3", "p4"]) for (const n of ["A", "B"]) g = put(g, p, fakeCard(`Bibelot ${n}`, { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }), 0);
+    g = setInMotion(g);
+    expect(named(g, "p1", "Treasure").length).toBe(6);
+  });
+
+  it("Power Without Equal : avec six terrains, lance jusqu'à trois sorts de sa main sans payer leur coût", () => {
+    let g = archenemyGame(["Power Without Equal"]);
+    for (let i = 0; i < 6; i++) g = put(g, "p1", land(`Forêt ${i}`), 0);
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, "p1", { type: "nextStep" });
+    for (let i = 0; i < 20 && !g.stack.some((id) => g.cards[id]!.cardChoice); i++) {
+      if (!g.priority || g.stack.length === 0) break;
+      g = act(g, g.priority.playerId, { type: "passPriority" });
+    }
+    const resolving = g.stack.map((id) => g.cards[id]!).find((c) => c.cardChoice)!;
+    expect(resolving.cardChoice!.max).toBe(Math.min(3, resolving.cardChoice!.options.length));
+    expect(resolving.cardChoice!.options.length).toBeGreaterThanOrEqual(2);
+    const picks = resolving.cardChoice!.options.slice(0, 2);
+    g = act(g, "p1", { type: "chooseCards", cardId: resolving.instanceId, cardIds: picks });
+    expect(g.pendingCast?.cardId).toBe(picks[0]);
+    expect(g.pendingCast?.queue).toEqual([picks[1]]);
+    expect(g.players.p1!.untilNextTurn?.noMaxHandSize).toBe(true);
+  });
+});

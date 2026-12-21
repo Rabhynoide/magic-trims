@@ -273,6 +273,7 @@ export function parseCount(text: string): CountSpec | null {
   if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
   if (/^\{E\} you(?:'ve| have)? paid or lost this turn$/i.test(t)) return { kind: "energySpentThisTurn" };
   if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
+  if (/^your commander's mana value$/i.test(t)) return { kind: "commanderManaValue" };
   if ((m = /^the (lowest|highest) life total among your opponents$/i.exec(t))) return { kind: "opponentLife", which: m[1]!.toLowerCase() as "lowest" | "highest" };
   if ((m = /^your devotion to (white|blue|black|red|green)(?: and (white|blue|black|red|green))?$/i.exec(t))) {
     const letter: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };

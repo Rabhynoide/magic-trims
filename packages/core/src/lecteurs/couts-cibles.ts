@@ -415,6 +415,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
     result.effects.push({ type: "castFromHandFree", ...(m[1] ? { types: m[1].toLowerCase().split(/,? or /) } : {}) });
     return true;
   }
+  // Power Without Equal : « you may cast up to three spells from your hand without paying their mana costs ».
+  if ((m = /^you may cast up to (two|three|four|five) spells from your hand without paying their mana costs$/i.exec(s))) {
+    result.effects.push({ type: "castFromHandFree", count: amount(m[1]!) as number });
+    return true;
+  }
   if ((m = /^you may cast a spell with mana value (\w+) or less from your hand without paying its mana cost$/i.exec(s)) && typeof amount(m[1]!) === "number" && !Number.isNaN(amount(m[1]!))) {
     // Rishkar's Expertise : la pioche se fait avant le choix (les cartes piochées peuvent être lancées).
     const prev = result.effects.at(-1);
