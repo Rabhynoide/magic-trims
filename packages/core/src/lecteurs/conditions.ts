@@ -128,6 +128,22 @@ export function lireConditions(c: Lecture): boolean {
       s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
     }
   }
+  // My Followers Ascend : « If you control no creatures, instead create a 4/4 … token » : l'effet n'a lieu que sans ce genre de permanent ; avec « instead »,
+  // la phrase précédente n'a lieu que si l'on en contrôle un (608.2e).
+  if ((m = /^if you control no (.+?), (.+)$/i.exec(s))) {
+    const base = parsePermanentFilter(m[1]!.replace(/s$/i, ""));
+    const filter = base && !base.controller ? { ...base, controller: "you" as const } : null;
+    if (filter) {
+      const cond = { filter, atLeast: 1 };
+      c.pendingIf = { from: result.effects.length, cond: { ...cond, not: true } };
+      s = c.s = m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1);
+      const instead = /^instead,? (.+)$/i.exec(s);
+      if (instead) {
+        s = c.s = instead[1]!.charAt(0).toUpperCase() + instead[1]!.slice(1);
+        for (const e of result.effects.slice(c.previousStart, c.sentenceStart)) if (!e.ifControls) e.ifControls = cond;
+      }
+    }
+  }
   // Seuil (Far Wanderings) : « If there are seven or more cards in your graveyard, instead search … » : la phrase précédente n'a lieu que sans le seuil.
   // Maîtrise des sorts (Animist's Awakening) : « Spell mastery — If there are two or more instant and/or sorcery cards in your graveyard, … ».
   s = c.s = s.replace(/^spell mastery — (?=if there are )/i, "");

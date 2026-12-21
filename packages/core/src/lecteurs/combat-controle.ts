@@ -52,6 +52,21 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, abandon this scheme. »
+  {
+    const may = /^(?:they|that player) may sacrifice (a|an|one|two|three) (.+?) of their choice$/i.exec(c.s);
+    const nextText = (c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim().replace(/\.$/, "");
+    const next = /^if (?:they|the player|that player) (?:do|does), (.+)$/i.exec(nextText);
+    const count = may ? amount(may[1]!.replace(/^an?$/i, "one")) : NaN;
+    const filter = may && typeof count === "number" ? parsePermanentFilter(count > 1 ? may[2]!.replace(/s$/i, "") : may[2]!) : null;
+    const rest = next && filter ? c.readAlone(next[1]!) : null;
+    if (filter && rest && rest.targets.length === 0 && rest.effects.length > 0) {
+      c.result.effects.push({ type: "playersMaySacrifice", who: "event", filter, count: count as number });
+      for (const e of rest.effects) c.result.effects.push({ ...e, ifPaid: true });
+      c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+      return true;
+    }
+  }
   // Coin of Fate : « An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. »
   if (/^an opponent chooses one of the exiled cards$/i.test(c.s) && /^you put that card on the bottom of your library and return the other to the battlefield tapped\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "")) {
     c.result.effects.push({ type: "opponentSplitsCostExiled" });

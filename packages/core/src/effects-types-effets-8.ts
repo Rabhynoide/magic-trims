@@ -14,6 +14,12 @@ import { type EffectPart7 } from "./effects-types-effets-7.js";
 export type EffectPart8 =
   /** Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, tap this creature and put a +1/+1 counter on it » (chaque adversaire décide, un par un ; la suite a lieu pour chacun qui sacrifie). */
   | { type: "opponentsMaySacrifice"; filter: PermanentFilter; tapSelf?: boolean; counterOnSelf?: string }
+  /**
+   * My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, abandon this scheme. » : les joueurs désignés
+   * (pendant un tour partagé, toute l'équipe du joueur actif) peuvent, l'un après l'autre, sacrifier `count` permanents ; si l'un le fait, la suite
+   * (`ifPaid`) a lieu et on ne demande plus aux autres.
+   */
+  | { type: "playersMaySacrifice"; who: Who; filter: PermanentFilter; count: number }
   /** Tide of War : « each blocking creature is sacrificed by its controller » / « each blocked creature … » (les créatures en train de bloquer / bloquées dans le combat). */
   | { type: "sacrificeBlockCreatures"; which: "blocking" | "blocked" }
   /** Goblin Traprunner : « Flip three coins » (705) : le nombre de tirages gagnés sert à « for each flip you win ». */

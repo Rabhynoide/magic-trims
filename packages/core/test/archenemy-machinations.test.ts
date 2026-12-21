@@ -538,3 +538,55 @@ describe("Archenemy, lot 7 : « unless you discard a card or pay 3 life »", () 
     expect(abandoned(g, "Fear My Authority")).toBe(true);
   });
 });
+
+describe("Archenemy, lot 8 : « they may sacrifice … If they do » et « If you control no creatures, instead »", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["My Forces Are Innumerable", "My Followers Ascend"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  function forcesAtTeamEndStep(): GameState {
+    let g = archenemyGame(["My Forces Are Innumerable"]);
+    for (const s of ["A", "B"]) g = put(g, "p3", creature(`Ours ${s}`), 0);
+    g = setInMotion(g);
+    g = passTurn(g);
+    expect(g.turn.activePlayerId).toBe("p2");
+    return toEndStep(g);
+  }
+
+  it("My Forces Are Innumerable : un adversaire de l'équipe sacrifie deux créatures, la machination est abandonnée", () => {
+    let g = forcesAtTeamEndStep();
+    expect(g.replacementChoice?.playerId).toBe("p3");
+    const [a, b] = named(g, "p3", "Ours A").concat(named(g, "p3", "Ours B"));
+    g = act(g, "p3", { type: "chooseReplacement", optionId: a! });
+    g = act(g, "p3", { type: "chooseReplacement", optionId: b! });
+    g = settle(g);
+    expect(creaturesOf(g, "p3")).toEqual([]);
+    expect(abandoned(g, "My Forces Are Innumerable")).toBe(true);
+  });
+
+  it("My Forces Are Innumerable : sans sacrifice, la machination reste", () => {
+    let g = forcesAtTeamEndStep();
+    g = act(g, "p3", { type: "chooseReplacement", optionId: "none" });
+    g = settle(g);
+    expect(creaturesOf(g, "p3").length).toBe(2);
+    expect(abandoned(g, "My Forces Are Innumerable")).toBe(false);
+    expect(faceUp(g)).toContain("My Forces Are Innumerable");
+  });
+
+  it("My Followers Ascend : cinq marqueurs +1/+1, vol et vigilance sur une créature de l'archenemy", async () => {
+    const { hasKeyword } = await import("../src/combat.js");
+    let g = archenemyGame(["My Followers Ascend"]);
+    g = put(g, "p1", creature("Ours"), 0);
+    g = setInMotion(g);
+    const bear = g.cards[named(g, "p1", "Ours")[0]!]!;
+    expect(bear.counters["+1/+1"]).toBe(5);
+    expect(hasKeyword(g, bear, "Flying")).toBe(true);
+    expect(named(g, "p1", "Scarecrow Token").length + g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken).length).toBe(0);
+  });
+
+  it("My Followers Ascend : sans créature, un Épouvantail 4/4 à la place", () => {
+    let g = archenemyGame(["My Followers Ascend"]);
+    g = setInMotion(g);
+    expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken).length).toBe(1);
+  });
+});
