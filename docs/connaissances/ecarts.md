@@ -110,6 +110,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 - Paradigme / power-up : absents des CR d'avril 2025, implémentés d'après le texte de rappel ; paradigme limité aux sorts sans cible ; {3} de Malevolent Hermit payé automatiquement (PR 226).
 - 118 coûts « pay {E} » : voir famille 2.
 - Hierophant Bio-Titan : le retrait de marqueurs pour réduire le coût n'est qu'une action (`counterCost`), sans choix dans l'interface ni par le bot. Biophagus / Nexos : le mana porteur n'est pas choisi par le joueur (fil Tyranid Swarm, simples).
+- Carpet of Flowers (« if you haven't added mana with this ability this turn ») : la mémoire est par carte (`manaAddedTurn`), pas par capacité ; sans effet pour cette carte, qui n'a qu'une capacité (fil Azusa, cartes simples).
 - Draugr Necromancer (PR 771) : le mana de source neige paie un symbole coloré manquant, mais pas un symbole hybride ; avec deux Draugr de joueurs différents, la première permission posée sur une carte exilée l'emporte (au lieu de laisser chacun la lancer).
 
 ## 8. Interface et face cachée (d, S)

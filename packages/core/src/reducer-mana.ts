@@ -326,11 +326,13 @@ function cardManaDetailedCalc(g: GameState, card: CardInstance, textOverride?: s
   // Reflecting Pool : « one mana of any type that a land you control could produce » (106.7 : ce que ces terrains pourraient produire maintenant).
   // Gond Gate : « that a Gate you control could produce », les seules Portes du joueur.
   // Incubation Druid (605.3b, 106.7) : « If this creature has a +1/+1 counter on it, add three mana of that type instead » : jugé à l'activation.
-  const could = /^\{T\}: Add one mana of any (type|color) that a (land|Gate) (you control|an opponent controls) could produce\.?(?: If (?:this creature|~) has an? (\S+) counter on it, add (two|three) mana of that (?:type|color) instead\.)?$/im.exec(oracleText);
+  const could = /^\{T\}(?:, Pay (\d+) life)?: Add one mana of any (type|color) that a (land|Gate) (you control|an opponent controls) could produce\.?(?: If (?:this creature|~) has an? (\S+) counter on it, add (two|three) mana of that (?:type|color) instead\.)?$/im.exec(oracleText);
   if (could) {
-    const times = could[4] && (card.counters[could[4].toLowerCase()] ?? 0) > 0 ? (could[5]!.toLowerCase() === "two" ? 2 : 3) : 1;
-    for (const m of landsCouldProduce(g, card.controllerId, /opponent/i.test(could[3]!), /gate/i.test(could[2]!) ? "Gate" : undefined)) {
-      if (could[1]!.toLowerCase() === "type" || m !== "C") options.push({ mana: Array<ManaType>(times).fill(m) });
+    const times = could[5] && (card.counters[could[5].toLowerCase()] ?? 0) > 0 ? (could[6]!.toLowerCase() === "two" ? 2 : 3) : 1;
+    // Horizon of Progress : « {T}, Pay 1 life: Add … » (le coût en points de vie accompagne le mana, comme pour les terrains de l'Horizon).
+    const life = could[1] ? Number(could[1]) : 0;
+    for (const m of landsCouldProduce(g, card.controllerId, /opponent/i.test(could[4]!), /gate/i.test(could[3]!) ? "Gate" : undefined)) {
+      if (could[2]!.toLowerCase() === "type" || m !== "C") options.push({ mana: Array<ManaType>(times).fill(m), ...(life > 0 ? { life } : {}) });
     }
   }
   // Plaza of Heroes, Mox Amber : les couleurs des permanents légendaires (ou créatures et planeswalkers légendaires) du joueur ;

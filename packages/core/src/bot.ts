@@ -299,6 +299,11 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
       const dearest = [...choice.options].sort((a, b) => manaValue(g, b) - manaValue(g, a)).slice(0, choice.max);
       return { type: "chooseCards", cardId: picking.instanceId, cardIds: dearest };
     }
+    // « With different names » (Shared Summons) : la première carte de chaque nom.
+    if (choice.differentNames) {
+      const named = choice.options.filter((id, i) => choice.options.findIndex((o) => g.cardData[g.cards[o]!.cardId]?.name === g.cardData[g.cards[id]!.cardId]?.name) === i).slice(0, choice.max);
+      return { type: "chooseCards", cardId: picking.instanceId, cardIds: named };
+    }
     // Une carte par joueur (The Eternal Wanderer) : la première de chacun.
     const ids = choice.perPlayer
       ? choice.options.filter((id, i) => choice.options.findIndex((o) => g.cards[o]!.controllerId === g.cards[id]!.controllerId) === i)

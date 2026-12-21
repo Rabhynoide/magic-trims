@@ -2,6 +2,8 @@ import { DETAINED, CANT_ACTIVATE } from "./text.js";
 import { playersChoosingOpeningHand } from "./modes.js";
 import { manaValueOfCost } from "./triggers.js";
 import { activationRestriction, grantedTo, staticsOfData } from "./statics.js";
+import type { StaticAbility } from "./statics-types.js";
+import { addCounters } from "./reducer-marqueurs.js";
 import { askReplacementChoice } from "./replacement.js";
 import { PUBLIC_ZONES, type CardInstance } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
@@ -28,11 +30,22 @@ function openingHandActions(g: Parameters<Handler<"keepHand">>[0]): void {
     if (player.hasConceded) continue;
     for (const id of [...player.zones.hand]) {
       const card = g.cards[id]!;
-      if (!staticsOfData(g.cardData[card.cardId], 0).some((st) => st.kind === "openingHandBattlefield")) continue;
+      const begin = staticsOfData(g.cardData[card.cardId], 0).find((st): st is Extract<StaticAbility, { kind: "openingHandBattlefield" }> => st.kind === "openingHandBattlefield");
+      if (!begin) continue;
+      // Gemstone Caverns : seulement si le joueur n'est pas le premier joueur.
+      if (begin.notStarting && pid === g.turn.activePlayerId) continue;
       const name = cardName(g, card);
       if (askReplacementChoice(pid, `Commencer la partie avec ${name} sur le champ de bataille ?`, [{ id: "yes", label: "Oui" }, { id: "no", label: "Non, la garder en main" }], "yes") !== "yes") continue;
       moveCardTo(g, id, "battlefield", "top");
       log(g, pid, `${player.name} commence la partie avec ${name} sur le champ de bataille.`);
+      if (begin.counter) addCounters(g, g.cards[id]!, begin.counter, 1);
+      // « If you do, exile a card from your hand. » (le joueur choisit la carte, en secret).
+      if (begin.exileFromHand && player.zones.hand.length > 0) {
+        const hand = player.zones.hand.map((hid) => ({ id: hid, label: cardName(g, g.cards[hid]!) }));
+        const pick = askReplacementChoice(pid, `${name} : choisis une carte de ta main à exiler`, hand, hand[0]!.id, true);
+        moveCardTo(g, pick, "exile", "top");
+        log(g, pid, `${player.name} exile une carte de sa main.`);
+      }
     }
   }
 }

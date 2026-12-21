@@ -290,6 +290,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
     return { on: "toGraveyard", whose: m[1]!.toLowerCase() === "your" ? "you" : m[1]!.toLowerCase() === "a player's" ? "any" : "opponent" };
   }
   if ((m = /^(you|an opponent|a player) plays? a land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)! };
+  // City of Traitors : « When you play another land » (le terrain qui vient d'être joué n'est pas la source).
+  if ((m = /^(you|an opponent|a player) plays? another land$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, notSelf: true };
   // Prosper, Tome-Bound, Klaw : « you play a land from exile » (moitié terrain de « you play a card from exile », synonyme `jouer-depuis-l-exil`).
   if ((m = /^(you|an opponent|a player) plays? a land from exile$/i.exec(t))) return { on: "landPlayed", whose: whose(m[1]!)!, fromExile: true };
   if (/^you cast ~$/i.test(t)) return { on: "cast", whose: "you", types: [], notTypes: [], self: true };

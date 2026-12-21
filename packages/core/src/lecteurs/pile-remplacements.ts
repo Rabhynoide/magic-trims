@@ -80,6 +80,12 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
     return true;
   }
+  // Legolas's Quick Reflexes : « Untap target creature. It gains reach, hexproof, and "Whenever … becomes tapped, …" until end of turn » (la cible précédente).
+  if ((m = /^(?:it|that creature) gains ([a-z ,]+?),? and "((?:When|Whenever) .+?)\.?" until end of turn\.?$/i.exec(sentence.trim())) && result.targets.length > 0 && result.targets.at(-1)!.permanent?.types.includes("creature")) {
+    const t = result.targets.length - 1;
+    result.effects.push({ type: "pumpTarget", target: t, power: 0, toughness: 0, keywords: keywordList(m[1]!.replace(/,$/, "")) }, { type: "grantTrigger", target: t, text: `${m[2]!}.` });
+    return true;
+  }
   // Improvisation Capstone.
   if ((m = /^exile cards from the top of your library until you exile cards with total mana value (\d+) or greater$/i.exec(s))) {
     result.effects.push({ type: "exileUntilTotalMv", mv: parseInt(m[1]!, 10) });

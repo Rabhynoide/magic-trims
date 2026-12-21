@@ -111,6 +111,8 @@ export type Effect = EffectBase & {
   ifSacrificedCommander?: boolean;
   /** Zimone, Mystery Unraveler : « if this is the first time this ability has resolved this turn » (`true`) ; « Otherwise, … » (`false`). */
   ifFirstResolution?: boolean;
+  /** Nissa, Resurgent Animist : « if this is the second time this ability has resolved this turn » (rang exact de cette résolution ce tour). */
+  ifNthResolution?: number;
   /** Amped Raptor : « if you cast it from your hand, … » (la source, permanent ou sort, a été lancée depuis la main). */
   ifCastFromHand?: boolean;
   /** Delayed Blast Fireball : « If this spell was cast from exile, … » (le sort, ou le permanent source, a été lancé depuis l'exil) ; `false` : la phrase remplacée par « … instead ». */

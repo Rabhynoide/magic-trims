@@ -484,6 +484,7 @@ export function conditionMatches(
     case "landPlayed": {
       if (c.on !== "landPlayed") return false;
       if (c.fromExile && !event.fromExile) return false;
+      if (c.notSelf && event.cardId === source.instanceId) return false;
       if (c.legendary) {
         const land = event.cardId ? g.cards[event.cardId] : undefined;
         const data = land ? g.cardData[land.cardId] : undefined;
@@ -630,6 +631,7 @@ export function ifStateHolds(g: GameState, ifState: TriggeredAbility["ifState"],
     const src = here && lastKnown ? { ...here, counters: lastKnown.counters, controllerId: lastKnown.controllerId, tapped: lastKnown.tapped } : here;
     if (!src || !staticConditionHolds(g, ifState.condition, src)) return false;
   }
+  if (ifState.noManaAddedThisTurn && g.cards[sourceId]?.manaAddedTurn === g.turn.number) return false;
   if (ifState.selfCounterThisTurn && g.cards[sourceId]?.countersPutTurn !== g.turn.number) return false;
   if (ifState.notRenowned && g.cards[sourceId]?.renowned) return false;
   if (ifState.selfAttackedWith !== undefined) {

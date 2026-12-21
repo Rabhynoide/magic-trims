@@ -546,6 +546,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         // River Song's Diary : « if there are four or more cards exiled with this artifact, choose one of them at random » : « them » = ces cartes.
         if (/\bcards exiled with (?:it|~|this \w+)$/i.test(stateIf[1]!)) body = body.replace(/^choose one of them at random\b/i, "choose a card exiled with ~ at random");
       }
+      // Carpet of Flowers : « if you haven't added mana with this ability this turn, … » (603.4).
+      const noManaYet = /^if you haven't added mana with this ability this turn, (.+)$/i.exec(body);
+      if (noManaYet) {
+        ifState = { ...ifState, noManaAddedThisTurn: true };
+        body = noManaYet[1]!;
+      }
       // Wakka, Devoted Guardian : « if a counter was put on ~ this turn, … » (603.4).
       const counterThisTurn = /^if a counter was put on ~ this turn, (.+)$/i.exec(body);
       if (counterThisTurn) {

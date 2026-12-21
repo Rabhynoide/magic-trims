@@ -393,10 +393,15 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Zimone, Mystery Unraveler : « manifest dread if this is the first time this ability has resolved this turn. Otherwise, you may turn a permanent you control face up. »
   // Nissa, Leyline Tamer : « Then if this is the first time this ability has resolved this turn, reveal cards … » (condition en tête).
-  if ((m = /^(.+?) if this is the first time this ability has resolved this turn$/i.exec(s)) || (m = /^(?:then )?if this is the first time this ability has resolved this turn, (.+)$/i.exec(s))) {
-    const r = parseSpellEffects(`${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}.`, cardName);
+  // Nissa, Resurgent Animist : « Then if this is the second time this ability has resolved this turn, reveal cards … » (rang de la résolution : `ifNthResolution`).
+  const nth = /^(.+?) if this is the (first|second|third) time this ability has resolved this turn$/i.exec(s);
+  const nthHead = /^(?:then )?if this is the (first|second|third) time this ability has resolved this turn, (.+)$/i.exec(s);
+  if (nth || nthHead) {
+    const rank = (nth ? nth[2]! : nthHead![1]!).toLowerCase();
+    const body = nth ? nth[1]! : nthHead![2]!;
+    const r = parseSpellEffects(`${body.charAt(0).toUpperCase()}${body.slice(1)}.`, cardName);
     if (r.unknown.length === 0 && r.targets.length === 0 && r.effects.length > 0) {
-      for (const e of r.effects) result.effects.push({ ...e, ifFirstResolution: true });
+      for (const e of r.effects) result.effects.push({ ...e, ...(rank === "first" ? { ifFirstResolution: true } : { ifNthResolution: rank === "second" ? 2 : 3 }) });
       return true;
     }
   }
@@ -507,7 +512,7 @@ export function lireRecherche(c: Lecture): boolean {
   }
   // Tuteurs filtrés : « Search your library for a legendary permanent card with mana value less than ~'s power, put that card onto the battlefield » (Sisay).
   if (
-    (m = /^search your library for an? (legendary )?(?:(white|blue|black|red|green) )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
+    (m = /^search your library for an? (legendary |nonlegendary )?(?:(white|blue|black|red|green) )?((?:(?:nonland|land|creature|artifact|enchantment|instant|sorcery|planeswalker|permanent)(?: or | )?)+) card with mana value (less than (?:or equal to )?(.+?)|(\w+) or less)(?:,| and) (reveal it, )?(?:then )?put (?:it|that card) (into your hand|onto the battlefield)$/i.exec(s))
   ) {
     const le = !!m[6] || /or equal to/i.test(m[4]!);
     const q = m[6] ? amount(m[6]) : (/^\w+$/.test(m[5]!) ? amount(m[5]!) : quantityOf(m[5]!, -1));
@@ -519,7 +524,7 @@ export function lireRecherche(c: Lecture): boolean {
         types,
         to: /hand/i.test(m[8]!) ? "hand" : "battlefield",
         reveal: !!m[7],
-        ...(m[1] ? { legendary: true } : {}),
+        ...(m[1] ? (/^non/i.test(m[1]) ? { nonlegendary: true } : { legendary: true }) : {}),
         ...(m[2] ? { colors: [COLORS[m[2].toLowerCase()]!] } : {}),
         mv: { cmp: le ? "le" : "lt", amount: q },
       });
@@ -540,6 +545,18 @@ export function lireRecherche(c: Lecture): boolean {
       result.effects.push({ type: "search", types, to: /hand/i.test(m[5]!) ? "hand" : "battlefield", reveal: !!m[4], count: amount(m[1]!) as number, mv: { cmp: "le", amount: bound } });
       return true;
     }
+  }
+  // Shared Summons : « Search your library for up to two creature cards with different names, reveal them, put them into your hand » (noms tous distincts : vérifié au choix).
+  if (
+    (m = new RegExp(
+      `^search your library for up to ${NUM} ((?:(?:artifact|creature|enchantment|land|instant|sorcery|planeswalker)(?:,? and\\/or |, or |,? or |, )?)+) cards with different names, (reveal them, )?(?:and )?put them (into your hand|onto the battlefield)$`,
+      "i",
+    ).exec(s)) &&
+    typeof amount(m[1]!) === "number"
+  ) {
+    const types = m[2]!.toLowerCase().split(/,? and\/or |, or |,? or |, /).map((t) => t.trim()).filter(Boolean);
+    result.effects.push({ type: "search", types, to: /hand/i.test(m[4]!) ? "hand" : "battlefield", reveal: !!m[3], count: amount(m[1]!) as number, differentNames: true });
+    return true;
   }
   // Moonsilver Key : « Search your library for an artifact card with a mana ability or a basic land card, reveal it, put it into your hand ».
   if ((m = /^search your library for an? artifact card with a mana ability or a basic land card,( reveal it,)? put it into your hand$/i.exec(s))) {

@@ -178,6 +178,8 @@ export interface ThisWay {
   notTypes?: string[];
   /** Demonic Covenant : « two cards that share all their card types were milled this way » (deux cartes déplacées ont exactement les mêmes types de carte). */
   sharedTypes?: boolean;
+  /** Arid Archway : « If another Desert was returned this way » (une carte autre que la source). */
+  other?: boolean;
 }
 
 

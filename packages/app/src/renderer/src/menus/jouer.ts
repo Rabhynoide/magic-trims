@@ -1,5 +1,5 @@
 import { type CardView, type GameView, type Target } from "@magic-trims/core";
-import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
+import { printedAlternativeLine, CHOOSABLE_CARD_TYPES, CREATURE_TYPES, expandTargetSpecs, kickerEffects, formatMana, hasX, parseSpellEffects, auraTarget, evokeOptions, chooseTypeOf, chooseOptionsOf, entersUntappedChoice, entersTappedForRad, grantedAltCosts, spliceCost, aftermathFace, kickerInfo, parsePermanentFilterText, printedAdditionalCost, flashbackCost, grantedFlashbackCost, grantedRetrace, harmonizeCost, graveyardCounterCost, disturbCost, escapeGranted, escapeCost, keywordAltCost, mutateTarget, casualtyPower, hasReadAhead, grantedSpellKeywords, morphInfo, flattenModes, giftEffects, modesAtCast, modesMax, mostCommonCreatureType, stateFromView, suggestPayment, sagaChapters, permanentLabel, type GameAction, type ManaSource } from "@magic-trims/core";
 import { cardData, cardManaOptions, cardName } from "../cards";
 import { storage } from "../storage";
 import { ui, type MenuItem } from "../ui-store";
@@ -42,7 +42,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   if (!id || !data) return [];
   const state = stateFromView(view);
   const name = cardName(view, card);
-  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters", face: number, n = 0) => async () => {
+  const cast = (kind: "flashback" | "disturb" | "escape" | "discard" | "aftermath" | "counters" | "harmonize", face: number, n = 0) => async () => {
     const faceData = data.faces?.[face] ?? data;
     const parsed = /\b(Instant|Sorcery)\b/.test(faceData.typeLine) ? parseSpellEffects(faceData.oracleText, faceData.name ?? data.name) : null;
     let targets: Target[] | undefined;
@@ -57,6 +57,13 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (!chosen) return;
       escapeExile = chosen;
     }
+    // Harmonie (702.180) : une créature dégagée à engager (facultatif) réduit le coût de sa force.
+    let tapCost: string | undefined;
+    if (kind === "harmonize") {
+      const chosen = await ui.chooseCards(name, id, { label: "créature dégagée à engager pour réduire le coût (harmonie, facultatif)", permanent: { types: ["creature"], notTypes: [], controller: "you", state: "untapped" }, choice: true }, 0, 1);
+      if (!chosen) return;
+      tapCost = chosen[0];
+    }
     // Dragon Man : la carte de la main défaussée en coût supplémentaire.
     let discardCost: string | undefined;
     if (kind === "discard") {
@@ -64,7 +71,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
       if (!chosen) return;
       discardCost = chosen[0]!.id;
     }
-    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}) };
+    const action: GameAction = { type: "castSpell", cardId: id, graveyardCast: kind, ...(targets ? { targets } : {}), ...(escapeExile ? { escapeExile } : {}), ...(discardCost ? { discardCost } : {}), ...(tapCost ? { tapCost } : {}) };
     const payWith = await chooseManaSources(view, `Payer ${name}`, action, id);
     if (payWith === null) return;
     void act(payWith ? { ...action, payWith } : action);
@@ -79,6 +86,8 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
   }
   const after = aftermathFace(data);
   if (after !== null) items.push({ label: `Lancer ${data.faces![after]!.name} depuis le cimetière (après-coup) ${data.faces![after]!.manaCost ?? ""}`, onClick: cast("aftermath", after) });
+  const harmony = harmonizeCost(data, 0);
+  if (harmony) items.push({ label: `Lancer ${name} en harmonie ${harmony}`, onClick: cast("harmonize", 0) });
   const disturb = disturbCost(data);
   if (disturb) items.push({ label: `Lancer ${name} en perturbation ${disturb}`, onClick: cast("disturb", 1) });
   const gyText = data.faces?.[0]?.oracleText ?? data.oracleText;
@@ -86,7 +95,7 @@ export function graveyardCastItems(view: GameView, card: CardView): MenuItem[] {
     items.push({ label: `Lancer ${name} depuis le cimetière (défausser une carte)`, onClick: cast("discard", 0) });
   } else if (/^Jump-start\b/m.test(gyText) || (!card.hidden && card.jumpStartTurn === view.turn.number)) {
     items.push({ label: `Lancer ${name} avec saut (jump-start : défausser une carte)`, onClick: cast("discard", 0) });
-  } else if (/^Retrace\b/m.test(gyText)) {
+  } else if (/^Retrace\b/m.test(gyText) || (!card.hidden && grantedRetrace(state, state.cards[id] ?? card))) {
     items.push({ label: `Lancer ${name} avec retracer (défausser une carte de terrain)`, onClick: cast("discard", 0) });
   }
   // Quilled Greatwurm : depuis le cimetière en retirant des marqueurs parmi ses créatures (choisis au lancement).
