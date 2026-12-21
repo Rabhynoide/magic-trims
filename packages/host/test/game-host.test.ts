@@ -544,6 +544,24 @@ describe("bots", () => {
     expect(alice.last("state").view.turn.activePlayerId).toBe(aliceId);
   });
 
+  it("Archenemy : l'hôte donne une pioche de machinations à un bot, vérifiée (904.13d)", () => {
+    const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
+    const alice = new Conn(host, "a");
+    const bruno = new Conn(host, "b");
+    alice.hello("Alice", { hostKey: "secret" });
+    bruno.hello("Bruno");
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
+    const botId = alice.last("lobby").lobby.players.find((p) => p.isBot)!.id;
+    const scheme = (name: string) => ({ ...fakeBotDeck(name).commanders[0]!, id: name, name, typeLine: "Scheme", oracleText: "When you set this scheme in motion, draw a card." });
+    const schemes = Array.from({ length: 10 }, (_, i) => scheme(`Machination ${i}`));
+    bruno.send({ type: "setBotSchemes", botId, schemes });
+    expect(bruno.last("error").message).toMatch(/hôte/);
+    alice.send({ type: "setBotSchemes", botId, schemes: schemes.slice(0, 9) });
+    expect(alice.last("error").message).toMatch(/au moins 10/);
+    alice.send({ type: "setBotSchemes", botId, schemes });
+    expect(alice.last("lobby").lobby.players.find((p) => p.id === botId)!.schemeCount).toBe(10);
+  });
+
   it("le niveau du bot est gardé et un niveau inconnu est refusé", () => {
     const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
     const alice = new Conn(host, "a");

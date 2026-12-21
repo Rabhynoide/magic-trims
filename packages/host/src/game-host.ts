@@ -415,6 +415,8 @@ export class GameHost {
           return this.kick(player, msg.playerId);
         case "addBot":
           return this.addBot(player, msg.deck, msg.level);
+        case "setBotSchemes":
+          return this.setBotSchemes(player, msg.botId, msg.schemes);
         case "assignDecks":
           return this.assignDecks(player, msg.decks);
         case "chat":
@@ -828,6 +830,20 @@ export class GameHost {
     this.changed();
     this.scheduleBots();
     this.updateClock(null);
+  }
+
+  /** Archenemy (904.13d) : l'hôte donne au bot sa pioche de machinations (10 noms différents au moins). */
+  private setBotSchemes(player: HostedPlayer, botId: PlayerId, schemes: CardData[]): void {
+    this.assertHost(player);
+    this.assertLobby();
+    const bot = this.player(botId);
+    if (!bot?.isBot) throw new HostError("Bot introuvable.");
+    if (!Array.isArray(schemes) || schemes.length > 100) throw new HostError("Pioche de machinations invalide.");
+    const problem = schemeDeckProblem(schemes);
+    if (problem) throw new HostError(problem);
+    bot.schemes = schemes;
+    this.broadcastLobby();
+    this.changed();
   }
 
   private addBot(player: HostedPlayer, deck: ResolvedDeck, level: unknown): void {
@@ -1647,7 +1663,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "assignDecks", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
+  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "setBotSchemes", "assignDecks", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

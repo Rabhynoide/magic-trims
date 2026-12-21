@@ -164,6 +164,8 @@ export type ClientMessage =
   | { type: "assignDecks"; decks: { playerId: PlayerId; name: string; deck: ResolvedDeck }[] }
   /** Hôte seulement, avant le début de la partie : ajoute un adversaire joué par l'ordinateur. */
   | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
+  /** Hôte seulement, avant le début de la partie : la pioche de machinations d'un bot (Archenemy, 904.13d). */
+  | { type: "setBotSchemes"; botId: PlayerId; schemes: CardData[] }
   | { type: "action"; action: GameAction; requestId?: string }
   | { type: "chat"; text: string }
   /** Montre une carte (zone publique) ou un joueur aux autres pendant quelques secondes. */
