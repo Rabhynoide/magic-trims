@@ -27,6 +27,8 @@ export interface Unless {
   /** Satya : « unless you pay an amount of {E} equal to its mana value » (la valeur de mana de l'objet concerné, une capacité retardée par objet). */
   energy?: "manaValue";
   discard?: number;
+  /** Fear My Authority : « unless you discard a card or pay 3 life » : le payeur choisit de défausser (une carte donnée) ou de payer ces PV. */
+  orLife?: number;
   /** « unless you discard a card at random » (Ogre Slumlord) : la carte est tirée au hasard dans la main, sans choix. */
   discardRandom?: boolean;
   /** « unless you discard a land card » : seule une carte de ce type convient. */

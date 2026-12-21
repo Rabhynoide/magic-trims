@@ -195,6 +195,11 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
           const name = cardName(g, picked);
           discardCard(g, picked.instanceId, { cost: true });
           log(g, actor.id, `${actor.name} défausse ${name} (au hasard).`);
+        } else if (u.discard && u.orLife && !choice) {
+          // Fear My Authority : sans carte choisie, le payeur paie les PV à la place.
+          if (actor.life < u.orLife) throw new ActionError("Tu n'as pas assez de points de vie.");
+          payLife(g, actor, u.orLife);
+          log(g, actor.id, `${actor.name} paie ${u.orLife} PV.`);
         } else if (u.discard) {
           const chosen = choice ? g.cards[choice] : undefined;
           if (!chosen || chosen.zone !== "hand" || chosen.ownerId !== actor.id) throw new ActionError("Choisis une carte de ta main à défausser.");
