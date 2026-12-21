@@ -25,6 +25,11 @@ export function faceUpSchemes(g: GameState): CardInstance[] {
 export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstance | undefined {
   const top = player.zones.schemes[0];
   if (top === undefined) return undefined;
+  // All in Good Time : « Schemes can't be set in motion that turn. »
+  if (g.schemesBlockedTurn === g.turn.number) {
+    log(g, player.id, "Aucune machination ne peut être mise en marche pendant ce tour.");
+    return undefined;
+  }
   player.zones.schemes = player.zones.schemes.slice(1);
   player.zones.command = [...player.zones.command, top];
   const scheme = editCard(g, top);

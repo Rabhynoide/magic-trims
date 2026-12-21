@@ -238,6 +238,9 @@ export function passTurn(g: GameState, actor: PlayerState): void {
   let extra: PlayerId | undefined;
   while (g.extraTurns?.length) {
     const id = g.extraTurns.pop()!;
+    const rule = g.extraTurnRules?.find((r) => r.index === g.extraTurns!.length);
+    if (rule) g.extraTurnRules = g.extraTurnRules!.filter((r) => r !== rule);
+    if (g.extraTurnRules?.length === 0) delete g.extraTurnRules;
     if (g.players[id]!.hasConceded) continue;
     const skipper = extraTurnSkippedBy(g, id);
     if (skipper) {
@@ -246,6 +249,9 @@ export function passTurn(g: GameState, actor: PlayerState): void {
     }
     {
       extra = id;
+      // Time Bends to My Will : « Skip the untap step of that turn » (500.11) ; All in Good Time : pas de machination pendant ce tour (701.32).
+      if (rule?.skipUntap) g.players[id]!.skipUntapSteps = (g.players[id]!.skipUntapSteps ?? 0) + 1;
+      if (rule?.noSchemes) g.schemesBlockedTurn = g.turn.number + 1;
       break;
     }
   }

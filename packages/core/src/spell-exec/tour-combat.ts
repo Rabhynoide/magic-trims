@@ -55,7 +55,10 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
       const players = effect.who === "you" ? [caster] : whoOf(effect.who);
       for (const p of players) {
         if (p.hasConceded) continue;
-        for (let i = 0; i < (effect.count ?? 1); i++) (g.extraTurns ??= []).push(p.id);
+        for (let i = 0; i < (effect.count ?? 1); i++) {
+          (g.extraTurns ??= []).push(p.id);
+          if (effect.skipUntap || effect.noSchemes) (g.extraTurnRules ??= []).push({ index: g.extraTurns.length - 1, ...(effect.skipUntap ? { skipUntap: true } : {}), ...(effect.noSchemes ? { noSchemes: true } : {}) });
+        }
         log(g, null, `${p.name} prendra ${effect.count && effect.count > 1 ? `${effect.count} tours supplémentaires` : "un tour supplémentaire"} après celui-ci.`);
       }
       break;

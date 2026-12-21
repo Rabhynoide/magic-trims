@@ -150,6 +150,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Pay Tribute to Me : « …, each opponent sacrifices another creature of their choice » (après un premier sacrifice) = un sacrifice de plus.
+  { id: "sacrifie-un-autre-de-son-choix", example: "If you control six or more lands, each opponent sacrifices another creature of their choice.", from: /\b(each (?:opponent|player) sacrifices) another (creature|land|permanent) of their choice(\.?)$/i, to: "$1 a $2 of their choice$3" },
   // Scrap Trawler : « return to your hand target artifact card in your graveyard with lesser mana value » = « return target … card with lesser mana value from your graveyard to your hand ».
   { id: "main-cible-du-cimetiere", example: "Return to your hand target artifact card in your graveyard with lesser mana value.", from: /^return to your hand (target [^.,]+? card) in your graveyard( with lesser mana value)?(\.?)$/i, to: "Return $1$2 from your graveyard to your hand$3" },
   // Blood Money : « For each nontoken creature destroyed this way, you create a tapped Treasure token. » = « Create a tapped Treasure token for each … ».

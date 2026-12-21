@@ -50,6 +50,8 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
       : w === "all" ? g.turnOrder.map((id) => g.players[id]!)
       : w === "event" ? (card.ability?.eventPlayerId ? [g.players[card.ability.eventPlayerId]!] : [])
       : typeof w === "object" && "target" in w && legal[w.target] && targets[w.target]?.kind === "player" ? [g.players[targets[w.target]!.id]!]
+      // Archenemy : « each of your other opponents » (sauf le joueur ciblé).
+      : typeof w === "object" && "opponentsExcept" in w ? opponentsOf(g, controller.id).filter((p) => !(targets[w.opponentsExcept]?.kind === "player" && p.id === targets[w.opponentsExcept]!.id))
       : [];
     // Plaguecrafter : seuls ceux qui n'avaient rien à sacrifier (les choix de sacrifice sont déjà faits, rien n'est encore sacrifié).
     const sac = effect.ifCantSacrifice ? effects[index - 1] : undefined;
@@ -233,7 +235,7 @@ export function choixJoueurs(c: ContexteChoix, effect: Effect, index: number): b
         card.choices = { ...(card.choices ?? {}), [key]: [] };
         continue;
       }
-      card.cardChoice = { index: key, options: VILLAIN_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: effect.notVillainous ? `${p.name}, choix de ${cardName(g, card)} : la première option du texte de la carte, ou la seconde (« If the player doesn't »)` : `${p.name}, choix scélérat de ${cardName(g, card)} : la première ou la seconde option du texte de la carte`, playerId: p.id };
+      card.cardChoice = { index: key, options: VILLAIN_OPTIONS.map((o) => `${WORD_OPTION}${o}`), min: 1, max: 1, label: effect.selfOrOthers ? `${p.name}, choix de ${cardName(g, card)} : toi seul (Option 1, « self ») ou les autres adversaires (Option 2, « others »)` : effect.notVillainous ? `${p.name}, choix de ${cardName(g, card)} : la première option du texte de la carte, ou la seconde (« If the player doesn't »)` : `${p.name}, choix scélérat de ${cardName(g, card)} : la première ou la seconde option du texte de la carte`, playerId: p.id };
       waiting = true;
       break;
     }

@@ -415,6 +415,10 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
       return apnap(opponentsOf(g, caster.id).filter((p) => playerCounterAmount(p, counter) >= atLeast));
     }
     if ("villain" in who) return villainChoosers(g, source, who);
+    if ("opponentsExcept" in who) {
+      const t = targets[who.opponentsExcept];
+      return ordered(opponentsOf(g, caster.id).filter((p) => !(t?.kind === "player" && p.id === t.id)));
+    }
     if ("controllerOf" in who) {
       // « that player or planeswalker's controller » : un joueur ciblé est lui-même désigné.
       const t = targets[who.controllerOf];

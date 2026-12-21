@@ -1137,6 +1137,10 @@ export interface GameState {
   id: string;
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
   extraTurns?: PlayerId[];
+  /** Règles propres à un tour supplémentaire, par sa position dans `extraTurns` (Time Bends to My Will, All in Good Time). */
+  extraTurnRules?: { index: number; skipUntap?: boolean; noSchemes?: boolean }[];
+  /** All in Good Time : numéro du tour pendant lequel aucune machination ne peut être mise en marche (701.32). */
+  schemesBlockedTurn?: number;
   /** Contrôle du tour d'un autre joueur (722, Mindslaver) : effets résolus, qui s'appliqueront au prochain tour du joueur contrôlé (le plus récent l'emporte). */
   turnControlPending?: { controllerId: PlayerId; controlledId: PlayerId; extraTurnAfter?: boolean }[];
   /** Le tour en cours est contrôlé : `controllerId` prend toutes les décisions de `controlledId` jusqu'au début du tour suivant. */
