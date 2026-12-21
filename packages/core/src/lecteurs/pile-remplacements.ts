@@ -9,7 +9,7 @@ import { parsePermanentFilter, permanentLabel } from "../effects-filters.js";
 import type { Effect } from "../effects-types.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types-filtres.js";
 import { parseSpellEffects } from "../effects.js";
-import { parseGraveyardReplace } from "../statics.js";
+import { parseGraveyardReplace, parseStaticLine } from "../statics.js";
 import { keywordList, NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 import { DRAW_SHIELD_SAFE, drawShieldLabel, stackObjectSpec } from "./outils.js";
@@ -146,6 +146,18 @@ export function lirePileRemplacements(c: Lecture): boolean {
     if (!/dealt damage/i.test(s) && aimedTarget !== undefined) {
       result.effects.push({ type: "exileIfDies", target: aimedTarget });
       return true;
+    }
+  }
+  // The Pieces Are Coming Together : « Artifact spells you cast this turn cost {2} less to cast » : la réduction du statique, pour ce tour seulement.
+  {
+    const turn = /^(.+? spells|spells) you cast this turn cost \{(\d+)\} less to cast$/i.exec(s);
+    const st = turn ? parseStaticLine(`${turn[1]!} you cast cost {${turn[2]!}} less to cast.`) : null;
+    if (st && !Array.isArray(st) && st.kind === "costReduction") {
+      const { kind: _k, amount, colors, types, notTypes, ...others } = st;
+      if (Object.keys(others).length === 0) {
+        result.effects.push({ type: "costReductionTurn", reduction: { amount, colors, types, notTypes } });
+        return true;
+      }
     }
   }
   // Approach My Molten Realm : « Until your next turn, if a source would deal damage, it deals double that damage instead » (611.2b, 614.1a).

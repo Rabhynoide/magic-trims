@@ -212,8 +212,10 @@ export function lireRegardMelange(c: Lecture): boolean {
     return true;
   }
   // Plaguecrafter : « Each player who can't discards a card. » (après « each player sacrifices a creature or planeswalker »).
-  if ((m = /^each player who can't discards? (a|one|two|\d+) cards?$/i.exec(s)) && prev?.type === "sacrificeMany" && prev.who === "all") {
-    result.effects.push({ type: "discardPlayers", who: "all", count: amount(m[1]!) as number, ifCantSacrifice: true });
+  // Only Blood Ends Your Nightmares : « Then each opponent who didn't sacrifice a creature discards two cards. » (le sacrifice est obligatoire :
+  // seul un joueur qui ne le pouvait pas n'a rien sacrifié).
+  if ((m = /^(?:then )?each (player|opponent) who (?:can't|didn't sacrifice an? [a-z]+) discards? (a|one|two|three|\d+) cards?$/i.exec(s)) && prev?.type === "sacrificeMany" && prev.who === (m[1]!.toLowerCase() === "player" ? "all" : "opponents")) {
+    result.effects.push({ type: "discardPlayers", who: prev.who, count: amount(m[2]!) as number, ifCantSacrifice: true });
     return true;
   }
   if ((m = /^if you can't, (.+)$/i.exec(s)) && prev?.type === "sacrifice" && !prev.orElse) {

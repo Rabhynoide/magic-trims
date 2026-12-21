@@ -860,6 +860,8 @@ export interface PlayerState {
   combatDamagedBy?: { turn: number; sources: { id: CardInstanceId; subtypes: string[] }[] };
   /** Cartes piochées ce tour (Gixian Puppeteer). */
   drawsThisTurn?: { turn: number; count: number };
+  /** The Pieces Are Coming Together : réductions de coût de ce joueur jusqu'à la fin du tour (`costReductionTurn`). */
+  costReductionsTurn?: { turn: number; list: import("./effects-types-effets-3.js").TurnCostReduction[] };
   /** Les deux derniers tours où le joueur a pioché (Mine Is the Only Truth : « you drew a card last turn »). */
   drawTurns?: number[];
   /** Cartes (pas les jetons) mises dans son cimetière ce tour, de n'importe où (I Know All, I See All). */

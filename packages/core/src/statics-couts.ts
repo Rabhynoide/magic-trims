@@ -112,6 +112,16 @@ export function costReductions(g: GameState, playerId: PlayerId, spell: { typeLi
       }
     }
   }
+  // The Pieces Are Coming Together : réductions du joueur jusqu'à la fin du tour (effet d'un sort ou d'une capacité résolus).
+  const turnOnes = g.players[playerId]?.costReductionsTurn;
+  if (turnOnes?.turn === g.turn.number) {
+    for (const r of turnOnes.list) {
+      if (r.types.length > 0 && !r.types.some(has)) continue;
+      if (r.notTypes.some(has)) continue;
+      if (r.colors.length > 0 && !r.colors.some((c) => spell.colors.includes(c))) continue;
+      generic += r.amount;
+    }
+  }
   return { generic, colored };
 }
 

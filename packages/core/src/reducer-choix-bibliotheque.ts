@@ -274,8 +274,8 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
   }
   if (effect.type === "takeMilled") {
     const mill = effects[index - 1];
-    const n = mill?.type === "mill" && mill.who === "you" && typeof mill.count === "number" ? mill.count : 0;
-    const milled = controller.zones.library.slice(0, n);
+    const n = mill?.type === "mill" && (mill.who === "you" || (effect.fromAll && mill.who === "all")) && typeof mill.count === "number" ? mill.count : 0;
+    const milled = effect.fromAll ? g.turnOrder.filter((id) => !g.players[id]!.hasConceded).flatMap((id) => g.players[id]!.zones.library.slice(0, n)) : controller.zones.library.slice(0, n);
     for (const id of milled) addRevealed(g, g.cards[id]!, g.turnOrder);
     const options = milled.filter((id) => typeLineMatches(currentTypeLine(g, g.cards[id]!), effect.types));
     if (options.length === 0) {
@@ -283,6 +283,10 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
       return false;
     }
     const max = Math.min(options.length, effect.max ?? 1);
+    if (effect.fromAll) {
+      card.cardChoice = { index, options, min: 1, max: 1, label: `Choisis une carte (${effect.types.map(typeFr).join(" ou ")}) parmi celles qui seront meulées, à mettre sur le champ de bataille sous ton contrôle` };
+      return true;
+    }
     card.cardChoice = { index, options, min: 0, max, label: `Tu peux choisir ${max > 1 ? `jusqu'à ${max} cartes` : "une carte"} (${effect.types.map(typeFr).join(" ou ")}) parmi celles meulées à ${effect.to === "battlefield" ? "mettre sur le champ de bataille" : "remettre dans ta main"}` };
     return true;
   }

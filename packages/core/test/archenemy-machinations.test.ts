@@ -365,3 +365,70 @@ describe("Archenemy, lot 4 : machinations à effet unique", () => {
     expect(g.players.p1!.life).not.toBe(low);
   });
 });
+
+/** Remplace les cartes du dessus de la bibliothèque de `playerId` (la première est celle du dessus). */
+function setTop(g: GameState, playerId: string, cards: CardData[]): GameState {
+  g = structuredClone(g);
+  cards.forEach((card, i) => {
+    const cardId = g.cards[g.players[playerId]!.zones.library[i]!]!.cardId;
+    g.cardData[cardId] = { ...card, id: cardId };
+  });
+  return g;
+}
+
+describe("Archenemy, lot 5 : machinations à effet unique", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["Only Blood Ends Your Nightmares", "Your Fate Is Thrice Sealed", "Every Hope Shall Vanish", "The Pieces Are Coming Together", "Your Mistake Is My Triumph"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  it("Only Blood Ends Your Nightmares : qui n'a pas sacrifié de créature défausse deux cartes", () => {
+    let g = archenemyGame(["Only Blood Ends Your Nightmares"]);
+    g = put(g, "p2", creature("Ours"), 0);
+    const hands = ["p2", "p3", "p4"].map((p) => g.players[p]!.zones.hand.length);
+    g = setInMotion(g);
+    expect(creaturesOf(g, "p2").length).toBe(0);
+    expect(["p2", "p3", "p4"].map((p) => g.players[p]!.zones.hand.length)).toEqual([hands[0], hands[1]! - 2, hands[2]! - 2]);
+  });
+
+  it("Your Fate Is Thrice Sealed : les terrains révélés sur le champ de bataille, le reste en main", () => {
+    let g = archenemyGame(["Your Fate Is Thrice Sealed"]);
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, "p1", { type: "nextStep" });
+    g = setTop(g, "p1", [land("Forêt A"), creature("Ours"), land("Forêt B")]);
+    const hand = g.players.p1!.zones.hand.length;
+    g = settle(g);
+    expect(named(g, "p1", "Forêt A").length + named(g, "p1", "Forêt B").length).toBe(2);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 1);
+    expect(g.players.p1!.zones.hand.some((id) => g.cardData[g.cards[id]!.cardId]!.name === "Ours")).toBe(true);
+  });
+
+  it("Every Hope Shall Vanish : l'archenemy choisit une carte non-terrain dans chaque main, qui est défaussée", () => {
+    let g = archenemyGame(["Every Hope Shall Vanish"]);
+    const hands = ["p2", "p3", "p4"].map((p) => g.players[p]!.zones.hand.length);
+    g = setInMotion(g);
+    expect(["p2", "p3", "p4"].map((p) => g.players[p]!.zones.hand.length)).toEqual(hands.map((n) => n - 1));
+  });
+
+  it("The Pieces Are Coming Together : les sorts d'artefact coûtent {2} de moins ce tour seulement", async () => {
+    const { costReductions } = await import("../src/statics-couts.js");
+    let g = archenemyGame(["The Pieces Are Coming Together"]);
+    g = setInMotion(g);
+    expect(costReductions(g, "p1", { typeLine: "Artifact", colors: [] }).generic).toBe(2);
+    expect(costReductions(g, "p1", { typeLine: "Creature — Bear", colors: ["G"] }).generic).toBe(0);
+    expect(costReductions(g, "p2", { typeLine: "Artifact", colors: [] }).generic).toBe(0);
+    g = passTurn(g);
+    expect(costReductions(g, "p1", { typeLine: "Artifact", colors: [] }).generic).toBe(0);
+  });
+
+  it("Your Mistake Is My Triumph : une carte de permanent meulée, de n'importe quel joueur, arrive sous le contrôle de l'archenemy", () => {
+    let g = archenemyGame(["Your Mistake Is My Triumph"]);
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, "p1", { type: "nextStep" });
+    const instant = fakeCard("Sort", { typeLine: "Instant", manaCost: "{U}", manaValue: 1 });
+    for (const p of ["p1", "p3", "p4"]) g = setTop(g, p, [instant, instant, instant]);
+    g = setTop(g, "p2", [instant, creature("Ours de Bruno"), instant]);
+    const bear = g.players.p2!.zones.library[1]!;
+    g = settle(g);
+    expect(g.cards[bear]!.zone).toBe("battlefield");
+    expect(g.cards[bear]!.controllerId).toBe("p1");
+  });
+});

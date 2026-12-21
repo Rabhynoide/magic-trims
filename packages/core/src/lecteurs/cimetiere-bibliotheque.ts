@@ -322,6 +322,11 @@ export function lireCimetiereBibliotheque(c: Lecture): boolean {
       return true;
     }
   }
+  if ((m = /^(?:then )?you put an? ([a-z]+) card from among the milled cards onto the battlefield under your control$/i.exec(s)) && meule?.type === "mill" && meule.who === "all" && typeof meule.count === "number" &&
+    /^(?:artifact|creature|enchantment|land|planeswalker|permanent|nonland)$/i.test(m[1]!)) {
+    result.effects.push({ type: "takeMilled", types: [m[1]!.toLowerCase()], to: "battlefield", fromAll: true });
+    return true;
+  }
   if ((m = new RegExp(`^you may put an? ${CARD_TYPE_LIST} card from among the milled cards into your hand$`, "i").exec(s)) &&
     result.effects.at(-1)?.type === "mill") {
     // T'Chaka : « mill three cards, then you may put an artifact or land card from among the milled cards into your hand ».
