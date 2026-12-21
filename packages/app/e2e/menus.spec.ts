@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { lancer, lancerAccueil, menuDeCarte, type AppliLancee } from "./lancer-appli.js";
 import { fakeDeck } from "../../core/test/helpers.js";
-import { aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
+import { archenemy, aventureExilee, badges, boardRempli, terrainsEngages, cadeau, dissimule, citadelle, exilCimetiere, jetDe, jetons, jetPiece, dePlanaire, cibleAuto, finDePartie, conspiration, epuiser, eveil, fusion, nomEtType, payerPvMana, repliqueEngager, resterEngage, sansPayer, journalReplay } from "./scenarios.js";
 
 
 let appli: AppliLancee | null = null;
@@ -735,4 +735,11 @@ test("salon : table « préconstruit aléatoire pour tous », tranche choisie av
   await expect(page.getByTestId("tirer-decks")).toContainText("Retirer les decks");
   await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled();
   await page.locator(".lobby").screenshot({ path: "e2e-captures/salon-deck-aleatoire.png" });
+});
+
+test("Archenemy : la machination en cours et la pioche de machinations se voient sur la table", async () => {
+  appli = await lancer(archenemy());
+  const { page } = appli;
+  await expect(page.getByTestId("machination-en-cours")).toHaveText("machination en cours");
+  await expect(page.getByTestId("pioche-machinations")).toHaveText("Machinations 9");
 });

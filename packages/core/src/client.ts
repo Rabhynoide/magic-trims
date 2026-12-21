@@ -172,6 +172,11 @@ export class GameClient {
     this.send({ type: "assignDecks", decks });
   }
 
+  /** Archenemy : la pioche de machinations d'un bot (hôte seulement). */
+  setBotSchemes(botId: PlayerId, schemes: CardData[]): void {
+    this.send({ type: "setBotSchemes", botId, schemes });
+  }
+
   addBot(deck: ResolvedDeck, level?: BotLevel): void {
     this.send({ type: "addBot", deck, ...(level ? { level } : {}) });
   }

@@ -3359,3 +3359,30 @@ textarea:focus {
 .deck-card.dimmed {
   opacity: 0.35;
 }
+
+/* Archenemy : choix des machinations une par une (salon). */
+.scheme-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 55vh;
+  overflow-y: auto;
+  columns: 2;
+}
+.scheme-list li {
+  break-inside: avoid;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.scheme-list li.selected {
+  background: rgba(255, 255, 255, 0.08);
+}
+.scheme-list label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.scheme-list .scheme-name {
+  flex: 1;
+}

@@ -312,9 +312,19 @@ export function PlayerArea(props: {
                 {!c.hidden && (c as VisibleCardView).isCommander && (
                   <span className="tax">taxe {2 * (p.commanderCasts[c.instanceId!] ?? 0)}</span>
                 )}
+                {!c.hidden && /\bScheme\b/.test(view.cardData[(c as VisibleCardView).cardId]?.typeLine ?? "") && (
+                  <span className="tax" data-testid="machination-en-cours" title="Machination en marche (zone de commandement, règle 904.8)">
+                    {/\bOngoing\b/.test(view.cardData[(c as VisibleCardView).cardId]?.typeLine ?? "") ? "machination permanente" : "machination en cours"}
+                  </span>
+                )}
               </div>
             ))}
             {p.zones.command.length === 0 && <span className="pile-label">Commandement</span>}
+            {(p.zones.schemes?.length ?? 0) > 0 && (
+              <span className="pile-label" data-testid="pioche-machinations" title="Pioche de machinations : la première est mise en marche au début de la première phase principale de l'archenemy (904.9)">
+                Machinations {p.zones.schemes.length}
+              </span>
+            )}
           </div>
           <Pile
             view={view}

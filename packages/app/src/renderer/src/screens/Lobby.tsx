@@ -27,6 +27,7 @@ import { localizer } from "../localization";
 import { session, useSession } from "../session";
 import { storage, type SavedDeck } from "../storage";
 import { DeckImport } from "./DeckImport";
+import { SchemePicker } from "../components/SchemePicker";
 import { DeckBrowser } from "../components/DeckBrowser";
 import { Modal } from "../components/Modal";
 import { BugReportButton } from "../components/BugReport";
@@ -48,6 +49,8 @@ export function Lobby() {
   const [botLevel, setBotLevel] = useState<BotLevel>("moyen");
   const selectedDeck = decks.find((d) => d.id === selected);
   const [loadingExtras, setLoadingExtras] = useState(false);
+  /** Archenemy : toutes les machinations de Scryfall, pour les choisir une par une (fenêtre ouverte tant que non nul). */
+  const [schemePool, setSchemePool] = useState<CardData[] | null>(null);
   const config = lobby.config;
   const mode = GAME_MODES[config.mode];
   const random = config.randomDecks;
@@ -110,6 +113,26 @@ export function Lobby() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id]);
 
+  // Archenemy joué par un bot : l'hôte lui tire une pioche de machinations (904.13d), comme pour un joueur, dès qu'il est désigné.
+  const archenemyBot = config.mode === "archenemy" ? lobby.players.find((p) => p.id === (config.archenemyId ?? lobby.players[0]?.id) && p.isBot && p.schemeCount === 0) : undefined;
+  useEffect(() => {
+    if (!s.isHost || !archenemyBot || !window.magic) return;
+    let cancelled = false;
+    void window.magic
+      .searchCards("t:scheme -is:digital")
+      .then((all) => {
+        if (cancelled) return;
+        const schemes = drawSchemeDeck(all, (c) => supportOf(c).level === "full");
+        if (schemes.length < MIN_SCHEME_DECK) return session.toast("Pas assez de machinations trouvées sur Scryfall pour le bot.");
+        session.client?.setBotSchemes(archenemyBot.id, schemes);
+      })
+      .catch((err) => session.toast(`Machinations du bot introuvables : ${err instanceof Error ? err.message : String(err)}`));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.isHost, archenemyBot?.id]);
+
   const teamsFor = (count: number): PlayerId[][] => {
     if (config.teams && config.teams.flat().length === lobby.players.length) return config.teams;
     const ids = lobby.players.map((p) => p.id);
@@ -151,6 +174,18 @@ export function Lobby() {
       const schemes = drawSchemeDeck(all, (c) => supportOf(c).level === "full");
       if (schemes.length < MIN_SCHEME_DECK) return session.toast("Pas assez de machinations trouvées sur Scryfall.");
       session.client?.setDeck(deck.deck, schemes);
+    } catch (err) {
+      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setLoadingExtras(false);
+    }
+  };
+
+  const pickSchemes = async () => {
+    if (!window.magic || !decks.find((d) => d.id === selected)) return session.toast("Choisis d'abord ton deck.");
+    setLoadingExtras(true);
+    try {
+      setSchemePool(await window.magic.searchCards("t:scheme -is:digital"));
     } catch (err) {
       session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -372,7 +407,23 @@ export function Lobby() {
               <button disabled={loadingExtras} onClick={loadSchemes}>
                 {me?.schemeCount ? "Tirer une autre pioche de machinations" : "Tirer une pioche de machinations (Scryfall)"}
               </button>
+              <button disabled={loadingExtras} onClick={() => void pickSchemes()} data-testid="choisir-machinations">
+                Choisir mes machinations
+              </button>
+              {me?.schemeCount ? <span className="hint">{me.schemeCount} machinations dans ta pioche</span> : null}
             </div>
+          )}
+          {schemePool && (
+            <SchemePicker
+              all={schemePool}
+              initial={[]}
+              onClose={() => setSchemePool(null)}
+              onConfirm={(schemes) => {
+                const deck = decks.find((d) => d.id === selected);
+                if (deck) session.client?.setDeck(deck.deck, schemes);
+                setSchemePool(null);
+              }}
+            />
           )}
         </section>
 

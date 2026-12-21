@@ -11,7 +11,8 @@ import { applyAction, type GameAction } from "../../core/test/preparation.js";
 import { parseSpellEffects } from "../../core/src/effects.js";
 import { dealDamage } from "../../core/src/reducer-degats.js";
 import { applyAction as applyCoreAction, applySpellEffects } from "../../core/src/reducer.js";
-import { fakeCard, fakeDeck, newTestGame, openingTestGame } from "../../core/test/helpers.js";
+import { fakeCard, fakeDeck, keepAllHands, newTestGame, openingTestGame } from "../../core/test/helpers.js";
+import { createGame } from "../../core/src/setup.js";
 
 export interface Scenario {
   game: GameState;
@@ -270,6 +271,28 @@ export function jetPiece(): Scenario {
 export function dePlanaire(): Scenario {
   const g = base(2);
   g.settings.planechase = true;
+  return { game: g, ids: {} };
+}
+
+/**
+ * Archenemy : Alice (p1) est l'archenemy, avec une pioche de 10 machinations (Oracle exact) ; au début de sa première phase principale,
+ * « Roots of All Evil » est mise en marche (zone de commandement) et sa capacité est sur la pile.
+ */
+export function archenemy(): Scenario {
+  const scheme = (name: string, oracleText: string, ongoing = false) => fakeCard(name, { typeLine: ongoing ? "Ongoing Scheme" : "Scheme", oracleText, manaCost: "", manaValue: 0, colors: [] });
+  const schemes = [
+    scheme("Roots of All Evil", "When you set this scheme in motion, create five 1/1 green Saproling creature tokens."),
+    ...Array.from({ length: 9 }, (_, i) => scheme(`Machination ${i + 1}`, "When you set this scheme in motion, draw a card.")),
+  ];
+  let g = keepAllHands(createGame({
+    id: "archenemy",
+    seed: 3,
+    mode: "archenemy",
+    archenemyId: "p1",
+    randomTurnOrder: false,
+    players: ["Alice", "Bruno", "Chloé"].map((name, i) => ({ id: `p${i + 1}`, name, deck: fakeDeck(name), priorityStops: [], ...(i === 0 ? { schemes } : {}) })),
+  }));
+  g = act(g, "p1", { type: "nextStep", to: "main1" });
   return { game: g, ids: {} };
 }
 
