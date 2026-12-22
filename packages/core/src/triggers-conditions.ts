@@ -18,6 +18,22 @@ export function whoseMatches(g: GameState, w: Whose, controllerId: PlayerId, pla
 }
 
 
+/**
+ * Tour partagé (805.4d) : l'étape commune de l'équipe active donne un événement par joueur. Une capacité « each player's » / « each opponent's »
+ * ne se déclenche une fois par joueur que si elle parle de lui (« that player », « they ») ; toutes les autres (« the end step », « each combat »,
+ * « your opponents' end step ») se déclenchent une seule fois. Renvoie vrai si cet événement est une répétition à ignorer.
+ */
+export function repeatedTeamStep(g: GameState, trigger: TriggeredAbility, event: TriggerEvent): boolean {
+  const c = trigger.condition;
+  if (!g.settings.sharedTurns || event.type !== "step" || c.on !== "step" || c.whose === "you" || c.enchanted || c.monarch || c.attachedController) return false;
+  if (teamOf(g, event.playerId).find((id) => !g.players[id]!.hasConceded) === event.playerId) return false;
+  const text = trigger.text.replace(/\([^)]*\)/g, "");
+  const comma = text.indexOf(",");
+  const perPlayer = /\beach (?:player|opponent)'s\b/i.test(text.slice(0, comma)) && /\b(?:that (?:player|opponent)|they|them|their)\b/i.test(text.slice(comma));
+  return !perPlayer;
+}
+
+
 /** L'événement déclenche-t-il la capacité de cette source ? */
 export function conditionMatches(
   g: GameState,
@@ -128,7 +144,6 @@ export function conditionMatches(
       if (c.monarch && event.playerId !== g.monarch) return false;
       // 800.4j : le tour d'un joueur parti continue sans joueur actif : ce n'est l'étape d'aucun adversaire (« each opponent's end step »).
       if (c.whose === "opponent" && g.players[event.playerId]?.hasConceded) return false;
-      if (c.teamOnce && g.settings.sharedTurns && teamOf(g, event.playerId).find((id) => !g.players[id]!.hasConceded) !== event.playerId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;

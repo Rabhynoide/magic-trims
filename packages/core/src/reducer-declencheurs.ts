@@ -2,7 +2,7 @@ import { colorsOf } from "./combat.js";
 import { editCardOf } from "./etat-copie.js";
 import { isActivePlayer } from "./modes.js";
 import { matchesPermanent } from "./effects.js";
-import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
+import { abilitiesOf, triggerConditionHolds, ifStateHolds, conditionMatches, repeatedTeamStep, parsePermanentAbilities, type TriggeredAbility, type TriggerEvent } from "./triggers.js";
 import { hasSuspend, isSuspended, morphInfo, kickConditionHolds, manaSpentHolds, lostPrintedAbilities, isCommandObject } from "./statics.js";
 import { INITIATIVE_TEXT, dungeonRooms, roomTriggerText } from "./dungeons.js";
 import { withLayerScope, characteristics, layeredAbilityLines, textBoxOf } from "./layers.js";
@@ -229,7 +229,7 @@ export function flushTriggers(g: GameState): boolean {
           if (graveyard ? !trigger.fromGraveyard : !!trigger.fromGraveyard && !trigger.alsoOnBattlefield && card.zone !== "graveyard") return;
           // Boneyard Scourge : la carte qui vient de mourir n'avait pas encore sa capacité de cimetière quand elle a quitté le champ de bataille (603.10a).
           if (trigger.fromGraveyard && card.zone === "graveyard" && (event.type === "dies" || event.type === "leaves") && event.cardId === card.instanceId) return;
-          if (!conditionMatches(g, trigger.condition, event, card)) return;
+          if (!conditionMatches(g, trigger.condition, event, card) || repeatedTeamStep(g, trigger, event)) return;
           if (trigger.ifUntapped && card.tapped) return;
           if (trigger.ifTapped && !card.tapped) return;
           if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined, "playerId" in event ? event.playerId : undefined)) return;
