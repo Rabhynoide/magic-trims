@@ -5,7 +5,7 @@ import { nextTimestamp } from "../layers.js";
 import { meldResultData } from "../meld.js";
 import { COMBAT_STEPS, WORD_OPTION, addCounters, applySpellEffects, removeAttacker, assignAbilityTargets, modalAtStack, targetName, cardName, changeLife, currentTypeLine, emit, emitEnters, gameLosers, leaveGame, log, logGameEnd, meldInto, moveCardTo, newInstance, opponentsOf, plural, setClassLevel, setMonarch, untap } from "../reducer.js";
 import type { CardInstance, PlayerId } from "../types.js";
-import type { EffectContext } from "./context.js";
+import { repriseDe, type EffectContext } from "./context.js";
 import { askReplacementChoice } from "../replacement.js";
 
 /** Tour de jeu, phases, monarque, combat, niveaux de classe et effets de durée. Retourne faux si l'effet n'est pas de cette famille. */
@@ -272,6 +272,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
         ...(effect.revealedNonland ? { eventAmount: state.revealedNonlandMv } : effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
+        ...repriseDe(state, effect.effects),
       };
       // Nyssa of Traken : « up to that many target creatures » : le nombre de cibles est fixé maintenant.
       if (effect.sacrificedThisWay && effect.effects.targets.some((t) => t.maxEvent)) {

@@ -19,7 +19,7 @@ Principe de conception à garder en tête : les actions hors timing sont toujour
 | Déclencheurs (603) | `docs/regles/declencheurs.md` | 33 |
 | Actions d'état (704) | `docs/regles/actions-d-etat.md` | 12 |
 | Combat (506 à 511) | `docs/regles/combat.md` | 53 |
-| Mana et coûts (106, 107, 118, 202) | `docs/regles/mana-et-couts.md` | 49 |
+| Mana et coûts (106, 107, 118, 202) | `docs/regles/mana-et-couts.md` | 51 |
 | Remplacement, prévention, couches (613 à 616) | `docs/regles/remplacement-prevention-couches.md` | 16 |
 | Zones (400 à 404, 110, 111, 400.7) | `docs/regles/zones.md` | 4 |
 | Commander (903) et multijoueur (800) | `docs/regles/commander-et-multijoueur.md` | 10 |

@@ -97,6 +97,7 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
   const { x, caster, self, card, controlledMatching } = c;
   let rerolls = 0;
   let repeats = 0;
+  V.excessDamage = 0;
   for (let at = 0; at < effects.length; at++) {
     const effect = effects[at]!;
     if (rerolls === 0 && source.appliedBefore !== undefined && effects.indexOf(effect) < source.appliedBefore) continue;
@@ -171,7 +172,9 @@ function applySpellEffectsInner(g: GameState, source: CardInstance, effects: Eff
     if (effect.ifFlip && c.state.flipWon !== (effect.ifFlip === "win")) continue;
     if (c.state.noEffect) continue;
     if (effect.ifFlipsWon !== undefined && (c.state.flipLost || (c.state.flipsWon ?? 0) < effect.ifFlipsWon)) continue;
-    if (effect.ifPaid === true && !c.state.optionalDone) continue;
+    // Industrial Advancement : le coût a été payé avant le choix des cartes regardées (`appliedBefore`).
+    const payeAvant = !!c.ability?.sacrificedStats && (source.appliedBefore ?? 0) > 0 && effects.slice(0, source.appliedBefore).some((e) => e.type === "mayPayCost");
+    if (effect.ifPaid === true && !c.state.optionalDone && !payeAvant) continue;
     if (effect.ifSacrificedCommander && !c.state.sacrificedCommander) continue;
     if (effect.ifFirstResolution !== undefined || effect.ifNthResolution !== undefined) {
       c.state.resolutionNumber ??= noteAbilityResolution(g, c.ability);
@@ -332,7 +335,7 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
       noteSurveil(g, player);
     } else if (!first.surveil && first.count > 0 && !first.topOnly && !first.keepOne) {
       card.scry = { count: 0, done: true };
-      noteScry(g, player);
+      noteScry(g, player, 0);
     }
     return false;
   }
@@ -377,8 +380,8 @@ export const lateSurveilPending = (card: CardInstance | undefined): boolean => B
 
 
 /** Un joueur vient de regarder (scry) : « Whenever you scry » (Matoya, Saheeli, Consul of Oversight). */
-export function noteScry(g: GameState, player: PlayerState): void {
-  emit(g, { type: "scried", playerId: player.id });
+export function noteScry(g: GameState, player: PlayerState, amount: number): void {
+  emit(g, { type: "scried", playerId: player.id, amount });
 }
 
 
@@ -419,8 +422,10 @@ export function timeTravelObjects(g: GameState, playerId: PlayerId): CardInstanc
 
 
 /** Le nombre de cartes regardées par « digPicks » : fixe, ou les marqueurs de la source à la résolution (Wilfred Mott ; dernière information connue sinon). */
-export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" }>): number {
+export function digPicksCount(g: GameState, card: CardInstance, effect: Extract<Effect, { type: "digPicks" | "digTop" }>): number {
+  if (effect.type === "digTop") return effect.countAmount !== undefined ? Math.max(0, drawFirstCount(g, g.players[card.controllerId]!, effect.countAmount, card)) : effect.count;
   if (effect.countX) return Math.max(0, card.xValue ?? 0);
+  if (effect.countAmount !== undefined) return Math.max(0, drawFirstCount(g, g.players[card.controllerId]!, effect.countAmount, card));
   if (effect.countEvent) return Math.max(0, card.ability?.eventAmount ?? 0);
   if (effect.countPermanents) return g.players[card.controllerId]!.zones.battlefield.filter((id) => matchesPermanent(g, g.cards[id]!, effect.countPermanents!, card.controllerId)).length;
   if (!effect.countersOnSelf) return effect.count;
@@ -691,7 +696,7 @@ export const BOTTOM_ORDER_LABEL = "Range les cartes qui vont au-dessous de ta bi
 function bottomRest(g: GameState, card: CardInstance, effect: Effect, index: number, controller: PlayerState): CardInstanceId[] | null {
   const chosen = card.choices?.[index] ?? [];
   if ((effect.type === "digTop" || effect.type === "digPicks") && effect.rest !== "graveyard" && !effect.randomOrder) {
-    return controller.zones.library.slice(0, effect.type === "digPicks" ? digPicksCount(g, card, effect) : effect.count).filter((id) => !chosen.includes(id));
+    return controller.zones.library.slice(0, digPicksCount(g, card, effect)).filter((id) => !chosen.includes(id));
   }
   if (effect.type === "lookTopKeepOne") {
     const entered = card.ability?.eventCardId ? g.cards[card.ability.eventCardId] : undefined;

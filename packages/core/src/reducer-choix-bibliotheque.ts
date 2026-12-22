@@ -8,6 +8,10 @@ import { cardName, plural } from "./reducer-divers.js";
 import { addRevealed, announceReveal } from "./reducer-instances.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
 
+/** Cartes regardées en nombre lu sur la créature sacrifiée par le coût facultatif juste avant (« If you do »). */
+const sacrificeAvant = (effect: Extract<Effect, { type: "digPicks" }>, effects: Effect[], index: number): boolean =>
+  !!effect.ifPaid && typeof effect.countAmount === "object" && "q" in effect.countAmount && "sacrificed" in effect.countAmount.q && effects.slice(0, index).some((e) => e.type === "mayPayCost");
+
 /**
  * Étape de `startCardChoice` (reducer-choix-cartes.ts) : regarder le dessus de la bibliothèque, piocher parmi les cartes vues, peupler, renforcer, endurer, amasser, cacher.
  * Rend true si un choix est demandé (la résolution attend), false pour passer à l'effet suivant, undefined pour l'étape suivante.
@@ -69,7 +73,7 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
   }
   // Stock Up, Dihada −3 : les cartes à prendre parmi celles du dessus.
   if (effect.type === "digTop") {
-    const looked = controller.zones.library.slice(0, effect.count);
+    const looked = controller.zones.library.slice(0, digPicksCount(g, card, effect));
     for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);
     if (effect.reveal) announceReveal(g, controller.id, looked);
     // Icon of Ancestry : seules les cartes de créature du type choisi par la source (la capacité garde le type de sa source).
@@ -169,6 +173,18 @@ export function choixBibliotheque(c: ContexteChoix, effect: Effect, index: numbe
     if (effect.countersOnSelf && (card.appliedBefore ?? 0) < index) {
       applySpellEffects(g, card, effects.slice(0, index), targets, legal);
       card.appliedBefore = index;
+    }
+    // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value » : le sacrifice
+    // d'abord (608.2c), puis les cartes regardées ; rien si aucun sacrifice.
+    if (sacrificeAvant(effect, effects, index)) {
+      if ((card.appliedBefore ?? 0) < index) {
+        applySpellEffects(g, card, effects.slice(0, index), targets, legal);
+        card.appliedBefore = index;
+      }
+      if (!card.ability?.sacrificedStats) {
+        card.choices = { ...(card.choices ?? {}), [index]: [] };
+        return false;
+      }
     }
     const looked = controller.zones.library.slice(0, digPicksCount(g, card, effect));
     for (const id of looked) addRevealed(g, g.cards[id]!, effect.reveal ? g.turnOrder : [controller.id]);

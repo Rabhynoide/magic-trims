@@ -47,10 +47,10 @@ describe("« this way » : lecture", () => {
       type: "token",
       count: { q: { thisWay: { from: "library", to: "graveyard", types: ["Creature"] } } },
     });
-    // Après une autre phrase, « that player » renvoie à la cible d'avant : pas relu seul.
-    expect(parseSpellEffects("Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.", "Mogg Infestation").unknown).toContain(
-      "For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.",
-    );
+    // Après une autre phrase, « that player » renvoie à la cible d'avant : relu à la suite, pas seul (effects-referent.ts).
+    const mogg = parseSpellEffects("Destroy all creatures target player controls. For each creature that died this way, that player creates two 1/1 red Goblin creature tokens.", "Mogg Infestation");
+    expect(mogg.unknown).toEqual([]);
+    expect(mogg.effects[1]).toMatchObject({ type: "token", who: { target: 0 }, count: { q: { thisWay: { from: "battlefield", to: "graveyard", types: ["Creature"] } }, times: 2 } });
   });
 });
 

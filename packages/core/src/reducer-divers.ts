@@ -722,6 +722,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
   return resolveAmount(count, card.xValue ?? 0, ability?.eventAmount ?? 0, {
     // Jaheira's Respite : « creatures attacking you » sont à l'adversaire.
     count: (filter, all) => matching(filter, all || !!filter.attackingYou || (filter.controller !== undefined && filter.controller !== "you")).length,
+    hand: controller.zones.hand.length,
     quantity: (q) => {
       // Thassa's Oracle : « where X is your devotion to blue » (décompte de statique, avec la source pour son contrôleur) ; 107.1b : jamais négatif.
       if ("count" in q) return Math.max(0, countValue(g, q.count, source));
@@ -729,6 +730,7 @@ export function drawFirstCount(g: GameState, controller: PlayerState, count: Amo
       if ("party" in q) return partySize(g, controller.id);
       if ("snowSpent" in q) return (card.snowSpentCast ?? "").length;
       if ("colorsSpent" in q) return (ability ? self : card)?.colorsSpent ?? 0;
+      if ("manaSpentOnSource" in q) return ((ability ? self : undefined) ?? card).manaSpentCast?.length ?? 0;
       if ("sacrificed" in q) return Math.max(0, (ability?.sacrificedStats ?? card.sacrificedStats ?? self?.sacrificedStats)?.[q.sacrificed] ?? 0);
       if ("counters" in q) return (self?.zone !== "battlefield" && ability?.sourceCounters ? ability.sourceCounters : self?.counters)?.[q.counters] ?? 0;
       if ("greatest" in q) {

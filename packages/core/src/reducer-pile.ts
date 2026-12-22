@@ -140,8 +140,11 @@ export function resolveTop(g: GameState, stackId?: CardInstanceId): void {
         for (const cid of pick.filter((p) => fodder.includes(p))) {
           const victim = g.cards[cid];
           if (!victim || victim.zone !== "battlefield") continue;
+          const line = currentTypeLine(g, victim);
           sacrificePermanent(g, victim);
-          if (g.cards[cid]?.zone !== "battlefield") eaten++;
+          if (g.cards[cid]?.zone === "battlefield") continue;
+          eaten++;
+          (card.devoured ??= []).push(line);
         }
         if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
       }

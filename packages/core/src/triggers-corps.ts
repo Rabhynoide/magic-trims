@@ -132,6 +132,12 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
       if (parsed.unknown.length === 0 && parsed.effects[0]?.type === "mayPayCost") return { effects: parsed, optional: false };
     }
   }
+  // Industrial Advancement : « you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana value. You may put … »
+  // (608.2d : le sacrifice, puis la carte gardée, sont choisis pendant la résolution).
+  if (/^you may sacrifice [^.]+\. If you do, look at the top X cards\b/i.test(bare)) {
+    const lu = parseSpellEffects(cap(bare), "~");
+    if (lu.unknown.length === 0 && lu.effects[0]?.type === "mayPayCost") return { effects: lu, optional: false };
+  }
   // Rhystic Study : « you may draw a card unless that player pays {1} ».
   const unlessCtrl = /^(.+) unless that creature's controller pays ((?:\{[^}]+\})+)$/i.exec(bare);
   if (unlessCtrl && !/\bmay\b/i.test(unlessCtrl[1]!)) return { effects: parseSpellEffects(cap(unlessCtrl[1]!), "~"), optional: false, unless: { payer: "eventController", mana: unlessCtrl[2]! } };

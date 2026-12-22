@@ -31,7 +31,7 @@ export type TriggerEvent =
   | { type: "activated"; playerId: PlayerId; cardId: CardInstanceId; sourceId: CardInstanceId; typeLine: string; /** Capacité de loyauté (606.3) : Jaya's Phoenix, Repeated Reverberation. */ loyalty?: boolean; /** Le coût d'activation contient {X} (Unbound Flourishing). */ hasX?: boolean }
   /** `playerId` a surveillé (701.25 ; pas pour « surveil 0 », 701.25c) ; `nth` : combientième surveillance de ce joueur ce tour-ci. */
   | { type: "surveilled"; playerId: PlayerId; nth: number }
-  | { type: "scried"; playerId: PlayerId }
+  | { type: "scried"; playerId: PlayerId; /** Combien de cartes ont été regardées (Celeborn the Wise). */ amount: number }
   /** Prolifération (701.34) : un joueur vient de proliférer (Ezuri, Stalker of Spheres : « Whenever you proliferate »). */
   | { type: "proliferated"; playerId: PlayerId }
   /** `playerId` a enquêté (701.16) : une fois par jeton Indice créé ainsi. */

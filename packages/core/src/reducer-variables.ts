@@ -7,6 +7,8 @@ export const V: {
   dryState: GameState | null;
   countersActor: PlayerId | undefined;
   moveJournal: MoveRecord[] | null;
+  /** Blessures en excès (120.4a) infligées à des permanents par la résolution en cours (« excess damage dealt this way »). */
+  excessDamage: number;
   paymentRecorder: { sources: ManaSource[]; cost: string } | null;
   resolvingTriggerController: PlayerId | undefined;
   treasureManaTapped: number;
@@ -14,6 +16,7 @@ export const V: {
   dryState: null,
   countersActor: undefined,
   moveJournal: null,
+  excessDamage: 0,
   paymentRecorder: null,
   resolvingTriggerController: undefined,
   treasureManaTapped: 0,

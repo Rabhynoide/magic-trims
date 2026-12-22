@@ -160,7 +160,7 @@ export function lireCompteursReflexes(c: Lecture): boolean {
   // « You may sacrifice another permanent. If you do, … » : le sacrifice facultatif est fait à la résolution (`mayPayCost`), la suite seulement s'il l'a été.
   // (Pas quand la suite reprend l'objet sacrifié : Heart-Shaped Herb, « If you do, return that card … », lu ailleurs.)
   const afterSac = sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "";
-  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|that creature|that permanent|it|its)\b/i.test(afterSac)) {
+  if ((m = /^you may (sacrifice .+)$/i.exec(s)) && /^if you do, /i.test(afterSac) && !/\b(?:that card|that creature|that permanent|it|its)\b/i.test(afterSac.replace(/\bwhere X is that creature's mana value\b/i, ""))) {
     const cost = resolutionCostOf(m[1]!);
     if (cost?.sacrifice && !cost.tapSelf && !cost.tapOthers && !cost.life && !cost.energy && !cost.discard && !cost.exileFromGraveyard && !cost.removeCounter) {
       result.effects.push({ type: "mayPayCost", cost });

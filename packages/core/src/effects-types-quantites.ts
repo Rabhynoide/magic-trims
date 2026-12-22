@@ -115,7 +115,7 @@ export type Quantity =
   | { revealedDrawnMv: true }
   | { greatest: "power" | "toughness" | "manaValue"; filter: PermanentFilter }
   /** Greater Good : « the sacrificed creature's power » (la créature sacrifiée pour le coût) ; Eldritch Evolution : sa valeur de mana. */
-  | { sacrificed: "power" | "toughness" | "manaValue" }
+  | { sacrificed: "power" | "toughness" | "manaValue"; /** Bishop of Binding : « the exiled card » : à défaut de coût, la carte que la source a exilée (607.2a). */ linked?: true }
   /** Luck Bobblehead : « for each even result » (dés lancés par l'effet précédent). */
   | { evenDice: true }
   /** Royal Talon Fighter Jet : « the number of +1/+1 counters on it » (la source). */
@@ -127,7 +127,7 @@ export type Quantity =
   /** Pact of the Serpent : « the number of creatures they control of the chosen type » (`chosenTypeOf` : numéro de la cible joueur). */
   | { chosenTypeOf: number }
   /** Crystal : « the number of colors that spell is » ; Shark Typhoon : « that spell's mana value » (le sort de l'événement « cast »). */
-  | { eventSpell: "colors" | "manaValue" | "underpaid" | /** « the amount of mana spent to cast that spell ». */ "manaSpent" }
+  | { eventSpell: "colors" | "manaValue" | "underpaid" | /** « the amount of mana spent to cast that spell ». */ "manaSpent" | /** Magmablood Archaic : « each color of mana spent to cast that spell ». */ "colorsSpent" }
   /** Immortus : « for each card you've drawn this turn ». */
   | { drawnThisTurn: true }
   /** Modular (702.43a) : « its +1/+1 counters » : les marqueurs qu'avait la créature morte (dernière information connue). */
@@ -136,6 +136,25 @@ export type Quantity =
   | { eventAuras: true }
   /** Transcendence : « for each 1 life you lost » (la quantité de l'événement déclencheur). */
   | { eventAmount: true }
+  /**
+   * La valeur d'un objet de la résolution : une cible (son numéro, valeur au début de la résolution : « that card's mana value »), l'Armée amassée
+   * (« the amassed Army's power ») ou les cartes déplacées par l'effet précédent (`moved` + `way` : « the milled card's mana value », « the greatest
+   * power among creature cards put into your graveyard this way » ; la plus grande s'il y en a plusieurs, telles qu'elles étaient, 608.2h).
+   * `sum` : force plus endurance ; `difference` : leur écart ; `cardTypes` : le nombre de types de carte différents.
+   */
+  | { objet: { ref: number | "army" | "moved" | /** Jaws of Defeat : la créature de l'événement. */ "event"; way?: ThisWay; value: "power" | "toughness" | "manaValue" | "colors" | "sum" | "difference" | "cardTypes" } }
+  /** Profane Transfusion : « the difference between those players' life totals » (n° des deux cibles). */
+  | { lifeDifference: [number, number] }
+  /** Goblin Negotiation : « the amount of excess damage dealt this way » (120.4a). */
+  | { excessDamage: true }
+  /** Madcap Experiment : « the number of cards revealed this way » (`revealUntil`). */
+  | { revealedCount: true }
+  /** Skullmulcher : « for each creature it devoured » (702.82b) ; Voracious Dragon : « the number of Goblins it devoured » (`devoured` : le type voulu, ou ""). */
+  | { devoured: string }
+  /** Porcuparrot : « the number of times this creature has mutated » (702.140). */
+  | { timesMutated: true }
+  /** Dwarven Shrine : « the number of cards in all graveyards with the same name as that spell ». */
+  | { sameNameAsEventSpell: true }
   /** Blood Tyrant : « for each 1 life lost this way » (la perte réelle de l'effet précédent). */
   | { lifeLostThisWay: true }
   /** Ferrafor, Young Yew : « the number of counters among creatures target player controls » (n° de la cible joueur). */
@@ -167,14 +186,14 @@ export type Quantity =
    */
   | { thisWay: ThisWay }
   /** Karma, Viseling, Anathemancer : un décompte chez le joueur de l'événement (« Swamps they control ») ou chez le joueur ciblé (n° de cible, relié par `bindThatPlayer`). */
-  | { playerCount: { of: number | "event"; count: CountSpec } }
+  | { playerCount: { of: number | "event" | /** Flunk : le contrôleur de cette cible. */ { controllerOf: number }; count: CountSpec } }
   /** Décompte des effets statiques (`parseCount` de statics.ts), réutilisé par les effets : domaine (Gaea's Might), « other creature you control », « opponent you have »… */
   | { count: CountSpec };
 
 
 /** Les cartes déplacées « this way » : zones (départ, arrivée) et types (« creature card », « nonland card »). */
 export interface ThisWay {
-  from?: "battlefield" | "hand" | "library" | "graveyard";
+  from?: "battlefield" | "hand" | "library" | "graveyard" | "stack";
   to?: "exile" | "graveyard" | "hand" | "library" | "battlefield";
   types?: string[];
   /** « an instant or sorcery card » : au moins un de ces types (en plus de `types`). */

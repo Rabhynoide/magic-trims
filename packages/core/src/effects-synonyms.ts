@@ -150,6 +150,8 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Chorus of Might : la durée en tête, un bonus par objet compté puis un mot-clé = deux phrases sur la même cible.
+  { id: "jusqu-a-la-fin-du-tour-bonus-par", example: "Until end of turn, target creature gets +1/+1 for each creature you control and gains trample.", from: /^Until end of turn, (target creature) gets (\+\d+\/\+\d+) for each ([^,.]+?) and gains (trample|reach|flying|vigilance|haste|lifelink|deathtouch|menace)\.?$/i, to: "$1 gets $2 until end of turn for each $3. It gains $4 until end of turn." },
   // Pay Tribute to Me : « …, each opponent sacrifices another creature of their choice » (après un premier sacrifice) = un sacrifice de plus.
   { id: "sacrifie-un-autre-de-son-choix", example: "If you control six or more lands, each opponent sacrifices another creature of their choice.", from: /\b(each (?:opponent|player) sacrifices) another (creature|land|permanent) of their choice(\.?)$/i, to: "$1 a $2 of their choice$3" },
   // Scrap Trawler : « return to your hand target artifact card in your graveyard with lesser mana value » = « return target … card with lesser mana value from your graveyard to your hand ».
@@ -215,6 +217,8 @@ export const SENTENCE_SYNONYMS: Synonym[] = [
     to: "$1 $2 than or equal to $4$3$5",
   },
   { id: "melanger", example: "{2}, {T}: Shuffle your library.", from: /\bshuffle your library\b/gi, to: "shuffle" },
+  // Soul's Grace : « equal to target creature's power » = choisir la cible, puis lire sa force.
+  { id: "gain-valeur-de-la-cible", example: "You gain life equal to target creature's power.", from: /^You gain life equal to (target creature)'s (power|toughness|mana value)\.?$/i, to: "Choose $1. You gain life equal to that creature's $2." },
 ];
 
 /** Les lignes qui remplacent `line` (une seule si aucun synonyme ne s'applique). */

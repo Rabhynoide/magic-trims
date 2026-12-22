@@ -121,7 +121,9 @@ export function applyCopiesEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "copyEach": {
       // Rhys the Redeemed : les permanents comptés à la résolution (608.2h), un jeton copie pour chacun, créés en même temps.
-      const list = allMatching(effect.filter).filter((x) => x.zone === "battlefield" && !x.faceDown);
+      // Clone Legion : les permanents du joueur ciblé (`of`).
+      const holder = effect.of !== undefined ? player(effect.of) : undefined;
+      const list = (effect.of !== undefined ? (holder?.zones.battlefield ?? []).map((id) => g.cards[id]!).filter((x) => matchesPermanent(g, x, { ...effect.filter, controller: "you" }, holder!.id)) : allMatching(effect.filter)).filter((x) => x.zone === "battlefield" && !x.faceDown);
       for (const c of list) {
         for (let k = 0, made = tokenCount(g, caster.id, 1, copyTokenKind(g, c.cardId)), sub = made > 0 ? copyTokenReplacement(g, caster.id, c.cardId) : undefined; k < made; k++) {
           const instance = newInstance(g, sub ?? c.cardId, caster.id, "battlefield");

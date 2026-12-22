@@ -412,7 +412,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
       const ok =
         added.length > 0 &&
         added.every((e) => {
-          if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill") && scale(e.count)) return (e.count = scale(e.count)!), true;
+          if ((e.type === "draw" || e.type === "token" || e.type === "namedToken" || e.type === "investigate" || e.type === "mill" || e.type === "exileTop") && scale(e.count)) return (e.count = scale(e.count)!), true;
           if ((e.type === "life" || (e.type === "damageGroup" && e.permanents.length === 0)) && scale(e.amount)) return (e.amount = scale(e.amount)!), true;
           if (e.type === "counterSelf" && e.times === undefined) return (e.times = { q }), true;
           return false;
@@ -450,7 +450,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
   };
   // Quantité en facteur (effects-quantities.ts) : une phrase relue sans sa quantité, hors contexte (même carte, contexte neuf).
   // `readAfterOther` : la phrase n'est pas la première du texte.
-  const readAlone = (inner: string, shiftTargets = false) => {
+  const relireSeule = (inner: string, shiftTargets = false) => {
     const read = parseSpellEffects(`${inner.charAt(0).toUpperCase()}${inner.slice(1)}.`, cardName);
     const extra = Object.keys(read).filter((k) => !["targets", "effects", "unknown"].includes(k));
     if (read.unknown.length > 0 || read.effects.length === 0 || extra.length > 0) return null;
@@ -470,6 +470,7 @@ export function nouvelleLecture(oracleText: string, cardName: string, options: {
     if (c.readAfterOther && /\b(?:that player|that creature|that card|those|they|them|their|its controller|its owner|it)\b/i.test(inner.replace(/^it deals\b/i, ""))) return null;
     return { effects: read.effects, targets: read.targets };
   };
+  const readAlone = Object.assign(relireSeule, { base: () => result.targets.length });
   return Object.assign(c, { oracleText, cardName, options, result, target, roleHost, preventRecipient, chosenSource, preventSource, parsePrevention, parsePreventionByTarget, damageRecipient, damageRecipients, eachOfTargets, dividedTargets, isCastTrigger, text, sentences, lastFightable, followUps, flushIf, snapshot, oneOrTwo, restore, readAlone });
 }
 

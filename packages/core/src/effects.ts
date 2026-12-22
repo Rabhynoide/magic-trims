@@ -11,11 +11,12 @@ import { parseStaticCondition } from "./statics.js";
 import { splitSentence } from "./effects-clauses.js";
 import { overloadCost, overloadedText, parseEscalate } from "./effects-helpers.js";
 import { parseFactoredSentence } from "./effects-quantities.js";
+import { parseReferentSentence } from "./effects-referent.js";
 import { rewriteSentence } from "./effects-synonyms.js";
 import type { Effect, SpellEffects, TargetSpec } from "./effects-types.js";
 import { nouvelleLecture } from "./lecteurs/contexte.js";
 import { LECTEURS } from "./lecteurs/index.js";
-import { AWAKEN_RE } from "./lecteurs/outils.js";
+import { AWAKEN_RE, splitSentencesOutsideQuotes } from "./lecteurs/outils.js";
 import { joinModes, selfToTilde, stripAbilityWord } from "./text.js";
 import { RE_BONUS_DE_COUT_ET_EFFET } from "./motifs-phrases.js";
 
@@ -30,7 +31,7 @@ export { KEYWORD_HELP, abilityReport, auraTarget, cardSupport, printedAdditional
 export type { AbilityReportItem, CardSupport, SupportCardData } from "./effects-support.js";
 export { AWAKEN_RE } from "./lecteurs/outils.js";
 
-export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean } = {}): SpellEffects {
+export function parseSpellEffects(oracleText: string, cardName: string, options: { alternative?: boolean; /** Relecture interne (`parseReferentSentence`) : « draw …, then discard … » restent deux effets ; nombre de relectures imbriquées. */ relecture?: number } = {}): SpellEffects {
   // « you get {E}{E} (two energy counters). » : le rappel s'en va avec l'espace qui le précède (sinon « {E}{E} . »).
   oracleText = oracleText.replace(/ \([^)]*\)(?=[ .,])/g, "");
   // Escalade : la ligne se lit à part ; le reste du texte est un sort modal ordinaire.
@@ -130,12 +131,43 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   // lecteurs de lecteurs/*.ts, dans l'ordre de LECTEURS (lecteurs/index.ts) : le premier qui reconnaît la phrase la consomme.
   const c = nouvelleLecture(oracleText, cardName, options);
   const { result, sentences, flushIf, snapshot, oneOrTwo, restore, readAlone } = c;
+  // La phrase relue à la suite des précédentes, sa quantité (« that card's mana value », « … this way ») mise à part (effects-referent.ts).
+  const lireALaSuite = (snap: NonNullable<typeof c.current>, index = snap.index) => {
+    // Phabine, Boss's Confidant : une phrase dont la relecture ramène à elle-même.
+    if ((options.relecture ?? 0) >= 3) return null;
+    // Dans un découpage, la phrase entière (gardée devant ses morceaux) n'est pas relue.
+    const avant = c.group ? [...sentences.slice(0, c.group.index - 1), ...sentences.slice(c.group.index, index)] : sentences.slice(0, index);
+    return parseReferentSentence(snap.sentence, snap.targets.length, snap.effects.length, (phrase) => {
+      const lu = parseSpellEffects([...avant.map((p) => (/[."”)]$/.test(p.trim()) ? p : `${p.trim()}.`)), `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`].join(" "), cardName, { ...options, relecture: (options.relecture ?? 0) + 1 });
+      const pareil = (a: unknown[], b: unknown[]) => JSON.stringify(b.slice(0, a.length)) === JSON.stringify(a);
+      return lu.unknown.length === 0 && !lu.modes && lu.effects.length > snap.effects.length && pareil(snap.effects, lu.effects) && pareil(snap.targets, lu.targets) ? lu : null;
+    });
+  };
+  const garder = (lu: Pick<SpellEffects, "effects" | "targets">) => {
+    result.targets.push(...lu.targets.slice(result.targets.length));
+    result.effects.push(...lu.effects.slice(result.effects.length));
+  };
+  let morceau: typeof c.current = null;
   for (let index = 0; ; index++) {
+    // Felothar : « Draw cards equal to …, then discard cards equal to its power » : un morceau du découpage, relu à la suite des précédents.
+    if (c.group && morceau && result.unknown.length > morceau.unknown && result.unknown.at(-1) === morceau.sentence) {
+      const relu = lireALaSuite(morceau);
+      if (relu) {
+        restore(morceau);
+        garder(relu);
+      }
+    }
+    morceau = null;
     if (c.group && index > c.group.end) {
       // Fin d'un découpage : gardé seulement si toutes les propositions ont été lues.
       if (result.unknown.length > c.group.unknown) {
-        restore(c.group);
-        result.unknown.push(c.group.sentence);
+        const { group } = c;
+        restore(group);
+        c.group = null;
+        // Dernier recours : la phrase entière, relue à la suite des précédentes (ses morceaux, essayés, ne sont pas gardés).
+        const relu = lireALaSuite(group, group.index - 1);
+        if (relu) garder(relu);
+        else result.unknown.push(group.sentence);
       }
       c.group = null;
     } else if (!c.group && c.current && result.unknown.length > c.current.unknown && result.unknown.at(-1) === c.current.sentence) {
@@ -152,13 +184,20 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       } else {
         // Synonymes (effects-synonyms.ts) : la phrase est réécrite sous la forme que les motifs lisent, puis éventuellement découpée.
         const rewritten = rewriteSentence(c.current.sentence);
-        const pieces = rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(c.current.sentence);
+        const phrases = rewritten ? splitSentencesOutsideQuotes(rewritten) : [];
+        const pieces = phrases.length > 1 ? phrases : rewritten ? (splitSentence(rewritten) ?? [rewritten]) : splitSentence(c.current.sentence);
         if (pieces) {
           restore(c.current);
           // « one or two target … » (115.1) : lu « up to two », mais la première cible est obligatoire.
           if (/\bone or two target\b/i.test(c.current.sentence)) oneOrTwo.push(result.targets.length);
           sentences.splice(c.current.index + 1, 0, ...pieces);
           c.group = { ...c.current, index: c.current.index + 1, end: c.current.index + pieces.length };
+        } else {
+          const relu = lireALaSuite(c.current);
+          if (relu) {
+            restore(c.current);
+            garder(relu);
+          }
         }
       }
     }
@@ -173,7 +212,7 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
       c.previousStart = c.sentenceStart;
       c.sentenceStart = result.effects.length;
       c.current = snapshot(index, sentence);
-    }
+    } else morceau = snapshot(index, sentence);
     // Mot de capacité (« Ferocious — », « Raid — ») : retiré comme pour les permanents (`stripAbilityWord`), la condition qui suit est lue normalement.
     c.s = stripAbilityWord(sentence.replace(/\.$/, ""));
     const effectsBefore = result.effects.length;
@@ -194,11 +233,13 @@ export function parseSpellEffects(oracleText: string, cardName: string, options:
   }
   if (c.wheel) result.unknown.push("puts the cards in their hand on the bottom of their library");
   // « Draw …, then discard three cards » : la pioche se fait avant le choix des cartes à défausser.
-  for (let i = result.effects.length - 1; i > 0; i--) {
+  if (!options.relecture) for (let i = result.effects.length - 1; i > 0; i--) {
     const e = result.effects[i]!;
     const prev = result.effects[i - 1]!;
     if (e.type === "discardChoose" && prev.type === "draw" && prev.who === "you" && !prev.ifControls) {
       e.drawFirst = prev.count;
+      // Ancient Excavation : « discard a card for each card drawn this way » : autant que la pioche, comptée avant elle.
+      if (typeof e.countAmount === "object" && "q" in e.countAmount && "thisWay" in e.countAmount.q) e.countAmount = prev.count;
       result.effects.splice(i - 1, 1);
     }
   }

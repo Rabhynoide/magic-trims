@@ -7,7 +7,7 @@ import { sagaChapters } from "./triggers.js";
 import { type GraveyardReplace, enterAsCopyOf, devourCount, playsTopRevealed, countersForbiddenOn, entersTapped, entersTappedForRad, entersPrepared, entersTappedByOthers, extraEnterCounters, enterAsByOthers, entersInstead, entersWithCounters, kickConditionHolds, looksAtTop, staticsOf, staticsOfData, chooseTypeOf, choosePlayersOf, chooseOptionsOf, madnessCost, controls, mostCommonCreatureType, countValue, staticConditionHolds } from "./statics.js";
 import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestamp } from "./layers.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature, objectInfo } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
 import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
@@ -388,7 +388,7 @@ export function moveCardTo(
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
-  if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
+  if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card), info: objectInfo(g, card) });
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
@@ -503,9 +503,13 @@ export function moveCardTo(
       const fodder = Object.values(g.cards).filter((c) => c.zone === "battlefield" && c.controllerId === who && c.instanceId !== card.instanceId && isCreature(g, c));
       const chosen = fodder.filter((c) => askReplacementChoice(who, `${cardName(g, card)} (dévorer) : sacrifier ${cardName(g, c)} en arrivant ?`, [{ id: "yes", label: "Sacrifier", cardId: c.instanceId }, { id: "no", label: "Garder" }], "no") === "yes");
       let eaten = 0;
+      delete card.devoured;
       for (const c of chosen) {
+        const line = currentTypeLine(g, c);
         sacrificePermanent(g, c);
-        if (g.cards[c.instanceId]?.zone !== "battlefield") eaten++;
+        if (g.cards[c.instanceId]?.zone === "battlefield") continue;
+        eaten++;
+        (card.devoured ??= []).push(line);
       }
       if (eaten > 0) card.enterExtraCounters = [...(card.enterExtraCounters ?? []), { kind: "+1/+1", n: devour * eaten }];
     }
@@ -953,6 +957,8 @@ export function moveCardTo(
   if (from === "battlefield" && to !== "battlefield") {
     delete card.stayTapped;
     delete card.sacrificedStats;
+    delete card.timesMutated;
+    if (to === "stack" || to === "hand" || to === "library") delete card.devoured;
   }
   // Âme liée (702.95b) : l'appariement cesse quand l'une des deux quitte le champ de bataille.
   if (from === "battlefield" && to !== "battlefield" && card.pairedWith) {

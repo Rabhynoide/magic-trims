@@ -6,7 +6,7 @@ import { parseToken, type Effect, type Target } from "./effects.js";
 import { activeDamageRedirects, redirectApplies, staticConditionHolds, cantGainLife, playersCantGetCounters, lifeLossMultiplier, modifyDamage, staticsOf, type DamageSource, grantedTo } from "./statics.js";
 import type { ReplaceWho } from "./life-draw-replace.js";
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
-import { colorsOf, hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, hasUmbraArmor, hasKeyword, isCreature } from "./combat.js";
 import { type CardInstance, type GameState, type PlayerId, type PlayerState } from "./types.js";
 import { applyRetraitEffect } from "./spell-exec/retrait.js";
 import { applyBibliothequeEffect } from "./spell-exec/bibliotheque.js";
@@ -205,6 +205,15 @@ function dealRoutedDamage(g: GameState, sourceName: string, t: Target, raw: numb
   }
   const card = (g.cards[t.id] && editCard(g, t.id));
   if (!card || card.zone !== "battlefield") return 0;
+  // 120.4a, 120.10 : le surplus au-delà des blessures mortelles, de la loyauté ou de la défense (le plus grand si plusieurs s'appliquent).
+  const lethal: number[] = [];
+  if (isCreature(g, card)) {
+    const left = Math.max(0, creatureStats(g, card).toughness - (card.damage ?? 0));
+    lethal.push(onBattlefield && hasKeyword(g, dealer!, "Deathtouch") ? Math.min(1, left) : left);
+  }
+  if (card.hasLoyalty) lethal.push(card.counters["loyalty"] ?? 0);
+  if (card.hasDefense) lethal.push(card.counters["défense"] ?? 0);
+  if (lethal.length > 0) V.excessDamage += Math.max(0, amount - Math.min(...lethal));
   if (card.hasLoyalty) card.counters["loyalty"] = Math.max(0, (card.counters["loyalty"] ?? 0) - amount);
   if (card.hasDefense) card.counters["défense"] = Math.max(0, (card.counters["défense"] ?? 0) - amount);
   if (isCreature(g, card)) {

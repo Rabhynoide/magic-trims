@@ -228,6 +228,8 @@ export function activateAbility(
       if (cost.tap && c.instanceId === card.instanceId) throw new ActionError(`${name} s'engage déjà pour ce coût : choisis d'autres permanents.`);
     }
   }
+  // Unerring Sling, Dread Defiler, Pyromancy : « the tapped creature's power », « the exiled card's power », « the discarded card » (le seul objet du coût, tel qu'il était).
+  const costObject = [toExile, tapped, toDiscard].find((list) => list.length === 1)?.[0];
   // Équipage : d'autres créatures dégagées qu'on contrôle, de force totale au moins N (le mal d'invocation n'empêche pas de piloter).
   let crew: CardInstance[] = [];
   if (cost.crew !== undefined) {
@@ -396,7 +398,7 @@ export function activateAbility(
     // Cleaver Skaab : ses valeurs copiables (707.2 : une copie de Clone sacrifiée reste ce qu'elle copiait ; face cachée, la 2/2 sans nom).
     ...(sacrificed ? (({ dataId, faceIndex }) => ({ eventDataId: dataId, eventFaceIndex: faceIndex }))(copiable(g, sacrificed)) : {}),
     // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
-    ...(sacrificed ? { sacrificedStats: sacrificedInfo(g, sacrificed) } : {}),
+    ...(sacrificed ? { sacrificedStats: sacrificedInfo(g, sacrificed) } : costObject ? { sacrificedStats: sacrificedInfo(g, costObject) } : {}),
     // Wonderscape Sage : « unless that land had a nonbasic land type » (types de terrain hors Plains, Island, Swamp, Mountain, Forest : 205.3i).
     ...(sacrificed && hasNonbasicLandType(currentTypeLine(g, sacrificed)) ? { sacrificedNonbasicLandType: true } : {}),
     // La source sacrifiée pour le coût : sa dernière information connue (608.2h).

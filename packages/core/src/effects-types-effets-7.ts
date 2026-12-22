@@ -5,7 +5,7 @@ import type { DamageModify } from "./damage-modify.js";
 import { type Amount, type BorneMv, type FaceDownAs, type Who } from "./effects-types-quantites.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Effect } from "./effects-types-condition.js";
-import type { StaticCondition } from "./statics.js";
+import type { CountSpec, StaticCondition } from "./statics.js";
 
 export type EffectPart7 =
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
@@ -187,7 +187,7 @@ export type EffectPart7 =
    * Torment of Hailfire : « Repeat the following process X times. Each opponent loses 3 life unless that player sacrifices a nonland
    * permanent of their choice or discards a card. » Chaque adversaire choisit à chaque tour (perdre les PV, sacrifier ou défausser).
    */
-  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number }
+  | { type: "lifeUnlessSacrificeOrDiscard"; life: number; repeatX: boolean; /** Starseer Mentor : « target opponent loses 3 life unless they … » (numéro de la cible joueur) ; sinon chaque adversaire. */ target?: number; /** Tomb Blade : « that player » (le joueur de l'événement). */ event?: true; /** Tomb Blade : la perte, un décompte chez le joueur qui choisit (`life` est alors ignoré). */ lifeCount?: CountSpec; /** Tomb Blade : « unless they sacrifice a creature » : ce qui peut être sacrifié, sans défausse possible. */ sacrifice?: PermanentFilter }
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
   /** Archenemy (701.33) : « abandon this scheme » : la machination « Ongoing » source retourne face cachée sous la pioche de machinations (Mine Is the Only Truth). */

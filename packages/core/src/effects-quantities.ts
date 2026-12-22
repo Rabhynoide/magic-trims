@@ -18,7 +18,7 @@ import { parseChezJoueur } from "./statics-decomptes.js";
 import type { CountSpec } from "./statics.js";
 
 /** Lecture d'une phrase sans sa quantité (même carte, contexte neuf) : ses effets et ses cibles, ou `null`. */
-type InnerParse = (sentence: string, shiftTargets?: boolean) => { effects: Effect[]; targets: TargetSpec[] } | null;
+type InnerParse = ((sentence: string, shiftTargets?: boolean) => { effects: Effect[]; targets: TargetSpec[] } | null) & { /** Le nombre de cibles des phrases d'avant (Biomantic Mastery : la cible ajoutée vient après). */ base?: () => number };
 
 /**
  * Champ `Amount` (le nombre de l'effet) de chaque type d'effet qui en a un. Liste fermée : un champ `count: number`
@@ -47,7 +47,7 @@ const AMOUNT_FIELD: Record<string, "count" | "amount" | "value"> = {
 };
 
 /** Multiplie un décompte par un nombre fixe (« 2 damage for each » : 2 × le décompte). */
-function times(per: Amount, n: number): Amount | null {
+export function times(per: Amount, n: number): Amount | null {
   if (n === 1) return per;
   if (per === "hand") return { q: { count: { kind: "hand" } }, times: n };
   if (typeof per !== "object") return null;
@@ -56,13 +56,18 @@ function times(per: Amount, n: number): Amount | null {
 }
 
 /** Un nombre lu dans un effet, avec de quoi le remplacer par une quantité. */
-type Slot = { value: number | string; set: (a: Amount) => boolean };
+export type Slot = { value: number | string; set: (a: Amount) => boolean };
 
-function slots(e: Effect): Slot[] {
+export function slots(e: Effect): Slot[] {
   const r = e as Record<string, unknown>;
   const out: Slot[] = [];
+  // Muzzio : « look at the top X cards of your library, where X is … ».
+  if (e.type === "digPicks") {
+    if (e.countX) out.push({ value: "X", set: (a) => (delete e.countX, (e.countAmount = a), true) });
+    return out;
+  }
   if (e.type === "counterTarget") {
-    if (e.x === undefined) out.push({ value: e.count, set: (a) => ((e.x = a), true) });
+    if (e.x === undefined) out.push({ value: e.count, set: (a) => ((e.x = a), typeof e.count !== "number" && (e.count = 1), true) });
     else out.push({ value: e.x as Amount as number | string, set: (a) => ((e.x = a), true) });
     return out;
   }
@@ -70,6 +75,13 @@ function slots(e: Effect): Slot[] {
     if (e.times === undefined && e.count > 0) out.push({ value: 1, set: (a) => ((e.times = a), true) });
     // Siegfried : « put X +1/+1 counters on ~, where X is … » (le X lu comme `times`).
     else if (e.times === "X" && e.count === 1) out.push({ value: "X", set: (a) => ((e.times = a), true) });
+    return out;
+  }
+  // Profane Transfusion : « create an X/X colorless Horror artifact creature token, where X is … ».
+  if (e.type === "token" && e.sizeX === undefined && (e.token.power === "X" || e.token.toughness === "X")) out.push({ value: "X", set: (a) => ((e.sizeX = a), true) });
+  // Felothar : « discard cards equal to its power ».
+  if (e.type === "discardChoose") {
+    if (!e.countEvent && !e.optional) out.push({ value: e.count, set: (a) => (lisibleAvantEffets(a) || (typeof a === "object" && "q" in a && "thisWay" in a.q && a.q.thisWay.to === "hand") ? ((e.countAmount = a), true) : false) });
     return out;
   }
   if (e.type === "animate") {
@@ -107,7 +119,7 @@ function slots(e: Effect): Slot[] {
 }
 
 /** Une modification de force / endurance (« +1/+0 », « +2/+2 », « -1/-1 ») mise à l'échelle d'un décompte. */
-function scalePump(e: Effect, per: Amount): boolean {
+export function scalePump(e: Effect, per: Amount): boolean {
   if (e.type !== "pumpTarget" && e.type !== "pumpSelf" && e.type !== "grantAll") return false;
   if (e.type !== "grantAll" && e.x) return false;
   const p = e.power ?? 0;
@@ -131,10 +143,11 @@ function scalePump(e: Effect, per: Amount): boolean {
 }
 
 /** Plus aucun X du lanceur dans les effets (sinon la quantité n'a pas tout remplacé). */
-const hasSpellX = (effects: Effect[]) =>
+export const hasSpellX = (effects: Effect[]) =>
   effects.some((e) => {
     const r = { ...e } as Record<string, unknown>;
     if (e.type === "grantAll" && e.xFrom) delete r.power, delete r.toughness;
+    if (e.type === "token" && e.sizeX !== undefined) delete r.token;
     return /"-?X"/.test(JSON.stringify(r));
   });
 
@@ -163,7 +176,7 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     let ofTarget: number | undefined;
     const tg = /^(the number of .*?cards? in )target (player|opponent)'s graveyard$/i.exec(qText);
     if (tg && read.targets.length === 0) {
-      ofTarget = 0;
+      ofTarget = inner.base?.() ?? 0;
       read.targets.push(tg[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
       qText = `${tg[1]!}your graveyard`;
     }
@@ -176,10 +189,10 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     let q: Amount | null;
     if (owned && per && typeof per === "object" && "perPermanent" in per && !per.all) {
       read.targets.push(owned[2]!.toLowerCase() === "opponent" ? { label: "adversaire", player: true, opponent: true } : { label: "joueur", player: true });
-      q = { ...per, ofPlayer: 0 };
+      q = { ...per, ofPlayer: inner.base?.() ?? 0 };
     } else if (chez && (!owned || !per)) {
       read.targets.push(chez.target);
-      q = { q: { playerCount: { of: 0, count: chez.count } } };
+      q = { q: { playerCount: { of: inner.base?.() ?? 0, count: chez.count } } };
     } else q = quantityOf(qText, read.targets.length - 1);
     // Mjölnir : « … to each opponent equal to the number of tapped creatures that opponent controls » : propre à chaque joueur touché.
     if (q && typeof q === "object" && "q" in q && "playerCount" in q.q && /\beach (?:opponent|player)\b/i.test(m[1]!)) {
@@ -208,18 +221,18 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
     if (chez && read && read.effects.length === 1 && read.targets.length === 0) {
       read.targets.push(chez.target);
       const numeric = slots(read.effects[0]!).filter((slot) => typeof slot.value === "number" && slot.value > 0);
-      const scaled = numeric.length === 1 ? times({ q: { playerCount: { of: 0, count: chez.count } } }, numeric[0]!.value as number) : null;
+      const scaled = numeric.length === 1 ? times({ q: { playerCount: { of: inner.base?.() ?? 0, count: chez.count } } }, numeric[0]!.value as number) : null;
       if (scaled && numeric[0]!.set(scaled)) return read;
     }
   }
   // Borrowing 100,000 Arrows : « Draw a card for each tapped creature target opponent controls ».
-  if ((m = /^(.+?) for each (.+?) ()target (player|opponent) controls$/i.exec(s)) && !/\bX\b/.test(s) && !OTHER_PLAYER.test(m[1]!) && !/\btarget\b|\banother$/i.test(m[2]!)) {
+  if ((m = /^(.+?) for each (.+?) (another )?target (player|opponent) controls$/i.exec(s)) && !/\bX\b/.test(s) && !OTHER_PLAYER.test(m[1]!) && !/\btarget\b|\banother$/i.test(m[2]!)) {
     const per = countOf(`${m[2]!} you control`);
     if (!per || typeof per !== "object" || !("perPermanent" in per) || per.all) return null;
     const read = inner(m[1]!, false);
     if (!read || read.effects.length !== 1) return null;
-    const index = read.targets.length;
-    read.targets.push({ label: m[4]!.toLowerCase() === "opponent" ? "adversaire" : "joueur", player: true, ...(m[4]!.toLowerCase() === "opponent" ? { opponent: true } : {}) });
+    const index = read.targets.length + (inner.base?.() ?? 0);
+    read.targets.push({ label: m[4]!.toLowerCase() === "opponent" ? "adversaire" : "joueur", player: true, ...(m[4]!.toLowerCase() === "opponent" ? { opponent: true } : {}), ...(m[3] ? { otherThanPrevious: true } : {}) });
     const numeric = slots(read.effects[0]!).filter((slot) => typeof slot.value === "number" && slot.value !== 0);
     if (numeric.length !== 1 || (numeric[0]!.value as number) < 0) return null;
     const scaled = times({ ...per, ofPlayer: index }, numeric[0]!.value as number);
@@ -251,9 +264,18 @@ export function parseFactoredQuantity(s: string, inner: InnerParse): { effects: 
   return null;
 }
 
+/** Les quantités que `drawFirstCount` sait lire avant les effets (choix faits au début de la résolution : cartes regardées, défausse). */
+export function lisibleAvantEffets(a: Amount): boolean {
+  if (typeof a !== "object") return typeof a === "number" || a === "X";
+  if ("perPermanent" in a) return a.ofPlayer === undefined;
+  if (!("q" in a)) return false;
+  if ("stat" in a.q) return typeof a.q.of !== "number";
+  return /^(?:count|playersMoreLands|party|snowSpent|colorsSpent|manaSpentOnSource|sacrificed|counters|greatest)$/.test(Object.keys(a.q)[0]!);
+}
+
 /** « … target player controls », « … in target opponent's hand » : le joueur ciblé et le décompte (écrit pour « you ») à évaluer chez lui. */
 function chezLaCible(text: string): { target: TargetSpec; count: CountSpec } | null {
-  const m = /\btarget (player|opponent)(?: controls\b|'s (?:hand|graveyard|library)\b)/i.exec(text);
+  const m = /\btarget (player|opponent)(?: controls\b|'s (?:hand|graveyard|library)\b| this turn$)/i.exec(text);
   if (!m || (text.match(/\btarget\b/gi) ?? []).length > 1) return null;
   const chez = text.replace(/\btarget (?:player|opponent)\b/i, "that player");
   const count = parseChezJoueur(chez) ?? null;
@@ -290,7 +312,7 @@ export function parseFactoredSentence(sentence: string, inner: InnerParse): { ef
 }
 
 /** Tournures « equal to » ramenées à « X …, where X is … » (le nombre de l'effet est la quantité). `null` si aucune ne s'applique. */
-function equalToAsX(s: string): string | null {
+export function equalToAsX(s: string): string | null {
   const rules: [RegExp, (m: RegExpExecArray) => string][] = [
     // « you gain life equal to its mana value », « each opponent loses life equal to … ».
     [/^(.*?\b(?:gain|gains|lose|loses)) life equal to (.+)$/i, (m) => `${m[1]} X life, where X is ${m[2]}`],
@@ -298,9 +320,11 @@ function equalToAsX(s: string): string | null {
     [/^(.*?\bdeals?) damage equal to (.+?) to ((?:any|another|each|target|that|its|you\b).+)$/i, (m) => `${m[1]} X damage to ${m[3]}, where X is ${ownStat(m[1]!, m[2]!)}`],
     [/^(.*?\bdeals?) damage to (.+?) equal to (.+)$/i, (m) => `${m[1]} X damage to ${m[2]}, where X is ${ownStat(m[1]!, m[3]!)}`],
     // « draw cards equal to … », « target player mills cards equal to … ».
-    [/^(.*?\b(?:draw|draws|mill|mills)) cards equal to (.+)$/i, (m) => `${m[1]} X cards, where X is ${m[2]}`],
+    [/^(.*?\b(?:draw|draws|mill|mills|discard|discards)) cards equal to (.+)$/i, (m) => `${m[1]} X cards, where X is ${m[2]}`],
     // « create a number of 1/1 white Soldier creature tokens equal to … ».
     [/^(.*?\b(?:create|creates)) a number of (.+? tokens?(?: with [a-z, ]+?)?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]}, where X is ${m[3]}`],
+    // First Responder : « put a number of +1/+1 counters equal to that creature's power on this creature ».
+    [/^(.*?\b(?:put|puts)) a number of (\S+ counters) equal to (.+?) on (~|target .+)$/i, (m) => `${m[1]} X ${m[2]} on ${m[4]}, where X is ${m[3]}`],
     // « put a number of +1/+1 counters on it equal to … ».
     [/^(.*?\b(?:put|puts)) a number of (.+? counters) on (.+?) equal to (.+)$/i, (m) => `${m[1]} X ${m[2]} on ${m[3]}, where X is ${m[4]}`],
   ];
@@ -316,6 +340,8 @@ function equalToAsX(s: string): string | null {
 
 /** « ~ deals damage equal to its power » : « its » est la source qui inflige les blessures (« ~'s power »). */
 function ownStat(subject: string, q: string): string {
+  // Heliophial, Shrine of Burning Rage : « It deals damage equal to the number of charge counters on it to any target » : la source elle-même.
+  if (/^(?:then )?(?:~|it|this [a-z]+) deals?$/i.test(subject.trim()) && /^the number of \w+ counters on it$/i.test(q.trim())) return q.trim().replace(/it$/i, "~");
   const m = /^(twice )?its (power|toughness)$/i.exec(q.trim());
   return m && /^(?:~|this [a-z]+) deals?$/i.test(subject.trim()) ? `${m[1] ?? ""}~'s ${m[2]!.toLowerCase()}` : q;
 }

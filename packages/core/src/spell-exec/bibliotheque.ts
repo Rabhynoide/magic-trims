@@ -506,6 +506,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           const moved = moveCardTo(g, id, effect.to === "cast" ? "hand" : effect.to, "top", { controllerId: caster.id, ...(effect.tapped ? { tapped: true } : {}) });
           names.push(cardName(g, moved));
         }
+        state.revealedCount = revealed.length;
         announceReveal(g, caster.id, revealed);
         log(g, null, `${caster.name} révèle ${plural(revealed.length, "carte")} : ${names.length > 0 ? names.join(", ") : "aucune carte voulue"}${names.length > 0 ? (effect.to === "hand" ? " va dans sa main" : effect.to === "graveyard" ? ` va${names.length > 1 ? "nt" : ""} au cimetière` : ` arrive${names.length > 1 ? "nt" : ""} sur le champ de bataille${effect.tapped ? " engagé(s)" : ""}`) : ""}.`);
         const rest = revealed.filter((x) => !hits.includes(x) && g.cards[x]?.zone === "library");
@@ -540,6 +541,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
           break;
         }
       }
+      state.revealedCount = revealed.length;
       const kind = effect.anyOf ? [...effect.anyOf.subtypes, ...(effect.anyOf.keyword ? [effect.anyOf.keyword] : [])].join(" ou ") : [effect.types.map(typeFr).join(" ou "), effect.subtype].filter(Boolean).join(" ");
       const what = effect.notTypes ? `une carte ${effect.notTypes.map((t) => `non-${t}`).join(", ")}${effect.maxMv !== undefined ? ` de valeur de mana ${effect.maxMv} ou moins` : ""}` : effect.not ? `une carte non-${kind}` : `une carte ${kind}`;
       if (hit && effect.to === "cast") {
@@ -760,7 +762,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
         p.zones.library.splice(0, n, ...topOrdered);
         p.zones.library.push(...bottomOrdered);
         log(g, null, `${p.name} garde ${plural(topOrdered.length, "carte")} au-dessus et en met ${bottomOrdered.length} au-dessous.`);
-        noteScry(g, p);
+        noteScry(g, p, n);
       }
       break;
     }
@@ -1428,7 +1430,7 @@ export function applyBibliothequeEffect(c: EffectContext, effect: Effect): boole
       break;
     }
     case "digTop": {
-      const looked = caster.zones.library.slice(0, effect.count);
+      const looked = caster.zones.library.slice(0, digPicksCount(g, source, effect));
       const chosen = (source.choices?.[effects.indexOf(effect)] ?? []).filter((id) => looked.includes(id));
       const rest = looked.filter((id) => !chosen.includes(id));
       for (const id of chosen) moveCardTo(g, id, "hand", "top");
