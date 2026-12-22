@@ -194,6 +194,9 @@ export function lireTete(c: Lecture): boolean {
       result.effects.push({ type: "chaosEnsues" });
       return true;
     }
+    // Your Inescapable Doom : « If two or more players are tied for highest life total, you choose one. » : rappel de l'égalité, déjà tranchée
+    // par le contrôleur à la résolution (`mostLifeOpponent`).
+    if (/^if two or more players are tied for (?:the )?(?:most life|highest life total), you choose one$/i.test(s) && JSON.stringify(result.effects).includes('"mostLifeOpponent"')) return true;
     // The Master, Gallifrey's End : « choose an opponent with the most life among your opponents. That player faces a villainous choice … ».
     if (/^choose an opponent with the (?:most life|highest life total) among your opponents$/i.test(s)) {
       // The Mighty Will Fall : « … That player loses 7 life. » : la phrase suivante, lue avec ce joueur pour sujet (`mostLifeOpponent`).

@@ -27,6 +27,7 @@ export { shuffleLibrary, shuffleZone, newInstance, addRevealed, announceReveal, 
 export { retargetSlotsToSelf, legalTargets, legalModes, abilityEffects, stackTargetSpecs, splitSecondSpell, assignAbilityTargets, targetName, requiredBlocks, PROLIFERATE_PLAYER } from "./reducer-cibles.js";
 export { dealDamage, creatureDamage, lifelinkGain, givePoison, replaceDestruction, changeLife, opponentsOf, createLandTokens, createNamedTokens, createRoleTokens } from "./reducer-degats.js";
 export { applySpellEffects, startLateSurveil, confirmKey, counterTweakOptions, timeTravelRemoveKey, eachCounterKey, timeTravelObjects, digPicksCount, distributeKey, actingPermanent, clashResultKey, voteKey, discardPlayerKey, WORD_OPTION, villainFacingKey, villainKey, VILLAIN_OPTIONS, villainChoosers, votersFrom, copyPerCreatureOptions, voteParticipants, voteOptionsFor, NO_EXTRA_VOTE, NO_CREATURE_VOTE, noncreatureSpellTypes, keepKey, sacrificeKey, eachSearchKey, keepSeatKey, searchZoneKey, searchZones, orderKey, inChosenOrder, graveyardBottomRun, sacrificeOrder, CREATURE_TYPE_OPTION, digPickKey } from "./reducer-effets.js";
+import { applySpellEffects } from "./reducer-effets.js";
 export { commanderColorCount, commanderColors, controlsCommander, noteAbilityResolution, turnFaceUpByEffect, grantKeywords, loseKeywordsUntil, grantAbilityText, addDelayedAction, modalAtStack, exilePermissionHolds, copySpellOnStack, isRoomData, roomData, unlockCost, meldInto } from "./reducer-sorts.js";
 export { suggestPayment, giveControl } from "./reducer-pile.js";
 export { payLife, energyToPay, gainEnergy, playerCounterCount, spendEnergy, energySpentThisTurn, secretNumberKey, sacrificePermanent, unlessX, tapCard, untap, pairedPartner, phaseOut, noteAttached, releasePhased, COMBAT_STEPS, exchangeRelationHolds } from "./reducer-permanents.js";
@@ -299,6 +300,11 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     // 608.2g : le sort lancé pendant la résolution est devenu l'objet du dessus avant que les capacités déclenchées pendant cette
     // résolution ne soient mises sur la pile (603.3) : il passe sous celles qui y sont arrivées depuis l'offre.
     if (offered?.stackBefore && envelope.action.type === "castSpell" && envelope.action.cardId === offered.cardId) placeUnderNewTriggers(draft, offered.cardId, offered.stackBefore);
+    // I Am Duskmourn : « If you do, abandon this scheme » : la fin de la même résolution, une fois le sort lancé.
+    if (offered?.onCast && envelope.action.type === "castSpell" && envelope.action.cardId === offered.cardId && draft.cards[offered.cardId]?.zone === "stack") {
+      const src = draft.cards[offered.onCast.sourceId];
+      if (src) applySpellEffects(draft, src, offered.onCast.effects, [], []);
+    }
     if (draft.commanderChoices) {
       // Un choix devient sans objet si la carte a changé de zone entre-temps, ou si son propriétaire a abandonné.
       draft.commanderChoices = draft.commanderChoices.filter((c) => {

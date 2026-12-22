@@ -499,7 +499,8 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       break;
     }
     case "counterSelf": {
-      if (!self || self.zone !== "battlefield") break;
+      // Your Inescapable Doom : une machination face visible (zone de commandement) reçoit aussi ses marqueurs (122.1).
+      if (!self || (self.zone !== "battlefield" && !(self.zone === "command" && /\bScheme\b/.test(g.cardData[self.cardId]?.typeLine ?? "")))) break;
       // Reluctant Role Model : le genre de marqueur est choisi à la résolution.
       const kind = effect.choiceKinds
         ? askReplacementChoice(caster.id, `${sourceName} : quel marqueur mettre sur ${cardName(g, self)} ?`, effect.choiceKinds.map((k) => ({ id: k, label: `Marqueur ${counterLabel(k)}` })), effect.kind)

@@ -417,6 +417,8 @@ export function parseVariableSentence(s: string, target: (spec: TargetSpec) => n
     const q = perPlayer ?? (selfStat ? ({ q: { stat: selfStat[1]!.toLowerCase() as "power" | "toughness", of: "self" } } as Amount) : quantityOf(qText, lastTarget()));
     if (!q) return null;
     if (/^each opponent$/i.test(who)) return [{ type: "damageGroup", permanents: [], players: "opponents", amount: q }];
+    // Your Inescapable Doom : « to the opponent with the highest life total among your opponents » (à égalité, le contrôleur choisit).
+    if (/^the opponent with the (?:most life|highest life total) among your opponents$/i.test(who)) return [{ type: "damageGroup", permanents: [], players: "mostLifeOpponent", amount: q }];
     if (/^each player$/i.test(who) && perPlayer) return [{ type: "damageGroup", permanents: [], players: "all", amount: q }];
     if (/^that creature$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "eventCard", amount: q }];
     if (/^that (?:player|opponent)$/i.test(who) && lastTarget() < 0) return [{ type: "damage", target: "event", amount: q }];

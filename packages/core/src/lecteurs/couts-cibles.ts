@@ -239,6 +239,9 @@ export function lireCoutsCibles(c: Lecture): boolean {
   // Hull Breach : « Destroy target artifact and target enchantment. » ; All Shall Smolder in My Wake : « Destroy up to one
   // target artifact, up to one target enchantment, and up to one target nonbasic land. » (cibles distinctes, une par élément).
   if ((m = /^(destroy|exile) ((?:up to one )?target .+?(?:,? and |, )(?:up to one )?target .+)$/i.exec(s))) {
+    // Into the Earthen Maw : « …, and all cards from up to one target opponent's graveyard » (un joueur ciblé de plus, son cimetière exilé).
+    const yard = m[1]!.toLowerCase() === "exile" ? /,? and all cards from (up to one )?target (opponent|player)'s graveyard$/i.exec(m[2]!) : null;
+    if (yard) m[2] = m[2]!.slice(0, yard.index);
     const parts = m[2]!.split(/,? and (?=(?:up to one )?target )|, (?=(?:up to one )?target )/i).map((p) => /^(up to one )?target (.+)$/i.exec(p.trim()));
     const filters = parts.map((p) => (p ? parsePermanentFilter(p[2]!) : null));
     if (parts.length >= 2 && filters.every((f) => f)) {
@@ -247,6 +250,11 @@ export function lireCoutsCibles(c: Lecture): boolean {
         const t = target({ label: permanentLabel(filter), permanent: filter, ...(p![1] ? { upTo: true } : {}) });
         result.effects.push(m![1]!.toLowerCase() === "destroy" ? { type: "destroy", target: t } : { type: "exile", target: t });
       });
+      if (yard) {
+        const opp = yard[2]!.toLowerCase() === "opponent";
+        const t = target({ label: opp ? "adversaire" : "joueur", player: true, ...(opp ? { opponent: true } : {}), ...(yard[1] ? { upTo: true } : {}) });
+        result.effects.push({ type: "exileGraveyard", who: { target: t } });
+      }
       return true;
     }
   }
@@ -412,7 +420,12 @@ export function lireCoutsCibles(c: Lecture): boolean {
   // Great Intelligence's Plan : n'importe quel sort de sa main (choix scélérat) ; Maelstrom Archangel (déclenchée : « you may » retiré, le choix reste) ;
   // Surtland Elementalist : « an instant or sorcery spell ».
   if ((m = /^(?:you may )?cast an? (?:((?:instant|sorcery|creature|artifact|enchantment|planeswalker)(?:,? or (?:instant|sorcery|creature|artifact|enchantment|planeswalker))*) )?spell from your hand without paying its mana cost$/i.exec(s))) {
-    result.effects.push({ type: "castFromHandFree", ...(m[1] ? { types: m[1].toLowerCase().split(/,? or /) } : {}) });
+    // I Am Duskmourn : « If you do, abandon this scheme. » : la suite n'a lieu que si le sort est lancé (`ifCast`).
+    const next = /^if you do, (.+?)\.?$/i.exec(c.sentences[c.sentences.indexOf(c.sentence) + 1]?.trim() ?? "");
+    const rest = next ? c.readAlone(next[1]!) : null;
+    const ifCast = rest && rest.targets.length === 0 && rest.effects.length > 0 ? rest.effects : undefined;
+    if (ifCast) c.followUps.push(/^if you do, .+$/i);
+    result.effects.push({ type: "castFromHandFree", ...(m[1] ? { types: m[1].toLowerCase().split(/,? or /) } : {}), ...(ifCast ? { ifCast } : {}) });
     return true;
   }
   // Power Without Equal : « you may cast up to three spells from your hand without paying their mana costs ».

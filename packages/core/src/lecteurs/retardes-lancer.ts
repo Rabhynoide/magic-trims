@@ -21,9 +21,12 @@ export function lireRetardesLancer(c: Lecture): boolean {
   // The Sea Devils : « Until end of turn, whenever a Salamander deals combat damage to a player, it deals that much damage to target creature that player controls. »
   // (capacité déclenchée retardée valable ce tour, 603.7c ; ses cibles sont choisies quand elle se déclenche).
   if ((m = /^until end of turn, (whenever .+?), (.+)$/i.exec(s)) && !/\b(?:~|he|she|you activate|a player taps)\b/i.test(m[1]!)) {
-    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.`;
+    // My Wings Enfold All : « … copy it. You may choose new targets for the copy. » : la phrase suivante appartient à la capacité retardée (707.10c).
+    const newTargets = /^copy (?:it|that spell)$/i.test(m[2]!) && /^you may choose new targets for the copy\.?$/i.test(sentences[sentences.indexOf(sentence) + 1]?.trim() ?? "");
+    const text = `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)}, ${m[2]!}.${newTargets ? " You may choose new targets for the copy." : ""}`;
     const ability = parsePermanentAbilities(text, cardName);
     if (ability.triggers.length === 1 && ability.unknown.length === 0 && ability.triggers[0]!.effects.unknown.length === 0) {
+      if (newTargets) followUps.push(/^you may choose new targets for the copy$/i);
       result.effects.push({ type: "delayedTrigger", text, once: false });
       return true;
     }

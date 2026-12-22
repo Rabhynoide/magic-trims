@@ -120,7 +120,7 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       const suspendCost = effect.suspendCost ? suspendInfo(g.cardData[c.cardId], 0)?.cost : undefined;
       if (effect.suspendCost && !suspendCost) break;
       c.castPermission = { free: !suspendCost, ...(suspendCost ? { altCost: suspendCost } : {}), turn: g.turn.number, step: g.turn.step, ignoreTiming: true, fromHand: true, reason: sourceName, caster: caster.id };
-      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay", ...(effect.ifCast ? { onCast: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifCast } } : {}) };
       log(g, null, suspendCost ? `${caster.name} peut lancer ${cardName(g, c)} de sa main en payant son coût de suspension ${suspendCost} (${sourceName}).` : `${caster.name} peut lancer un sort de sa main sans payer son coût de mana (${sourceName}).`);
       break;
     }

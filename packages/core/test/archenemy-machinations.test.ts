@@ -72,6 +72,18 @@ function settle(g: GameState, targets: { kind: "card" | "player"; id: string }[]
       g = act(g, g.triggerOrder[0]!.playerId, { type: "orderTriggers", ids: [...g.triggerOrder[0]!.ids] });
       continue;
     }
+    // Machination modale (My Wings Enfold All) : `option` choisit le mode (1 par défaut).
+    const modal = g.stack.map((id) => g.cards[id]!).find((c) => c.modes && !c.modes.chosen);
+    if (modal) {
+      g = act(g, modal.controllerId, { type: "chooseModes", cardId: modal.instanceId, modes: [(option ?? 1) - 1] });
+      continue;
+    }
+    // « You may choose new targets for the copy » : la copie garde ses cibles.
+    const copy = g.stack.map((id) => g.cards[id]!).find((c) => c.newTargets);
+    if (copy) {
+      g = act(g, copy.retargetBy ?? copy.controllerId, { type: "chooseTargets", cardId: copy.instanceId, targets: copy.targets ?? [] });
+      continue;
+    }
     const waiting = g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.needsTargets);
     if (waiting) {
       g = act(g, waiting.controllerId, { type: "chooseTargets", cardId: waiting.instanceId, targets });
@@ -588,5 +600,103 @@ describe("Archenemy, lot 8 : « they may sacrifice … If they do » et « If yo
     let g = archenemyGame(["My Followers Ascend"]);
     g = setInMotion(g);
     expect(g.players.p1!.zones.battlefield.filter((id) => g.cards[id]!.isToken).length).toBe(1);
+  });
+});
+
+describe("Archenemy, lot 9 : lancer « If you do », adversaire au plus de vie, cimetière ciblé, copie retardée", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["I Am Duskmourn", "Your Inescapable Doom", "Into the Earthen Maw", "My Wings Enfold All"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const sorcery = (name: string) => fakeCard(name, { typeLine: "Sorcery", oracleText: "Draw two cards.", manaCost: "{5}{U}", manaValue: 6, colors: ["U"] });
+  const bolt = () => fakeCard("Éclair", { typeLine: "Instant", oracleText: "Éclair deals 3 damage to any target.", manaCost: "{R}", manaValue: 1, colors: ["R"] });
+  /** Remplace la carte `n` de la main de `playerId` par `card` ; renvoie la partie et l'identifiant de la carte. */
+  function inHand(g: GameState, playerId: string, card: CardData, n = 0): [GameState, string] {
+    g = structuredClone(g);
+    const id = g.players[playerId]!.zones.hand[n]!;
+    g.cardData[g.cards[id]!.cardId] = { ...card, id: g.cards[id]!.cardId };
+    return [g, id];
+  }
+  function duskmournAtEndStep(): [GameState, string] {
+    let g = archenemyGame(["I Am Duskmourn"]);
+    g = setInMotion(g);
+    let id: string;
+    [g, id] = inHand(g, "p1", sorcery("Grande Divination"));
+    for (let i = 0; i < 16 && !pending(g); i++) {
+      const deciding = g.stack.map((s) => g.cards[s]!).find((c) => c.ability?.awaitingDecision);
+      if (deciding) g = act(g, "p1", { type: "decideOptional", cardId: deciding.instanceId, accept: true });
+      else g = g.priority && g.stack.length > 0 ? act(g, g.priority.playerId, { type: "passPriority" }) : act(g, "p1", { type: "nextStep" });
+    }
+    expect(pending(g)?.cardChoice?.options).toContain(id);
+    return [g, id];
+  }
+
+  it("I Am Duskmourn : le sort de la main est lancé gratuitement, puis la machination est abandonnée", () => {
+    let [g, id] = duskmournAtEndStep();
+    const p = pending(g)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: p.instanceId, cardIds: [id] });
+    expect(g.pendingCast?.cardId).toBe(id);
+    g = act(g, "p1", { type: "castSpell", cardId: id });
+    expect(abandoned(g, "I Am Duskmourn")).toBe(true);
+    expect(faceUp(g)).not.toContain("I Am Duskmourn");
+  });
+
+  it("I Am Duskmourn : sans lancer, la machination reste", () => {
+    let [g, id] = duskmournAtEndStep();
+    const p = pending(g)!;
+    g = act(g, "p1", { type: "chooseCards", cardId: p.instanceId, cardIds: [id] });
+    g = act(g, "p1", { type: "declineCast", cardId: id });
+    g = settle(g);
+    expect(abandoned(g, "I Am Duskmourn")).toBe(false);
+    expect(faceUp(g)).toContain("I Am Duskmourn");
+  });
+
+  it("Your Inescapable Doom : un marqueur de plus à chaque étape de fin, autant de blessures à l'adversaire au plus de vie", () => {
+    let g = archenemyGame(["Your Inescapable Doom"], { sharedTeamLife: false });
+    g = act(g, "p3", { type: "adjustLife", playerId: "p3", delta: 5 });
+    g = setInMotion(g);
+    const before = ["p2", "p3", "p4"].map((p) => g.players[p]!.life);
+    g = toEndStep(g);
+    expect(["p2", "p3", "p4"].map((p) => g.players[p]!.life)).toEqual([before[0], before[1]! - 1, before[2]]);
+    g = passTurn(g);
+    for (let i = 0; i < 4 && g.turn.activePlayerId !== "p1"; i++) g = passTurn(g);
+    // La machination suivante se met en marche à ce tour : sa capacité se résout avant d'avancer.
+    for (let i = 0; i < 20 && g.turn.step !== "end"; i++) g = g.stack.length > 0 ? settle(g) : act(g, "p1", { type: "nextStep" });
+    g = settle(g);
+    expect(g.players.p3!.life).toBe(before[1]! - 3);
+  });
+
+  it("Into the Earthen Maw : une créature volante, une créature sans vol et le cimetière d'un adversaire exilés", () => {
+    let g = archenemyGame(["Into the Earthen Maw"]);
+    g = put(g, "p2", fakeCard("Oiseau", { typeLine: "Creature — Bird", power: "1", toughness: "1", manaCost: "{W}", manaValue: 1, oracleText: "Flying" }), 0);
+    g = put(g, "p3", creature("Ours"), 0);
+    g = act(g, "p4", { type: "moveCard", cardId: g.players.p4!.zones.hand[0]!, to: "graveyard", force: true });
+    expect(g.players.p4!.zones.graveyard.length).toBe(1);
+    const bird = named(g, "p2", "Oiseau")[0]!;
+    const bear = named(g, "p3", "Ours")[0]!;
+    g = setInMotion(g, [{ kind: "card", id: bird }, { kind: "card", id: bear }, { kind: "player", id: "p4" }]);
+    expect(g.cards[bird]?.zone).toBe("exile");
+    expect(g.cards[bear]?.zone).toBe("exile");
+    expect(g.players.p4!.zones.graveyard).toEqual([]);
+  });
+
+  it("My Wings Enfold All : ce tour, chaque éphémère lancé est copié", () => {
+    let g = archenemyGame(["My Wings Enfold All"], { sharedTeamLife: false });
+    g = setInMotion(g, [], 2);
+    let id: string;
+    [g, id] = inHand(g, "p1", bolt());
+    const life = g.players.p2!.life;
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    g = act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: "p2" }] });
+    g = settle(g);
+    expect(life - g.players.p2!.life).toBe(6);
+  });
+
+  it("My Wings Enfold All : ou piocher deux cartes", () => {
+    let g = archenemyGame(["My Wings Enfold All"]);
+    for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    const hand = g.players.p1!.zones.hand.length;
+    g = settle(g, [], 1);
+    expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
   });
 });
