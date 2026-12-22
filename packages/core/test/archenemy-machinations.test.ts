@@ -1181,3 +1181,142 @@ describe("Archenemy, lot 14 : choix à la résolution parmi les permanents ou le
     });
   });
 });
+
+describe("Archenemy, lot 15 : mains et bibliothèques de chaque joueur", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["Your Nightmares Are Delicious", "Your Plans Mean Nothing", "A Premonition of Your Demise", "I Call on the Ancient Magics", "Only I Know What Awaits"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const ALL = ["p1", "p2", "p3", "p4"];
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const zone = (g: GameState, id: string, z: "battlefield" | "graveyard" | "library" | "hand") => g.players[id]!.zones[z].map((c) => nameOf(g, c));
+  const hands = (g: GameState) => ALL.map((id) => g.players[id]!.zones.hand.length);
+  /** Main de `playerId` réduite à `n` cartes (les autres repartent dans sa bibliothèque). */
+  function handOf(g: GameState, playerId: string, n: number): GameState {
+    while (g.players[playerId]!.zones.hand.length > n) g = act(g, playerId, { type: "moveCard", cardId: g.players[playerId]!.zones.hand.at(-1)!, to: "library", force: true });
+    return g;
+  }
+  function rename(g: GameState, playerId: string, z: "library" | "hand", cards: CardData[]): GameState {
+    g = structuredClone(g);
+    cards.forEach((card, i) => {
+      const cardId = `lot15-${z}-${playerId}-${i}`;
+      g.cardData[cardId] = { ...card, id: cardId };
+      g.cards[g.players[playerId]!.zones[z][i]!]!.cardId = cardId;
+    });
+    return g;
+  }
+  /** La partie juste avant la première phase principale : la pioche du tour est faite. */
+  function drawStep(g: GameState): GameState {
+    for (let i = 0; i < 10 && g.turn.step !== "draw"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    return g;
+  }
+  const players = (...ids: string[]) => ids.map((id) => ({ kind: "player" as const, id }));
+
+  it("Your Nightmares Are Delicious : défausse jusqu'à cinq cartes ; trois cartes défaussées, l'archenemy ne pioche pas", () => {
+    let g = drawStep(archenemyGame(["Your Nightmares Are Delicious"]));
+    g = handOf(handOf(handOf(g, "p2", 7), "p3", 6), "p4", 4);
+    const before = hands(g);
+    g = setInMotion(g);
+    expect(hands(g)).toEqual([before[0], 5, 5, 4]);
+    expect(["p2", "p3", "p4"].map((id) => zone(g, id, "graveyard").length)).toEqual([2, 1, 0]);
+  });
+
+  it("Your Nightmares Are Delicious : moins de trois cartes défaussées, l'archenemy en pioche trois", () => {
+    let g = drawStep(archenemyGame(["Your Nightmares Are Delicious"]));
+    g = handOf(handOf(handOf(g, "p2", 6), "p3", 6), "p4", 5);
+    const before = hands(g);
+    g = setInMotion(g);
+    expect(hands(g)).toEqual([before[0]! + 3, 5, 5, 5]);
+  });
+
+  it("Your Plans Mean Nothing : les joueurs ciblés défaussent leur main ; l'archenemy ciblé pioche sept cartes, les autres une de moins", () => {
+    let g = drawStep(archenemyGame(["Your Plans Mean Nothing"]));
+    g = handOf(handOf(handOf(g, "p1", 2), "p2", 4), "p3", 1);
+    const p4 = g.players.p4!.zones.hand.length;
+    g = setInMotion(g, players("p1", "p2", "p3"));
+    expect(hands(g)).toEqual([7, 3, 0, p4]);
+    expect(zone(g, "p2", "graveyard").length).toBe(4);
+  });
+
+  it("Your Plans Mean Nothing : sans l'archenemy parmi les cibles, il ne pioche rien", () => {
+    let g = drawStep(archenemyGame(["Your Plans Mean Nothing"]));
+    g = handOf(handOf(g, "p1", 2), "p2", 4);
+    g = setInMotion(g, players("p2"));
+    expect(hands(g).slice(0, 2)).toEqual([2, 3]);
+  });
+
+  describe("A Premonition of Your Demise", () => {
+    const start = (cards: CardData[]) => rename(drawStep(archenemyGame(["A Premonition of Your Demise"], { sharedTeamLife: false })), "p1", "library", cards);
+
+    it("inflige la valeur de mana totale des cartes non-terrain révélées à la cible choisie ensuite", () => {
+      let g = start([{ ...creature("Trois"), manaValue: 3 }, { ...creature("Quatre"), manaValue: 4 }]);
+      const life = g.players.p3!.life;
+      g = setInMotion(g, players("p3"));
+      expect(g.players.p3!.life).toBe(life - 7);
+      expect(zone(g, "p1", "hand")).toEqual(expect.arrayContaining(["Trois", "Quatre"]));
+    });
+
+    it("deux terrains révélés : aucune capacité réflexe", () => {
+      let g = start([land("Terrain A"), land("Terrain B")]);
+      const life = ALL.map((id) => g.players[id]!.life);
+      g = setInMotion(g, players("p3"));
+      expect(ALL.map((id) => g.players[id]!.life)).toEqual(life);
+      expect(zone(g, "p1", "hand")).toEqual(expect.arrayContaining(["Terrain A", "Terrain B"]));
+    });
+  });
+
+  it("I Call on the Ancient Magics : chaque adversaire cherche une carte révélée, puis l'archenemy en cherche deux", () => {
+    let g = drawStep(archenemyGame(["I Call on the Ancient Magics"]));
+    const before = hands(g);
+    const libraries = ALL.map((id) => g.players[id]!.zones.library.length);
+    g = settleUntilChoice(g);
+    const asked: string[] = [];
+    let revealed = 0;
+    for (let c = pending(g); c; c = pending(g)) {
+      const choice = c.cardChoice!;
+      asked.push(`${choice.playerId}:${choice.min}-${choice.max}`);
+      // Les cartes trouvées par les adversaires sont connues de l'archenemy avant sa propre recherche.
+      if (choice.playerId === "p1") revealed = ["p2", "p3", "p4"].filter((id) => g.players[id]!.zones.library.some((x) => g.cards[x]!.revealedTo.includes("p1"))).length;
+      g = act(g, choice.playerId!, { type: "chooseCards", cardId: c.instanceId, cardIds: choice.options.slice(-choice.min) });
+    }
+    expect(asked).toEqual(["p2:1-1", "p3:1-1", "p4:1-1", "p1:2-2"]);
+    expect(revealed).toBe(3);
+    expect(hands(g)).toEqual([before[0]! + 2, before[1]! + 1, before[2]! + 1, before[3]! + 1]);
+    expect(ALL.map((id) => g.players[id]!.zones.library.length)).toEqual([libraries[0]! - 2, libraries[1]! - 1, libraries[2]! - 1, libraries[3]! - 1]);
+  });
+
+  /** Met la machination en marche et passe la priorité jusqu'au premier choix de cartes. */
+  function settleUntilChoice(g: GameState): GameState {
+    for (let i = 0; i < 30 && !pending(g); i++) g = g.turn.step !== "main1" ? act(g, g.turn.activePlayerId, { type: "nextStep" }) : act(g, g.priority!.playerId, { type: "passPriority" });
+    return g;
+  }
+
+  it("Only I Know What Awaits : une carte de la main par type de permanent adverse, chacune une seule fois", () => {
+    let g = archenemyGame(["Only I Know What Awaits"]);
+    g = put(g, "p2", creature("Ours adverse"));
+    g = put(g, "p3", fakeCard("Relique adverse", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }));
+    g = drawStep(g);
+    g = rename(g, "p1", "hand", [
+      { ...creature("Golem"), typeLine: "Artifact Creature — Golem", manaValue: 5 },
+      creature("Ours"),
+      fakeCard("Aura", { typeLine: "Enchantment", manaCost: "{1}", manaValue: 1 }),
+      land("Forêt"),
+      ...Array.from({ length: g.players.p1!.zones.hand.length - 4 }, (_, i) => fakeCard(`Éphémère ${i}`, { typeLine: "Instant", manaCost: "{U}", manaValue: 1 })),
+    ]);
+    const choose = (name: string) => {
+      const option = g.replacementChoice!.options.find((o) => o.id === name || (g.cards[o.id] && nameOf(g, o.id) === name))!;
+      g = settle(act(g, "p1", { type: "chooseReplacement", optionId: option.id }));
+    };
+    const proposed = () => g.replacementChoice!.options.map((o) => (g.cards[o.id] ? nameOf(g, o.id) : o.id)).sort();
+    g = setInMotion(g);
+    // Ni enchantement ni terrain chez les adversaires : deux questions seulement, cachées aux autres joueurs.
+    expect(g.replacementChoice!.secret).toBe(true);
+    expect(proposed()).toEqual(["Golem", "Ours", "none"]);
+    choose("Ours");
+    expect(proposed()).toEqual(["Golem", "none"]);
+    choose("Golem");
+    expect(g.replacementChoice).toBeUndefined();
+    expect(zone(g, "p1", "battlefield").sort()).toEqual(["Golem", "Ours"]);
+  });
+});

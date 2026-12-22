@@ -2,10 +2,14 @@
  * Choix faits à la résolution, sans cible, parmi les permanents de la table ou les cartes révélées par les adversaires.
  *
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`). Machinations : My Will Is Irresistible,
- * Running Is Useless, Nature Demands an Offering, Dance, Pathetic Marionette, My Wish Is Your Command.
- * Effets produits : `gainChosenExceptOne`, `destroyDifferentMv`, `chosenToLibraryTop`, `revealUntilEachPick`, `castFree`.
+ * Running Is Useless, Nature Demands an Offering, Dance, Pathetic Marionette, My Wish Is Your Command. Puis les effets sur la main et la
+ * bibliothèque de chaque joueur : Your Nightmares Are Delicious, Your Plans Mean Nothing, A Premonition of Your Demise, I Call on the
+ * Ancient Magics, Only I Know What Awaits.
+ * Effets produits : `gainChosenExceptOne`, `destroyDifferentMv`, `chosenToLibraryTop`, `revealUntilEachPick`, `castFree`, `discardPlayers`,
+ * `drawIfFewDiscarded`, `discardHandDraw`, `revealTopToHand`, `reflexive`, `searchHands`, `putFromHandPerType`.
  */
 import { parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
 
@@ -56,6 +60,53 @@ export function lireChoixTable(c: Lecture): boolean {
     const notTypes = m[1]!.split(", ").map((w) => w.replace(/^non/i, "").toLowerCase()).filter((w) => w !== "land");
     if (!notTypes.every((w) => /^(?:creature|artifact|enchantment|planeswalker|instant|sorcery)$/.test(w))) return false;
     result.effects.push({ type: "castFree", from: "opponentsHands", filter: { notTypes } });
+    return true;
+  }
+  // Your Nightmares Are Delicious : « each opponent who has more than five cards in hand discards cards equal to the difference. Then if fewer than three cards were
+  // discarded this way, you draw three cards. »
+  const num = (w: string) => NUMBER_WORDS[w.toLowerCase()];
+  if ((m = /^each opponent who has more than (\w+) cards in hand discards cards equal to the difference$/i.exec(s)) && num(m[1]!) !== undefined) {
+    result.effects.push({ type: "discardPlayers", who: "opponents", count: 0, downTo: num(m[1]!)! });
+    const draw = /^then if fewer than (\w+) cards were discarded this way, you draw (\w+) cards$/i.exec(next(1));
+    if (draw && num(draw[1]!) !== undefined && num(draw[2]!) !== undefined) {
+      result.effects.push({ type: "drawIfFewDiscarded", fewerThan: num(draw[1]!)!, count: num(draw[2]!)! });
+      followUps.push(/^then if fewer than \w+ cards were discarded this way, you draw \w+ cards$/i);
+    }
+    return true;
+  }
+  // Your Plans Mean Nothing : « any number of target players each discard their hands. Each opponent draws cards equal to the number of cards that player discarded minus one.
+  // Then if you discarded a card this way, draw seven cards. »
+  if (/^any number of target players each discard their hands?$/i.test(s) && /^each opponent draws cards equal to the number of cards that player discarded minus one$/i.test(next(1))) {
+    const own = /^then if you discarded a card this way, draw (\w+) cards$/i.exec(next(2));
+    if (!own || num(own[1]!) === undefined) return false;
+    result.effects.push({ type: "discardHandDraw", who: { targetsFrom: c.target({ label: "joueur", player: true, anyNumber: true, distinct: true }) }, minus: 1, selfDraw: num(own[1]!)! });
+    followUps.push(/^each opponent draws cards equal to the number of cards that player discarded minus one$/i, /^then if you discarded a card this way, draw \w+ cards$/i);
+    return true;
+  }
+  // A Premonition of Your Demise : « reveal the top two cards of your library and put them into your hand. When you reveal one or more nonland cards this way,
+  // ~ deals damage equal to their total mana value to any target. » (capacité réflexe, 603.12).
+  if ((m = /^reveal the top (\w+) cards of your library and put them into your hand$/i.exec(s)) && num(m[1]!) !== undefined) {
+    result.effects.push({ type: "revealTopToHand", count: num(m[1]!)! });
+    return true;
+  }
+  if ((m = /^when you reveal one or more nonland cards this way, (.+)$/i.exec(s)) && prev?.type === "revealTopToHand") {
+    const effects = parseSpellEffects(`${m[1]!.replace(/\bdeals damage equal to their total mana value\b/i, "deals that much damage")}.`, "~");
+    if (effects.unknown.length > 0) return false;
+    result.effects.push({ type: "reflexive", effects, revealedNonland: true });
+    return true;
+  }
+  // I Call on the Ancient Magics : « each other player searches their library for a card, reveals it, and puts it into their hand. Then you search your library for two cards
+  // and put them into your hand. Each player shuffles. »
+  if (/^each other player searches their library for a card, reveals it, and puts it into their hand$/i.test(s) && /^each player shuffles$/i.test(next(2))) {
+    const own = /^then you search your library for (\w+) cards and put them into your hand$/i.exec(next(1));
+    if (!own || num(own[1]!) === undefined) return false;
+    result.effects.push({ type: "searchHands", others: 1, you: num(own[1]!)! });
+    followUps.push(/^then you search your library for \w+ cards and put them into your hand$/i, /^each player shuffles$/i);
+    return true;
+  }
+  // Only I Know What Awaits : « for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield. »
+  if (/^for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield$/i.test(s)) {
+    result.effects.push({ type: "putFromHandPerType" });
     return true;
   }
   return false;

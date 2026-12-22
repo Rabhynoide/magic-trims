@@ -246,6 +246,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         break;
       }
       if (effect.sacrificedThisWay && !(state.sacrificedCount ?? 0)) break;
+      if (effect.revealedNonland && state.revealedNonlandMv === undefined) break;
       // Narset of the Ancient Way : seulement si une carte défaussée a le bon type ; elle devient « that card ».
       let discarded: string | undefined;
       if (effect.ifDiscarded) {
@@ -269,7 +270,7 @@ export function applyTourCombatEffect(c: EffectContext, effect: Effect): boolean
         ...(effect.optional ? { reflexiveOptional: true } : {}),
         ...(discarded ? { eventCardId: discarded } : ability?.eventCardId ? { eventCardId: ability.eventCardId } : {}),
         ...(ability?.eventPlayerId ? { eventPlayerId: ability.eventPlayerId } : {}),
-        ...(effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
+        ...(effect.revealedNonland ? { eventAmount: state.revealedNonlandMv } : effect.sacrificedThisWay ? { eventAmount: state.sacrificedCount ?? 0 } : ability?.eventAmount !== undefined ? { eventAmount: ability.eventAmount } : {}),
         ...(ability?.sacrificedStats ? { sacrificedStats: ability.sacrificedStats } : {}),
       };
       // Nyssa of Traken : « up to that many target creatures » : le nombre de cibles est fixé maintenant.

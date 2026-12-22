@@ -58,6 +58,28 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     }
     return false;
   }
+  // I Call on the Ancient Magics : chaque autre joueur cherche une carte (APNAP) ; elles sont révélées avant que le contrôleur ne cherche les siennes.
+  // Une recherche sans critère ne peut pas échouer (701.23d) : le joueur trouve le nombre de cartes demandé, ou autant que possible.
+  if (effect.type === "searchHands") {
+    const order = sacrificeOrder(g, "all", controller, undefined);
+    for (const { player: p, seat } of [...order.filter((o) => o.player.id !== controller.id), ...order.filter((o) => o.player.id === controller.id)]) {
+      const key = eachSearchKey(index, seat);
+      if (card.choices?.[key]) continue;
+      if (p.id === controller.id) {
+        for (const o of order) for (const id of card.choices?.[eachSearchKey(index, o.seat)] ?? []) if (g.cards[id]) addRevealed(g, g.cards[id]!, g.turnOrder);
+      }
+      const options = [...p.zones.library];
+      const count = Math.min(options.length, p.id === controller.id ? effect.you : effect.others);
+      if (count === options.length) {
+        card.choices = { ...(card.choices ?? {}), [key]: options };
+        continue;
+      }
+      for (const id of options) addRevealed(g, g.cards[id]!, [p.id]);
+      card.cardChoice = { index: key, options, min: count, max: count, label: `Cherche ${plural(count, "carte")} dans ta bibliothèque, à mettre dans ta main`, playerId: p.id };
+      return true;
+    }
+    return false;
+  }
   // Jace, Architect of Thought : le contrôleur cherche dans la bibliothèque de chaque joueur, dans l'ordre du tour.
   if (effect.type === "searchEachExile") {
     for (const { player: p, seat } of sacrificeOrder(g, "all", controller, undefined)) {

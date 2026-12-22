@@ -82,6 +82,8 @@ interface EffectState {
   milledThisWay?: CardInstanceId[];
   /** Les cartes défaussées par l'effet `discardChoose` (Narset of the Ancient Way : « When you discard a nonland card this way »). */
   discardedThisWay?: CardInstanceId[];
+  /** Valeur de mana totale des cartes non-terrain révélées par `revealTopToHand` ; absente si aucune ne l'a été. */
+  revealedNonlandMv?: number;
   /** Jace, Mirror Mage : la carte piochée et révélée (`drawReveal`). */
   drawnRevealed?: CardInstanceId;
   /** « you may tap X untapped Myr you control » (`tapUntappedX`) : le nombre engagé. */

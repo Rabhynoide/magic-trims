@@ -39,6 +39,12 @@ export type EffectPart8 =
   | { type: "chosenToLibraryTop"; target: number; types: string[] }
   /** Dance, Pathetic Marionette : chaque adversaire révèle jusqu'à une carte de ce type ; le contrôleur en met une sur le champ de bataille, toutes les autres vont au cimetière. */
   | { type: "revealUntilEachPick"; cardType: string }
+  /** Your Nightmares Are Delicious : « if fewer than three cards were discarded this way, you draw three cards ». */
+  | { type: "drawIfFewDiscarded"; fewerThan: number; count: number }
+  /** I Call on the Ancient Magics : chaque autre joueur cherche `others` carte(s) et les révèle, puis le contrôleur en cherche `you` ; chacun mélange. */
+  | { type: "searchHands"; others: number; you: number }
+  /** Only I Know What Awaits : pour chaque type de carte parmi les permanents adverses, une carte de permanent de ce type, de la main au champ de bataille. */
+  | { type: "putFromHandPerType" }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
   | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */
