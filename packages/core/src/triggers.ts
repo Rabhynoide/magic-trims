@@ -19,7 +19,7 @@ export { parseTriggerCondition, parseTriggerConditions } from "./triggers-lectur
 export { type Unless, parseWard, simpleKeywordTriggers } from "./triggers-corps.js";
 export { parsePermanentAbilities } from "./triggers-permanents.js";
 export { sagaChapters, abilitiesOf, type LayeredAbilities, abilitiesWithLayers, abilitiesOfCard, stackAbilityEffects, stackTrigger } from "./triggers-acces.js";
-export { conditionMatches, controlsOwnCommander, ifStateHolds, triggerConditionHolds } from "./triggers-conditions.js";
+export { conditionMatches, repeatedTeamStep, controlsOwnCommander, ifStateHolds, triggerConditionHolds } from "./triggers-conditions.js";
 
 export { keywordReminderLines };
 

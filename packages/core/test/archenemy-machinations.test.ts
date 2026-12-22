@@ -223,7 +223,7 @@ function passTurn(g: GameState): GameState {
 }
 /** Va jusqu'à l'étape de fin du tour en cours, et résout ce qui s'y déclenche. */
 function toEndStep(g: GameState): GameState {
-  for (let i = 0; i < 12 && g.turn.step !== "end"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+  for (let i = 0; i < 24 && g.turn.step !== "end"; i++) g = g.stack.length > 0 ? settle(g) : act(g, g.turn.activePlayerId, { type: "nextStep" });
   return settle(g);
 }
 
@@ -883,5 +883,35 @@ describe("Archenemy, lot 11 : « the chosen player »", () => {
     for (let i = 0; i < 6 && g.turn.step !== "declareAttackers"; i++) g = act(g, "p1", { type: "nextStep" });
     g = settle(act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: named(g, "p1", "Ours")[0]!, defender: "p2" }] }));
     expect(faceUp(g)).not.toContain("Imprison This Insolent Wretch");
+  });
+});
+
+describe("Tour partagé : déclencheurs d'étape (805.4d)", () => {
+  /** PV gagnés par p1 pendant le tour de l'équipe adverse avec un permanent portant ce texte. */
+  function gained(oracleText: string): number {
+    let g = archenemyGame(["Behold the Power of Destruction"], { sharedTeamLife: false });
+    g = put(g, "p1", fakeCard("Horloge", { typeLine: "Artifact", oracleText, manaCost: "{1}", manaValue: 1 }), 0);
+    g = toEndStep(setInMotion(g, [{ kind: "player", id: "p2" }]));
+    const life = g.players.p1!.life;
+    g = settle(toEndStep(passTurn(g)));
+    expect(g.turn.activePlayerId).not.toBe("p1");
+    return g.players.p1!.life - life;
+  }
+
+  it("« the end step », « each combat », « each upkeep » : une seule fois pour l'équipe active", () => {
+    expect(gained("At the beginning of the end step, you gain 1 life.")).toBe(1);
+    expect(gained("At the beginning of each end step, you gain 1 life.")).toBe(1);
+    expect(gained("At the beginning of each upkeep, you gain 1 life.")).toBe(1);
+    expect(gained("At the beginning of each combat, you gain 1 life.")).toBe(1);
+  });
+
+  it("« each opponent's upkeep » : une fois, sauf si la capacité parle de « that player »", () => {
+    expect(gained("At the beginning of each opponent's upkeep, you gain 1 life.")).toBe(1);
+    let g = archenemyGame(["Behold the Power of Destruction"], { sharedTeamLife: false });
+    g = put(g, "p1", fakeCard("Horloge", { typeLine: "Artifact", oracleText: "At the beginning of each opponent's upkeep, that player loses 1 life.", manaCost: "{1}", manaValue: 1 }), 0);
+    const lives = () => ["p2", "p3", "p4"].map((id) => g.players[id]!.life);
+    const before = lives();
+    g = toEndStep(passTurn(setInMotion(g, [{ kind: "player", id: "p2" }])));
+    expect(lives()).toEqual(before.map((n) => n - 1));
   });
 });

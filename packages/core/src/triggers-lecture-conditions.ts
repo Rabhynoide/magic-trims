@@ -658,8 +658,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
   if ((m = /^the beginning of (your|each|each player's|each opponent's|your opponents') (upkeep|draw step|end step)$/i.exec(t))) {
     const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";
-    // « your opponents' end step » (Archenemy) : l'étape commune de l'équipe adverse, un seul déclenchement pendant un tour partagé (805).
-    return { on: "step", step, whose: whose(m[1]!)!, ...(/^your opponents'$/i.test(m[1]!) ? { teamOnce: true } : {}) };
+    return { on: "step", step, whose: whose(m[1]!)! };
   }
   // Conditions en pièces (dernier recours, sans changer une lecture existante) : le moment en fin de phrase, puis sujet × verbe.
   const during = splitDuring(t);

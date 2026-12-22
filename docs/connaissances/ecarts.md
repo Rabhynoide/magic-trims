@@ -81,7 +81,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 - Rikku, Asura Seer : « can't be blocked by creatures your opponents control » lu « ne peut pas être bloquée » (la précision est ignorée) ; « one or more counters » se déclenche une fois par sorte de marqueur posée (PR 787).
 ## 5. Multijoueur : joueur parti, équipes, contrôle du tour (d, M)
-- 805 tour partagé (Archenemy) : « At the beginning of the end step », « of each combat », « At end of combat » se déclenchent une fois par joueur de l'équipe active ; attendu : une seule fois par étape (constaté PR 903 ; « your opponents' end step » est corrigé).
+- 805.9 tour partagé : « the active player » d'une capacité d'étape déclenchée une seule fois = le premier joueur de l'équipe active encore en jeu ; attendu : au choix du contrôleur de la capacité (PR 904).
 - 800 équipes : « During your turn » ne compte pas le tour d'un coéquipier ; « an opponent's graveyard » compte un coéquipier comme adversaire (PR 285).
 - 722 contrôle du tour (Mindslaver, Worst Fears, Sorin Markov, Emrakul) : bibliothèque du joueur contrôlé non visible, actions manuelles du contrôlé refusées, décision non « attendue » non transmise ; non essayé en appli réelle (PR 273, 276).
 - 800.4 / 801 portée d'influence : voir `regles.md`.
