@@ -5,6 +5,9 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- Archenemy : les cinq dernières machinations sont gérées (« A Display of My Dark Power », « Choose Your Demise », « I Bask in Your Silent Awe », « Nature Shields Its Own » et « You Live Only Because I Will It ») : les 102 machinations fonctionnent maintenant en entier. (PR 911)
+- Brimaz, King of Oreskos : le jeton créé quand il bloque bloque bien le même attaquant. (PR 911)
+- « Mana Flare » et cartes semblables : si un terrain produit deux types de mana à la fois, tu choisis lequel est ajouté en plus. (PR 911)
 - Archenemy : quatre machinations de plus entièrement gérées (97 sur 102) : « My Crushing Masterstroke », « My Undead Horde Awakens », « My Laughter Echoes » et « Plots That Span Centuries ». (PR 910)
 - Archenemy : cinq machinations de plus entièrement gérées (93 sur 102) : « Chaos Is My Plaything », « I Am Never Alone », « Your Own Face Mocks You », « The Dead Shall Serve » et « You Exist Only to Amuse ».
 - Correctif : avec « choose up to two target… », la même cible ne peut plus être choisie deux fois. (PR 909)
