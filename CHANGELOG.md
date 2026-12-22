@@ -5,6 +5,8 @@ Historique de Magic Trims, orienté joueur. Chaque fusion sur `main` publie une 
 Format : une section par jour de fusion, les changements récents d'abord. **Ne pas modifier ce fichier dans une PR** : chaque PR écrit sa note dans `changelog.d/<numéro de PR>.md`, et la CI la rassemble ici, en tête de « Non publié », après la fusion (voir `changelog.d/README.md`).
 
 ## Non publié
+- **Archenemy : deux machinations de plus** : Every Last Vestige Shall Rot et Which of You Burns Brightest? sont jouées par le moteur (72 machinations sur 102) ; onze cartes Commander aussi, dont Bonfire of the Damned, Flame Wave, Chandra Nalaar et Shanna, Purifying Blade (21 195 cartes Commander gérées). Moteur 184 (PR 902).
+- **Correctif : « vous pouvez payer {X} »** : l'appli laisse enfin choisir X (Decree of Justice, Stark's Ingenuity, My Genius Knows No Bounds) au lieu de le bloquer à 0, et les bots paient le plus grand X possible (PR 902).
 - **Archenemy : quatre machinations de plus** : I Am Duskmourn, Your Inescapable Doom, Into the Earthen Maw et My Wings Enfold All sont jouées par le moteur (70 machinations sur 102) ; The Mirari Conjecture aussi (21 184 cartes Commander gérées). Moteur 183 (PR 901).
 - Archenemy : My Forces Are Innumerable et My Followers Ascend sont gérées (66 machinations sur 102). « Mets des marqueurs sur une créature que tu contrôles et elle gagne … » donne bien les capacités à la créature choisie. 3 cartes Commander de plus gérées entièrement (Sarkhan's Rage…) (PR 900)
 - Archenemy : Fear My Authority est gérée (64 machinations sur 102) ; à ton entretien, tu choisis de défausser une carte ou de payer 3 PV pour la garder (deux boutons dans le bandeau) (PR 899)
