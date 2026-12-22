@@ -10,7 +10,7 @@ import { isLegalTarget, targetSetError, expandTargetSpecs, matchesPermanent, mat
 import { abilitiesOf, abilitiesOfCard } from "./triggers.js";
 import { activationRestriction, countersForbiddenOn, staticConditionHolds, abilitiesAsThoughHaste, loyaltyActivationsAllowed, loyaltyAtInstantSpeed, lostPrintedAbilities, typeLineHasCreatureType, grantedTo, crewCost, crewPower, abilityCostReduction, abilityCostReductionEach, equipCostRules, countValue } from "./statics.js";
 import { textBoxOf } from "./layers.js";
-import { creatureStats, hasKeyword, isCreature } from "./combat.js";
+import { creatureStats, hasKeyword, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { discardCard, getCard, moveCardTo } from "./reducer-zones.js";
 import { ActionError } from "./reducer-types.js";
@@ -396,7 +396,7 @@ export function activateAbility(
     // Cleaver Skaab : ses valeurs copiables (707.2 : une copie de Clone sacrifiée reste ce qu'elle copiait ; face cachée, la 2/2 sans nom).
     ...(sacrificed ? (({ dataId, faceIndex }) => ({ eventDataId: dataId, eventFaceIndex: faceIndex }))(copiable(g, sacrificed)) : {}),
     // Demon of Fate's Design : la valeur de mana de n'importe quel permanent sacrifié ; force et endurance d'une créature.
-    ...(sacrificed ? { sacrificedStats: { ...(isCreature(g, sacrificed) ? creatureStats(g, sacrificed) : { power: 0, toughness: 0 }), manaValue: sacrificed.faceDown || sacrificed.isToken ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } } : {}),
+    ...(sacrificed ? { sacrificedStats: sacrificedInfo(g, sacrificed) } : {}),
     // Wonderscape Sage : « unless that land had a nonbasic land type » (types de terrain hors Plains, Island, Swamp, Mountain, Forest : 205.3i).
     ...(sacrificed && hasNonbasicLandType(currentTypeLine(g, sacrificed)) ? { sacrificedNonbasicLandType: true } : {}),
     // La source sacrifiée pour le coût : sa dernière information connue (608.2h).

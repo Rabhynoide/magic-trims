@@ -1,4 +1,4 @@
-import { characteristics, characteristicsBeforePT, parseTypeLine, offBattlefieldTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
+import { basePT, characteristics, characteristicsBeforePT, parseTypeLine, offBattlefieldTypeLine, printedState, stateTypeLine, type CardState } from "./layers.js";
 import { areTeammates } from "./modes.js";
 import { creatureStats } from "./combat.js";
 import type { CardInstance, GameState, PlayerId } from "./types.js";
@@ -7,6 +7,7 @@ import { hasCreatureType, isCreatureSubtype } from "./statics-couts.js";
 import { battlefield, devotionBonus } from "./statics-acces.js";
 import { isSuspended } from "./statics-mots-cles.js";
 import { colorsAmongPermanents, partySize } from "./statics-divers.js";
+import { porteLeNom, valeurDecompte } from "./statics-decomptes.js";
 import { CARD_TYPES, belowHalfStartingLife, thisTurn } from "./statics-conditions.js";
 
 /** La ligne de type actuelle : la carte, puis les effets des couches 3 à 4 (613.1d). */
@@ -105,6 +106,16 @@ export function matchesFilterState(g: GameState, card: CardInstance, st: CardSta
   if (filter.legendary && !has("legendary")) return false;
   if (filter.nonlegendary && has("legendary")) return false;
   if (filter.historic && !has("artifact") && !has("legendary") && !stateHasCreatureType(st, "Saga") && !st.subtypes.includes("Saga")) return false;
+  if (filter.anyOf && !filter.anyOf.some((f) => matchesFilterState(g, card, st, f, source))) return false;
+  if (filter.named && !porteLeNom(g, card, filter.named, source.instanceId, st.name)) return false;
+  if (filter.basePTIs !== undefined) {
+    const b = basePT(g, card);
+    if (b.power !== filter.basePTIs && b.toughness !== filter.basePTIs) return false;
+  }
+  if (filter.attachedToCreature) {
+    const host = card.attachedTo ? g.cards[card.attachedTo] : undefined;
+    if (!host || host.zone !== "battlefield" || !stateTypeLine(characteristicsBeforePT(g, host)).includes("Creature")) return false;
+  }
   if (filter.token && !card.isToken) return false;
   if (filter.nontoken && card.isToken) return false;
   if (filter.commander && !card.isCommander) return false;
@@ -211,6 +222,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "selfCounters":
       return spec.counter === "*" ? Object.values(source.counters).reduce((n, v) => n + (v ?? 0), 0) : (source.counters[spec.counter] ?? 0);
     case "ownCounters":
+    case "ownColors":
       return 0; // lu permanent par permanent par la couche 7c (layers.ts)
     case "suspended":
       return (g.players[source.controllerId]?.zones.exile ?? []).filter((id) => isSuspended(g, g.cards[id]!)).length;
@@ -281,7 +293,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "lifeTotal":
       return me.life;
     case "commanderManaValue": {
-      const values = Object.values(g.cards).filter((c) => c.isCommander && c.ownerId === me.id).map((c) => g.cardData[c.cardId]?.manaValue ?? 0);
+      const values = Object.values(g.cards).filter((c) => c.isCommander && c.ownerId === me.id && (!spec.visible || c.zone === "battlefield" || c.zone === "command")).map((c) => g.cardData[c.cardId]?.manaValue ?? 0);
       return values.length === 0 ? 0 : Math.max(...values);
     }
     case "opponentLife": {
@@ -352,5 +364,7 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     case "manaValue":
       // Un jeton (sans coût de mana) vaut 0, comme une carte double se compte par sa face visible.
       return permanentsMatching(g, spec.filter, source).reduce((sum, c) => sum + (c.isToken ? 0 : (g.cardData[c.cardId]?.manaValue ?? 0)), 0);
+    default:
+      return valeurDecompte(g, spec, source);
   }
 }

@@ -1,0 +1,359 @@
+[
+ {
+  "name": "Blood Tyrant",
+  "manaCost": "{4}{U}{B}{R}",
+  "manaValue": 7,
+  "typeLine": "Creature — Vampire",
+  "oracleText": "Flying, trample\nAt the beginning of your upkeep, each player loses 1 life. Put a +1/+1 counter on this creature for each 1 life lost this way.\nWhenever a player loses the game, put five +1/+1 counters on this creature.",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "B",
+   "R",
+   "U"
+  ]
+ },
+ {
+  "name": "Brilliant Spectrum",
+  "manaCost": "{3}{U}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Converge — Draw X cards, where X is the number of colors of mana spent to cast this spell. Then discard two cards.",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Ceaseless Conflict",
+  "manaCost": "{3}{W}{W}",
+  "manaValue": 5,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. Then create a 3/2 red and white Spirit creature token for each nontoken creature you controlled that was destroyed this way.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Chaotic Backlash",
+  "manaCost": "{4}{R}",
+  "manaValue": 5,
+  "typeLine": "Instant",
+  "oracleText": "Chaotic Backlash deals damage to target player equal to twice the number of white and/or blue permanents they control.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Cradle of Vitality",
+  "manaCost": "{3}{W}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "Whenever you gain life, you may pay {1}{W}. If you do, put a +1/+1 counter on target creature for each 1 life you gained.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Deadly Tempest",
+  "manaCost": "{4}{B}{B}",
+  "manaValue": 6,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. Each player loses life equal to the number of creatures they controlled that were destroyed this way.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Estinien Varlineau",
+  "manaCost": "{2}{W}{B}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Elf Warrior",
+  "oracleText": "Whenever you cast a noncreature spell, put a +1/+1 counter on Estinien Varlineau. It gains flying until end of turn.\nAt the beginning of your second main phase, you draw X cards and lose X life, where X is the number of your opponents who were dealt combat damage by Estinien Varlineau or a Dragon this turn.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "B",
+   "W"
+  ]
+ },
+ {
+  "name": "Frantic Inventory",
+  "manaCost": "{1}{U}",
+  "manaValue": 2,
+  "typeLine": "Instant",
+  "oracleText": "Draw a card, then draw cards equal to the number of cards named Frantic Inventory in your graveyard.",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Gerrard Capashen",
+  "manaCost": "{3}{W}{W}",
+  "manaValue": 5,
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "At the beginning of your upkeep, you gain 1 life for each card in target opponent's hand.\n{3}{W}: Tap target creature. Activate only if Gerrard Capashen is attacking.",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Grandmother Goby",
+  "manaCost": "{2}{U}{U}",
+  "manaValue": 4,
+  "typeLine": "Legendary Creature — Merfolk Wizard",
+  "oracleText": "Whenever you cast a noncreature spell, counter that spell. Create a number of 1/1 blue Merfolk creature tokens equal to the amount of mana spent to cast that spell.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "U"
+  ]
+ },
+ {
+  "name": "Great Unclean One",
+  "manaCost": "{4}{B}",
+  "manaValue": 5,
+  "typeLine": "Creature — Demon",
+  "oracleText": "Reverberating Summons — At the beginning of your end step, each opponent loses 2 life. Then for each opponent who has less life than you, create a 1/3 black Demon creature token named Plaguebearer of Nurgle.",
+  "power": "4",
+  "toughness": "5",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Hollow One",
+  "manaCost": "{5}",
+  "manaValue": 5,
+  "typeLine": "Artifact Creature — Golem",
+  "oracleText": "This spell costs {2} less to cast for each card you've cycled or discarded this turn.\nCycling {2} ({2}, Discard this card: Draw a card.)",
+  "power": "4",
+  "toughness": "4",
+  "colors": []
+ },
+ {
+  "name": "Jaheira's Respite",
+  "manaCost": "{4}{G}",
+  "manaValue": 5,
+  "typeLine": "Instant",
+  "oracleText": "Search your library for up to X basic land cards, where X is the number of creatures attacking you, put those cards onto the battlefield tapped, then shuffle.\nPrevent all combat damage that would be dealt this turn.",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Karma",
+  "manaCost": "{2}{W}{W}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "At the beginning of each player's upkeep, this enchantment deals damage to that player equal to the number of Swamps they control.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Kaya's Wrath",
+  "manaCost": "{W}{W}{B}{B}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. You gain life equal to the number of creatures you controlled that were destroyed this way.",
+  "colors": [
+   "B",
+   "W"
+  ]
+ },
+ {
+  "name": "Knight of New Alara",
+  "manaCost": "{2}{G}{W}",
+  "manaValue": 4,
+  "typeLine": "Creature — Human Knight",
+  "oracleText": "Each other multicolored creature you control gets +1/+1 for each of its colors.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G",
+   "W"
+  ]
+ },
+ {
+  "name": "Morbid Curiosity",
+  "manaCost": "{1}{B}{B}",
+  "manaValue": 3,
+  "typeLine": "Sorcery",
+  "oracleText": "As an additional cost to cast this spell, sacrifice an artifact or creature.\nDraw cards equal to the mana value of the sacrificed permanent.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Neheb, the Eternal",
+  "manaCost": "{3}{R}{R}",
+  "manaValue": 5,
+  "typeLine": "Legendary Creature — Zombie Minotaur Warrior",
+  "oracleText": "Afflict 3 (Whenever this creature becomes blocked, defending player loses 3 life.)\nAt the beginning of each of your postcombat main phases, add {R} for each 1 life your opponents have lost this turn.",
+  "power": "4",
+  "toughness": "6",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Nightmare Incursion",
+  "manaCost": "{5}{B}",
+  "manaValue": 6,
+  "typeLine": "Sorcery",
+  "oracleText": "Search target player's library for up to X cards, where X is the number of Swamps you control, and exile them. Then that player shuffles.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Price of Progress",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "typeLine": "Instant",
+  "oracleText": "Price of Progress deals damage to each player equal to twice the number of nonbasic lands that player controls.",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Prime Speaker Zegana",
+  "manaCost": "{2}{G}{G}{U}{U}",
+  "manaValue": 6,
+  "typeLine": "Legendary Creature — Merfolk Wizard",
+  "oracleText": "Prime Speaker Zegana enters with X +1/+1 counters on it, where X is the greatest power among other creatures you control.\nWhen Prime Speaker Zegana enters, draw cards equal to its power.",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "G",
+   "U"
+  ]
+ },
+ {
+  "name": "Prismatic Undercurrents",
+  "manaCost": "{3}{G}",
+  "manaValue": 4,
+  "typeLine": "Enchantment",
+  "oracleText": "Vivid — When this enchantment enters, search your library for up to X basic land cards, where X is the number of colors among permanents you control. Reveal those cards, put them into your hand, then shuffle.\nYou may play an additional land on each of your turns.",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Ramos, Dragon Engine",
+  "manaCost": "{6}",
+  "manaValue": 6,
+  "typeLine": "Legendary Artifact Creature — Dragon",
+  "oracleText": "Flying\nWhenever you cast a spell, put a +1/+1 counter on Ramos for each of that spell's colors.\nRemove five +1/+1 counters from Ramos: Add {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}. Activate only once each turn.",
+  "power": "4",
+  "toughness": "4",
+  "colors": []
+ },
+ {
+  "name": "Realm Seekers",
+  "manaCost": "{4}{G}{G}",
+  "manaValue": 6,
+  "typeLine": "Creature — Elf Scout",
+  "oracleText": "This creature enters with X +1/+1 counters on it, where X is the total number of cards in all players' hands.\n{2}{G}, Remove a +1/+1 counter from this creature: Search your library for a land card, reveal it, put it into your hand, then shuffle.",
+  "power": "0",
+  "toughness": "0",
+  "colors": [
+   "G"
+  ]
+ },
+ {
+  "name": "Scourge of the Skyclaves",
+  "manaCost": "{1}{B}",
+  "manaValue": 2,
+  "typeLine": "Creature — Demon",
+  "oracleText": "Kicker {4}{B}\nWhen you cast this spell, if it was kicked, each player loses half their life, rounded up.\nScourge of the Skyclaves's power and toughness are each equal to 20 minus the highest life total among players.",
+  "power": "*",
+  "toughness": "*",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Shantotto, Tactician Magician",
+  "manaCost": "{1}{U}{R}",
+  "manaValue": 3,
+  "typeLine": "Legendary Creature — Dwarf Wizard",
+  "oracleText": "Whenever you cast a noncreature spell, Shantotto gets +X/+0 until end of turn, where X is the amount of mana spent to cast that spell. If X is 4 or more, draw a card.",
+  "power": "0",
+  "toughness": "4",
+  "colors": [
+   "R",
+   "U"
+  ]
+ },
+ {
+  "name": "Stinging Study",
+  "manaCost": "{4}{B}",
+  "manaValue": 5,
+  "typeLine": "Instant",
+  "oracleText": "You draw X cards and you lose X life, where X is the mana value of a commander you own on the battlefield or in the command zone.",
+  "colors": [
+   "B"
+  ]
+ },
+ {
+  "name": "Storm Entity",
+  "manaCost": "{1}{R}",
+  "manaValue": 2,
+  "typeLine": "Creature — Elemental",
+  "oracleText": "Haste\nThis creature enters with a +1/+1 counter on it for each other spell cast this turn.",
+  "power": "1",
+  "toughness": "1",
+  "colors": [
+   "R"
+  ]
+ },
+ {
+  "name": "Surveyor's Scope",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Artifact",
+  "oracleText": "{T}, Exile this artifact: Search your library for up to X basic land cards, where X is the number of players who control at least two more lands than you. Put those cards onto the battlefield, then shuffle.",
+  "colors": []
+ },
+ {
+  "name": "Sword of the Squeak",
+  "manaCost": "{2}",
+  "manaValue": 2,
+  "typeLine": "Artifact — Equipment",
+  "oracleText": "Equipped creature gets +1/+1 for each creature you control with base power or toughness 1.\nWhenever a Hamster, Mouse, Rat, or Squirrel you control enters, you may attach this Equipment to that creature.\nEquip {2}",
+  "colors": []
+ },
+ {
+  "name": "Unified Front",
+  "manaCost": "{3}{W}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Converge — Create a 1/1 white Kor Ally creature token for each color of mana spent to cast this spell.",
+  "colors": [
+   "W"
+  ]
+ },
+ {
+  "name": "Viseling",
+  "manaCost": "{4}",
+  "manaValue": 4,
+  "typeLine": "Artifact Creature — Phyrexian Construct",
+  "oracleText": "At the beginning of each opponent's upkeep, this creature deals X damage to that player, where X is the number of cards in their hand minus 4.",
+  "power": "2",
+  "toughness": "2",
+  "colors": []
+ },
+ {
+  "name": "Welcome the Dead",
+  "manaCost": "{3}{B}",
+  "manaValue": 4,
+  "typeLine": "Sorcery",
+  "oracleText": "Draw two cards, then discard a card and you lose 2 life. Create X tapped 2/2 black Zombie Druid creature tokens, where X is the number of cards that were put into your graveyard from your hand or library this turn.\nFlashback {5}{B} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+  "colors": [
+   "B"
+  ]
+ }
+]

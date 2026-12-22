@@ -3,6 +3,7 @@ import { type BlockerMatch, type CountSpec, type PermFilter, type StaticAbility 
 import { numberOf, parseStaticCondition } from "./statics-conditions.js";
 import { typeLineHasCreatureType } from "./statics-couts.js";
 import { RE_CARTES_EN_MAIN, RE_CREATURES_DU_GROUPE, RE_SUR_LE_CHAMP, RE_CARTES_PIOCHEES_CE_TOUR, RE_LE_NOMBRE_DE } from "./motifs-quantites.js";
+import { parseDecompte, parseNombre, parseValeur } from "./statics-decomptes.js";
 import { RE_SEPARATEUR_LISTE } from "./motifs-phrases.js";
 
 export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", black: "B", red: "R", green: "G" };
@@ -10,7 +11,7 @@ export const COLOR_WORDS: Record<string, string> = { white: "W", blue: "U", blac
 export const PERMANENT_TYPES = ["creature", "artifact", "enchantment", "land", "planeswalker", "battle"];
 
 /** Pluriels irréguliers des types de créature. */
-const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus" };
+const IRREGULAR_PLURALS: Record<string, string> = { heroes: "Hero", elves: "Elf", dwarves: "Dwarf", wolves: "Wolf", werewolves: "Werewolf", fungi: "Fungus", homunculi: "Homunculus", mice: "Mouse", octopi: "Octopus", aurochs: "Aurochs" };
 
 
 export function capitalize(w: string): string {
@@ -174,6 +175,10 @@ export function parsePermanentSubject(text: string): PermFilter | null {
  * « the total power of creatures you control ».
  */
 export function parseXValue(text: string): CountSpec | null {
+  return parseXValueDeBase(text) ?? parseValeur(text);
+}
+
+function parseXValueDeBase(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   if ((m = RE_LE_NOMBRE_DE.exec(t))) return parseCount(m[1]!);
@@ -183,6 +188,8 @@ export function parseXValue(text: string): CountSpec | null {
     if (!f || f.types.join() !== "creature") return null;
     return { kind: "power", filter: f, total: m[1]!.toLowerCase() === "total", ...(m[2]!.toLowerCase() === "toughness" ? { toughness: true } : {}) };
   }
+  // Tangleweave Armor : « … among your commanders » (903.3e : où qu'ils soient, pas seulement sur le champ de bataille).
+  if (/^the greatest mana value among your commanders$/i.test(t)) return { kind: "commanderManaValue" };
   // Sunderflock : « the greatest mana value among Elementals you control ».
   if ((m = /^the greatest mana value among (.+)$/i.exec(t))) {
     const f = parsePermanentSubject(m[1]!);
@@ -198,6 +205,10 @@ export function parseXValue(text: string): CountSpec | null {
 
 /** Ce que l'on compte : « artifact you control », « color among permanents you control », « card in your hand ». */
 export function parseCount(text: string): CountSpec | null {
+  return parseCountDeBase(text) ?? parseDecompte(text);
+}
+
+function parseCountDeBase(text: string): CountSpec | null {
   let m: RegExpExecArray | null;
   const t = text.trim().replace(/\.$/, "");
   // Boneyard Mycodrax : « other creature cards in your graveyard » (la source exclue si elle y est).
@@ -440,10 +451,10 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     rest = rest.slice(0, addType.index).replace(/^(gets? [+-][^,]*), (ha(?:s|ve) )/i, "$1 and $2");
   }
   // « …, where X is the number of … » : à la fin de la phrase.
-  const where = /^(.*), where X is the number of (.+)$/i.exec(rest);
+  const where = /^(.*), where X is (.+)$/i.exec(rest);
   if (where) {
     if (!/[+-]X\//i.test(where[1]!)) return null;
-    const c = parseCount(where[2]!);
+    const c = parseNombre(where[2]!);
     if (!c) return null;
     perCount = c;
     rest = where[1]!;
@@ -455,7 +466,8 @@ export function grant(text: string, allowLose = false): { keywords: string[]; po
     toughness = ptValue(pt[2]!);
     if (pt[3]) {
       if (perCount) return null;
-      const c = parseCount(pt[3]);
+      // Knight of New Alara : « gets +1/+1 for each of its colors » (chaque permanent touché compte les siennes).
+      const c: CountSpec | null = /^of its colors$/i.test(pt[3]) ? { kind: "ownColors" } : parseCount(pt[3]);
       if (!c) return null;
       perCount = c;
     }

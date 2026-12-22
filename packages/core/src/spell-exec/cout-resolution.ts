@@ -4,7 +4,7 @@
  * la capacité réflexe qui suit (`reflexive` avec `afterCost`) n'existe que si le coût a été payé (`state.paid`).
  */
 import { editCardOf } from "../etat-copie.js";
-import { creatureStats, isCreature } from "../combat.js";
+import { sacrificedInfo } from "../combat.js";
 import { isLegalTarget, matchesCardInHand, matchesPermanent, permanentLabel } from "../effects.js";
 import { graveyardLabel, type Effect } from "../effects-types.js";
 import { cardName, discardCard, log, moveCardTo, payLife, plural, removeCounters, sacrificePermanent, spendEnergy, tapCard } from "../reducer.js";
@@ -82,7 +82,7 @@ export function applyMayPayCost(c: EffectContext, effect: Extract<Effect, { type
   if (toSacrifice.some((k) => k.isCommander)) state.sacrificedCommander = true;
   for (const k of toSacrifice) {
     // La capacité réflexe lit la créature sacrifiée (« the sacrificed creature's power », 608.2h).
-    if (ability && isCreature(g, k)) ability.sacrificedStats = { ...creatureStats(g, k), manaValue: k.faceDown ? 0 : (g.cardData[k.cardId]?.manaValue ?? 0) };
+    if (ability) ability.sacrificedStats = sacrificedInfo(g, k);
     sacrificePermanent(g, k);
   }
   for (const k of toExile) moveCardTo(g, k.instanceId, "exile", "top");

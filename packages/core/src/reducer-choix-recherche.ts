@@ -1,6 +1,5 @@
-import { matchesCardInHand, resolveAmount, type Effect, type Target, typeLineMatches } from "./effects.js";
+import { matchesCardInHand, type Effect, type Target, typeLineMatches } from "./effects.js";
 import { looksAtTop, playsTopRevealed, searchHijacker, typeLineHasCreatureType } from "./statics.js";
-import { creatureStats } from "./combat.js";
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { SEARCH_MAY_OPTIONS, SEARCH_ZONE_OPTIONS, WORD_OPTION, apnapRank, chooseDiscardSeatKey, searchDeclined, searchMayKey, searchZoneKey, searchZones } from "./reducer-effets.js";
 import { manaOptions } from "./mana.js";
@@ -63,19 +62,11 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
       if (effect.manaAbility && manaOptions(d?.faces?.[0]?.typeLine ?? d?.typeLine ?? "", d?.faces?.[0]?.oracleText ?? d?.oracleText ?? "").length === 0) return false;
       return !effect.manaCosts || effect.manaCosts.includes(d?.faces?.[0]?.manaCost ?? d?.manaCost ?? "");
     };
-    const self = card.ability ? g.cards[card.ability.sourceId] : undefined;
     const sourceCard = card.ability ? g.cards[card.ability.sourceId] : card;
     const bound = mv?.ofSource
       ? (sourceCard ? (g.cardData[sourceCard.cardId]?.manaValue ?? 0) : 0)
       : mv
-      ? resolveAmount(mv.amount, card.xValue ?? 0, 0, {
-          quantity: (q) =>
-            "of" in q && q.of === "self" && self?.zone === "battlefield"
-              ? Math.max(0, creatureStats(g, self)[q.stat])
-              : "sacrificed" in q
-                ? Math.max(0, (card.ability?.sacrificedStats ?? card.sacrificedStats ?? (card.ability ? g.cards[card.ability.sourceId]?.sacrificedStats : undefined))?.[q.sacrificed] ?? 0)
-                : 0,
-        })
+      ? drawFirstCount(g, controller, mv.amount, card)
       : 0;
     const mvOk = (id: CardInstanceId) => {
       if (!mv) return true;
@@ -138,7 +129,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     ]
       .filter(Boolean)
       .join(", ");
-    const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card.xValue ?? 0)) : (effect.count ?? 1);
+    const n = effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : (effect.count ?? 1);
     label = `Choisis ${effect.anyNumber ? "autant de cartes que tu veux" : n > 1 ? `jusqu'à ${n} cartes${effect.type === "search" && effect.differentNames ? " de noms différents" : ""}` : "une carte"}${what ? ` (${what})` : ""} de ${libraryOwner ? `la bibliothèque de ${libraryOwner.name}` : zones === "both" ? "ta bibliothèque ou ton cimetière" : zones === "graveyard" ? "ton cimetière" : "ta bibliothèque"}${effect.split ? " : la première va sur le champ de bataille engagée, les autres en main" : ""}`;
     for (const id of options) addRevealed(g, g.cards[id]!, [chooser.id]);
     if (hijacker) card.searchedBy = searcher.id;
@@ -175,7 +166,7 @@ export function choixRecherche(c: ContexteChoix, effect: Effect, index: number):
     card.choices = { ...(card.choices ?? {}), [index]: [] };
     return false;
   }
-  const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card.xValue ?? 0)) : (effect.count ?? 1), options.length) : 1;
+  const maxPick = effect.type === "search" ? Math.min(effect.anyNumber ? options.length : effect.countAmount ? Math.max(0, drawFirstCount(g, controller, effect.countAmount, card)) : (effect.count ?? 1), options.length) : 1;
   // « Jusqu'à 0 » (Oreskos Explorer, X = 0) : rien à choisir, la recherche se fait quand même (le mélange suit).
   if (maxPick === 0) {
     card.choices = { ...(card.choices ?? {}), [index]: [] };

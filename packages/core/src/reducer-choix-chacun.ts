@@ -1,9 +1,9 @@
 import { counterLabel } from "./counters.js";
-import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
+import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { eachCounterKey, eachSearchKey, keepSeatKey, sacrificeKey, sacrificeOrder } from "./reducer-effets.js";
 import { faceTypeLine } from "./reducer-mana.js";
-import { cardName, log, plural } from "./reducer-divers.js";
+import { cardName, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { addRevealed } from "./reducer-instances.js";
 import { RE_SUFFIXE_QUE_TU_CONTROLES } from "./motifs-phrases.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -142,8 +142,7 @@ export function choixChacun(c: ContexteChoix, effect: Effect, index: number): bo
     const defenderId = attacker ? g.combat?.attackers[attacker] : undefined;
     const defender = defenderId ? g.players[defenderId] : undefined;
     const options = defender && !defender.hasConceded ? [...defender.zones.battlefield] : [];
-    const host = card.ability ? g.cards[card.ability.sourceId] : undefined;
-    const sacCount = effect.countOf !== undefined ? Math.max(0, resolveAmount(effect.countOf, card.xValue ?? 0, 0, { quantity: (q) => ("counters" in q ? ((host?.zone !== "battlefield" && card.ability?.sourceCounters ? card.ability.sourceCounters : host?.counters)?.[q.counters] ?? 0) : 0) })) : effect.count;
+    const sacCount = effect.countOf !== undefined ? Math.max(0, drawFirstCount(g, controller, effect.countOf, card)) : effect.count;
     if (!defender || options.length <= sacCount) {
       card.choices = { ...(card.choices ?? {}), [index]: options };
       return false;

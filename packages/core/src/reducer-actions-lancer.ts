@@ -8,7 +8,7 @@ import { parsePermanentFilter } from "./effects-filters.js";
 import { colorsOfCost, manaValueOfCost, sagaChapters } from "./triggers.js";
 import { typeLineHasCreatureType, hasReadAhead, spellTypeLineFor, everyCreatureTypeSpells, cantGainLife, flashAllowed, selfFlashCost, castWhenError, castTimingRestriction, consumeFlashGrant, castRestriction, kickerInfo, topPlayOption, graveyardPlayOption, evokeOptions, type EvokeCost, chooseTypeOf, chooseOptionsOf, grantedAltCosts, grantedSpellKeywords, spliceCost, casualtyPower, keywordAltCost, mutateTarget, costReductions, applyColoredReductions, optionalLifeCosts, selfCostReduction, striveExtraCost } from "./statics.js";
 import { askReplacementChoice } from "./replacement.js";
-import { colorsOf, creatureStats, isCreature } from "./combat.js";
+import { colorsOf, creatureStats, isCreature, sacrificedInfo } from "./combat.js";
 import { type CardInstance, type CastRecord, type PlayerState } from "./types.js";
 import { ActionError, type Handler } from "./reducer-types.js";
 import { discardCard, getCard, moveCardTo, getCardToEdit } from "./reducer-zones.js";
@@ -716,7 +716,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       sacrificePermanent(g, bargained);
     }
     // Eldritch Evolution : la créature sacrifiée telle qu'elle était (dernières informations connues).
-    const sacrificedStats = sacrificed && isCreature(g, sacrificed) ? { ...creatureStats(g, sacrificed), manaValue: sacrificed.faceDown ? 0 : (g.cardData[sacrificed.cardId]?.manaValue ?? 0) } : undefined;
+    const sacrificedStats = sacrificed ? sacrificedInfo(g, sacrificed) : undefined;
     if (sacrificed) {
       const sacName = cardName(g, sacrificed);
       sacrificePermanent(g, sacrificed);

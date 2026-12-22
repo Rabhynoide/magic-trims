@@ -9,6 +9,7 @@ import { addContinuousEffect, grantedAbilityTexts, forgetEffectsOn, nextTimestam
 import { askReplacementChoice, resolveReplacements, type Replacement } from "./replacement.js";
 import { colorsOf, COMBAT_KEYWORDS, creatureStats, hasKeyword, isCreature } from "./combat.js";
 import { type StaticAbility } from "./statics-types.js";
+import { sansLaSource } from "./statics-decomptes.js";
 import { HIDDEN_ORDERED_ZONES, PUBLIC_ZONES, type CardData, type CardInstance, type CardInstanceId, type FaceDownAs, type GameState, type PlayerId, type PlayerState, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
 import { cardName, dayNightBound, log, noteDeath, prepare, setDayNight, setMonarch, unprepare, zoneTo } from "./reducer-divers.js";
@@ -387,7 +388,7 @@ export function moveCardTo(
   // 107.3m : le X choisi pour le sort, que ses capacités d'arrivée reprennent (celui du permanent vaut 0).
   const spellX = from === "stack" ? card.xValue : undefined;
   // « … this way » : les déplacements de l'effet en cours de résolution (zone voulue, type juste avant).
-  if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
+  if (V.moveJournal && from !== to) V.moveJournal.push({ cardId, from, to, controllerId: card.controllerId, ...(card.isToken ? { token: true } : {}), typeLine: card.faceDown ? "" : currentTypeLine(g, card) });
   // Prototype (702.160c), raccord : hors de la pile et du champ de bataille, la carte retrouve ses caractéristiques normales.
   if (card.originalCardId && (from === "stack" || from === "battlefield") && to !== "battlefield") {
     card.cardId = card.originalCardId;
@@ -756,7 +757,7 @@ export function moveCardTo(
         if (keywords?.length) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "keywords", keywords } });
         for (const text of abilities ?? []) addContinuousEffect(g, { layer: 6, duration: { type: "forever" }, affected: [card.instanceId], mod: { kind: "ability", text } });
         // 614.1c : le décompte est lu avant que le permanent n'arrive, il ne se compte donc pas lui-même.
-        if (per) n *= countValue(g, per.kind === "permanents" ? { ...per, filter: { ...per.filter, others: true } } : per, card);
+        if (per) n *= Math.max(0, countValue(g, sansLaSource(per), card));
         if (n > 0) addCounters(g, card, counter, n);
       }
     }

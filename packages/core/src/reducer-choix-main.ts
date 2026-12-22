@@ -23,7 +23,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
     // Hordewing Skaab : « discard that many cards » (le nombre d'adversaires blessés, `eventAmount`).
     const count = effect.countEvent ? Math.max(0, card.ability?.eventAmount ?? 0) : effect.count;
     if (effect.drawFirst !== undefined && !card.drewFirst) {
-      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0, card.ability?.sacrificedStats, undefined, card.ability?.eventAmount ?? 0));
+      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card));
       card.drewFirst = true;
     }
     if (effect.unlessCostNonbasicLand && card.ability?.sacrificedNonbasicLandType) {
@@ -196,7 +196,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   // Rishkar's Expertise : on pioche, puis on peut choisir un sort de sa main de valeur de mana bornée (lancé pendant la résolution).
   if (effect.type === "castFromHandFree") {
     if (effect.drawFirst !== undefined && !card.drewFirst) {
-      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0));
+      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card));
       card.drewFirst = true;
     }
     // Mindclaw Shaman : les cartes de la main révélée du joueur ciblé (instants et rêves).
@@ -256,7 +256,7 @@ export function choixMain(c: ContexteChoix, effect: Effect, index: number): bool
   // Incandescent Soulstoke : une créature du type de sa main ; Growth Spiral : un terrain (facultatif).
   if (effect.type === "putFromHand") {
     if (effect.drawFirst !== undefined && !card.drewFirst) {
-      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card.xValue ?? 0));
+      drawCards(g, controller, drawFirstCount(g, controller, effect.drawFirst, card));
       card.drewFirst = true;
     }
     // Shadowfax : force inférieure à celle de la source (au moment du choix ; 0 si elle a quitté le champ).

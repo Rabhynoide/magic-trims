@@ -231,6 +231,8 @@ function bindThatPlayer(s: string, result: SpellEffects, effectsBefore: number, 
     if (r.type === "damage" && r.target === "event") r.target = idx;
     const q = (r.q ?? null) as Record<string, unknown> | null;
     if (q && q.eventHand === true && Object.keys(q).length === 1) r.q = { handOf: idx };
+    const pc = q?.playerCount as { of: unknown } | undefined;
+    if (pc?.of === "event") pc.of = idx;
     for (const v of Object.values(r)) if (v && typeof v === "object") bind(v);
   };
   result.effects.slice(effectsBefore).forEach(bind);

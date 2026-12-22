@@ -598,3 +598,8 @@ function canBlockIn(g: GameState, card: CardInstance, attacker?: CardInstance): 
   if (card.zone !== "battlefield" || !isCreature(g, card) || card.tapped || cantBlock(g, card)) return false;
   return !attacker || blockRestriction(g, card, attacker) === null;
 }
+
+/** Le permanent sur le point d'être sacrifié, tel qu'il est (608.2h : « the sacrificed creature's power », « the mana value of the sacrificed permanent »). Force et endurance 0 si ce n'est pas une créature. */
+export function sacrificedInfo(g: GameState, card: CardInstance): { power: number; toughness: number; manaValue: number } {
+  return { ...(isCreature(g, card) ? creatureStats(g, card) : { power: 0, toughness: 0 }), manaValue: card.faceDown ? 0 : (g.cardData[card.cardId]?.manaValue ?? 0) };
+}

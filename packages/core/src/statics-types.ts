@@ -766,13 +766,84 @@ export interface PermFilter {
   historic?: boolean;
   /** Azure Fleet Admiral : « creatures the monarch controls » (le monarque, 724). */
   monarchControls?: boolean;
+  /** « artifact and/or enchantment you control », « Squirrels, Bats, Lizards, and Rats » : au moins un de ces groupes (en plus des autres critères). */
+  anyOf?: PermFilter[];
+  /** Timberpack Wolf : « creature you control named ~ » (`~` : le nom de la source, 201.2). */
+  named?: string;
+  /** Sword of the Squeak : « with base power or toughness 1 » (208.4b : couches 7a et 7b). */
+  basePTIs?: number;
+  /** Sage's Reverie : « Aura you control that's attached to a creature ». */
+  attachedToCreature?: boolean;
   /** À qui sont les permanents (par rapport au contrôleur de la source). */
   whose: "you" | "opponents" | "all";
 }
 
 
+/** Le genre des cartes comptées dans une zone (`CountSpec` « cards »). */
+export interface CardCount {
+  /** Tous ces types (« artifact creature »). */
+  types?: string[];
+  /** L'un de ces types (« instant and sorcery cards »). */
+  anyTypes?: string[];
+  /** Avec `anyTypes` : « … and/or have an Adventure » (715). */
+  orAdventure?: boolean;
+  notTypes?: string[];
+  subtype?: string;
+  /** Lettre de la couleur (Crypt of Agadeem : « black creature card »). */
+  color?: string;
+  /** « cards named ~ » (`~` : le nom de la source). */
+  named?: string;
+  /** Zenith Flare : « with a cycling ability ». */
+  cycling?: boolean;
+  /** Pas la source elle-même. */
+  other?: boolean;
+}
+
 /** Un nombre lu dans le texte : « for each … », « where X is the number of … ». */
 export type CountSpec =
+  /**
+   * Cartes d'une ou plusieurs zones (`statics-decomptes.ts`, comme les genres suivants) : « instant and sorcery cards in all graveyards », « cards you own in exile »,
+   * « cards in all players' hands ». `measure` : la somme ou le maximum d'une valeur au lieu du nombre.
+   */
+  | { kind: "cards"; zones: ("graveyard" | "exile" | "hand" | "library")[]; whose: "you" | "opponents" | "all"; card: CardCount; measure?: "totalMv" | "greatestMv" | "distinctMv" | "totalPower" | "greatestPower" }
+  /** Prophet of the Scarab : « … or …, whichever is greater ». */
+  | { kind: "max"; parts: CountSpec[] }
+  /** Viseling : « the number of cards in their hand minus 4 » (peut être négatif, 107.1b). */
+  | { kind: "minus"; a: CountSpec; b: CountSpec }
+  /** « half your life total, rounded up » (107.1a). */
+  | { kind: "half"; of: CountSpec; up?: boolean }
+  /** « your speed » (702.179). */
+  | { kind: "speed" }
+  /** « the highest life total among all players », « the greatest number of creatures a player controls » (`filter` lu « you control »). */
+  | { kind: "most"; stat: "life" | "hand" | "drawn" | "permanents"; opponents?: boolean; filter?: PermFilter }
+  /** Neheb : « 1 life your opponents have lost this turn ». */
+  | { kind: "lifeLostBy"; whose: "opponents" | "all" }
+  /** Historique du tour du contrôleur (`all` : de tous les joueurs) : cartes défaussées, permanents sacrifiés, créatures non-jetons arrivées, attaquants déclarés, blessures reçues. */
+  | { kind: "turnCount"; what: "discarded" | "sacrificed" | "sacrificedTypes" | "nontokenCreaturesEntered" | "handOrLibraryToGraveyard" | "attackedWith" | "damageTaken"; all?: boolean }
+  /** Kurbis : « the amount of mana spent to cast it ». */
+  | { kind: "manaSpentOnSelf" }
+  /** Sorts lancés ce tour, filtrés (« other instant and sorcery spell you've cast this turn », « spell your opponents have cast this turn ») ; `others` : sauf la source. */
+  | { kind: "spellsCast"; whose: "you" | "opponents" | "all"; others?: boolean; types?: string[]; notTypes?: string[]; notFromHand?: boolean; totalMv?: boolean }
+  /** Lunar Insight : « different mana value among nonland permanents you control ». */
+  | { kind: "distinctManaValues"; filter: PermFilter }
+  /** Perrie : « different kinds of counters among permanents you control ». */
+  | { kind: "counterKinds"; filter: PermFilter }
+  /** Loot : « card types among other nonland permanents you control ». */
+  | { kind: "typesAmong"; filter: PermFilter }
+  /** Chroma : « red mana symbols in the mana costs of permanents you control » (sans ce qui ne modifie que la dévotion). */
+  | { kind: "manaSymbols"; color: string; in: "permanents" | "graveyard" }
+  /** « opponent who controls fewer creatures than you », « players who control at least two more lands than you », « opponent who has less life than you ». */
+  | { kind: "playersCompared"; opponents?: boolean; stat: "life" | "hand" | "permanents"; filter?: PermFilter; cmp: "more" | "fewer"; by?: number }
+  /** Summon: Yojimbo : « opponents who control a creature with power 4 or greater ». */
+  | { kind: "playersControlling"; opponents?: boolean; filter: PermFilter }
+  /** Estinien : « opponents who were dealt combat damage by ~ or a Dragon this turn ». */
+  | { kind: "opponentsCombatDamagedBy"; orSubtype: string }
+  /** Pack Attack : « players being attacked ». */
+  | { kind: "playersAttacked" }
+  /** Master's Councillors : « graveyard with seven or more cards in it ». */
+  | { kind: "graveyardsAtLeast"; min: number }
+  /** Knight of New Alara : « +1/+1 for each of its colors » : les couleurs de chaque permanent touché (lu par la couche 7c, comme `ownCounters`). */
+  | { kind: "ownColors" }
   /** The Swarmlord : « for each time you've cast your commander from the command zone this game » (total, tous vos commandants). */
   | { kind: "commanderCasts" }
   /** Ulamog, the Defiler : « the greatest mana value among cards in exile » (toutes les cartes exilées, de tous les joueurs). */
@@ -827,7 +898,7 @@ export type CountSpec =
   /** « your life total ». */
   | { kind: "lifeTotal" }
   /** You Will Know True Suffering : « your commander's mana value » (903.3e : où qu'il soit ; avec deux commandants, la plus grande). */
-  | { kind: "commanderManaValue" }
+  | { kind: "commanderManaValue"; /** Stinging Study : seulement sur le champ de bataille ou dans la zone de commandement. */ visible?: boolean; /** « a commander » sans « greatest » : le joueur choisit lequel. */ choose?: boolean }
   /** Mortal Flesh Is Weak : « the lowest life total among your opponents » (`highest` : « the highest … »). */
   | { kind: "opponentLife"; which: "lowest" | "highest" }
   /** Dévotion (700.5) : « your devotion to black », « … to black and red » (symboles de mana des permanents que vous contrôlez). */

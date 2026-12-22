@@ -1,12 +1,12 @@
 import { counterLabel, playerCounterAmount } from "./counters.js";
-import { matchesPermanent, resolveAmount, permanentLabel, type Effect } from "./effects.js";
+import { matchesPermanent, permanentLabel, type Effect } from "./effects.js";
 import { cantBeCountered, proliferateCount } from "./statics.js";
 import { parseTypeLine, characteristics } from "./layers.js";
 import { isCreature } from "./combat.js";
 import { makeEffectContext } from "./spell-exec/context.js";
 import { CREATURE_TYPE_OPTION, WORD_OPTION, creatureTypesInGame, distributeKey, keepKey } from "./reducer-effets.js";
 import { currentTypeLine } from "./reducer-mana.js";
-import { cardName, log } from "./reducer-divers.js";
+import { cardName, drawFirstCount, log } from "./reducer-divers.js";
 import { PROLIFERATE_PLAYER, retargetSlotsToSelf } from "./reducer-cibles.js";
 import { payMana } from "./reducer-pile.js";
 import { type ContexteChoix } from "./reducer-choix-cartes.js";
@@ -154,10 +154,8 @@ export function choixPermanents(c: ContexteChoix, effect: Effect, index: number)
     }
     // Expansion Algorithm : « Proliferate X times » : un choix par prolifération (les marqueurs ajoutés par les premières ne créent pas de nouvelle option).
     // Tromell : « Proliferate X times, where X is the number of nontoken creatures you control that entered this turn » (décompte de permanents).
-    const count = (filter: Parameters<typeof matchesPermanent>[2], all: boolean) =>
-      g.turnOrder.flatMap((pid) => g.players[pid]!.zones.battlefield).filter((id) => (all || g.cards[id]!.controllerId === controller.id) && matchesPermanent(g, g.cards[id]!, filter, controller.id)).length;
     // Tekuthal (614.1a) : chaque prolifération en devient deux.
-    const rounds = proliferateCount(g, controller.id, effect.times !== undefined ? Math.max(0, Math.min(99, resolveAmount(effect.times, card.xValue ?? 0, 0, { count }))) : 1);
+    const rounds = proliferateCount(g, controller.id, effect.times !== undefined ? Math.max(0, Math.min(99, drawFirstCount(g, controller, effect.times, card))) : 1);
     if (effect.times !== undefined || rounds !== 1) {
       const n = rounds;
       const j = Array.from({ length: n }, (_, k) => k).find((k) => !card.choices?.[distributeKey(index, k)]);

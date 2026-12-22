@@ -323,7 +323,7 @@ export function startScry(g: GameState, card: CardInstance, effects: SpellEffect
       log(g, null, `${owner.name} mélange ${name} dans sa bibliothèque.`);
     }
   }
-  const asked = first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card.xValue ?? 0, undefined, card)) : first.count;
+  const asked = first.countOf !== undefined ? Math.max(0, drawFirstCount(g, player, first.countOf, card)) : first.count;
   const count = Math.min(first.surveil && asked > 0 ? asked + surveilExtra(g, player.id) : asked, player.zones.library.length);
   if (count === 0) {
     // Surveiller avec une bibliothèque vide reste une surveillance (seul « surveil 0 » n'en est pas une, 701.25c).
@@ -567,7 +567,7 @@ export function copyPerCreatureOptions(g: GameState, abilityCard: CardInstance):
 export function payXMax(g: GameState, abilityCard: CardInstance, trigger: TriggeredAbility): number | undefined {
   if (trigger.effects.effects.some((e) => e.type === "copyEventSpellPerCreature")) return copyPerCreatureOptions(g, abilityCard).length;
   if (trigger.payMax === undefined) return undefined;
-  return Math.max(0, drawFirstCount(g, g.players[abilityCard.controllerId]!, trigger.payMax, 0, undefined, abilityCard, abilityCard.ability?.eventAmount ?? 0));
+  return Math.max(0, drawFirstCount(g, g.players[abilityCard.controllerId]!, trigger.payMax, abilityCard));
 }
 
 /** Qui vote (ou choisit) pour cet effet de vote : tous les joueurs à partir du contrôleur, ou ses adversaires (« each opponent secretly chooses »). */

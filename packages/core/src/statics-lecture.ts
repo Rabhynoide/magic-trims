@@ -6,6 +6,7 @@ import { ASSIGNS_TOUGHNESS, ASSIGNS_TOUGHNESS_IF_GREATER, ALL_MUST_BLOCK, ATTACK
 import { CANT_ATTACK_YOU_ANY, type CountSpec, type PermFilter, type StaticAbility, type StaticCondition, filterHooks, parseCopyExceptHook, parseGraveyardReplace, parsePermanentFilter } from "./statics-types.js";
 import { parseStaticCondition } from "./statics-conditions.js";
 import { COLOR_WORDS, NOT_SUBTYPES, PERMANENT_TYPES, capitalize, grant, parseAnthem, parseBlockerMatch, parseCount, parseFlashClasses, parsePermanentGroup, parsePermanentSubject, parseSpellClass, parseXValue, quotedGrants, singularSubtype } from "./statics-filtres.js";
+import { parseNombre } from "./statics-decomptes.js";
 import { enteringWith } from "./statics-mots-cles.js";
 import { entersTapped } from "./statics-couts-alternatifs.js";
 import { isCreatureSubtype } from "./statics-couts.js";
@@ -369,6 +370,14 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
       const spec = parseCount(per[3]!);
       if (spec) return { kind: "entersWithCounters", counter: counterKey(per[2]!), count: words[per[1]!.toLowerCase()] ?? 1, per: spec };
     }
+    // Prime Speaker Zegana : « … where X is the greatest power among other creatures you control » ; Kurbis : « … equal to the amount of mana spent to cast it ».
+    const valeur = new RegExp(`^~ enters with (?:X ${KIND} counters on it, where X is|a number of ${KIND} counters on it equal to) (.+)$`, "i").exec(l);
+    const nombreLu = valeur ? parseNombre(valeur[3]!) : null;
+    if (valeur && nombreLu) return { kind: "entersWithCounters", counter: counterKey((valeur[1] ?? valeur[2])!), count: 1, per: nombreLu };
+    // Ulasht : « … with a +1/+1 counter on it for each other red creature you control and a +1/+1 counter on it for each other green creature you control ».
+    const deux = new RegExp(`^~ enters with an? ${KIND} counter on it for each (.+?) and an? \\1 counter on it for each (.+)$`, "i").exec(l);
+    const parts = deux ? [parseCount(deux[2]!), parseCount(deux[3]!)] : [];
+    if (deux && parts.every((p): p is CountSpec => !!p)) return { kind: "entersWithCounters", counter: counterKey(deux[1]!), count: 1, per: { kind: "sum", parts } };
   }
   // Déchaîner (702.98a), émeute (702.136a) : le contrôleur choisit en arrivant ; sans le marqueur, l'émeute donne la célérité.
   if ((m = /^you may have ~ enter with a \+1\/\+1 counter on it(\. if you don't, it gains haste)?$/i.exec(l))) {
@@ -1096,8 +1105,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const count = parseCount(m[3]!);
     return count ? { kind: "selfPump", power: parseInt(m[1]!, 10), toughness: parseInt(m[2]!, 10), count } : null;
   }
-  if ((m = /^~ gets ([+-])X\/([+-])X, where X is the number of (.+)$/i.exec(l))) {
-    const count = parseCount(m[3]!);
+  if ((m = /^~ gets ([+-])X\/([+-])X, where X is (.+)$/i.exec(l))) {
+    const count = parseNombre(m[3]!);
     return count ? { kind: "selfPump", power: m[1] === "-" ? -1 : 1, toughness: m[2] === "-" ? -1 : 1, count } : null;
   }
   // Hama Pashar, Ruin Seeker : « Room abilities of dungeons you own trigger an additional time. » (309.4c, 603.2d).
@@ -1570,5 +1579,5 @@ function cdaCount(text: string): CountSpec | null {
     const c = cdaCount(m[2]!);
     return c ? { kind: "sum", parts: [{ kind: "fixed", n: nombre(m[1]!)! }, c] } : null;
   }
-  return parseXValue(t) ?? (/^the number of /i.test(t) ? null : parseCount(t));
+  return parseNombre(t);
 }
