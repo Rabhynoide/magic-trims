@@ -1,5 +1,5 @@
 import { editCard, editCardOf, liveCard } from "../etat-copie.js";
-import { abandonScheme } from "../reducer-machinations.js";
+import { abandonScheme, setSchemeInMotionAgain } from "../reducer-machinations.js";
 import { askReplacementChoice } from "../replacement.js";
 import { addContinuousEffect, nextTimestamp } from "../layers.js";
 import { counterLabel } from "../counters.js";
@@ -585,6 +585,13 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       }
       break;
     }
+    case "setSchemeAgain":
+      if (ability?.eventCardId) setSchemeInMotionAgain(g, ability.eventCardId);
+      break;
+    case "tripleNextScheme":
+      caster.tripleSchemes = (caster.tripleSchemes ?? 0) + 1;
+      log(g, null, `La prochaine fois que ${caster.name} mettrait une machination en marche, il en mettra trois à la place (${sourceName}).`);
+      break;
     case "sacrificeSelf": {
       const self2 = ability ? g.cards[ability.sourceId] : undefined;
       if (self2?.zone === "battlefield") {

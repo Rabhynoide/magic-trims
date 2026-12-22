@@ -261,7 +261,7 @@ type TriggerConditionBase =
     }
   /** `batched` : « one or more … die » se déclenche une fois par action, quel que soit le nombre de morts. */
   /** `damagedBySelf` : « a creature dealt damage by ~ this turn dies » (Rot Wolf). `notOwned` : « a creature you control but don't own dies » (Thieving Amalgam). */
-  | { on: "dies"; /** Kardur : « an attacking creature dies ». */ attacking?: boolean; self: boolean; others: boolean; whose: Whose; batched?: boolean; notOwned?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean; /** Luminous Broodmoth : « a creature you control without flying dies » (dernière information connue ; `without` : elle n'avait aucun de ces mots-clés). */ keyword?: { keywords: string[]; without?: boolean } }
+  | { on: "dies"; /** My Undead Horde Awakens : « a creature put onto the battlefield with ~ dies » (`putWith` de la source). */ putWithSource?: boolean; /** Kardur : « an attacking creature dies ». */ attacking?: boolean; self: boolean; others: boolean; whose: Whose; batched?: boolean; notOwned?: boolean; subtype?: string; /** Skemfar Avenger : « Elf or Berserker » (l'un ou l'autre). */ subtypes?: string[]; legendary?: boolean; nontoken?: boolean; damagedBySelf?: boolean; /** Luminous Broodmoth : « a creature you control without flying dies » (dernière information connue ; `without` : elle n'avait aucun de ces mots-clés). */ keyword?: { keywords: string[]; without?: boolean } }
   /** `nth` : « draw your second card each turn ». */
   /** `controlsSameName` : « an opponent who controls an artifact named ~ » ; `theirTurn` : « during their turn ». */
   /** `legendary` : « play a legendary land » (Shanid). */
@@ -272,7 +272,7 @@ type TriggerConditionBase =
   /** Shark Typhoon : « When you cycle this card » (`self`), « Whenever you cycle a card ». */
   | { on: "cycled"; whose: Whose; self: boolean; /** « you cycle another card » (Drannith Healer). */ notSelf?: boolean }
   /** Archenemy (701.32, 904.9) : « When you set this scheme in motion » (la machination elle-même). */
-  | { on: "schemeSetInMotion" }
+  | { on: "schemeSetInMotion"; /** My Laughter Echoes : « whenever you set a non-ongoing scheme in motion » (une autre machination, pas « Ongoing »). */ nonOngoing?: boolean }
   /** « When ~ becomes monstrous » (701.37b). */
   | { on: "monstrous" }
   | { on: "renowned" }

@@ -53,6 +53,10 @@ export type EffectPart8 =
   | { type: "copyTargetsFill"; first: number; total: number; fill: Effect }
   /** The Dead Shall Serve : les cartes de cimetière ciblées arrivent sous le contrôle du lanceur ; `attackOwner` : elles attaquent leur propriétaire à chaque combat si possible (508.1d). */
   | { type: "reanimateTargets"; first: number; attackOwner?: boolean }
+  /** My Laughter Echoes : « set that scheme in motion again » (la machination de l'événement, encore face visible). */
+  | { type: "setSchemeAgain" }
+  /** Plots That Span Centuries : « the next time you would set a scheme in motion, set three schemes in motion instead ». */
+  | { type: "tripleNextScheme" }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
   | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */
