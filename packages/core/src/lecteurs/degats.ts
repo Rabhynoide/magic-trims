@@ -4,12 +4,19 @@
  * Lecteur de `parseSpellEffects` (ordre fixé par `LECTEURS` dans `lecteurs/index.ts`) : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité.
  * Effets produits : `damageCreaturesOf`, `damageGroup`, `damage`, `damageSelf`, `countersDivided`, `damageDivided`, `life`.
  */
-import { amount, NUM, parsePermanentFilter, permanentLabel } from "../effects-filters.js";
+import { amount, NUM, parsePermanentFilter, permanentLabel, playerTarget } from "../effects-filters.js";
 import { quantityOf } from "../effects-variable.js";
 import { damageTarget, parseDamageGroup } from "../effects-helpers.js";
-import type { Effect } from "../effects-types.js";
+import type { Effect, PermanentFilter } from "../effects-types.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { DamageRecipient, Lecture } from "./contexte.js";
+
+/** « each [nonartifact, tapped] creature » d'un joueur désigné : rien à filtrer pour « creature » seul ; `null` si le groupe n'est pas fait de créatures. */
+function creatureFilter(text: string): { filter?: PermanentFilter } | null {
+  if (/^creature$/i.test(text)) return {};
+  const filter = /\bcreature\b/i.test(text) ? parsePermanentFilter(text) : null;
+  return filter && !filter.controller ? { filter } : null;
+}
 
 /** Blessures : « deals N damage to … », blessures réparties, à chaque créature ou joueur, au contrôleur, blessures égales à une quantité. */
 export function lireDegats(c: Lecture): boolean {
@@ -20,6 +27,31 @@ export function lireDegats(c: Lecture): boolean {
   if ((m = new RegExp(`^~ deals ${NUM} damage to each creature target player controls$`, "i").exec(s))) {
     result.effects.push({ type: "damageCreaturesOf", target: target({ label: "joueur", player: true }), amount: amount(m[1]!) });
     return true;
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?) (target (?:player|opponent)) controls$`, "i").exec(s))) {
+    // Simoon : « each creature target opponent controls » ; Rowan Kenrith : « each tapped creature target player controls ».
+    const filter = creatureFilter(m[2]!);
+    if (filter) {
+      result.effects.push({ type: "damageCreaturesOf", target: target(playerTarget(m[3]!)), amount: amount(m[1]!), ...filter });
+      return true;
+    }
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (target (?:player|opponent) or planeswalker) and (?:${NUM} damage to )?each (.+?) that player or that planeswalker's controller controls$`, "i").exec(s)) && damageTarget(m[2]!)) {
+    // Flame Wave, Which of You Burns Brightest? ; Chandra's Fury : « 4 damage to … and 1 damage to each creature … ».
+    const filter = creatureFilter(m[4]!);
+    if (filter) {
+      const idx = target(damageTarget(m[2]!)!);
+      result.effects.push({ type: "damage", target: idx, amount: amount(m[1]!) }, { type: "damageCreaturesOf", target: idx, amount: amount(m[3] ?? m[1]!), ...filter });
+      return true;
+    }
+  }
+  if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to (.+?) and ${NUM} damage to each (.+?) (target (?:player|opponent)) controls$`, "i").exec(s)) && damageTarget(m[2]!)) {
+    // Seismic Wave : « 2 damage to any target and 1 damage to each nonartifact creature target opponent controls ».
+    const filter = creatureFilter(m[4]!);
+    if (filter) {
+      result.effects.push({ type: "damage", target: target(damageTarget(m[2]!)!), amount: amount(m[1]!) }, { type: "damageCreaturesOf", target: target(playerTarget(m[5]!)), amount: amount(m[3]!), ...filter });
+      return true;
+    }
   }
   if ((m = new RegExp(`^(?:~|it) deals ${NUM} damage to each (.+?)$`, "i").exec(s)) && parseDamageGroup(m[2]!)) {
     // Blessures de zone (120.2 : infligées en même temps). « … and you gain 2 life » : découpage en propositions.

@@ -14,6 +14,7 @@ import { abilitiesOf, stackAbilityEffects, stackTrigger } from "./triggers.js";
 import { areTeammates, isActivePlayer, playersChoosingOpeningHand, teamOf, turnDriverId } from "./modes.js";
 import { freezeState } from "./etat-copie.js";
 import { abilityEffects, attackRequirementsObeyed, bestSingleAttack, forcedAttackFor, forcedPlayerAttackFor, tryAction, tryActionThrough, handSizeDiscards, legalModes, requiredBlocks } from "./reducer.js";
+import { payXMax } from "./reducer-effets.js";
 import { exchangePairLegal, stackTargetSpecs } from "./reducer-cibles.js";
 import { activeTurnControl, controlledToAct } from "./clock.js";
 import { MAX_HAND_SIZE } from "./turn.js";
@@ -21,7 +22,7 @@ import { attackTaxFor, attackTaxPerCreature, combatDuties, landPlaysAllowed, cre
 import { ATTACKS_EACH_COMBAT } from "./text.js";
 import { withLayerScope } from "./layers.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId } from "./types.js";
-import { legalActions } from "./ia/coups.js";
+import { availableManaUpperBound, legalActions } from "./ia/coups.js";
 import { copieDePileExcessive } from "./ia/garde-copies.js";
 import { RE_TYPE_PERMANENT_NON_TERRAIN } from "./motifs-types.js";
 
@@ -265,8 +266,14 @@ export function stackDecision(g: GameState, botId: PlayerId): GameAction | null 
   if (deciding) {
     const trigger = stackTrigger(g.cardData[deciding.cardId], deciding.ability!);
     const sacrifice = trigger?.effects.effects.some((e) => e.type === "sacrifice");
-    const x = trigger?.payMana && /\{X\}/i.test(trigger.payMana) ? (deciding.ability!.eventAmount ?? 0) : undefined;
-    const yes: GameAction = { type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(x !== undefined ? { x } : {}) };
+    const payX = !!trigger?.payMana && /\{X\}/i.test(trigger.payMana);
+    const accept = (x: number): GameAction => ({ type: "decideOptional", cardId: deciding.instanceId, accept: true, ...(payX ? { x } : {}) });
+    // « You may pay {X} » : le plus grand X qu'il peut payer (sous le plafond éventuel). Si l'effet vise une valeur de mana exacte, X = 0 comme avant.
+    if (trigger && payX && !sacrifice && !/"manaValueX":(?:true|"eq")/.test(JSON.stringify(trigger.effects))) {
+      const top = Math.min(20, availableManaUpperBound(g, botId), payXMax(g, deciding, trigger) ?? 20);
+      for (let x = top; x > 0; x--) if (accepted(g, botId, accept(x))) return accept(x);
+    }
+    const yes = accept(0);
     // #864 : pas de copie facultative de la pile quand elle est déjà grande (Ulalek, la pile double à chaque paiement).
     if (!sacrifice && !copieDePileExcessive(g, trigger?.effects.effects) && accepted(g, botId, yes)) return yes;
     return { type: "decideOptional", cardId: deciding.instanceId, accept: false };

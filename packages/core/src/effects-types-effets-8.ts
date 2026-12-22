@@ -186,7 +186,8 @@ export type EffectPart8 =
   /** `once` : « When you next cast … this turn » (Yuna, Grand Summoner) : une seule fois, au lieu de chaque sort du tour. */
   | { type: "castTriggerThisTurn"; types: string[]; text: string; once?: boolean }
   /** « ~ deals 2 damage to each creature target player controls. » */
-  | { type: "damageCreaturesOf"; target: number; amount: Amount }
+  /** Cible planeswalker (Flame Wave : « each creature that player or that planeswalker's controller controls ») : les créatures de son contrôleur. `filter` : « each nonartifact creature » (Seismic Wave). */
+  | { type: "damageCreaturesOf"; target: number; amount: Amount; filter?: PermanentFilter }
   /** « Put a shield counter on a creature you control. » (choisie à la résolution) */
   | { type: "shieldCounter" }
   /** « Scry 2 » : le contrôleur range les cartes du dessus avant le reste de la résolution (seulement en premier effet). */

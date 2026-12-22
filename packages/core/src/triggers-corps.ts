@@ -1,3 +1,5 @@
+import { quantityOf } from "./effects-variable.js";
+import { type Amount } from "./effects-types-quantites.js";
 import { type Unless } from "./effects-types-condition.js";
 import { KEYWORD_HELP, parsePermanentFilterText, parseSpellEffects, type Effect, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { keywordList, NUMBER_WORDS } from "./text.js";
@@ -44,7 +46,7 @@ export function parseWard(part: string): Unless | null {
 
 
 /** Lit le corps d'une capacité déclenchée : ses effets, et si elle est facultative. */
-export function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payLife?: number; unless?: Unless } | null {
+export function parseTriggerBody(text: string): { effects: SpellEffects; optional: boolean; payMana?: string; payMax?: Amount; payLife?: number; unless?: Unless } | null {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const bare = text.replace(/\.$/, "");
   // Kederekt Parasite : « if you control a red permanent, you may have ~ deal 1 damage to that player » : la condition est revérifiée à la résolution (603.4), portée par chaque effet ; le choix reste facultatif.
@@ -227,9 +229,16 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
       return { effects: { targets: [], effects: [{ type: "distributeCounters", filter, kind: distribute[2]!.toLowerCase() }], unknown: [] }, optional: true, payMana: distribute[1]! };
     }
   }
+  // Shanna, Mortarion : « you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn. »
+  const capped = /^(you may pay \{X\}\. If you do, .+)\. X can't be greater than (.+?)\.?$/i.exec(text);
+  const payMax = capped ? quantityOf(capped[2]!, -1) : null;
+  if (capped && payMax !== null) {
+    const inner = parseTriggerBody(`${capped[1]!}.`);
+    if (inner?.payMana) return { ...inner, payMax };
+  }
   // Well of Lost Dreams : X au plus égal à la quantité de l'événement.
   const payX = /^you may pay \{X\}, where X is less than or equal to the amount of life you (?:gained|lost)\. If you do, (.+)$/i.exec(text);
-  if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}" };
+  if (payX) return { effects: parseSpellEffects(cap(payX[1]!), "~"), optional: true, payMana: "{X}", payMax: "event" };
   // L'énergie se paie à la résolution (effet `payEnergy` de `parseSpellEffects`), pas comme du mana.
   const pay = /^you may pay (?:\{E\})+\./i.test(text) ? null : /^you may pay ((?:\{[^}]+\})+)\. If you do, (.+)$/i.exec(text);
   // Invisible Woman, The Thing : « you may pay {R}{G}{W}{U}. When you do, … » : capacité réflexe (603.12), cibles choisies après le paiement.

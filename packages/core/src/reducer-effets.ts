@@ -13,6 +13,7 @@ import { V } from "./reducer-variables.js";
 import { currentTypeLine } from "./reducer-mana.js";
 import { EFFECT_FAMILIES, opponentsOf } from "./reducer-degats.js";
 import { noteAbilityResolution } from "./reducer-sorts.js";
+import type { TriggeredAbility } from "./triggers-lancer.js";
 import { cardName, defendingPlayerOf, drawFirstCount, log, plural } from "./reducer-divers.js";
 import { moveCardTo } from "./reducer-zones.js";
 import { addRevealed, emit, shuffleLibrary } from "./reducer-instances.js";
@@ -560,6 +561,13 @@ export function copyPerCreatureOptions(g: GameState, abilityCard: CardInstance):
   return Object.values(g.cards)
     .filter((c) => c.zone === "battlefield" && c.instanceId !== ability.sourceId && isCreature(g, c) && specs.every((spec) => isLegalTarget(g, spec, { kind: "card", id: c.instanceId }, spell.controllerId, spell.instanceId)))
     .map((c) => c.instanceId);
+}
+
+/** Plafond du X de « you may pay {X} » : créatures à copier (Feather) ou `payMax` (Well of Lost Dreams, Shanna) ; `undefined` : X libre. */
+export function payXMax(g: GameState, abilityCard: CardInstance, trigger: TriggeredAbility): number | undefined {
+  if (trigger.effects.effects.some((e) => e.type === "copyEventSpellPerCreature")) return copyPerCreatureOptions(g, abilityCard).length;
+  if (trigger.payMax === undefined) return undefined;
+  return Math.max(0, drawFirstCount(g, g.players[abilityCard.controllerId]!, trigger.payMax, 0, undefined, abilityCard, abilityCard.ability?.eventAmount ?? 0));
 }
 
 /** Qui vote (ou choisit) pour cet effet de vote : tous les joueurs à partir du contrôleur, ou ses adversaires (« each opponent secretly chooses »). */

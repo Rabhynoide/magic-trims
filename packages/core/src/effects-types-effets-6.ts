@@ -132,7 +132,8 @@ export type EffectPart6 =
   /** Sensei's Divining Top : « put this artifact on top of its owner's library » (le permanent source de la capacité). */
   | { type: "selfToLibrary"; position: "top" | "bottom" }
   /** Terminus : « Put all creatures on the bottom of their owners' libraries » (chaque propriétaire range ses cartes, 401.4). */
-  | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom" }
+  /** `player` : Every Last Vestige Shall Rot, « each nonland permanent target player controls » (n° de la cible joueur). */
+  | { type: "allToLibrary"; filter: PermanentFilter; position: "top" | "bottom"; player?: number }
   /** Ashling : « create a token that's a copy of it » (la carte sacrifiée), avec la célérité et un sacrifice à la fin du tour. */
   /** Ratadrabik : `except` (« except it's not legendary and it's a 2/2 black Zombie… »). */
   /** The Scarab God : `target`, la carte ciblée exilée par la phrase d'avant (« Exile target creature card from a graveyard. Create a token that's a copy of it »). */

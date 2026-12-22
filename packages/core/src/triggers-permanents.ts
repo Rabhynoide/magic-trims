@@ -315,6 +315,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ifUntapped: false,
         optional: parsed.optional,
         ...(parsed.payMana ? { payMana: parsed.payMana } : {}),
+        ...(parsed.payMax !== undefined ? { payMax: parsed.payMax } : {}),
         ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
         ...(parsed.unless ? { unless: parsed.unless } : {}),
       });
@@ -786,6 +787,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         ...(ifTapped ? { ifTapped } : {}),
         optional: parsed.optional,
         ...(parsed.payMana ? { payMana: parsed.payMana } : {}),
+        ...(parsed.payMax !== undefined ? { payMax: parsed.payMax } : {}),
         ...(parsed.payLife ? { payLife: parsed.payLife } : {}),
         ...(parsed.unless ? { unless: parsed.unless } : {}),
         ...(oncePerTurn ? { oncePerTurn } : {}),

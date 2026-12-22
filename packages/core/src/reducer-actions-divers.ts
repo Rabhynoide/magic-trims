@@ -23,7 +23,7 @@ import { PROLIFERATE_PLAYER, abilityEffects, assignAbilityTargets, chooseCopyTar
 import { opponentsOf } from "./reducer-degats.js";
 import { activateAbility } from "./reducer-activation.js";
 import { payMana, resolveTop } from "./reducer-pile.js";
-import { applySpellEffects, copyPerCreatureOptions, noteScry, noteSurveil } from "./reducer-effets.js";
+import { applySpellEffects, payXMax, noteScry, noteSurveil } from "./reducer-effets.js";
 import { checkModes, controlsCommander, modesAlreadyChosen, promoteCastQueue } from "./reducer-sorts.js";
 import { leaveGame } from "./reducer-joueurs.js";
 
@@ -287,7 +287,7 @@ export const actions_divers: { [T in "revealCards" | "adjustCommanderDamage" | "
         let xValue = 0;
         if (/\{X\}/i.test(trigger.payMana)) {
           xValue = x ?? 0;
-          const max = trigger.effects.effects.some((e) => e.type === "copyEventSpellPerCreature") ? copyPerCreatureOptions(g, card).length : (ability.eventAmount ?? 100);
+          const max = payXMax(g, card, trigger) ?? 100;
           if (!Number.isInteger(xValue) || xValue < 0 || xValue > max) throw new ActionError(`X doit être entre 0 et ${max}.`);
           card.xValue = xValue;
         }

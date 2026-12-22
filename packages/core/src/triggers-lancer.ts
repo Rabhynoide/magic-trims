@@ -1,3 +1,4 @@
+import { type Amount } from "./effects-types-quantites.js";
 import { type ActivatedAbility } from "./activated.js";
 import { parsePermanentFilterText, type PermanentFilter, type SpellEffects } from "./effects.js";
 import { isCreatureSubtype, type StaticAbility, type StaticCondition } from "./statics.js";
@@ -222,6 +223,8 @@ export interface TriggeredAbility {
   optional: boolean;
   /** « You may pay {1}. If you do, … » : le mana à payer pour accepter. */
   payMana?: string;
+  /** Plafond du X de `payMana` : « where X is less than or equal to the amount of life you gained » ("event"), « X can't be greater than the amount of life you lost this turn ». Absent : X libre (107.3). */
+  payMax?: Amount;
   /** « may pay 1 life. If they do, … » : les points de vie à payer pour accepter. */
   payLife?: number;
   /**

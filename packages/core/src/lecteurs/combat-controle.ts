@@ -464,6 +464,14 @@ export function lireCombatControle(c: Lecture): boolean {
     result.effects.push({ type: m[1]!.toLowerCase() === "destroy" ? "destroyAll" : "exileAll", filter });
     return true;
   }
+  if ((m = /^put (?:each|all) (.+?) (target (?:player|opponent)) controls( with .+?)? on (?:the )?(top|bottom) of (?:its|their) owners?'s? librar(?:y|ies)$/i.exec(s))) {
+    // Every Last Vestige Shall Rot : « Put each nonland permanent target player controls with mana value X or less on the bottom of its owner's library. »
+    const filter = parsePermanentFilter(`${m[1]!}${m[3] ?? ""}`);
+    if (filter && !filter.controller) {
+      result.effects.push({ type: "allToLibrary", filter, position: m[4]!.toLowerCase() as "top" | "bottom", player: target(playerTarget(m[2]!)) });
+      return true;
+    }
+  }
   if ((m = /^put (?:each|all) (.+?) on (?:the )?(top|bottom) of (?:its|their) owners?'s? librar(?:y|ies)$/i.exec(s)) && parsePermanentFilter(m[1]!)) {
     // Terminus : « Put all creatures on the bottom of their owners' libraries. »
     result.effects.push({ type: "allToLibrary", filter: parsePermanentFilter(m[1]!)!, position: m[2]!.toLowerCase() as "top" | "bottom" });

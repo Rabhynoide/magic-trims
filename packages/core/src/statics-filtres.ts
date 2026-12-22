@@ -271,6 +271,7 @@ export function parseCount(text: string): CountSpec | null {
     return { kind: "playerCounters", counter: m[1]!.toLowerCase(), whose: /^you$/i.test(m[2]!) ? "you" : "opponents" };
   }
   if (/^(?:the amount of life|1 life) you(?:'ve| have)? gained this turn$/i.test(t)) return { kind: "lifeGainedThisTurn" };
+  if (/^the (?:amount of )?life you(?:'ve| have)? lost this turn$/i.test(t)) return { kind: "lifeLostThisTurn" };
   if (/^\{E\} you(?:'ve| have)? paid or lost this turn$/i.test(t)) return { kind: "energySpentThisTurn" };
   if (/^your life total$/i.test(t)) return { kind: "lifeTotal" };
   if (/^your commander's mana value$/i.test(t)) return { kind: "commanderManaValue" };
