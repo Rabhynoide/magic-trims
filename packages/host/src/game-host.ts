@@ -263,6 +263,8 @@ export class GameHost {
   private readonly translations = new TranslationPool();
   /** Numéro de la dernière vérification de deck lancée, par joueur. */
   private readonly deckTickets = new Map<PlayerId, number>();
+  /** Même principe pour les pioches de machinations. */
+  private readonly schemeTickets = new Map<PlayerId, number>();
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   /** Un bot réfléchit dans un thread (`botThinker`) : pas d'autre réflexion lancée en même temps. */
   private botThinking = false;
@@ -415,6 +417,8 @@ export class GameHost {
           return this.kick(player, msg.playerId);
         case "addBot":
           return this.addBot(player, msg.deck, msg.level);
+        case "setSchemes":
+          return this.setSchemes(player, msg.schemes);
         case "setBotSchemes":
           return this.setBotSchemes(player, msg.botId, msg.schemes);
         case "assignDecks":
@@ -628,7 +632,6 @@ export class GameHost {
         const target = this.player(id);
         if (!target) continue;
         target.deck = deck;
-        target.schemes = [];
         target.drawnDeck = name;
         target.ready = true;
       }
@@ -656,10 +659,40 @@ export class GameHost {
 
   private storeDeck(player: HostedPlayer, deck: ResolvedDeck, schemes: CardData[] | undefined): void {
     player.deck = deck;
-    player.schemes = schemes ?? [];
+    // Sans machinations dans le message, celles déjà choisies restent : changer de deck ne vide pas la pioche.
+    if (schemes !== undefined) player.schemes = schemes;
     player.ready = false;
     this.broadcastLobby();
     this.changed();
+  }
+
+  /** Archenemy, Supervillain Rumble : le joueur choisit sa pioche de machinations (904.13d), à part de son deck. */
+  private setSchemes(player: HostedPlayer, schemes: CardData[]): void {
+    this.assertLobby();
+    if (!Array.isArray(schemes) || schemes.length > 100) throw new HostError("Pioche de machinations invalide.");
+    const problem = schemeDeckProblem(schemes);
+    if (problem) throw new HostError(problem);
+    const store = () => {
+      player.schemes = schemes;
+      this.broadcastLobby();
+      this.changed();
+    };
+    const verifier = this.options.cardVerifier;
+    if (!verifier || (player.isHost && !this.options.verifyHostDeck)) return store();
+    const ticket = (this.schemeTickets.get(player.id) ?? 0) + 1;
+    this.schemeTickets.set(player.id, ticket);
+    void verifier(schemes)
+      .then((refused) => refused, () => "Impossible de vérifier les machinations.")
+      .then((refused) => {
+        if (this.schemeTickets.get(player.id) !== ticket || !this.players.includes(player)) return;
+        try {
+          if (refused) throw new HostError(refused);
+          this.assertLobby();
+          store();
+        } catch (err) {
+          this.sendTo(player, { type: "error", message: err instanceof HostError ? err.message : "Pioche de machinations refusée." });
+        }
+      });
   }
 
   /** Refuse un deck estimé au-dessus de la tranche maximale de la table. */
@@ -767,6 +800,10 @@ export class GameHost {
     const notReady = this.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
     if (notReady.length > 0) {
       throw new HostError(`En attente que ${notReady.map((p) => p.name).join(", ")} soi${notReady.length > 1 ? "ent" : "t"} prêt${notReady.length > 1 ? "s" : ""}.`);
+    }
+    if (this.config.mode === "supervillainRumble") {
+      const without = this.players.filter((p) => p.schemes.length === 0);
+      if (without.length > 0) throw new HostError(`En attente de la pioche de machinations de ${without.map((p) => p.name).join(", ")}.`);
     }
     // Limite abaissée après le choix des decks : on revérifie tout le monde (bots compris).
     const tooStrong = this.players.filter((p) => bracketLimitProblem(deckBracket(p.deck!).bracket, this.config.maxBracket));
@@ -1663,7 +1700,7 @@ function parseMessage(raw: unknown): ClientMessage {
   if (!msg || typeof msg !== "object" || typeof (msg as { type?: unknown }).type !== "string") {
     throw new HostError("Message invalide.");
   }
-  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "setBotSchemes", "assignDecks", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
+  const known = ["hello", "setDeck", "setReady", "setSleeve", "configure", "start", "kick", "addBot", "setSchemes", "setBotSchemes", "assignDecks", "action", "chat", "signal", "rematch", "translations", "vote", "botAction", "ping"];
   if (!known.includes((msg as { type: string }).type)) throw new HostError("Message inconnu.");
   return msg as ClientMessage;
 }

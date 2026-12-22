@@ -91,6 +91,7 @@ Piste d'architecture : étude retardés dans `moteurs-ouverts.md` (`{condition, 
 
 - 704.6e / 904.8 Archenemy (PR 892) : une machination non « Ongoing » attend seulement son « When you set this scheme in motion » avant de retourner sous la pioche (pas un déclencheur en attente d'une autre machination) ; seules certaines sortes de statiques jouent depuis la zone de commandement (les autres laissent la machination « partielle »).
 - 603.3d / 601.2c Know Evil (PR 905) : avec moins de trois cibles, l'archenemy dit à la résolution quelle interdiction vise chaque joueur, au lieu de le fixer au choix des cibles.
+- 601.2c cibles facultatives de sortes différentes (All Shall Smolder in My Wake, Into the Earthen Maw ; vu en PR 912) : seules les dernières peuvent manquer. Sans artefact en jeu, on ne peut pas viser seulement l'enchantement ; attendu : sauter n'importe quel « up to one ».
 
 ## 6. Mécaniques à moitié lues (d, M)
 - 706 dés : une instruction lance toujours un seul dé (pas de « roll two d6 ») ; « whenever you roll a die » est lu comme « one or more dice » (PR 407).

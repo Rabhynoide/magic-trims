@@ -7,6 +7,7 @@
 import { baseDataId } from "./invariants.js";
 import { emptyPool } from "./mana.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
+import { faceUpSchemes, schemeToBottom } from "./reducer-machinations.js";
 import type { CardInstanceId, GameState, PlayerState, Zone } from "./types.js";
 
 const OPENING_HAND_SIZE = 7;
@@ -22,6 +23,8 @@ export function performRestart(g: GameState): void {
   const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
   // 727.2 (et 400.7) : la carte revient telle qu'imprimée, sans copie (`copyBaseId`), niveau de Classe ni Salle.
   // 727.2 : toutes les cartes de la partie, où qu'elles soient, sont dans la nouvelle ; la propriété ne change pas.
+  // 314.2 : les machinations restent dans la zone de commandement ; celles face visible retournent dans la pioche de leur propriétaire.
+  for (const card of faceUpSchemes(g)) schemeToBottom(g, card.instanceId);
   const rebuild: { cardId: string; ownerId: string; commander: boolean }[] = [];
   for (const card of Object.values(g.cards)) {
     if (keep.has(card.instanceId) || KEPT_ZONES.includes(card.zone)) continue;
@@ -80,6 +83,7 @@ export function performRestart(g: GameState): void {
   for (const id of alive) {
     const p = g.players[id]!;
     shuffleZone(g, p.zones.library);
+    if (p.zones.schemes.length > 0) shuffleZone(g, p.zones.schemes);
     for (let i = 0; i < OPENING_HAND_SIZE && p.zones.library.length > 0; i++) moveCardTo(g, p.zones.library[0]!, "hand", "top");
   }
   // 727.4 : la suite de l'effet, juste avant le premier dégagement.

@@ -70,7 +70,7 @@ export interface LobbyPlayer {
   } | null;
   /** Le joueur a indiqué qu'il est prêt (deck choisi). Toujours vrai pour l'hôte et les bots. */
   ready?: boolean;
-  /** Nombre de machinations (mode Archenemy). */
+  /** Nombre de machinations de sa pioche (modes Archenemy et Supervillain Rumble). */
   schemeCount: number;
   /** Version de son appli (absente pour un bot ou une appli trop ancienne). */
   app?: AppVersion;
@@ -164,6 +164,8 @@ export type ClientMessage =
   | { type: "assignDecks"; decks: { playerId: PlayerId; name: string; deck: ResolvedDeck }[] }
   /** Hôte seulement, avant le début de la partie : ajoute un adversaire joué par l'ordinateur. */
   | { type: "addBot"; deck: ResolvedDeck; level?: BotLevel }
+  /** Avant le début de la partie : sa propre pioche de machinations (Archenemy, Supervillain Rumble), à part du deck. */
+  | { type: "setSchemes"; schemes: CardData[] }
   /** Hôte seulement, avant le début de la partie : la pioche de machinations d'un bot (Archenemy, 904.13d). */
   | { type: "setBotSchemes"; botId: PlayerId; schemes: CardData[] }
   | { type: "action"; action: GameAction; requestId?: string }

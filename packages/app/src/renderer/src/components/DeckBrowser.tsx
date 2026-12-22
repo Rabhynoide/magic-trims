@@ -75,6 +75,7 @@ export const MODE_SHORT: Record<GameModeType, string> = {
   twoHeadedGiant: "2 têtes",
   star: "Étoile",
   archenemy: "Archenemy",
+  supervillainRumble: "Rumble",
 };
 
 export const MODES = Object.keys(GAME_MODES) as GameModeType[];
@@ -357,7 +358,7 @@ function DeckRow(props: {
       <td className="deck-auto-col">
         <BracketMark bracket={bracket} deckName={deck.name} />
       </td>
-      <td className="deck-prompt-col" onClick={(e) => e.stopPropagation()}>
+      <td className="deck-prompt-col" onClick={complete ? undefined : (e) => e.stopPropagation()}>
         {!complete && (
           <>
             <PromptButton onClick={() => void copyEnginePrompt(deck.name, commanders, deckEntries(deck.deck))} />

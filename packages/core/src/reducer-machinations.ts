@@ -1,5 +1,5 @@
 /**
- * Archenemy (904) : la pioche de machinations de l'archenemy (zone `schemes`, cachée et ordonnée) et ses machinations face visible
+ * Archenemy (904) et Supervillain Rumble (904.12) : la pioche de machinations de chaque archenemy (zone `schemes`, cachée et ordonnée) et ses machinations face visible
  * dans la zone de commandement. Une machination ne quitte jamais la zone de commandement (314.2) : on la déplace sans passer par
  * `moveCardTo` (aucun départ, aucune arrivée, aucun remplacement).
  */
@@ -78,7 +78,7 @@ export function setSchemeInMotionAgain(g: GameState, id: CardInstanceId): boolea
 }
 
 /** Retourne une machination face cachée sous la pioche de son propriétaire (701.33b, 904.10). */
-function schemeToBottom(g: GameState, id: CardInstanceId): void {
+export function schemeToBottom(g: GameState, id: CardInstanceId): void {
   const card = g.cards[id];
   if (!card || card.zone !== "command") return;
   const owner = g.players[card.ownerId]!;

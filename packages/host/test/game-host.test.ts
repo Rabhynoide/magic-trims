@@ -562,6 +562,32 @@ describe("bots", () => {
     expect(alice.last("lobby").lobby.players.find((p) => p.id === botId)!.schemeCount).toBe(10);
   });
 
+  it("Supervillain Rumble : chacun donne sa pioche, qui reste en changeant de deck ; sans elle, la partie ne démarre pas (904.12a)", () => {
+    const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
+    const alice = new Conn(host, "a");
+    const bruno = new Conn(host, "b");
+    const aliceId = alice.hello("Alice", { hostKey: "secret" }).playerId;
+    const brunoId = bruno.hello("Bruno").playerId;
+    alice.send({ type: "addBot", deck: fakeBotDeck("Bot") });
+    const lobby = () => alice.last("lobby").lobby;
+    const botId = lobby().players.find((p) => p.isBot)!.id;
+    alice.send({ type: "configure", config: { ...lobby().config, mode: "supervillainRumble" } });
+    const schemes = Array.from({ length: 10 }, (_, i) => ({ ...fakeBotDeck("x").commanders[0]!, id: `m${i}`, name: `Machination ${i}`, typeLine: "Scheme", oracleText: "When you set this scheme in motion, draw a card." }));
+    alice.send({ type: "setSchemes", schemes });
+    alice.send({ type: "setBotSchemes", botId, schemes });
+    alice.send({ type: "setDeck", deck: fakeBotDeck("Alice") });
+    bruno.send({ type: "setDeck", deck: fakeBotDeck("Bruno") });
+    bruno.send({ type: "setReady", ready: true });
+    expect(lobby().players.find((p) => p.id === aliceId)!.schemeCount).toBe(10);
+    alice.send({ type: "start" });
+    expect(alice.last("error").message).toMatch(/pioche de machinations de Bruno/);
+    bruno.send({ type: "setSchemes", schemes: schemes.slice(0, 9) });
+    expect(bruno.last("error").message).toMatch(/au moins 10/);
+    bruno.send({ type: "setSchemes", schemes });
+    alice.send({ type: "start" });
+    for (const id of [aliceId, brunoId, botId]) expect(host.state!.players[id]!.zones.schemes).toHaveLength(10);
+  });
+
   it("le niveau du bot est gardé et un niveau inconnu est refusé", () => {
     const host = new GameHost({ hostKey: "secret", seed: 3, botDelayMs: null });
     const alice = new Conn(host, "a");

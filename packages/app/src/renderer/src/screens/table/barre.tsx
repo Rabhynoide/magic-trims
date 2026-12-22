@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
+import { isArchenemy, RESPONSE_STEPS, STEP_LABELS, tableEventFromLog, type TableEvent, priorityStopsOf, playersChoosingOpeningHand, TURN_PHASES, type GameView, type TurnStep, type AutoPassMode } from "@magic-trims/core";
 import { CardLanguageSelect } from "../../components/CardLanguage";
 import { SoundSettings } from "../../components/SoundSettings";
 import { BackgroundSettings } from "../../components/BackgroundSettings";
@@ -320,7 +320,7 @@ export function Toolbar(props: { view: GameView; isActive: boolean }) {
           <button onClick={() => void act({ type: "planeswalk" })}>Planeswalk</button>
         </>
       )}
-      {view.archenemyId === view.viewerId && (
+      {isArchenemy(view, view.viewerId) && (
         <span className="hint" title="Une machination est mise en marche automatiquement au début de ta première phase principale (règle 904.9).">
           Machinations : {me.zones.schemes.length}
         </span>

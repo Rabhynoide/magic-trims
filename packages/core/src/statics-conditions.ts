@@ -1,4 +1,4 @@
-import { areTeammates } from "./modes.js";
+import { areTeammates, teamOf } from "./modes.js";
 import { NUMBER_WORDS } from "./text.js";
 import { creatureStats, isCreature } from "./combat.js";
 import { basePT } from "./layers.js";
@@ -43,8 +43,8 @@ export function parseStaticCondition(text: string): StaticCondition | null {
   if (/^you drew a card last turn$/i.test(t)) return { kind: "player", whose: "you", stat: "drewLastTurn", min: 1 };
   // I Know All, I See All : « three or more cards were put into your graveyard this turn from anywhere ».
   if ((m = /^(\w+) or more cards were put into your graveyard (?:from anywhere this turn|this turn from anywhere)$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "you", stat: "cardsToGraveyardThisTurn", min: numberOf(m[1]!)! };
-  // Archenemy, au tour de l'équipe adverse : « they cast four or more spells this turn » (les adversaires ensemble) ; « that player has less than half their starting life total » (le joueur actif).
-  if ((m = /^they cast (\w+) or more spells this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "opponentsTotal", stat: "castThisTurn", min: numberOf(m[1]!)! };
+  // Archenemy, au tour de l'équipe adverse : « they cast four or more spells this turn » (l'équipe adverse ensemble ; le joueur actif seul en Supervillain Rumble) ; « that player has less than half their starting life total » (le joueur actif).
+  if ((m = /^they cast (\w+) or more spells this turn$/i.exec(t)) && numberOf(m[1]!) !== undefined) return { kind: "player", whose: "activeTeam", stat: "castThisTurn", min: numberOf(m[1]!)! };
   if (/^that player has less than half their starting life total$/i.test(t)) return { kind: "player", whose: "active", stat: "belowHalfStartingLife", min: 1 };
   // ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ».
   if ((m = /^the number of (.+?) is greater than the number of (.+)$/i.exec(t))) {
@@ -347,8 +347,8 @@ export function staticConditionHolds(g: GameState, cond: StaticCondition, source
       };
       if (cond.whose === "you") return within(value(source.controllerId));
       if (cond.whose === "active") return within(value(g.turn.activePlayerId));
-      const opponents = g.turnOrder.filter((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId));
-      if (cond.whose === "opponentsTotal") return within(opponents.reduce((s, id) => s + value(id), 0));
+      // L'équipe dont c'est le tour, ensemble (Archenemy), ou le seul joueur actif (Supervillain Rumble) ; un joueur parti pendant ce tour compte encore (800.4i).
+      if (cond.whose === "activeTeam") return within((g.settings.sharedTurns ? teamOf(g, g.turn.activePlayerId) : [g.turn.activePlayerId]).reduce((s, id) => s + value(id), 0));
       return g.turnOrder.some((id) => id !== source.controllerId && !g.players[id]!.hasConceded && !areTeammates(g, id, source.controllerId) && within(value(id)));
     }
     case "creatureDied":

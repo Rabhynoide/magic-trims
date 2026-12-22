@@ -35,7 +35,7 @@ import { SleevePicker, SleeveThumb } from "../components/SleevePicker";
 import { deckSleeve } from "../sleeves";
 import { useCommunity } from "../community";
 
-const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy"];
+const MODE_ORDER: GameModeType[] = ["freeForAll", "duel", "teams", "twoHeadedGiant", "star", "archenemy", "supervillainRumble"];
 
 export function Lobby() {
   const s = useSession();
@@ -113,25 +113,39 @@ export function Lobby() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id]);
 
-  // Archenemy joué par un bot : l'hôte lui tire une pioche de machinations (904.13d), comme pour un joueur, dès qu'il est désigné.
-  const archenemyBot = config.mode === "archenemy" ? lobby.players.find((p) => p.id === (config.archenemyId ?? lobby.players[0]?.id) && p.isBot && p.schemeCount === 0) : undefined;
+  /** Tire une pioche de machinations légale (904.13d), celles que le moteur gère d'abord ; `null` (message affiché) si Scryfall ne répond pas. */
+  const drawSchemes = async (count: number): Promise<CardData[][] | null> => {
+    if (!window.magic) return null;
+    try {
+      const all = await window.magic.searchCards("t:scheme -is:digital");
+      const decks = Array.from({ length: count }, () => drawSchemeDeck(all, (c) => supportOf(c).level === "full"));
+      if (decks.every((d) => d.length >= MIN_SCHEME_DECK)) return decks;
+      session.toast("Pas assez de machinations trouvées sur Scryfall.");
+    } catch (err) {
+      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return null;
+  };
+
+  // Qui a une pioche de machinations : l'archenemy désigné, ou tout le monde en Supervillain Rumble (904.12a).
+  const rumble = config.mode === "supervillainRumble";
+  const archenemies = lobby.players.filter((p) => rumble || (config.mode === "archenemy" && p.id === (config.archenemyId ?? lobby.players[0]?.id)));
+  // L'hôte tire une pioche pour chaque bot archenemy ; en Supervillain Rumble, chaque joueur en reçoit une au hasard en arrivant (il peut la changer).
+  const botsToServe = s.isHost ? archenemies.filter((p) => p.isBot && p.schemeCount === 0).map((p) => p.id) : [];
+  const serveMe = rumble && me?.schemeCount === 0;
   useEffect(() => {
-    if (!s.isHost || !archenemyBot || !window.magic) return;
+    if (botsToServe.length === 0 && !serveMe) return;
     let cancelled = false;
-    void window.magic
-      .searchCards("t:scheme -is:digital")
-      .then((all) => {
-        if (cancelled) return;
-        const schemes = drawSchemeDeck(all, (c) => supportOf(c).level === "full");
-        if (schemes.length < MIN_SCHEME_DECK) return session.toast("Pas assez de machinations trouvées sur Scryfall pour le bot.");
-        session.client?.setBotSchemes(archenemyBot.id, schemes);
-      })
-      .catch((err) => session.toast(`Machinations du bot introuvables : ${err instanceof Error ? err.message : String(err)}`));
+    void drawSchemes(botsToServe.length + (serveMe ? 1 : 0)).then((decks) => {
+      if (cancelled || !decks) return;
+      if (serveMe) session.client?.setSchemes(decks.pop()!);
+      botsToServe.forEach((id, i) => session.client?.setBotSchemes(id, decks[i]!));
+    });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.isHost, archenemyBot?.id]);
+  }, [botsToServe.join(" "), serveMe]);
 
   const teamsFor = (count: number): PlayerId[][] => {
     if (config.teams && config.teams.flat().length === lobby.players.length) return config.teams;
@@ -165,24 +179,14 @@ export function Lobby() {
   };
 
   const loadSchemes = async () => {
-    const deck = decks.find((d) => d.id === selected);
-    if (!window.magic || !deck) return session.toast("Choisis d'abord ton deck.");
     setLoadingExtras(true);
-    try {
-      // Archenemy Commander (904.13d) : au moins 10 machinations, toutes différentes ; tirées au hasard, celles que le moteur gère d'abord.
-      const all = await window.magic.searchCards("t:scheme -is:digital");
-      const schemes = drawSchemeDeck(all, (c) => supportOf(c).level === "full");
-      if (schemes.length < MIN_SCHEME_DECK) return session.toast("Pas assez de machinations trouvées sur Scryfall.");
-      session.client?.setDeck(deck.deck, schemes);
-    } catch (err) {
-      session.toast(`Machinations introuvables : ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoadingExtras(false);
-    }
+    const decks = await drawSchemes(1);
+    if (decks) session.client?.setSchemes(decks[0]!);
+    setLoadingExtras(false);
   };
 
   const pickSchemes = async () => {
-    if (!window.magic || !decks.find((d) => d.id === selected)) return session.toast("Choisis d'abord ton deck.");
+    if (!window.magic) return;
     setLoadingExtras(true);
     try {
       setSchemePool(await window.magic.searchCards("t:scheme -is:digital"));
@@ -200,9 +204,10 @@ export function Lobby() {
   const overBracket = lobby.players.filter((p) => p.deck?.bracket !== undefined && p.deck.bracket > (config.maxBracket ?? 5));
   const notReady = lobby.players.filter((p) => !p.isHost && !p.isBot && !p.ready);
   const notDrawn = random ? lobby.players.filter((p) => p.drawnDeck === undefined) : [];
-  const canStart = s.isHost && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
+  const noSchemes = rumble ? lobby.players.filter((p) => p.schemeCount === 0) : [];
+  const canStart = s.isHost && noSchemes.length === 0 && notDrawn.length === 0 && playerCountOk && allDecks && notReady.length === 0 && !blockedByLegality && overBracket.length === 0;
   const startingLife = config.settings?.startingLife ?? mode.defaults.startingLife ?? 40;
-  const amArchenemy = config.mode === "archenemy" && (config.archenemyId ?? lobby.players[0]?.id) === s.playerId;
+  const amArchenemy = archenemies.some((p) => p.id === s.playerId);
 
   // Versions de l'appli : tout le monde devrait avoir celle de l'hôte.
   const hostApp = lobby.players.find((p) => p.isHost)?.app;
@@ -297,7 +302,7 @@ export function Lobby() {
                         </strong>
                       )}
                       {p.deck.commanders.join(" & ")} · {p.deck.cardCount} cartes
-                      {p.schemeCount > 0 ? ` · ${p.schemeCount} machinations` : ""}
+                      {p.schemeCount > 0 && archenemies.includes(p) ? ` · ${p.schemeCount} machinations` : ""}
                     </span>
                     <span
                       className={`badge ${p.deck.legal ? "badge-ok" : "badge-warn"}`}
@@ -419,8 +424,7 @@ export function Lobby() {
               initial={[]}
               onClose={() => setSchemePool(null)}
               onConfirm={(schemes) => {
-                const deck = decks.find((d) => d.id === selected);
-                if (deck) session.client?.setDeck(deck.deck, schemes);
+                session.client?.setSchemes(schemes);
                 setSchemePool(null);
               }}
             />
@@ -639,6 +643,9 @@ export function Lobby() {
               Decks au-dessus de la tranche {config.maxBracket} : {overBracket.map((p) => p.name).join(", ")}. Changez de
               deck ou relevez la limite.
             </p>
+          )}
+          {s.isHost && noSchemes.length > 0 && (
+            <p className="hint">En attente de la pioche de machinations de {noSchemes.map((p) => p.name).join(", ")}.</p>
           )}
           {s.isHost && random && notDrawn.length > 0 && (
             <p className="hint">Tire les decks : {notDrawn.map((p) => p.name).join(", ")} n'en {notDrawn.length > 1 ? "ont" : "a"} pas encore.</p>

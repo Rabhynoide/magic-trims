@@ -1,6 +1,6 @@
 import type { ResolvedDeck } from "./deck/resolve.js";
 import { emptyPool } from "./mana.js";
-import { GAME_MODES, schemeDeckProblem } from "./modes.js";
+import { GAME_MODES, isArchenemy, schemeDeckProblem } from "./modes.js";
 import { log, moveCardTo, newInstance, shuffleZone } from "./reducer.js";
 import { randomSeed, shuffleInPlace } from "./rng.js";
 import { cleanSleeve, defaultSleeve } from "./sleeve.js";
@@ -27,7 +27,7 @@ export interface NewGamePlayer {
   id: PlayerId;
   name: string;
   deck: ResolvedDeck;
-  /** Pioche de machinations (mode Archenemy, pour l'archenemy). */
+  /** Pioche de machinations (de l'archenemy en mode Archenemy ; de chaque joueur en Supervillain Rumble). */
   schemes?: CardData[];
   /** Arrêts pour répondre pendant le tour des autres (aucun pour un bot). */
   priorityStops?: PriorityStops;
@@ -173,7 +173,9 @@ export function createGame(options: NewGameOptions): GameState {
         player.zones.library.push(newInstance(g, card.id, p.id, "library").instanceId);
       }
     }
-    if (p.schemes?.length && p.id === archenemyId) {
+    // 904.12a : en Supervillain Rumble, chaque joueur apporte sa pioche de machinations.
+    if (modeType === "supervillainRumble" && !p.schemes?.length) throw new Error(`${p.name} n'a pas de pioche de machinations.`);
+    if (p.schemes?.length && isArchenemy(g, p.id)) {
       const problem = schemeDeckProblem(p.schemes);
       if (problem) throw new Error(problem);
       for (const scheme of p.schemes) {

@@ -276,9 +276,9 @@ export function dePlanaire(): Scenario {
 
 /**
  * Archenemy : Alice (p1) est l'archenemy, avec une pioche de 10 machinations (Oracle exact) ; au début de sa première phase principale,
- * « Roots of All Evil » est mise en marche (zone de commandement) et sa capacité est sur la pile.
+ * « Roots of All Evil » est mise en marche (zone de commandement) et sa capacité est sur la pile. En Supervillain Rumble, chacun des trois joueurs a sa pioche.
  */
-export function archenemy(): Scenario {
+export function archenemy(mode: "archenemy" | "supervillainRumble" = "archenemy"): Scenario {
   const scheme = (name: string, oracleText: string, ongoing = false) => fakeCard(name, { typeLine: ongoing ? "Ongoing Scheme" : "Scheme", oracleText, manaCost: "", manaValue: 0, colors: [] });
   const schemes = [
     scheme("Roots of All Evil", "When you set this scheme in motion, create five 1/1 green Saproling creature tokens."),
@@ -287,10 +287,10 @@ export function archenemy(): Scenario {
   let g = keepAllHands(createGame({
     id: "archenemy",
     seed: 3,
-    mode: "archenemy",
-    archenemyId: "p1",
+    mode,
+    ...(mode === "archenemy" ? { archenemyId: "p1" } : {}),
     randomTurnOrder: false,
-    players: ["Alice", "Bruno", "Chloé"].map((name, i) => ({ id: `p${i + 1}`, name, deck: fakeDeck(name), priorityStops: [], ...(i === 0 ? { schemes } : {}) })),
+    players: ["Alice", "Bruno", "Chloé"].map((name, i) => ({ id: `p${i + 1}`, name, deck: fakeDeck(name), priorityStops: [], ...(i === 0 || mode === "supervillainRumble" ? { schemes } : {}) })),
   }));
   g = act(g, "p1", { type: "nextStep", to: "main1" });
   return { game: g, ids: {} };

@@ -113,7 +113,7 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       for (const id of actor.zones.battlefield) {
         const c = g.cards[id]!;
         const defender = forcedPlayerAttackFor(g, id);
-        if (!defender || !canAttack(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender, true) > 0) continue;
+        if (!defender || !canAttack(g, c) || cantAttackPlayer(g, c, defender) || attackTaxPerCreature(g, defender) > 0) continue;
         if (attackers.some((a) => a.cardId === id && a.defender === defender && !a.permanent)) continue;
         if (maxOneCreature(g, true) && attackers.some((a) => forcedPlayerAttackFor(g, a.cardId) === a.defender && !a.permanent)) continue;
         // 508.1d : une créature provoquée par le joueur que Ravener lui désigne ne peut remplir les deux obligations (« un autre joueur que le provocateur »
@@ -293,7 +293,9 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
     }
     if (blocks.length > 0) emit(g, { type: "blockersDeclared", playerId: actor.id, blockers: blocks.map((b) => b.cardId) });
     // La menace : bloquée par deux créatures ou plus, ou pas du tout.
-    for (const attackerId of Object.keys(combat.attackers)) {
+    // Seulement les attaquants de son camp : ailleurs, un autre joueur a déjà bloqué, ou un jeton est arrivé en bloquant (Nature Shields Its Own, 509.4).
+    for (const [attackerId, defender] of Object.entries(combat.attackers)) {
+      if (!defendingSide(g, defender).includes(actor.id)) continue;
       const count = Object.values(combat.blockers).filter((a) => a === attackerId).length;
       const attacker = g.cards[attackerId]!;
       const min = minBlockersOf(g, attacker);
