@@ -915,3 +915,59 @@ describe("Tour partagé : déclencheurs d'étape (805.4d)", () => {
     expect(lives()).toEqual(before.map((n) => n - 1));
   });
 });
+
+describe("Archenemy, lot 12 : interdictions jusqu'au prochain tour de l'archenemy", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["Know Evil", "Choose Your Champion"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const player = (id: string) => ({ kind: "player" as const, id });
+  /** Attaque, sorts de créature, autres sorts : ce que chaque adversaire peut encore faire. */
+  async function allowed(g: GameState): Promise<Record<string, string>> {
+    const { castRestriction } = await import("../src/statics-restrictions.js");
+    const { cantAttack } = await import("../src/combat.js");
+    return Object.fromEntries(["p1", "p2", "p3", "p4"].map((id) => [id, [
+      cantAttack(g, g.cards[named(g, id, "Ours")[0]!]!) ? "" : "A",
+      castRestriction(g, id, "Artifact Creature — Golem", 0) ? "" : "C",
+      castRestriction(g, id, "Instant", 0) ? "" : "S",
+    ].join("")]));
+  }
+  const table = (name: string) => ["p1", "p2", "p3", "p4"].reduce((g, id) => put(g, id, creature("Ours"), 0), archenemyGame([name], { sharedTeamLife: false }));
+
+  it("Know Evil : une interdiction par adversaire, dans l'ordre des cibles, jusqu'au prochain tour de l'archenemy", async () => {
+    let g = setInMotion(table("Know Evil"), [player("p3"), player("p2"), player("p4")]);
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "AS", p3: "CS", p4: "AC" });
+    g = passTurn(g);
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "AS", p3: "CS", p4: "AC" });
+    g = passTurn(g);
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "ACS", p3: "ACS", p4: "ACS" });
+  });
+
+  it("Know Evil : le même joueur ne peut pas être ciblé deux fois", () => {
+    expect(() => setInMotion(table("Know Evil"), [player("p2"), player("p2")])).toThrow(/deux fois/);
+  });
+
+  it("Know Evil : avec moins de cibles, l'archenemy dit quelle interdiction s'applique", async () => {
+    let g = setInMotion(table("Know Evil"), [player("p2")]);
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["attack", "creatureSpells", "noncreatureSpells"]);
+    g = settle(act(g, "p1", { type: "chooseReplacement", optionId: "noncreatureSpells" }));
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "AC", p3: "ACS", p4: "ACS" });
+  });
+
+  it("Choose Your Champion : seuls l'archenemy et le joueur choisi par l'adversaire ciblé agissent", async () => {
+    let g = setInMotion(table("Choose Your Champion"), [player("p2")]);
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    g = settle(act(g, "p2", { type: "chooseReplacement", optionId: "p4" }));
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "", p3: "", p4: "ACS" });
+    g = passTurn(passTurn(g));
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "ACS", p3: "ACS", p4: "ACS" });
+  });
+
+  it("Choose Your Champion : l'adversaire peut choisir l'archenemy, plus personne d'autre n'agit", async () => {
+    let g = setInMotion(table("Choose Your Champion"), [player("p2")]);
+    g = settle(act(g, "p2", { type: "chooseReplacement", optionId: "p1" }));
+    expect(await allowed(g)).toEqual({ p1: "ACS", p2: "", p3: "", p4: "" });
+  });
+});

@@ -1,3 +1,4 @@
+import type { PlayerBan } from "./types.js";
 import { amount } from "./effects-filters.js";
 import { type Amount, type BorneMv, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
@@ -25,6 +26,13 @@ export type EffectPart8 =
    * désignés (pendant un tour partagé, toute l'équipe, qui met ses créatures en commun) ; rien n'est engagé si la force totale n'est pas atteinte.
    */
   | { type: "playersMayTapPower"; who: Who; power: number }
+  /**
+   * Know Evil : « until your next turn, up to one target opponent can't attack with creatures, up to one target opponent can't cast creature
+   * spells, … » : `whats[i]` vise la cible `targets[i]`. S'il y a moins de cibles que d'interdictions, le contrôleur les répartit à la résolution.
+   */
+  | { type: "banPlayers"; targets: number[]; whats: PlayerBan[] }
+  /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
+  | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */
   | { type: "chooseOpponentForSource" }
   /** Tide of War : « each blocking creature is sacrificed by its controller » / « each blocked creature … » (les créatures en train de bloquer / bloquées dans le combat). */

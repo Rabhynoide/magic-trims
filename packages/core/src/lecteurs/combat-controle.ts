@@ -10,6 +10,7 @@ import { KEYWORD_HELP } from "../effects-support.js";
 import type { Effect, PermanentFilter } from "../effects-types.js";
 import { countOf } from "../effects-variable.js";
 import { ALL_MUST_BLOCK, CANT_BE_BLOCKED_BY_COLOR_OF_CHOICE, HEXPROOF_COLOR_OF_CHOICE, NUMBER_WORDS, BLOCKS_EACH_COMBAT, CANT_BLOCK, keywordList, MUST_BE_BLOCKED } from "../text.js";
+import type { PlayerBan } from "../types.js";
 import type { Lecture } from "./contexte.js";
 import { RE_JUSQU_A_TON_PROCHAIN_TOUR } from "../motifs-phrases.js";
 import { parseSpellEffects } from "../effects.js";
@@ -79,6 +80,26 @@ export function lireCombatControle(c: Lecture): boolean {
       c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
       return true;
     }
+  }
+  // Know Evil : « until your next turn, up to one target opponent can't attack with creatures, up to one …, and up to one target opponent can't cast noncreature spells. »
+  {
+    const body = RE_JUSQU_A_TON_PROCHAIN_TOUR.exec(c.s)?.[1];
+    const parts = body?.split(/, and |, | and /).map((p) => /^up to one target opponent can't (attack with creatures|cast creature spells|cast noncreature spells)$/i.exec(p));
+    const nextText = (c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim();
+    if (parts?.length && parts.every(Boolean) && (parts.length === 1 || /^you can't choose any player as a target more than once\.?$/i.test(nextText))) {
+      const whats = parts.map((p): PlayerBan => (/attack/i.test(p![1]!) ? "attack" : /noncreature/i.test(p![1]!) ? "noncreatureSpells" : "creatureSpells"));
+      const label = { attack: "n'attaquera pas", creatureSpells: "pas de sort de créature", noncreatureSpells: "pas de sort non-créature" };
+      const targets = whats.map((w) => c.target({ label: `adversaire (${label[w]})`, player: true, opponent: true, upTo: true, distinct: true }));
+      c.result.effects.push({ type: "banPlayers", targets, whats });
+      c.followUps.push(/^you can't choose any player as a target more than once$/i);
+      return true;
+    }
+  }
+  // Choose Your Champion : « target opponent chooses a player. Until your next turn, only you and the chosen player can cast spells and attack with creatures. »
+  if (/^target opponent chooses a player$/i.test(c.s) && /^until your next turn, only you and the chosen player can cast spells and attack with creatures\.?$/i.test((c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim())) {
+    c.result.effects.push({ type: "chooseChampion", target: c.target(playerTarget("target opponent")) });
+    c.followUps.push(/^until your next turn, only you and the chosen player can cast spells and attack with creatures$/i);
+    return true;
   }
   // Imprison This Insolent Wretch : « choose an opponent » seul (le joueur est relu par les autres capacités de la carte, 607.2d).
   if (/^choose an opponent$/i.test(c.s) && c.sentences.length === 1 && c.result.effects.length === 0) {

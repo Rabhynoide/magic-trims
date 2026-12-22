@@ -139,6 +139,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
       g.attackBans = g.attackBans.filter((b) => !active.includes(b.protectedId));
       if (g.attackBans.length === 0) delete g.attackBans;
     }
+    if (g.playerBans) {
+      g.playerBans = g.playerBans.filter((b) => !active.includes(b.untilTurnOf));
+      if (g.playerBans.length === 0) delete g.playerBans;
+    }
     if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
     for (const pid of g.turnOrder) {
       for (const id of g.players[pid]!.zones.battlefield) {
