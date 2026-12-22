@@ -6,9 +6,12 @@
  * bibliothèque de chaque joueur : Your Nightmares Are Delicious, Your Plans Mean Nothing, A Premonition of Your Demise, I Call on the
  * Ancient Magics, Only I Know What Awaits.
  * Effets produits : `gainChosenExceptOne`, `destroyDifferentMv`, `chosenToLibraryTop`, `revealUntilEachPick`, `castFree`, `discardPlayers`,
- * `drawIfFewDiscarded`, `discardHandDraw`, `revealTopToHand`, `reflexive`, `searchHands`, `putFromHandPerType`.
+ * `drawIfFewDiscarded`, `discardHandDraw`, `revealTopToHand`, `reflexive`, `searchHands`, `putFromHandPerType`, `eachRevealPermanent`,
+ * `copyCommander`, `copyTargetsFill`, `reanimateTargets` (Chaos Is My Plaything, I Am Never Alone, Your Own Face Mocks You, The Dead Shall Serve).
  */
 import { parsePermanentFilter, playerTarget } from "../effects-filters.js";
+import { parseCopyExcept } from "../effects-helpers.js";
+import { graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
 import { parseSpellEffects } from "../effects.js";
 import { NUMBER_WORDS } from "../text.js";
 import type { Lecture } from "./contexte.js";
@@ -107,6 +110,38 @@ export function lireChoixTable(c: Lecture): boolean {
   // Only I Know What Awaits : « for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield. »
   if (/^for each card type among permanents your opponents control, you may put a permanent card of that type from your hand onto the battlefield$/i.test(s)) {
     result.effects.push({ type: "putFromHandPerType" });
+    return true;
+  }
+  // Chaos Is My Plaything : « Then each player reveals cards from the top of their library until they reveal a permanent card, puts it onto the battlefield, and puts the rest … »
+  if (/^(?:then )?each player reveals cards from the top of their library until they reveal a permanent card, puts it onto the battlefield, and puts the rest on the bottom of their library in a random order$/i.test(s)) {
+    result.effects.push({ type: "eachRevealPermanent" });
+    return true;
+  }
+  // I Am Never Alone : « create a token that's a copy of your commander, except it's not legendary. »
+  if ((m = /^create a token that's a copy of your commander(?:, except (.+))?$/i.exec(s))) {
+    const except = m[1] ? parseCopyExcept(m[1]) : undefined;
+    if (m[1] && !except) return false;
+    result.effects.push({ type: "copyCommander", ...(except ? { except } : {}) });
+    return true;
+  }
+  // Your Own Face Mocks You : « choose up to two target creatures your opponents control. For each one, create a token that's a copy of it. If you created fewer than two tokens
+  // this way, create a number of 4/4 colorless Scarecrow artifact creature tokens with vigilance equal to the difference. »
+  if (/^for each one, create a token that's a copy of it$/i.test(s) && result.targets.length > 0 && result.effects.length === 0 && result.targets.every((t) => t.permanent)) {
+    const fill = /^if you created fewer than (\w+) tokens this way, create a number of (.+) equal to the difference$/i.exec(next(1));
+    const token = fill ? parseSpellEffects(`Create two ${fill[2]!}.`, "~") : undefined;
+    if (!fill || num(fill[1]!) === undefined || token?.unknown.length !== 0 || token.effects.length !== 1 || token.effects[0]!.type !== "token") return false;
+    result.effects.push({ type: "copyTargetsFill", first: 0, total: num(fill[1]!)!, fill: token.effects[0]! });
+    followUps.push(/^if you created fewer than \w+ tokens this way, create a number of .+ equal to the difference$/i);
+    return true;
+  }
+  // The Dead Shall Serve : « for each opponent, put up to one target creature card from that player's graveyard onto the battlefield under your control.
+  // Each of those creatures attacks its owner each combat if able. »
+  if ((m = /^for each opponent, put up to one target (.+? card) from that player's graveyard onto the battlefield under your control$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`target ${m[1]!} from an opponent's graveyard`);
+    if (!filter) return false;
+    const attackOwner = /^each of those creatures attacks its owner each combat if able$/i.test(next(1));
+    result.effects.push({ type: "reanimateTargets", first: c.target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), ...(attackOwner ? { attackOwner } : {}) });
+    if (attackOwner) followUps.push(/^each of those creatures attacks its owner each combat if able$/i);
     return true;
   }
   return false;

@@ -1320,3 +1320,142 @@ describe("Archenemy, lot 15 : mains et bibliothèques de chaque joueur", () => {
     expect(zone(g, "p1", "battlefield").sort()).toEqual(["Golem", "Ours"]);
   });
 });
+
+describe("Archenemy, lot 16 : jetons, copies et arrivées par joueur", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["Chaos Is My Plaything", "I Am Never Alone", "Your Own Face Mocks You", "The Dead Shall Serve", "You Exist Only to Amuse"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const zone = (g: GameState, id: string, z: "battlefield" | "graveyard" | "library" | "exile") => g.players[id]!.zones[z].map((c) => nameOf(g, c));
+  const card = (id: string) => ({ kind: "card" as const, id });
+  const tokens = (g: GameState) => g.players.p1!.zones.battlefield.map((id) => g.cards[id]!).filter((c) => c.isToken);
+  function topOf(g: GameState, playerId: string, cards: CardData[]): GameState {
+    g = structuredClone(g);
+    cards.forEach((c, i) => {
+      const cardId = `lot16-${playerId}-${i}`;
+      g.cardData[cardId] = { ...c, id: cardId };
+      g.cards[g.players[playerId]!.zones.library[i]!]!.cardId = cardId;
+    });
+    return g;
+  }
+  const drawStep = (g: GameState) => {
+    for (let i = 0; i < 10 && g.turn.step !== "draw"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    return g;
+  };
+
+  describe("Chaos Is My Plaything", () => {
+    function chaos(): GameState {
+      let g = archenemyGame(["Chaos Is My Plaything"]);
+      g = put(put(g, "p2", creature("Ours A")), "p3", creature("Ours B"));
+      g = drawStep(g);
+      const spell = (name: string) => fakeCard(name, { typeLine: "Instant", manaCost: "{U}", manaValue: 1 });
+      g = topOf(g, "p1", [creature("Pour Alice")]);
+      g = topOf(g, "p2", [spell("Éphémère A"), spell("Éphémère B"), land("Pour Bruno")]);
+      g = topOf(g, "p3", [creature("Pour Chloé")]);
+      return topOf(g, "p4", [spell("Éphémère C"), creature("Pour David")]);
+    }
+
+    it("exile un permanent par adversaire, puis chaque joueur met son premier permanent en jeu et le reste dessous", () => {
+      let g = chaos();
+      const [a, b] = [named(g, "p2", "Ours A")[0]!, named(g, "p3", "Ours B")[0]!];
+      g = setInMotion(g, [card(a), card(b)]);
+      expect(["p2", "p3"].map((id) => zone(g, id, "exile"))).toEqual([["Ours A"], ["Ours B"]]);
+      expect(["p1", "p2", "p3", "p4"].map((id) => zone(g, id, "battlefield"))).toEqual([["Pour Alice"], ["Pour Bruno"], ["Pour Chloé"], ["Pour David"]]);
+      expect(zone(g, "p2", "library").slice(-2).sort()).toEqual(["Éphémère A", "Éphémère B"]);
+      expect(zone(g, "p4", "library").at(-1)).toBe("Éphémère C");
+    });
+
+    it("chaque adversaire qui a un permanent doit en avoir un ciblé (601.2c)", () => {
+      const g = chaos();
+      expect(() => setInMotion(g, [card(named(g, "p2", "Ours A")[0]!)])).toThrow(/Chloé/);
+    });
+  });
+
+  it("I Am Never Alone : un jeton copie du commandant, non légendaire, même s'il est dans la zone de commandement", () => {
+    let g = structuredClone(archenemyGame(["I Am Never Alone"]));
+    const commander = Object.values(g.cards).find((c) => c.isCommander && c.ownerId === "p1")!;
+    expect(commander.zone).toBe("command");
+    g.cardData[commander.cardId] = { ...fakeCard("Grand Chef", { typeLine: "Legendary Creature — Giant", power: "6", toughness: "6", manaCost: "{6}", manaValue: 6 }), id: commander.cardId };
+    g = setInMotion(g);
+    expect(tokens(g).map((c) => [g.cardData[c.cardId]!.name, g.cardData[c.cardId]!.typeLine])).toEqual([["Grand Chef", "Creature — Giant"]]);
+    expect(g.cards[commander.instanceId]!.zone).toBe("command");
+  });
+
+  describe("Your Own Face Mocks You", () => {
+    const start = () => put(put(archenemyGame(["Your Own Face Mocks You"]), "p2", creature("Ours A")), "p3", creature("Ours B"));
+    const made = (g: GameState) => tokens(g).map((c) => g.cardData[c.cardId]!.name).sort();
+
+    it("deux cibles : deux copies, aucun Épouvantail", () => {
+      let g = start();
+      g = setInMotion(g, [card(named(g, "p2", "Ours A")[0]!), card(named(g, "p3", "Ours B")[0]!)]);
+      expect(made(g)).toEqual(["Ours A", "Ours B"]);
+    });
+
+    it("une cible : une copie et un Épouvantail ; aucune cible : deux Épouvantails", () => {
+      let g = start();
+      g = setInMotion(g, [card(named(g, "p2", "Ours A")[0]!)]);
+      expect(tokens(g).length).toBe(2);
+      expect(made(g)).toContain("Ours A");
+      g = setInMotion(start(), []);
+      const list = tokens(g).map((c) => g.cardData[c.cardId]!);
+      expect(list.map((d) => [d.power, d.toughness, d.typeLine])).toEqual(Array(2).fill(["4", "4", expect.stringMatching(/Artifact Creature — Scarecrow/)]));
+    });
+
+    it("la même créature ne peut pas être ciblée deux fois (115.3)", () => {
+      const g = start();
+      const a = card(named(g, "p2", "Ours A")[0]!);
+      expect(() => setInMotion(g, [a, a])).toThrow();
+    });
+  });
+
+  it("The Dead Shall Serve : une créature par cimetière adverse, qui doit attaquer son propriétaire à chaque combat", async () => {
+    const { forcedPlayerAttackFor } = await import("../src/reducer-tour.js");
+    let g = archenemyGame(["The Dead Shall Serve"]);
+    for (const [p, n] of [["p2", "Mort A"], ["p3", "Mort B"]] as const) {
+      g = put(g, p, creature(n));
+      g = act(g, p, { type: "moveCard", cardId: named(g, p, n)[0]!, to: "graveyard", force: true });
+    }
+    g = setInMotion(g, [card(g.players.p2!.zones.graveyard[0]!), card(g.players.p3!.zones.graveyard[0]!)]);
+    const mine = creaturesOf(g, "p1");
+    expect(mine.map((id) => [nameOf(g, id), forcedPlayerAttackFor(g, id)])).toEqual([["Mort A", "p2"], ["Mort B", "p3"]]);
+    g = passTurn(passTurn(g));
+    expect(g.turn.activePlayerId).toBe("p1");
+    expect(mine.map((id) => forcedPlayerAttackFor(g, id))).toEqual(["p2", "p3"]);
+  });
+
+  describe("You Exist Only to Amuse", () => {
+    const flyer = fakeCard("Dragon", { typeLine: "Creature — Dragon", power: "5", toughness: "5", oracleText: "Flying", keywords: ["Flying"], manaCost: "{5}{R}", manaValue: 6 });
+    function amuse(lands: number, option?: 1 | 2): GameState {
+      let g = archenemyGame(["You Exist Only to Amuse"]);
+      for (let i = 0; i < lands; i++) g = put(g, "p1", land(`Forêt ${i}`));
+      return setInMotion(put(g, "p2", flyer), [], option);
+    }
+    async function dragon(g: GameState): Promise<string> {
+      const { creatureStats, hasKeyword } = await import("../src/combat.js");
+      const c = g.cards[named(g, "p2", "Dragon")[0]!]!;
+      const { power, toughness } = creatureStats(g, c);
+      return `${power}/${toughness}${hasKeyword(g, c, "Flying") ? " vol" : ""}`;
+    }
+
+    it("cinq terrains : un seul mode, au choix", async () => {
+      let g = amuse(5, 1);
+      expect(tokens(g).length).toBe(3);
+      expect(await dragon(g)).toBe("5/5 vol");
+      g = amuse(5, 2);
+      expect(tokens(g).length).toBe(0);
+      expect(await dragon(g)).toBe("1/1");
+    });
+
+    it("six terrains : les deux modes sans rien demander, l'effet dure jusqu'au prochain tour de l'archenemy", async () => {
+      let g = amuse(6);
+      expect(tokens(g).length).toBe(3);
+      expect(await dragon(g)).toBe("1/1");
+      g = passTurn(g);
+      expect(await dragon(g)).toBe("1/1");
+      g = passTurn(g);
+      expect(await dragon(g)).toBe("5/5 vol");
+    });
+  });
+});
