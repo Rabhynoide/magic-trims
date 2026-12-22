@@ -818,6 +818,8 @@ export type CountSpec =
   | { kind: "playerCounters"; counter: string; whose: "you" | "opponents" }
   /** « the amount of life you gained this turn », « 1 life you gained this turn » (Licia). */
   | { kind: "lifeGainedThisTurn" }
+  /** « the amount of life you lost this turn », « the life you've lost this turn » (Greven, Mortarion). */
+  | { kind: "lifeLostThisTurn" }
   /** Blaster Hulk : « {E} you've paid or lost this turn ». */
   | { kind: "energySpentThisTurn" }
   /** « your life total ». */

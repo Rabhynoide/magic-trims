@@ -477,7 +477,7 @@ function repeatedModes(indices: number[], n: number, ctx: Ctx): number[][] {
 }
 
 /** Borne haute du mana qu'il peut produire (réserve + permanents dégagés), pour énumérer X. */
-function availableManaUpperBound(g: GameState, playerId: PlayerId): number {
+export function availableManaUpperBound(g: GameState, playerId: PlayerId): number {
   const p = g.players[playerId]!;
   const pool = Object.values(p.manaPool as unknown as Record<string, number>).reduce((n, v) => n + (typeof v === "number" ? v : 0), 0);
   const untapped = p.zones.battlefield.filter((id) => !g.cards[id]!.tapped).length;

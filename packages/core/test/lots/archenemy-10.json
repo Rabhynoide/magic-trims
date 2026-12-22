@@ -1,0 +1,882 @@
+{
+ "lot": "archenemy-10",
+ "titre": "Archenemy, lot 10 : « you may pay {X} »",
+ "moteur": 184,
+ "cartes": [
+  {
+   "carte": {
+    "id": "cf4f47a9-1c23-4d63-bb89-83c889615e50",
+    "oracleId": "13822dcf-0639-4852-9a7f-e1d55719e82c",
+    "name": "Bonfire of the Damned",
+    "manaCost": "{X}{X}{R}",
+    "manaValue": 1,
+    "typeLine": "Sorcery",
+    "oracleText": "Bonfire of the Damned deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.\nMiracle {X}{R} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [
+     "Miracle"
+    ],
+    "commanderLegality": "legal",
+    "set": "mm3",
+    "collectorNumber": "91",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur ou planeswalker",
+       "player": true,
+       "permanent": {
+        "types": [
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": "X"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "da70a20f-213e-4d79-a46f-1ef1fc3f4a51",
+    "oracleId": "929ad5c3-4efe-44c3-93ac-eda432814385",
+    "name": "Brigid, Hero of Kinsbaile",
+    "manaCost": "{2}{W}{W}",
+    "manaValue": 4,
+    "typeLine": "Legendary Creature — Kithkin Archer",
+    "oracleText": "First strike\n{T}: Brigid deals 2 damage to each attacking or blocking creature target player controls.",
+    "colors": [
+     "W"
+    ],
+    "colorIdentity": [
+     "W"
+    ],
+    "keywords": [
+     "First strike"
+    ],
+    "commanderLegality": "legal",
+    "set": "lrw",
+    "collectorNumber": "6",
+    "duelLegality": "legal",
+    "power": "2",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "{T}: Brigid deals 2 damage to each attacking or blocking creature target player controls.",
+       "costText": "{T}",
+       "cost": {
+        "mana": "",
+        "tap": true,
+        "life": 0,
+        "sacrificeSelf": false
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur",
+          "player": true
+         }
+        ],
+        "effects": [
+         {
+          "type": "damageCreaturesOf",
+          "target": 0,
+          "amount": 2,
+          "filter": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": [],
+           "state": "attackingOrBlocking"
+          }
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": false,
+       "oncePerTurn": false,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "44108e96-1fb5-41e0-a391-0c111e0f4f11",
+    "oracleId": "f4da7a43-e9d5-47ea-b2f0-3cf55a156f4a",
+    "name": "Chandra Nalaar",
+    "manaCost": "{3}{R}{R}",
+    "manaValue": 5,
+    "typeLine": "Legendary Planeswalker — Chandra",
+    "oracleText": "+1: Chandra Nalaar deals 1 damage to target player or planeswalker.\n−X: Chandra Nalaar deals X damage to target creature.\n−8: Chandra Nalaar deals 10 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "jvc",
+    "collectorNumber": "34",
+    "duelLegality": "legal",
+    "loyalty": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+1: Chandra Nalaar deals 1 damage to target player or planeswalker.",
+       "costText": "+1",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 1
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur ou planeswalker",
+          "player": true,
+          "permanent": {
+           "types": [
+            "planeswalker"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 1
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−X: Chandra Nalaar deals X damage to target creature.",
+       "costText": "−X",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 0,
+        "loyaltyX": true
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": "X"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−8: Chandra Nalaar deals 10 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+       "costText": "−8",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -8
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur ou planeswalker",
+          "player": true,
+          "permanent": {
+           "types": [
+            "planeswalker"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 10
+         },
+         {
+          "type": "damageCreaturesOf",
+          "target": 0,
+          "amount": 10
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "5ab8435b-5fe8-4074-8809-46aa6e5504c8",
+    "oracleId": "ae2c89c2-66d6-484a-a176-9ea19e00f445",
+    "name": "Chandra, Pyrogenius",
+    "manaCost": "{4}{R}{R}",
+    "manaValue": 6,
+    "typeLine": "Legendary Planeswalker — Chandra",
+    "oracleText": "+2: Chandra deals 2 damage to each opponent.\n−3: Chandra deals 4 damage to target creature.\n−10: Chandra deals 6 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "kld",
+    "collectorNumber": "265",
+    "duelLegality": "legal",
+    "loyalty": "5"
+   },
+   "lecture": [
+    {
+     "triggers": [],
+     "activated": [
+      {
+       "text": "+2: Chandra deals 2 damage to each opponent.",
+       "costText": "+2",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": 2
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "damageGroup",
+          "amount": 2,
+          "permanents": [],
+          "players": "opponents"
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−3: Chandra deals 4 damage to target creature.",
+       "costText": "−3",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -3
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "créature",
+          "permanent": {
+           "types": [
+            "creature"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 4
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      },
+      {
+       "text": "−10: Chandra deals 6 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+       "costText": "−10",
+       "cost": {
+        "mana": "",
+        "tap": false,
+        "life": 0,
+        "sacrificeSelf": false,
+        "loyalty": -10
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "joueur ou planeswalker",
+          "player": true,
+          "permanent": {
+           "types": [
+            "planeswalker"
+           ],
+           "notTypes": []
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "damage",
+          "target": 0,
+          "amount": 6
+         },
+         {
+          "type": "damageCreaturesOf",
+          "target": 0,
+          "amount": 6
+         }
+        ],
+        "unknown": []
+       },
+       "zone": "battlefield",
+       "sorcery": true,
+       "oncePerTurn": true,
+       "mana": false,
+       "equip": false
+      }
+     ],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": true
+   }
+  },
+  {
+   "carte": {
+    "id": "d2b85237-98a8-4b52-9cc6-6fd14849b069",
+    "oracleId": "eb16f188-fe12-4a13-9947-d43cd6ce270c",
+    "name": "Chandra's Fury",
+    "manaCost": "{4}{R}",
+    "manaValue": 5,
+    "typeLine": "Instant",
+    "oracleText": "Chandra's Fury deals 4 damage to target player or planeswalker and 1 damage to each creature that player or that planeswalker's controller controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "ori",
+    "collectorNumber": "136",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur ou planeswalker",
+       "player": true,
+       "permanent": {
+        "types": [
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "f592d08e-db49-4cd5-bc45-aea56da3f828",
+    "oracleId": "cee8ec5f-e36d-4bca-9b19-cb33113835b1",
+    "name": "Flame Wave",
+    "manaCost": "{3}{R}{R}{R}{R}",
+    "manaValue": 7,
+    "typeLine": "Sorcery",
+    "oracleText": "Flame Wave deals 4 damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "tpr",
+    "collectorNumber": "131",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur ou planeswalker",
+       "player": true,
+       "permanent": {
+        "types": [
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 4
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": 4
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e3a3b450-d988-40cb-a1ee-8b00ccdf5071",
+    "oracleId": "4475e9a7-4e94-4965-8e7e-211d40a98217",
+    "name": "Lavalanche",
+    "manaCost": "{X}{B}{R}{G}",
+    "manaValue": 3,
+    "typeLine": "Sorcery",
+    "oracleText": "Lavalanche deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.",
+    "colors": [
+     "B",
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "B",
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dmc",
+    "collectorNumber": "157",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "joueur ou planeswalker",
+       "player": true,
+       "permanent": {
+        "types": [
+         "planeswalker"
+        ],
+        "notTypes": []
+       }
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": "X"
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": "X"
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "3b6b1bcf-10a4-4643-9db0-b2a4fee340a2",
+    "oracleId": "588eecbf-dcfc-4b97-b81c-8b9f3d39e08f",
+    "name": "Mortarion, Daemon Primarch",
+    "manaCost": "{5}{B}",
+    "manaValue": 6,
+    "typeLine": "Legendary Creature — Demon Primarch",
+    "oracleText": "Flying\nPrimarch of the Death Guard — At the beginning of your end step, you may pay {X}. If you do, create X 2/2 black Astartes Warrior creature tokens with menace. X can't be greater than the amount of life you lost this turn.",
+    "colors": [
+     "B"
+    ],
+    "colorIdentity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Primarch of the Death Guard"
+    ],
+    "commanderLegality": "legal",
+    "set": "40k",
+    "collectorNumber": "41",
+    "duelLegality": "legal",
+    "power": "5",
+    "toughness": "6"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "Primarch of the Death Guard — At the beginning of your end step, you may pay {X}. If you do, create X 2/2 black Astartes Warrior creature tokens with menace. X can't be greater than the amount of life you lost this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "token",
+          "count": "X",
+          "token": {
+           "power": "2",
+           "toughness": "2",
+           "colors": [
+            "B"
+           ],
+           "subtypes": [
+            "Astartes",
+            "Warrior"
+           ],
+           "keywords": [
+            "Menace"
+           ],
+           "artifact": false
+          },
+          "tapped": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{X}",
+       "payMax": {
+        "q": {
+         "count": {
+          "kind": "lifeLostThisTurn"
+         }
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "e55b8ffb-c2e4-4676-9051-ff6c686cad0b",
+    "oracleId": "6a56e2ef-75dd-47d5-b61c-11faaba8cd9a",
+    "name": "Seismic Wave",
+    "manaCost": "{2}{R}",
+    "manaValue": 3,
+    "typeLine": "Instant",
+    "oracleText": "Seismic Wave deals 2 damage to any target and 1 damage to each nonartifact creature target opponent controls.",
+    "colors": [
+     "R"
+    ],
+    "colorIdentity": [
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "neo",
+    "collectorNumber": "161",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "n'importe quelle cible",
+       "player": true,
+       "permanent": {
+        "types": [
+         "creature",
+         "planeswalker",
+         "battle"
+        ],
+        "notTypes": []
+       }
+      },
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damage",
+       "target": 0,
+       "amount": 2
+      },
+      {
+       "type": "damageCreaturesOf",
+       "target": 1,
+       "amount": 1,
+       "filter": {
+        "types": [
+         "creature"
+        ],
+        "notTypes": [
+         "artifact"
+        ]
+       }
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "7261c443-8d27-4d85-8027-2a0271b85e07",
+    "oracleId": "7677c7ce-1db3-41f5-8f86-e68718ea2d11",
+    "name": "Shanna, Purifying Blade",
+    "manaCost": "{G}{W}{U}",
+    "manaValue": 3,
+    "typeLine": "Legendary Creature — Human Warrior",
+    "oracleText": "Lifelink\nAt the beginning of your end step, you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn.",
+    "colors": [
+     "G",
+     "U",
+     "W"
+    ],
+    "colorIdentity": [
+     "G",
+     "U",
+     "W"
+    ],
+    "keywords": [
+     "Lifelink"
+    ],
+    "commanderLegality": "legal",
+    "set": "dmu",
+    "collectorNumber": "218",
+    "duelLegality": "legal",
+    "power": "3",
+    "toughness": "3"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "At the beginning of your end step, you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn.",
+       "condition": {
+        "on": "step",
+        "step": "end",
+        "whose": "you"
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "draw",
+          "who": "you",
+          "count": "X"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": true,
+       "payMana": "{X}",
+       "payMax": {
+        "q": {
+         "count": {
+          "kind": "lifeGainedThisTurn"
+         }
+        }
+       }
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  },
+  {
+   "carte": {
+    "id": "84b1930d-2e4b-472f-98a9-008fd632f3be",
+    "oracleId": "128e201a-f520-4917-a1a4-2f3836f1f92d",
+    "name": "Simoon",
+    "manaCost": "{R}{G}",
+    "manaValue": 2,
+    "typeLine": "Instant",
+    "oracleText": "Simoon deals 1 damage to each creature target opponent controls.",
+    "colors": [
+     "G",
+     "R"
+    ],
+    "colorIdentity": [
+     "G",
+     "R"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "inv",
+    "collectorNumber": "272",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "targets": [
+      {
+       "label": "adversaire",
+       "player": true,
+       "opponent": true
+      }
+     ],
+     "effects": [
+      {
+       "type": "damageCreaturesOf",
+       "target": 0,
+       "amount": 1
+      }
+     ],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

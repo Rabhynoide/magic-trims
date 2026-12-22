@@ -436,7 +436,9 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "allToLibrary": {
       // 401.4 : chaque propriétaire range les cartes qui vont dans sa bibliothèque ; l'ordre choisi va de la plus haute à la plus basse.
-      const doomed = allMatching(effect.filter);
+      const victim = effect.player !== undefined ? (legal[effect.player] ? player(effect.player) : undefined) : undefined;
+      if (effect.player !== undefined && !victim) break;
+      const doomed = allMatching(effect.filter).filter((c) => !victim || c.controllerId === victim.id);
       for (const pid of g.turnOrder) {
         const mine = doomed.filter((c) => c.ownerId === pid).map((c) => c.instanceId);
         if (mine.length === 0) continue;

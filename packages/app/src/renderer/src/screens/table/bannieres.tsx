@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
+import { parseSpellEffects, stackAbilityEffects, stackTrigger, expandTargetSpecs, targetGroup, exilePermissionHolds, flattenModes, autoPassBanner, payXMax, stateFromView, permanentLabel, CREATURE_TYPES, type GameView, type VisibleCardView } from "@magic-trims/core";
 import { ManaText } from "../../components/ManaText";
 import { cardName, abilityText, abilitySourceName } from "../../cards";
 import { playItems, targetSlots } from "../../menus";
@@ -163,12 +163,13 @@ export function DecisionBanner(props: { view: GameView }) {
       if (!chosen) return;
       return void act({ type: "decideOptional", cardId: id, accept: true, choice: chosen[0]!.id });
     }
-    // « You may pay {X} » (Well of Lost Dreams) : X au plus égal à la quantité de l'événement.
+    // « You may pay {X} » : X libre (Decree of Justice), ou plafonné (Well of Lost Dreams : la quantité de l'événement).
     if (trigger?.payMana && /\{X\}/i.test(trigger.payMana)) {
-      const max = ability.eventAmount ?? 0;
-      const value = await ui.ask(`Valeur de X (0 à ${max})`, String(max), "number");
+      const g = stateFromView(view);
+      const max = payXMax(g, g.cards[id]!, trigger);
+      const value = await ui.ask(max === undefined ? "Valeur de X" : `Valeur de X (0 à ${max})`, String(max ?? 1), "number");
       if (value === null) return;
-      return void act({ type: "decideOptional", cardId: id, accept: true, x: Math.max(0, Math.min(max, Math.floor(Number(value) || 0))) });
+      return void act({ type: "decideOptional", cardId: id, accept: true, x: Math.max(0, Math.min(max ?? 100, Math.floor(Number(value) || 0))) });
     }
     void act({ type: "decideOptional", cardId: id, accept: true });
   };

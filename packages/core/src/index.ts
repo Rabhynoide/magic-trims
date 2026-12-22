@@ -34,6 +34,7 @@ export * from "./invariants.js";
 export * from "./clock.js";
 export * from "./view.js";
 export { autoPassBanner } from "./auto-passage.js";
+export { payXMax } from "./reducer-effets.js";
 export * from "./card-effects.js";
 export * from "./card-faces.js";
 export * from "./rng.js";

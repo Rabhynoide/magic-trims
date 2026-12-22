@@ -274,6 +274,8 @@ export function countValue(g: GameState, spec: CountSpec, source: CardInstance):
     }
     case "lifeGainedThisTurn":
       return me.lifeGainedThisTurn?.turn === g.turn.number ? me.lifeGainedThisTurn.amount : 0;
+    case "lifeLostThisTurn":
+      return me.lifeLost?.turn === g.turn.number ? me.lifeLost.amount : 0;
     case "energySpentThisTurn":
       return me.energySpent?.turn === g.turn.number ? me.energySpent.amount : 0;
     case "lifeTotal":

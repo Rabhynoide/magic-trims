@@ -750,11 +750,15 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
     }
     case "damageCreaturesOf": {
       const t = targets[effect.target];
-      if (!t || t.kind !== "player" || !legal[effect.target]) break;
+      if (!t || !legal[effect.target]) break;
+      // Planeswalker ciblé : son contrôleur (dernière information connue s'il vient de quitter le champ de bataille, 608.2h).
+      const victim = t.kind === "player" ? g.players[t.id] : g.players[g.cards[t.id]?.controllerId ?? ""];
+      if (!victim) break;
       const n = amountOf(effect.amount);
-      for (const id of [...g.players[t.id]!.zones.battlefield]) {
-        const c = g.cards[id]!;
-        if (isCreature(g, c)) state.dealt += dealDamage(g, sourceName, { kind: "card", id }, n, damageFrom);
+      // Le groupe est fixé avant les blessures, infligées en même temps (120.2).
+      const hit = victim.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!) && (!effect.filter || matchesPermanent(g, g.cards[id]!, effect.filter, caster.id)));
+      for (const id of hit) {
+        if (g.cards[id]?.zone === "battlefield") state.dealt += dealDamage(g, sourceName, { kind: "card", id }, n, damageFrom);
       }
       break;
     }

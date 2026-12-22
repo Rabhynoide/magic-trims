@@ -700,3 +700,96 @@ describe("Archenemy, lot 9 : lancer « If you do », adversaire au plus de vie, 
     expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
   });
 });
+
+describe("Archenemy, lot 10 : « you may pay {X}. If you do, … »", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["Every Last Vestige Shall Rot", "Which of You Burns Brightest?"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const deciding = (g: GameState) => g.stack.map((id) => g.cards[id]!).find((c) => c.ability?.awaitingDecision)!;
+  /** Résout jusqu'à la demande de paiement, avec `mana` rouges dans la réserve de p1. */
+  function askedToPay(g: GameState, mana: number, targets: { kind: "card" | "player"; id: string }[]): GameState {
+    g = setInMotion(g, targets);
+    expect(deciding(g)).toBeDefined();
+    return act(g, "p1", { type: "adjustMana", mana: "R", delta: mana });
+  }
+  const answer = (g: GameState, accept: boolean, x?: number) => settle(act(g, "p1", { type: "decideOptional", cardId: deciding(g).instanceId, accept, ...(x !== undefined ? { x } : {}) }));
+  const walker = () => fakeCard("Liliana", { typeLine: "Legendary Planeswalker — Liliana", manaCost: "{2}{B}", manaValue: 3, loyalty: "5" });
+
+  it("Every Last Vestige Shall Rot : seuls les permanents non-terrain du joueur ciblé de valeur X ou moins vont sous la bibliothèque", () => {
+    let g = archenemyGame(["Every Last Vestige Shall Rot"]);
+    g = put(g, "p2", creature("Ours"), 0);
+    g = put(g, "p2", fakeCard("Géant", { typeLine: "Creature — Giant", power: "5", toughness: "5", manaCost: "{4}{G}", manaValue: 5 }), 0);
+    g = put(g, "p2", land("Forêt"), 0);
+    g = put(g, "p3", creature("Ours"), 0);
+    const before = g.players.p2!.zones.library.length;
+    g = answer(askedToPay(g, 2, [{ kind: "player", id: "p2" }]), true, 2);
+    // Une carte qui rejoint une zone cachée devient un nouvel objet : on la retrouve par son nom, au-dessous.
+    expect(named(g, "p2", "Ours")).toEqual([]);
+    const library = g.players.p2!.zones.library.map((id) => g.cardData[g.cards[id]!.cardId]!.name);
+    expect(library.length).toBe(before + 1);
+    expect(library.indexOf("Ours")).toBe(library.length - 1);
+    expect(named(g, "p2", "Géant").length).toBe(1);
+    expect(named(g, "p2", "Forêt").length).toBe(1);
+    expect(named(g, "p3", "Ours").length).toBe(1);
+    expect(g.players.p1!.manaPool.R).toBe(0);
+  });
+
+  it("Every Last Vestige Shall Rot : sans payer, rien ne bouge", () => {
+    let g = archenemyGame(["Every Last Vestige Shall Rot"]);
+    g = put(g, "p2", creature("Ours"), 0);
+    g = answer(askedToPay(g, 2, [{ kind: "player", id: "p2" }]), false);
+    expect(named(g, "p2", "Ours").length).toBe(1);
+    expect(g.players.p1!.manaPool.R).toBe(2);
+  });
+
+  it("Which of You Burns Brightest? : X blessures à l'adversaire et à chacune de ses créatures", () => {
+    let g = archenemyGame(["Which of You Burns Brightest?"], { sharedTeamLife: false });
+    g = put(g, "p2", creature("Ours"), 0);
+    g = put(g, "p3", creature("Ours"), 0);
+    const life = g.players.p2!.life;
+    g = answer(askedToPay(g, 3, [{ kind: "player", id: "p2" }]), true, 3);
+    expect(g.players.p2!.life).toBe(life - 3);
+    expect(named(g, "p2", "Ours")).toEqual([]);
+    expect(named(g, "p3", "Ours").length).toBe(1);
+  });
+
+  it("Which of You Burns Brightest? : planeswalker ciblé, les créatures de son contrôleur sont touchées, pas ce joueur", () => {
+    let g = archenemyGame(["Which of You Burns Brightest?"], { sharedTeamLife: false });
+    g = put(g, "p2", creature("Ours"), 0);
+    g = put(g, "p2", walker(), 0);
+    const liliana = named(g, "p2", "Liliana")[0]!;
+    g = structuredClone(g);
+    g.cards[liliana]!.counters.loyalty = 5;
+    const life = g.players.p2!.life;
+    g = answer(askedToPay(g, 2, [{ kind: "card", id: liliana }]), true, 2);
+    expect(g.cards[liliana]!.counters.loyalty).toBe(3);
+    expect(named(g, "p2", "Ours")).toEqual([]);
+    expect(g.players.p2!.life).toBe(life);
+  });
+
+  it("X plafonné : « X can't be greater than the amount of life you gained this turn » (Shanna)", async () => {
+    const { payXMax } = await import("../src/index.js");
+    const shanna = fakeCard("Shanna", { typeLine: "Creature — Human", power: "2", toughness: "3", manaCost: "{G}{W}{U}", manaValue: 3, oracleText: "Lifelink\nAt the beginning of your end step, you may pay {X}. If you do, draw X cards. X can't be greater than the amount of life you gained this turn." });
+    let g = archenemyGame(["Behold the Power of Destruction"]);
+    g = put(g, "p1", shanna, 0);
+    g = setInMotion(g, [{ kind: "player", id: "p2" }]);
+    g = structuredClone(g);
+    g.players.p1!.lifeGainedThisTurn = { turn: g.turn.number, amount: 2 };
+    for (let i = 0; i < 20 && !deciding(g); i++) g = g.stack.length > 0 ? settle(g) : act(g, "p1", { type: "nextStep" });
+    const { stackTrigger } = await import("../src/triggers.js");
+    const card = deciding(g);
+    expect(payXMax(g, card, stackTrigger(g.cardData[card.cardId], card.ability!)!)).toBe(2);
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 4 });
+    expect(() => answer(g, true, 3)).toThrow(/entre 0 et 2/);
+    const hand = g.players.p1!.zones.hand.length;
+    expect(answer(g, true, 2).players.p1!.zones.hand.length).toBe(hand + 2);
+  });
+
+  it("le bot paie le plus grand X possible", async () => {
+    const { stackDecision } = await import("../src/bot.js");
+    let g = archenemyGame(["Which of You Burns Brightest?"], { sharedTeamLife: false });
+    g = askedToPay(g, 3, [{ kind: "player", id: "p2" }]);
+    expect(stackDecision(g, "p1")).toMatchObject({ type: "decideOptional", accept: true, x: 3 });
+  });
+});
