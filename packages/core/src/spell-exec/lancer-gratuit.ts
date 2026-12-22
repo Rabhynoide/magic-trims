@@ -1,7 +1,7 @@
 import { editCard } from "../etat-copie.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { askReplacementChoice } from "../replacement.js";
-import { addRevealed, applySpellEffects, cardName, log, moveCardTo, plural } from "../reducer.js";
+import { addRevealed, applySpellEffects, cardName, log, moveCardTo, opponentsOf, plural } from "../reducer.js";
 import { shuffleInPlace } from "../rng.js";
 import type { CardInstance, CardInstanceId } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -25,6 +25,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   // Les cartes d'où l'on choisit, et celles qui suivent `rest` (« the rest ») : regardées, révélées ou exilées par l'effet.
   let pool: CardInstanceId[] = [];
   if (effect.from === "hand") pool = [...caster.zones.hand];
+  else if (effect.from === "opponentsHands") pool = opponentsOf(g, caster.id).flatMap((p) => p.zones.hand);
   else if (effect.from === "graveyard") pool = [...caster.zones.graveyard];
   else if (effect.from === "graveyards") pool = g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard);
   else if (effect.from === "thisWay") pool = (state.revealHits?.length ? state.revealHits : state.exiledThisWay).filter((id) => g.cards[id]?.zone === "exile");
@@ -54,6 +55,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     const line = typeOf(x);
     if (/\bLand\b/.test(line) && !/\/\//.test(line)) return false;
     if (f.types && !typeLineMatches(line, f.types)) return false;
+    if (f.notTypes && typeLineMatches(line, f.notTypes)) return false;
     if (f.subtype && !new RegExp(`\\b${f.subtype}\\b`).test(line)) return false;
     const mv = d.manaValue ?? 0;
     if (f.mv && !(f.mv.cmp === "lt" ? mv < bound : f.mv.cmp === "eq" ? mv === bound : f.mv.cmp === "ge" ? mv >= bound : mv <= bound)) return false;
