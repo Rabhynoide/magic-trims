@@ -523,7 +523,7 @@ export function lireAnimation(c: Lecture): boolean {
     const ofPlayer = m[6] ? /^(?:all |each )?(.+?) target (player|opponent) controls?$/i.exec(m[6]) : null;
     const filter = parsePermanentFilter(ofPlayer ? ofPlayer[1]!.replace(/^creatures$/i, "creature") : (m[2] ?? m[5] ?? m[6])!);
     const count = m[4] ? NUMBER_WORDS[m[4].toLowerCase()]! : 1;
-    if (filter && filter.types.includes("creature") && !(ofPlayer && filter.controller) && (!m[9] || !m[6])) {
+    if (filter && filter.types.includes("creature") && !(ofPlayer && filter.controller) && (!m[9] || !ofPlayer)) {
       if (m[2] || m[4]) {
         for (let k = 0; k < count; k++) {
           const t = target({ label: permanentLabel(filter), permanent: filter, ...(m[4] ? { distinct: true } : {}), ...(m[3] ? { upTo: true } : {}) });
@@ -533,6 +533,8 @@ export function lireAnimation(c: Lecture): boolean {
       } else {
         result.effects.push({ type: "setBasePT", filter, power: pt(m[7]!), toughness: pt(m[8]!), ...next, ...(ofPlayer ? { ofTarget: result.targets.length } : {}) });
         if (ofPlayer) target(playerTarget(ofPlayer[2]!));
+        // You Exist Only to Amuse : « creatures your opponents control have base power and toughness 1/1 and lose all abilities ».
+        if (m[9]) result.effects.push({ type: "loseAllAbilities", filter, ...next });
       }
       return true;
     }

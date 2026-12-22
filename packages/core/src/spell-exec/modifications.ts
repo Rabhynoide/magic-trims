@@ -211,10 +211,10 @@ export function applyModificationsEffect(c: EffectContext, effect: Effect): bool
     }
     case "loseAllAbilities": {
       // 613.1f : couche 6 ; l'objet touché est fixé à la résolution (611.2c).
-      const c = card(effect.target);
-      if (!c || c.zone !== "battlefield") break;
-      addContinuousEffect(g, { layer: 6, duration: effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: [c.instanceId], mod: { kind: "loseAllAbilities" } });
-      log(g, null, `${cardName(g, c)} perd toutes ses capacités ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
+      const list = (effect.filter ? allMatching(effect.filter) : [card(effect.target!)]).filter((c): c is CardInstance => !!c && c.zone === "battlefield");
+      if (list.length === 0) break;
+      addContinuousEffect(g, { layer: 6, duration: effect.duration === "untilYourNextTurn" ? { type: "untilTurnOf", playerId: caster.id } : { type: "endOfTurn" }, affected: list.map((c) => c.instanceId), mod: { kind: "loseAllAbilities" } });
+      log(g, null, `${list.map((c) => cardName(g, c)).join(", ")} ${list.length > 1 ? "perdent" : "perd"} toutes ses capacités ${effect.duration === "untilYourNextTurn" ? `jusqu'au prochain tour de ${caster.name}` : "jusqu'à la fin du tour"}.`);
       break;
     }
     case "doublePt": {

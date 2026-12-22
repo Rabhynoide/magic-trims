@@ -59,7 +59,7 @@ export type EffectPart6 =
    */
   | { type: "setBasePT"; /** Belligerent Yearling : « this creature's base power become equal to that creature's power » (la source seule, sa force de base seulement ; avec `toughness`, Eldrazi Mimic : la force et l'endurance). */ selfPowerOnly?: boolean; target?: number; filter?: PermanentFilter; exceptSelf?: boolean; power?: Amount; toughness?: Amount; fromSource?: boolean; /** Mass Diminish : « creatures target player controls » (numéro de la cible joueur). */ ofTarget?: number; /** Mirror Entity : « … and gain all creature types » (couche 4, mêmes objets et même durée). */ allCreatureTypes?: boolean }
   /** Warkite Marauder : « target creature … loses all abilities … until end of turn » (couche 6, 613.1f ; effet stocké, 611.2c). */
-  | { type: "loseAllAbilities"; target: number }
+  | { type: "loseAllAbilities"; target?: number; /** You Exist Only to Amuse : « creatures your opponents control … lose all abilities » (sans cible). */ filter?: PermanentFilter }
   | { type: "pumpEvent"; power: number; toughness: number; keywords?: string[]; lose?: string[]; /** Hunter's Axe : « it gains your choice of trample or deathtouch until end of turn » : le contrôleur choisit à la résolution (`keywords` reçoit le choix). */ chooseKeyword?: string[]; /** Razorfield Ripper : « it gets +X/+X until end of turn, where X is … ». */ x?: { amount: Amount; power: boolean; toughness: boolean } }
   /** Frontier Warmonger : « those creatures gain menace until end of turn » : les créatures de l'événement regroupé (`ability.batch`). */
   | { type: "pumpBatch"; power: number; toughness: number; keywords: string[] }

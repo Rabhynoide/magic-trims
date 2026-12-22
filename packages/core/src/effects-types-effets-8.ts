@@ -45,6 +45,14 @@ export type EffectPart8 =
   | { type: "searchHands"; others: number; you: number }
   /** Only I Know What Awaits : pour chaque type de carte parmi les permanents adverses, une carte de permanent de ce type, de la main au champ de bataille. */
   | { type: "putFromHandPerType" }
+  /** Chaos Is My Plaything : chaque joueur révèle jusqu'à une carte de permanent, la met sur le champ de bataille et le reste dessous au hasard. */
+  | { type: "eachRevealPermanent" }
+  /** I Am Never Alone : un jeton copie de son commandant (où qu'il soit), sauf qu'il n'est pas légendaire. */
+  | { type: "copyCommander"; except?: CopyExcept }
+  /** Your Own Face Mocks You : un jeton copie de chaque cible à partir de `first`, puis assez de jetons `fill` pour que `total` jetons aient été créés. */
+  | { type: "copyTargetsFill"; first: number; total: number; fill: Effect }
+  /** The Dead Shall Serve : les cartes de cimetière ciblées arrivent sous le contrôle du lanceur ; `attackOwner` : elles attaquent leur propriétaire à chaque combat si possible (508.1d). */
+  | { type: "reanimateTargets"; first: number; attackOwner?: boolean }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
   | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */

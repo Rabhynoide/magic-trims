@@ -5,7 +5,7 @@ import { nextRandom } from "./rng.js";
 import { type ManaType } from "./mana.js";
 import { spellEffectsOf, modesMax, type Effect, type SpellEffects, type Target, type CopyExcept } from "./effects.js";
 import { colorsOfCost, manaValueOfCost } from "./triggers.js";
-import { unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
+import { staticConditionHolds, unlockReduction, suspendInfo, kickerInfo, prototypeInfo } from "./statics.js";
 import { addContinuousEffect, memoInScope, nextTimestamp } from "./layers.js";
 import { HIDDEN_ORDERED_ZONES, type CardData, type CardInstance, type CardInstanceId, type CastRecord, type EffectDuration, type GameState, type PlayerId, type Zone } from "./types.js";
 import { ActionError } from "./reducer-types.js";
@@ -157,13 +157,24 @@ export function modesAlreadyChosen(g: GameState, source: CardInstance | undefine
 }
 
 
+/** You Exist Only to Amuse : « If you control six or more lands, choose both instead » : tous les modes sont pris, il n'y a rien à choisir. */
+function allModesForced(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
+  const modes = effects.modes;
+  if (!modes?.allIf) return false;
+  if (instance.modes) return !!instance.modes.chosen;
+  if (!staticConditionHolds(g, modes.allIf, (instance.ability && g.cards[instance.ability.sourceId]) || instance)) return false;
+  editCardOf(g, instance).modes = { chosen: modes.list.map((_, i) => i) };
+  return true;
+}
+
+
 /**
  * 700.2b : une capacité déclenchée modale attend le choix de ses modes dès sa mise sur la pile. Pas pour un mode tiré au
  * hasard (700.2), ni pour un choix fait à la résolution qui n'est pas un mode (Jinxed Choker, 608.2d), ni quand tous les modes « that hasn't been chosen » sont déjà pris (Kimoyo Beads) : la résolution s'en charge.
  */
 export function modalAtStack(g: GameState, instance: CardInstance, effects: SpellEffects): boolean {
   const modes = effects.modes;
-  if (!modes || modes.random || modes.atResolution) return false;
+  if (!modes || modes.random || modes.atResolution || allModesForced(g, instance, effects)) return false;
   if (modes.exclusive && instance.ability && modesAlreadyChosen(g, g.cards[instance.ability.sourceId], modes).length >= modes.list.length) return false;
   return true;
 }
@@ -171,7 +182,7 @@ export function modalAtStack(g: GameState, instance: CardInstance, effects: Spel
 
 /** Un sort ou une capacité modale (« Choose one or more — ») attend le choix de son contrôleur. */
 export function startModes(g: GameState, card: CardInstance, effects: SpellEffects): boolean {
-  if (!effects.modes || card.modes?.chosen) return false;
+  if (!effects.modes || card.modes?.chosen || allModesForced(g, card, effects)) return false;
   // Kimoyo Beads : tous les modes ont déjà été choisis, rien à faire.
   const done = effects.modes.exclusive && card.ability ? modesAlreadyChosen(g, g.cards[card.ability.sourceId], effects.modes) : [];
   if (effects.modes.exclusive && done.length >= effects.modes.list.length) {

@@ -173,7 +173,7 @@ export function lireRevelationRedirection(c: Lecture): boolean {
     const filter = parsePermanentFilter(m[2]!);
     if (filter) {
       const first = result.targets.length;
-      for (let i = 0; i < (amount(m[1]!) as number); i++) target({ label: permanentLabel(filter), permanent: filter, upTo: true });
+      for (let i = 0; i < (amount(m[1]!) as number); i++) target({ label: permanentLabel(filter), permanent: filter, upTo: true, distinct: true });
       c.chosenGroup = Array.from({ length: (amount(m[1]!) as number) }, (_, i) => first + i);
       return true;
     }
