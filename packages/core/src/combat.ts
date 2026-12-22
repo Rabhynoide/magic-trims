@@ -14,6 +14,10 @@ export interface CombatState {
   attackersDeclared: boolean;
   /** Attaquant → joueur attaqué. */
   attackers: Record<CardInstanceId, PlayerId>;
+  /** Attaquants retirés du combat → le joueur qu'ils attaquaient (508.5a : « defending player » reste ce joueur). */
+  formerAttackers?: Record<CardInstanceId, PlayerId>;
+  /** Bloqueurs retirés du combat → l'attaquant qu'ils bloquaient (Brimaz mort en réponse : « that creature » reste cet attaquant, 608.2h). */
+  formerBlockers?: Record<CardInstanceId, CardInstanceId>;
   /** Créatures déclarées attaquantes pendant ce combat (508.1), même retirées ensuite (Kytheon : « attacked this combat »). */
   declared?: CardInstanceId[];
   /** Enrôlement (702.154c) : attaquant → la créature qu'il a enrôlée pendant ce combat. */

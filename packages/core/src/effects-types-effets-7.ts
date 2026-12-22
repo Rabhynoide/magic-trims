@@ -191,6 +191,6 @@ export type EffectPart7 =
   /** « Sacrifice ~. » */
   | { type: "sacrificeSelf"; thenDamage?: number }
   /** Archenemy (701.33) : « abandon this scheme » : la machination « Ongoing » source retourne face cachée sous la pioche de machinations (Mine Is the Only Truth). */
-  | { type: "abandonScheme" }
+  | { type: "abandonScheme"; /** « at end of combat » (Nature Shields Its Own) : capacité retardée (603.7). */ atEndOfCombat?: boolean }
   /** Siège vaincu (310.12b) : il est exilé, puis son contrôleur peut le lancer transformé sans payer son coût. */
   | { type: "siegeDefeated" };

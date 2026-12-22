@@ -64,6 +64,10 @@ export function newCombat(): CombatState {
 
 /** Une créature cesse d'attaquer (et de viser un planeswalker ou une bataille). */
 export function removeAttacker(combat: CombatState, id: CardInstanceId): void {
+  const defender = combat.attackers[id];
+  if (defender) (combat.formerAttackers ??= {})[id] = defender;
+  const blocked = combat.blockers[id];
+  if (blocked) (combat.formerBlockers ??= {})[id] = blocked;
   delete combat.attackers[id];
   delete combat.attackTargets?.[id];
 }

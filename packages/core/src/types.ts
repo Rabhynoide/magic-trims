@@ -11,7 +11,7 @@ import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js
 import type { TriggerEvent } from "./triggers.js";
 import type { GraveyardReplace, SpellClass } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
-import type { ManaPool, ManaType } from "./mana.js";
+import type { ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
 
 /** Données d'une carte, issues de Scryfall (sous-ensemble utile au jeu). */
@@ -799,6 +799,8 @@ export interface StackAbility {
 export interface PlayerState {
   /** Plots That Span Centuries : nombre de fois où « the next time you would set a scheme in motion, set three … instead » attend encore (614.1a). */
   tripleSchemes?: number;
+  /** Numéro du dernier tour terminé de ce joueur (I Bask in Your Silent Awe : « since your last turn ended »). */
+  lastTurnEnded?: number;
   id: PlayerId;
   name: string;
   /** Dos de carte choisi par ce joueur (`sleeve.ts`), vu de tous ; affichage seulement. */
@@ -1172,6 +1174,8 @@ export interface GameState {
   timestampCounter?: number;
   /** Effets continus créés par un sort ou une capacité résolus (611.2) : couche, horodatage, durée, objets touchés. */
   continuousEffects?: ContinuousEffect[];
+  /** A Display of My Dark Power : du mana en plus quand un terrain est engagé pour du mana, jusqu'au prochain tour de `controllerId` (611.2b). */
+  manaTapEffects?: { controllerId: PlayerId; effect: ManaTapEffect }[];
   manaBonuses?: { turn: number; subtype: string; mana: ManaType }[];
   /**
    * Actions retardées sur des objets précis (603.7) : « Exile it at the beginning of the next end step », « Return that card to the battlefield

@@ -413,6 +413,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   // Loot Dispute : « Whenever you attack the player who has the initiative » (725).
   if (/^you attack the player who has the initiative$/i.test(t)) return { on: "attack", whose: "you", defender: "initiative" };
   if (/^one or more creatures attack one of your opponents or a planeswalker they control$/i.test(t)) return { on: "attack", whose: "any", perOpponentDefender: true };
+  // Nature Shields Its Own : « four or more creatures attack you » (le joueur lui-même, pas ses planeswalkers).
+  if ((m = /^(two|three|four|five) or more creatures attack you$/i.exec(t))) return { on: "attack", whose: "any", defender: "you", playerOnly: true, min: NUMBER_WORDS[m[1]!.toLowerCase()]! };
   if (/^you attack a player$/i.test(t)) return { on: "attackPlayer", whose: "you" };
   // Demonic Covenant : « one or more Demons you control attack a player » (une fois par joueur attaqué, 508.3e).
   if ((m = /^one or more (.+?) you control attack a player$/i.exec(t))) {

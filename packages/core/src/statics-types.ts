@@ -490,8 +490,8 @@ export type StaticAbility =
   | { kind: "castWhen"; steps?: string[]; turn?: "you" | "opponent"; attacked?: boolean; when?: StaticCondition; label: string }
   /** « Each opponent can cast spells only any time they could cast a sorcery » (Teferi, Mage of Zhalfir), « Players can cast spells only during their own turns » (Dosan). */
   | { kind: "castTiming"; who: "opponents" | "players"; mode: "sorcery" | "ownTurn" }
-  /** « You can't cast more than one spell each turn. » */
-  | { kind: "oneSpellPerTurn" }
+  /** « You can't cast more than one spell each turn. » ; `opponents` : « Each opponent can't cast more than one spell each turn. » (I Bask in Your Silent Awe). */
+  | { kind: "oneSpellPerTurn"; opponents?: boolean }
   /** « If a source would deal damage to you, it deals double that damage to you instead. » (`self` : à ce permanent) */
   | { kind: "doubleDamage"; self: boolean }
   /** « Prevent all damage that would be dealt to you. » ; `counter` : Nine Lives (un marqueur à la place). */

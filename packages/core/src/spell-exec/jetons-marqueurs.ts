@@ -590,6 +590,7 @@ export function applyJetonsMarqueursEffect(c: EffectContext, effect: Effect): bo
       for (const { owner, n } of (effect.who ? whoOf(effect.who) : [caster]).map((o) => ({ owner: o, n: amountOf(effect.count, o) }))) {
         makeTokens(effect.token, [owner], n, effect.tapped, {
           ...(effect.attacking ? { attacking: true, ...(effect.attackingEvent && ability?.eventPlayerId ? { defender: ability.eventPlayerId } : {}) } : {}),
+          ...(effect.blockingEvent && ability?.eventCardId ? { blocks: g.combat?.blockers[ability.eventCardId] ?? g.combat?.formerBlockers?.[ability.eventCardId] ?? ability.eventCardId } : {}),
           ...(effect.exileEndOfCombat ? { exileEndOfCombat: true } : {}),
           ...(effect.gainsHaste ? { gainsHaste: effect.gainsHaste } : {}),
           ...(effect.sizeX !== undefined ? { sizeX: amountOf(effect.sizeX) } : {}),

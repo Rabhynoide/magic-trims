@@ -2,7 +2,10 @@ import { editCard } from "../etat-copie.js";
 import { askReplacementChoice } from "../replacement.js";
 import type { CopyExcept, Effect } from "../effects.js";
 import { typeFr } from "../reducer-effets.js";
-import { addRevealed, announceReveal, applySpellEffects, cardName, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, currentTypeLine, drawCards, eachSearchKey, emit, emitEnters, giveControl, log, moveCardTo, names, newInstance, opponentsOf, plural, sacrificeOrder, shuffleLibrary, tokenCount } from "../reducer.js";
+import { lifeLocked } from "../reducer-permanents.js";
+import { addRevealed, announceReveal, applySpellEffects, cardName, changeLife, copiable, copyDataWith, copyTokenKind, copyTokenReplacement, currentTypeLine, drawCards, eachSearchKey, emit, emitEnters, giveControl, log, moveCardTo, names, newInstance, opponentsOf, plural, sacrificeOrder, shuffleLibrary, tokenCount } from "../reducer.js";
+import { areTeammates, lifeSharers } from "../modes.js";
+import { cantGainLife } from "../statics.js";
 import { shuffleInPlace } from "../rng.js";
 import type { CardInstance, CardInstanceId, PlayerId, PlayerState } from "../types.js";
 import type { EffectContext } from "./context.js";
@@ -215,6 +218,79 @@ export function applyChoixTableEffect(c: EffectContext, effect: Effect): boolean
         if (effect.attackOwner) (g.forcedPlayerAttacks ??= []).push({ creatureId: put.instanceId, defender: put.ownerId, turn: g.turn.number, eachCombat: true });
         log(g, null, `${name} arrive sur le champ de bataille sous le contrôle de ${caster.name}${effect.attackOwner ? ` et attaque ${g.players[put.ownerId]!.name} à chaque combat si possible` : ""}.`);
       }
+      break;
+    }
+    case "manaTapUntilNextTurn":
+      (g.manaTapEffects ??= []).push({ controllerId: caster.id, effect: effect.effect });
+      log(g, null, `${sourceName} : jusqu'au prochain tour de ${caster.name}, chaque terrain engagé pour du mana donne un mana de plus.`);
+      break;
+    case "facePiles": {
+      const looked = caster.zones.library.slice(0, effect.count);
+      const foes = opponentsOf(g, caster.id);
+      if (looked.length === 0) break;
+      const down: CardInstanceId[] = [];
+      const up: CardInstanceId[] = [];
+      looked.forEach((id, k) => {
+        const where = askReplacementChoice(caster.id, `${sourceName} : ${cardName(g, g.cards[id]!)} (carte ${k + 1} sur ${looked.length}) : dans quel tas ?`, [{ id: "down", label: "Tas face cachée" }, { id: "up", label: "Tas face visible" }], k % 2 === 0 ? "down" : "up", true);
+        (where === "down" ? down : up).push(id);
+      });
+      if (up.length > 0) {
+        for (const id of up) addRevealed(g, g.cards[id]!, g.turnOrder);
+        announceReveal(g, caster.id, up);
+      }
+      const upNames = up.map((id) => cardName(g, g.cards[id]!)).join(", ") || "vide";
+      log(g, null, `${caster.name} sépare ${plural(looked.length, "carte")} en deux tas : ${down.length} face cachée, ${up.length} face visible (${upNames}).`);
+      let kept = down;
+      if (foes.length > 0) {
+        const foe = foes.length === 1 ? foes[0]!.id : askReplacementChoice(caster.id, `${sourceName} : quel adversaire choisit le tas ?`, foes.map((p) => ({ id: p.id, label: p.name })), foes[0]!.id);
+        const pick = askReplacementChoice(foe, `${sourceName} : quel tas ${caster.name} met-il dans sa main ?`, [{ id: "down", label: `Tas face cachée : ${plural(down.length, "carte")}` }, { id: "up", label: `Tas face visible : ${upNames}` }], up.length <= down.length ? "up" : "down");
+        kept = pick === "down" ? down : up;
+        log(g, null, `${g.players[foe]!.name} choisit le tas face ${kept === down ? "cachée" : "visible"}.`);
+      }
+      // « in any order » (401.4) : ordre choisi par le contrôleur, sans que les autres le voient.
+      const left = [...(kept === down ? up : down)];
+      const rest: CardInstanceId[] = [];
+      while (left.length > 1) {
+        const id = askReplacementChoice(caster.id, `${sourceName} : cartes mises au-dessous de ta bibliothèque : choisis la plus haute parmi celles qui restent (place ${rest.length + 1})`, left.map((x) => ({ id: x, label: cardName(g, g.cards[x]!) })), left[0]!, true);
+        rest.push(id);
+        left.splice(left.indexOf(id), 1);
+      }
+      for (const id of kept) moveCardTo(g, id, "hand", "top");
+      for (const id of [...rest, ...left]) moveCardTo(g, id, "library", "bottom");
+      log(g, null, `${caster.name} met ${plural(kept.length, "carte")} dans sa main et ${rest.length + left.length} au-dessous de sa bibliothèque.`);
+      break;
+    }
+    case "redistributeLife": {
+      // Une ligne par joueur, ou par équipe qui partage ses points de vie ; celle du contrôleur choisit en premier.
+      const units: PlayerState[][] = [];
+      for (const id of [caster.id, ...g.turnOrder]) {
+        if (g.players[id]!.hasConceded || units.some((u) => u.some((p) => p.id === id))) continue;
+        units.push(lifeSharers(g, id).filter((p) => !p.hasConceded));
+      }
+      const totals = units.map((u) => u[0]!.life);
+      // 119.7, 119.8 : un joueur qui ne peut pas gagner (perdre) de points de vie ne peut pas recevoir un total plus haut (plus bas).
+      const can = (i: number, value: number) => {
+        const id = units[i]![0]!.id;
+        if (value === totals[i]) return true;
+        return !lifeLocked(g, id) && (value > totals[i]! ? !units[i]!.some((p) => cantGainLife(g, p.id)) : !units[i]!.some((p) => p.cantLoseLifeTurn === g.turn.number));
+      };
+      const feasible = (i: number, left: number[]): boolean => i >= units.length || left.some((v, k) => can(i, v) && feasible(i + 1, left.filter((_, j) => j !== k)));
+      const left = [...totals];
+      const given: number[] = [];
+      units.forEach((u, i) => {
+        const values = [...new Set(left)].filter((v) => can(i, v) && feasible(i + 1, left.filter((_, j) => j !== left.indexOf(v)))).sort((a, b) => b - a);
+        // Le bot garde le plus haut total pour son camp, et laisse les plus bas aux adversaires.
+        const best = u[0]!.id === caster.id || areTeammates(g, u[0]!.id, caster.id) ? values[0]! : values.at(-1)!;
+        const pick = values.length === 1 ? values[0]! : Number(askReplacementChoice(caster.id, `${sourceName} : quel total de vie pour ${names(u)} (${totals[i]} actuellement) ?`, values.map((v) => ({ id: String(v), label: v === totals[i] ? `${v} (inchangé)` : String(v) })), String(best)));
+        given.push(pick);
+        left.splice(left.indexOf(pick), 1);
+      });
+      if (given.every((v, i) => v === totals[i])) {
+        log(g, null, `${caster.name} ne redistribue aucun total de vie.`);
+        break;
+      }
+      log(g, null, `${caster.name} redistribue les totaux de vie : ${units.map((u, i) => `${names(u)} ${given[i]}`).join(", ")}.`);
+      units.forEach((u, i) => changeLife(g, u[0]!.id, given[i]! - totals[i]!));
       break;
     }
     default:

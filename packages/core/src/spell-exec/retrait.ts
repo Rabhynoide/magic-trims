@@ -578,6 +578,12 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
       break;
     }
     case "abandonScheme": {
+      if (effect.atEndOfCombat) {
+        const id = ability?.sourceId ?? source.instanceId;
+        (g.delayedTriggers ??= []).push({ text: "At end of combat, abandon ~.", sourceId: id, controllerId: caster.id, cardId: id, step: "endCombat", playerId: g.turn.activePlayerId });
+        log(g, null, `${sourceName} sera abandonnée à la fin du combat.`);
+        break;
+      }
       // 701.33 : seule une machination « Ongoing » face visible peut être abandonnée ; « If you do » (`ifPaid`) suit.
       if (abandonScheme(g, ability?.sourceId ?? source.instanceId)) {
         state.paid = true;

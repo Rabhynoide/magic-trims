@@ -294,13 +294,14 @@ export function lireJetonsMarqueurs(c: Lecture): boolean {
     result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: false, mustAttackEachOpponent: true });
     return true;
   }
-  if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking( that player)?)?$`, "i").exec(s))) {
+  if ((m = new RegExp(`^create ${NUM} (tapped )?(.+?)( that(?:'s| are) tapped and attacking( that player)?| that(?:'s| are) blocking that creature)?$`, "i").exec(s))) {
     const token = parseToken(m[3]!);
+    const blocking = / blocking that creature$/i.test(m[4] ?? "");
     if (!token) {
       result.unknown.push(sentence);
       return true;
     }
-    result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || !!m[4], ...(m[4] ? { attacking: true } : {}), ...(m[5] ? { attackingEvent: true } : {}) });
+    result.effects.push({ type: "token", count: amount(m[1]!), token, tapped: !!m[2] || (!!m[4] && !blocking), ...(blocking ? { blockingEvent: true } : m[4] ? { attacking: true } : {}), ...(m[5] ? { attackingEvent: true } : {}) });
     return true;
   }
   return false;

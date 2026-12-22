@@ -6,7 +6,7 @@ import { creatureStats, hasKeyword, isCreature } from "../combat.js";
 import { type Effect, type PermanentFilter, type Target, type ThisWay, type TokenSpec, type Who, matchesPermanent, resolveAmount, typeLineMatches, withThresholdBounds } from "../effects.js";
 import { type Duration } from "../effects-types.js";
 import { isManaType } from "../mana.js";
-import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
+import { attackDefender, defendingPlayerOf, cardName, villainChoosers, currentTypeLine, emit, emitEnters, grantKeywords, log, moveCardTo, newInstance, opponentsOf, playersWithMoreLands, replaceDestruction, tokenCount, tokenReplacement, registerTokenData } from "../reducer.js";
 import { askReplacementChoice } from "../replacement.js";
 import { type DamageSource, stateOf, devotionBonus, sourceLastKnown, colorsAmongPermanents, countValue, greatestCommonTypeCount, hasCreatureType, partySize, sharesCreatureType, typeLineHasCreatureType, cardTypeLine } from "../statics.js";
 import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState, Zone } from "../types.js";
@@ -508,7 +508,7 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
     }
     state.lastObjects.push(id);
   };
-  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
+  const makeTokens = (original: TokenSpec, owners: PlayerState[], n: number, tapped: boolean, combat: { attacking?: boolean; /** L'attaquant que le jeton bloque en arrivant (509.4). */ blocks?: CardInstanceId; defender?: PlayerId; /** « … or a planeswalker they control » : le contrôleur du jeton choisit entre ce joueur et l'un de ses planeswalkers (508.4). */ orPlaneswalker?: boolean; exileEndOfCombat?: boolean; gainsHaste?: { duration?: Extract<Duration, "forever"> }; sizeX?: number; goadWhileSource?: boolean; /** « … that attacks that player each combat if able » (508.1d). */ mustAttack?: PlayerId } = {}) => {
     // Divine Visitation : un seul propriétaire à la fois ; on traite les autres un par un.
     if (owners.length > 1) {
       for (const o of owners) makeTokens(original, [o], n, tapped, combat);
@@ -548,6 +548,17 @@ export function makeEffectContext(g: GameState, source: CardInstance, effects: E
             const pick = askReplacementChoice(owner.id, `${cardName(g, instance)} : attaquer ${g.players[defender]!.name} ou l'un de ses planeswalkers ?`, [{ id: defender, label: g.players[defender]!.name }, ...walkers.map((id) => ({ id, label: cardName(g, g.cards[id]!) }))], defender);
             if (pick !== defender) (g.combat.attackTargets ??= {})[instance.instanceId] = pick;
           }
+        }
+        // 506.3e : il ne bloque que si cet attaquant attaque encore son contrôleur, l'un de ses planeswalkers ou une bataille qu'il protège.
+        if (combat.blocks && g.combat && !original.notCreature && g.combat.attackers[combat.blocks] === owner.id) {
+          g.combat.blockers[instance.instanceId] = combat.blocks;
+          // 509.3c, 509.3d : l'attaquant devient bloqué (une fois) ; le jeton n'a pas « bloqué » (509.3a : pas de déclencheur « blocks »).
+          emit(g, { type: "blockedBy", cardId: combat.blocks, blockerId: instance.instanceId });
+          if (!g.combat.blocked.includes(combat.blocks)) {
+            g.combat.blocked.push(combat.blocks);
+            emit(g, { type: "blocked", cardId: combat.blocks });
+          }
+          log(g, null, `${cardName(g, instance)} bloque ${cardName(g, g.cards[combat.blocks]!)}.`);
         }
         if (combat.exileEndOfCombat && g.combat) (g.endOfCombatExile ??= []).push(instance.instanceId);
         if (combat.gainsHaste && combat.gainsHaste.duration !== "forever") grantKeywords(g, instance, ["haste"]);

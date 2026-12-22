@@ -190,7 +190,7 @@ function permanentLineStatus(line: string, typeLine: string, name: string): Line
 }
 
 /** Statiques que le moteur applique depuis la zone de commandement (emblème, machination face visible : `commandObjectsOf`, `emblems`). */
-const COMMAND_ZONE_STATICS = new Set<StaticAbility["kind"]>(["choosePlayers", "cantAttackYou", "noUntapGroup", "anthem", "costReduction", "extraLandPlays", "preventSome", "preventToYou", "doubleDamage", "othersEnterWithCounters", "loyaltyAtInstant", "groupDuty", "attackTax", "flashFor", "untapEachOtherTurn"]);
+const COMMAND_ZONE_STATICS = new Set<StaticAbility["kind"]>(["choosePlayers", "oneSpellPerTurn", "cantAttackYou", "noUntapGroup", "anthem", "costReduction", "extraLandPlays", "preventSome", "preventToYou", "doubleDamage", "othersEnterWithCounters", "loyaltyAtInstant", "groupDuty", "attackTax", "flashFor", "untapEachOtherTurn"]);
 
 function faceSupport(typeLine: string, oracleText: string, name: string): { known: number; unknown: string[] } {
   if (RE_EPHEMERE_RITUEL.test(typeLine)) {

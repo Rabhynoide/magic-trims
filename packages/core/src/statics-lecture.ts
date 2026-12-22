@@ -568,6 +568,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (when && classes) return { kind: "flashFor", types: [], ...(classes.length > 0 ? { classes } : {}), when };
   }
   if (/^you can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn" };
+  if (/^(?:each opponent|your opponents) can't cast more than one spell each turn$/i.test(l)) return { kind: "oneSpellPerTurn", opponents: true };
   // Voice of Victory : « Your opponents can't cast spells during your turn. »
   if ((m = /^during your turn, your opponents can't cast spells or activate abilities of ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:, (?:or )?| or )?(?:(?:artifacts|creatures|enchantments|lands|planeswalkers)(?:, (?:or )?| or )?)*)$/i.exec(l))) {
     return { kind: "opponentsCantCastOnYourTurn", abilitiesOf: m[1]!.toLowerCase().split(/,? or |, /).map((t) => t.trim().replace(/s$/, "")).filter(Boolean) };

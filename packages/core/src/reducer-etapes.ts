@@ -30,6 +30,7 @@ export function startTurn(g: GameState, playerId: PlayerId, extra = false): void
   const counts = Object.values(g.players).map((p) => ({ id: p.id, n: p.castHistory?.turn === g.turn.number ? p.castHistory.spells.length : 0 }));
   const previousActive = g.turn.activePlayerId;
   g.lastTurnSpells = { turn: g.turn.number, total: counts.reduce((s, c) => s + c.n, 0), max: Math.max(0, ...counts.map((c) => c.n)), byActive: counts.find((c) => c.id === previousActive)?.n ?? 0 };
+  for (const p of activePlayers(g)) p.lastTurnEnded = g.turn.number;
   // 800.4m : les effets « jusqu'au prochain tour » d'un joueur parti durent jusqu'au moment où son tour aurait commencé.
   if (!extra) {
     const order = g.turnOrder;
@@ -142,6 +143,10 @@ export function enterStep(g: GameState, step: TurnStep): void {
     if (g.playerBans) {
       g.playerBans = g.playerBans.filter((b) => !active.includes(b.untilTurnOf));
       if (g.playerBans.length === 0) delete g.playerBans;
+    }
+    if (g.manaTapEffects) {
+      g.manaTapEffects = g.manaTapEffects.filter((e) => !active.includes(e.controllerId));
+      if (g.manaTapEffects.length === 0) delete g.manaTapEffects;
     }
     if (g.attackDirection && active.includes(g.attackDirection.controllerId)) delete g.attackDirection;
     for (const pid of g.turnOrder) {

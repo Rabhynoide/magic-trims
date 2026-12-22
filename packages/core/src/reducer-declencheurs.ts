@@ -232,7 +232,7 @@ export function flushTriggers(g: GameState): boolean {
           if (!conditionMatches(g, trigger.condition, event, card) || repeatedTeamStep(g, trigger, event)) return;
           if (trigger.ifUntapped && card.tapped) return;
           if (trigger.ifTapped && !card.tapped) return;
-          if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : undefined, "playerId" in event ? event.playerId : undefined)) return;
+          if (trigger.onlyIf && !triggerConditionHolds(g, trigger.onlyIf, card.controllerId, "cardId" in event ? event.cardId : event.type === "unblocked" ? event.cardIds[0] : undefined, "playerId" in event ? event.playerId : undefined)) return;
           // 603.4 / 603.10a : une source partie avec l'événement est lue telle qu'elle était sur le champ de bataille.
           const lookback = card.zone !== "battlefield" && (event.type === "dies" || event.type === "leaves" || event.type === "unattached") && card.lastKnown && (card.moves ?? 0) === card.lastKnown.moves + 1 ? card.lastKnown : undefined;
           if (trigger.ifState && !ifStateHolds(g, trigger.ifState, card.controllerId, card.instanceId, "cardId" in event ? event.cardId : undefined, lookback)) return;
@@ -279,6 +279,16 @@ export function flushTriggers(g: GameState): boolean {
             const batch = Object.keys(event.attackers).filter((id) => g.cards[id]?.controllerId === card.controllerId && matchesPermanent(g, g.cards[id]!, f, card.controllerId));
             const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, event, events);
             for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event, trigger, batch: [...batch] });
+            return;
+          }
+          // « Whenever a creature attacks and isn't blocked » : une capacité par attaquant non bloqué (603.2c).
+          if (trigger.condition.on === "unblocked" && trigger.condition.filter && event.type === "unblocked" && event.cardIds.length > 1 && !trigger.oncePerTurn) {
+            for (const id of event.cardIds) {
+              const one = { ...event, cardIds: [id] };
+              if (!conditionMatches(g, trigger.condition, one, card)) continue;
+              const copies = 1 + extraTriggers(g, permanents, card, dataId, faceIndex, one, events);
+              for (let i = 0; i < copies; i++) pending.push({ source: card, dataId, faceIndex, index, controllerId: card.controllerId, event: one, trigger, ...(grantedText ? { grantedText } : {}) });
+            }
             return;
           }
           if (trigger.condition.on === "combatDamage" && trigger.condition.batched && (event.type === "combatDamage" || event.type === "playerDamage")) {

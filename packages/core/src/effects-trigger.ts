@@ -432,6 +432,7 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
   if (/^exile a card from your hand$/i.test(s)) return [{ type: "discardChoose", count: 1, exileLinked: true }];
   if (/^sacrifice ~$/i.test(s)) return [{ type: "sacrificeSelf" }];
   if (/^abandon ~$/i.test(s)) return [{ type: "abandonScheme" }];
+  if (/^abandon ~ at end of combat$/i.test(s)) return [{ type: "abandonScheme", atEndOfCombat: true }];
   if (/^set that scheme in motion again$/i.test(s)) return [{ type: "setSchemeAgain" }];
   if (/^the next time you would set a scheme in motion, set three schemes in motion instead$/i.test(s)) return [{ type: "tripleNextScheme" }];
   // Mardu Blazebringer : « When ~ attacks or blocks, sacrifice it at end of combat. »
