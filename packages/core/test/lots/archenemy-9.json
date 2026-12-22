@@ -1,0 +1,128 @@
+{
+ "lot": "archenemy-9",
+ "titre": "Archenemy, lot 9 : lancer « If you do », adversaire au plus de vie, cimetière ciblé, copie retardée",
+ "moteur": 182,
+ "cartes": [
+  {
+   "carte": {
+    "id": "1c68954c-4bab-4973-9819-ecd084438303",
+    "oracleId": "56528234-46c0-4fba-972a-0c8011996f8d",
+    "name": "The Mirari Conjecture",
+    "manaCost": "{4}{U}",
+    "manaValue": 5,
+    "typeLine": "Enchantment — Saga",
+    "oracleText": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)\nI — Return target instant card from your graveyard to your hand.\nII — Return target sorcery card from your graveyard to your hand.\nIII — Until end of turn, whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy.",
+    "colors": [
+     "U"
+    ],
+    "colorIdentity": [
+     "U"
+    ],
+    "keywords": [],
+    "commanderLegality": "legal",
+    "set": "dom",
+    "collectorNumber": "57",
+    "duelLegality": "legal"
+   },
+   "lecture": [
+    {
+     "triggers": [
+      {
+       "text": "I — Return target instant card from your graveyard to your hand.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         1
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de éphémère de ton cimetière",
+          "graveyard": {
+           "types": [
+            "instant"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "II — Return target sorcery card from your graveyard to your hand.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         2
+        ]
+       },
+       "effects": {
+        "targets": [
+         {
+          "label": "carte de rituel de ton cimetière",
+          "graveyard": {
+           "types": [
+            "sorcery"
+           ],
+           "whose": "you"
+          }
+         }
+        ],
+        "effects": [
+         {
+          "type": "fromGraveyard",
+          "target": 0,
+          "to": "hand"
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      },
+      {
+       "text": "III — Until end of turn, whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy.",
+       "condition": {
+        "on": "chapter",
+        "chapters": [
+         3
+        ]
+       },
+       "effects": {
+        "targets": [],
+        "effects": [
+         {
+          "type": "delayedTrigger",
+          "text": "Whenever you cast an instant or sorcery spell, copy it. You may choose new targets for the copy.",
+          "once": false
+         }
+        ],
+        "unknown": []
+       },
+       "ifUntapped": false,
+       "optional": false
+      }
+     ],
+     "activated": [],
+     "statics": [],
+     "unknown": []
+    }
+   ],
+   "fumee": {
+    "lancee": true,
+    "activee": false
+   }
+  }
+ ]
+}

@@ -577,7 +577,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
     }
     case "abandonScheme": {
       // 701.33 : seule une machination « Ongoing » face visible peut être abandonnée ; « If you do » (`ifPaid`) suit.
-      if (ability && abandonScheme(g, ability.sourceId)) {
+      if (abandonScheme(g, ability?.sourceId ?? source.instanceId)) {
         state.paid = true;
         state.optionalDone = true;
       }

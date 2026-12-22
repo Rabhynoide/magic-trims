@@ -1285,6 +1285,8 @@ export interface GameState {
     randomBottom?: CardInstanceId[];
     /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */
     queue?: CardInstanceId[];
+    /** I Am Duskmourn : « If you do, abandon this scheme » : effets appliqués (même résolution) une fois la carte lancée. */
+    onCast?: { sourceId: CardInstanceId; effects: Effect[] };
     /**
      * Lancer pendant une résolution (608.2g) : la pile jusqu'à l'objet qui se résout. Le sort lancé passe sous les capacités
      * déclenchées mises sur la pile pendant cette résolution (elles attendaient sa fin pour y aller, 603.3).
