@@ -6,6 +6,7 @@ import { areTeammates, lifeSharers, teamOf } from "../modes.js";
 import { addCounters, emitMilled, WORD_OPTION, secretNumberKey, drawCards, sacrificePermanent, cardName, currentTypeLine, moveCardTo, millTop, plural, changeLife, clashResultKey, emit, gameLosers, takeInitiative, ventureInto, voteKey, voteParticipants, creatureDamage, dealDamage, leaveGame, lifelinkGain, log, logGameEnd, names, opponentsOf, targetName, setDayNight, transformPermanent } from "../reducer.js";
 import { nextRandom } from "../rng.js";
 import { tapCard } from "../reducer-permanents.js";
+import { chooseOpponent } from "../reducer-machinations.js";
 import { flipCoin } from "../pile-ou-face.js";
 import { extraDiceFor, sharesCreatureType, staticsOf } from "../statics.js";
 import type { EffectContext } from "./context.js";
@@ -417,6 +418,46 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
         state.paid = state.optionalDone = true;
         break;
       }
+      break;
+    }
+    case "playersMayTapPower": {
+      const base = whoOf(effect.who);
+      const players = g.settings.sharedTurns && effect.who === "event" && base[0] ? teamOf(g, base[0].id).map((id) => g.players[id]!).filter((p) => !p.hasConceded) : base;
+      const power = (id: string) => creatureStats(g, g.cards[id]!).power;
+      const total = (ids: string[]) => ids.reduce((n, id) => n + power(id), 0);
+      const available = players.map((p) => p.zones.battlefield.filter((id) => isCreature(g, g.cards[id]!) && !g.cards[id]!.tapped).sort((a, b) => power(b) - power(a)));
+      const best = (ids: string[]) => total(ids.filter((id) => power(id) > 0));
+      const picked: string[] = [];
+      for (const [i, p] of players.entries()) {
+        // Ce que les coéquipiers suivants peuvent encore ajouter.
+        const later = best(available.slice(i + 1).flat());
+        while (true) {
+          const left = available[i]!.filter((id) => !picked.includes(id));
+          if (left.length === 0 || total(picked) + best(left) + later < effect.power) break;
+          const enough = total(picked) >= effect.power;
+          const answer = askReplacementChoice(
+            p.id,
+            `${sourceName} : engager des créatures (force totale ${total(picked)} sur ${effect.power}) ?`,
+            [{ id: "none", label: enough ? "Valider" : "Ne rien engager de plus" }, ...left.map((id) => ({ id, label: `Engager ${cardName(g, g.cards[id]!)} (force ${power(id)})` }))],
+            enough ? "none" : left[0]!,
+          );
+          if (answer === "none") break;
+          picked.push(answer);
+        }
+      }
+      if (picked.length === 0 || total(picked) < effect.power) break;
+      for (const id of picked) tapCard(g, g.cards[id]!);
+      log(g, null, `${picked.map((id) => cardName(g, g.cards[id]!)).join(", ")} : force totale ${total(picked)}, engagées pour ${sourceName}.`);
+      state.paid = state.optionalDone = true;
+      break;
+    }
+    case "chooseOpponentForSource": {
+      const holder = g.cards[ability?.sourceId ?? source.instanceId];
+      const foes = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));
+      if (!holder || (holder.zone !== "battlefield" && holder.zone !== "command") || foes.length === 0) break;
+      const chosen = chooseOpponent(g, caster.id, sourceName, foes);
+      editCard(g, holder.instanceId).chosenPlayers = [chosen];
+      log(g, null, `${caster.name} choisit ${g.players[chosen]!.name} (${sourceName}).`);
       break;
     }
     case "opponentsMaySacrifice": {

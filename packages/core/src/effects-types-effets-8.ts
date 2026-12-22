@@ -20,6 +20,13 @@ export type EffectPart8 =
    * (`ifPaid`) a lieu et on ne demande plus aux autres.
    */
   | { type: "playersMaySacrifice"; who: Who; filter: PermanentFilter; count: number }
+  /**
+   * Bow to My Command : « they may tap any number of untapped creatures they control with total power 8 or greater. If they do, … » : les joueurs
+   * désignés (pendant un tour partagé, toute l'équipe, qui met ses créatures en commun) ; rien n'est engagé si la force totale n'est pas atteinte.
+   */
+  | { type: "playersMayTapPower"; who: Who; power: number }
+  /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */
+  | { type: "chooseOpponentForSource" }
   /** Tide of War : « each blocking creature is sacrificed by its controller » / « each blocked creature … » (les créatures en train de bloquer / bloquées dans le combat). */
   | { type: "sacrificeBlockCreatures"; which: "blocking" | "blocked" }
   /** Goblin Traprunner : « Flip three coins » (705) : le nombre de tirages gagnés sert à « for each flip you win ». */

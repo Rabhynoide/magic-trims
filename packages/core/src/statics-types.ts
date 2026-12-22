@@ -263,7 +263,7 @@ export type StaticAbility =
    * Queen Mother Ramonda : « As long as you're the monarch, creatures with power 2 or less can't attack you. »
    * (`monarch`) ; Champion of Lambholt : `cmp` « less than ~'s power ».
    */
-  | { kind: "cantAttackYou"; /** `CANT_ATTACK_YOU_ANY` : toute force (« creatures can't attack you »). */ maxPower: number; monarch?: boolean }
+  | { kind: "cantAttackYou"; /** `CANT_ATTACK_YOU_ANY` : toute force (« creatures can't attack you »). */ maxPower: number; monarch?: boolean; /** Bow to My Command : « Creatures the chosen player controls can't attack you or planeswalkers you control » (`chosenPlayers` de la source). */ chosenPlayer?: boolean }
   /** Port Razer : « This creature can't attack a player it has already attacked this turn. » (508.1b). */
   | { kind: "cantAttackAgain" }
   /** Rite of the Raging Storm : « Creatures named Lightning Rager can't attack you or planeswalkers you control ». */
@@ -338,7 +338,8 @@ export type StaticAbility =
   | { kind: "plotCostReduction"; amount: number }
   /** « As ~ enters, choose a creature type » (ou un type de carte : Cloud Key). */
   /** Sower of Discord : « As ~ enters, choose two players » (`chosenPlayers` de la source). */
-  | { kind: "choosePlayers"; count: number }
+  /** `opponents` : parmi les adversaires seulement ; `onSet` : Bow to My Command, « As you set this scheme in motion, choose an opponent ». */
+  | { kind: "choosePlayers"; count: number; opponents?: boolean; onSet?: boolean }
   | { kind: "chooseType"; what: "creature" | "card" | "color" | "option"; /** `option` : « choose Mirran or Phyrexian » (Mirrodin Besieged). */ options?: string[]; /** « enters with your choice of a reach counter or a vigilance counter » (Flycatcher Giraffid) : l'option choisie est le marqueur posé en arrivant. */ counterOption?: boolean }
   /** Utopia Sprawl, Fertile Ground : le terrain enchanté produit un mana de plus (de la couleur choisie, ou au choix). */
   | { kind: "auraManaBonus"; color: "chosen" | "any" | "W" | "U" | "B" | "R" | "G"; /** Overgrowth : « an additional {G}{G} » (nombre de mana ajoutés, 1 par défaut). */ count?: number }
@@ -458,7 +459,8 @@ export type StaticAbility =
   /** Winter Orb : « As long as this artifact is untapped, players can't untap more than one land during their untap steps » (`what`), 502.3 : le joueur choisit lequel. */
   | { kind: "untapOnlyOne"; what: "land" | "permanent"; /** « As long as ~ is untapped » : la source doit être dégagée. */ sourceUntapped?: boolean }
   /** Meekstone, Hokori, Intruder Alarm : « Creatures with power 4 or greater don't untap during their controllers' untap steps » (tous les permanents du filtre, quel que soit leur contrôleur). */
-  | { kind: "noUntapGroup"; filter: PermFilter }
+  /** `chosenPlayer` : Imprison This Insolent Wretch, « Permanents the chosen player controls don't untap during their untap step » (`chosenPlayers` de la source). */
+  | { kind: "noUntapGroup"; filter: PermFilter; chosenPlayer?: boolean }
   /** « Untap all creatures you control during each other player's untap step » (Drumbellower, Unwinding Clock). */
   | { kind: "untapEachOtherTurn"; filter: PermFilter; /** I Know All, I See All : « during each opponent's untap step » (pas celle d'un coéquipier). */ opponentsOnly?: boolean }
   /** « Creatures can't attack you unless their controller pays {2} for each creature… » (X : nombre d'enchantements). */

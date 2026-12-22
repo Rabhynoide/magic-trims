@@ -172,10 +172,16 @@ export function untapDuringOthers(g: GameState, playerId: PlayerId): CardInstanc
 
 export function doesntUntap(g: GameState, card: CardInstance): boolean {
   if (staticsOfKind(g, card, "doesntUntap").some((s) => s.kind === "doesntUntap" && !s.attached && (!s.when || staticConditionHolds(g, s.when, card)))) return true;
+  // Les machinations face visible agissent depuis la zone de commandement (904.8).
+  for (const other of [...battlefield(g), ...emblems(g)]) {
+    for (const s of other.zone === "command" ? staticsOfOrEmblem(g, other) : staticsOfKind(g, other, "noUntapGroup")) {
+      if (s.kind !== "noUntapGroup" || (s.chosenPlayer && !other.chosenPlayers?.includes(card.controllerId))) continue;
+      if (matchesFilter(g, card, s.filter, other)) return true;
+    }
+  }
   return battlefield(g).some(
     (other) =>
-      (other.attachedTo === card.instanceId && staticsOfKind(g, other, "doesntUntap").some((s) => s.kind === "doesntUntap" && s.attached && !(s.unlessControllerMonarch && g.monarch === card.controllerId) && (!s.when || staticConditionHolds(g, s.when, other)))) ||
-      staticsOfKind(g, other, "noUntapGroup").some((s) => s.kind === "noUntapGroup" && matchesFilter(g, card, s.filter, other)),
+      (other.attachedTo === card.instanceId && staticsOfKind(g, other, "doesntUntap").some((s) => s.kind === "doesntUntap" && s.attached && !(s.unlessControllerMonarch && g.monarch === card.controllerId) && (!s.when || staticConditionHolds(g, s.when, other)))),
   );
 }
 

@@ -67,6 +67,24 @@ export function lireCombatControle(c: Lecture): boolean {
       return true;
     }
   }
+  // Bow to My Command : « they may tap any number of untapped creatures they control with total power 8 or greater. If they do, abandon this scheme. »
+  {
+    const may = /^(?:they|that player) may tap any number of untapped creatures they control with total power (\d+) or greater$/i.exec(c.s);
+    const nextText = (c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "").trim().replace(/\.$/, "");
+    const next = /^if (?:they|the player|that player) (?:do|does), (.+)$/i.exec(nextText);
+    const rest = may && next ? c.readAlone(next[1]!) : null;
+    if (may && rest && rest.targets.length === 0) {
+      c.result.effects.push({ type: "playersMayTapPower", who: "event", power: parseInt(may[1]!, 10) });
+      for (const e of rest.effects) c.result.effects.push({ ...e, ifPaid: true });
+      c.followUps.push(new RegExp(`^${nextText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"));
+      return true;
+    }
+  }
+  // Imprison This Insolent Wretch : « choose an opponent » seul (le joueur est relu par les autres capacités de la carte, 607.2d).
+  if (/^choose an opponent$/i.test(c.s) && c.sentences.length === 1 && c.result.effects.length === 0) {
+    c.result.effects.push({ type: "chooseOpponentForSource" });
+    return true;
+  }
   // Coin of Fate : « An opponent chooses one of the exiled cards. You put that card on the bottom of your library and return the other to the battlefield tapped. »
   if (/^an opponent chooses one of the exiled cards$/i.test(c.s) && /^you put that card on the bottom of your library and return the other to the battlefield tapped\.?$/i.test(c.sentences[c.sentences.indexOf(c.sentence) + 1] ?? "")) {
     c.result.effects.push({ type: "opponentSplitsCostExiled" });

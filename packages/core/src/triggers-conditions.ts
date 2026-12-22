@@ -2,7 +2,7 @@ import { NUMBER_WORDS } from "./text.js";
 import { goadersOf, cardTypeLine, hasCreatureType, sharesCreatureType, isModified, staticConditionHolds, typeLineHasCreatureType } from "./statics.js";
 import { colorsOf, creatureStats, hasKeyword } from "./combat.js";
 import { basePT } from "./layers.js";
-import { areTeammates, isActivePlayer } from "./modes.js";
+import { areTeammates, isActivePlayer, teamOf } from "./modes.js";
 import { matchesPermanent } from "./effects-match.js";
 import { duringHolds, piecesMatch } from "./trigger-pieces.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState, LastKnown, PlayerId } from "./types.js";
@@ -128,6 +128,7 @@ export function conditionMatches(
       if (c.monarch && event.playerId !== g.monarch) return false;
       // 800.4j : le tour d'un joueur parti continue sans joueur actif : ce n'est l'étape d'aucun adversaire (« each opponent's end step »).
       if (c.whose === "opponent" && g.players[event.playerId]?.hasConceded) return false;
+      if (c.teamOnce && g.settings.sharedTurns && teamOf(g, event.playerId).find((id) => !g.players[id]!.hasConceded) !== event.playerId) return false;
       return whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "cast": {
       if (c.on !== "cast" || !whoseMatches(g, c.whose, source.controllerId, event.playerId)) return false;
@@ -172,6 +173,7 @@ export function conditionMatches(
       return true;
     }
     case "targeted":
+      if (c.on === "chosenPlayer") return !!c.targeted && !!event.targetPlayerId && !!g.cards[source.instanceId]?.chosenPlayers?.includes(event.targetPlayerId);
       return c.on === "targeted" && event.cardId === source.instanceId && whoseMatches(g, "opponent", source.controllerId, event.playerId);
     case "attacks":
     case "blocks":
@@ -265,6 +267,7 @@ export function conditionMatches(
       if (c.on === "unlockDoor") return event.cardId === source.instanceId && (c.door === undefined || c.door === event.door);
       return c.on === "fullyUnlocked" && event.full && whoseMatches(g, c.whose, source.controllerId, event.playerId);
     case "playerAttacked":
+      if (c.on === "chosenPlayer") return !!c.attacked && !!g.cards[source.instanceId]?.chosenPlayers?.includes(event.playerId);
       if (c.on === "enchantedPlayerAttacked") return g.cards[source.instanceId]?.attachedPlayer === event.playerId;
       if (c.on !== "attackPlayer" || !whoseMatches(g, c.whose, source.controllerId, event.attackerId)) return false;
       if (c.attackersWith && !(event.cardIds ?? []).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;

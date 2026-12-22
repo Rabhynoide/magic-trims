@@ -180,6 +180,11 @@ function buildView(g: GameState, viewerId: PlayerId): GameView {
         const who = g.players[card.secretPlayer]?.name ?? "?";
         effects.push({ temporary: false, kind: "other", badge: who, label: card.secretRevealed ? `Joueur choisi (révélé) : ${who}` : `Joueur choisi en secret : ${who}`, duration: "tant que ce permanent reste sur le champ de bataille" });
       }
+      // Joueur choisi ouvertement par une machination (Bow to My Command) ou un permanent (Sower of Discord).
+      if (card.chosenPlayers?.length && (card.zone === "battlefield" || card.zone === "command")) {
+        const who = card.chosenPlayers.map((id) => g.players[id]?.name ?? "?").join(", ");
+        effects.push({ temporary: false, kind: "other", badge: who, label: `Joueur choisi : ${who}`, duration: card.zone === "command" ? "tant que cette machination est face visible" : "tant que ce permanent reste sur le champ de bataille" });
+      }
       if (effects.length > 0) view.effects = effects;
       // L'interface ne propose comme attaquants que les créatures qui le peuvent (information publique : mal d'invocation, défenseur…).
       if (g.turn.step === "declareAttackers" && card.zone === "battlefield" && isCreature(g, card) && (card.controllerId === g.turn.activePlayerId || areTeammates(g, card.controllerId, g.turn.activePlayerId))) {
