@@ -316,11 +316,13 @@ export function exileCounterPermissions(g: GameState): void {
       if (st.kind === "playExiledLinked") {
         const me = src.controllerId;
         for (const c of Object.values(g.cards)) {
-          if (c.zone !== "exile" || c.faceDown || c.exiledWith !== src.instanceId) continue;
+          if (c.zone !== "exile" || (c.faceDown && !st.faceDown) || c.exiledWith !== src.instanceId || c.spellCopy) continue;
+          // « You may look at cards exiled with ~ » (406.3).
+          if (c.faceDown && !c.revealedTo?.includes(me)) editCardOf(g, c).revealedTo = [...(c.revealedTo ?? []), me];
           const held = c.castPermission;
           if (held && held.whileOnBattlefield === src.instanceId && held.caster === me) continue;
           if (held && !held.whileOnBattlefield && exilePermissionHolds(g, c)) continue;
-          editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, lands: true, ...(st.yourTurn ? { casterTurnOnly: true } : {}), ...(st.lifeForMv ? { lifeForMv: true } : {}), ...(st.anyColor ? { anyColor: true } : {}) };
+          editCardOf(g, c).castPermission = { free: false, turn: g.turn.number, reason: cardName(g, src), caster: me, whileOnBattlefield: src.instanceId, ...(st.castOnly ? {} : { lands: true }), ...(st.cond ? { when: { cond: st.cond, sourceId: src.instanceId } } : {}), ...(st.yourTurn ? { casterTurnOnly: true } : {}), ...(st.lifeForMv ? { lifeForMv: true } : {}), ...(st.anyColor ? { anyColor: true } : {}) };
         }
         continue;
       }

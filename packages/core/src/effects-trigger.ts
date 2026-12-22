@@ -293,6 +293,11 @@ export function parseTriggerSentence(s: string, target: (spec: TargetSpec) => nu
     const filter = parseGraveyardTarget(`${m[2]!} from ${m[3]!} graveyard${m[4] ?? ""}`);
     if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
   }
+  // Quintorius : « exile target noncreature, nonland card from your graveyard », Rooting Moloch : « … card with a cycling ability … », Mizzix's Mastery : « target card that's an instant or sorcery ».
+  if ((m = /^exile (up to one )?(target (?:.+? )?card(?: with [^,.]+?| that's an? [a-z]+ or [a-z]+)?) from (a|an opponent's|your) graveyard$/i.exec(s))) {
+    const filter = parseGraveyardTarget(`${m[2]!.replace(/^target card that's an? ([a-z]+ or [a-z]+)$/i, "target $1 card")} from ${m[3]!} graveyard`);
+    if (filter) return [{ type: "exileGraveyardCard", target: target({ label: graveyardLabel(filter), graveyard: filter, ...(m[1] ? { upTo: true } : {}) }) }];
+  }
   // Soul-Guide Lantern, Tormod's Crypt : « Put target card from a graveyard on the bottom of its owner's library. »
   if ((m = /^put (target (?:[a-z-]+ )*?card) from (a|your) graveyard on the bottom of (?:its owner's|your) library$/i.exec(s))) {
     const filter = parseGraveyardTarget(`${m[1]!} from ${m[2]!} graveyard`);

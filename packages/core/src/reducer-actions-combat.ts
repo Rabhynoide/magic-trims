@@ -180,7 +180,10 @@ export const actions_combat: { [T in "declareAttackers" | "assignCombatDamage" |
       const me = g.players[g.turn.activePlayerId]!;
       const before = me.attackedPlayersTurn?.turn === g.turn.number ? me.attackedPlayersTurn.ids : [];
       const creatures = (me.attackedPlayersTurn?.turn === g.turn.number ? (me.attackedPlayersTurn.creatures ?? 0) : 0) + attackers.length;
-      me.attackedPlayersTurn = { turn: g.turn.number, ids: [...new Set([...before, ...attackers.filter((a) => !a.permanent).map((a) => a.defender)])], creatures };
+      const same = me.attackedPlayersTurn?.turn === g.turn.number ? me.attackedPlayersTurn : undefined;
+      const token = same?.token || attackers.some((a) => g.cards[a.cardId]?.isToken);
+      const commander = same?.commander || attackers.some((a) => g.cards[a.cardId]?.isCommander);
+      me.attackedPlayersTurn = { turn: g.turn.number, ids: [...new Set([...before, ...attackers.filter((a) => !a.permanent).map((a) => a.defender)])], creatures, ...(token ? { token } : {}), ...(commander ? { commander } : {}) };
     }
     for (const { cardId, defender, permanent, exert } of attackers) {
       combat.attackers[cardId] = defender;

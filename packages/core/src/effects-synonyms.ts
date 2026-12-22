@@ -150,6 +150,11 @@ export const LINE_SYNONYMS: Synonym[] = [
 ];
 
 export const SENTENCE_SYNONYMS: Synonym[] = [
+  // Psionic Ritual, Renegade Bull : « Exile target … card from … and copy it. » = deux phrases ; Shiko : « Copy it, then you may cast the copy » ; Mizzix's Mastery : « For each card exiled this way, copy it, and you may cast the copy ».
+  { id: "exiler-et-copier", example: "Exile target instant or sorcery card from a graveyard and copy it. You may cast the copy without paying its mana cost.", from: /^(exile .+? card .*?graveyard|choose an? .+? card from among them) and copy (it|them)(\.?)$/i, to: "$1. Copy $2$3" },
+  { id: "copier-puis-lancer", example: "Exile target nonland card from your graveyard. Copy it, then you may cast the copy without paying its mana cost.", from: /^(?:for each card exiled this way, )?copy (?:it|that card),? (?:then|and) you may cast the copy\b/i, to: "Copy it. You may cast the copy" },
+  // Spelltwine : « Exile target … card from your graveyard and target … card from an opponent's graveyard. » = deux exils.
+  { id: "exiler-deux-cimetieres", example: "Exile target instant or sorcery card from your graveyard and target instant or sorcery card from an opponent's graveyard.", from: /^exile (target [^,.]+? card from your graveyard) and (target [^,.]+? card from an opponent's graveyard)(\.?)$/i, to: "Exile $1. Exile $2$3" },
   // Chorus of Might : la durée en tête, un bonus par objet compté puis un mot-clé = deux phrases sur la même cible.
   { id: "jusqu-a-la-fin-du-tour-bonus-par", example: "Until end of turn, target creature gets +1/+1 for each creature you control and gains trample.", from: /^Until end of turn, (target creature) gets (\+\d+\/\+\d+) for each ([^,.]+?) and gains (trample|reach|flying|vigilance|haste|lifelink|deathtouch|menace)\.?$/i, to: "$1 gets $2 until end of turn for each $3. It gains $4 until end of turn." },
   // Pay Tribute to Me : « …, each opponent sacrifices another creature of their choice » (après un premier sacrifice) = un sacrifice de plus.

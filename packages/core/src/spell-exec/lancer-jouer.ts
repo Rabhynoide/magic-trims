@@ -9,7 +9,8 @@ import { nextRandom, shuffleInPlace } from "../rng.js";
 import { isSuspended, landPlaysAllowed, madnessCost, miracleCostFor, suspendInfo } from "../statics.js";
 import type { CardInstance, CardInstanceId, CastRecord, GameState } from "../types.js";
 import type { EffectContext } from "./context.js";
-import { lancerGratuit } from "./lancer-gratuit.js";
+import { filtreCartes, lancerCopies, lancerGratuit } from "./lancer-gratuit.js";
+import { donnerPermission, exilerAuHasard } from "./permission-exil.js";
 
 /** Lancer ou jouer des cartes depuis une zone, cascade, suspension, rejouer des cartes exilées. Retourne faux si l'effet n'est pas de cette famille. */
 export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolean {
@@ -300,7 +301,8 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
     }
     case "chooseExiledOne": {
       // Tectonic Giant : le joueur choisit une des cartes exilées par l'effet précédent ; les autres restent exilées, sans permission.
-      const options = state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile");
+      const convient = effect.filter ? filtreCartes(c, effect.filter) : () => true;
+      const options = state.exiledThisWay.filter((id) => g.cards[id]?.zone === "exile" && convient(id));
       if (options.length > 1) {
         const pick = askReplacementChoice(caster.id, `${sourceName} : choisis une des cartes exilées (tu pourras la jouer).`, options.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), options[0]!);
         state.exiledThisWay = [pick];
@@ -622,6 +624,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       log(g, null, `${caster.name} pourra lancer ${cardName(g, c)} gratuitement au début de son prochain entretien (${sourceName}).`);
       break;
     }
+    case "exileRandomGraveyard":
+      exilerAuHasard(c, effect);
+      break;
     case "castGraveyardFree": {
       if (effect.each) {
         // Diluvian Primordial : une carte par adversaire, proposées l'une après l'autre (608.2g).
@@ -639,9 +644,9 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       let c = legal[effect.target] ? card(effect.target) : undefined;
       if (!c || c.zone !== "graveyard") break;
       c = editCardOf(g, c);
-      c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
+      c.castPermission = { free: !effect.pay, ...(effect.anyType ? { anyType: true } : {}), turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
-      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière sans payer son coût de mana (${sourceName}).`);
+      log(g, null, `${caster.name} peut lancer ${cardName(g, c)} depuis le cimetière${effect.pay ? "" : " sans payer son coût de mana"} (${sourceName}).`);
       break;
     }
     case "guessHandCard": {
@@ -685,6 +690,14 @@ export function applyLancerJouerEffect(c: EffectContext, effect: Effect): boolea
       c.castPermission = { free: true, turn: g.turn.number, ignoreTiming: true, reason: sourceName, ...(effect.exileInstead ? { exileInstead: true } : {}), caster: caster.id };
       g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: c.instanceId, playerId: caster.id, declined: "stay" };
       log(g, null, `${caster.name} peut lancer ${cardName(g, c)} sans payer son coût de mana (${sourceName}).`);
+      break;
+    }
+    case "permissionExil": {
+      donnerPermission(c, effect);
+      break;
+    }
+    case "castCopies": {
+      lancerCopies(c, effect);
       break;
     }
     case "castFree": {

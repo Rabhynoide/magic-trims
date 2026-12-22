@@ -1,9 +1,11 @@
 import { editCard } from "../etat-copie.js";
 import { type Effect, typeLineMatches } from "../effects.js";
 import { askReplacementChoice } from "../replacement.js";
-import { addRevealed, applySpellEffects, cardName, log, moveCardTo, opponentsOf, plural } from "../reducer.js";
+import type { FiltreLancerGratuit } from "../effects-types-effets-8.js";
+import { addRevealed, applySpellEffects, cardName, emit, log, moveCardTo, newInstance, opponentsOf, plural } from "../reducer.js";
+import { cantPlayLands, landPlaysAllowed } from "../statics.js";
 import { shuffleInPlace } from "../rng.js";
-import type { CardInstance, CardInstanceId } from "../types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId } from "../types.js";
 import type { EffectContext } from "./context.js";
 import { resolvingStack } from "./lancer-jouer.js";
 
@@ -28,7 +30,8 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
   else if (effect.from === "opponentsHands") pool = opponentsOf(g, caster.id).flatMap((p) => p.zones.hand);
   else if (effect.from === "graveyard") pool = [...caster.zones.graveyard];
   else if (effect.from === "graveyards") pool = g.turnOrder.flatMap((id) => g.players[id]!.zones.graveyard);
-  else if (effect.from === "thisWay") pool = (state.revealHits?.length ? state.revealHits : state.exiledThisWay).filter((id) => g.cards[id]?.zone === "exile");
+  else if (effect.from === "thisWay") pool = exileesAinsi(c);
+  else if (effect.from === "milled") pool = (state.milledThisWay ?? []).filter((id) => g.cards[id]?.zone === "graveyard");
   else if (effect.from === "exiledWith") {
     const holder = ability?.sourceId ?? source.instanceId;
     pool = Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
@@ -42,32 +45,20 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     if (effect.reveal) log(g, null, `${caster.name} révèle ${pool.length > 0 ? pool.map((id) => cardName(g, g.cards[id]!)).join(", ") : "aucune carte"} (${sourceName}).`);
     else log(g, null, `${caster.name} regarde ${plural(pool.length, "carte")} du dessus de sa bibliothèque (${sourceName}).`);
   }
-  // La borne est lue une fois, au moment du choix (608.2h).
-  const f = effect.filter;
-  const bound = f.mv ? amountOf(f.mv.amount) : 0;
-  const eventCard = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
-  const otherLine = f.sharesTypeWith === "event" ? (eventCard ? typeOf(eventCard) : "") : f.sharesTypeWith !== undefined ? (c.typeLinesAtStart[f.sharesTypeWith] ?? "") : "";
-  const sharedTypes = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(otherLine));
+  const convient = filtreCartes(c, effect.filter);
+  const terrains = !!effect.play && peutJouerTerrain(g, caster.id);
   const ok = (id: CardInstanceId) => {
     const x = g.cards[id];
-    const d = x ? g.cardData[x.cardId] : undefined;
-    if (!x || !d || x.faceDown && effect.from !== "exiledWith") return false;
+    if (!x || (x.faceDown && !["exiledWith", "thisWay"].includes(effect.from))) return false;
     const line = typeOf(x);
-    if (/\bLand\b/.test(line) && !/\/\//.test(line)) return false;
-    if (f.types && !typeLineMatches(line, f.types)) return false;
-    if (f.notTypes && typeLineMatches(line, f.notTypes)) return false;
-    if (f.subtype && !new RegExp(`\\b${f.subtype}\\b`).test(line)) return false;
-    const mv = d.manaValue ?? 0;
-    if (f.mv && !(f.mv.cmp === "lt" ? mv < bound : f.mv.cmp === "eq" ? mv === bound : f.mv.cmp === "ge" ? mv >= bound : mv <= bound)) return false;
-    if (f.odd && mv % 2 === 0) return false;
-    if (f.sharesTypeWith !== undefined && !sharedTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(line))) return false;
-    return true;
+    if (/\bLand\b/.test(line) && !/\/\//.test(line)) return terrains && convient(id);
+    return convient(id);
   };
   const candidates = pool.filter(ok);
   const permission = (id: CardInstanceId) => {
     const x = editCard(g, id);
     x.castPermission = {
-      free: true,
+      free: !effect.pay,
       turn: g.turn.number,
       step: g.turn.step,
       ignoreTiming: true,
@@ -78,15 +69,28 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
       ...(effect.exileInstead ? { exileInstead: true } : {}),
     };
   };
-  const onDecline = effect.ifNotCast ? { onDecline: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifNotCast } } : {};
+  const gratuit = effect.pay ? "" : " sans payer son coût de mana";
+  const onDecline = {
+    ...(effect.ifCast ? { onCast: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifCast } } : {}),
+    ...declineOf(c, effect),
+  };
+  /** « Play that card » : un terrain se joue pendant la résolution, avec le jeu de terrain du tour (305.2, 305.3). */
+  const jouerTerrain = (id: CardInstanceId) => {
+    jouerTerrainAinsi(c, id);
+    if (effect.ifCast) applySpellEffects(g, source, effect.ifCast, targets, legal);
+  };
+  const estTerrain = (id: CardInstanceId) => /\bLand\b/.test(typeOf(g.cards[id]!)) && !/\/\//.test(typeOf(g.cards[id]!));
 
   if (effect.any) {
     // « any number of spells » : chacun est proposé, un à la fois (608.2g) ; les autres cartes vont avec `rest`.
+    const total = effect.totalMv !== undefined ? amountOf(effect.totalMv) : undefined;
+    if (total !== undefined) for (let i = candidates.length - 1; i >= 0; i--) if ((g.cardData[g.cards[candidates[i]!]!.cardId]?.manaValue ?? 0) > total) candidates.splice(i, 1);
+    const extra = { ...(total !== undefined ? { totalMv: total } : {}), ...(effect.max !== undefined ? { left: effect.max } : {}) };
     const others = pool.filter((id) => !candidates.includes(id));
     const moved = moveRest(c, effect, others);
     for (const id of candidates) permission(id);
     if (candidates.length > 0) {
-      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: candidates[0]!, playerId: caster.id, declined: declinedOf(effect), ...(moved.length > 0 ? { randomBottom: moved } : {}), ...(candidates.length > 1 ? { queue: candidates.slice(1) } : {}), ...onDecline };
+      g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: candidates[0]!, playerId: caster.id, declined: declinedOf(effect), ...(moved.length > 0 ? { randomBottom: moved } : {}), ...(candidates.length > 1 ? { queue: candidates.slice(1) } : {}), ...extra, ...onDecline };
       log(g, null, `${caster.name} peut lancer ${plural(candidates.length, "sort")} sans payer leur coût de mana (${sourceName}).`);
     } else {
       log(g, null, `${caster.name} n'a aucun sort à lancer (${sourceName}).`);
@@ -110,6 +114,11 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     return;
   }
 
+  // Un seul terrain à jouer : le joueur décide (« you may play »).
+  if (candidates.length === 1 && estTerrain(candidates[0]!)) {
+    const nom = cardName(g, g.cards[candidates[0]!]!);
+    if (askReplacementChoice(caster.id, `${sourceName} : jouer ${nom} ?`, [{ id: "yes", label: `Jouer ${nom}` }, { id: "no", label: "Ne pas le jouer" }], "yes", effect.from === "libraryTop" && !effect.reveal) !== "yes") candidates.pop();
+  }
   // Un seul sort : le lanceur le choisit parmi les candidats (choix privé si les cartes sont cachées : sa main, le dessus regardé).
   let pick: CardInstanceId | undefined;
   if (candidates.length === 1) pick = candidates[0];
@@ -118,7 +127,7 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     const secret = effect.from === "hand" || (effect.from === "libraryTop" && !effect.reveal);
     const answer = askReplacementChoice(
       caster.id,
-      `${sourceName} : quel sort lancer sans payer son coût de mana ?`,
+      `${sourceName} : quel${effect.play ? "le carte jouer" : " sort lancer"}${gratuit} ?`,
       [...candidates.map((id) => ({ id, cardId: id, label: cardName(g, g.cards[id]!) })), { id: "none", label: "Aucun" }],
       best,
       secret,
@@ -131,13 +140,17 @@ export function lancerGratuit(c: EffectContext, effect: CastFree): void {
     if (effect.ifNotCast) applySpellEffects(g, source, effect.ifNotCast, targets, legal);
     return;
   }
+  if (estTerrain(pick)) {
+    jouerTerrain(pick);
+    return;
+  }
   permission(pick);
   g.pendingCast = { stackBefore: resolvingStack(g, source), cardId: pick, playerId: caster.id, declined: declinedOf(effect), ...(moved.length > 0 ? { randomBottom: moved } : {}), ...onDecline };
-  log(g, null, `${caster.name} peut lancer ${cardName(g, g.cards[pick]!)} sans payer son coût de mana (${sourceName}).`);
+  log(g, null, `${caster.name} peut lancer ${cardName(g, g.cards[pick]!)}${gratuit} (${sourceName}).`);
 }
 
 /** Ce que devient la carte proposée si le lanceur y renonce : « the rest » la suit, sinon elle reste où elle est. */
-function declinedOf(effect: CastFree): "stay" | "bottom" | "hand" | "graveyard" {
+function declinedOf(effect: CastFree): "stay" | "bottom" | "hand" | "graveyard" | "exile" {
   return effect.rest ?? "stay";
 }
 
@@ -153,4 +166,94 @@ function moveRest(c: EffectContext, effect: CastFree, ids: CardInstanceId[]): Ca
   }
   for (const id of rest) moveCardTo(g, id, effect.rest, "top");
   return [];
+}
+
+/** Les cartes exilées par l'effet précédent (« exiled this way ») et encore en exil. */
+export function exileesAinsi(c: EffectContext): CardInstanceId[] {
+  const { g, state } = c;
+  return (state.revealHits?.length ? state.revealHits : state.exiledThisWay).filter((id) => g.cards[id]?.zone === "exile");
+}
+
+/** Le joueur peut-il jouer un terrain pendant cette résolution (305.2, 305.3 : pendant son tour, s'il lui reste un jeu de terrain) ? */
+function peutJouerTerrain(g: GameState, playerId: PlayerId): boolean {
+  return g.turn.activePlayerId === playerId && g.players[playerId]!.landsPlayed < landPlaysAllowed(g, playerId) && !cantPlayLands(g, playerId);
+}
+
+function jouerTerrainAinsi(c: EffectContext, id: CardInstanceId): void {
+  const { g, caster, sourceName } = c;
+  const played = moveCardTo(g, id, "battlefield", "top", { controllerId: caster.id });
+  caster.landsPlayed += 1;
+  log(g, caster.id, `${caster.name} joue ${cardName(g, played)} (${sourceName}).`);
+  emit(g, { type: "landPlayed", playerId: caster.id, cardId: played.instanceId });
+}
+
+function declineOf(c: EffectContext, effect: CastFree) {
+  const { ability, source } = c;
+  return effect.ifNotCast ? { onDecline: { sourceId: ability?.sourceId ?? source.instanceId, effects: effect.ifNotCast } } : {};
+}
+
+/** Filtre d'une carte à lancer ou à jouer (types, sous-type, couleurs, borne de valeur de mana, parité, type partagé) ; les bornes sont lues une fois (608.2h). */
+export function filtreCartes(c: EffectContext, f: FiltreLancerGratuit): (id: CardInstanceId) => boolean {
+  const { g, ability, amountOf } = c;
+  const typeOf = (x: CardInstance) => g.cardData[x.cardId]?.faces?.[0]?.typeLine ?? g.cardData[x.cardId]?.typeLine ?? "";
+  const bound = f.mv ? amountOf(f.mv.amount) : 0;
+  const eventCard = ability?.eventCardId ? g.cards[ability.eventCardId] : undefined;
+  const otherLine = f.sharesTypeWith === "event" ? (eventCard ? typeOf(eventCard) : "") : f.sharesTypeWith !== undefined ? (c.typeLinesAtStart[f.sharesTypeWith] ?? "") : "";
+  const sharedTypes = CARD_TYPES.filter((t) => new RegExp(`\\b${t}\\b`, "i").test(otherLine));
+  return (id) => {
+    const x = g.cards[id];
+    const d = x ? g.cardData[x.cardId] : undefined;
+    if (!x || !d) return false;
+    const line = typeOf(x);
+    if (f.types && !typeLineMatches(line, f.types)) return false;
+    if (f.notTypes && typeLineMatches(line, f.notTypes)) return false;
+    if (f.subtype && !new RegExp(`\\b${f.subtype}\\b`).test(line)) return false;
+    const mv = d.manaValue ?? 0;
+    if (f.mv && !(f.mv.cmp === "lt" ? mv < bound : f.mv.cmp === "eq" ? mv === bound : f.mv.cmp === "ge" ? mv >= bound : mv <= bound)) return false;
+    if (f.odd && mv % 2 === 0) return false;
+    if (f.sharesTypeWith !== undefined && !sharedTypes.some((t) => new RegExp(`\\b${t}\\b`, "i").test(line))) return false;
+    if (f.colors && !f.colors.some((color) => (d.colors as string[]).includes(color))) return false;
+    return true;
+  };
+}
+
+/**
+ * Brique « lancer une copie d'une carte » (707.12) : une copie de chaque carte est créée en exil, puis proposée pendant la résolution (608.2g).
+ * Les règles d'un lancer normal s'appliquent (cibles, modes, coûts supplémentaires) ; une copie non lancée cesse d'exister (704.5e, `reducer.ts`).
+ */
+export function lancerCopies(c: EffectContext, effect: Extract<Effect, { type: "castCopies" }>): void {
+  const { g, source, caster, ability, sourceName, amountOf } = c;
+  const holder = ability?.sourceId ?? source.instanceId;
+  const pool = effect.from === "thisWay" ? exileesAinsi(c) : Object.values(g.cards).filter((x) => x.zone === "exile" && x.exiledWith === holder && !x.isToken).map((x) => x.instanceId);
+  const convient = filtreCartes(c, effect.filter ?? {});
+  const total = effect.totalMv !== undefined ? amountOf(effect.totalMv) : undefined;
+  const copies: CardInstanceId[] = [];
+  for (const id of pool) {
+    const card = g.cards[id]!;
+    const data = g.cardData[card.cardId]!;
+    // 305.9 : un terrain ne se lance pas, sa copie non plus.
+    if (!convient(id) || /\bLand\b/.test(data.faces?.[0]?.typeLine ?? data.typeLine)) continue;
+    if (total !== undefined && (data.manaValue ?? 0) > total) continue;
+    const copy = newInstance(g, card.cardId, caster.id, "exile");
+    copy.isToken = true;
+    copy.spellCopy = true;
+    copy.castPermission = { free: !effect.pay && !effect.altCost, ...(effect.altCost ? { altCost: effect.altCost } : {}), turn: g.turn.number, step: g.turn.step, ignoreTiming: true, reason: sourceName, caster: caster.id, copy: true };
+    caster.zones.exile.push(copy.instanceId);
+    addRevealed(g, copy, g.turnOrder);
+    copies.push(copy.instanceId);
+  }
+  if (copies.length === 0) {
+    log(g, null, `${sourceName} : aucune carte à copier.`);
+    return;
+  }
+  g.pendingCast = {
+    stackBefore: resolvingStack(g, source),
+    cardId: copies[0]!,
+    playerId: caster.id,
+    declined: "stay",
+    ...(copies.length > 1 ? { queue: copies.slice(1) } : {}),
+    ...(total !== undefined ? { totalMv: total } : {}),
+    ...(effect.ifCast ? { onCast: { sourceId: holder, effects: effect.ifCast } } : {}),
+  };
+  log(g, null, `${caster.name} peut lancer une copie de ${copies.map((id) => cardName(g, g.cards[id]!)).join(", ")}${effect.pay ? "" : effect.altCost ? ` pour ${effect.altCost}` : " sans payer son coût de mana"} (${sourceName}).`);
 }

@@ -45,7 +45,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if ((card.ownerId !== actor.id && !permission) || (card.zone !== "hand" && !fromCommand && !permission && !gyCast && !topCast && !gyPlay)) {
       // Une autorisation notée sur la carte mais plus valable (Conduit of Worlds : valable seulement à l'étape où elle a été donnée).
       const expired = card.castPermission;
-      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.untilNextTurnEnd && !expired.untilNextEndStep && !expired.whileOnBattlefield) {
+      if ((card.zone === "exile" || card.zone === "graveyard") && expired && permitted && !expired.lands && !expired.foretell && !expired.plotted && !expired.lasting && !expired.untilNextTurnEnd && !expired.until && !expired.when && !expired.whileControls && !expired.untilNextEndStep && !expired.whileOnBattlefield) {
         const when = expired.step && expired.turn === g.turn.number && g.turn.step !== expired.step ? ` : elle ne valait que pendant l'étape « ${expired.step} »` : expired.turn !== g.turn.number ? " : elle ne valait que pour le tour où elle a été donnée" : "";
         throw new ActionError(`L'autorisation de lancer ${cardName(g, card)} (${expired.reason}) n'est plus valable${when}.`);
       }
@@ -291,7 +291,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
     if (permEnergy > (actor.counters.energy ?? 0)) throw new ActionError(`Tu n'as pas assez d'énergie (${permEnergy} {E} à payer).`);
     if (topLife > actor.life) throw new ActionError(`Tu n'as pas assez de points de vie (${topLife} à payer).`);
     const costText = permission?.free || permission?.energyForMv || permission?.lifeForMv || topByLife || grant?.cost === "free" ? "" : permission?.altCost ? permission.altCost : altCost ? altCost : permission?.foretell ? permission.foretell : gyCast ? gyCast.mana : evokeCost ? evokeCost.mana : alternative ? effects!.alternativeCost! : faceData?.manaCost || data.manaCost;
-    const tax = fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0;
+    const tax = (fromCommand ? 2 * (actor.commanderCasts[card.instanceId] ?? 0) : 0) + (permission?.costMore ?? 0);
     const name = cardName(g, card);
     // Kicker (702.33) : combien de fois il est payé (Multikicker : autant de fois qu'on veut, 702.33c) ; coût en mana ou autre (sacrifier, engager).
     // Plusieurs kickers distincts (702.33b) : chacun se paie au plus une fois (`kickers` : leurs rangs dans l'ordre imprimé).
@@ -861,7 +861,7 @@ export const actions_lancer: { [T in "castSpell"]: Handler<T> } = {
       kicks > 0 ? (kickedWith.length ? `kicker ${kickedWith.map((i) => kickOptions![i]!).join(" et ")}` : kickInfo?.squad ? `escouade${kickInfo.mana ? ` ${kickInfo.mana}` : ""} × ${kicks}` : kickInfo?.mana ? `${kickInfo.multi ? "multikicker" : "kicker"} ${kickInfo.mana}${kicks > 1 ? ` × ${kicks}` : ""}` : "kicker") : "",
       fromCommand ? "depuis la zone de commandement" : "",
       permission ? `${permission.reason}${permission.free ? ", sans payer son coût" : permission.foretell ? ` pour ${permission.foretell}` : ""}` : "",
-      tax > 0 ? `taxe de commandant {${tax}}` : "",
+      permission?.costMore ? `{${Math.abs(permission.costMore)}} de ${permission.costMore > 0 ? "plus" : "moins"}` : tax > 0 ? `taxe de commandant {${tax}}` : "",
       appliedReduction > 0 ? `réduction de {${appliedReduction}}` : "",
       reduction < 0 ? `surcoût de {${-reduction}}` : "",
     ]

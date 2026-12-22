@@ -9,7 +9,7 @@ import type { GameAction } from "./actions.js";
 import type { CombatState } from "./combat.js";
 import type { Effect, PermanentFilter, SpellEffects, Target } from "./effects.js";
 import type { TriggerEvent } from "./triggers.js";
-import type { GraveyardReplace, SpellClass } from "./statics.js";
+import type { GraveyardReplace, SpellClass, StaticCondition } from "./statics.js";
 import type { DamageModify } from "./damage-modify.js";
 import type { ManaPool, ManaTapEffect, ManaType } from "./mana.js";
 import type { TurnStep } from "./turn.js";
@@ -511,6 +511,20 @@ export interface CardInstance {
     untilNextExileBy?: CardInstanceId;
     /** The Day of the Doctor : jouable tant que ce permanent reste sur le champ de bataille. */
     whileOnBattlefield?: CardInstanceId;
+    /** Fin au début du prochain entretien (`nextUpkeep`, Elkin Bottle) ou du prochain tour (`nextTurn`, Nivix) du lanceur (`caster`), si elle reste exilée. */
+    until?: "nextUpkeep" | "nextTurn";
+    /** Galvanic Relay : « During your next turn » : pas avant le tour suivant (avec `untilNextTurnEnd` et `casterTurnOnly`). */
+    laterTurn?: boolean;
+    /** Victor Mancha : « for as long as you control ~ » : tant que le lanceur contrôle ce permanent. */
+    whileControls?: CardInstanceId;
+    /** Neriv : « During any turn you attacked with a commander » : la condition, vérifiée avec cette source pour le lanceur. */
+    when?: { cond: StaticCondition; sourceId: CardInstanceId };
+    /** Elite Spellbinder : « A spell cast this way costs {2} more to cast » (négatif : de moins). */
+    costMore?: number;
+    /** Lightstall Inquisitor : « Each land played this way enters tapped » (les terrains seulement). */
+    landsTapped?: boolean;
+    /** Copie d'une carte proposée pendant une résolution (707.12) : elle cesse d'exister si elle n'est pas lancée (704.5e). */
+    copy?: boolean;
     /** Rishkar's Expertise : une carte de la main, lancée gratuitement pendant la résolution (608.2g). */
     fromHand?: boolean;
     /** Geode Golem : « you may cast your commander from the command zone without paying its mana cost » (608.2g) ; la taxe de commandant reste due (118.8). */
@@ -906,7 +920,7 @@ export interface PlayerState {
   /** Dernier tour où ce joueur a déclaré des attaquants (« if you attacked this turn », Raid). */
   attackedTurn?: number;
   /** Rose, Cutthroat Raider : les joueurs attaqués ce tour (« for each opponent you attacked »). */
-  attackedPlayersTurn?: { turn: number; ids: PlayerId[]; /** Windbrisk Heights : créatures déclarées attaquantes ce tour. */ creatures?: number };
+  attackedPlayersTurn?: { turn: number; ids: PlayerId[]; /** Windbrisk Heights : créatures déclarées attaquantes ce tour. */ creatures?: number; /** Neyali, Neriv : au moins un jeton, un commandant déclaré attaquant ce tour. */ token?: boolean; commander?: boolean };
   /** Nombre de gains et de pertes de vie de ce joueur ce tour (« for the first time each turn » : Vanguard Seraph). */
   lifeEvents?: { turn: number; gains: number; losses: number };
   /** Mana dépensé ce tour pour lancer des sorts (dépenser N, 700.14). */
@@ -1302,11 +1316,15 @@ export interface GameState {
   pendingCast?: {
     cardId: CardInstanceId;
     playerId: PlayerId;
-    declined: "stay" | "bottom" | "hand" | "graveyard";
+    declined: "stay" | "bottom" | "hand" | "graveyard" | /** Djinn of Wishes. */ "exile";
     /** « … the rest on the bottom … in a random order » (cascade, Aetherworks Marvel) : cartes mises dessous par le même effet, avec lesquelles la carte non lancée est mêlée au hasard. */
     randomBottom?: CardInstanceId[];
     /** Improvisation Capstone : les autres cartes à proposer ensuite, une à la fois. */
     queue?: CardInstanceId[];
+    /** Primeval Spawn : valeur de mana totale encore disponible pour « any number of spells with total mana value N or less ». */
+    totalMv?: number;
+    /** Plargg and Nassari : « up to two spells » : nombre de sorts encore permis (celui-ci compris). */
+    left?: number;
     /** I Am Duskmourn : « If you do, abandon this scheme » : effets appliqués (même résolution) une fois la carte lancée. */
     onCast?: { sourceId: CardInstanceId; effects: Effect[] };
     /**

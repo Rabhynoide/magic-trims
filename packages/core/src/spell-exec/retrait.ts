@@ -85,6 +85,7 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         moveCardTo(g, c.instanceId, "exile", "top");
         c = editCardOf(g, c);
         if (ability) c.exiledWith = ability.sourceId;
+        if (c.zone === "exile") state.exiledThisWay.push(c.instanceId);
         log(g, null, `${cardName(g, c)} est exilé(e).`);
       }
       break;
@@ -637,7 +638,11 @@ export function applyRetraitEffect(c: EffectContext, effect: Effect): boolean {
         if (options.length === 0) continue;
         const pick = options.length === 1 ? options[0]! : askReplacementChoice(p.id, `${sourceName} : choisis la carte de ton cimetière à ${effect.to === "exile" ? "exiler" : "reprendre en main"}`, options.map((id) => ({ id, label: cardName(g, g.cards[id]!) })), options[0]!);
         const name = cardName(g, g.cards[pick]!);
-        moveCardTo(g, pick, effect.to, "top");
+        const moved = moveCardTo(g, pick, effect.to, "top");
+        if (effect.to === "exile" && moved.zone === "exile") {
+          if (ability) moved.exiledWith = ability.sourceId;
+          state.exiledThisWay.push(moved.instanceId);
+        }
         log(g, null, `${p.name} ${effect.to === "exile" ? "exile" : "reprend"} ${name} de son cimetière.`);
       }
       break;

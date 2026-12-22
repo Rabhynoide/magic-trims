@@ -593,7 +593,7 @@ export type StaticAbility =
   | { kind: "devotionBonus"; amount: number }
   /** Emblème de Tibalt : « You may play cards exiled with ~, and you may spend mana as though it were mana of any color to cast those spells. » */
   /** Valgavoth, Terror Eater : « During your turn, you may play cards exiled with ~. If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost » (`yourTurn`, `lifeForMv` ; source sur le champ de bataille, 607.2a). */
-  | { kind: "playExiledLinked"; anyColor: boolean; yourTurn?: boolean; lifeForMv?: boolean }
+  | { kind: "playExiledLinked"; anyColor: boolean; yourTurn?: boolean; lifeForMv?: boolean; /** Theater of Horrors : « if an opponent lost life this turn ». */ cond?: StaticCondition; /** Rona : « you may cast spells from among … » : pas de terrain. */ castOnly?: boolean; /** Kheru Mind-Eater : les cartes exilées face cachée se regardent et se jouent (406.3). */ faceDown?: boolean }
   /** Draugr Necromancer : « You may cast spells from among cards in exile your opponents own with ice counters on them[, and you may spend mana from snow sources as though it were mana of any color to cast those spells] » (tant que la source est sur le champ de bataille). */
   | { kind: "castExiledCounter"; counter: string; snowAnyColor: boolean }
   | { kind: "playerShroud" }
@@ -973,5 +973,7 @@ export type StaticCondition =
   | { kind: "selfSubtype"; subtype: string }
   /** Baird, Argivian Recruiter : « you control a creature with power greater than its base power » (208.4 ; couches 7a-7b contre le total). */
   | { kind: "controlsPowerAboveBase" }
+  /** « During any turn you attacked with a Rogue / a token / a commander / this creature » (Robber of the Rich, Neyali, Neriv, Goblin Researcher). */
+  | { kind: "attackedWith"; what: "token" | "commander" | "self" | { subtype: string } }
   /** ED-E, Lonesome Eyebot : « the number of attacking creatures is greater than the number of quest counters on ~ ». */
   | { kind: "compare"; a: CountSpec; b: CountSpec };

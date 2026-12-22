@@ -7,7 +7,7 @@ import { ReplacementChoiceNeeded, runWithReplacementAnswers } from "./replacemen
 import { type CardInstanceId, type GameState, type PlayerState } from "./types.js";
 import { ActionError, type ActionResult } from "./reducer-types.js";
 import { V } from "./reducer-variables.js";
-import { getPlayer } from "./reducer-zones.js";
+import { getPlayer, removeFromZone } from "./reducer-zones.js";
 import { activeNames, cardName, log } from "./reducer-divers.js";
 import { placeUnderNewTriggers, promoteCastQueue } from "./reducer-sorts.js";
 import { checkStateBasedActions, offerRebound, settleLeftChoices } from "./reducer-joueurs.js";
@@ -338,7 +338,22 @@ function applyActionBody(state: GameState, envelope: ActionEnvelope, extra?: Ext
     if (draft.pendingCast && (draft.players[draft.pendingCast.playerId]!.hasConceded || (pendingZone !== "exile" && !(pendingZone === "hand" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromHand) && !(pendingZone === "library" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromLibrary) && !(pendingZone === "command" && draft.cards[draft.pendingCast.cardId]?.castPermission?.fromCommand) && !(pendingZone === "graveyard" && draft.cards[draft.pendingCast.cardId]?.castPermission)))) {
       const done = draft.pendingCast;
       delete draft.pendingCast;
-      if (!draft.players[done.playerId]!.hasConceded) promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore);
+      if (!draft.players[done.playerId]!.hasConceded) {
+        // Le sort proposé vient d'être lancé : sa valeur de mana (X = 0, 202.3e) et son rang sont déduits de ce qui reste permis.
+        const cast = draft.cards[done.cardId];
+        promoteCastQueue(draft, done.playerId, done.queue, done.stackBefore, {
+          ...(done.totalMv !== undefined ? { totalMv: done.totalMv - (cast?.zone === "stack" ? (draft.cardData[cast.cardId]?.manaValue ?? 0) : 0) } : {}),
+          ...(done.left !== undefined ? { left: done.left - (cast?.zone === "stack" ? 1 : 0) } : {}),
+        });
+      }
+    }
+    // 704.5e : les copies de cartes qui n'ont pas été lancées cessent d'exister à la fin de la résolution.
+    if (offered && !draft.pendingCast) {
+      for (const c of Object.values(draft.cards)) {
+        if (!(c.castPermission?.copy || (c.spellCopy && c.isToken)) || c.zone !== "exile") continue;
+        removeFromZone(draft, c);
+        delete draft.cards[c.instanceId];
+      }
     }
     if (!draft.pendingCast) offerRebound(draft);
     pruneDamagePending(draft);

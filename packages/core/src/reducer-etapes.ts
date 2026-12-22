@@ -211,6 +211,13 @@ export function enterStep(g: GameState, step: TurnStep): void {
       if (p?.untilNextEndStep && p.caster === g.turn.activePlayerId) delete editCardOf(g, card).castPermission;
     }
   }
+  // « Until your next turn », « until the beginning of your next upkeep, you may play that card » : fin au début de ce tour ou de cet entretien.
+  if (step === "untap" || step === "upkeep") {
+    for (const card of Object.values(g.cards)) {
+      const p = card.castPermission;
+      if (p?.until && (p.until === "nextTurn" || step === "upkeep") && p.caster === g.turn.activePlayerId && g.turn.number > p.turn) delete editCardOf(g, card).castPermission;
+    }
+  }
   // Monarque : il pioche une carte au début de son étape de fin (règle 724.2).
   if (step === "end" && g.monarch) {
     const monarch = activePlayers(g).find((p) => p.id === g.monarch);
