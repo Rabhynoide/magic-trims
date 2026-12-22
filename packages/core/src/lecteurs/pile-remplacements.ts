@@ -91,6 +91,11 @@ export function lirePileRemplacements(c: Lecture): boolean {
     result.effects.push({ type: "exileUntilTotalMv", mv: parseInt(m[1]!, 10) });
     return true;
   }
+  // When Will You Learn? : « each opponent exiles the top card of their library. You may cast any number of spells from among cards exiled this way … ».
+  if (/^you may cast any number of spells from among (?:the )?cards exiled this way without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileTop") {
+    result.effects.push({ type: "castAmongExiled" });
+    return true;
+  }
   if (/^you may cast any number of spells from among them without paying their mana costs$/i.test(s) && result.effects.at(-1)?.type === "exileUntilTotalMv") {
     result.effects.push({ type: "castAmongExiled" });
     return true;

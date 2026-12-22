@@ -5,6 +5,7 @@ import type { DamageModify } from "./damage-modify.js";
 import { type Amount, type BorneMv, type FaceDownAs, type Who } from "./effects-types-quantites.js";
 import { type GraveyardFilter, type PermanentFilter } from "./effects-types-filtres.js";
 import { type Effect } from "./effects-types-condition.js";
+import type { StaticCondition } from "./statics.js";
 
 export type EffectPart7 =
   /** « Return that card to the battlefield under your control » : la carte de l'événement (morte ou exilée). */
@@ -44,7 +45,7 @@ export type EffectPart7 =
    * [a nonland card] ». `castFree` : « You may cast that card without paying its mana cost » pendant la résolution (608.2g) ; `bottomRest` : « Then … puts the exiled cards that
    * weren't cast this way on the bottom of their library in a random order ». Sinon, les cartes restent exilées et la dernière (« that card ») est la carte exilée par l'effet.
    */
-  | { type: "exileUntil"; who: Who; /** Types acceptés (« instant or sorcery ») ; vide : toute carte non-terrain. */ types: string[]; castFree?: boolean; bottomRest?: boolean }
+  | { type: "exileUntil"; who: Who; /** Types acceptés (« instant or sorcery ») ; vide : toute carte non-terrain. */ types: string[]; castFree?: boolean; bottomRest?: boolean; /** No Secret Is Hidden from Me : « Then if [condition], repeat this process once » : refait une fois, carte lancée ou non, si la condition tient à ce moment-là. */ repeatIf?: StaticCondition }
   /** Chiffrement (702.99a) : « its controller may cast a copy of the encoded card without paying its mana cost » (les cartes chiffrées sur la source, une copie à la fois, au choix). */
   | { type: "castCopyEncoded" }
   /** Improvisation Capstone (paradigme) : « you may cast a copy of that card without paying its mana cost » (la carte exilée de l'événement). */

@@ -91,6 +91,8 @@ export function returnFinishedSchemes(g: GameState): void {
   const ids = new Set(schemes.map((c) => c.instanceId));
   // En attente : « When you set this scheme in motion » pas encore mis sur la pile (seul déclencheur d'une machination guetté ici).
   if ((g.events ?? []).some((e) => e.type === "schemeSetInMotion")) return;
+  // 704.4 : un lancer proposé pendant une résolution (608.2g) : elle n'est pas finie, sa source reste en place.
+  if (g.pendingCast) return;
   if (g.stack.some((id) => { const a = g.cards[id]?.ability; return !!a && ids.has(a.sourceId); })) return;
   for (const card of schemes) {
     if (isOngoingScheme(g, card)) continue;

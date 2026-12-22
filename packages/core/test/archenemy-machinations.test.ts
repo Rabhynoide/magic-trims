@@ -971,3 +971,82 @@ describe("Archenemy, lot 12 : interdictions jusqu'au prochain tour de l'archenem
     expect(await allowed(g)).toEqual({ p1: "ACS", p2: "", p3: "", p4: "" });
   });
 });
+
+describe("Archenemy, lot 13 : sorts lancés gratuitement depuis l'exil", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["No Secret Is Hidden from Me", "When Will You Learn?"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  /** Donne aux cartes du dessus de la bibliothèque de `playerId` les données `cards`, dans l'ordre. */
+  function onTop(g: GameState, playerId: string, cards: CardData[]): GameState {
+    g = structuredClone(g);
+    cards.forEach((card, i) => {
+      const cardId = `dessus-${playerId}-${i}`;
+      g.cardData[cardId] = { ...card, id: cardId };
+      g.cards[g.players[playerId]!.zones.library[i]!]!.cardId = cardId;
+    });
+    return g;
+  }
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const offered = (g: GameState) => (g.pendingCast ? nameOf(g, g.pendingCast.cardId) : undefined);
+  const exiled = (g: GameState, id: string) => g.players[id]!.zones.exile.map((c) => nameOf(g, c)).sort();
+  const cast = (g: GameState) => act(g, "p1", { type: "castSpell", cardId: g.pendingCast!.cardId });
+  const decline = (g: GameState) => act(g, "p1", { type: "declineCast", cardId: g.pendingCast!.cardId });
+  const schemeUp = (g: GameState, name: string) => g.players.p1!.zones.command.some((id) => nameOf(g, id) === name);
+
+  /** Archenemy avec `lands` terrains ; dessus de sa bibliothèque : terrain, Premier, Second, Troisième. */
+  function secret(lands: number): GameState {
+    let g = archenemyGame(["No Secret Is Hidden from Me"]);
+    for (let i = 0; i < lands; i++) g = put(g, "p1", land(`Forêt ${i}`), 0);
+    // La pioche du tour prend la première carte de la bibliothèque.
+    for (let i = 0; i < 10 && g.turn.step !== "draw"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    g = onTop(g, "p1", [land("Terrain exilé"), creature("Premier"), creature("Second"), creature("Troisième")]);
+    return setInMotion(g);
+  }
+
+  it("No Secret Is Hidden from Me : avec six terrains, le processus recommence une fois après le lancer", () => {
+    let g = secret(6);
+    expect(offered(g)).toBe("Premier");
+    // La résolution n'est pas finie : la machination reste face visible (704.4).
+    expect(schemeUp(g, "No Secret Is Hidden from Me")).toBe(true);
+    g = cast(g);
+    expect(offered(g)).toBe("Second");
+    g = cast(g);
+    expect(g.pendingCast).toBeUndefined();
+    // Le second sort lancé est au-dessus du premier.
+    expect(g.stack.map((id) => nameOf(g, id))).toEqual(["Premier", "Second"]);
+    g = settle(g);
+    expect(creaturesOf(g, "p1").map((id) => nameOf(g, id)).sort()).toEqual(["Premier", "Second"]);
+    expect(exiled(g, "p1")).toEqual(["Terrain exilé"]);
+    expect(schemeUp(g, "No Secret Is Hidden from Me")).toBe(false);
+  });
+
+  it("No Secret Is Hidden from Me : renoncer au premier sort n'empêche pas de recommencer, les cartes restent exilées", () => {
+    let g = decline(secret(6));
+    expect(offered(g)).toBe("Second");
+    g = settle(decline(g));
+    expect(g.pendingCast).toBeUndefined();
+    expect(exiled(g, "p1")).toEqual(["Premier", "Second", "Terrain exilé"]);
+  });
+
+  it("No Secret Is Hidden from Me : avec cinq terrains, une seule fois", () => {
+    const g = settle(cast(secret(5)));
+    expect(g.pendingCast).toBeUndefined();
+    expect(creaturesOf(g, "p1").map((id) => nameOf(g, id))).toEqual(["Premier"]);
+    expect(exiled(g, "p1")).toEqual(["Terrain exilé"]);
+  });
+
+  it("When Will You Learn? : l'archenemy lance les sorts exilés des adversaires, pas les terrains", () => {
+    let g = archenemyGame(["When Will You Learn?"]);
+    g = onTop(g, "p2", [creature("Ours de Bruno")]);
+    g = onTop(g, "p3", [land("Terrain de Chloé")]);
+    g = onTop(g, "p4", [creature("Ours de David")]);
+    g = setInMotion(g);
+    expect(offered(g)).toBe("Ours de Bruno");
+    g = cast(g);
+    expect(offered(g)).toBe("Ours de David");
+    g = settle(decline(g));
+    expect(creaturesOf(g, "p1").map((id) => nameOf(g, id))).toEqual(["Ours de Bruno"]);
+    expect([exiled(g, "p2"), exiled(g, "p3"), exiled(g, "p4")]).toEqual([[], ["Terrain de Chloé"], ["Ours de David"]]);
+  });
+});
