@@ -386,6 +386,12 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
         onlyIf = /^no/i.test(lastTurn[1]!) ? "noSpellsLastTurn" : "twoSpellsLastTurn";
         body = lastTurn[2]!;
       }
+      // I Bask in Your Silent Awe : aucun adversaire n'a lancé de sort depuis la fin du dernier tour du contrôleur.
+      const silent = /^if no opponent cast a spell since your last turn ended, (.+)$/i.exec(body);
+      if (silent) {
+        onlyIf = "opponentsSilent";
+        body = silent[1]!;
+      }
       // Keeper of the Accord : « if that player controls more creatures / lands than you » (le joueur de l'étape).
       const thatMore = /^if that player controls more (creatures|lands) than you, (.+)$/i.exec(body);
       // Cartographer's Hawk : « deals combat damage to a player who controls more lands than you » (le joueur blessé).
@@ -458,7 +464,7 @@ export function parsePermanentAbilities(oracleText: string, cardName: string, ty
       }
       // Kazuul : « if you're the defending player » (le joueur attaqué par la créature de l'événement, 506.2).
       const defenderYou = /^if you're the defending player, (.+)$/i.exec(body);
-      if (defenderYou && condition?.on === "combat" && condition.attacks) {
+      if (defenderYou && ((condition?.on === "combat" && condition.attacks) || condition?.on === "unblocked")) {
         onlyIf = "defenderYou";
         body = defenderYou[1]!;
       }

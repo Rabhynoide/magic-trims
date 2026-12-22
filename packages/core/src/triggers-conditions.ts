@@ -270,7 +270,7 @@ export function conditionMatches(
       if (c.attackersWith && !Object.keys(event.attackers).some((id) => g.cards[id]?.controllerId === source.controllerId && matchesPermanent(g, g.cards[id]!, c.attackersWith!, source.controllerId))) return false;
       if (c.defendersPoisoned && !Object.values(event.attackers).some((d) => (g.players[d]?.poison ?? 0) > 0)) return false;
       if (c.perOpponentDefender && !Object.values(event.attackers).some((d) => whoseMatches(g, "opponent", source.controllerId, d))) return false;
-      const attackers = Object.values(event.attackers).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
+      const attackers = Object.entries(event.attackers).filter(([id]) => !c.playerOnly || !g.combat?.attackTargets?.[id]).map(([, d]) => d).filter((d) => c.defender === "initiative" ? !!g.initiative && d === g.initiative : c.defender !== "you" || d === source.controllerId);
       return attackers.length >= (c.min ?? 1);
     }
     case "replacedExile":
@@ -768,7 +768,10 @@ export function triggerConditionHolds(g: GameState, onlyIf: TriggeredAbility["on
   if (onlyIf === "creatureDied") return g.creatureDiedTurn === g.turn.number;
   if (onlyIf === "controlsCommander") return controlsOwnCommander(g, controllerId);
   // M'Baku : le joueur attaqué par la créature de l'événement est le monarque.
-  if (onlyIf === "defenderYou") return Boolean(eventCardId && g.combat?.attackers[eventCardId] === controllerId);
+  // 508.5a : si l'attaquant a quitté le combat, le joueur qu'il attaquait juste avant.
+  if (onlyIf === "defenderYou") return Boolean(eventCardId && (g.combat?.attackers[eventCardId] ?? g.combat?.formerAttackers?.[eventCardId]) === controllerId);
+  // `castHistory` garde le dernier tour où le joueur a lancé un sort : un sort lancé en réponse, pendant l'entretien, compte aussi (603.4).
+  if (onlyIf === "opponentsSilent") return g.turnOrder.every((id) => id === controllerId || areTeammates(g, id, controllerId) || !g.players[id]!.castHistory?.spells.length || g.players[id]!.castHistory!.turn <= (g.players[controllerId]!.lastTurnEnded ?? 0));
   if (onlyIf === "defenderMonarch") return Boolean(eventCardId && g.monarch && g.combat?.attackers[eventCardId] === g.monarch);
   if (onlyIf === "greatestArtifact") {
     const mv = (c: CardInstance) => g.cardData[c.cardId]?.manaValue ?? 0;

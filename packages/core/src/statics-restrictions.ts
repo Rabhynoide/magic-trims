@@ -72,10 +72,15 @@ export function castRestriction(g: GameState, playerId: PlayerId, typeLine: stri
   const record = g.players[playerId]!.castHistory;
   const castNonartifact = record?.turn === g.turn.number && record.spells.some((r) => !/\bartifact\b/i.test(r.typeLine));
   for (const owner of g.turnOrder) {
+    for (const card of commandObjectsOf(g, owner)) {
+      // I Bask in Your Silent Awe : machination face visible (904.8).
+      if (spellsThisTurn >= 1 && owner !== playerId && !areTeammates(g, owner, playerId) && staticsOfOrEmblem(g, card).some((s) => s.kind === "oneSpellPerTurn" && s.opponents)) return `${g.cardData[card.cardId]?.name ?? "?"} : un seul sort par tour.`;
+    }
     for (const id of g.players[owner]!.zones.battlefield) {
       const card = g.cards[id]!;
       for (const s of staticsOf(g, card)) {
         const name = g.cardData[card.cardId]?.name ?? "?";
+        if (s.kind === "oneSpellPerTurn" && s.opponents && spellsThisTurn >= 1 && owner !== playerId && !areTeammates(g, owner, playerId)) return `${name} : un seul sort par tour.`;
         if (s.kind === "opponentsCantCastOnYourTurn" && owner !== playerId && g.turn.activePlayerId === owner && !areTeammates(g, owner, playerId)) return `${name} : tu ne peux pas lancer de sort pendant le tour de ${g.players[owner]!.name}.`;
         if (s.kind === "oneNonartifactSpellPerTurn" && castNonartifact && !/\bartifact\b/i.test(type)) return `${name} : tu as déjà lancé un sort non-artefact ce tour.`;
       }
@@ -88,7 +93,7 @@ export function castRestriction(g: GameState, playerId: PlayerId, typeLine: stri
       if (s.kind === "cantCast" && s.types.some((t) => (t.startsWith("non") ? !type.includes(t.slice(3)) : new RegExp(`\\b${t}\\b`).test(type)))) {
         return `${name} t'empêche de lancer ce sort.`;
       }
-      if (s.kind === "oneSpellPerTurn" && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
+      if (s.kind === "oneSpellPerTurn" && !s.opponents && spellsThisTurn >= 1) return `${name} : un seul sort par tour.`;
     }
   }
   return null;

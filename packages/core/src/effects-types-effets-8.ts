@@ -1,4 +1,5 @@
 import type { PlayerBan } from "./types.js";
+import type { ManaTapEffect } from "./mana.js";
 import { amount } from "./effects-filters.js";
 import { type Amount, type BorneMv, type Who } from "./effects-types-quantites.js";
 import { type PermanentFilter } from "./effects-types-filtres.js";
@@ -57,6 +58,12 @@ export type EffectPart8 =
   | { type: "setSchemeAgain" }
   /** Plots That Span Centuries : « the next time you would set a scheme in motion, set three schemes in motion instead ». */
   | { type: "tripleNextScheme" }
+  /** A Display of My Dark Power : « until your next turn, whenever a player taps a land for mana, … » (capacité de mana déclenchée, 605.1b). */
+  | { type: "manaTapUntilNextTurn"; effect: ManaTapEffect }
+  /** Choose Your Demise : les cartes du dessus séparées en un tas face cachée et un tas face visible ; un adversaire choisit celui qui va dans la main, le reste va dessous. */
+  | { type: "facePiles"; count: number }
+  /** You Live Only Because I Will It : « redistribute any number of life totals » (119.7, 119.8) : chaque joueur (ou équipe) touché reçoit l'un des totaux. */
+  | { type: "redistributeLife" }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
   | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */

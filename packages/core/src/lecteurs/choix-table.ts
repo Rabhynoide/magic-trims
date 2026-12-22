@@ -7,8 +7,10 @@
  * Ancient Magics, Only I Know What Awaits.
  * Effets produits : `gainChosenExceptOne`, `destroyDifferentMv`, `chosenToLibraryTop`, `revealUntilEachPick`, `castFree`, `discardPlayers`,
  * `drawIfFewDiscarded`, `discardHandDraw`, `revealTopToHand`, `reflexive`, `searchHands`, `putFromHandPerType`, `eachRevealPermanent`,
- * `copyCommander`, `copyTargetsFill`, `reanimateTargets` (Chaos Is My Plaything, I Am Never Alone, Your Own Face Mocks You, The Dead Shall Serve).
+ * `copyCommander`, `copyTargetsFill`, `reanimateTargets` (Chaos Is My Plaything, I Am Never Alone, Your Own Face Mocks You, The Dead Shall Serve), `manaTapUntilNextTurn`,
+ * `facePiles`, `redistributeLife` (A Display of My Dark Power, Choose Your Demise, You Live Only Because I Will It).
  */
+import { manaTapEffect } from "../mana.js";
 import { parsePermanentFilter, playerTarget } from "../effects-filters.js";
 import { parseCopyExcept } from "../effects-helpers.js";
 import { graveyardLabel, parseGraveyardTarget } from "../effects-types.js";
@@ -142,6 +144,27 @@ export function lireChoixTable(c: Lecture): boolean {
     const attackOwner = /^each of those creatures attacks its owner each combat if able$/i.test(next(1));
     result.effects.push({ type: "reanimateTargets", first: c.target({ label: graveyardLabel(filter), graveyard: filter, upTo: true, perOpponent: true }), ...(attackOwner ? { attackOwner } : {}) });
     if (attackOwner) followUps.push(/^each of those creatures attacks its owner each combat if able$/i);
+    return true;
+  }
+  // A Display of My Dark Power : « until your next turn, whenever a player taps a land for mana, that player adds one mana of any type that land produced. »
+  if ((m = /^until your next turn, (whenever .+ for mana, .+)$/i.exec(s))) {
+    const effect = manaTapEffect(`${m[1]!}.`);
+    if (!effect) return false;
+    result.effects.push({ type: "manaTapUntilNextTurn", effect });
+    return true;
+  }
+  // Choose Your Demise : « look at the top four cards of your library and separate them into a face-down pile and a face-up pile. An opponent chooses one of those piles.
+  // Put the cards in that pile into your hand and the rest on the bottom of your library in any order. »
+  if ((m = /^look at the top (\w+) cards of your library and separate them into a face-down pile and a face-up pile$/i.exec(s))) {
+    const rest = /^put the cards in that pile into your hand and the rest on the bottom of your library in any order$/i;
+    if (num(m[1]!) === undefined || !/^an opponent chooses one of those piles$/i.test(next(1)) || !rest.test(next(2))) return false;
+    result.effects.push({ type: "facePiles", count: num(m[1]!)! });
+    followUps.push(/^an opponent chooses one of those piles$/i, rest);
+    return true;
+  }
+  // You Live Only Because I Will It : « you may redistribute any number of life totals » (le « may » : garder les totaux tels quels).
+  if (/^(?:you may )?redistribute any number of life totals$/i.test(s)) {
+    result.effects.push({ type: "redistributeLife" });
     return true;
   }
   return false;

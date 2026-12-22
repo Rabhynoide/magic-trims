@@ -67,8 +67,11 @@ export function tapForMana(g: GameState, actor: PlayerState, card: CardInstance,
       const pick = askReplacementChoice(owner.id, `${cardName(g, card)} : un mana supplémentaire de la couleur de ton choix`, (["W", "U", "B", "R", "G"] as ManaType[]).map((c) => ({ id: c, label: formatMana([c]) })), mana.find((m) => m !== "C") ?? "G");
       extra.push(pick as ManaType);
     }
-    // « one mana of any type that land produced » : le type le plus produit.
-    else if (e.add.kind === "sameType" && mana.length > 0) extra.push([...mana].sort((a, b) => mana.filter((m) => m === b).length - mana.filter((m) => m === a).length)[0]!);
+    // « one mana of any type that land produced » : au choix du joueur si plusieurs types ont été produits (le plus produit est recommandé).
+    else if (e.add.kind === "sameType" && mana.length > 0) {
+      const types = [...new Set(mana)].sort((a, b) => mana.filter((m) => m === b).length - mana.filter((m) => m === a).length);
+      extra.push(types.length === 1 ? types[0]! : (askReplacementChoice(owner.id, `${cardName(g, card)} : quel mana supplémentaire, parmi les types produits ?`, types.map((t) => ({ id: t, label: formatMana([t]) })), types[0]!) as ManaType));
+    }
   }
   if (only) {
     for (const m of produced) (owner.restrictedMana ??= []).push({ mana: m, ...only });
@@ -447,6 +450,10 @@ function manaTapEffectsFor(g: GameState, tapper: PlayerId, typeLine: string, isT
         effects.push(effect);
       }
     }
+  }
+  // A Display of My Dark Power : effets d'une capacité résolue, « until your next turn » (611.2b).
+  for (const { controllerId, effect } of g.manaTapEffects ?? []) {
+    if (manaTapSourceFits(effect, typeLine) && !(effect.tokenOnly && !isToken) && !(effect.who === "you" && controllerId !== tapper)) effects.push(effect);
   }
   return effects;
 }

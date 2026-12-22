@@ -64,6 +64,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
   }
   // Smirking Spelljacker : « you may cast the exiled card without paying its mana cost » : le choix est celui de `castExiledWithFree` (min 0), pas un effet facultatif.
   if (/^you may cast the exiled card without paying its mana cost\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
+  // You Live Only Because I Will It : le joueur peut garder les totaux tels quels, choix fait à la résolution par `redistributeLife`.
+  if (/^you may redistribute any number of life totals\.?$/i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Springheart Nantuko : « you may pay {1}{G} if ~ is attached to … . If you do, … » : paiement pendant la résolution (`mayPayMana`), avec une suite si l'on ne paie pas.
   if (/^you may pay (?:\{(?:\d+|[WUBRGC])\})+ if (?:~|this (?:permanent|creature|enchantment|aura)) is attached to /i.test(text)) return { effects: parseSpellEffects(cap(text), "~"), optional: false };
   // Forgotten Cellar : « you may cast spells from your graveyard this turn, and … » : une permission pour le tour (608.2d ne s'applique pas), pas un effet facultatif.

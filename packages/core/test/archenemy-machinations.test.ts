@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardSupport } from "../src/effects.js";
 import { createGame } from "../src/setup.js";
+import { viewFor } from "../src/view.js";
 import { landPlaysAllowed } from "../src/statics-restrictions.js";
 import { grantedAbilityTexts } from "../src/layers.js";
 import type { CardData, GameState } from "../src/types.js";
@@ -1541,5 +1542,232 @@ describe("Archenemy, lot 17 : machinations qui en remettent d'autres en marche, 
     expect(faceUp(g)).toContain("My Undead Horde Awakens");
     g = settle(act(g, "p1", { type: "moveCard", cardId: raised, to: "graveyard", force: true }));
     expect(faceUp(g)).not.toContain("My Undead Horde Awakens");
+  });
+});
+
+describe("Archenemy, lot 18 : les cinq dernières machinations", () => {
+  it("les machinations de ce lot sont entièrement gérées, et avec elles les 102", () => {
+    const names = ["A Display of My Dark Power", "Choose Your Demise", "I Bask in Your Silent Awe", "Nature Shields Its Own", "You Live Only Because I Will It"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+    expect((schemes as OracleCard[]).filter((c) => cardSupport(real(c.name)).level !== "full").map((c) => c.name)).toEqual([]);
+  });
+
+  const choose = (g: GameState, optionId: string) => settle(act(g, g.replacementChoice!.playerId, { type: "chooseReplacement", optionId }));
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const labels = (g: GameState) => g.replacementChoice!.options.map((o) => o.label);
+
+  describe("A Display of My Dark Power", () => {
+    const pool = (g: GameState, p: string) => Object.entries(g.players[p]!.manaPool).filter(([, n]) => n > 0);
+
+    it("chaque joueur a un mana de plus par terrain, jusqu'au prochain tour de l'archenemy", () => {
+      let g = archenemyGame(["A Display of My Dark Power"]);
+      g = put(put(g, "p1", land("Forêt A")), "p2", land("Forêt B"));
+      g = setInMotion(g);
+      g = act(g, "p1", { type: "tapForMana", cardId: named(g, "p1", "Forêt A")[0]!, choice: 0 });
+      expect(pool(g, "p1")).toEqual([["G", 2]]);
+      g = passTurn(g);
+      for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+      g = act(g, "p2", { type: "tapForMana", cardId: named(g, "p2", "Forêt B")[0]!, choice: 0 });
+      expect(pool(g, "p2")).toEqual([["G", 2]]);
+      g = passTurn(g);
+      expect(g.manaTapEffects).toBeUndefined();
+    });
+
+    it("un terrain qui produit deux types : le joueur choisit lequel est doublé", () => {
+      let g = archenemyGame(["A Display of My Dark Power"]);
+      g = put(g, "p1", fakeCard("Karoo", { typeLine: "Land", oracleText: "{T}: Add {G}{W}.", manaCost: "", manaValue: 0 }));
+      g = setInMotion(g);
+      g = act(g, "p1", { type: "tapForMana", cardId: named(g, "p1", "Karoo")[0]!, choice: 0 });
+      expect(g.replacementChoice?.playerId).toBe("p1");
+      g = act(g, "p1", { type: "chooseReplacement", optionId: "W" });
+      expect(Object.fromEntries(pool(g, "p1"))).toEqual({ G: 1, W: 2 });
+    });
+  });
+
+  describe("Choose Your Demise", () => {
+    /** Les quatre cartes du dessus, deux dans chaque tas ; p3 choisit. */
+    function piles(): { g: GameState; top: string[] } {
+      let g = structuredClone(archenemyGame(["Choose Your Demise"]));
+      // Au premier tour, l'archenemy pioche avant de mettre la machination en marche.
+      g = setInMotion(g);
+      const top = g.players.p1!.zones.library.slice(0, 4);
+      top.forEach((id, i) => { g = structuredClone(g); g.cardData[g.cards[id]!.cardId] = { ...creature(`Carte ${i}`), id: g.cards[id]!.cardId }; });
+      return { g, top };
+    }
+
+    it("le tas face cachée n'est jamais montré à l'adversaire qui choisit ; le tas choisi va en main, le reste dessous", () => {
+      let { g, top } = piles();
+      expect(viewFor(g, "p2").replacementChoice!.what).not.toMatch(/Carte|carte 1/);
+      for (const where of ["down", "up", "down", "up"]) g = choose(g, where);
+      expect(labels(g)).toEqual(["Bruno", "Chloé", "David"]);
+      g = choose(g, "p3");
+      expect(g.replacementChoice?.playerId).toBe("p3");
+      expect(labels(g)[0]).toBe("Tas face cachée : 2 cartes");
+      expect(labels(g)[1]).not.toBe(labels(g)[0]);
+      const up = [top[1]!, top[3]!].map((id) => nameOf(g, id));
+      expect(labels(g)[1]).toBe(`Tas face visible : ${up.join(", ")}`);
+      const [hand, size] = [g.players.p1!.zones.hand.length, g.players.p1!.zones.library.length];
+      const hidden = [top[0]!, top[2]!].map((id) => nameOf(g, id));
+      g = choose(g, "down");
+      // L'autre tas est rangé par l'archenemy, dans l'ordre de son choix.
+      expect(g.replacementChoice?.playerId).toBe("p1");
+      g = choose(g, g.replacementChoice!.options[1]!.id);
+      expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+      expect(g.players.p1!.zones.hand.slice(-2).map((id) => nameOf(g, id)).sort()).toEqual([...hidden].sort());
+      expect(g.players.p1!.zones.library.length).toBe(size - 2);
+      expect(g.players.p1!.zones.library.slice(-2).map((id) => nameOf(g, id))).toEqual([up[1], up[0]]);
+    });
+  });
+
+  describe("I Bask in Your Silent Awe", () => {
+    const spell = fakeCard("Regain", { typeLine: "Instant", oracleText: "You gain 1 life.", manaCost: "", manaValue: 0 });
+    function start(): GameState {
+      let g = setInMotion(archenemyGame(["I Bask in Your Silent Awe"]));
+      g = structuredClone(g);
+      for (const p of ["p1", "p2", "p3"]) for (const id of g.players[p]!.zones.hand.slice(0, 2)) g.cardData[g.cards[id]!.cardId] = { ...spell, id: g.cards[id]!.cardId };
+      return g;
+    }
+    const cast = (g: GameState, p: string) => {
+      for (let i = 0; i < 8 && g.priority && g.priority.playerId !== p; i++) g = act(g, g.priority.playerId, { type: "passPriority" });
+      return applyAction(g, { actorId: p, action: { type: "castSpell", cardId: g.players[p]!.zones.hand.find((id) => nameOf(g, id) === "Regain")! } });
+    };
+    const main = (g: GameState) => {
+      for (let i = 0; i < 10 && g.turn.step !== "main1"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+      return settle(g);
+    };
+
+    it("un seul sort par tour pour chaque adversaire, pas pour l'archenemy", () => {
+      let g = start();
+      for (let i = 0; i < 2; i++) {
+        const r = cast(g, "p1");
+        if (!r.ok) throw new Error(r.error);
+        g = settle(r.state);
+      }
+      g = main(passTurn(g));
+      const first = cast(g, "p2");
+      if (!first.ok) throw new Error(first.error);
+      g = settle(first.state);
+      const second = cast(g, "p2");
+      expect(second.ok ? "" : second.error).toMatch(/un seul sort par tour/);
+    });
+
+    it("abandonnée à l'entretien si aucun adversaire n'a lancé de sort depuis la fin du dernier tour", () => {
+      let g = main(passTurn(start()));
+      const r = cast(g, "p2");
+      if (!r.ok) throw new Error(r.error);
+      g = settle(passTurn(settle(r.state)));
+      g = main(g);
+      expect(faceUp(g)).toContain("I Bask in Your Silent Awe");
+      g = main(passTurn(passTurn(g)));
+      expect(faceUp(g)).not.toContain("I Bask in Your Silent Awe");
+    });
+  });
+
+  describe("Nature Shields Its Own", () => {
+    /** Les adversaires attaquent l'archenemy avec `n` créatures de p2, qui n'est pas bloqué. */
+    function attack(n: number): GameState {
+      let g = setInMotion(archenemyGame(["Nature Shields Its Own"], { sharedTeamLife: false }));
+      for (let i = 0; i < n; i++) g = put(g, "p2", creature(`Ours ${i}`));
+      g = passTurn(g);
+      for (let i = 0; i < 10 && g.turn.step !== "declareAttackers"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+      return settle(act(g, "p2", { type: "declareAttackers", attackers: creaturesOf(g, "p2").map((cardId) => ({ cardId, defender: "p1" })) }));
+    }
+    const until = (g: GameState, step: string) => {
+      for (let i = 0; i < 12 && g.turn.step !== step; i++) g = settle(act(g, g.turn.activePlayerId, { type: "nextStep" }));
+      return g;
+    };
+    function unblocked(g: GameState): GameState {
+      g = until(g, "declareBlockers");
+      if (g.combat && !g.combat.blocksDeclared.includes("p1")) g = settle(act(g, "p1", { type: "declareBlockers", blocks: [] }));
+      return g;
+    }
+
+    it("une Plante 0/1 par attaquant non bloqué, qui le bloque : aucune blessure", () => {
+      let g = attack(2);
+      const life = g.players.p1!.life;
+      g = unblocked(g);
+      const plants = creaturesOf(g, "p1");
+      expect(plants.length).toBe(2);
+      expect(plants.map((id) => g.combat!.blockers[id]).sort()).toEqual([...creaturesOf(g, "p2")].sort());
+      expect([...g.combat!.blocked].sort()).toEqual([...creaturesOf(g, "p2")].sort());
+      g = until(g, "main2");
+      expect(g.players.p1!.life).toBe(life);
+      expect(creaturesOf(g, "p1")).toEqual([]);
+      expect(faceUp(g)).toContain("Nature Shields Its Own");
+    });
+
+    it("abandonnée à la fin du combat, pas avant, quand quatre créatures attaquent l'archenemy", () => {
+      let g = unblocked(attack(4));
+      expect(creaturesOf(g, "p1").length).toBe(4);
+      expect(faceUp(g)).toContain("Nature Shields Its Own");
+      g = until(g, "main2");
+      expect(faceUp(g)).not.toContain("Nature Shields Its Own");
+    });
+  });
+
+  it.each([false, true])("Brimaz bloque : le jeton bloque le même attaquant (Brimaz mort en réponse : %s)", (dies) => {
+    const brimaz = fakeCard("Brimaz, King of Oreskos", {
+      typeLine: "Legendary Creature — Cat Soldier", power: "3", toughness: "4", keywords: ["Vigilance"], manaCost: "{1}{W}{W}", manaValue: 3,
+      oracleText: "Vigilance\nWhenever Brimaz attacks, create a 1/1 white Cat Soldier creature token with vigilance that's attacking.\nWhenever Brimaz blocks a creature, create a 1/1 white Cat Soldier creature token with vigilance that's blocking that creature.",
+    });
+    let g = setInMotion(archenemyGame([]));
+    g = put(put(g, "p1", brimaz), "p2", creature("Ours"));
+    g = passTurn(g);
+    for (let i = 0; i < 10 && g.turn.step !== "declareAttackers"; i++) g = act(g, g.turn.activePlayerId, { type: "nextStep" });
+    const bear = named(g, "p2", "Ours")[0]!;
+    const cat = named(g, "p1", "Brimaz, King of Oreskos")[0]!;
+    g = settle(act(g, "p2", { type: "declareAttackers", attackers: [{ cardId: bear, defender: "p1" }] }));
+    for (let i = 0; i < 6 && g.turn.step !== "declareBlockers"; i++) g = settle(act(g, g.turn.activePlayerId, { type: "nextStep" }));
+    g = act(g, "p1", { type: "declareBlockers", blocks: [{ cardId: cat, attackerId: bear }] });
+    if (dies) g = act(g, "p1", { type: "moveCard", cardId: cat, to: "graveyard", force: true });
+    g = settle(g);
+    const token = creaturesOf(g, "p1").find((id) => g.cards[id]!.isToken && /Cat/.test(g.cardData[g.cards[id]!.cardId]!.typeLine))!;
+    expect(g.combat!.blockers[token]).toBe(bear);
+    expect(g.combat!.blocked).toEqual([bear]);
+  });
+
+  describe("You Live Only Because I Will It", () => {
+    function start(prepare: (g: GameState) => void = () => {}): GameState {
+      const g = structuredClone(archenemyGame(["You Live Only Because I Will It"], { sharedTeamLife: false }));
+      [10, 40, 25, 5].forEach((n, i) => { g.players[`p${i + 1}`]!.life = n; });
+      prepare(g);
+      return setInMotion(g);
+    }
+    const lives = (g: GameState) => ["p1", "p2", "p3", "p4"].map((p) => g.players[p]!.life);
+
+    it("chaque joueur reçoit l'un des totaux, une seule fois chacun", () => {
+      let g = start();
+      expect(labels(g)).toEqual(["40", "25", "10 (inchangé)", "5"]);
+      g = choose(g, "40");
+      expect(labels(g)).toEqual(["25", "10", "5"]);
+      g = choose(g, "5");
+      g = choose(g, "10");
+      expect(g.replacementChoice).toBeUndefined();
+      expect(lives(g)).toEqual([40, 5, 10, 25]);
+    });
+
+    it("garder tous les totaux : rien ne change", () => {
+      let g = start();
+      for (const v of ["10", "40", "25"]) g = choose(g, v);
+      expect(lives(g)).toEqual([10, 40, 25, 5]);
+    });
+
+    it("un joueur qui ne peut pas perdre de points de vie ne reçoit pas un total plus bas (119.8)", () => {
+      let g = start((s) => { s.players.p2!.cantLoseLifeTurn = s.turn.number; });
+      // p2, à 40, ne peut que garder son total : personne d'autre ne peut le prendre.
+      expect(labels(g)).toEqual(["25", "10 (inchangé)", "5"]);
+      g = choose(g, "25");
+      g = choose(g, "5");
+      expect(lives(g)).toEqual([25, 40, 5, 10]);
+    });
+
+    it("une équipe qui partage ses points de vie compte pour un seul total", () => {
+      const g = structuredClone(archenemyGame(["You Live Only Because I Will It"], { sharedTeamLife: true }));
+      g.players.p1!.life = 7;
+      let h = setInMotion(g);
+      const team = h.players.p2!.life;
+      h = choose(h, String(team));
+      expect(lives(h)).toEqual([team, 7, 7, 7]);
+    });
   });
 });
