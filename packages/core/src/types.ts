@@ -1139,6 +1139,9 @@ export interface ReplacementOption {
   cardId?: CardInstanceId;
 }
 
+/** Interdiction visant un joueur : attaquer avec des créatures, lancer des sorts de créature, lancer les autres sorts. */
+export type PlayerBan = "attack" | "creatureSpells" | "noncreatureSpells";
+
 export interface GameState {
   id: string;
   /** Tours supplémentaires à venir (500.7) : le dernier créé a lieu en premier. */
@@ -1301,6 +1304,8 @@ export interface GameState {
   /** Combat en cours (de l'étape de début de combat à la fin du combat). */
   /** Orzhov Advokist : les créatures de `attacker` ne peuvent pas attaquer `protectedId` ni ses planeswalkers jusqu'au prochain tour de `protectedId`. */
   attackBans?: { attacker: PlayerId; protectedId: PlayerId; source: string; /** Champions of Minas Tirith : « this combat » (tour et numéro du combat, `turn.combats`). */ combat?: { turn: number; n: number }; /** « can't attack you » : le joueur seul, pas ses planeswalkers. */ playerOnly?: boolean }[];
+  /** Know Evil, Choose Your Champion : ce que `playerId` ne peut pas faire jusqu'au prochain tour de `untilTurnOf` (508.1c, 601.3). */
+  playerBans?: { playerId: PlayerId; what: PlayerBan; untilTurnOf: PlayerId; source: string }[];
   /** Teyo, Geometric Tactician : « each player may attack only the nearest opponent in the last chosen direction » jusqu'au prochain tour de `controllerId` (gauche : le joueur suivant dans l'ordre du tour, 101.4). */
   attackDirection?: { dir: "left" | "right"; controllerId: PlayerId; source: string };
   /**

@@ -305,6 +305,8 @@ export function cantBlock(g: GameState, card: CardInstance): boolean {
 export function cantAttack(g: GameState, card: CardInstance): boolean {
   // Bumi, Unleashed : « Only land creatures can attack during that combat phase » (phase de combat supplémentaire).
   if (g.turn.attackOnly && !g.turn.attackOnly.every((t) => new RegExp(`\\b${t}\\b`, "i").test(cardTypeLine(g, card)))) return true;
+  // Know Evil, Choose Your Champion : « can't attack with creatures » jusqu'au prochain tour d'un joueur.
+  if (g.playerBans?.some((b) => b.what === "attack" && b.playerId === card.controllerId)) return true;
   return hasRestriction(g, card, "attack") || creaturesCantAttack(g, card.controllerId) || groupCantAttack(g, card) || grantedTo(g, card).keywords.some((k) => k === DETAINED || k === CANT_ATTACK);
 }
 

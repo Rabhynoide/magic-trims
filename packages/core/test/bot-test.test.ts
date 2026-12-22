@@ -48,6 +48,7 @@ describe("Bot de test des campagnes (éphémères, rituels, capacités)", () => 
 
   it("lance l'éphémère à un moment ou à un autre du tour et ne dépasse pas sa borne par tour", () => {
     const [g, id] = partie();
+    g.id = "partie-ephemere"; // le budget par tour est indexé par la partie : « test » est partagé avec les autres fichiers (sans isolation)
     const lances = new Set<string>();
     for (let version = 0; version < 40; version++) {
       const h = structuredClone(g);

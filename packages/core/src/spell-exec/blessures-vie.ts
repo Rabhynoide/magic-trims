@@ -451,6 +451,33 @@ export function applyBlessuresVieEffect(c: EffectContext, effect: Effect): boole
       state.paid = state.optionalDone = true;
       break;
     }
+    case "banPlayers": {
+      const label = { attack: "ne peut pas attaquer", creatureSpells: "ne peut pas lancer de sort de créature", noncreatureSpells: "ne peut pas lancer de sort non-créature" };
+      const left = [...effect.whats];
+      // Toutes les cibles choisies : chacune a sa place. Sinon, on ne sait pas laquelle a été sautée : le contrôleur le dit.
+      const complete = effect.targets.every((i) => !!targets[i]);
+      for (const [k, i] of effect.targets.entries()) {
+        const p = legal[i] ? player(i) : undefined;
+        if (!targets[i] || !p) continue;
+        const what = complete ? effect.whats[k]! : (askReplacementChoice(caster.id, `${sourceName} : que ne pourra pas faire ${p.name} ?`, left.map((w) => ({ id: w, label: `${p.name} ${label[w]}` })), left[0]!) as (typeof left)[number]);
+        left.splice(left.indexOf(what), 1);
+        (g.playerBans ??= []).push({ playerId: p.id, what, untilTurnOf: caster.id, source: sourceName });
+        log(g, null, `${p.name} ${label[what]} jusqu'au prochain tour de ${caster.name} (${sourceName}).`);
+      }
+      break;
+    }
+    case "chooseChampion": {
+      const chooser = legal[effect.target] ? player(effect.target) : undefined;
+      if (!chooser) break;
+      const alive = g.turnOrder.filter((id) => !g.players[id]!.hasConceded);
+      const champion = askReplacementChoice(chooser.id, `${sourceName} : choisis un joueur (lui et ${caster.name} seront les seuls à pouvoir lancer des sorts et attaquer)`, alive.map((id) => ({ id, label: g.players[id]!.name })), chooser.id);
+      for (const id of alive) {
+        if (id === caster.id || id === champion) continue;
+        for (const what of ["attack", "creatureSpells", "noncreatureSpells"] as const) (g.playerBans ??= []).push({ playerId: id, what, untilTurnOf: caster.id, source: sourceName });
+      }
+      log(g, null, `${chooser.name} choisit ${g.players[champion]!.name} : seuls ${names([caster, ...(champion === caster.id ? [] : [g.players[champion]!])])} peuvent lancer des sorts et attaquer jusqu'au prochain tour de ${caster.name}.`);
+      break;
+    }
     case "chooseOpponentForSource": {
       const holder = g.cards[ability?.sourceId ?? source.instanceId];
       const foes = g.turnOrder.filter((id) => id !== caster.id && !g.players[id]!.hasConceded && !areTeammates(g, id, caster.id));

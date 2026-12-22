@@ -64,6 +64,10 @@ export function activationRestriction(g: GameState, playerId: PlayerId, card: Ca
 /** Pourquoi ce joueur ne peut pas lancer ce sort (Steel Golem, Moderation…), ou `null`. */
 export function castRestriction(g: GameState, playerId: PlayerId, typeLine: string, spellsThisTurn: number): string | null {
   const type = typeLine.toLowerCase();
+  // Know Evil, Choose Your Champion : interdiction jusqu'au prochain tour d'un joueur.
+  const kind = /\bcreature\b/.test(type) ? "creatureSpells" : "noncreatureSpells";
+  const ban = g.playerBans?.find((b) => b.playerId === playerId && b.what === kind);
+  if (ban) return `${ban.source} t'empêche de lancer ce sort jusqu'au prochain tour de ${g.players[ban.untilTurnOf]?.name ?? "?"}.`;
   // Voice of Victory, Ethersworn Canonist : les restrictions des permanents de tous les joueurs.
   const record = g.players[playerId]!.castHistory;
   const castNonartifact = record?.turn === g.turn.number && record.spells.some((r) => !/\bartifact\b/i.test(r.typeLine));

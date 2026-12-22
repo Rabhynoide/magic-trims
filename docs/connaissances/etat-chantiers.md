@@ -8,6 +8,7 @@ Dernière mise à jour : 2026-12-21. **21 173 cartes Commander « full »** (apr
 
 | Date | Lot | Moteur | Total full | Reste notable |
 |---|---|---|---|---|
+| 22/12 | Archenemy, lot 12 (Opus, PR 905) : interdictions visant un joueur « until your next turn » (`playerBans` : attaquer, sorts de créature, autres sorts), « up to one target opponent can't …, up to one … » (`banPlayers`), « target opponent chooses a player … only you and the chosen player can … » (`chooseChampion`) | 187 | 21 195 → 21 195 (machinations : 76 « full » sur 102) | 26 machinations |
 | 22/12 | Archenemy, tour partagé (Opus, PR 904) : une capacité d'étape (« the end step », « each upkeep ») se déclenche une fois pour l'équipe active, plus une fois par joueur (805.4d, `repeatedTeamStep`, remplace `teamOnce`) | 186 | inchangé | |
 | 22/12 | Archenemy, lot 11 (Opus, PR 903) : « the chosen player » (`chosenPlayers` de la source), « tap any number … with total power 8 or greater » en équipe (`playersMayTapPower`), « your opponents' end step » une seule fois par tour partagé (`teamOnce`) | 185 | 21 195 → 21 195 (machinations : 74 « full » sur 102) | 28 machinations |
 | 22/12 | Archenemy, lot 10 (Opus, PR 902) : « you may pay {X}. If you do », X libre ou plafonné (`payMax`), blessures aux créatures d'un joueur ou du contrôleur d'un planeswalker, « on the bottom of its owner's library » d'un joueur ciblé | 184 | 21 184 → 21 195 (machinations : 72 « full » sur 102) | 30 machinations |
@@ -52,7 +53,7 @@ Tests d'un lot : générés après la mesure (`npx tsx scripts/outils/tests-lot/
 4. **« can block an additional creature »** (~27 cartes) : demande un modèle à plusieurs attaquants par bloqueur dans `combat.blockers` (aujourd'hui `Record<bloqueur, attaquant>`).
 5. **« assigns combat damage equal to its toughness »** (21) et **« as though it weren't blocked »** (brique `assignAsUnblocked` faite : self et « for each … you control » ; restent les variantes conditionnelles).
 6. **« You may choose not to untap »** (~41, choix du joueur) et exert (~11).
-7. **Archenemy, lot 12 et suivants (par famille)** : les 28 machinations restantes (effets « until your next turn » (Know Evil, Choose Your Champion), copies du commandant, piles, redistribution des points de vie) (`packages/core/test/archenemy-oracle.json`, `cardSupport`) ; puis Supervillain Rumble (904.12).
+7. **Archenemy, lot 13 et suivants (par famille)** : les 26 machinations restantes (copies du commandant, piles, redistribution des points de vie) (`packages/core/test/archenemy-oracle.json`, `cardSupport`) ; puis Supervillain Rumble (904.12).
 8. Vérifier à l'écran (par le user) les badges d'effets temporaires (PR 324) et les menus (PR 322) ; corriger ce qui cloche.
 
 **Jeu en ligne et signalement des bugs (terminés, 2026-12-10, PR 533 à 557 + nettoyage final)** : serveur maison Docker (central + 2 tables, bots pilotés par l'appli, vote, traductions, mises à jour par Watchtower, `/admin`), Cloudflare arrêté, bouton « Signaler un bug » → forum Discord → issues `a-verifier`. Tout (décisions, code, réglages, pièges, restes) : `docs/serveur-maison.md` et `docs/discord-forum.md`. À surveiller en usage réel ; le relais forum et le webhook des bugs n'avaient pas encore traité de vrai post au 2026-12-10.
