@@ -1050,3 +1050,134 @@ describe("Archenemy, lot 13 : sorts lancés gratuitement depuis l'exil", () => {
     expect([exiled(g, "p2"), exiled(g, "p3"), exiled(g, "p4")]).toEqual([[], ["Terrain de Chloé"], ["Ours de David"]]);
   });
 });
+
+describe("Archenemy, lot 14 : choix à la résolution parmi les permanents ou les cartes révélées", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    const names = ["My Will Is Irresistible", "Running Is Useless", "Nature Demands an Offering", "Dance, Pathetic Marionette", "My Wish Is Your Command"];
+    expect(names.filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const nameOf = (g: GameState, id: string) => g.cardData[g.cards[id]!.cardId]!.name;
+  const zone = (g: GameState, id: string, z: "battlefield" | "graveyard" | "library" | "hand") => g.players[id]!.zones[z].map((c) => nameOf(g, c));
+  const sized = (name: string, manaValue: number) => ({ ...creature(name), manaCost: `{${manaValue}}`, manaValue });
+  const p2 = [{ kind: "player" as const, id: "p2" }];
+  /** Répond à la question en cours par le nom de la carte (« none » : aucun). */
+  function pick(g: GameState, playerId: string, name: string): GameState {
+    expect(g.replacementChoice?.playerId).toBe(playerId);
+    const option = g.replacementChoice!.options.find((o) => o.id === name || (g.cards[o.id] && nameOf(g, o.id) === name));
+    if (!option) throw new Error(`${name} n'est pas proposé : ${g.replacementChoice!.options.map((o) => o.label).join(", ")}`);
+    return settle(act(g, playerId, { type: "chooseReplacement", optionId: option.id }), p2);
+  }
+  /** Noms proposés par la question en cours. */
+  const proposed = (g: GameState) => g.replacementChoice!.options.map((o) => (g.cards[o.id] ? nameOf(g, o.id) : o.id)).sort();
+  function replaceIn(g: GameState, playerId: string, z: "library" | "hand", cards: CardData[]): GameState {
+    g = structuredClone(g);
+    cards.forEach((card, i) => {
+      const cardId = `${z}-${playerId}-${i}`;
+      g.cardData[cardId] = { ...card, id: cardId };
+      g.cards[g.players[playerId]!.zones[z][i]!]!.cardId = cardId;
+    });
+    return g;
+  }
+
+  it("My Will Is Irresistible : trois permanents choisis, l'adversaire en garde un, l'archenemy prend les autres", () => {
+    let g = archenemyGame(["My Will Is Irresistible"]);
+    g = put(g, "p1", creature("À moi"));
+    g = put(g, "p2", creature("Ours A"));
+    g = put(g, "p3", creature("Ours B"));
+    g = put(g, "p4", creature("Ours C"));
+    g = put(g, "p4", land("Forêt adverse"));
+    g = setInMotion(g, p2);
+    // Ni ses propres permanents, ni les terrains.
+    expect(proposed(g)).toEqual(["Ours A", "Ours B", "Ours C", "none"]);
+    g = pick(pick(pick(g, "p1", "Ours A"), "p1", "Ours B"), "p1", "Ours C");
+    expect(proposed(g)).toEqual(["Ours A", "Ours B", "Ours C"]);
+    g = pick(g, "p2", "Ours B");
+    expect(creaturesOf(g, "p1").map((id) => nameOf(g, id)).sort()).toEqual(["Ours A", "Ours C", "À moi"]);
+    expect(zone(g, "p3", "battlefield")).toEqual(["Ours B"]);
+  });
+
+  it("My Will Is Irresistible : un seul permanent choisi, l'archenemy ne gagne rien", () => {
+    let g = put(put(archenemyGame(["My Will Is Irresistible"]), "p2", creature("Ours A")), "p3", creature("Ours B"));
+    g = pick(pick(setInMotion(g, p2), "p1", "Ours A"), "p1", "none");
+    expect(g.replacementChoice).toBeUndefined();
+    expect([zone(g, "p2", "battlefield"), zone(g, "p3", "battlefield")]).toEqual([["Ours A"], ["Ours B"]]);
+  });
+
+  it("Running Is Useless : les créatures choisies ont des valeurs de mana toutes différentes", () => {
+    let g = archenemyGame(["Running Is Useless"]);
+    g = put(g, "p1", sized("À moi", 5));
+    g = put(g, "p2", sized("Deux A", 2));
+    g = put(g, "p3", sized("Deux B", 2));
+    g = put(g, "p4", sized("Quatre", 4));
+    g = pick(setInMotion(g), "p1", "Deux A");
+    expect(proposed(g)).toEqual(["Quatre", "none", "À moi"]);
+    g = pick(g, "p1", "Quatre");
+    // Le choix recommandé (bot) n'est jamais sa propre créature.
+    expect(g.replacementChoice!.recommended).toBe("none");
+    expect(zone(g, "p2", "battlefield")).toEqual(["Deux A"]);
+    g = pick(g, "p1", "none");
+    expect(["p1", "p2", "p3", "p4"].flatMap((id) => zone(g, id, "battlefield")).sort()).toEqual(["Deux B", "À moi"]);
+    expect([zone(g, "p2", "graveyard"), zone(g, "p4", "graveyard")]).toEqual([["Deux A"], ["Quatre"]]);
+  });
+
+  it("Nature Demands an Offering : l'adversaire ciblé choisit un permanent de chaque type, remis dans la bibliothèque", () => {
+    let g = archenemyGame(["Nature Demands an Offering"]);
+    g = put(g, "p1", creature("À moi"));
+    g = put(g, "p2", creature("Ours A"));
+    g = put(g, "p3", creature("Ours B"));
+    g = put(g, "p3", fakeCard("Relique", { typeLine: "Artifact", manaCost: "{1}", manaValue: 1 }));
+    g = put(g, "p4", land("Forêt adverse"));
+    const sizes = ["p2", "p3", "p4"].map((id) => g.players[id]!.zones.library.length);
+    g = setInMotion(g, p2);
+    expect(proposed(g)).toEqual(["Ours A", "Ours B"]);
+    // Un seul artefact, aucun enchantement, un seul terrain : plus de question ensuite.
+    g = pick(g, "p2", "Ours B");
+    expect(g.replacementChoice).toBeUndefined();
+    expect(zone(g, "p1", "battlefield")).toEqual(["À moi"]);
+    expect([zone(g, "p2", "battlefield"), zone(g, "p3", "battlefield"), zone(g, "p4", "battlefield")]).toEqual([["Ours A"], [], []]);
+    expect(["p2", "p3", "p4"].map((id) => g.players[id]!.zones.library.length)).toEqual([sizes[0], sizes[1]! + 2, sizes[2]! + 1]);
+    expect(zone(g, "p3", "library")).toEqual(expect.arrayContaining(["Ours B", "Relique"]));
+  });
+
+  it("Dance, Pathetic Marionette : une créature révélée arrive sous le contrôle de l'archenemy, le reste va au cimetière", () => {
+    let g = archenemyGame(["Dance, Pathetic Marionette"]);
+    g = replaceIn(g, "p2", "library", [land("Terrain A"), creature("Ours A"), creature("Pas révélée")]);
+    g = replaceIn(g, "p3", "library", [creature("Ours B")]);
+    g = replaceIn(g, "p4", "library", [land("Terrain C"), land("Terrain D"), creature("Ours C")]);
+    g = setInMotion(g);
+    expect(proposed(g)).toEqual(["Ours A", "Ours B", "Ours C"]);
+    g = pick(g, "p1", "Ours C");
+    expect(creaturesOf(g, "p1").map((id) => [nameOf(g, id), g.cards[id]!.ownerId])).toEqual([["Ours C", "p4"]]);
+    expect(["p2", "p3", "p4"].map((id) => zone(g, id, "graveyard").sort())).toEqual([["Ours A", "Terrain A"], ["Ours B"], ["Terrain C", "Terrain D"]]);
+    expect(zone(g, "p2", "library")[0]).toBe("Pas révélée");
+  });
+
+  describe("My Wish Is Your Command", () => {
+    const sort = (name: string) => fakeCard(name, { typeLine: "Sorcery", manaCost: "{6}", manaValue: 6, oracleText: "Draw two cards." });
+    function wish(): GameState {
+      let g = archenemyGame(["My Wish Is Your Command"]);
+      for (const id of ["p2", "p3", "p4"]) g = replaceIn(g, id, "hand", g.players[id]!.zones.hand.map((_, i) => (i % 2 ? land("Terrain") : creature("Ours"))));
+      g = replaceIn(g, "p2", "hand", [sort("Sort de Bruno")]);
+      return setInMotion(replaceIn(g, "p4", "hand", [sort("Sort de David")]));
+    }
+
+    it("propose les seules cartes ni créature ni terrain des mains révélées, lancée gratuitement par l'archenemy", () => {
+      let g = wish();
+      expect(proposed(g)).toEqual(["Sort de Bruno", "Sort de David", "none"]);
+      g = pick(g, "p1", "Sort de David");
+      const hand = g.players.p1!.zones.hand.length;
+      g = settle(act(g, "p1", { type: "castSpell", cardId: g.pendingCast!.cardId }));
+      expect(g.players.p1!.zones.hand.length).toBe(hand + 2);
+      // La carte va au cimetière de son propriétaire.
+      expect(zone(g, "p4", "graveyard")).toEqual(["Sort de David"]);
+      expect(zone(g, "p2", "hand")).toContain("Sort de Bruno");
+    });
+
+    it("l'archenemy peut ne rien lancer", () => {
+      const g = pick(wish(), "p1", "none");
+      expect(g.pendingCast).toBeUndefined();
+      expect([zone(g, "p2", "hand"), zone(g, "p4", "hand")]).toEqual([expect.arrayContaining(["Sort de Bruno"]), expect.arrayContaining(["Sort de David"])]);
+    });
+  });
+});

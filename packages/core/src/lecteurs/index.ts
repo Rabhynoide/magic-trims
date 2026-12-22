@@ -11,6 +11,7 @@ import { lireCompteursReflexes } from "./compteurs-reflexes.js";
 import { lireConditions } from "./conditions.js";
 import { lireDefausseDivers } from "./defausse-divers.js";
 import { lireRecherche } from "./recherche.js";
+import { lireChoixTable } from "./choix-table.js";
 import { lireRevelationRedirection } from "./revelation-redirection.js";
 import { lirePileRemplacements } from "./pile-remplacements.js";
 import { lireRetardesLancer } from "./retardes-lancer.js";
@@ -35,6 +36,7 @@ export const LECTEURS: Lecteur[] = [
   lireConditions,
   lireDefausseDivers,
   lireRecherche,
+  lireChoixTable,
   lireRevelationRedirection,
   lirePileRemplacements,
   lireRetardesLancer,

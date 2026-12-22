@@ -31,6 +31,14 @@ export type EffectPart8 =
    * spells, … » : `whats[i]` vise la cible `targets[i]`. S'il y a moins de cibles que d'interdictions, le contrôleur les répartit à la résolution.
    */
   | { type: "banPlayers"; targets: number[]; whats: PlayerBan[] }
+  /** My Will Is Irresistible : le contrôleur choisit jusqu'à `max` permanents qu'il ne contrôle pas, l'adversaire ciblé en choisit un, le contrôleur prend les autres. */
+  | { type: "gainChosenExceptOne"; target: number; max: number; filter: PermanentFilter }
+  /** Running Is Useless : « choose any number of creatures with different mana values. Destroy those creatures. » */
+  | { type: "destroyDifferentMv"; filter: PermanentFilter }
+  /** Nature Demands an Offering : pour chaque type, l'adversaire ciblé choisit un permanent que le contrôleur n'a pas et le met sur la bibliothèque de son propriétaire, qui mélange à la fin. */
+  | { type: "chosenToLibraryTop"; target: number; types: string[] }
+  /** Dance, Pathetic Marionette : chaque adversaire révèle jusqu'à une carte de ce type ; le contrôleur en met une sur le champ de bataille, toutes les autres vont au cimetière. */
+  | { type: "revealUntilEachPick"; cardType: string }
   /** Choose Your Champion : l'adversaire ciblé choisit un joueur ; seuls lui et le contrôleur peuvent lancer des sorts et attaquer jusqu'au prochain tour du contrôleur. */
   | { type: "chooseChampion"; target: number }
   /** Imprison This Insolent Wretch : « When you set this scheme in motion, choose an opponent » : l'adversaire choisi à la résolution, gardé sur la source (`chosenPlayers`). */
@@ -251,7 +259,7 @@ export type EffectPart8 =
        * `hand` / `graveyard` (les siennes), `graveyards` (« from a graveyard »), `thisWay` (cartes exilées ou meulées par l'effet précédent),
        * `libraryTop` (les `count` cartes du dessus de sa bibliothèque, regardées ou révélées, `reveal`), `exiledWith` (cartes exilées avec la source, 607.2a).
        */
-      from: "hand" | "graveyard" | "graveyards" | "thisWay" | "libraryTop" | "exiledWith";
+      from: "hand" | /** My Wish Is Your Command : les mains que les adversaires viennent de révéler. */ "opponentsHands" | "graveyard" | "graveyards" | "thisWay" | "libraryTop" | "exiledWith";
       count?: Amount;
       reveal?: boolean;
       filter: FiltreLancerGratuit;
@@ -269,6 +277,8 @@ export type EffectPart8 =
 /** Filtre d'un lancer gratuit : types (« an instant or sorcery spell »), sous-type (« an Aura spell »), borne de valeur de mana, parité (« if its mana value is odd »), type partagé avec un autre objet (Baral and Kari Zev, Counterlash). */
 export interface FiltreLancerGratuit {
   types?: string[];
+  /** « a noncreature, nonland card ». */
+  notTypes?: string[];
   subtype?: string;
   mv?: BorneMv;
   odd?: boolean;
