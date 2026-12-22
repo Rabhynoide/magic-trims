@@ -493,7 +493,8 @@ test("salon : les decks de la communauté s'affichent dans « Choisir mon deck �
     await expect(ligne).toContainText("partagé par Bob");
     // Mes propres decks partagés n'apparaissent pas dans la communauté.
     await expect(page.locator(".deck-table tbody tr", { hasText: "Mon deck partagé" })).toHaveCount(0);
-    await ligne.click();
+    // N'importe où sur la ligne, même dans la case « Moteur » vide d'un deck géré à 100 %.
+    await ligne.locator(".deck-prompt-col").click();
     // Le deck est copié dans « Mes decks » et choisi : le salon l'affiche pour moi.
     await expect(page.locator(".player-deck", { hasText: "Partage Commander" })).toBeVisible({ timeout: 20_000 });
   } finally {
