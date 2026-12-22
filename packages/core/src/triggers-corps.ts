@@ -536,6 +536,8 @@ export function parseTriggerBody(text: string): { effects: SpellEffects; optiona
     .replace(/\bIf it's a land card, you may put it onto the battlefield under your control\. Otherwise, you may cast it without paying its mana cost\.?$/i, "")
     // My Forces Are Innumerable : « they may sacrifice two creatures of their choice. If they do, … » (choix des joueurs à la résolution, `playersMaySacrifice`).
     .replace(/^(?:they|that player) may sacrifice (?:a|an|one|two|three) [^.]+? of their choice\./i, "")
+    // Bow to My Command : « they may tap any number of untapped creatures … » (choix des joueurs à la résolution, `playersMayTapPower`).
+    .replace(/^(?:they|that player) may tap any number of untapped creatures they control with total power \d+ or greater\./i, "")
     // Desecration Demon : « any opponent may sacrifice a creature of their choice. If a player does, … » (choix de chaque adversaire à la résolution, `opponentsMaySacrifice`).
     .replace(/\bany opponent may sacrifice an? [^.]+? of their choice\./i, "")
     // Brique `castFree` : « … You may cast a spell with mana value 4 or less from your graveyard without paying its mana cost » au milieu du corps (choix à la résolution, 608.2g).

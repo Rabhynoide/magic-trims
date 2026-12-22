@@ -208,6 +208,8 @@ type TriggerConditionBase =
   | { on: "youPrevented" }
   /** Curse of Opulence : « Whenever enchanted player is attacked » (508.3e, une fois par combat). */
   | { on: "enchantedPlayerAttacked" }
+  /** Imprison This Insolent Wretch : « When the chosen player is attacked or becomes the target of a spell or ability » (`chosenPlayers` de la source). */
+  | { on: "chosenPlayer"; attacked?: boolean; targeted?: boolean }
   | { on: "youDealt" }
   /** `ifCast` : « When ~ enters, if it was cast, … » (Wedding Ring). */
   /**
@@ -316,7 +318,7 @@ type TriggerConditionBase =
   /** Paranormal Analyst : « Whenever you manifest dread ». */
   | { on: "manifestedDread"; whose: Whose }
   /** `enchanted` : « enchanted player's upkeep » (aura sur un joueur) ; `first` : « first upkeep each turn ». */
-  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; enchanted?: boolean; first?: boolean; /** Archivist of Gondor : « the monarch's end step » (le tour du monarque). */ monarch?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
+  | { on: "step"; step: "upkeep" | "draw" | "main1" | "main2" | "beginCombat" | "endCombat" | "end"; whose: Whose; /** « your opponents' end step » : une seule fois pour toute l'équipe pendant un tour partagé. */ teamOnce?: boolean; enchanted?: boolean; first?: boolean; /** Archivist of Gondor : « the monarch's end step » (le tour du monarque). */ monarch?: boolean; /** « the upkeep of enchanted creature's controller » (Unstable Mutation) : le tour du contrôleur du permanent enchanté. */ attachedController?: boolean }
   /** `whileCommander` : « When you cast this spell while you control your commander » (vérifié au lancement seulement). */
   | ({ on: "cast"; whose: Whose; self?: boolean; whileCommander?: boolean; /** Rory Williams : « When you cast this spell from anywhere other than exile ». */ notFromExile?: boolean; /** Magecraft : « Whenever you cast or copy an instant or sorcery spell ». */ orCopy?: boolean; /** Victime, réplique (702.153a, 702.56a) : « if a casualty / replicate cost was paid for it » (si intervenant, 603.4). */ paid?: "casualty" | "replicate" | "conspire" } & CastFilter)
   /**

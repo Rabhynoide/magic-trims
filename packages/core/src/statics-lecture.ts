@@ -439,6 +439,11 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     const when = parseStaticCondition(m[1]!);
     if (when) return { kind: "doesntUntap", attached: true, when };
   }
+  // Imprison This Insolent Wretch : « Permanents the chosen player controls don't untap during their untap step. »
+  if ((m = /^(.+?) the chosen player controls don't untap during their untap steps?$/i.exec(l))) {
+    const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
+    if (filter) return { kind: "noUntapGroup", filter, chosenPlayer: true };
+  }
   // Meekstone, Hokori, Intruder Alarm, Back to Basics, Choke : « Lands don't untap during their controllers' untap steps. »
   if ((m = /^(.+?) (?:don't|doesn't) untap during (?:their controllers'|its controller's) untap steps?$/i.exec(l)) && !/^(?:~|enchanted|equipped|this|it|that|those|they|players)\b/i.test(m[1]!)) {
     const filter = parsePermanentSubject(m[1]!) ?? parsePermanentSubject(`all ${m[1]!}`);
@@ -1019,6 +1024,8 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
   if (/^(?:~|this creature) can't attack a player it has already attacked this turn$/i.test(l)) return { kind: "cantAttackAgain" };
   if ((m = /^creatures named ([A-Z][\w' ,-]+) can't attack you or planeswalkers you control$/.exec(l.replace(/^Creatures/, "creatures")))) return { kind: "cantAttackYouNamed", name: m[1]! };
   if ((m = /^creatures with (flying|trample|menace|haste|deathtouch|reach) can't attack you or planeswalkers you control$/i.exec(l))) return { kind: "cantAttackYouWith", keyword: m[1]!.toLowerCase() };
+  // Bow to My Command : le joueur choisi en mettant la machination en marche (607.2d).
+  if (/^creatures the chosen player controls can't attack you or planeswalkers you control$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY, chosenPlayer: true };
   // Chronomantic Escape (« Until your next turn, creatures can't attack you », par un emblème temporaire) : toute force.
   if (/^creatures can't attack you$/i.test(l)) return { kind: "cantAttackYou", maxPower: CANT_ATTACK_YOU_ANY };
   if ((m = /^(as long as you're the monarch, )?creatures with power (\d+) or less can't attack you$/i.exec(l))) {
@@ -1136,6 +1143,7 @@ function parseStaticLineRaw(line: string, opts: { noQuoted?: boolean } = {}): St
     if (m[4]) subtypes.push({ subtype: cap(m[4]), other: m[3]!.toLowerCase() === "another" });
     return { kind: "triggerDoubler", subtypes };
   }
+  if (/^as you set ~ in motion, choose an opponent$/i.test(l)) return { kind: "choosePlayers", count: 1, opponents: true, onSet: true };
   if (/^as ~ enters, choose two players$/i.test(l)) return { kind: "choosePlayers", count: 2 };
   if (/^as ~ enters, choose a creature type$/i.test(l)) return { kind: "chooseType", what: "creature" };
   // Mirrodin Besieged : « As ~ enters, choose Mirran or Phyrexian. • Mirran — … • Phyrexian — … » (les lignes des modes sont lues à part).

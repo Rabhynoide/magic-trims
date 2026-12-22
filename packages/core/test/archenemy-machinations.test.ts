@@ -793,3 +793,95 @@ describe("Archenemy, lot 10 : « you may pay {X}. If you do, … »", () => {
     expect(stackDecision(g, "p1")).toMatchObject({ type: "decideOptional", accept: true, x: 3 });
   });
 });
+
+describe("Archenemy, lot 11 : « the chosen player »", () => {
+  it("les machinations de ce lot sont entièrement gérées", () => {
+    expect(["Bow to My Command", "Imprison This Insolent Wretch"].filter((n) => cardSupport(real(n)).level !== "full")).toEqual([]);
+  });
+
+  const scheme = (g: GameState, name: string) => g.cards[g.players.p1!.zones.command.find((id) => g.cardData[g.cards[id]!.cardId]!.name === name)!]!;
+  const big = (name: string, power: string) => fakeCard(name, { typeLine: "Creature — Giant", power, toughness: "5", manaCost: "{4}{G}", manaValue: 5 });
+  /** Avance jusqu'à la question du choix de l'adversaire, puis choisit `who`. */
+  function chosen(name: string, who: string, prepare: (g: GameState) => GameState = (g) => g): GameState {
+    let g = prepare(archenemyGame([name], { sharedTeamLife: false }));
+    for (let i = 0; i < 20 && !g.replacementChoice; i++) g = g.stack.length > 0 ? settle(g) : act(g, "p1", { type: "nextStep" });
+    expect(g.replacementChoice?.playerId).toBe("p1");
+    expect(g.replacementChoice!.options.map((o) => o.id)).toEqual(["p2", "p3", "p4"]);
+    g = settle(act(g, "p1", { type: "chooseReplacement", optionId: who }));
+    expect(scheme(g, name).chosenPlayers).toEqual([who]);
+    return g;
+  }
+
+  it("Bow to My Command : les créatures du joueur choisi n'attaquent ni l'archenemy ni ses planeswalkers", async () => {
+    const { cantAttackPlayer } = await import("../src/combat.js");
+    const g = chosen("Bow to My Command", "p3", (x) => {
+      x = put(put(x, "p2", creature("Ours"), 0), "p3", creature("Ours"), 0);
+      return put(x, "p1", fakeCard("Liliana", { typeLine: "Legendary Planeswalker — Liliana", manaCost: "{2}{B}", manaValue: 3, loyalty: "5" }), 0);
+    });
+    const [free, held] = [g.cards[named(g, "p2", "Ours")[0]!]!, g.cards[named(g, "p3", "Ours")[0]!]!];
+    const pw = named(g, "p1", "Liliana")[0]!;
+    expect(cantAttackPlayer(g, held, "p1")).toMatch(/ne peuvent pas attaquer/);
+    expect(cantAttackPlayer(g, held, "p1", pw)).toMatch(/ne peuvent pas attaquer/);
+    expect(cantAttackPlayer(g, free, "p1")).toBeNull();
+  });
+
+  /** Bow to My Command, à l'étape de fin des adversaires : p2 a une force de 5, p3 une force de 4. */
+  function bowAtEnd(): GameState {
+    let g = chosen("Bow to My Command", "p3", (x) => put(put(x, "p2", big("Géant", "5"), 0), "p3", big("Ogre", "4"), 0));
+    g = passTurn(g);
+    return settle(toEndStep(g));
+  }
+
+  it("Bow to My Command : l'équipe adverse engage ensemble une force de 8 ou plus, la machination est abandonnée", () => {
+    let g = bowAtEnd();
+    expect(g.replacementChoice?.playerId).toBe("p2");
+    g = act(g, "p2", { type: "chooseReplacement", optionId: named(g, "p2", "Géant")[0]! });
+    expect(g.replacementChoice?.playerId).toBe("p3");
+    g = act(g, "p3", { type: "chooseReplacement", optionId: named(g, "p3", "Ogre")[0]! });
+    g = settle(g);
+    expect(g.cards[named(g, "p2", "Géant")[0]!]!.tapped).toBe(true);
+    expect(g.cards[named(g, "p3", "Ogre")[0]!]!.tapped).toBe(true);
+    expect(abandoned(g, "Bow to My Command")).toBe(true);
+  });
+
+  it("Bow to My Command : si un coéquipier refuse et que la force manque, rien n'est engagé et la machination reste", () => {
+    let g = bowAtEnd();
+    g = settle(act(g, "p2", { type: "chooseReplacement", optionId: "none" }));
+    expect(g.replacementChoice ?? null).toBeNull();
+    expect(g.cards[named(g, "p2", "Géant")[0]!]!.tapped).toBeFalsy();
+    expect(faceUp(g)).toContain("Bow to My Command");
+  });
+
+  it("Imprison This Insolent Wretch : seuls les permanents du joueur choisi ne se dégagent pas", () => {
+    let g = chosen("Imprison This Insolent Wretch", "p2", (x) => put(put(x, "p2", creature("Ours"), 0), "p3", creature("Ours"), 0));
+    const [held, free] = [named(g, "p2", "Ours")[0]!, named(g, "p3", "Ours")[0]!];
+    g = structuredClone(g);
+    g.cards[held]!.tapped = true;
+    g.cards[free]!.tapped = true;
+    g = passTurn(g);
+    expect(g.cards[held]!.tapped).toBe(true);
+    expect(g.cards[free]!.tapped).toBeFalsy();
+  });
+
+  const zap = () => fakeCard("Éclair", { typeLine: "Instant", oracleText: "Éclair deals 3 damage to any target.", manaCost: "{R}", manaValue: 1, colors: ["R"] });
+  function boltPlayer(target: string): GameState {
+    let g = chosen("Imprison This Insolent Wretch", "p2");
+    g = structuredClone(g);
+    const id = g.players.p1!.zones.hand[0]!;
+    g.cardData[g.cards[id]!.cardId] = { ...zap(), id: g.cards[id]!.cardId };
+    g = act(g, "p1", { type: "adjustMana", mana: "R", delta: 1 });
+    return settle(act(g, "p1", { type: "castSpell", cardId: id, targets: [{ kind: "player", id: target }] }));
+  }
+
+  it("Imprison This Insolent Wretch : abandonnée quand le joueur choisi devient la cible d'un sort, pas un autre joueur", () => {
+    expect(faceUp(boltPlayer("p3"))).toContain("Imprison This Insolent Wretch");
+    expect(faceUp(boltPlayer("p2"))).not.toContain("Imprison This Insolent Wretch");
+  });
+
+  it("Imprison This Insolent Wretch : abandonnée quand le joueur choisi est attaqué", () => {
+    let g = chosen("Imprison This Insolent Wretch", "p2", (x) => put(x, "p1", creature("Ours"), 0));
+    for (let i = 0; i < 6 && g.turn.step !== "declareAttackers"; i++) g = act(g, "p1", { type: "nextStep" });
+    g = settle(act(g, "p1", { type: "declareAttackers", attackers: [{ cardId: named(g, "p1", "Ours")[0]!, defender: "p2" }] }));
+    expect(faceUp(g)).not.toContain("Imprison This Insolent Wretch");
+  });
+});

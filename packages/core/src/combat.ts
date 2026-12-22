@@ -473,6 +473,11 @@ export function cantAttackPlayer(g: GameState, card: CardInstance, defenderId: P
       if (s.kind !== "cantAttackYou" || power > s.maxPower) continue;
       if (s.monarch && monarchOf(g) !== defenderId) continue;
       const data = g.cardData[source.cardId];
+      // Bow to My Command : le joueur choisi seulement ; ses planeswalkers aussi, mais pas ses batailles.
+      if (s.chosenPlayer) {
+        if (!source.chosenPlayers?.includes(card.controllerId) || (permanent && !/\bPlaneswalker\b/.test(cardTypeLine(g, g.cards[permanent]!)))) continue;
+        return `${data?.name ?? "Un effet"} : les créatures de ${g.players[card.controllerId]?.name ?? "ce joueur"} ne peuvent pas attaquer ${defender.name} ni ses planeswalkers.`;
+      }
       if (s.maxPower === CANT_ATTACK_YOU_ANY) return `${data?.name ?? "Un effet"} : les créatures ne peuvent pas attaquer ${defender.name}.`;
       return `${data?.name ?? "Un permanent"} : les créatures de force ${s.maxPower} ou moins ne peuvent pas attaquer ${defender.name}.`;
     }

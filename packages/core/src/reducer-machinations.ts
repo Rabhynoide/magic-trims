@@ -4,9 +4,18 @@
  * `moveCardTo` (aucun départ, aucune arrivée, aucun remplacement).
  */
 import { editCard } from "./etat-copie.js";
+import { areTeammates } from "./modes.js";
+import { askReplacementChoice } from "./replacement.js";
+import { staticsOfData } from "./statics-acces.js";
 import { cardName, log } from "./reducer-divers.js";
 import { emit } from "./reducer-instances.js";
-import type { CardInstance, CardInstanceId, GameState, PlayerState } from "./types.js";
+import type { CardInstance, CardInstanceId, GameState, PlayerId, PlayerState } from "./types.js";
+
+/** Fait choisir un adversaire au joueur (aucune question s'il n'y en a qu'un). */
+export function chooseOpponent(g: GameState, playerId: PlayerId, sourceName: string, foes: PlayerId[]): PlayerId {
+  if (foes.length === 1) return foes[0]!;
+  return askReplacementChoice(playerId, `${sourceName} : choisis un adversaire`, foes.map((id) => ({ id, label: g.players[id]!.name })), foes[0]!);
+}
 
 /** Une machination « Ongoing » reste face visible jusqu'à ce qu'on l'abandonne (904.11). */
 export function isOngoingScheme(g: GameState, card: CardInstance): boolean {
@@ -30,6 +39,10 @@ export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstan
     log(g, player.id, "Aucune machination ne peut être mise en marche pendant ce tour.");
     return undefined;
   }
+  // Bow to My Command : « As you set this scheme in motion, choose an opponent » (choix fait avant, sans la pile).
+  const foes = g.turnOrder.filter((id) => id !== player.id && !g.players[id]!.hasConceded && !areTeammates(g, id, player.id));
+  const choose = staticsOfData(g.cardData[g.cards[top]!.cardId]).some((s) => s.kind === "choosePlayers" && s.onSet);
+  const chosen = choose && foes.length > 0 ? chooseOpponent(g, player.id, cardName(g, g.cards[top]!), foes) : undefined;
   player.zones.schemes = player.zones.schemes.slice(1);
   player.zones.command = [...player.zones.command, top];
   const scheme = editCard(g, top);
@@ -37,6 +50,11 @@ export function setSchemeInMotion(g: GameState, player: PlayerState): CardInstan
   scheme.controllerId = scheme.ownerId;
   scheme.revealedTo = [...g.turnOrder];
   log(g, player.id, `${player.name} met en marche la machination ${cardName(g, scheme)}.`);
+  delete scheme.chosenPlayers;
+  if (chosen) {
+    scheme.chosenPlayers = [chosen];
+    log(g, player.id, `${player.name} choisit ${g.players[chosen]!.name}.`);
+  }
   emit(g, { type: "schemeSetInMotion", playerId: player.id, cardId: top });
   return scheme;
 }
@@ -51,6 +69,7 @@ function schemeToBottom(g: GameState, id: CardInstanceId): void {
   const scheme = editCard(g, id);
   scheme.zone = "schemes";
   scheme.revealedTo = [];
+  delete scheme.chosenPlayers;
 }
 
 /** 701.33 : abandonne une machination « Ongoing » face visible (seule une machination de ce genre peut être abandonnée, 701.33a). */

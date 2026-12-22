@@ -335,7 +335,7 @@ export function chooseTypeOf(data: CardData | undefined, faceIndex = 0): "creatu
 
 /** Nombre de joueurs à choisir en arrivant (« As ~ enters, choose two players »), ou 0. */
 export function choosePlayersOf(data: CardData | undefined, faceIndex = 0): number {
-  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "choosePlayers");
+  const s = staticsOfData(data, faceIndex).find((x) => x.kind === "choosePlayers" && !x.onSet);
   return s && s.kind === "choosePlayers" ? s.count : 0;
 }
 

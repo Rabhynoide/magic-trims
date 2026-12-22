@@ -261,6 +261,7 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if ((m = /^(you|a player|an opponent) cycles? (~|this card|a card)$/i.exec(t))) return { on: "cycled", whose: whose(m[1]!)!, self: !/^a card$/i.test(m[2]!) };
   if (/^damage is dealt to one of the chosen players$/i.test(t)) return { on: "playerDamaged", chosen: true };
   if (/^damage that would be dealt to you is prevented$/i.test(t)) return { on: "youPrevented" };
+  if ((m = /^the chosen player (is attacked)?(?: or )?(becomes the target of a spell or ability)?$/i.exec(t)) && (m[1] || m[2])) return { on: "chosenPlayer", ...(m[1] ? { attacked: true } : {}), ...(m[2] ? { targeted: true } : {}) };
   if (/^enchanted player is attacked$/i.test(t)) return { on: "enchantedPlayerAttacked" };
   if (/^you're dealt damage$/i.test(t)) return { on: "youDealt" };
   // Bloodchief Ascension : « a card is put into an opponent's graveyard from anywhere ».
@@ -657,7 +658,8 @@ export function parseTriggerCondition(text: string): TriggerCondition | null {
   if (/^the beginning of the end step$/i.test(t)) return { on: "step", step: "end", whose: "any" };
   if ((m = /^the beginning of (your|each|each player's|each opponent's|your opponents') (upkeep|draw step|end step)$/i.exec(t))) {
     const step = m[2]!.toLowerCase().startsWith("upkeep") ? "upkeep" : m[2]!.toLowerCase().startsWith("draw") ? "draw" : "end";
-    return { on: "step", step, whose: whose(m[1]!)! };
+    // « your opponents' end step » (Archenemy) : l'étape commune de l'équipe adverse, un seul déclenchement pendant un tour partagé (805).
+    return { on: "step", step, whose: whose(m[1]!)!, ...(/^your opponents'$/i.test(m[1]!) ? { teamOnce: true } : {}) };
   }
   // Conditions en pièces (dernier recours, sans changer une lecture existante) : le moment en fin de phrase, puis sujet × verbe.
   const during = splitDuring(t);
